@@ -552,20 +552,39 @@ Claude Code should run there:
 curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh
 ```
 
-[`install.sh`](install.sh) checks every file against the release's signed
-manifest where the machine's openssl can (OpenSSL 3), else trusts HTTPS to
-GitHub. On a Mac it runs the bundle's own `install`, as opening the app
-does. On Linux (systemd 240 or newer; x86_64 or aarch64; NixOS is
-configured through nix instead) it puts the static service in
-`/opt/daedalus-agent/bin` (the app beside it on x86_64), and `install`
-writes the service's unit (root, `Restart=always`), the session's user
-unit — enabled for the user who ran `sudo`, with lingering on, so Claude
-runs with nobody logged in — and the app's XDG autostart entry.
-`uninstall` removes them, stops the Claude server and turns lingering off
-again if `install` turned it on; binaries, config and identity stay. The
-apps it ran go, their folders stay.
+[`install.sh`](install.sh) checks every file against the release's manifest
+and the manifest against the release key: always on Linux, on a Mac where
+its openssl can (else HTTPS to GitHub is the trust). On a Mac it runs the
+bundle's own `install`, as opening the app does.
 
-Re-running either script replaces the binaries and keeps the config,
+On Linux it is for Ubuntu 24.04 and Debian 13 or newer, x86_64 and aarch64.
+Another distribution, an older one, a container, the Linux inside Windows, a
+system without systemd or cgroups v2, a NixOS (configured through nix
+instead) and a disk with less than 1.5 GB free are refused in a sentence
+before anything is written. A desktop's app comes on x86_64.
+
+#### What it puts on a Linux
+
+Named on the terminal before it starts, and taken away by
+`sudo daedalus-agent uninstall`.
+
+| What | Where | Why, and why as root |
+| --- | --- | --- |
+| Daedalus | `/opt/daedalus-agent/bin`, `/usr/local/bin/daedalus-agent` | Only root may change what runs as root |
+| Its service | `/etc/systemd/system/daedalus-agent.service`, root | It updates itself, reads the disks' health, and makes the apps' account and Lemonade's service |
+| The session | `/etc/systemd/user/daedalus-agent-session.service`, as the person who ran `sudo`, who also runs with nobody signed in (linger) | Claude Code as that person; root only to register it |
+| The app | `/etc/xdg/autostart`, on a desktop | Runs as whoever signs in |
+| Its settings and key | `/var/lib/daedalus-agent` | The key is this computer's identity |
+| Packages of the system | named in `/var/lib/daedalus-agent/packages`: only those that were not there | podman and its helpers for apps; the libraries Lemonade needs; Vulkan with a graphics card; WebKitGTK on a desktop |
+| Folders that were not there | named in `/var/lib/daedalus-agent/made.json` | `/opt` and `/usr/local/bin` are others' too, so they go only when empty |
+| *Once apps are allowed* | the account `daedalus-apps` with its range of user numbers, `/var/lib/daedalus-apps` | Apps run as that account, never as root, and nobody can sign in to it |
+| *Once models are installed* | `/opt/daedalus-agent/lemonade`, `/etc/systemd/system/lemond.service`, `/var/lib/lemonade` | Lemonade runs as an account systemd makes for it, never as root |
+
+No firewall rule, no kernel setting and no line in a file of the system's.
+Run again, it brings the newest release and otherwise changes nothing; after
+a cut it finishes what was left half done.
+
+Re-running either script brings the newest release and keeps the config,
 except the two keys `--at` and `--key` (`-At`, `-Key`)
 set. Neither installs a release older than `MIN_VERSION`.
 
@@ -663,7 +682,8 @@ pushes the `providers` document up the link. Lemonade is the one kind.
   Server` key in the console user's hive (per-user, the MSI's default) or
   HKLM (per-machine), and `LemonadeServer.exe`'s process, session and
   account; on macOS the pkg receipt and the `ai.lemonadeserver.server`
-  LaunchDaemon; on Linux the package that owns `lemond.service`. The
+  LaunchDaemon; on Linux the `lemond.service` Daedalus wrote, or the package
+  that owns it. The
   version is `/health`'s, never the installer's. A catalog that cannot be
   read is reported unknown (`models: null`), never empty.
 - **`provider_install`** installs or updates to one release: only from
@@ -746,8 +766,10 @@ what it was tried on.
   `daedalus-agent allow on apps` (`containers on` is the same switch). Nothing on the link can turn it on, and
   another controller, a log-out or a revocation turns it off. Off removes
   everything it made but the apps' folders and secrets.
-- **Podman is not installed for you.** *Run apps* says what is missing, with
-  the command that installs it.
+- **Podman comes with the installer** on Ubuntu and Debian. Where something is
+  missing all the same, *Run apps* says what, with the command that installs it.
+- **Not on Windows yet.** The switch is there, off, and says so; a Windows
+  computer can run models.
 - **Added only where there is room.** Before anything is pulled, a new or
   changed app is held against the memory it says it needs (its parts'
   `memoryMb`) and the disk its images take, which their registry says. The

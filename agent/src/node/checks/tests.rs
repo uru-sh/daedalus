@@ -134,14 +134,22 @@ fn a_computer_with_plenty_is_stopped_by_nothing() {
     ];
     for h in &all {
         for e in ALL {
-            assert_eq!(stopped(e, h), [""; 0], "{e} {:?}", h.kind);
+            // No apps on Windows yet.
+            let stops: &[&str] = match (h.kind, e) {
+                (Kind::Windows, Entry::Apps) => &["system"],
+                _ => &[],
+            };
+            assert_eq!(stopped(e, h), stops, "{e} {:?}", h.kind);
         }
     }
     let ids = |h| -> Vec<String> { look(Entry::Apps, h).into_iter().map(|c| c.id).collect() };
     assert_eq!(ids(&all[0]), ["chip", "system", "memory", "disk"]);
     assert_eq!(ids(&all[1]), ["chip", "system", "memory", "disk"]);
-    // No apps on Windows, so nothing to look at for them.
-    assert_eq!(ids(&all[2]), [""; 0]);
+    assert_eq!(
+        wrong(&look(Entry::Apps, &all[2])).unwrap(),
+        "Apps need Linux or a Mac. This computer has Windows 11 Pro 24H2. It can run models; \
+         apps not yet."
+    );
     assert!(look(Entry::State, &all[0]).is_empty());
 }
 
@@ -203,7 +211,12 @@ fn what_cannot_be_read_stops_and_says_so() {
         mac(M1, TAHOE, 100 * GB),
         windows("Windows 11 Pro", "24H2 (26100.1742)", "AMD64", 16 * GB),
     ] {
-        for e in ALL.into_iter().filter(|e| !look(*e, &whole).is_empty()) {
+        // Apps on Windows are off whatever can be read.
+        let off = |e: &Entry| *e == Entry::Apps && whole.kind == Kind::Windows;
+        for e in ALL
+            .into_iter()
+            .filter(|e| !look(*e, &whole).is_empty() && !off(e))
+        {
             for (id, spoil) in &spoils {
                 let mut h = whole.clone();
                 spoil(&mut h);

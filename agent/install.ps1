@@ -8,7 +8,9 @@
   (the service, the app's Run key, config.toml). From then on the agent
   keeps this machine awake, keeps one connection to the controller (the
   box's agent) — it listens on nothing the LAN can reach — and updates
-  itself. Run from an administrator PowerShell:
+  itself. A Windows computer can run models for the home; apps not yet, and
+  the script says so before it changes anything. Run from an administrator
+  PowerShell:
 
     Set-ExecutionPolicy -Scope Process Bypass -Force
     irm https://daedalus.toscanini.me/install.ps1 | iex
@@ -59,6 +61,9 @@ $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw "run this from an administrator PowerShell (the service needs it)"
 }
+
+# The same words as the "Run apps" switch (agent/src/node/checks/needs.rs).
+Write-Host "Daedalus does not run apps on Windows yet. It can run models."
 
 # Release asset name -> file name beside the service. Both are required.
 $assets = @{

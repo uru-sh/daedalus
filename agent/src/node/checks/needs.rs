@@ -4,6 +4,9 @@
 use super::{check, disk, size, Arch, Ask, Check, Here, Kind, System, GB};
 use crate::core::allow::Entry;
 
+/// Said wherever a Windows is asked for an app.
+pub const NOT_ON_WINDOWS: &str = "Daedalus does not run apps on Windows yet. It can run models.";
+
 /// An image takes this many times its download while it is brought: it is
 /// there packed and unpacked at once. 36 of this program's own apps' images,
 /// 2026-12-25: unpacked they are 1.8 to 3.9 times their download.
@@ -176,8 +179,19 @@ fn apps(here: &Here) -> Vec<Check> {
             memory(here, who, LINUX_MEMORY, "them"),
             disk(here, who, DISK, here.disk),
         ],
-        // The agent runs none on Windows (`os::containers::SUPPORTED`).
-        Kind::Windows => Vec::new(),
+        // Models yes, apps not yet (`os::containers::SUPPORTED`).
+        Kind::Windows => vec![check(
+            here,
+            Ask {
+                id: "system",
+                name: "System",
+                who,
+                needs: "Linux or a Mac".into(),
+                found: Some(here.system.as_ref().map_or("Windows".into(), named)),
+                ok: false,
+                todo: "It can run models; apps not yet.",
+            },
+        )],
     }
 }
 

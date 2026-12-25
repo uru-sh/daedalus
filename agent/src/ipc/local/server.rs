@@ -317,7 +317,7 @@ fn containers_here(shared: &Shared) -> Result<(), ApiError> {
     let why = if !shared.role.link {
         "your home runs its apps with its system"
     } else if !crate::os::containers::SUPPORTED {
-        "this agent runs apps on Linux and on a Mac"
+        crate::node::checks::NOT_ON_WINDOWS
     } else {
         return Ok(());
     };

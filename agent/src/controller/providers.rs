@@ -369,8 +369,8 @@ fn asset_test(hello: &Hello, v: &str) -> Result<NameTest, String> {
         "linux" => {}
         os => return Err(format!("no Lemonade installer for {os}")),
     }
-    let (deb, rpm) = match hello.arch.as_str() {
-        "amd64" | "x86_64" => ("amd64", "x86_64"),
+    let (cpu, rpm) = match hello.arch.as_str() {
+        "amd64" | "x86_64" => ("x64", "x86_64"),
         "arm64" | "aarch64" => ("arm64", "aarch64"),
         arch => return Err(format!("no Lemonade package for {arch}")),
     };
@@ -394,16 +394,10 @@ fn asset_test(hello: &Hello, v: &str) -> Result<NameTest, String> {
             }
         ));
     }
-    let (head, tail) = (format!("lemonade-server_{v}-"), format!("_{deb}.deb"));
-    Ok(Box::new(move |n| {
-        n.strip_prefix(&head)
-            .and_then(|s| s.strip_suffix(&tail))
-            .and_then(|l| {
-                l.strip_prefix("debian")
-                    .or_else(|| l.strip_prefix("ubuntu"))
-            })
-            .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
-    }))
+    // Its `.deb` asks for libraries that no Debian or Ubuntu has yet; the
+    // portable build runs on both.
+    let name = format!("lemonade-embeddable-{v}-ubuntu-{cpu}.tar.gz");
+    Ok(Box::new(move |n| n == name))
 }
 
 fn install(

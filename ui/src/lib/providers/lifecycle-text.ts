@@ -9,6 +9,7 @@ import type { ProviderInstall } from '../../host/controller/generated'
 const METHOD: Record<ProviderInstall['method'], string> = {
   msi: 'MSI',
   pkg: 'macOS package',
+  archive: 'By Daedalus',
   deb: '.deb package',
   rpm: '.rpm package',
 }

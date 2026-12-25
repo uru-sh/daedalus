@@ -430,7 +430,9 @@ install_linux() {
   fi
   base="https://github.com/$REPO/releases/download/$tag"
 
-  # An install that was cut may have left packages half there.
+  # An install that was cut may have left files half written, and packages
+  # half there.
+  rm -f "$RECORD.new" "$DATA/made.json.new" "$BIN/daedalus-agent.new" "$BIN/daedalus-agent-tray.new"
   if [ -s "$RECORD" ] && [ -n "$(dpkg --audit)" ]; then
     echo "finishing what an earlier install left half done"
     # One that was cut while it was unpacked is brought again, so the lists

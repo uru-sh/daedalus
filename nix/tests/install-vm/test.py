@@ -3,6 +3,7 @@ import os
 import re
 import shlex
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,6 +20,7 @@ WHO = "daedalus-apps"
 ROWS = "/var/lib/daedalus-apps/apps/memos/rows"
 cookie = None
 machines = []
+here = threading.local()
 
 
 # ── the home ──────────────────────────────────────────────────────────────
@@ -100,6 +102,7 @@ def computer(name, of, memory=3072, disk=None, card=3):
         name=name,
     )
     m.at = at
+    here.last = m
     machines.append(m)
     return m
 
@@ -425,6 +428,9 @@ try:
             except Exception as e:
                 found.append(f"{name}: {e!r}"[:3000])
                 print("FAILED", found[-1])
+                # The next one has its address.
+                if here.last.booted:
+                    here.last.crash()
 
         def others():
             for s in SYSTEMS:

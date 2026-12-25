@@ -235,6 +235,8 @@ def case_whole(system, image, key):
 
     print(system, "an app of two parts, with its data")
     m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent allow on providers 2>&1")
+    # The same switch, and it waits until the apps can run.
+    print(m.succeed("daedalus-agent containers on 2>&1", timeout=120))
     m.succeed(f"cat >/run/plan.json <<'END'\n{PLAN}\nEND")
     print(m.succeed("daedalus-agent containers apply /run/plan.json 2>&1", timeout=900))
     opens(m)
@@ -339,8 +341,7 @@ def case_cut(system, image, name, moment):
     print(install(m))
     well(m)
     # Podman works for the account of the apps.
-    m.succeed("daedalus-agent allow on apps")
-    m.wait_until_succeeds("daedalus-agent containers status", timeout=60)
+    m.succeed("daedalus-agent containers on 2>&1", timeout=120)
     m.shutdown()
 
 

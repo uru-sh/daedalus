@@ -72,7 +72,7 @@ nix build --out-link "$work/driver" "$root#vmtest-install"
 mkdir "$work/run"
 cd "$work/run"
 INSTALL_FEED="$work/feed" INSTALL_SYSTEMS="$*" INSTALL_CASES="${INSTALL_CASES:-whole cut small refused}" \
-  XDG_RUNTIME_DIR="$work/run" TMPDIR="$work/run" "$work/driver/bin/nixos-test-driver" -o "$work/run" &
+  PYTHONUNBUFFERED=1 XDG_RUNTIME_DIR="$work/run" TMPDIR="$work/run" "$work/driver/bin/nixos-test-driver" -o "$work/run" &
 driver=$!
 wait "$driver"
 echo INSTALL_OK

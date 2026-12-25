@@ -1,0 +1,35 @@
+#cloud-config
+users:
+  - name: ana
+    gecos: Ana
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+write_files:
+  - path: /etc/systemd/system/test-door.service
+    content: |
+      [Unit]
+      Description=The test's root shell
+      Requires=dev-hvc0.device
+      After=dev-hvc0.device
+      [Service]
+      ExecStart=/usr/local/sbin/test-door
+      KillSignal=SIGHUP
+      [Install]
+      WantedBy=multi-user.target
+  - path: /usr/local/sbin/test-door
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      export USER=root HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      cd /tmp
+      exec </dev/hvc0 >/dev/hvc0
+      while ! exec 2>/dev/ttyS0; do sleep 0.1; done
+      echo "connecting to host..." >&2
+      stty -F /dev/hvc0 raw -echo
+      echo "Spawning backdoor root shell..."
+      PS1= exec /bin/bash --norc /dev/hvc0
+runcmd:
+  - systemctl mask serial-getty@hvc0.service
+  - systemctl enable test-door.service
+  - systemctl start --no-block test-door.service

@@ -1,0 +1,414 @@
+import json
+import os
+import re
+import shlex
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+
+# From agent/e2e-install.sh: a release of this tree, with the installer beside
+# it, and which systems to try.
+FEED = os.environ["INSTALL_FEED"]
+SYSTEMS = os.environ["INSTALL_SYSTEMS"].split()
+CASES = os.environ["INSTALL_CASES"].split()
+HOME_AT = "192.168.1.1"
+INSTALL = f"curl -fsSL http://{HOME_AT}:8000/install.sh"
+PASSWORD = "a long enough passphrase"
+MODEL = "Tiny-Test-Model-GGUF"
+WHO = "daedalus-apps"
+ROWS = "/var/lib/daedalus-apps/apps/memos/rows"
+cookie = None
+machines = []
+
+
+# ── the home ──────────────────────────────────────────────────────────────
+
+def as_home(words, user=USER):
+    return f"setpriv --reuid={user} --regid=users --clear-groups {words}"
+
+
+def ask(path, body=None):
+    """A request of the owner's browser to the home."""
+    more = f"-H {shlex.quote('cookie: ' + cookie)} " if cookie else ""
+    if body is not None:
+        more += f"--data {shlex.quote(json.dumps(body))} "
+    return home.succeed(as_home(
+        f"curl -sS -i --max-time 60 --unix-socket /run/daedalus-web/web.sock -H 'host: {SITE}' "
+        f"-H 'origin: https://{SITE}' -H 'sec-fetch-site: same-origin' -H 'content-type: application/json' "
+        f"{more} http://{SITE}{path}"
+    )).replace("\r", "")
+
+
+asked = 0
+
+
+def value(id, data=None):
+    global asked
+    asked += 1
+    out = ask(f"/operations/{id}", {
+        "id": id, "version": 1, "revision": REVISION,
+        "requestId": f"00000000-0000-4000-8000-{asked:012}", "input": data})
+    head, body = out.split("\n\n", 1)
+    assert " 200" in head.split("\n", 1)[0], out
+    return json.loads(body)["value"]
+
+
+def owner():
+    """The first owner signs in; the key is what Ana pastes."""
+    global cookie
+    home.wait_for_unit("daedalus-controller")
+    home.wait_until_succeeds(as_home(
+        f"curl -sS --unix-socket /run/daedalus-web/web.sock -H 'host: {SITE}' http://{SITE}/access/api/session"), timeout=60)
+    code = home.succeed(f"su - {USER} -c daedalus-access-setup").strip().split("\n")[-1].strip()
+    out = ask("/access/api/setup", {"code": code, "username": "alice", "password": PASSWORD})
+    assert " 200" in out.split("\n", 1)[0], out
+    cookie = next(l for l in out.split("\n") if l.lower().startswith("set-cookie:")).split(":", 1)[1].split(";")[0].strip()
+    return value("machine.list")["controller"]["fingerprint"]
+
+
+def let_in():
+    """The one that waits, approved: its id."""
+    def waiting():
+        return [m["pending"] for m in value("machine.list")["machines"] if m["pending"]]
+
+    retry(lambda _: waiting() != [], timeout_seconds=90)
+    new = waiting()[0]
+    out = ask("/access/api/machine/approve", {"id": new["id"], "publicKey": new["public_key"], "password": PASSWORD})
+    assert " 200" in out.split("\n", 1)[0], out
+    connected(new["id"])
+    return new["id"]
+
+
+def connected(id):
+    retry(lambda _: any(n["id"] == id and n["connected"] for n in value("machines.machine_nodes")), timeout_seconds=120)
+
+
+# ── a new computer ────────────────────────────────────────────────────────
+
+def computer(name, of, memory=3072, disk=None):
+    at = f"{os.getcwd()}/{name}.qcow2"
+    more = [disk] if disk else []
+    subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", of, "-f", "qcow2", at, *more], check=True)
+    m = create_machine(
+        f"{QEMU}/qemu-system-x86_64 -enable-kvm -cpu host -m {memory} -smp 2 -no-reboot"
+        f" -drive file={at},if=virtio,format=qcow2,cache=unsafe"
+        f" -drive file={SEED},if=virtio,format=raw,readonly=on"
+        " -netdev user,id=out -device virtio-net-pci,netdev=out,mac=52:54:00:aa:00:01"
+        ' -netdev vde,id=house,sock="$QEMU_VDE_SOCKET_1" -device virtio-net-pci,netdev=house,mac=52:54:00:aa:00:02'
+        " $QEMU_OPTS",
+        name=name,
+    )
+    m.at = at
+    machines.append(m)
+    return m
+
+
+def up(m):
+    m.start()
+    m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=240)
+
+
+def off():
+    """The driver waits for ever for a computer it did not start by itself."""
+    for m in machines:
+        if m.booted:
+            m.crash()
+
+
+def install(m, more=""):
+    # As Ana runs it: with sudo, and nobody to press Enter.
+    return m.succeed(f"cd / && setsid -w sudo -u ana sh -o pipefail -c {shlex.quote(f'{INSTALL} | sudo sh -s -- {more}')} 2>&1", timeout=900)
+
+
+# Everything the installer may write, with when it was written.
+LOOK = (
+    "{ find /etc /opt /usr/local /usr/bin /usr/lib/systemd /var/lib/daedalus-agent /var/lib/systemd/linger /home /root"
+    " -not -path '*/logs*' -type f -printf '%p %m %U:%G %T@ %s\\n';"
+    " find /etc /usr/local -type l -printf '%p -> %l\\n';"
+    " dpkg-query -W; cat /etc/passwd /etc/group /etc/subuid; nft list ruleset 2>/dev/null; sysctl -a 2>/dev/null | grep -vE"
+    " 'random|nr_free|dentry|file-nr|inode|ns_last_pid|nr_tty|pty.nr|sched_domain|/stat|keys|cad_pid|tcp_mem|netfilter.nf_conntrack_(count|max)|perf_event_max_sample';"
+    " systemctl list-unit-files --no-legend | awk '{print $1, $2}'; } | sort"
+)
+
+
+def look(m, name, skip="^$"):
+    m.succeed(f"{{ {LOOK}; }} | grep -vE {shlex.quote(skip)} >/var/tmp/{name}")
+
+
+def differ(m, was, now):
+    return m.succeed(f"diff /var/tmp/{was} /var/tmp/{now} || true").strip()
+
+
+def pid(m, unit="daedalus-agent.service"):
+    return m.succeed(f"systemctl show -p MainPID --value {unit}").strip()
+
+
+def well(m):
+    """Installed whole."""
+    m.wait_until_succeeds("timeout 5 daedalus-agent status >/dev/null 2>&1", timeout=60)
+    m.succeed("test -z \"$(dpkg --audit)\"", "systemctl is-enabled daedalus-agent.service",
+              "test -e /var/lib/systemd/linger/ana",
+              "for p in $(cat /var/lib/daedalus-agent/packages); do dpkg-query -W -f='${db:Status-Status}\\n' $p; done"
+              " | sort -u | grep -qx installed")
+    m.fail("find /opt/daedalus-agent /var/lib/daedalus-agent -name '*.new' | grep .")
+
+
+def podman(words):
+    return (f"cd / && setpriv --reuid={WHO} --regid={WHO} --clear-groups env HOME=/var/lib/daedalus-apps/home "
+            f"XDG_RUNTIME_DIR=/run/user/$(id -u {WHO}) podman {words}")
+
+
+def sql(m, words):
+    return m.succeed(podman(f"exec daedalus-memos.database psql -U memos -d memos -tAc {shlex.quote(words)}")).strip()
+
+
+def opens(m):
+    m.wait_until_succeeds("curl --silent --fail --max-time 10 http://memos.localhost/healthz", timeout=240)
+
+
+def firewall(m, system):
+    """What the distribution brings, on, with everything new from outside refused."""
+    if system.startswith("ubuntu"):
+        m.succeed("ufw --force enable")
+        assert "deny (incoming)" in m.succeed("ufw status verbose")
+    else:
+        m.succeed("apt-get -qq update && apt-get -qq install -y nftables >/dev/null",
+                  "cp /usr/share/doc/nftables/examples/workstation.nft /etc/nftables.conf",
+                  "systemctl enable --now nftables && nft list ruleset | grep -q 'policy drop'")
+
+
+# ── what is tried on each system ──────────────────────────────────────────
+
+def first(system):
+    """The system as its maker gives it, started once: every case is a copy."""
+    m = computer(f"{system}-first", IMAGES[system], disk="12G")
+    m.start()
+    m.wait_until_succeeds("cloud-init status --wait >/dev/null; test $? -ne 1", timeout=300)
+    m.succeed("sync")
+    m.shutdown()
+    return m.at
+
+
+def case_whole(system, image, key):
+    m = computer(f"{system}-whole", image)
+    up(m)
+    firewall(m, system)
+    if LIST:
+        m.succeed(f"cat >/var/tmp/list.sh <<'END'\n{LIST}\nEND", "bash /var/tmp/list.sh /var/tmp/looks/before")
+
+    print(system, "one line installs it, and it asks to join")
+    said = install(m, f"--key {key} --at {HOME_AT}:{PORT}")
+    print(said)
+    assert "Daedalus puts this on the computer" in said and "podman" in said
+    well(m)
+    id = let_in()
+
+    print(system, "again: nothing changes")
+    look(m, "once")
+    was = pid(m)
+    said = install(m)
+    look(m, "twice")
+    assert differ(m, "once", "twice") == "" and pid(m) == was, differ(m, "once", "twice")
+    assert "Daedalus puts this" not in said and "is here already" in said, said
+
+    print(system, "an app of two parts, with its data")
+    m.succeed("daedalus-agent allow on apps", "daedalus-agent allow on providers")
+    m.succeed(f"cat >/run/plan.json <<'END'\n{PLAN}\nEND")
+    print(m.succeed("daedalus-agent containers apply /run/plan.json 2>&1", timeout=900))
+    opens(m)
+    sql(m, "create table the_test as select 42 as n")
+    # Nobody runs a container as root.
+    assert m.succeed("podman ps -aq").strip() == ""
+    assert m.succeed(f"ps -o user:32= -C memos | sort -u").split() != ["root"]
+
+    print(system, "a model, put there by the home")
+    did = value("provider.install", {"machine": id, "version": "v2026.52.0"})
+    assert did["ok"], did
+    m.wait_until_succeeds("curl -sf http://127.0.0.1:13305/api/v1/health", timeout=300)
+    print(m.succeed("systemctl status lemond.service --no-pager | head -20; ls -la /etc/systemd/system/lemond.service"))
+    assert m.succeed("ps -o user= -p $(systemctl show -p MainPID --value lemond.service)").strip() != "root"
+    value("machine.policy", {"id": id, "set": {"providers": {"lemonade": {"port": 13305, "offer": True}}}})
+    # The first load fetches the program that runs it, and the model.
+    m.succeed(f"curl -sf --max-time 800 -H 'content-type: application/json' --data "
+              f"'{{\"model_name\": \"{MODEL}\"}}' http://127.0.0.1:13305/api/v1/pull", timeout=900)
+    did = value("providers.load_provider_model", {"machine": id, "kind": "lemonade", "model": MODEL, "pinned": False, "replacing": None})
+    assert did["ok"], did
+    answers(system, id)
+    # The firewall is still shut: the home came by the computer's own line.
+    home.fail("curl -s --max-time 5 http://192.168.1.9:13305/api/v1/health")
+
+    print(system, "the computer starts again")
+    m.shutdown()
+    up(m)
+    connected(id)
+    opens(m)
+    assert sql(m, "select n from the_test") == "42"
+    m.wait_until_succeeds("curl -sf http://127.0.0.1:13305/api/v1/health", timeout=120)
+    answers(system, id)
+    value("nodes.revoke_node", {"id": id})
+    value("nodes.forget_node", {"id": id})
+
+    if LIST:
+        print(system, "taken off: the computer is as it was")
+        print(m.succeed("daedalus-agent uninstall everything --sure 2>&1"))
+        m.succeed("bash /var/tmp/list.sh /var/tmp/looks/after")
+        left = m.succeed("cd /var/tmp/looks; for w in $(ls before); do diff before/$w after/$w | sed -n \"s,^[<>],$w &,p\"; done || true")
+        wrong = [l for l in left.splitlines() if not EXPECTED.search(l)]
+        assert not wrong, "\n".join(wrong)
+    m.shutdown()
+
+
+# What the system itself writes meanwhile, and the account that stays
+# (nix/tests/remove-vm/test.py says why).
+EXPECTED = re.compile(
+    r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit)"
+    r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab)|daedalus-apps:|/etc/(passwd|group|shadow|gshadow|subuid|subgid)-?$")
+
+
+def answers(system, id):
+    """An app of the home asks a name, and this computer answers."""
+    site = home.succeed("cat /var/lib/test-site/nodes.json")
+    doc = json.loads(site)
+    doc["bindings"] = {system: {"machine": id, "kind": "lemonade", "model": MODEL, "revision": 1}}
+    home.succeed(f"cat >/var/lib/test-site/nodes.json <<'END'\n{json.dumps(doc)}\nEND")
+    body = json.dumps({"model": system, "max_tokens": 16, "messages": [{"role": "user", "content": "Say hello."}]})
+
+    def once(_):
+        said = home.execute(
+            f"word=$(cat {MODELS_KEY}); setpriv --reuid=990 --clear-groups curl -sS --max-time 120 --unix-socket /run/test-home/models.sock"
+            f" -H \"authorization: Bearer $word\" -H 'content-type: application/json' --data {shlex.quote(body)}"
+            f" http://models.test/{system}/v1/chat/completions")[1]
+        print(system, "said", said[:600])
+        try:
+            return bool(json.loads(said)["choices"][0]["message"])
+        except (ValueError, KeyError, IndexError):
+            return False
+
+    retry(once, timeout_seconds=300)
+
+
+MOMENTS = {
+    "packages come": "ls /var/cache/apt/archives/partial/* /var/cache/apt/archives/podman*",
+    "packages are unpacked": "dpkg-query -W -f='${db:Status-Status}\\n' podman | grep -E 'unpacked|half'",
+    "the program comes": "ls /opt/daedalus-agent/bin",
+    "the program is there": "ls /opt/daedalus-agent/bin/daedalus-agent",
+    "its service is written": "ls /etc/systemd/system/daedalus-agent.service",
+    "its settings are written": "ls /var/lib/daedalus-agent/config.toml",
+}
+
+
+def case_cut(system, image, name, moment):
+    m = computer(f"{system}-cut-{list(MOMENTS).index(name)}", image, memory=2048)
+    up(m)
+    m.succeed(f"cat >/run/cut.sh <<'END'\nwhile ! {{ {moment}; }} >/dev/null 2>&1; do sleep 0.02; done\n"
+              "echo b >/proc/sysrq-trigger\nEND",
+              "systemd-run --unit=cut --collect bash /run/cut.sh",
+              f"systemd-run --unit=first --collect -E SUDO_USER=ana sh -c {shlex.quote(INSTALL + ' | sh')}")
+    m.wait_for_shutdown()
+    up(m)
+    print(system, "cut when", name)
+    print(install(m))
+    well(m)
+    # Podman works for the account of the apps.
+    m.succeed("daedalus-agent allow on apps")
+    m.wait_until_succeeds("daedalus-agent containers status", timeout=60)
+    m.shutdown()
+
+
+def case_small(system, image):
+    """Too little of something is said before anything is there."""
+    m = computer(f"{system}-small", image, memory=900)
+    up(m)
+    m.succeed("fallocate -l $(( ($(df -Pk / | awk 'NR == 2 {print $4}') - 900000) * 1024 )) /var/tmp/full")
+    look(m, "before")
+    said = m.fail(f"{INSTALL} | sh 2>&1")
+    look(m, "after")
+    print(said)
+    assert "1.5 GB of free disk" in said and "Nothing was changed" in said, said
+    assert differ(m, "before", "after") == "", differ(m, "before", "after")
+    m.succeed("rm /var/tmp/full")
+    print(install(m))
+    well(m)
+    said = m.fail("daedalus-agent allow on apps 2>&1")
+    print(said)
+    assert "Apps need 2 GB of memory" in said, said
+    m.shutdown()
+
+
+def case_refused(system, image):
+    """Every computer it is not for: a sentence, and nothing written."""
+    m = computer(f"{system}-refused", image, memory=2048)
+    up(m)
+    look(m, "before")
+
+    def refused(words, before="true"):
+        said = m.fail(f"{INSTALL} >/run/i.sh; unshare -m sh -c {shlex.quote(before + ' && sh /run/i.sh')} 2>&1")
+        print(said)
+        assert words in said and "Nothing was changed on this computer" in said, said
+
+    def other(lines):
+        return f"printf '{lines}' >/run/other && mount --bind /run/other $(readlink -f /etc/os-release)"
+
+    if system == "debian-12":
+        refused("Daedalus needs Debian 13 or newer. This computer has Debian GNU/Linux 12 (bookworm).")
+    else:
+        refused("This computer has Fedora Linux 44", other('ID=fedora\\nVERSION_ID=44\\nPRETTY_NAME="Fedora Linux 44"\\n'))
+        refused("Daedalus needs Ubuntu 24.04 or newer", other('ID=ubuntu\\nVERSION_ID=22.04\\nPRETTY_NAME="Ubuntu 22.04.5 LTS"\\n'))
+        refused("does not run it", "mount -t tmpfs none /run/systemd")
+        refused("cgroups v2", "mount -t tmpfs none /sys/fs/cgroup")
+        refused("This is a container (docker)", "touch /run/.containerenv && mount -t tmpfs none /run/systemd && echo docker >/run/systemd/container")
+        m.succeed("rm -f /run/.containerenv")
+    look(m, "after")
+    assert differ(m, "before", "after") == "", differ(m, "before", "after")
+    m.shutdown()
+
+
+with subtest("a home, with its owner"):
+    start_all()
+    key = owner()
+    MODELS_KEY = home.succeed(f"find {KEYS} /home /var/lib -name models-key 2>/dev/null | head -1").strip()
+    assert MODELS_KEY
+    home.copy_from_host(FEED, "/var/lib/feed")
+    home.succeed("systemd-run --unit=feed --collect -p WorkingDirectory=/var/lib/feed python3 -m http.server 8000")
+    home.wait_until_succeeds("curl -sf http://127.0.0.1:8000/install.sh >/dev/null")
+
+found = []
+
+# Two at a time, each a computer of its own; the whole ones have one address,
+# so one of them at a time.
+try:
+    with ThreadPoolExecutor(2) as two:
+        images = dict(zip(SYSTEMS + ["debian-12"], two.map(first, SYSTEMS + ["debian-12"])))
+
+        def whole():
+            for s in SYSTEMS:
+                run(f"{s}: whole", case_whole, s, images[s], key)
+
+        def run(name, case, *args):
+            try:
+                case(*args)
+                print("DONE", name)
+            except Exception as e:
+                found.append(f"{name}: {e!r}"[:3000])
+                print("FAILED", found[-1])
+
+        def others():
+            for s in SYSTEMS:
+                if "refused" in CASES:
+                    run(f"{s}: refused", case_refused, s, images[s])
+                if "small" in CASES:
+                    run(f"{s}: small", case_small, s, images[s])
+                if "cut" in CASES:
+                    for name, moment in MOMENTS.items():
+                        run(f"{s}: cut when {name}", case_cut, s, images[s], name, moment)
+            if "refused" in CASES:
+                run("debian-12: refused", case_refused, "debian-12", images["debian-12"])
+
+        jobs = [two.submit(others)] + ([two.submit(whole)] if "whole" in CASES else [])
+        for j in jobs:
+            j.result()
+finally:
+    off()
+
+if not LIST:
+    print("NOT TRIED: taking it off again (nix/tests/remove-vm is not in this tree)")
+assert not found, "\n\n".join(found)

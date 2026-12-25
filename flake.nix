@@ -197,6 +197,13 @@
           inherit pkgs;
           host = mkTestHost ./nix/tests/example-host;
         };
+        # The installer on the systems as Ubuntu and Debian publish them: what
+        # agent/e2e-install.sh runs.
+        vmtest-install = import ./nix/tests/install-vm {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/example-host;
+          agent = self.packages.${system}.daedalus-agent;
+        };
         # Each tool of the sample list, from its maker's own build.
         tools = pkgs.linkFarm "tools" (mkTestHost ./nix/tests/all-modules).config.fleet.tools.packages;
         daedalus-agent = pkgs.callPackage ./nix/pkgs/daedalus-agent.nix { };

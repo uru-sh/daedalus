@@ -107,6 +107,8 @@ def computer(name, of, memory=3072, disk=None, card=3):
 def up(m):
     m.start()
     m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=240)
+    # The home still holds the calls of one whose power was cut, by their numbers.
+    m.succeed("sysctl -qw net.ipv4.ip_local_port_range=\"$(shuf -i 20000-50000 -n 1) 60999\"")
 
 
 def off():
@@ -162,7 +164,8 @@ def well(m):
               "test -e /var/lib/systemd/linger/ana",
               "for p in $(cat /var/lib/daedalus-agent/packages); do dpkg-query -W -f='${db:Status-Status}\\n' $p; done"
               " | sort -u | grep -qx installed")
-    m.fail("find /opt/daedalus-agent /var/lib/daedalus-agent -name '*.new' | grep .")
+    half = m.succeed("find /opt/daedalus-agent /var/lib/daedalus-agent -name '*.new' -printf '%p %s %T+\\n'; date").strip()
+    assert "\n" not in half, "half written: " + half
 
 
 def podman(words):
@@ -209,7 +212,7 @@ def nobody_else(m):
 
 
 def case_whole(system, image, key):
-    m = computer(f"{system}-whole", image, card=2)
+    m = computer(f"{system}-whole", image, memory=4096, card=2)
     up(m)
     firewall(m, system)
     if LIST:
@@ -231,7 +234,7 @@ def case_whole(system, image, key):
     assert "Daedalus puts this" not in said and "is here already" in said, said
 
     print(system, "an app of two parts, with its data")
-    m.succeed("daedalus-agent allow on apps", "daedalus-agent allow on providers")
+    m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent allow on providers 2>&1")
     m.succeed(f"cat >/run/plan.json <<'END'\n{PLAN}\nEND")
     print(m.succeed("daedalus-agent containers apply /run/plan.json 2>&1", timeout=900))
     opens(m)
@@ -270,7 +273,9 @@ def case_whole(system, image, key):
     if LIST:
         print(system, "taken off: the computer is as it was")
         print(m.succeed("daedalus-agent uninstall everything --sure 2>&1"))
-        m.succeed("bash /var/tmp/list.sh /var/tmp/looks/after")
+        m.succeed("bash /var/tmp/list.sh /var/tmp/looks/after",
+                  # How much went by is no difference.
+                  "sed -i -E 's/packets [0-9]+ bytes [0-9]+//' /var/tmp/looks/*/firewall")
         left = m.succeed("cd /var/tmp/looks; for w in $(ls before); do diff before/$w after/$w | sed -n \"s,^[<>],$w &,p\"; done || true")
         wrong = [l for l in left.splitlines() if not EXPECTED.search(l)]
         assert not wrong, "\n".join(wrong)
@@ -323,7 +328,11 @@ def case_cut(system, image, name, moment):
               "echo b >/proc/sysrq-trigger\nEND",
               "systemd-run --unit=cut --collect bash /run/cut.sh",
               f"systemd-run --unit=first --collect -E SUDO_USER=ana sh -c {shlex.quote(INSTALL + ' | sh')}")
-    retry(lambda _: m.process.poll() is not None, timeout_seconds=300)
+    try:
+        retry(lambda _: m.process.poll() is not None, timeout_seconds=120)
+    except Exception:
+        print(system, "was not cut when", name, m.execute("journalctl --no-pager -u first -u cut | tail -40; ls -la /opt")[1])
+        raise
     m.wait_for_shutdown()
     up(m)
     print(system, "cut when", name)

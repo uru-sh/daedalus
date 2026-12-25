@@ -433,6 +433,9 @@ install_linux() {
   # An install that was cut may have left packages half there.
   if [ -s "$RECORD" ] && [ -n "$(dpkg --audit)" ]; then
     echo "finishing what an earlier install left half done"
+    # One that was cut while it was unpacked is brought again, so the lists
+    # come first: they may be as half there.
+    apt -qq update >&2
     DEBIAN_FRONTEND=noninteractive dpkg --configure -a >&2 || true
     apt -y --fix-broken install >&2
   fi

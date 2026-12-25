@@ -471,6 +471,36 @@ fn an_older_agent_and_an_older_home_are_understood() {
     assert_eq!(s.checks[3].id, "sleep");
 }
 
+/// What a person is told to add by hand is what the installer adds.
+#[test]
+fn the_installer_brings_what_the_checks_ask_for() {
+    let mut here = Here {
+        kind: Kind::Linux,
+        system: Some(System {
+            like: vec!["ubuntu".into(), "debian".into()],
+            ..Here::plenty().system.unwrap_or_default()
+        }),
+        ..Here::plenty()
+    };
+    here.rootless.as_mut().unwrap().podman = None;
+    let said = look(Entry::Apps, &here);
+    let wrong = said
+        .iter()
+        .filter_map(|c| c.wrong.as_deref())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let script = include_str!("../../../install.sh");
+    let brings = script
+        .lines()
+        .find_map(|l| l.strip_prefix("APPS=\""))
+        .unwrap();
+    let brings = brings.trim_end_matches('"');
+    assert!(
+        wrong.contains(&format!("sudo apt install -y {brings}")),
+        "{wrong}"
+    );
+}
+
 /// The computer the tests run on is read, and fast enough to do as a page opens.
 #[test]
 fn this_computer_is_read_within_a_second() {

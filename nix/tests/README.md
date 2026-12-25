@@ -52,6 +52,9 @@ Each uses its own rootless Podman instance.
   killed, the power cut at each step of the start, a part that never answers, another
   app that tries to reach one, and the removal. In the agent's, the page is opened at its
   name, and another user and another app's container are refused.
+- `agent/e2e-install.sh` puts the installer on the systems as Ubuntu and Debian publish
+  them (`install-vm/`), beside a home that has no way out. It needs the network, so it
+  is run by hand and not as a build; the script's first lines say what it tries.
 - `nix build --no-link -L .#vmtest-front` runs an app that left the proxy: the control
   plane's user gets to it, and no other user, no other app's container.
 - `nix build --no-link -L .#vmtest-observe` checks routed IPv4 accounting, traffic

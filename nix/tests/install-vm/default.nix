@@ -35,9 +35,16 @@ let
   };
   # What the maker of a cloud says to a new computer: its name, Ana, its two
   # networks and the test's way in.
+  # The project's own servers are no part of a test: nothing here finds them.
+  names = lib.importJSON ../../../agent/names/names.json;
+  nowhere = lib.concatMapStringsSep " " (n: names.${n}) [
+    "site"
+    "meet"
+    "meeting"
+  ];
   seed = pkgs.runCommand "seed.iso" { nativeBuildInputs = [ pkgs.cdrkit ]; } ''
     mkdir seed
-    cp ${./user-data} seed/user-data
+    substitute ${./user-data} seed/user-data --replace-fail @nowhere@ '${nowhere}'
     cp ${./network-config} seed/network-config
     printf 'instance-id: studio\nlocal-hostname: studio\n' >seed/meta-data
     genisoimage -quiet -J -r -V cidata -o $out seed
@@ -51,6 +58,8 @@ in
   # The new computers are no NixOS: the script starts them itself.
   nodes.home = {
     imports = [ machines.home ];
+    # It speaks with the computers of the test and nobody else.
+    virtualisation.restrictNetwork = true;
     # Settings of its own, for the script to give a name to a model.
     environment.etc."nixos/site".source = lib.mkForce "/var/lib/test-site";
     environment.systemPackages = [ pkgs.python3 ];
@@ -95,6 +104,7 @@ in
         KEYS = "${config.fleet.machineState}/controller";
         QEMU = "${pkgs.qemu_test}/bin";
         IMAGES = lib.mapAttrs (_: i: "${pkgs.fetchurl i}") images;
+        NOWHERE = lib.splitString " " nowhere;
         SEED = "${seed}";
         PLAN = builtins.readFile ./plan.json;
         # The list the test of the removal compares; it is that test's.

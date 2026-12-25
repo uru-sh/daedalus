@@ -6,6 +6,10 @@ users:
     sudo: ALL=(ALL) NOPASSWD:ALL
     lock_passwd: true
 write_files:
+  - path: /etc/hosts
+    append: true
+    content: |
+      127.0.0.1 @nowhere@
   - path: /etc/systemd/system/test-door.service
     content: |
       [Unit]
@@ -29,7 +33,9 @@ write_files:
       stty -F /dev/hvc0 raw -echo
       echo "Spawning backdoor root shell..."
       PS1= exec /bin/bash --norc /dev/hvc0
+bootcmd:
+  - systemctl mask --now --no-block serial-getty@hvc0.service
 runcmd:
-  - systemctl mask serial-getty@hvc0.service
+  - systemctl mask --now serial-getty@hvc0.service
   - systemctl enable test-door.service
   - systemctl start --no-block test-door.service

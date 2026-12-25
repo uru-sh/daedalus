@@ -84,7 +84,7 @@ def connected(id):
 
 # ── a new computer ────────────────────────────────────────────────────────
 
-def computer(name, of, memory=3072, disk=None):
+def computer(name, of, memory=3072, disk=None, card=3):
     at = f"{os.getcwd()}/{name}.qcow2"
     more = [disk] if disk else []
     subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", of, "-f", "qcow2", at, *more], check=True)
@@ -93,7 +93,8 @@ def computer(name, of, memory=3072, disk=None):
         f" -drive file={at},if=virtio,format=qcow2,cache=unsafe"
         f" -drive file={SEED},if=virtio,format=raw,readonly=on"
         " -netdev user,id=out -device virtio-net-pci,netdev=out,mac=52:54:00:aa:00:01"
-        ' -netdev vde,id=house,sock="$QEMU_VDE_SOCKET_1" -device virtio-net-pci,netdev=house,mac=52:54:00:aa:00:02'
+        ' -netdev vde,id=house,sock="$QEMU_VDE_SOCKET_1" -device virtio-net-pci,netdev=house,mac=52:54:00:aa:00:0'
+        f"{card}"
         " $QEMU_OPTS",
         name=name,
     )
@@ -116,7 +117,7 @@ def off():
 
 def install(m, more=""):
     # As Ana runs it: with sudo, and nobody to press Enter.
-    return m.succeed(f"cd / && setsid -w sudo -u ana sh -o pipefail -c {shlex.quote(f'{INSTALL} | sudo sh -s -- {more}')} 2>&1", timeout=900)
+    return m.succeed(f"cd / && setsid -w sudo -u ana bash -o pipefail -c {shlex.quote(f'{INSTALL} | sudo sh -s -- {more}')} 2>&1", timeout=900)
 
 
 # Everything the installer may write, with when it was written.
@@ -124,14 +125,14 @@ LOOK = (
     "{ find /etc /opt /usr/local /usr/bin /usr/lib/systemd /var/lib/daedalus-agent /var/lib/systemd/linger /home /root"
     " -not -path '*/logs*' -type f -printf '%p %m %U:%G %T@ %s\\n';"
     " find /etc /usr/local -type l -printf '%p -> %l\\n';"
-    " dpkg-query -W; cat /etc/passwd /etc/group /etc/subuid; nft list ruleset 2>/dev/null; sysctl -a 2>/dev/null | grep -vE"
+    " dpkg-query -W; cat /etc/passwd /etc/group /etc/subuid; nft -s list ruleset 2>/dev/null; sysctl -a 2>/dev/null | grep -vE"
     " 'random|nr_free|dentry|file-nr|inode|ns_last_pid|nr_tty|pty.nr|sched_domain|/stat|keys|cad_pid|tcp_mem|netfilter.nf_conntrack_(count|max)|perf_event_max_sample';"
     " systemctl list-unit-files --no-legend | awk '{print $1, $2}'; } | sort"
 )
 
 
-def look(m, name, skip="^$"):
-    m.succeed(f"{{ {LOOK}; }} | grep -vE {shlex.quote(skip)} >/var/tmp/{name}")
+def look(m, name):
+    m.succeed(f"bash -c {shlex.quote(LOOK)} >/var/tmp/{name}")
 
 
 def differ(m, was, now):
@@ -173,23 +174,30 @@ def firewall(m, system):
     else:
         m.succeed("apt-get -qq update && apt-get -qq install -y nftables >/dev/null",
                   "cp /usr/share/doc/nftables/examples/workstation.nft /etc/nftables.conf",
-                  "systemctl enable --now nftables && nft list ruleset | grep -q 'policy drop'")
+                  "systemctl enable --now nftables && nft -s list ruleset | grep -q 'policy drop'")
 
 
 # ── what is tried on each system ──────────────────────────────────────────
 
-def first(system):
+def first(system, card):
     """The system as its maker gives it, started once: every case is a copy."""
-    m = computer(f"{system}-first", IMAGES[system], disk="12G")
+    m = computer(f"{system}-first", IMAGES[system], disk="12G", card=card)
     m.start()
     m.wait_until_succeeds("cloud-init status --wait >/dev/null; test $? -ne 1", timeout=300)
+    nobody_else(m)
     m.succeed("sync")
     m.shutdown()
     return m.at
 
 
+def nobody_else(m):
+    """The project's own servers are not to be found from a test."""
+    for name in NOWHERE:
+        assert m.succeed(f"getent ahosts {name} | cut -d' ' -f1 | sort -u").strip() == "127.0.0.1", name
+
+
 def case_whole(system, image, key):
-    m = computer(f"{system}-whole", image)
+    m = computer(f"{system}-whole", image, card=2)
     up(m)
     firewall(m, system)
     if LIST:
@@ -364,6 +372,8 @@ def case_refused(system, image):
 
 with subtest("a home, with its owner"):
     start_all()
+    # Nothing outside the house answers it.
+    home.fail("curl -s --max-time 5 https://1.1.1.1")
     key = owner()
     MODELS_KEY = home.succeed(f"find {KEYS} /home /var/lib -name models-key 2>/dev/null | head -1").strip()
     assert MODELS_KEY
@@ -373,11 +383,13 @@ with subtest("a home, with its owner"):
 
 found = []
 
-# Two at a time, each a computer of its own; the whole ones have one address,
-# so one of them at a time.
+# Two at a time, each a computer of its own.
 try:
     with ThreadPoolExecutor(2) as two:
-        images = dict(zip(SYSTEMS + ["debian-12"], two.map(first, SYSTEMS + ["debian-12"])))
+        # One it is not for, beside those it is for.
+        every = list(dict.fromkeys(SYSTEMS + (["debian-12"] if "refused" in CASES else [])))
+        SYSTEMS = [s for s in every if s != "debian-12"]
+        images = dict(zip(every, two.map(first, every, [2, 3] * 2)))
 
         def whole():
             for s in SYSTEMS:
@@ -400,7 +412,7 @@ try:
                 if "cut" in CASES:
                     for name, moment in MOMENTS.items():
                         run(f"{s}: cut when {name}", case_cut, s, images[s], name, moment)
-            if "refused" in CASES:
+            if "debian-12" in images:
                 run("debian-12: refused", case_refused, "debian-12", images["debian-12"])
 
         jobs = [two.submit(others)] + ([two.submit(whole)] if "whole" in CASES else [])

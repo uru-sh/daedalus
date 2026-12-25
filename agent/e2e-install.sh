@@ -21,7 +21,18 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+driver=""
+# A driver that is stopped leaves its computers running: they are in $work.
+clean() {
+  cd /
+  [ -z "$driver" ] || kill "$driver" 2>/dev/null || true
+  for p in /proc/[0-9]*; do
+    case "$(readlink "$p/cwd" 2>/dev/null)" in "$work"/*) kill "${p#/proc/}" 2>/dev/null || true ;; esac
+  done
+  rm -rf "$work"
+}
+trap clean EXIT
+trap 'exit 1' INT TERM
 if [ $# -eq 0 ]; then set -- ubuntu-24.04 ubuntu-26.04 debian-13; fi
 target=x86_64-unknown-linux-musl
 
@@ -61,5 +72,7 @@ nix build --out-link "$work/driver" "$root#vmtest-install"
 mkdir "$work/run"
 cd "$work/run"
 INSTALL_FEED="$work/feed" INSTALL_SYSTEMS="$*" INSTALL_CASES="${INSTALL_CASES:-whole cut small refused}" \
-  XDG_RUNTIME_DIR="$work/run" TMPDIR="$work/run" "$work/driver/bin/nixos-test-driver" -o "$work/run"
+  XDG_RUNTIME_DIR="$work/run" TMPDIR="$work/run" "$work/driver/bin/nixos-test-driver" -o "$work/run" &
+driver=$!
+wait "$driver"
 echo INSTALL_OK

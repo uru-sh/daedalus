@@ -3,6 +3,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 # From agent/e2e-install.sh: a release of this tree, with the installer beside
@@ -139,6 +140,17 @@ def differ(m, was, now):
     return m.succeed(f"diff /var/tmp/{was} /var/tmp/{now} || true").strip()
 
 
+def settled(m):
+    """The computer as it stands once the home has told it everything."""
+    def same(_):
+        look(m, "once")
+        time.sleep(8)
+        look(m, "later")
+        return differ(m, "once", "later") == ""
+
+    retry(same, timeout_seconds=120)
+
+
 def pid(m, unit="daedalus-agent.service"):
     return m.succeed(f"systemctl show -p MainPID --value {unit}").strip()
 
@@ -211,7 +223,7 @@ def case_whole(system, image, key):
     id = let_in()
 
     print(system, "again: nothing changes")
-    look(m, "once")
+    settled(m)
     was = pid(m)
     said = install(m)
     look(m, "twice")
@@ -295,7 +307,7 @@ def answers(system, id):
 
 
 MOMENTS = {
-    "packages come": "ls /var/cache/apt/archives/partial/* /var/cache/apt/archives/podman*",
+    "packages come": "find /var/cache/apt/archives -name '*.deb' | grep .",
     "packages are unpacked": "dpkg-query -W -f='${db:Status-Status}\\n' podman | grep -E 'unpacked|half'",
     "the program comes": "ls /opt/daedalus-agent/bin",
     "the program is there": "ls /opt/daedalus-agent/bin/daedalus-agent",
@@ -311,6 +323,7 @@ def case_cut(system, image, name, moment):
               "echo b >/proc/sysrq-trigger\nEND",
               "systemd-run --unit=cut --collect bash /run/cut.sh",
               f"systemd-run --unit=first --collect -E SUDO_USER=ana sh -c {shlex.quote(INSTALL + ' | sh')}")
+    retry(lambda _: m.process.poll() is not None, timeout_seconds=300)
     m.wait_for_shutdown()
     up(m)
     print(system, "cut when", name)

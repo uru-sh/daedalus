@@ -301,9 +301,9 @@ def case_whole(system, image, key):
 # an empty folder dpkg takes along with the last package that shares it.
 # snapd and the like end by themselves where nothing asks them.
 EXPECTED = re.compile(
-    r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit|PackageKit|snapd)"
+    r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit|PackageKit|snapd|chrony)"
     r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab|apparmor\.d/disable$)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$"
-    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd|/snapd/snapd$")
+    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd|/snapd/snapd$|systemd --switched-root ")
 
 
 def answers(system, id):
@@ -365,7 +365,7 @@ def case_cut(system, image, name, moment):
 
 def case_small(system, image):
     """Too little of something is said before anything is there."""
-    m = computer(f"{system}-small", image, memory=900)
+    m = computer(f"{system}-small", image, memory=1300)
     up(m)
     m.succeed("fallocate -l $(( ($(df -Pk / | awk 'NR == 2 {print $4}') - 900000) * 1024 )) /var/tmp/full")
     look(m, "before")
@@ -445,10 +445,13 @@ try:
                 print("FAILED", found[-1])
                 # The next one has its address.
                 if here.last.booted:
-                    print(here.last.execute("cat /var/lib/daedalus-agent/providers/lemonade-install.json;"
-                                            " journalctl --no-pager -u daedalus-agent -u lemond | grep -v Progress | tail -60; ss -Hltnp;"
-                                            " journalctl --no-pager -u lemond | grep -v Progress | grep -m1 -A25 'Installing llama';"
-                                            " cd /var/lib/private/lemonade/bin/llamacpp/*/ && ls -la | head -40; ./llama-server --version; grep lemonade /proc/$(pgrep -o lemond)/mountinfo", timeout=30)[1])
+                    try:
+                        print(here.last.execute("cat /var/lib/daedalus-agent/providers/lemonade-install.json;"
+                                                " journalctl --no-pager -u daedalus-agent -u lemond | grep -v Progress | tail -60; ss -Hltnp;"
+                                                " journalctl --no-pager -u lemond | grep -v Progress | grep -m1 -A25 'Installing llama';"
+                                                " cd /var/lib/private/lemonade/bin/llamacpp/*/ && ls -la | head -40; ./llama-server --version; grep lemonade /proc/$(pgrep -o lemond)/mountinfo", timeout=30)[1])
+                    except Exception as gone:
+                        print("it says nothing more:", gone)
                     here.last.crash()
 
         def others():

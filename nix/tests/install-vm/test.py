@@ -132,7 +132,7 @@ LOOK = (
     " -not -path '*/logs*' -type f -printf '%p %m %U:%G %T@ %s\\n';"
     " find /etc /usr/local -type l -printf '%p -> %l\\n';"
     " dpkg-query -W; cat /etc/passwd /etc/group /etc/subuid; nft -s list ruleset 2>/dev/null; sysctl -a 2>/dev/null | grep -vE"
-    " 'random|nr_free|dentry|file-nr|inode|ns_last_pid|nr_tty|pty.nr|sched_domain|/stat|keys|cad_pid|tcp_mem|netfilter.nf_conntrack_(count|max)|perf_event_max_sample';"
+    " 'random|nr_free|dentry|file-nr|inode|ns_last_pid|nr_tty|pty.nr|sched_domain|/stat|keys|fs.quota|cad_pid|tcp_mem|netfilter.nf_conntrack_(count|max)|perf_event_max_sample';"
     " systemctl list-unit-files --no-legend | awk '{print $1, $2}'; } | sort"
 )
 
@@ -291,10 +291,11 @@ def case_whole(system, image, key):
     m.shutdown()
 
 
-# What the system itself writes meanwhile (nix/tests/remove-vm/test.py).
+# What the system itself writes meanwhile (nix/tests/remove-vm/test.py), and
+# an empty folder dpkg takes along with the last package that shares it.
 EXPECTED = re.compile(
     r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit)"
-    r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$")
+    r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab|apparmor\.d/disable$)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$")
 
 
 def answers(system, id):
@@ -432,7 +433,7 @@ try:
                 case(*args)
                 print("DONE", name)
             except Exception as e:
-                found.append(f"{name}: {e!r}"[:3000])
+                found.append(f"{name}: {e!r}"[:9000])
                 print("FAILED", found[-1])
                 # The next one has its address.
                 if here.last.booted:

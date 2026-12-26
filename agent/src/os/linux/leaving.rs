@@ -8,7 +8,7 @@ use super::systemd::{
     manager_socket, require_root_and_systemd, session_user, systemctl, user_systemctl, INSTALL_DIR,
     SERVICE_UNIT, SESSION_UNIT,
 };
-use crate::remove::wipe::Why;
+use crate::remove::wipe::{self, Why};
 use crate::remove::{list, System};
 
 pub struct Leaving;
@@ -80,11 +80,32 @@ fn packages() -> Result<(), Why> {
     if all.is_empty() {
         return Ok(());
     }
+    let podman = all.contains(&"podman");
+    if podman {
+        let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
+        if let Some(who) = uses_podman(&passwd, Path::new("/")) {
+            return Err(Why::Theirs(format!(
+                "{who} uses podman on this computer, so it stays with what came with it"
+            )));
+        }
+        // Its own service makes these for root when the computer starts.
+        wipe::all(Path::new(STORAGE))?;
+        for dir in [
+            "/var/lib/containers",
+            "/var/lib/cni/networks",
+            "/var/lib/cni",
+        ] {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
     let mut c = std::process::Command::new("dpkg");
     c.env("DEBIAN_FRONTEND", "noninteractive");
     c.arg("--purge").args(&all);
     // It takes away what nothing needs, and fails for the rest: seen below.
     let _ = crate::exec::both(c, Duration::from_secs(600));
+    if podman && left("installed").is_empty() {
+        wipe::all(Path::new("/run/podman"))?;
+    }
     match left("installed").as_slice() {
         [] => Ok(()),
         used => Err(Why::Theirs(format!(
@@ -92,6 +113,36 @@ fn packages() -> Result<(), Why> {
             used.join(", ")
         ))),
     }
+}
+
+/// Where root's containers are.
+const STORAGE: &str = "/var/lib/containers/storage";
+
+/// Who ever kept something in podman here, beside Daedalus.
+fn uses_podman(passwd: &str, root: &Path) -> Option<String> {
+    let at = |p: &str| root.join(p.trim_start_matches('/'));
+    if used(&at(STORAGE)) {
+        return Some("root".into());
+    }
+    passwd.lines().find_map(|l| {
+        let mut f = l.split(':');
+        let (user, home) = (f.next()?, f.nth(4)?);
+        let theirs = user != super::containers::USER;
+        (theirs && used(&at(home).join(".local/share/containers/storage"))).then(|| user.into())
+    })
+}
+
+/// Podman writes a list (`images.json` and the like) the first time it keeps
+/// something, and leaves it there when that is gone again.
+fn used(storage: &Path) -> bool {
+    let inside = |d: &Path| std::fs::read_dir(d).into_iter().flatten().flatten();
+    inside(storage).any(|e| {
+        let mut all = inside(&e.path());
+        match e.file_name() == "volumes" {
+            true => all.next().is_some(),
+            false => all.any(|f| f.path().extension().is_some_and(|x| x == "json")),
+        }
+    })
 }
 
 /// Everybody whose systemd runs now.
@@ -141,4 +192,40 @@ fn end(name: &str) -> Result<(), String> {
         }
     }
     Err(format!("{} still runs", exe.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn podman_goes_only_where_nobody_kept_something_in_it() {
+        let root = std::env::temp_dir().join(format!("leaving-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let make = |dir: &str| std::fs::create_dir_all(root.join(dir)).unwrap();
+        let ours = super::super::containers::USER;
+        let passwd = format!(
+            "root:x:0:0:root:/root:/bin/bash\n\
+             {ours}:x:990:990::/var/lib/ours:/usr/sbin/nologin\n\
+             ana:x:1000:1000:Ana:/home/ana:/bin/bash\n"
+        );
+        let who = || uses_podman(&passwd, &root);
+        assert_eq!(who(), None);
+        // What Debian 13's podman makes by itself when the computer starts.
+        for dir in ["overlay", "overlay-containers", "overlay-images", "volumes"] {
+            make(&format!("var/lib/containers/storage/{dir}"));
+        }
+        let own = "var/lib/ours/.local/share/containers/storage/overlay-images";
+        let hers = "home/ana/.local/share/containers/storage/overlay-images";
+        let list = |dir: &str| std::fs::write(root.join(dir).join("images.json"), "[]");
+        make(own);
+        list(own).unwrap();
+        assert_eq!(who(), None);
+        make(hers);
+        list(hers).unwrap();
+        assert_eq!(who().as_deref(), Some("ana"));
+        make("var/lib/containers/storage/volumes/hers");
+        assert_eq!(who().as_deref(), Some("root"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

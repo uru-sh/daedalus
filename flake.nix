@@ -80,6 +80,7 @@
         "mail/mail.nix"
         "nodes.nix"
         "operator.nix"
+        "apps-user.nix"
         "parts/parts.nix"
         "places.nix"
         "placing.nix"
@@ -210,6 +211,7 @@
         vmtest-first-minutes = firstMinutes.whole;
         vmtest-first-minutes-stopped = firstMinutes.stopped;
         vmtest-first-minutes-nixos = firstMinutes.nixos;
+        vmtest-first-minutes-models = firstMinutes.models;
         # The page of the documentation that a release waits for, step by step.
         vmtest-two-computers = firstMinutes.page;
         vmtest-first-start = import ./nix/tests/first-start-vm.nix {
@@ -455,6 +457,13 @@
           pkgs.runCommand "daedalus-minimal-evaluates" { } (
             builtins.seq host.config.system.build.toplevel.drvPath "touch $out"
           );
+
+        apps-user =
+          assert import ./nix/tests/apps-user.nix {
+            inherit (nixpkgs) lib;
+            host = mkTestHost ./nix/tests/daedalus-minimal;
+          };
+          pkgs.runCommand "apps-user" { } "touch $out";
 
         # The host agents' scripts, BUILT — the one check that builds anything:
         # writeShellApplication runs shellcheck over each script mkAgent

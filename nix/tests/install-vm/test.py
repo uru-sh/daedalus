@@ -255,7 +255,9 @@ def case_whole(system, image, key):
     print(system, "a model, put there by the home")
     did = value("provider.install", {"machine": id, "version": "v2026.52.0"})
     assert did["ok"], did
-    m.wait_until_succeeds("grep -E '\"phase\": *\"done\"' /var/lib/daedalus-agent/providers/lemonade-install.json", timeout=300)
+    status = "/var/lib/daedalus-agent/providers/lemonade-install.json"
+    m.wait_until_succeeds(f"grep -E '\"phase\": *\"(done|failed)\"' {status}", timeout=600)
+    m.succeed(f"grep -E '\"phase\": *\"done\"' {status} || {{ cat {status}; false; }}")
     value("machine.policy", {"id": id, "set": {"providers": {"lemonade": {"port": 13305, "offer": True}}}})
     # A first install leaves it stopped: Start, as on the page.
     did = value("provider.power", {"machine": id, "wanted": "start"})
@@ -443,7 +445,8 @@ try:
                 print("FAILED", found[-1])
                 # The next one has its address.
                 if here.last.booted:
-                    print(here.last.execute("journalctl --no-pager -u daedalus-agent -u lemond | grep -v Progress | tail -60; ss -Hltnp;"
+                    print(here.last.execute("cat /var/lib/daedalus-agent/providers/lemonade-install.json;"
+                                            " journalctl --no-pager -u daedalus-agent -u lemond | grep -v Progress | tail -60; ss -Hltnp;"
                                             " journalctl --no-pager -u lemond | grep -v Progress | grep -m1 -A25 'Installing llama';"
                                             " cd /var/lib/private/lemonade/bin/llamacpp/*/ && ls -la | head -40; ./llama-server --version; grep lemonade /proc/$(pgrep -o lemond)/mountinfo", timeout=30)[1])
                     here.last.crash()

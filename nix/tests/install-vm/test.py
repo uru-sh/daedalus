@@ -291,11 +291,10 @@ def case_whole(system, image, key):
     m.shutdown()
 
 
-# What the system itself writes meanwhile, and the account that stays
-# (nix/tests/remove-vm/test.py says why).
+# What the system itself writes meanwhile (nix/tests/remove-vm/test.py).
 EXPECTED = re.compile(
     r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit)"
-    r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab)|daedalus-apps:|/etc/(passwd|group|shadow|gshadow|subuid|subgid)-?$")
+    r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$")
 
 
 def answers(system, id):
@@ -437,7 +436,9 @@ try:
                 print("FAILED", found[-1])
                 # The next one has its address.
                 if here.last.booted:
-                    print(here.last.execute("journalctl --no-pager -u daedalus-agent -u lemond | tail -60; ss -Hltnp", timeout=30)[1])
+                    print(here.last.execute("journalctl --no-pager -u daedalus-agent -u lemond | grep -v Progress | tail -60; ss -Hltnp;"
+                                            " journalctl --no-pager -u lemond | grep -v Progress | grep -m1 -A25 'Installing llama';"
+                                            " cd /var/lib/private/lemonade/bin/llamacpp/*/ && ls -la | head -40; ./llama-server --version; grep lemonade /proc/$(pgrep -o lemond)/mountinfo", timeout=30)[1])
                     here.last.crash()
 
         def others():

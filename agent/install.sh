@@ -392,7 +392,7 @@ say_what() {
   echo "  its service         starts with the computer, as root: it updates itself, reads how the disks"
   echo "                      are and, when you allow apps or models, sets them up"
   if [ -n "$who" ] && [ "$who" != root ]; then
-    echo "  a part for $who     Claude Code from anywhere, as $who; it runs while $who is signed out too"
+    printf '  %-18s  %s\n' "a part for $who" "Claude Code from anywhere, as $who; it runs while $who is signed out too"
   fi
   echo "  its settings        $DATA"
   if [ -n "$new" ]; then

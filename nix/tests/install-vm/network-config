@@ -1,0 +1,14 @@
+version: 2
+ethernets:
+  internet:
+    match: {macaddress: "52:54:00:aa:00:01"}
+    dhcp4: true
+  house:
+    match: {macaddress: "52:54:00:aa:00:02"}
+    addresses: [192.168.1.9/24]
+    optional: true
+  # The other one, where two are on at once.
+  house2:
+    match: {macaddress: "52:54:00:aa:00:03"}
+    addresses: [192.168.1.8/24]
+    optional: true

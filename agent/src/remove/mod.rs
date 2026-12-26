@@ -239,19 +239,13 @@ fn write_made(data: &Path, new: Vec<PathBuf>) -> Result<()> {
 }
 
 /// `install` begins: which shared folders are not there yet is written down
-/// before any is made, and a removal that stopped half way is over.
-/// install.sh made some before this ran, and names them.
+/// before any is made, and a removal that stopped half way is over. install.sh
+/// made some before this ran, and wrote them there (`MADE`).
 pub fn begin_install(home: Option<&Path>) -> Result<()> {
     let marker = paths::config_dir().join(MARKER);
     if marker.exists() {
         std::fs::remove_file(&marker).context("ending the removal that began")?;
     }
-    let by_script = std::env::var("DAEDALUS_AGENT_NEW_FOLDERS").unwrap_or_default();
-    let by_script = by_script.split_whitespace().map(PathBuf::from).collect();
-    write_made(
-        &paths::data_dir(),
-        known(OS, by_script, Path::new("/"), &[]),
-    )?;
     note_made_at(OS, &paths::data_dir(), Path::new("/"), home)
 }
 
@@ -444,7 +438,8 @@ fn stays(w: &Where) -> Vec<String> {
         }
         Err(e) => all.push(format!("Every folder you chose for an app ({e}).")),
     }
-    if w.data.join("providers/lemonade-install.json").exists() {
+    let ours = w.root.join(list::LEMONADE.trim_start_matches('/'));
+    if w.data.join("providers/lemonade-install.json").exists() && !ours.exists() {
         all.push(
             "Lemonade and its models. It is a program of its own: remove it as any other program."
                 .into(),

@@ -60,6 +60,9 @@ Each uses its own rootless Podman instance.
   off again, and compares the whole computer before and after: files, jobs, accounts,
   programs, mounts, firewall and network. With an app that runs, with the data kept and
   found again, with a planted link, a broken service, a read-only disk and the power cut.
+- `agent/e2e-install.sh` puts the installer on the systems as Ubuntu and Debian publish
+  them (`install-vm/`), beside a home that has no way out. It needs the network, so it
+  is run by hand and not as a build; the script's first lines say what it tries.
 - `nix build --no-link -L .#vmtest-front` runs an app that left the proxy: the control
   plane's user gets to it, and no other user, no other app's container.
 - `nix build --no-link -L .#vmtest-observe` checks routed IPv4 accounting, traffic

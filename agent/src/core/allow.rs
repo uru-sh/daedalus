@@ -183,8 +183,9 @@ impl Entry {
             | Entry::Tools
             | Entry::ClaudeSessions
             | Entry::RemoteControl
-            | Entry::Providers => true,
-            Entry::Apps => crate::os::containers::SUPPORTED,
+            | Entry::Providers
+            // A Windows shows it, off, with why (node/checks/).
+            | Entry::Apps => true,
             Entry::Runners => crate::os::runner::SUPPORTED,
             Entry::Santree => cfg!(unix),
             Entry::Screenshots => !games().is_empty(),
@@ -661,6 +662,6 @@ mod tests {
             all.iter().any(|s| s.entry == Entry::Apps.name())
         };
         assert_eq!(shows(&[]), crate::os::containers::SHOWN);
-        assert_eq!(shows(&[Entry::Apps]), crate::os::containers::SUPPORTED);
+        assert!(shows(&[Entry::Apps]));
     }
 }

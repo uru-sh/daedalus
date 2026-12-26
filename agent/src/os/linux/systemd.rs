@@ -396,21 +396,23 @@ pub(super) fn user_systemctl(user: &str, uid: u32, args: &[&str]) -> Result<Stri
 }
 
 /// Lingering on for `user`, so their manager — and the session in it —
-/// starts at boot. What this changed is written to session.json at once,
-/// so `uninstall` can undo it even when a later step of `install` fails.
+/// starts at boot. What this changes is written to session.json first, so
+/// `uninstall` can undo it wherever `install` was cut.
 /// Then wait for the manager.
 fn linger(user: &str, uid: u32) -> Result<bool> {
     let was_on = Path::new("/var/lib/systemd/linger").join(user).exists();
+    // An install before this one turned it on: that stays known.
+    let ours = session_user().is_some_and(|r| r.user == user && r.enabled_linger);
+    write_record(&SessionUser {
+        user: user.to_string(),
+        uid,
+        enabled_linger: !was_on || ours,
+    })?;
     if !was_on {
         let mut cmd = Command::new(tool("loginctl")?);
         cmd.args(["enable-linger", user]);
         run(cmd)?;
     }
-    write_record(&SessionUser {
-        user: user.to_string(),
-        uid,
-        enabled_linger: !was_on,
-    })?;
     let socket = manager_socket(uid);
     let until = Instant::now() + Duration::from_secs(20);
     while !socket.exists() {
@@ -428,24 +430,30 @@ fn linger(user: &str, uid: u32) -> Result<bool> {
 fn write_record(record: &SessionUser) -> Result<()> {
     std::fs::create_dir_all(paths::data_dir()).context("creating the data directory")?;
     let text = serde_json::to_string_pretty(record)?;
-    crate::util::write_atomic(
-        &session_record(),
-        text.as_bytes(),
-        crate::util::Access::Mode(0o644),
-    )
-    .context("writing session.json")
+    write_public(session_record(), &text).context("writing session.json")?;
+    Ok(())
 }
 
 /// A unit or autostart file, mode 0644 whatever the umask: the user's
-/// systemd manager and desktop session read them.
-fn write_public(path: &str, text: &str) -> Result<()> {
-    crate::util::write_atomic(
-        Path::new(path),
-        text.as_bytes(),
-        crate::util::Access::Mode(0o644),
-    )?;
-    Ok(())
+/// systemd manager and desktop session read them. Whether it was written: one
+/// that says this already is left alone.
+fn write_public(path: impl AsRef<Path>, text: &str) -> Result<bool> {
+    let path = path.as_ref();
+    if std::fs::read(path).is_ok_and(|is| is == text.as_bytes()) {
+        return Ok(false);
+    }
+    crate::util::write_atomic(path, text.as_bytes(), crate::util::Access::Mode(0o644))?;
+    Ok(true)
 }
+
+/// Whether the unit `show` describes (`MainPID`) runs the program that is at
+/// `exe` now: the kernel says of a replaced one that it is deleted.
+fn runs_now(show: &str, exe: &Path) -> bool {
+    let pid = show.trim().parse::<u32>().unwrap_or(0);
+    pid != 0 && std::fs::read_link(format!("/proc/{pid}/exe")).is_ok_and(|at| at == exe)
+}
+
+const MAIN_PID: [&str; 3] = ["show", "--property=MainPID", "--value"];
 
 /// Whether a directory the service's binary lives in is safe to run from
 /// as root and reachable by the user's session: owned by root, not
@@ -546,9 +554,9 @@ fn readable_by_the_session() {
 }
 
 /// `daedalus-agent install`: the binaries in `INSTALL_DIR`, the units, the
-/// config, a start of both. Idempotent: a second run rewrites the units
-/// (install.sh already replaced the binaries), leaves config.toml alone, and
-/// restarts the service and the session onto the new binary.
+/// config, a start of both. A second run finishes what the first did not and
+/// changes nothing else: what runs is restarted only where its program, its
+/// unit or its settings are others now.
 pub fn install(cfg: &Config) -> Result<()> {
     require_root_and_systemd("install")?;
     let sudo = sudo_user();
@@ -559,34 +567,47 @@ pub fn install(cfg: &Config) -> Result<()> {
     let exe = place_binaries(&std::env::current_exe().context("locating this binary")?)?;
     let bin = Path::new(INSTALL_DIR);
     std::fs::create_dir_all(paths::log_dir()).context("creating the log directory")?;
+    let settings = std::fs::read(paths::config_path()).ok();
     let path = config::write_for_install(cfg)?;
+    let settings = settings != std::fs::read(&path).ok();
     readable_by_the_session();
     println!("config at {}", path.display());
 
-    write_public(SERVICE_PATH, &service_unit(&exe)).context("writing the service's unit")?;
+    let unit =
+        write_public(SERVICE_PATH, &service_unit(&exe)).context("writing the service's unit")?;
     systemctl(&["daemon-reload"])?;
     systemctl(&["enable", SERVICE_UNIT])?;
-    systemctl(&["restart", SERVICE_UNIT])?;
-    println!("service {SERVICE_UNIT} registered and started");
+    let [a, b, c] = MAIN_PID;
+    if !unit && !settings && runs_now(&systemctl(&[a, b, c, SERVICE_UNIT])?, &exe) {
+        println!("service {SERVICE_UNIT} runs already");
+    } else {
+        systemctl(&["restart", SERVICE_UNIT])?;
+        println!("service {SERVICE_UNIT} registered and started");
+    }
 
     // The session, for the user whose Claude it runs.
     std::fs::create_dir_all("/etc/systemd/user").context("creating /etc/systemd/user")?;
-    write_public(SESSION_PATH, &session_unit(&exe)).context("writing the session's unit")?;
+    let unit =
+        write_public(SESSION_PATH, &session_unit(&exe)).context("writing the session's unit")?;
     match sudo {
         Some(user) => {
             let uid = uid_of(&user)?;
             let enabled_linger = linger(&user, uid)?;
             user_systemctl(&user, uid, &["daemon-reload"])?;
             user_systemctl(&user, uid, &["enable", SESSION_UNIT])?;
-            user_systemctl(&user, uid, &["restart", SESSION_UNIT])?;
-            println!(
-                "session {SESSION_UNIT} enabled and started for {user}{}",
-                if enabled_linger {
-                    " (lingering turned on: it runs from boot, with nobody logged in)"
-                } else {
-                    " (lingering was already on)"
-                }
-            );
+            if !unit && runs_now(&user_systemctl(&user, uid, &[a, b, c, SESSION_UNIT])?, &exe) {
+                println!("session {SESSION_UNIT} runs already for {user}");
+            } else {
+                user_systemctl(&user, uid, &["restart", SESSION_UNIT])?;
+                println!(
+                    "session {SESSION_UNIT} enabled and started for {user}{}",
+                    if enabled_linger {
+                        " (lingering turned on: it runs from boot, with nobody logged in)"
+                    } else {
+                        ""
+                    }
+                );
+            }
         }
         None => println!(
             "no session: run install with sudo from the account whose Claude Code should run here"

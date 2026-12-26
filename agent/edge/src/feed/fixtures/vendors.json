@@ -41617,9 +41617,9 @@
    "ok": true,
    "value": {
     "version": "v2026.51.5",
-    "url": "https://github.com/lemonade-sdk/lemonade/releases/download/v2026.51.5/lemonade-server_2026.51.5-debian13_arm64.deb",
-    "size": 5188788,
-    "sha256": "aefb123181f85665c802cef30af87c64bb202ec47d4a504112a3c97cfef87169"
+    "url": "https://github.com/lemonade-sdk/lemonade/releases/download/v2026.51.5/lemonade-embeddable-2026.51.5-ubuntu-arm64.tar.gz",
+    "size": 8779366,
+    "sha256": "33138464c784c8ed48a7903d7ccafe82fbeac59614e56e6adf63c0fc150b8e92"
    }
   }
  },

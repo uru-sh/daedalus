@@ -3,4 +3,4 @@
 /**
  * How the provider was installed.
  */
-export type ProviderInstallMethod = "msi" | "pkg" | "deb" | "rpm";
+export type ProviderInstallMethod = "msi" | "pkg" | "archive" | "deb" | "rpm";

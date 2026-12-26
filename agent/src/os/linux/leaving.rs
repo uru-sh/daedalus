@@ -20,6 +20,8 @@ impl System for Leaving {
             "apps-running" => crate::node::containers::depart(keep),
             "lingering" => lingering(),
             "units" => units(),
+            "lemonade" => super::lemonade::leave(),
+            "packages" => return packages(),
             "apps-account" => return super::containers::account_gone(),
             list::WINDOW_OPEN => end(crate::TRAY_EXE),
             _ => Err(format!("nothing here removes {id}")),
@@ -57,6 +59,39 @@ fn units() -> Result<(), String> {
     systemctl(&["daemon-reload"]).map_err(|e| format!("{e:#}"))?;
     let _ = systemctl(&["reset-failed", SERVICE_UNIT]);
     Ok(())
+}
+
+/// The packages install.sh added go, but those that something else on this
+/// computer has come to need. `dpkg` and not `apt`, which would take that away.
+fn packages() -> Result<(), Why> {
+    let record = crate::core::paths::data_dir().join(list::PACKED);
+    let added = std::fs::read_to_string(record).unwrap_or_default();
+    // Still there, or its settings are.
+    let left = |only: &str| -> Vec<&str> {
+        let is = |p: &&str| {
+            let mut c = std::process::Command::new("dpkg-query");
+            c.args(["-W", "-f=${db:Status-Status}", p]);
+            let said = crate::exec::stdout_or(c, Duration::from_secs(20), crate::exec::Text::Lossy);
+            said.is_ok_and(|s| s != "not-installed" && s.starts_with(only))
+        };
+        added.lines().filter(|p| !p.is_empty()).filter(is).collect()
+    };
+    let all = left("");
+    if all.is_empty() {
+        return Ok(());
+    }
+    let mut c = std::process::Command::new("dpkg");
+    c.env("DEBIAN_FRONTEND", "noninteractive");
+    c.arg("--purge").args(&all);
+    // It takes away what nothing needs, and fails for the rest: seen below.
+    let _ = crate::exec::both(c, Duration::from_secs(600));
+    match left("installed").as_slice() {
+        [] => Ok(()),
+        used => Err(Why::Theirs(format!(
+            "something else on this computer uses {}",
+            used.join(", ")
+        ))),
+    }
 }
 
 /// Everybody whose systemd runs now.

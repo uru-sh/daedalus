@@ -563,7 +563,8 @@ fn before_it_begins_it_says_what_goes_and_what_stays() {
     assert_eq!(p.began, None);
     let what: Vec<&str> = p.goes.iter().map(|l| l.what.as_str()).collect();
     assert!(what.contains(&super::list::PROGRAM) && what.contains(&super::list::LOGS));
-    assert_eq!(p.data.len(), 1);
+    // The data of the apps, and the files of the models.
+    assert_eq!(p.data.len(), 2);
     assert!(p.data[0].bytes > 0);
     assert!(p.stays.iter().any(|s| s.starts_with("/mnt/films, ")));
     let text = super::words(&p);

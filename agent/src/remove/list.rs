@@ -83,6 +83,9 @@ pub const APPS: &str = "The programs your apps ran with";
 pub const DATA: &str = "What your apps keep";
 pub const WINDOW: &str = "What the Daedalus window kept";
 pub const TOOLS: &str = "The tools Daedalus put here";
+pub const MODELS: &str = "What your models ran with";
+pub const MODEL_FILES: &str = "Your models";
+pub const PACKAGES: &str = "What was added from your system's own programs";
 pub const RUNNERS: &str = "What builds for GitHub left here";
 pub const SHARED: &str = "Folders that were made for it";
 
@@ -101,6 +104,10 @@ pub const WINDOW_OPEN: &str = "window-open";
 pub const MARKER: &str = "removing.json";
 /// The shared folders install made.
 pub const MADE: &str = "made.json";
+/// The packages of the system that install.sh added, one a line.
+pub const PACKED: &str = "packages";
+/// Lemonade on a Linux, where Daedalus put it (os/linux/lemonade.rs).
+pub const LEMONADE: &str = concat!("/opt/", names::service!(), "/lemonade");
 
 /// The files in the data folder. The home's own are in `HOME_FILES`.
 const DATA_FILES: &[&str] = &[
@@ -122,6 +129,9 @@ const DATA_FILES: &[&str] = &[
     "address-number",
     "agent.lock",
     "linux-pin.json",
+    PACKED,
+    "packages.new",
+    "made.json.new",
     HALF,
 ];
 const LOG_FILES: &[&str] = &[
@@ -327,6 +337,27 @@ pub fn linux(w: &Where) -> Vec<Thing> {
     l.put("apps-data", DATA, Is::Folder(apps.join("apps"))).data = true;
     l.put("apps-data", DATA, Is::Files(apps, &[])).data = true;
     l.system("apps-account", DATA).data = true;
+
+    // Only the one Daedalus put there: a package of the system's stays.
+    l.system("lemonade", MODELS);
+    for dir in ["", ".new", ".old"] {
+        l.put(
+            "lemonade",
+            MODELS,
+            Is::Folder(w.at(&format!("{LEMONADE}{dir}"))),
+        );
+    }
+    // systemd's own way to keep the folder of an account it makes each time.
+    let kept = Path::new("private/lemonade");
+    let link = Is::Link(w.at("/var/lib/lemonade"), kept.into());
+    l.put("lemonade-models", MODEL_FILES, link).data = true;
+    l.put(
+        "lemonade-models",
+        MODEL_FILES,
+        Is::Folder(w.at("/var/lib").join(kept)),
+    )
+    .data = true;
+    l.system("packages", PACKAGES);
 
     l.data();
     l.system(WINDOW_OPEN, WINDOW);

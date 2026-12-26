@@ -97,7 +97,9 @@ pub enum ProviderInstallMethod {
     Msi,
     /// macOS: the `.pkg`.
     Pkg,
-    /// Linux: the `.deb` or the `.rpm`.
+    /// Debian and Ubuntu: its portable build, unpacked by the agent.
+    Archive,
+    /// Linux: a `.deb` somebody installed, or the `.rpm`.
     Deb,
     Rpm,
 }

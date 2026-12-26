@@ -1,0 +1,36 @@
+{
+  "version": 3,
+  "machine": "studio",
+  "timezone": "Europe/Lisbon",
+  "homes": {"memos": 1},
+  "apps": {
+    "memos": {
+      "name": "Memos",
+      "icon": "x",
+      "folders": {
+        "files": {"kind": "state", "owner": "memos", "user": 10001},
+        "rows": {"kind": "state", "owner": "memos", "user": 70}
+      },
+      "runs": {
+        "database": {
+          "image": "docker.io/library/postgres:18.7-alpine@sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79",
+          "environment": {"POSTGRES_USER": "memos", "POSTGRES_DB": "memos", "POSTGRES_PASSWORD": "only-in-this-test"},
+          "mounts": [{"folder": "rows", "target": "/var/lib/postgresql"}],
+          "ready": {"port": 5432},
+          "stopSeconds": 60
+        },
+        "memos": {
+          "image": "docker.io/neosmemo/memos:26.11.3@sha256:5466b9cc0b652b7f93bba3a3e5f4d77fd8552420c6e98ea07508a04d4bcef86a",
+          "environment": {
+            "MEMOS_DRIVER": "postgres",
+            "MEMOS_DSN": "postgresql://memos:only-in-this-test@memos-database:5432/memos?sslmode=disable"
+          },
+          "mounts": [{"folder": "files", "target": "/var/opt/memos"}],
+          "dependsOn": ["database"]
+        }
+      },
+      "addresses": {"web": {"run": "memos", "port": 5230, "health": "/healthz"}},
+      "route": {"address": "web", "name": "memos.localhost"}
+    }
+  }
+}

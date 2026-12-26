@@ -408,6 +408,13 @@ say_what() {
   echo
 }
 
+# apt goes by the date of its lists, and takes ones that lost their content
+# in a power cut for current. They are only copies.
+fresh_lists() {
+  rm -rf /var/lib/apt/lists/*
+  apt -qq update >&2
+}
+
 install_linux() {
   supported
   asset="daedalus-agent-${arch}-unknown-linux-musl"
@@ -438,7 +445,7 @@ install_linux() {
     echo "finishing what an earlier install left half done"
     # One that was cut while it was unpacked is brought again, so the lists
     # come first: they may be as half there.
-    apt -qq update >&2
+    fresh_lists
     DEBIAN_FRONTEND=noninteractive dpkg --configure -a >&2 || true
     apt -y --fix-broken install >&2
   fi
@@ -449,6 +456,11 @@ install_linux() {
     apt -qq update >&2
     # shellcheck disable=SC2086 # a list of words
     new="$(to_add $lack)"
+    if [ -z "$new" ]; then
+      fresh_lists
+      # shellcheck disable=SC2086 # a list of words
+      new="$(to_add $lack)"
+    fi
     [ -n "$new" ] || die "$system has no $lack"
   fi
   if [ -n "$new" ] || ! [ -e "$BIN/daedalus-agent" ]; then

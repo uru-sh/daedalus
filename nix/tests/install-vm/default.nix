@@ -72,6 +72,7 @@ in
       "C+ /var/lib/test-site 0755 ${config.fleet.operator.user} users - ${../../../example-host/site}"
       "Z /var/lib/test-site u+w - - -"
       "d /run/test-home 0777 root root -"
+      "d /run/test-models 0710 ${config.fleet.operator.user} nogroup -"
     ];
     systemd.services = {
       # In place of the program that asks the makers for their releases.
@@ -83,11 +84,14 @@ in
         };
       };
       daedalus-controller.serviceConfig = {
-        ReadWritePaths = [ "/run/test-home" ];
+        ReadWritePaths = [
+          "/run/test-home"
+          "/run/test-models"
+        ];
         EnvironmentFile = pkgs.writeText "home.env" ''
           DAEDALUS_FEED_SOCKET=/run/test-home/feed.sock
           DAEDALUS_FEEDS_UID=990
-          DAEDALUS_MODELS_SOCKET=/run/test-home/models.sock
+          DAEDALUS_MODELS_SOCKET=/run/test-models/models.sock
           DAEDALUS_MODELS_URL=http://models.test
           DAEDALUS_MODELS_UID=990
         '';

@@ -251,12 +251,14 @@ def case_whole(system, image, key):
     print(system, "a model, put there by the home")
     did = value("provider.install", {"machine": id, "version": "v2026.52.0"})
     assert did["ok"], did
-    m.wait_until_succeeds("curl -sf http://127.0.0.1:13305/api/v1/health", timeout=300)
+    m.wait_until_succeeds("grep -E '\"phase\": *\"done\"' /var/lib/daedalus-agent/providers/lemonade-install.json", timeout=300)
+    value("machine.policy", {"id": id, "set": {"providers": {"lemonade": {"port": 13305, "offer": True}}}})
+    # A first install leaves it stopped: Start, as on the page.
+    did = value("provider.power", {"machine": id, "wanted": "start"})
+    assert did["ok"], did
+    m.wait_until_succeeds("ss -Hltn | grep -F 0.0.0.0:13305", timeout=60)
     print(m.succeed("systemctl status lemond.service --no-pager | head -20; ls -la /etc/systemd/system/lemond.service"))
     assert m.succeed("ps -o user= -p $(systemctl show -p MainPID --value lemond.service)").strip() != "root"
-    value("machine.policy", {"id": id, "set": {"providers": {"lemonade": {"port": 13305, "offer": True}}}})
-    # Its settings come from the home, and it starts again with them.
-    m.wait_until_succeeds("ss -Hltn | grep -F 0.0.0.0:13305", timeout=120)
     # The first load fetches the program that runs it, and the model.
     m.succeed(f"curl -sS --fail-with-body --max-time 800 -H 'content-type: application/json' --data "
               f"'{{\"model_name\": \"{MODEL}\"}}' http://127.0.0.1:13305/api/v1/pull || {{ journalctl --no-pager -u lemond | tail -30; false; }}", timeout=900)
@@ -298,15 +300,18 @@ EXPECTED = re.compile(
 
 def answers(system, id):
     """An app of the home asks a name, and this computer answers."""
-    site = home.succeed("cat /var/lib/test-site/nodes.json")
-    doc = json.loads(site)
-    doc["bindings"] = {system: {"machine": id, "kind": "lemonade", "model": MODEL, "revision": 1}}
+    # The page's Apply writes this file: the computer, and the name it answers for.
+    doc = {
+        "schemaVersion": 2,
+        "nodes": [{"id": id, "name": "studio", "os": "linux", "providers": {"lemonade": {"port": 13305}}}],
+        "bindings": {system: {"machine": id, "kind": "lemonade", "model": MODEL, "revision": 1}},
+    }
     home.succeed(f"cat >/var/lib/test-site/nodes.json <<'END'\n{json.dumps(doc)}\nEND")
     body = json.dumps({"model": system, "max_tokens": 16, "messages": [{"role": "user", "content": "Say hello."}]})
 
     def once(_):
         said = home.execute(
-            f"word=$(cat {MODELS_KEY}); setpriv --reuid=990 --clear-groups curl -sS --max-time 120 --unix-socket /run/test-home/models.sock"
+            f"word=$(cat {MODELS_KEY}); setpriv --reuid=990 --regid=nogroup --clear-groups curl -sS --max-time 120 --unix-socket /run/test-models/models.sock"
             f" -H \"authorization: Bearer $word\" -H 'content-type: application/json' --data {shlex.quote(body)}"
             f" http://models.test/{system}/v1/chat/completions")[1]
         print(system, "said", said[:600])
@@ -315,7 +320,7 @@ def answers(system, id):
         except (ValueError, KeyError, IndexError):
             return False
 
-    retry(once, timeout_seconds=300)
+    retry(once, timeout_seconds=90)
 
 
 MOMENTS = {
@@ -432,6 +437,7 @@ try:
                 print("FAILED", found[-1])
                 # The next one has its address.
                 if here.last.booted:
+                    print(here.last.execute("journalctl --no-pager -u daedalus-agent -u lemond | tail -60; ss -Hltnp", timeout=30)[1])
                     here.last.crash()
 
         def others():

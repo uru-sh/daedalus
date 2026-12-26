@@ -219,6 +219,10 @@ def case_whole(system, image, key):
     up(m)
     firewall(m, system)
     if LIST:
+        # As a start of the computer leaves it, and not as `firewall` did.
+        m.succeed("sync")
+        m.shutdown()
+        up(m)
         m.succeed(f"cat >/var/tmp/list.sh <<'END'\n{LIST}\nEND", "bash /var/tmp/list.sh /var/tmp/looks/before")
 
     print(system, "one line installs it, and it asks to join")
@@ -245,7 +249,7 @@ def case_whole(system, image, key):
     opens(m)
     sql(m, "create table the_test as select 42 as n")
     # Nobody runs a container as root.
-    assert m.succeed("podman ps -aq").strip() == ""
+    m.fail("pgrep -u root conmon")
     assert m.succeed(f"ps -o user:32= -C memos | sort -u").split() != ["root"]
 
     print(system, "a model, put there by the home")
@@ -294,8 +298,9 @@ def case_whole(system, image, key):
 # What the system itself writes meanwhile (nix/tests/remove-vm/test.py), and
 # an empty folder dpkg takes along with the last package that shares it.
 EXPECTED = re.compile(
-    r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit)"
-    r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab|apparmor\.d/disable$)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$")
+    r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit|PackageKit|snapd)"
+    r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab|apparmor\.d/disable$)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$"
+    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd")
 
 
 def answers(system, id):

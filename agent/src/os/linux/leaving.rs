@@ -88,12 +88,13 @@ fn packages() -> Result<(), Why> {
                 "{who} uses podman on this computer, so it stays with what came with it"
             )));
         }
-        // Its own service makes these for root when the computer starts.
+        // Its own services make these for root when the computer starts.
         wipe::all(Path::new(STORAGE))?;
         for dir in [
             "/var/lib/containers",
             "/var/lib/cni/networks",
             "/var/lib/cni",
+            "/etc/containers/networks",
         ] {
             let _ = std::fs::remove_dir(dir);
         }
@@ -104,7 +105,11 @@ fn packages() -> Result<(), Why> {
     // It takes away what nothing needs, and fails for the rest: seen below.
     let _ = crate::exec::both(c, Duration::from_secs(600));
     if podman && left("installed").is_empty() {
-        wipe::all(Path::new("/run/podman"))?;
+        // Gone at the next start by itself.
+        for dir in ["/run/podman", "/run/libpod", "/run/containers"] {
+            let _ = wipe::all(Path::new(dir));
+        }
+        let _ = std::fs::remove_dir("/etc/containers");
     }
     match left("installed").as_slice() {
         [] => Ok(()),

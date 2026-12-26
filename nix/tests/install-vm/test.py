@@ -256,8 +256,8 @@ def case_whole(system, image, key):
     assert m.succeed("ps -o user= -p $(systemctl show -p MainPID --value lemond.service)").strip() != "root"
     value("machine.policy", {"id": id, "set": {"providers": {"lemonade": {"port": 13305, "offer": True}}}})
     # The first load fetches the program that runs it, and the model.
-    m.succeed(f"curl -sf --max-time 800 -H 'content-type: application/json' --data "
-              f"'{{\"model_name\": \"{MODEL}\"}}' http://127.0.0.1:13305/api/v1/pull", timeout=900)
+    m.succeed(f"curl -sS --fail-with-body --max-time 800 -H 'content-type: application/json' --data "
+              f"'{{\"model_name\": \"{MODEL}\"}}' http://127.0.0.1:13305/api/v1/pull || {{ journalctl --no-pager -u lemond | tail -30; false; }}", timeout=900)
     did = value("providers.load_provider_model", {"machine": id, "kind": "lemonade", "model": MODEL, "pinned": False, "replacing": None})
     assert did["ok"], did
     answers(system, id)

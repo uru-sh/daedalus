@@ -16,8 +16,8 @@ HOME_AT = "192.168.1.1"
 INSTALL = f"curl -fsSL http://{HOME_AT}:8000/install.sh"
 PASSWORD = "a long enough passphrase"
 MODEL = "Tiny-Test-Model-GGUF"
-WHO = "daedalus-apps"
-ROWS = "/var/lib/daedalus-apps/apps/memos/rows"
+WHO = "uru-apps"
+ROWS = "/var/lib/uru-apps/apps/memos/rows"
 cookie = None
 machines = []
 here = threading.local()
@@ -172,7 +172,7 @@ def well(m):
 
 
 def podman(words):
-    return (f"cd / && setpriv --reuid={WHO} --regid={WHO} --clear-groups env HOME=/var/lib/daedalus-apps/home "
+    return (f"cd / && setpriv --reuid={WHO} --regid={WHO} --clear-groups env HOME=/var/lib/uru-apps/home "
             f"XDG_RUNTIME_DIR=/run/user/$(id -u {WHO}) podman {words}")
 
 

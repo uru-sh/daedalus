@@ -74,7 +74,7 @@ fn write(path: &Path, text: &str) {
 }
 
 const RECORD: &str =
-    r#"{"folders":{"/var/lib/daedalus-apps/apps/notes/data":{"app":"notes","owner":null}}}"#;
+    r#"{"folders":{"/var/lib/uru-apps/apps/notes/data":{"app":"notes","owner":null}}}"#;
 
 fn disk(which: &str) -> Disk {
     let dir = Folder::new();
@@ -367,11 +367,7 @@ fn a_damaged_record_keeps_the_data_and_does_not_stop_the_rest() {
     write(&d.w.data.join("containers/state.json"), "not json");
     std::fs::remove_dir_all(d.w.data.join("containers/secrets")).unwrap();
     d.go(Choice::KeepData, &mut Fake::default()).unwrap();
-    assert!(d
-        .w
-        .root
-        .join("var/lib/daedalus-apps/apps/a/b/file")
-        .exists());
+    assert!(d.w.root.join("var/lib/uru-apps/apps/a/b/file").exists());
     let d = disk("linux");
     write(&d.w.data.join("containers/state.json"), "not json");
     d.go(Choice::Everything, &mut Fake::default()).unwrap();
@@ -501,7 +497,7 @@ fn a_planted_link_leads_nowhere() {
     let d = disk("linux");
     let secret = d.w.root.join("mnt/photos");
     // In the place of a whole folder of ours, of a home's, and of a file.
-    let apps = d.w.root.join("var/lib/daedalus-apps/apps");
+    let apps = d.w.root.join("var/lib/uru-apps/apps");
     std::fs::remove_dir_all(&apps).unwrap();
     std::os::unix::fs::symlink(&secret, &apps).unwrap();
     let state = d.w.homes[0].join(".local/state");
@@ -526,7 +522,7 @@ fn a_planted_link_leads_nowhere() {
     // The two that stand where a folder of ours was stay, and are said.
     assert!(wipe::is_link(&apps) && wipe::is_link(&state) && !wipe::there(&key));
     let said: Vec<&String> = out.stays.iter().map(|(at, _)| at).collect();
-    assert!(said.iter().any(|at| at.ends_with("daedalus-apps/apps")));
+    assert!(said.iter().any(|at| at.ends_with("uru-apps/apps")));
     assert!(said
         .iter()
         .any(|at| at.contains(".local/state/daedalus-agent")));
@@ -625,11 +621,11 @@ fn windows_is_told_only_a_path() {
 #[test]
 fn what_is_mounted_inside_is_somebody_s() {
     let text = "21 1 8:2 / / rw - ext4 /dev/sda2 rw\n\
-                30 21 8:17 / /var/lib/daedalus-apps/apps/films/library rw - ext4 /dev/sdb1 rw\n";
-    let at = wipe::mounted_in(text, Path::new("/var/lib/daedalus-apps/apps"));
-    assert_eq!(at, Some("/var/lib/daedalus-apps/apps/films/library".into()));
+                30 21 8:17 / /var/lib/uru-apps/apps/films/library rw - ext4 /dev/sdb1 rw\n";
+    let at = wipe::mounted_in(text, Path::new("/var/lib/uru-apps/apps"));
+    assert_eq!(at, Some("/var/lib/uru-apps/apps/films/library".into()));
     assert_eq!(
-        wipe::mounted_in(text, Path::new("/var/lib/daedalus-apps/cache")),
+        wipe::mounted_in(text, Path::new("/var/lib/uru-apps/cache")),
         None
     );
 }

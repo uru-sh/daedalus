@@ -627,7 +627,7 @@ Named on the terminal before it starts, and taken away by
 | Its settings and key | `/var/lib/daedalus-agent` | The key is this computer's identity |
 | Packages of the system | named in `/var/lib/daedalus-agent/packages`: only those that were not there | podman and its helpers for apps; the libraries Lemonade needs; Vulkan with a graphics card; WebKitGTK on a desktop |
 | Folders that were not there | named in `/var/lib/daedalus-agent/made.json` | `/opt` and `/usr/local/bin` are others' too, so they go only when empty |
-| *Once apps are allowed* | the account `daedalus-apps` with its range of user numbers, `/var/lib/daedalus-apps` | Apps run as that account, never as root, and nobody can sign in to it |
+| *Once apps are allowed* | the account `uru-apps` with its range of user numbers, `/var/lib/uru-apps` | Apps run as that account, never as root, and nobody can sign in to it |
 | *Once models are installed* | `/opt/daedalus-agent/lemonade`, `/etc/systemd/system/lemond.service`, `/var/lib/lemonade` | Lemonade runs as an account systemd makes for it, never as root. It answers on port 13305: this computer alone, or in a home with a server the network too, where no firewall stops it |
 
 No firewall rule, no kernel setting and no line in a file of the system's.
@@ -829,7 +829,7 @@ what it was tried on.
   database, mail, another app to wait for), a person's folder nobody has
   placed here, an image with no digest. A plan has no field for a privilege, a
   device or the host's network.
-- **A plan names folders, never where they are.** `/var/lib/daedalus-apps` is
+- **A plan names folders, never where they are.** `/var/lib/uru-apps` is
   this machine's Daedalus folder: `apps/<app>/<folder>` for what an app keeps,
   `cache/<app>/<folder>` for what it makes again. A folder on another disk, or
   a person's own, is recorded here by root: `containers place APP FOLDER PATH`.
@@ -1006,7 +1006,7 @@ Linux:
 /var/lib/daedalus-agent/{config.toml,state.json,identity.key,policy.json,session.json,agent.lock,logs/}
 /var/lib/daedalus-agent/run/{agent,santree}.sock
 /var/lib/daedalus-agent/containers/                   apps in containers: the switch (on), state.json, secrets/
-/var/lib/daedalus-apps/{data,files,home}/             the apps' folders, the plan's files, podman's store; the user daedalus-apps
+/var/lib/uru-apps/{data,files,home}/             the apps' folders, the plan's files, podman's store; the user uru-apps
 /etc/systemd/system/daedalus-agent.service            the service
 /etc/systemd/user/daedalus-agent-session.service      the session, enabled for one user, lingering
 /etc/xdg/autostart/daedalus-agent-tray.desktop        the app, at every graphical login

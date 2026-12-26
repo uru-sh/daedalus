@@ -229,8 +229,9 @@ impl Disk {
                 for a in p.ancestors().skip(1) {
                     if let Ok(a) = a.strip_prefix(&self.w.root) {
                         let a = a.display().to_string();
-                        let own =
-                            a.contains("daedalus") || self.w.made.iter().any(|m| m.ends_with(&a));
+                        let own = a.contains("daedalus")
+                            || a == "var/lib/uru-apps"
+                            || self.w.made.iter().any(|m| m.ends_with(&a));
                         if !a.is_empty() && !own {
                             all.insert(a);
                         }

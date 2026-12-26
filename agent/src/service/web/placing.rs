@@ -149,7 +149,7 @@ fn why_not(k: &Known, only: Option<Option<i64>>) -> Option<String> {
         }
     }
     if k.node.os.as_deref() == Some("windows") {
-        return Some("Daedalus does not run apps on Windows yet.".into());
+        return Some(crate::node::checks::NOT_ON_WINDOWS.into());
     }
     let status = k.node.status.as_ref()?;
     match &status.containers {

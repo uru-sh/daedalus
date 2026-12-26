@@ -408,8 +408,8 @@ say_what() {
   echo
 }
 
-# apt goes by the date of its lists, and takes ones that lost their content
-# in a power cut for current. They are only copies.
+# apt goes by the date of its lists: ones that lost their content in a power
+# cut it takes for current, or cannot read. They are only copies.
 fresh_lists() {
   rm -rf /var/lib/apt/lists/*
   apt -qq update >&2
@@ -453,7 +453,7 @@ install_linux() {
   new=""
   if [ -n "$lack" ]; then
     echo "asking $system for its packages"
-    apt -qq update >&2
+    apt -qq update >&2 || true
     # shellcheck disable=SC2086 # a list of words
     new="$(to_add $lack)"
     if [ -z "$new" ]; then

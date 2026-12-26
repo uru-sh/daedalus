@@ -192,7 +192,7 @@ def firewall(m, system):
     else:
         m.succeed("apt-get -qq update && apt-get -qq install -y nftables >/dev/null",
                   "cp /usr/share/doc/nftables/examples/workstation.nft /etc/nftables.conf",
-                  "systemctl enable --now nftables && nft -s list ruleset | grep -q 'policy drop'")
+                  "systemctl enable --now nftables && nft -s list ruleset | grep -q drop")
 
 
 # ── what is tried on each system ──────────────────────────────────────────

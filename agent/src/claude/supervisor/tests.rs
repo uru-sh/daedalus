@@ -229,3 +229,36 @@ fn a_job_left_running_is_adopted_not_restarted() {
     assert_eq!(jobs.starts(), 0);
     assert!(sup.server_pid().is_none());
 }
+
+#[test]
+fn it_starts_only_once_somebody_signed_in_to_claude() {
+    let (mut sup, jobs, now) = rig("sign-in", Ok(JobState::Gone));
+    let _ = std::fs::remove_file(&sup.log_path);
+    let signed_in = Arc::new(Mutex::new(false));
+    sup.signed_in = {
+        let s = Arc::clone(&signed_in);
+        Box::new(move || *s.lock().unwrap())
+    };
+    let off = (ClaudeState::Off, Some(NOT_SIGNED_IN.to_string()));
+    for _ in 0..3 {
+        sup.tick();
+        assert_eq!((jobs.starts(), sup.state()), (0, off.clone()));
+        advance(&now, 20);
+    }
+    *signed_in.lock().unwrap() = true;
+    sup.tick();
+    assert_eq!((jobs.starts(), sup.state().0), (1, ClaudeState::Starting));
+
+    // Signed out since: it waits, and the alert on it says so.
+    *signed_in.lock().unwrap() = false;
+    jobs.set(Ok(JobState::Exited("1".into())));
+    for _ in 0..3 {
+        advance(&now, 20);
+        sup.tick();
+    }
+    assert_eq!(jobs.starts(), 1);
+    assert_eq!(
+        sup.state(),
+        (ClaudeState::Waiting, Some(NOT_SIGNED_IN.to_string()))
+    );
+}

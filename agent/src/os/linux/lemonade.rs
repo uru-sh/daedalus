@@ -176,7 +176,7 @@ fn version_of(file: &Path) -> Option<&str> {
 }
 
 /// The portable build unpacked beside the one that is there, then in its place.
-fn unpack(file: &Path, log: &Path) -> Result<(), String> {
+fn unpack(file: &Path) -> Result<(), String> {
     let version = version_of(file).ok_or("that is not Lemonade's portable build")?;
     let place = Path::new(PLACE);
     let new = place.with_extension("new");
@@ -189,17 +189,20 @@ fn unpack(file: &Path, log: &Path) -> Result<(), String> {
     };
     clear(&new)?;
     std::fs::create_dir_all(&new).map_err(|e| format!("creating {}: {e}", new.display()))?;
-    let mut tar = tool("tar").ok_or("no tar to unpack it with")?;
-    tar.args(["-xzf"]).arg(file);
-    tar.args(["--strip-components=1", "--no-same-owner", "-C"])
-        .arg(&new);
-    logged(tar, log, INSTALL)?;
+    // Not with `tar`: a newer one opens files by a call this service's unit
+    // refuses (RestrictSUIDSGID).
+    daedalus_tools::unpack::unpack(file, daedalus_tools::file::Packed::TarGz, "", &new)?;
+    let folder = file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    let build = new.join(folder.trim_end_matches(".tar.gz"));
     let groups = std::fs::read_to_string("/etc/group").unwrap_or_default();
     let has = |g: &&str| groups.lines().any(|l| l.split(':').next() == Some(g));
     let groups: Vec<&str> = ["render", "video"].into_iter().filter(has).collect();
     for (name, text) in [(UNIT, unit(&groups)), (VERSION, version.to_string())] {
         crate::util::write_atomic(
-            &new.join(name),
+            &build.join(name),
             text.as_bytes(),
             crate::util::Access::Mode(0o644),
         )
@@ -212,10 +215,11 @@ fn unpack(file: &Path, log: &Path) -> Result<(), String> {
         }
         _ => {}
     }
-    std::fs::rename(&new, place).map_err(|e| format!("placing {}: {e}", place.display()))?;
+    std::fs::rename(&build, place).map_err(|e| format!("placing {}: {e}", place.display()))?;
     systemctl(&["enable", &format!("{PLACE}/{UNIT}")])?;
     systemctl(&["daemon-reload"])?;
     systemctl(&["restart", UNIT])?;
+    clear(&new)?;
     clear(&old)
 }
 
@@ -233,7 +237,7 @@ pub fn install(file: &Path, found: &Found, log: &Path, downgrade: bool) -> Resul
                         .into(),
                 );
             }
-            return unpack(file, log);
+            return unpack(file);
         }
         "rpm" if downgrade => {
             let mut c = tool("rpm").ok_or("no rpm to install an .rpm with")?;

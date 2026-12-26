@@ -136,6 +136,8 @@ fn logged(mut cmd: Command, log: &Path, deadline: Duration) -> Result<(), String
 }
 
 /// The unit of the portable build. `groups` own the graphics card here.
+/// Lemonade brings the programs that run a model to its state folder, where
+/// systemd 257 lets nothing run unless `ExecPaths` says so.
 fn unit(groups: &[&str]) -> String {
     let groups = match groups {
         [] => String::new(),
@@ -152,6 +154,7 @@ fn unit(groups: &[&str]) -> String {
          DynamicUser=yes\n\
          {groups}\
          StateDirectory=lemonade\n\
+         ExecPaths=%S/private/lemonade\n\
          WorkingDirectory=%S/lemonade\n\
          Environment=HOME=%S/lemonade\n\
          LimitMEMLOCK=infinity\n\
@@ -316,6 +319,7 @@ mod tests {
         for line in [
             &format!("ExecStart={PLACE}/lemond %S/lemonade"),
             "DynamicUser=yes",
+            "ExecPaths=%S/private/lemonade",
             "SupplementaryGroups=render video",
         ] {
             assert!(u.lines().any(|l| l == line), "{line}");

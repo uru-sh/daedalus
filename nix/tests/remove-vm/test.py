@@ -126,7 +126,7 @@ found = []
 def kept(w, line):
     """What "Keep my data" says it keeps."""
     return (w in ("disk", "written", "accounts") and ACCOUNT.search(line) is not None) or (
-        w == "disk" and re.search(r" /var/lib/daedalus-(apps|agent)(/|$)", line) is not None)
+        w == "disk" and re.search(r" /var/lib/(uru-apps|daedalus-agent)(/|$)", line) is not None)
 
 
 clean = computer("clean", DISK)

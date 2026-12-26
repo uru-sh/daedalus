@@ -403,7 +403,8 @@ say_what() {
   echo "When you allow apps, it also makes an account for them that is not root and that nobody"
   echo "can sign in to, daedalus-apps, and keeps them in /var/lib/daedalus-apps. When you allow"
   echo "models, it puts Lemonade in $ROOT/lemonade and its models in /var/lib/lemonade."
-  echo "Lemonade answers on port 13305, to your network too where no firewall stops it."
+  echo "Lemonade answers this computer on port 13305 and, in a home with a server, your network too"
+  echo "where no firewall stops it."
   echo "Nothing is changed in the firewall. All of it goes again with: sudo daedalus-agent uninstall"
   echo
 }

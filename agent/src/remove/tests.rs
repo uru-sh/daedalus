@@ -565,7 +565,14 @@ fn before_it_begins_it_says_what_goes_and_what_stays() {
     assert!(what.contains(&super::list::PROGRAM) && what.contains(&super::list::LOGS));
     // What the apps keep, the models, and the home this computer keeps.
     let data: Vec<&str> = p.data.iter().map(|l| l.what.as_str()).collect();
-    assert_eq!(data, [super::list::DATA, super::list::MODEL_FILES, super::list::HOME]);
+    assert_eq!(
+        data,
+        [
+            super::list::DATA,
+            super::list::MODEL_FILES,
+            super::list::HOME
+        ]
+    );
     assert!(p.data.iter().any(|l| l.bytes > 0));
     assert!(p.stays.iter().any(|s| s.starts_with("/mnt/films, ")));
     let text = super::words(&p);

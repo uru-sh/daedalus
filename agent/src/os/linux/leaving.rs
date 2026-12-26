@@ -76,40 +76,41 @@ fn packages() -> Result<(), Why> {
         };
         added.lines().filter(|p| !p.is_empty()).filter(is).collect()
     };
-    let all = left("");
-    if all.is_empty() {
-        return Ok(());
-    }
-    let podman = all.contains(&"podman");
-    if podman {
+    let user = || {
         let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
-        if let Some(who) = uses_podman(&passwd, Path::new("/")) {
+        uses_podman(&passwd, Path::new("/"))
+    };
+    let all = left("");
+    if all.contains(&"podman") {
+        if let Some(who) = user() {
             return Err(Why::Theirs(format!(
                 "{who} uses podman on this computer, so it stays with what came with it"
             )));
         }
-        // Its own services make these for root when the computer starts.
+    }
+    if !all.is_empty() {
+        let mut c = std::process::Command::new("dpkg");
+        c.env("DEBIAN_FRONTEND", "noninteractive");
+        c.arg("--purge").args(&all);
+        // It takes away what nothing needs, and fails for the rest: seen below.
+        let _ = crate::exec::both(c, Duration::from_secs(600));
+    }
+    let podman = added.lines().any(|p| p == "podman");
+    if podman && left("installed").is_empty() && user().is_none() {
+        // Its own services make these for root, the last time as they go.
         wipe::all(Path::new(STORAGE))?;
+        for dir in ["/run/podman", "/run/libpod", "/run/containers"] {
+            let _ = wipe::all(Path::new(dir));
+        }
         for dir in [
             "/var/lib/containers",
             "/var/lib/cni/networks",
             "/var/lib/cni",
             "/etc/containers/networks",
+            "/etc/containers",
         ] {
             let _ = std::fs::remove_dir(dir);
         }
-    }
-    let mut c = std::process::Command::new("dpkg");
-    c.env("DEBIAN_FRONTEND", "noninteractive");
-    c.arg("--purge").args(&all);
-    // It takes away what nothing needs, and fails for the rest: seen below.
-    let _ = crate::exec::both(c, Duration::from_secs(600));
-    if podman && left("installed").is_empty() {
-        // Gone at the next start by itself.
-        for dir in ["/run/podman", "/run/libpod", "/run/containers"] {
-            let _ = wipe::all(Path::new(dir));
-        }
-        let _ = std::fs::remove_dir("/etc/containers");
     }
     match left("installed").as_slice() {
         [] => Ok(()),

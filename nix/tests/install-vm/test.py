@@ -297,10 +297,11 @@ def case_whole(system, image, key):
 
 # What the system itself writes meanwhile (nix/tests/remove-vm/test.py), and
 # an empty folder dpkg takes along with the last package that shares it.
+# snapd and the like end by themselves where nothing asks them.
 EXPECTED = re.compile(
     r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit|PackageKit|snapd)"
     r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab|apparmor\.d/disable$)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$"
-    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd")
+    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd|/snapd/snapd$")
 
 
 def answers(system, id):

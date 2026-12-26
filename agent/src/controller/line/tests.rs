@@ -127,7 +127,10 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
         server: Server::at(&relay),
         dir: dir.into(),
         port: (!only_relay).then_some(address.port()),
-        visits: Arc::new(Visits::new(dir, visits::moved())),
+        visits: Arc::new(Visits::new(
+            dir,
+            crate::controller::visits::moved(visits::moved()),
+        )),
     });
     let open = open.unwrap();
     std::thread::scope(|s| {
@@ -157,6 +160,14 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
                 ("known", keys) => {
                     std::fs::write(&known, keys).unwrap();
                     allow(keys);
+                }
+                ("joins", key) => {
+                    let key = hex::decode(key).unwrap().try_into().unwrap();
+                    registry.expect_phone(key, true);
+                }
+                ("no", key) => {
+                    let key = hex::decode(key).unwrap().try_into().unwrap();
+                    registry.expect_phone(key, false);
                 }
                 ("sessions", at) => registry.set_session_host(crate::link::wire::SessionHost {
                     address: at.into(),
@@ -348,16 +359,22 @@ struct World {
 impl World {
     fn new(name: &str) -> Self {
         let runtime = tokio::runtime::Runtime::new().unwrap();
-        let (door, relay) = (TcpListener::bind("127.0.0.1:0").unwrap(), free());
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://localhost:{}", door.local_addr().unwrap().port());
         let home = Identity::generate();
-        let config = serde_json::json!({
-            "listen": format!("127.0.0.1:{relay}"),
-            "url": url,
-            "homes": [home.public_key_hex()],
-        });
-        let config = serde_json::from_value(config).unwrap();
-        let running = runtime.block_on(meet::start(config)).unwrap();
+        // Another test can take a free port before it is listened on.
+        let (relay, running) = (0..20)
+            .find_map(|_| {
+                let relay = free();
+                let config = serde_json::json!({
+                    "listen": format!("127.0.0.1:{relay}"),
+                    "url": url,
+                    "homes": [home.public_key_hex()],
+                });
+                let config = serde_json::from_value(config).unwrap();
+                Some((relay, runtime.block_on(meet::start(config)).ok()?))
+            })
+            .unwrap();
         let (mode, touched) = (Arc::<AtomicUsize>::default(), Arc::<AtomicUsize>::default());
         let (m, t) = (mode.clone(), touched.clone());
         std::thread::spawn(move || {
@@ -771,7 +788,10 @@ fn the_home_believes_only_its_computers_own_note() {
         server: Server::at(&world.url),
         dir: world.dir.clone(),
         port: Some(0),
-        visits: Arc::new(Visits::new(&world.dir, vec![])),
+        visits: Arc::new(Visits::new(
+            &world.dir,
+            crate::controller::visits::moved(vec![]),
+        )),
     });
     let open = open.unwrap();
     until("on", 10, || open.0.now.lock_ok().on.is_some());
@@ -807,7 +827,10 @@ fn a_pass_that_ended_is_followed_by_the_new_one() {
             server: Server::at(&world.url),
             dir: world.dir.clone(),
             port: Some(0),
-            visits: Arc::new(Visits::new(&world.dir, vec![])),
+            visits: Arc::new(Visits::new(
+                &world.dir,
+                crate::controller::visits::moved(vec![]),
+            )),
         },
         now: Mutex::default(),
         stop: Shutdown::new(),

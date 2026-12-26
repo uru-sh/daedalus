@@ -244,7 +244,8 @@ jobs:
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          cargo build --locked --bins -p daedalus-agent -p daedalus-app
+          cargo build --locked -p daedalus-agent --features controller
+          cargo build --locked -p daedalus-app
           version="$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')"
           macos/package.sh "$version" target/debug "$RUNNER_TEMP/pkg"
       - name: Check the app (macOS)
@@ -316,6 +317,8 @@ jobs:
       contents: read
       # What this workflow said of the commit on main.
       actions: read
+      # What agent/two-computers.sh said of it.
+      statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -344,6 +347,21 @@ jobs:
             exit 1
           fi
           echo "checked in $passed"
+      # No runner of GitHub's walks the page: agent/two-computers.sh does, on a
+      # computer with KVM, and tells it as a status of the commit. Only who may
+      # push here can write one. The newest counts.
+      - name: Somebody can follow "Two computers in ten minutes" with it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          said="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" \
+            --jq '[.[] | select(.context == "two-computers")][0] // empty | .state + ": " + .description')"
+          if [[ "$said" != success:* ]]; then
+            echo "::error::the page was not walked with $GITHUB_SHA (${said:-nothing said}). Run agent/two-computers.sh $GITHUB_SHA, then re-run this job."
+            exit 1
+          fi
+          echo "$said"
       # Two releases under one name are one release to whoever reads it.
       - name: A name no release had
         env:
@@ -436,10 +454,15 @@ jobs:
           dirname "$(rustup which cargo)" >>"$GITHUB_PATH"
       # One universal app rather than two per-arch downloads: Intel Macs
       # are still out there, and the updater's asset table names one file.
+      # The service can keep a home, so it carries the home's pages.
       - name: Build both architectures
+        env:
+          DAEDALUS_PAGES: ${{ github.workspace }}/ui/dist/controller
         run: |
-          cargo build --release --locked --target aarch64-apple-darwin -p daedalus-agent -p daedalus-app
-          cargo build --release --locked --target x86_64-apple-darwin -p daedalus-agent -p daedalus-app
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$target" -p daedalus-agent --features controller
+            cargo build --release --locked --target "$target" -p daedalus-app
+          done
       - name: Universal binaries
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -605,13 +628,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The home's pages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: agent-pages
+          path: ui/dist/controller
       - name: Toolchain
         run: |
           bash ci-ubuntu-packages.sh musl-tools
           rustup toolchain install
           rustup target add ${{ matrix.target }}
       - name: Build
-        run: cargo build --release --locked --target ${{ matrix.target }} --bin daedalus-agent
+        env:
+          DAEDALUS_PAGES: ${{ github.workspace }}/ui/dist/controller
+        run: cargo build --release --locked --target ${{ matrix.target }} --bin daedalus-agent --features controller
       - name: Check the binary runs and is static
         env:
           TARGET: ${{ matrix.target }}

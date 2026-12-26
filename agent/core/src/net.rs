@@ -73,6 +73,17 @@ fn cut(how: Shutdown, end: impl Fn(Shutdown) -> io::Result<()>) -> io::Result<()
     }
 }
 
+/// How long a call may wait. macOS refuses to say it (EINVAL) of a socket whose
+/// other side has closed: what that side sent is still there to read, and
+/// nothing waits any more, so there is nothing to refuse.
+#[cfg(unix)]
+fn wait(set: io::Result<()>) -> io::Result<()> {
+    match set {
+        Err(e) if e.kind() == io::ErrorKind::InvalidInput && e.raw_os_error().is_some() => Ok(()),
+        set => set,
+    }
+}
+
 impl Sock {
     pub fn set_read_timeout(&self, d: Option<Duration>) -> io::Result<()> {
         match self {
@@ -82,7 +93,7 @@ impl Sock {
             #[cfg(feature = "line")]
             Sock::Line(s) => s.set_read_timeout(d),
             #[cfg(unix)]
-            Sock::Unix(s) => s.set_read_timeout(d),
+            Sock::Unix(s) => wait(s.set_read_timeout(d)),
             Sock::Tls(s) => s.set_read_timeout(d),
         }
     }
@@ -95,7 +106,7 @@ impl Sock {
             #[cfg(feature = "line")]
             Sock::Line(s) => s.set_write_timeout(d),
             #[cfg(unix)]
-            Sock::Unix(s) => s.set_write_timeout(d),
+            Sock::Unix(s) => wait(s.set_write_timeout(d)),
             Sock::Tls(s) => s.set_write_timeout(d),
         }
     }
@@ -261,6 +272,24 @@ impl Dialer {
     }
 }
 
+/// Which of `addresses` take a connection now, in the order given: a home on
+/// two networks is met on one of them. Who answers is for the pinned key to say.
+pub fn answering(addresses: &[String]) -> Vec<String> {
+    const WITHIN: Duration = Duration::from_secs(2);
+    std::thread::scope(|s| {
+        let tries: Vec<_> = addresses
+            .iter()
+            .map(|at| s.spawn(move || connect_tcp(at, WITHIN).is_ok()))
+            .collect();
+        let answered = tries.into_iter().map(|t| t.join().unwrap_or(false));
+        let pairs = addresses.iter().zip(answered);
+        pairs
+            .filter(|(_, yes)| *yes)
+            .map(|(at, _)| at.clone())
+            .collect()
+    })
+}
+
 /// TCP to `address`: each address it resolves to in turn, all within one
 /// deadline.
 fn connect_tcp(address: &str, within: Duration) -> Result<TcpStream, String> {
@@ -286,6 +315,25 @@ fn connect_tcp(address: &str, within: Duration) -> Result<TcpStream, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An app that answers at once and hangs up has answered.
+    #[cfg(unix)]
+    #[test]
+    fn what_a_closed_socket_sent_can_still_be_read() {
+        use std::io::{Read, Write};
+        let (ours, mut theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+        theirs.write_all(b"hello").unwrap();
+        drop(theirs);
+        let mut ours = Sock::Unix(ours);
+        ours.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        ours.set_write_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut said = String::new();
+        ours.read_to_string(&mut said).unwrap();
+        assert_eq!(said, "hello");
+        // No time at all is still a mistake of the caller.
+        assert!(ours.set_read_timeout(Some(Duration::ZERO)).is_err());
+    }
 
     #[test]
     fn a_direct_dial_tries_every_address_within_one_deadline() {

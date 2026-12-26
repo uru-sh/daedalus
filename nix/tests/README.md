@@ -44,6 +44,20 @@ Each uses its own rootless Podman instance.
 - `nix build --no-link -L .#vmtest-first-start` starts the real controller unit over
   empty directories: a first owner, an authority record and a working MCP token with
   no command run by hand, then each missing part and an older database refused.
+- `nix build --no-link -L .#vmtest-first-minutes` is somebody's first ten minutes on
+  a Linux where Daedalus was just installed, by a program in a real browser: Start
+  here, an owner with a passkey, an app, the app on a phone. Ten times, each from an
+  empty disk, with its time. `.#vmtest-first-minutes-stopped` does it with something
+  going wrong at each step (a window closed, the power, the network, a full disk, two
+  windows), with somebody else on the network who wants the home first, and on a
+  computer that has a home. `.#vmtest-first-minutes-nixos` is the same on the server
+  `init` writes; only `nixos-rebuild` is a stand-in there. The first build of each
+  downloads the images of two apps. On a real Mac: `agent/macos/first-minutes.sh`.
+- `nix build --no-link -L .#vmtest-two-computers` walks the page of the documentation,
+  "Two computers in ten minutes": two computers and a phone, each step of
+  `website/src/data/two-computers.json` in its order, with the page's own words pressed
+  and read in the browser, and its time. A step that is added, dropped or moved on one
+  side alone fails. No release goes out without it (`agent/two-computers.sh`).
 - `nix build --no-link -L .#vmtest-folder-disk` keeps an app's folder on a
   throwaway disk (an image file and a loop device in the VM), once under NixOS and
   once under the agent. The app waits while the disk is away, is another one or has
@@ -56,6 +70,10 @@ Each uses its own rootless Podman instance.
 - `nix build --no-link -L .#vmtest-put-app` puts Memos, with its database and its
   secret, on another computer: a real home, a real agent and the real images. It is
   opened by name, taken off and deleted, with the power cut on both sides.
+- `nix build --no-link -L .#vmtest-real-life` is what a computer meets in years, with the
+  same home and app: each part killed, an app that keeps crashing, both disks really
+  full, nine hours asleep and another network, and the power cut on both sides while
+  an app is put there and settings are saved.
 - `nix build --no-link -L .#vmtest-remove` puts Daedalus on a clean Debian and takes it
   off again, and compares the whole computer before and after: files, jobs, accounts,
   programs, mounts, firewall and network. With an app that runs, with the data kept and

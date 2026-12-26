@@ -60,7 +60,9 @@ def up(m):
 
 
 def look(m, name):
-    """Kept in the computer: a list of a whole disk is long."""
+    """Kept in the computer: a list of a whole disk is long. Once it has its
+    address, and Ana's sign-in, which ends a while after she left, is over."""
+    m.wait_until_succeeds("ip -o -4 addr show eth0 | grep -q inet && { test -e /var/lib/systemd/linger/ana || ! test -e /run/user/1000; }", timeout=90)
     m.succeed(f"bash {LIST} {LOOKS}/{name}")
 
 
@@ -204,6 +206,31 @@ def case_keep():
     m.shutdown()
 
 
+def case_home():
+    print("a computer that keeps a home: kept with the data, and gone with everything")
+    m = computer("home", installed)
+    up(m)
+    at = "/var/lib/daedalus-agent/home"
+    m.succeed("su - ana -c 'daedalus-agent home start' 2>&1")
+    m.wait_until_succeeds("su - ana -c 'daedalus-agent home' 2>&1", timeout=60)
+    key = m.succeed(f"sha256sum {at}/authority/*")
+    # Without --sure it says what would go, and removes nothing.
+    said = m.succeed("daedalus-agent uninstall everything 2>&1 </dev/null || true")
+    print(said)
+    assert "This computer keeps your home" in said and "who belongs to it" in said
+    print(m.succeed(remove("keep-data")))
+    m.succeed(f"test -s {at}/private/core.sqlite")
+    m.fail(f"test -e {at}/pages")
+    assert m.succeed(f"sha256sum {at}/authority/*") == key
+    same(m, "after", "after Keep my data of a home", kept)
+    install(m)
+    m.wait_until_succeeds("su - ana -c 'daedalus-agent home' 2>&1", timeout=60)
+    assert m.succeed(f"sha256sum {at}/authority/*") == key
+    print(m.succeed(remove("everything")))
+    same(m, "last", "after Remove everything of a home")
+    m.shutdown()
+
+
 def case_broken():
     print("Daedalus is broken: no service, no settings, no podman")
     m = computer("broken", installed)
@@ -274,7 +301,7 @@ CUTS = [
 # Two at a time: each has a computer of its own.
 with subtest("everything else, each on its own copy of that computer"), ThreadPoolExecutor(2) as two:
     cases = {c.__name__: two.submit(c) for c in
-             [case_everything, case_keep, case_app, case_link, case_broken, case_away, case_readonly]}
+             [case_everything, case_keep, case_app, case_link, case_home, case_broken, case_away, case_readonly]}
     cases |= {f"cut {at}": two.submit(cut, f"cut{n}", at) for n, at in enumerate(CUTS)}
     for name, case in cases.items():
         if case.exception():

@@ -54,13 +54,13 @@ behaviour; each module's header is the reference for its protocol.
 `mode` in config.toml says what the agent is, and `src/core/role.rs` holds
 the one table of what runs for each. A **node** — every machine that joins
 the network — runs all of the above. The **controller** is the box itself:
-NixOS, the same code built with the `controller` feature (no node's
-release carries it) and configured by nix. It runs the local socket,
+NixOS, the same code built with the `controller` feature and configured by nix
+(the releases for the Mac and Linux carry it too: "A home without NixOS"). It runs the local socket,
 telemetry, the session (inside the service), the control plane's web front, the
 listener for the machines' links and the metrics page — and no link of its
 own, self-update, keep-awake, app or installer (`install` and `uninstall`
 refuse there). A node's build refuses to hold `settings`. The feature builds
-on macOS and Windows too, where nothing runs it yet: what only NixOS has is
+on Windows too, where nothing runs it: what only NixOS has is
 behind the runner (`src/controller/nixos_runner.rs`), what only Linux or unix
 has behind a module that refuses (`none.rs`, `no_*.rs`), always with a typed
 "this system cannot ..." and never a pass.
@@ -142,6 +142,38 @@ unit, which outlives it, is re-attached); a `LimitNOFILE` with room for 64
 links; the link's port open to the LAN alone, the
 metrics page's to none; a `claude_unit` no other unit uses, and
 `nix-store` on its PATH (see "The claude a job runs, pinned").
+
+## A home without NixOS
+
+"Start here" (the app's first window, or the local socket's `home.start`) makes a
+Mac or a Linux computer keep a home itself: `holds` names all five jobs, the
+service starts over, and it is the same controller over the same records as a
+server's (`src/controller/home.rs`, which has the table of its folders).
+
+- **The first start** makes the authority and the store itself, root's, from
+  wherever a cut-off one got to (`src/controller/first_start.rs` `here`).
+- **The pages** are inside the binary (`build.rs` `DAEDALUS_PAGES`) and answer on a
+  socket only root opens. They are one more app of this computer's front: at
+  `http://daedalus.localhost`, for the person who installed Daedalus.
+- **The owner** is whoever opens the window: it alone gets the one-time code
+  (`home.door`), and the page asks for a name and a passkey, or a password where
+  the browser makes no passkey.
+- **The first apps** are the three of `src/controller/home/starters.json`, carried
+  by the runner of every computer (`src/controller/home/apps.rs`).
+- **A phone** is met by the home's code and joins over the link, to the address the
+  home has on its network (`core/src/joining/link.rs`). It reaches the home on that
+  network alone: away from it needs a server's tunnel.
+
+**A server without a domain** has the same first page. Its site says `home.arpa`,
+as `init` writes it, and nix tells the controller so (`DAEDALUS_NO_DOMAIN`,
+nix/platform/front/no-domain.nix). No browser knows the certificate of its proxy
+and no phone finds its name, so its pages and its first apps also have the names
+above, `http://<name>.localhost`, on every computer and phone that was let in. A
+pick there is a change of its settings, which the controller applies by itself
+(`src/service/web/own_home/server.rs`). With a domain none of this is on.
+
+Not here, for now: a second disk for the witness, a domain, copies of the data.
+The page says that all of it lives on this one computer.
 
 ## The crates
 
@@ -821,8 +853,8 @@ what it was tried on.
   with no build for this processor is refused before anything is downloaded.
 - **On a Mac** podman is in one small Linux the agent brings, updates and removes
   by itself ([macos/linux/README.md](macos/linux/README.md)); all of the above
-  holds there. Apple silicon and macOS 26. Until the first run is made for
-  people (10.5) no screen offers it: `containers on` does.
+  holds there. Apple silicon and macOS 26. "Start here" switches
+  apps on with the rest of the home; elsewhere `containers on` does.
 - `containers remove` (Mac) removes what the apps kept too.
 - **Root gives it a plan** with `containers check` and `containers apply`, or the
   home sends an app ([below](#an-app-the-home-put-here)).
@@ -1174,7 +1206,11 @@ generated `constants.ts` carries the version) and `agent/gate.sh`, which also
 moves `session-host/interop/Cargo.lock` to it; commit them all, tag
 `agent-v<version>` on a commit on `main` whose Agent workflow is green, push
 the tag. The tag does not run the checks again: it asks GitHub whether that
-commit passed them on `main`, and refuses to release it otherwise.
+commit passed them on `main`, and refuses to release it otherwise. It refuses as
+well a commit with which nobody walked the page
+[Two computers in ten minutes](../website/src/data/two-computers.json): run
+`agent/two-computers.sh` on that commit, once it is on `main`, before the tag. It does every step
+in virtual computers (a Linux with KVM and nix) and tells GitHub how it ended.
 [`.github/workflows/agent.yml`](../.github/workflows/agent.yml) builds the
 Windows binaries, Daedalus Agent.app (universal; zipped for the updater,
 and the disk image), the static Linux service for x86_64 and aarch64 (musl,
@@ -1188,6 +1224,12 @@ A version whose `Cargo.toml` carries `[package.metadata.release] draft =
 true` is published as a draft, which no agent is offered: try it, then
 `gh release edit agent-v<version> -R uru-sh/daedalus
 --draft=false --latest`, and drop the table in the next bump.
+
+What no virtual computer shows is walked by a person, once a release, down the
+same page: a Mac as the first computer, from the disk image, with its warning
+and its password, and the passkey in Safari; a real iPhone, that scans the code and opens both apps; Ubuntu
+as the second computer, from `install.sh`, by the app's window and not its commands; and
+the installer on Windows, with its warning.
 
 The Mac's bundle is put together by [`macos/package.sh`](macos/package.sh),
 codesigned (Developer ID, hardened runtime; identifiers

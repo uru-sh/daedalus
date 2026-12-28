@@ -3,6 +3,7 @@ paths:
   - "ui/src/components/**"
   - "ui/src/routes/**"
   - "ui/src/modules/**"
+  - "nix/modules/*/page/**"
   - "ui/src/*.css"
 ---
 
@@ -44,7 +45,7 @@ checks). What a component looks like:
    are module-level `UPPER_CASE` constants; the shared ones live in
    `src/components/tokens.ts` (`MONO`, `FOOT`, `ROW`…), `viz/`
    (`BOARD`, `STAT`…) and a directory's `shared.tsx` (`BOARD_FOOT`,
-   `SECTION_HEAD`, `GHOST_BTN`…) — reuse before re-spelling.
+   `SECTION_HEAD`…) — reuse before re-spelling.
 2. Reach for a shadcn primitive in `src/components/ui/` before
    hand-rolling: `Card` for a panel, `Chip` (`viz/stats.tsx`) for a pill, `Picker` for
    a closed list (it wraps `Select`; nothing else uses `Select`
@@ -64,8 +65,8 @@ checks). What a component looks like:
    `useLiveValue` (`poll.ts`) for a value that moves, `ArmedConfirm` /
    `TypedConfirm` for a confirm step, `Toggle` (`slider.tsx`) for a
    switch, `<Ago>` / `<Until>` / `<When>` (`ago.tsx`) for a time and
-   `lib/format.ts` for every number — a time rendered from the clock
-   during render is a hydration mismatch.
+   `lib/format.ts` for every number. A component that reads the clock
+   itself draws a time that never moves.
 5. **One component per board, under 400 lines a file**
    (a guard, `long_screens` in `agent/guards`, fails a longer one).
 6. **Keep an exported API identical** when restyling. The shared

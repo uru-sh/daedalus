@@ -65,6 +65,13 @@ ios/scripts/build-screens.sh       # once, and after any change under ui; needs 
 open ios/Daedalus.xcodeproj
 ```
 
+The tests, and a build without signing, from a terminal:
+
+```sh
+cd ios/Packages/DaedalusKit && xcodebuild test -scheme DaedalusKit-Package -destination 'platform=iOS Simulator,name=<an available iPhone>'
+cd ios && xcodebuild build -project Daedalus.xcodeproj -scheme Daedalus -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+```
+
 Checks that run without a Mac:
 
 ```sh

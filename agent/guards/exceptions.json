@@ -2485,16 +2485,12 @@
   "knowledge_links": {
     "SECURITY.md": 1
   },
-  "knowledge_missing": {
-    "nix/modules/litellm": 1
-  },
+  "knowledge_missing": {},
   "knowledge_nobody": {},
   "knowledge_size": {
     ".claude/rules/nix-engine.md": 5
   },
-  "knowledge_twice": {
-    "agent/README.md": 2
-  },
+  "knowledge_twice": {},
   "knowledge_waiting": {},
   "long_rust": {
     "agent/controller-core/src/litellm.rs": 11,

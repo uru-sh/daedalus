@@ -1,6 +1,7 @@
 ---
 paths:
   - "ui/**"
+  - "nix/modules/*/page/**"
 ---
 
 # daedalus — developing the control-plane app
@@ -25,18 +26,18 @@ exporters written as units). Concretely, when a module, stack or app gains or
 changes a service:
 
 - **Version + changelog:** a release source for each container in
-  `modules/<id>/releases.ts` (GitHub `owner/repo`, or `host/owner/repo` for a
-  Forgejo/Gitea forge — `lib/dashboard/github.ts`), and a `<Changelog>` board
-  for each on the page, titled with the service's own name.
+  `modules/<id>/feeds.json` (its `repo`: GitHub `owner/repo`, or
+  `host/owner/repo` for a Forgejo or Gitea; `lib/release-sources.ts`), and a
+  `<Changelog>` board for each on the page, titled with the service's own name.
 - **Logs:** a `LogBoard` for the main container and a `neighbours` entry for
   every other container and glue unit (`{ container }`, `{ unit }`, or
   `{ units: '<regex>' }` for a family such as per-tenant bootstraps), each
   with a `role` and a `note` saying when you would come looking there.
 - **Health and state:** what the service itself reports (metrics, its own
   API), never inferred from a green unit.
-- **Identity:** its icon in `ui/public/` + `ICON_FILES`/`LABELS` in
-  `lib/dashboard/service-groups.ts`, so System › Updates and every list
-  show its face.
+- **Identity:** its icon in `ui/public/`, with `ICON_FILES` and `LABELS` in
+  `agent/src/service/web/boards/updates.rs`, so Updates and every list show
+  its face.
 
 A service that runs and appears nowhere is a bug, the same as a broken page.
 
@@ -60,10 +61,13 @@ files, the controller (`agent/`) serves them and answers every operation.
 - **The dashboard modules — `src/modules/<id>/`**: one directory per category
   page, found by `import.meta.glob`, never listed. Each holds `manifest.ts`
   (label, lede, rail `order`, the tabs with the `nix` module ids each fronts),
-  `releases.ts` when it fronts containers, `data/` (the types of each tab's
-  answer) and `view/` (`index.tsx` exports `views = defineViews(manifest,
+  `feeds.json` and `releases.ts` when it fronts containers, `data/` (the
+  types of each tab's answer) and `view/` (`index.tsx` exports `views = defineViews(manifest,
   { <tab>: Component })`, one file per tab). A tab without its view is a
-  compile error. The answers are `agent/src/service/web/boards/`, `daily/` and
+  compile error. A tab whose module is in the catalog is drawn from that
+  module's own folder: `nix/modules/<id>/page/<category>.<tab>.page.tsx`
+  (`lib/modules/pages.ts`). The answers are
+  `agent/src/service/web/boards/`, `daily/` and
   `infrastructure/`.
 - `src/host/`, `src/core/`, `src/lib/` — the types of what the controller
   answers and the pure helpers pages share. `src/host/controller/generated/`

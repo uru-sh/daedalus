@@ -1,54 +1,45 @@
-# Daedalus on iPhone, iPad and watch
+# Daedalus for iPhone and iPad: notes for whoever changes it
 
-What the control plane's interface needs around it on a phone. How it works, and how to
-build and test it: `README.md`. The contract with the server is `docs/api.md`.
+What a phone needs around the control plane's pages: pairing, a tunnel, a token. What the app
+does and its layout is [README.md](README.md); what it says to the server is [docs/api.md](docs/api.md).
 
 ## Traps
 
-- **A closure or method that UIKit or SwiftUI may call off the main thread is `@Sendable` or
-  `nonisolated` and takes plain values.** Isolation here is MainActor by default, so anything
-  else is compiled as main-actor code, and Swift 6 stops the app when it runs elsewhere
-  (`_dispatch_assert_queue_fail`). Nothing warns when it compiles. Known cases:
-  `UIColor { traits in … }`, `Canvas` renderers, `Shape.path(in:)`. `ThemeThreadingTests`
-  holds the ones here. For the same reason a type that crosses actors is
-  `nonisolated struct …: Codable, Sendable`, and WatchConnectivity delegates are `nonisolated`.
-- **A WebKit delegate method with a wrong signature compiles and is never called.** List each
-  one of `PageShell` in `PageShellTests.webKitFindsEveryMethod`.
-- **One colour, in three places**: `LaunchBackground` in the assets, `UIColor.canvas`,
-  `--background` in `ui/src/theme.css`. Change them together.
-- **Do not edit `project.pbxproj` to add a file.** `Daedalus/` is a synchronized folder, and
-  the package finds its own.
-- The package's tests build every target for iOS, so `WatchFeature` is wrapped in
-  `#if os(watchOS)`.
-- A watch app must carry its iPhone app's version: both read `Config/Shared.xcconfig`. What
-  names the apps is only in `Config/App.xcconfig` and `Config/Watch.xcconfig`.
-- After a change in Rust, `./dev check phone ios-phone`.
+- **A closure or method that UIKit or SwiftUI may call off the main thread must be `@Sendable` or
+  `nonisolated` and take plain values.** With default MainActor isolation anything else is compiled as
+  main-actor code, and Swift 6 stops the app (`_dispatch_assert_queue_fail`) when it runs elsewhere.
+  Nothing warns when compiling. Known cases: `UIColor { traits in … }`, `Canvas` renderers,
+  `Shape.path(in:)`, WatchConnectivity's delegates. `ThemeThreadingTests` guards the ones here.
+- **A WebKit delegate method with a wrong signature compiles and is never called.** Each one in
+  `PageShell` is listed in `PageShellTests.webKitFindsEveryMethod`.
+- The launch screen, the web view and the page share one colour in three places: `LaunchBackground` in
+  the assets, `UIColor.canvas`, `--background` in `ui/src/theme.css`. Change them together.
+- A watch app must carry its iPhone app's version: both read `Config/Shared.xcconfig`.
+- `WatchFeature` is wrapped in `#if os(watchOS)`, because the package's tests build every target for iOS.
+- Never add files to `project.pbxproj` by hand: `Daedalus/` is a synchronized folder, and package files
+  are found by themselves.
+- After a change in Rust: `./dev check phone ios-phone`, then `ios/scripts/build-core.sh`.
 
 ## Decided
 
-- **No native screens but pairing.** All a person sees is `ui/` in one web view, so a screen is
-  changed there. What only the app can do is a named message with a place on the page
-  `/this-computer`.
-- **The page is treated as hostile.** `Core/PageDoor.swift` reads each message whole, takes only
-  the names in `Core/PageAction.swift` (made by `agent/controller-core/tests/generated.rs`,
-  never edited) and builds the request; `Box.carry` adds the token. The page chooses no
-  address, header or key, and never gets the token. A new kind of message is a case there,
-  with its refusals in `CorePageDoorTests`; the page's half is `ui/src/lib/client/phone.ts`.
-- **What an answer may be kept for is said in Rust** (`.keep()`), never here. `Keeper` keeps
-  what `PageAction.kept` names, and `CoreKeptTests` holds when it goes. The page keeps nothing
-  itself: its data store is not persistent.
-- **A light node**: `core/` runs the tunnel, the link and the loopback proxy in the app's own
-  process, over `agent/core`. Only `NodeCore.swift` calls it, through
-  `core/include/daedalus_ios.h`.
-- The server's side is pairing, `agent/src/service/web/access/enrollment.rs`. A change to
-  either side changes `docs/api.md` in the same commit. Of `/api/v1` the app uses the overview
-  alone, for the watch.
-- **In the background it only reports** (`Box.reportInBackground`: one sample, then the core
-  stops), when iOS grants a refresh or the watch hands over a reading. The page's calls are
-  refused then. The Keychain items are after-first-unlock, so it works with the screen locked.
-- **The watch app is not a node**: no key, no tunnel. It talks only to the iPhone app, through
-  the two Codable values of `DaedalusShared`, and never depends on `DaedalusFeature` or the
-  Rust core, which is built for iOS only.
-- The app targets stay thin; the code is in `Packages/DaedalusKit`. What can be pure goes to
-  `Sources/DaedalusFeature/Core/` (Foundation alone) with a test: only that compiles off a Mac.
-- `@Observable`, not ObservableObject. Swift Testing (`@Test`, `#expect`), not XCTest.
+- **No native screens but pairing.** Everything else is `ui/` in one web view, so a screen is changed
+  there. What only the app can do is a named message with a place on the page `/this-computer`.
+- **The page is treated as hostile.** `Core/PageDoor.swift` reads each message whole and takes only the
+  action names in `Core/PageAction.swift` (generated by `agent/controller-core/tests/generated.rs`,
+  never edited); `Box.carry` adds the token. The page never gets the token, and chooses no address,
+  header or key. A new kind of message is a case there, with its refusals in `CorePageDoorTests`; the
+  page's half is `ui/src/lib/client/phone.ts`.
+- **What an answer may be kept for is said in Rust** (`.keep()`), never here. `Keeper` keeps what
+  `PageAction.kept` names, and `CoreKeptTests` holds when it goes. The page keeps nothing itself.
+- The contract changes in the same commit as either side of it. The server's side is
+  `agent/src/service/web/access/enrollment.rs`; of `/api/v1` the app uses the overview alone, for the watch.
+- `NodeCore.swift` is the only file that calls the Rust library (`core/include/daedalus_ios.h`).
+- **All code is in `Packages/DaedalusKit`**; the app target is `@main` and assets. What can be pure goes
+  in `Sources/DaedalusFeature/Core/` (Foundation only) with a test: only that compiles off a Mac.
+- **The watch app is not a node**: no key, no tunnel. It talks to the iPhone app alone, through
+  `DaedalusShared`, and never depends on `DaedalusFeature` or the Rust library.
+- From the background the node only reports (`Box.reportInBackground`); the page's calls are refused.
+  The Keychain items are after-first-unlock, so that this works with the screen locked.
+- Swift 6, default MainActor isolation, `@Observable` and not ObservableObject, Swift Testing and not
+  XCTest. Types that cross actors are `nonisolated struct …: Codable, Sendable`.
+- The app's identity is in `Config/App.xcconfig` and `Config/Watch.xcconfig` alone.

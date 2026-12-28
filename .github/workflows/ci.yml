@@ -12,7 +12,7 @@
 #              the host agents' scripts built, which shellchecks them
 #   shell      shellcheck over the shell scripts nix never wraps
 #   workflows  actionlint and zizmor over every file in .github/workflows
-#   advisories cargo audit over the four Cargo.lock files (what we accept, and
+#   advisories cargo audit over the five Cargo.lock files (what we accept, and
 #              why, is in .cargo/audit.toml) and pnpm audit --prod
 #              over ui/ and website/ (weekly and by hand only)
 #   codeql     CodeQL's JavaScript/TypeScript and Actions queries; findings land
@@ -178,7 +178,7 @@ jobs:
           # finding is a one-line fix and belongs in front of the push.
           advanced-security: false
 
-  # Known advisories against what the lockfiles pin: the four Cargo.lock
+  # Known advisories against what the lockfiles pin: the five Cargo.lock
   # files and the two pnpm projects' production dependencies. Weekly (and by
   # hand) only — a new advisory arrives without a push. A finding fails the
   # run; nothing is installed or built.
@@ -197,7 +197,7 @@ jobs:
       - name: cargo audit
         run: |
           failed=0
-          for lock in agent/Cargo.lock session-host/Cargo.lock session-host/interop/Cargo.lock ios/core/Cargo.lock; do
+          for lock in agent/Cargo.lock session-host/Cargo.lock session-host/interop/Cargo.lock ios/core/Cargo.lock agent/lab/Cargo.lock; do
             echo "::group::$lock"
             nix run --inputs-from . nixpkgs#cargo-audit -- audit --file "$lock" || failed=1
             echo "::endgroup::"

@@ -362,7 +362,7 @@ plan_packages() {
     apt check >/dev/null 2>&1 || true
     DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold --configure -a </dev/null >&2 || true
   elif ! apt check >&2 || ! dpkg --audit >&2 || [ -n "$(dpkg --audit)" ]; then
-    unsupported "This computer cannot add programs now: some are broken or half installed (above). Daedalus leaves them alone. Put them right, and run this again."
+    unsupported "This computer cannot add programs now; the reason is above. Daedalus does not repair your programs: put that right, and run this again."
   fi
   apt update >&2 || true
   version="$(dpkg-query -W -f='${Version}' "$NEEDS" 2>/dev/null)" || true

@@ -134,7 +134,7 @@ case_broken() {
   all >/tmp/before
   ! add >/tmp/said || no "it went on"
   cat /tmp/said
-  said 'broken or half installed \(above\).*Nothing was changed on this computer'
+  said 'cannot add programs now; the reason is above.*Nothing was changed on this computer'
   all >/tmp/after
   diff /tmp/before /tmp/after || no "something was changed"
   dpkg -r theirs-broken >/dev/null

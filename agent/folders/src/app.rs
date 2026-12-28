@@ -447,7 +447,8 @@ impl Check<'_, '_> {
                 let (host, rest) = at.split_once('/').unwrap_or_default();
                 host.contains('.') && !rest.is_empty() && !rest.contains([':', '@'])
             };
-            const IMAGE: &str = "a whole image name without a version, like docker.io/library/redis";
+            const IMAGE: &str =
+                "a whole image name without a version, like docker.io/library/redis";
             self.must(whole(&t.from.at), &["things", name, "from", "at"], IMAGE);
             let place = ["things", name, "source", "at"];
             match t.source.kind {

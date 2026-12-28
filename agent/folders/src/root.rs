@@ -223,11 +223,11 @@ impl Found {
                 .push(says::LINK.with(&[("folder", &name), ("file", &file)]));
             return;
         }
+        taken.files += usize::from(is.is_file());
         if deep > DEEP || taken.files > FILES {
             taken.over = true;
             return self.said.push(says::TOO_MANY.with(&[("folder", &name)]));
         }
-        taken.files += 1;
         if is.is_dir() {
             for (inside, path) in listed(path) {
                 let slash = if file.is_empty() { "" } else { "/" };

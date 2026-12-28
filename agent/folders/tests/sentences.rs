@@ -134,6 +134,8 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "notes/app.json, category: \"houshold\" is not one of media, household, health, games, ai, messages, work, network, system. Did you mean \"household\"?"),
         (says::BAD_ID, own(app("/secrets/The_Key", json!({}))),
             "notes/app.json, secrets: \"The_Key\" cannot be an id. Use small letters, digits and \"-\", a letter first, no \"-\" last, 40 at most"),
+        (says::BAD_ID, own(app("/secrets/key-", json!({}))),
+            "notes/app.json, secrets: \"key-\" cannot be an id. Use small letters, digits and \"-\", a letter first, no \"-\" last, 40 at most"),
         (says::MEETS, {
             // `notes` has a part `db`, and beside it is an app `notes-db`.
             let mut db = with(notes(), "app.json", "/id", json!("notes-db"));
@@ -148,7 +150,7 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             .apps["notes"].not_yet(),
             "Notes says it needs no internet. This home does not hold it back yet"),
         (says::TOO_MANY, disk("many", |dir| {
-            for n in 0..500 {
+            for n in notes().len()..501 {
                 std::fs::write(dir.join(format!("files/{n}")), "").unwrap();
             }
         }), "notes: the folder has more than 500 files, or folders more than 8 deep. They belong in the container"),
@@ -163,6 +165,8 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "notes/app.json, runs.notes: \"internet\" is missing"),
         (says::MISSING, own(with(notes(), "samples/expect.json", "/today", Value::Null)),
             "notes/samples/expect.json: \"today\" is missing"),
+        (says::NOT_A, own(with(notes(), "samples/expect.json", "/today", json!("2026-13-01"))),
+            "notes/samples/expect.json, today: this must be a day like 2026-12-28"),
         (says::NOT_A, own(app("/folders/data/uid", json!(70000))),
             "notes/app.json, folders.data.uid: this must be a whole number, 65535 at most"),
         (says::NO_SUCH, own(app("/addresses/web/run", json!("server"))),
@@ -353,6 +357,35 @@ fn names_that_meet_are_told_before_anything_is_built() {
     }
 }
 
+#[test]
+fn five_hundred_files_are_still_a_folder() {
+    let got = disk("full", |dir| {
+        for n in notes().len()..500 {
+            std::fs::write(dir.join(format!("files/{n}")), "").unwrap();
+        }
+    });
+    assert_eq!(got, [""; 0]);
+}
+
+/// What the reader before this one reads has its names too (17.10).
+#[test]
+fn a_folder_with_the_old_file_keeps_its_names() {
+    let old = json!({"runs": {"cellar": {}, "db": {}}, "components": {"x": {"pin": "cork"}}});
+    let mut files = Tree::from([("cellar/module.json".into(), old.to_string().into())]);
+    for id in ["cellar-db", "cork"] {
+        for (name, bytes) in with(notes(), "app.json", "/id", json!(id)) {
+            files.insert(format!("{id}/{name}"), bytes);
+        }
+    }
+    assert_eq!(
+        said(Root::packed(From::Own, files).walk()),
+        [
+            "cellar-db: the name cellar-db is already taken by a part of cellar. Give one of the two another name",
+            "cork: the name cork is already taken by a part of cellar. Give one of the two another name",
+        ]
+    );
+}
+
 /// A group has one size, whatever it is cut into.
 #[test]
 fn a_group_is_as_large_as_a_folder() {
@@ -363,6 +396,9 @@ fn a_group_is_as_large_as_a_folder() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, bytes).unwrap();
     }
+    let index = Root::on_disk(From::Own, &root).walk();
+    assert_eq!(index.problems, []);
+    assert_eq!(index.apps["notes"].group.as_deref(), Some("desk"));
     for part in ["one", "two", "three"] {
         std::fs::write(root.join("desk").join(part), vec![b'x'; 1024 * 1024]).unwrap();
     }

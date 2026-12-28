@@ -71,6 +71,9 @@ impl Machine for Podman {
     fn podman(&mut self, _: &[String], _: Option<&str>, _: Duration) -> Result<String, String> {
         Err(WHY.into())
     }
+    fn alive(&self, _: u32) -> bool {
+        false
+    }
     fn root(&self) -> String {
         String::new()
     }

@@ -337,6 +337,14 @@ impl Machine for Podman {
         forbidden(path)
     }
 
+    /// Asked of its Linux. One that does not answer is `restarted`'s to see.
+    fn alive(&self, pid: u32) -> bool {
+        let stopping = || self.stop.is_stopped();
+        let look = Call::Look(format!("/proc/{pid}"));
+        let there = self.linux.call(&look, Duration::from_secs(5), &stopping);
+        !matches!(there, Ok(Look::Nothing))
+    }
+
     fn look(&mut self, path: &str) -> Look {
         if PathBuf::from(path).starts_with(BASE) {
             self.ask(&Call::Look(path.into()), LOOK)

@@ -607,7 +607,7 @@ fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<f
                 Some(a) if a.waiting.is_some() => a.waiting.clone(),
                 Some(a) => {
                     let up = a.runs.iter().any(|r| r.name == x.run && r.running);
-                    (!up).then(|| "It stopped, and is started again within a minute.".into())
+                    (!up).then(|| "It stopped, and is being started again.".into())
                 }
             },
         };

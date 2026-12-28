@@ -1,5 +1,7 @@
 # The iPhone and iPad app (ios/).
 #
+# The checks are the sets phone and phone-app of dev.d/steps.json.
+#
 #   core    the Rust core (ios/core) on Linux: fmt, clippy, tests. It builds
 #           on the agent's shared crate (agent/core), so a change there
 #           runs this too.
@@ -62,26 +64,19 @@ jobs:
     name: Core (fmt, clippy, test)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: ios/core
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Toolchain
+        working-directory: ios/core
         run: rustup toolchain install
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+      - run: ./dev check phone
 
   screens:
     name: The app's screens
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: ui
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,9 +88,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile --registry https://registry.npmjs.org/
-      - run: pnpm pages
-      - run: pnpm build
+      - run: ./dev check pages-install pages-build
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: screens
@@ -135,67 +128,14 @@ jobs:
           rustup toolchain install
           dirname "$(rustup which cargo)" >>"$GITHUB_PATH"
 
-      - name: Build the core
-        run: scripts/build-core.sh
-
-      # One of its own, gone after the job: the Mac's own simulators are somebody's.
-      - name: Make a simulator
-        id: sim
-        run: |
-          read -r runtime device < <(xcrun simctl list runtimes -j | jq -r --arg v "${XCODE_VERSION%%.*}." \
-            '[.runtimes[] | select(.isAvailable and .platform == "iOS" and (.version | startswith($v)))] | last // empty
-             | "\(.identifier) \([.supportedDeviceTypes[] | select(.productFamily == "iPhone")] | last | .identifier)"') || true
-          if [ -z "${runtime:-}" ]; then
-            echo "::error::no iOS ${XCODE_VERSION%%.*} simulator on this Mac: run  xcodebuild -downloadPlatform iOS  there once"
-            exit 1
-          fi
-          echo "udid=$(xcrun simctl create daedalus-ci "$device" "$runtime")" >>"$GITHUB_OUTPUT"
-          echo "$device, $runtime"
-
-      - name: Build app
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project Daedalus.xcodeproj \
-            -scheme Daedalus \
-            -destination "id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/derived" \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/build.log"
-
-      # A package with several products gets one generated scheme for all of
-      # them, "<name>-Package"; it carries every test target.
-      - name: Test DaedalusKit
-        working-directory: ios/Packages/DaedalusKit
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          set -o pipefail
-          xcodebuild test \
-            -scheme DaedalusKit-Package \
-            -destination "id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/derived" \
-            -resultBundlePath "$GITHUB_WORKSPACE/build/Tests.xcresult" 2>&1 | tee "$RUNNER_TEMP/test.log"
-
-      # The tail of a failed xcodebuild log is its command list, not the
-      # reason: print the errors last.
-      - name: Errors
-        if: failure()
-        run: |
-          grep -hE "(: error: |recorded an issue|✘|\*\* .* FAILED)" "$RUNNER_TEMP"/*.log | sort -u | head -150 || true
+      # The core, the app and the tests of DaedalusKit, in a simulator of its own.
+      - run: ../dev check phone-app
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure()
         with:
           name: test-results
           path: build/Tests.xcresult
-
-      - name: Take the simulator away
-        if: always() && steps.sim.outputs.udid != ''
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: xcrun simctl delete "$UDID"
 
   testflight:
     name: TestFlight (archive, upload)

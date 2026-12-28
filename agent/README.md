@@ -1,4 +1,8 @@
-# daedalus-agent
+# daedalus-a`./dev check agent` runs fmt, clippy for Linux with the controller and without
+it, the app on Linux and the tests, in a rust container. `./dev check other-systems`
+compiles the node and the controller for Windows (`x86_64-pc-windows-gnu`) and
+macOS (`aarch64-apple-darwin`, with zig as ring's C compiler), the shared crate for
+iOS, and the static musl build. The testst
 
 The box's presence on a machine it does not run: a Windows service, a
 macOS launchd daemon or a Linux systemd service, with the daedalus
@@ -1207,7 +1211,7 @@ with every change under `agent/src` meant to ship.
 
 Bump `version` in `Cargo.toml` and `app/Cargo.toml`, give the release a name
 no release had (`release` in `names/names.json`, and `MARKETING_VERSION` in
-`ios/Config/Shared.xcconfig`; the `names` check compares them), run `agent/gate.sh gen` (the app's
+`ios/Config/Shared.xcconfig`; the `names` check compares them), run `./dev fix agent-generated` (the app's
 generated `constants.ts` carries the version) and `agent/gate.sh`, which also
 moves `session-host/interop/Cargo.lock` to it; commit them all, tag
 `agent-v<version>` on a commit on `main` whose Agent workflow is green, push
@@ -1250,13 +1254,11 @@ agent on its version.
 
 ## Developing
 
-[`gate.sh`](gate.sh) runs, in a throwaway rust container, fmt, clippy for
-Linux with the controller and without it, the app on Linux, the node and the
-controller for Windows (`x86_64-pc-windows-gnu`) and macOS
-(`aarch64-apple-darwin`, with zig as ring's C compiler), the shared crate
-for iOS (`aarch64-apple-ios`, the same zig), the tests with the
-controller's, and the static musl build: `agent/gate.sh
-[fmt|check|test|musl|gen|all]`. The tests are platform-neutral — the OS
+`./dev check agent` runs fmt, clippy for Linux with the controller and without
+it, the app on Linux and the tests, in a rust container. `./dev check other-systems`
+compiles the node and the controller for Windows (`x86_64-pc-windows-gnu`) and
+macOS (`aarch64-apple-darwin`, with zig as ring's C compiler), the shared crate for
+iOS, and the static musl build. The tests are platform-neutral — the OS
 tools' parsers (`src/telemetry/parse/`), the DNS SRV codec, the units
 `install` writes, every OS's Claude job as command lines — and what needs
 the machine itself (the service, the power request, the app, `install`,
@@ -1275,9 +1277,9 @@ The pages' TypeScript types for what the controller answers are generated from t
 [ts-rs](https://github.com/Aleph-Alpha/ts-rs) into
 `ui/src/host/controller/generated/` (`src/ts.rs`, a test of the
 controller's build, so no release binary carries it). The test fails when
-the files there are not what the Rust generates now, and `agent/gate.sh gen`
+the files there are not what the Rust generates now, and `./dev fix agent-generated`
 writes them. A change to a wire type
-is the Rust, `gate.sh gen` and the app's typecheck, in one commit.
+is the Rust, `./dev fix agent-generated` and the app's typecheck, in one commit.
 
 ## Controller workspace
 

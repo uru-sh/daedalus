@@ -39,9 +39,6 @@ jobs:
   build:
     name: Build (typecheck + prerender)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: website
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -60,43 +57,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: website/pnpm-lock.yaml
 
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      # website/src/routeTree.gen.ts is gitignored — it must be generated
-      # before tsc sees the tree.
-      - name: Typecheck
-        run: pnpm typecheck
-
-      # The agent's installer is served from the site at a fixed address —
-      # https://daedalus.toscanini.me/install.ps1 and /install.sh — so the install line never
-      # names a version: the script itself finds the newest agent-v* release.
-      # Copied at build time from its one source in agent/, never committed
-      # under website/ (gitignored there), so the two cannot drift.
-      - name: Serve the agent installer from the site
-        run: |
-          cp ../agent/install.ps1 public/install.ps1
-          cp ../agent/install.sh public/install.sh
-
-      - name: Build (static prerender)
-        run: pnpm build
-
-      - name: Assert prerendered pages
-        run: |
-          test -f dist/client/index.html
-          # The landing (public/landing) is the front page, and its files are there.
-          grep -q "Your next computer is all" dist/client/index.html
-          for f in page birds hill links qr; do test -f "dist/client/landing/$f.js"; done
-          test -f dist/client/integrations/index.html
-          test -f dist/client/docs/index.html
-          test -f dist/client/install.ps1
-          test -f dist/client/install.sh
-
-      # "Download for Mac" links the newest agent release's disk image by its
-      # fixed name (agent/macos/package.sh): a release without it, or an
-      # engine `v*` release that took "latest", would 404 the button.
-      - name: The Mac download resolves
-        run: curl -fsSI -o /dev/null https://github.com/uru-sh/daedalus/releases/latest/download/daedalus-agent-macos.dmg
+      # The types, the prerendered pages and the installers beside them, and that
+      # the button "Download for Mac" has something to download: a release without
+      # the disk image, or an engine release that took "latest", would break it.
+      - run: ./dev check website
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'

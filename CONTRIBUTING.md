@@ -33,8 +33,7 @@ file; the build names the new one.
 
 ## The controller and the rest
 
-`agent/gate.sh` and `session-host/gate.sh` are the Rust checks, and `nix fmt`
-with `nix flake check` the nix ones. Each runs from a fresh clone with no
+`./dev check all` runs every check. It runs from a fresh clone with no
 host. The controller's own tests answer every page's operations from recorded
 fixtures, so most changes need no box.
 

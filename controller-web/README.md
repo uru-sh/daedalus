@@ -38,7 +38,7 @@ comparison with the running service require the private Rust adapter.
 ## Actions
 
 Every action is declared once, in `agent/controller-core/src/operations/`.
-`agent/gate.sh gen` writes the browser's functions and the phone's names from
+`./dev fix agent-generated` writes the browser's functions and the phone's names from
 it; the controller's tests fail when they differ. The controller's handlers own
 domain validation.
 

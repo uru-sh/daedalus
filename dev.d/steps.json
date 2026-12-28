@@ -1,0 +1,72 @@
+[
+  { "name": "scripts-lint", "set": "scripts", "when": "fast", "needs": "nix", "run": "bash dev.d/guards.sh shell" },
+  { "name": "scripts-windows", "set": "scripts", "when": "all", "needs": "nix", "run": "nix run --inputs-from . nixpkgs#powershell -- -NoProfile -File dev.d/parse.ps1" },
+  { "name": "workflows-lint", "set": "scripts", "when": "fast", "needs": "nix", "run": "nix shell --inputs-from . nixpkgs#actionlint nixpkgs#shellcheck -c actionlint" },
+  { "name": "workflows-safe", "set": "scripts", "when": "all", "needs": "nix", "run": "nix run --inputs-from . nixpkgs#zizmor -- .github/workflows" },
+  { "name": "steps", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh steps" },
+  { "name": "toolchains", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh toolchains" },
+  { "name": "own-paths", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh own-paths" },
+
+  { "name": "lock-agent", "set": "locks", "when": "fast", "needs": "rust", "run": "cd agent && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd agent && cargo metadata --format-version 1 >/dev/null" },
+  { "name": "lock-phone", "set": "locks", "when": "fast", "needs": "rust", "run": "cd ios/core && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd ios/core && cargo metadata --format-version 1 >/dev/null" },
+  { "name": "lock-session-host", "set": "locks", "when": "fast", "needs": "rust", "run": "cd session-host && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd session-host && cargo metadata --format-version 1 >/dev/null" },
+  { "name": "lock-interop", "set": "locks", "when": "fast", "needs": "rust", "run": "cd session-host/interop && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd session-host/interop && cargo metadata --format-version 1 >/dev/null" },
+
+  { "name": "pages-install", "set": "pages", "when": "fast", "needs": "node", "stop": true, "run": "cd ui && pnpm install --frozen-lockfile" },
+  { "name": "pages-types", "set": "pages", "when": "fast", "needs": "node", "run": "cd ui && pnpm typecheck" },
+  { "name": "pages-lint", "set": "pages", "when": "fast", "needs": "node", "run": "cd ui && pnpm exec biome ci .", "fix": "cd ui && pnpm install --frozen-lockfile && pnpm lint:fix" },
+  { "name": "pages-test", "set": "pages", "when": "all", "needs": "node", "run": "cd ui && pnpm test" },
+  { "name": "pages-words", "set": "pages", "when": "fast", "needs": "node", "run": "node website/scripts/check-words.mjs" },
+  { "name": "pages-build", "set": "pages", "when": "all", "needs": "node", "run": "cd ui && PRIVATE_MODULES= pnpm pages && pnpm build" },
+
+  { "name": "agent-format", "set": "agent", "when": "fast", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo fmt --all --check", "fix": "cd agent && cargo fmt --all" },
+  { "name": "agent-boundaries", "set": "agent", "when": "fast", "needs": "rust", "run": "cd agent && sh check-boundaries.sh" },
+  { "name": "agent-generated", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo test --locked -p daedalus-controller-core --test generated && cargo test --locked --lib --features controller ts::", "fix": "cd agent && export DAEDALUS_TS_WRITE=1 && cargo test -p daedalus-controller-core --test generated && cargo test --lib --features controller ts::" },
+  { "name": "agent-clippy", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo clippy --locked --workspace --exclude daedalus-app --features controller --all-targets -- -D warnings" },
+  { "name": "agent-clippy-node", "set": "agent", "when": "all", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo clippy --locked --all-targets -- -D warnings" },
+  { "name": "agent-clippy-home", "set": "agent", "when": "all", "needs": "rust", "on": ["mac", "windows"], "run": "cd agent && cargo clippy --locked --features controller --all-targets -- -D warnings" },
+  { "name": "agent-crates-alone", "set": "agent", "when": "all", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && for c in core store people deploy; do cargo clippy --locked -p daedalus-$c --all-targets -- -D warnings; done" },
+  { "name": "agent-servers-alone", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && for c in daedalus-edge meet; do cargo clippy --locked -p $c --all-targets -- -D warnings; done" },
+  { "name": "agent-test", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo test --locked --no-fail-fast --workspace --exclude daedalus-app --features controller" },
+  { "name": "agent-test-home", "set": "agent", "when": "all", "needs": "rust", "on": ["mac", "windows"], "run": "cd agent && cargo test --locked --no-fail-fast --features controller && cargo test --locked --no-fail-fast -p daedalus-store -p daedalus-people -p daedalus-deploy" },
+  { "name": "desktop-clippy", "set": "agent", "when": "all", "after": "pages-build", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo clippy --locked -p daedalus-app --all-targets -- -D warnings" },
+  { "name": "desktop-test", "set": "agent", "when": "all", "after": "pages-build", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo test --locked -p daedalus-app" },
+  { "name": "desktop-opens", "set": "agent", "when": "all", "after": "pages-build", "needs": "rust", "run": "cd agent && { test -f ../ui/dist/controller/index.html || { echo 'No pages to open: ./dev check pages-install pages-build'; exit 1; }; } && cargo build --locked -p daedalus-app && DAEDALUS_AGENT_SMOKE=1 timeout 300 xvfb-run -a \"${CARGO_TARGET_DIR:-target}/debug/daedalus-agent-tray\"" },
+  { "name": "desktop-package", "set": "agent", "when": "all", "needs": "rust", "on": ["mac"], "run": "bash agent/macos/check-package.sh" },
+
+  { "name": "agent-update", "set": "update", "when": "all", "needs": "podman", "run": "bash agent/e2e-update.sh" },
+
+  { "name": "windows-node", "set": "other-systems", "when": "all", "needs": "container", "run": "cd agent && cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -- -D warnings" },
+  { "name": "windows-home", "set": "other-systems", "when": "all", "needs": "container", "run": "cd agent && cargo clippy --locked --features controller --target x86_64-pc-windows-gnu --all-targets -- -D warnings" },
+  { "name": "mac-node", "set": "other-systems", "when": "all", "needs": "container", "run": "cd agent && cargo clippy --locked --target aarch64-apple-darwin --all-targets -- -D warnings" },
+  { "name": "mac-home", "set": "other-systems", "when": "all", "needs": "container", "run": "cd agent && cargo clippy --locked --features controller --target aarch64-apple-darwin --all-targets -- -D warnings" },
+  { "name": "ios-shared", "set": "other-systems", "when": "all", "needs": "container", "run": "cd agent && cargo clippy --locked -p daedalus-core --lib --target aarch64-apple-ios -- -D warnings" },
+  { "name": "ios-phone", "set": "other-systems", "when": "all", "needs": "container", "run": "cd ios/core && for t in aarch64-apple-ios aarch64-apple-ios-sim; do cargo clippy --locked --lib --target $t -- -D warnings; done" },
+  { "name": "agent-static", "set": "other-systems", "when": "all", "needs": "container", "run": "cd agent && cargo build --release --locked --target x86_64-unknown-linux-musl --bin daedalus-agent --features controller && bin=/build/x86_64-unknown-linux-musl/release/daedalus-agent && file $bin | grep static && $bin version" },
+
+  { "name": "phone-format", "set": "phone", "when": "fast", "needs": "rust", "run": "cd ios/core && cargo fmt --check", "fix": "cd ios/core && cargo fmt" },
+  { "name": "phone-clippy", "set": "phone", "when": "all", "needs": "rust", "run": "cd ios/core && cargo clippy --locked --all-targets -- -D warnings" },
+  { "name": "phone-test", "set": "phone", "when": "all", "needs": "rust", "run": "cd ios/core && cargo test --locked" },
+  { "name": "phone-app", "set": "phone-app", "when": "all", "needs": "xcode", "on": ["mac"], "run": "bash ios/scripts/test-app.sh" },
+
+  { "name": "session-host-format", "set": "session-host", "when": "fast", "needs": "rust", "run": "cd session-host && cargo fmt --check && cd interop && cargo fmt --check", "fix": "cd session-host && cargo fmt && cd interop && cargo fmt" },
+  { "name": "session-host-clippy", "set": "session-host", "when": "all", "needs": "rust", "run": "cd session-host && cargo clippy --locked --all-targets -- -D warnings" },
+  { "name": "session-host-test", "set": "session-host", "when": "all", "needs": "rust", "run": "cd session-host && cargo test --locked" },
+  { "name": "session-host-build", "set": "session-host", "when": "all", "needs": "rust", "run": "cd session-host && cargo build --locked --release" },
+  { "name": "interop-clippy", "set": "session-host", "when": "all", "needs": "rust", "run": "cd session-host/interop && cargo clippy --locked --all-targets -- -D warnings" },
+  { "name": "interop-test", "set": "session-host", "when": "all", "needs": "rust", "run": "cd session-host/interop && cargo test --locked" },
+
+  { "name": "website-install", "set": "website", "when": "all", "needs": "node", "stop": true, "run": "cd website && pnpm install --frozen-lockfile" },
+  { "name": "website-types", "set": "website", "when": "all", "needs": "node", "run": "cd website && pnpm typecheck" },
+  { "name": "website-build", "set": "website", "when": "all", "needs": "node", "run": "bash website/scripts/build.sh" },
+  { "name": "website-download", "set": "website", "when": "asked", "needs": "curl", "run": "curl -fsSI -o /dev/null \"https://github.com/$(jq -r .repo agent/names/names.json)/releases/latest/download/daedalus-agent-macos.dmg\"" },
+
+  { "name": "nix-format", "set": "nix", "when": "fast", "needs": "nix", "run": "nix build --no-link --print-build-logs .#checks.x86_64-linux.formatting", "fix": "nix fmt -- --no-cache" },
+  { "name": "nix-fingerprints", "set": "nix", "when": "fast", "needs": "nix", "run": "bad=0; bash dev.d/guards.sh fingerprints || bad=1; nix build --keep-going --no-link .#pages.pnpmDeps .#session-host.cargoDeps || bad=1; exit $bad" },
+  { "name": "nix-programs", "set": "nix", "when": "all", "needs": "nix", "run": "nix build --no-link --print-build-logs .#checks.x86_64-linux.agent-scripts .#checks.x86_64-linux.enrollment .#checks.x86_64-linux.front" },
+  { "name": "nix-check", "set": "nix", "when": "all", "needs": "nix", "run": "nix flake check --keep-going --no-update-lock-file --print-build-logs" },
+  { "name": "package", "set": "package", "when": "all", "needs": "nix", "run": "nix build --no-link --print-build-logs .#daedalus-agent-with-pages" },
+
+  { "name": "advisories-rust", "set": "advisories", "when": "asked", "needs": "nix", "run": "bash dev.d/guards.sh advisories-rust" },
+  { "name": "advisories-pages", "set": "advisories", "when": "asked", "needs": "node", "run": "for d in ui website; do (cd $d && corepack pnpm audit --prod --registry https://registry.npmjs.org/); done" }
+]

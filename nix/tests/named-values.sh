@@ -56,7 +56,7 @@ for left in gone empty other; do
   [ "$left" != other ] || printf 'OTHER=x\n' >"$key"
   ! start || fail "$left: the app started"
   same "$(cat "$root/said")" "The secret \"key\" is empty or not there, and the app's settings need it. The app was not started." "$left"
-  same "$(find "$out" -type f | xargs)" "" "$left: something was left"
+  same "$(find "$out" -type f)" "" "$left: something was left"
 done
 
 # What would end a file's text early stops it, and is never printed.

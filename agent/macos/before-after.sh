@@ -34,6 +34,7 @@ look() {
     done
   } | grep -v ' com\.apple\.\| application\.' | LC_ALL=C sort -u >"$out/jobs"
   dscl . -list /Users | LC_ALL=C sort >"$out/accounts"
+  # shellcheck disable=SC2009 # the list is what is wanted, not one process
   ps -axo user=,comm= | grep -v ' /System/\| /usr/libexec/\| /usr/sbin/' | LC_ALL=C sort -u >"$out/programs"
   mount | LC_ALL=C sort >"$out/mounts"
   pfctl -sr >"$out/firewall" 2>/dev/null

@@ -5,7 +5,7 @@
 # client through it.
 #
 # A crate of its own so the agent's dependency tree stays out of the session
-# host's Cargo.lock and nix build: this runs in session-host/gate.sh only.
+# host's Cargo.lock and nix build: `./dev check interop-test` runs it.
 [package]
 name = "session-host-interop"
 version = "0.0.0"

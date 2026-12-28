@@ -1,5 +1,5 @@
 // Generated from agent/src (src/ts.rs). Do not edit: change the Rust type,
-// then run agent/gate.sh gen.
+// then run ./dev fix agent-generated.
 
 import type { ActionOutcome } from './ActionOutcome'
 import type { ActionQueryParams } from './ActionQueryParams'

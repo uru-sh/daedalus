@@ -11,7 +11,7 @@
 //! This is a test, so ts-rs is a dev-dependency and no release binary
 //! carries it. It compares what the types generate with the files there and
 //! fails when they differ — a Rust type changed and the app's copy did not;
-//! `DAEDALUS_TS_WRITE=1` writes them instead (`agent/gate.sh gen`). The
+//! `DAEDALUS_TS_WRITE=1` writes them instead (`./dev fix agent-generated`). The
 //! directory is `DAEDALUS_TS_DIR`, else `../ui/src/host/controller/generated`
 //! beside this crate (the gate mounts it into its container; CI checks the
 //! repository out whole).
@@ -209,7 +209,7 @@ fn constants() -> String {
 
 const HEADER: &str =
     "// Generated from agent/src (src/ts.rs). Do not edit: change the Rust type,\n\
-                      // then run agent/gate.sh gen.\n\n";
+                      // then run ./dev fix agent-generated.\n\n";
 
 /// The generated tree, in memory: each type's file, `index.ts`, `Methods.ts`
 /// and `constants.ts`.
@@ -257,7 +257,7 @@ fn the_generated_types_are_current() {
     }
     assert!(
         dir.is_dir(),
-        "{} does not exist: the app's generated wire types belong there (agent/gate.sh gen)",
+        "{} does not exist: the app's generated wire types belong there (./dev fix agent-generated)",
         dir.display()
     );
     let have = files(&dir);
@@ -276,7 +276,7 @@ fn the_generated_types_are_current() {
     );
     assert!(
         stale.is_empty(),
-        "the app's generated wire types in {} are stale — run agent/gate.sh gen and commit them:\n  {}",
+        "the app's generated wire types in {} are stale — run ./dev fix agent-generated and commit them:\n  {}",
         dir.display(),
         stale.join("\n  ")
     );

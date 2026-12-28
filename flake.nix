@@ -243,10 +243,12 @@
         # The same with the home's pages in it, as a release is: what keeps a home
         # on a computer without nix.
         daedalus-agent-with-pages = self.packages.${system}.daedalus-agent.override {
-          pages = import ./nix/pkgs/controller-assets.nix {
-            inherit pkgs;
-            root = ./.;
-          };
+          inherit (self.packages.${system}) pages;
+        };
+        # The pages of a home, as static files.
+        pages = import ./nix/pkgs/controller-assets.nix {
+          inherit pkgs;
+          root = ./.;
         };
         daedalus-plan = pkgs.callPackage ./nix/pkgs/daedalus-plan.nix { };
         # The meeting server and relay (modules/meeting).

@@ -1,18 +1,9 @@
 # monitoring — prometheus + grafana + node-exporter.
 #
-# Three containers — prometheus and grafana on `monitoring-net`,
-# node-exporter on the host network:
-#   - prometheus scrapes node-exporter at host.containers.internal:9100
-#     (node-exporter runs on the host network to read real NIC stats,
-#     so bridge DNS can't reach it).
-#   - grafana queries prometheus on `prometheus:9090`.
-#   - prometheus + grafana also join traefik-net so (a) traefik dials
-#     them by container DNS, and (b) prometheus reaches any other
-#     traefik-net-attached stack (litellm:4000, immich:8081, …) without
-#     per-stack host-port publishing.
-#   - neither prometheus nor grafana publishes a host port — both are
-#     reachable via traefik (prometheus.<baseDomain> / grafana.<baseDomain>)
-#     or by container DNS on their bridges.
+# prometheus and grafana are on `monitoring-net`; node-exporter is on the host network, to
+# read the real NICs, so prometheus scrapes it at host.containers.internal:9100. The first
+# two also join traefik-net, so that traefik dials them by name and prometheus reaches every
+# other container there without a host port. Neither publishes one.
 #
 # `prometheus.yml` and the dashboards dir are nix-generated:
 #   - `prometheusConfig`: base scrape list + each stack's
@@ -20,13 +11,8 @@
 #   - `dashboardsDir`: static JSON under ./assets/dashboards/, plus
 #     `fleet.grafanaDashboardsByFolder` (organized into sidebar folders
 #     via `foldersFromFilesStructure`).
-# Changing either changes the /nix/store hash → container restarts on
-# rebuild. No manual reload.
-#
-# Claude reaches Grafana/Loki/Prometheus via the `grafana` MCP server
-# the operator declares in the Claude Code MCP file the platform materializes —
-# a Viewer service-account token minted via Grafana's own API. Rotate by
-# minting a new token and editing that sops file, not here.
+# What an operator must know (provisioning, alert rules, the container series) is in
+# AGENTS.md.
 #
 # The host brings:
 #   fleet.modules.monitoring.enable        the switch (default off, as every catalog module)
@@ -34,8 +20,7 @@
 #   fleet.images.{prometheus,grafana,node-exporter}   the digest-pinned images
 #   fleet.grafanaDashboardsByFolder.System.*          its own dashboards — the ones that
 #                                          know its pools and layout (the engine ships the
-#                                          generic set: cpu, memory, network, containers,
-#                                          security, app access, about)
+#                                          generic set)
 # Requires the shared cluster (Grafana's database) and the proxy.
 
 {

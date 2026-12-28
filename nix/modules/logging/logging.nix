@@ -1,41 +1,20 @@
-# logging — centralized log aggregation: loki + alloy.
+# logging — centralized log aggregation: loki + alloy, both on monitoring-net.
 #
-# Two containers on monitoring-net (grafana queries loki by name on
-# the same bridge it queries prometheus).
+#   - loki:  the log DB, a filesystem store (assets/loki.yaml). Reachable ONLY over
+#            monitoring-net, no traefik route by design (the networkRuns comment below);
+#            grafana is the query UI.
+#   - alloy: the collector. Reads the host's journal (every rootless-podman unit's output
+#            lands there via --log-driver=journald) and the few files a service writes
+#            instead (`fleet.logFiles`). Labels: {unit, container, host, level, stack}.
 #
-#   - loki:  log DB. Filesystem store under
-#            <stateRoot>/logging/loki/data, 30-day retention
-#            (matches prometheus). Reachable ONLY over monitoring-net —
-#            no traefik route by design (see the networkRuns
-#            comment below); grafana is the query UI.
+# The alloy config is nix-rendered and mounted from /nix/store, so a change restarts the
+# container on rebuild.
 #
-#   - alloy: log collector. Reads the host's systemd journal — the main
-#            source (every rootless-podman unit's stdout/stderr lands
-#            there via --log-driver=journald, plus ddclient/smartd/
-#            fail2ban) — and the few files a service writes instead
-#            (`fleet.logFiles`, below: pi-hole's FTL.log). Forwards to
-#            loki with labels {unit, container, host, level, stack}.
-#
-# The alloy config is nix-rendered (pkgs.writeText) and bind-mounted
-# from /nix/store — changing it changes the store hash, so the
-# container restarts on rebuild (same pattern as monitoring's
-# prometheus.yml). No hand-maintained config file.
-#
-# `fleet.logStacks` (declared by the platform, publishing-options.nix) maps
-# stack name -> list of container names; each stack contributes its own
-# entry and the entries merge across modules like every fleet option.
-# Each entry becomes one relabel rule assigning the `stack` label.
-# FALLBACK: any container NOT claimed by an entry gets
-# `stack = <its own container name>` — unregistered single-container
-# stacks stay usable and nothing lands in a "no stack" bucket. The one
-# exception is a container carrying podman's auto-generated
-# `adjective_surname` name (an ad-hoc `podman run` with no --name):
-# those collapse into `stack = adhoc` rather than each minting a
-# phantom service that outlives the container by 30 days.
-#
-# Why alloy in a container (not as a native NixOS service): keeps the
-# "everything in containers + declared in nix" pattern uniform across
-# the fleet; the journal-permission gymnastics below are the only cost.
+# `fleet.logStacks` maps stack name -> container names; each entry becomes one relabel
+# rule for the `stack` label. FALLBACK: a container no entry claims gets its own name. The
+# exception is podman's auto-generated `adjective_surname` name (a `podman run` with no
+# --name): those collapse into `stack = adhoc` rather than each minting a phantom service
+# that outlives the container.
 #
 # Journal read permissions:
 #   - the operator is in the `systemd-journal` group (extraGroups below);

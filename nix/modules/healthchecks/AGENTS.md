@@ -12,3 +12,4 @@ Watches scheduled jobs: each must ping on time, and a mail goes out when one doe
 - Without `SECURE_PROXY_SSL_HEADER` Django thinks the page is not HTTPS, and every form fails.
 - The database keeps everything; `/data` is scratch. When the web server or one of the two mail
   senders stops, the container stops.
+- Its `env.sops` in the home's vault must hold `SECRET_KEY`. Migrations run at each start.

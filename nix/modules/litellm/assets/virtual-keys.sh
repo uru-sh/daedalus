@@ -1,5 +1,5 @@
 # Ensure every declared consumer has a virtual key — concatenated into a
-# writeShellApplication wrapper in stacks/litellm/keys.nix.
+# writeShellApplication wrapper in modules/litellm/keys.nix.
 #
 # Required env (exported by the wrapper):
 #   FILE       — the virtual-key dotenv (machine-generated, gitignored)

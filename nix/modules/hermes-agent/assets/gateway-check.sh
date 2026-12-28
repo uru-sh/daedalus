@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Is the gateway running? — the body of hermes-agent-gateway-check,
 # concatenated into a writeShellApplication wrapper in
-# stacks/hermes-agent/hermes-agent.nix.
+# modules/hermes-agent/hermes-agent.nix.
 #
 # Parameters (assigned by the wrapper): DASHBOARD_PORT.
 #

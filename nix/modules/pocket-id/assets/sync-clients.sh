@@ -122,7 +122,7 @@ jq -c '.[]' "$MANIFEST" | while read -r client; do
   # this pushes it to the IdP so both halves match.
   #
   # v2.14.0 kept the caller-supplied value — `OidcClientSecretCreateDto`
-  # (backend/internal/dto/oidc_dto.go) carries an optional `secret`,
+  # (pocket-id:backend/internal/dto/oidc_dto.go) carries an optional `secret`,
   # `omitempty,min=16,printascii`, which a 64-hex key clears — but moved
   # it and changed its verb. The old set-style `POST .../secret` is gone
   # (404 "API endpoint not found"); the replacement `POST .../secrets`

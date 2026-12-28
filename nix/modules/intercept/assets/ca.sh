@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The intercept CA, and the trust bundle its tenants read. Parameters, from
-# the wrapper in stacks/intercept/intercept.nix: CA_DIR, OWNER, GROUP, CN,
+# the wrapper in modules/intercept/intercept.nix: CA_DIR, OWNER, GROUP, CN,
 # TRUST_DIR, SYSTEM_BUNDLE.
 #
 # The CA is minted once and never rewritten: rotating it is deleting CA_DIR,

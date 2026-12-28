@@ -47,7 +47,7 @@ type credsResponse struct {
 // exportCertificate asks Bridge for the certificate its IMAP and SMTP
 // listeners present, so the MCP server can pin it. The RPC returns at once
 // and Bridge writes cert.pem, then key.pem, from a goroutine
-// (grpc/service_cert.go), so wait for the key: once it exists the
+// (proton-bridge:grpc/service_cert.go), so wait for the key: once it exists the
 // certificate is whole. The key is removed at once.
 func exportCertificate(ctx context.Context, c pb.BridgeClient) (string, error) {
 	dir, err := os.MkdirTemp("", "bridge-cert")

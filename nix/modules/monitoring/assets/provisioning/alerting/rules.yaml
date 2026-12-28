@@ -1448,7 +1448,7 @@ groups:
           severity: warning
         isPaused: false
       # A model server a machine offers the gateway, as that machine's agent
-      # reads it on its own loopback (agent/src/providers.rs) and the
+      # reads it on its own loopback (agent/src/node/providers/) and the
       # controller serves it: `daedalus_agent_provider_up` is 1 while it
       # answers and calls itself healthy — its health document reports
       # per-backend state, so a server whose backends all died answers 200

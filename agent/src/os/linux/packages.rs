@@ -12,10 +12,11 @@ use std::fs::File;
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use super::leaving::within;
 use crate::core::paths::data_dir;
 use crate::exec::{both, stdout_or, Text};
 use crate::remove::wipe::{self, Why};
@@ -92,7 +93,7 @@ pub fn gone() -> Result<(), Why> {
     write_atomic(&taking(), &text, Access::Mode(0o644)).map_err(|e| Why::Failed(e.to_string()))?;
     if plan.podman.is_some() {
         // It is theirs from now on.
-        let mut c = Command::new("apt-mark");
+        let mut c = program("apt-mark");
         c.args(["manual", "podman"]);
         let _ = both(c, SHORT);
     }
@@ -133,18 +134,25 @@ fn plan() -> Result<Plan, String> {
     if p.goes.is_empty() {
         return Ok(p);
     }
-    let mut c = Command::new("dpkg");
+    let mut c = program("dpkg");
     c.arg("--verify").args(&p.goes);
     let mut files = changed(&both(c, SHORT).ok_or("dpkg does not answer")?.output);
     files.retain(|f| !p.files.contains(f));
     if !files.is_empty() {
-        let mut c = Command::new("dpkg-query");
+        let mut c = program("dpkg-query");
         c.arg("-S").args(&files);
         let said = stdout_or(c, SHORT, Text::Lossy).map_err(|e| e.to_string())?;
         p.changed.extend(owners(&said));
         p.files.extend(files);
     }
     Ok(p)
+}
+
+/// In the words this file reads.
+fn program(name: &str) -> Command {
+    let mut c = Command::new(name);
+    c.env("LC_ALL", "C");
+    c
 }
 
 const SHORT: Duration = Duration::from_secs(60);
@@ -159,13 +167,11 @@ fn lock() -> Result<File, String> {
     // SAFETY: a plain C struct, of which zeros mean the whole file.
     let mut whole: libc::flock = unsafe { std::mem::zeroed() };
     whole.l_type = libc::F_WRLCK as _;
-    let until = Instant::now() + Duration::from_secs(600);
     // SAFETY: the file is open and `whole` outlives the call.
-    while unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETLK, &whole) } == -1 {
-        if Instant::now() > until {
-            return Err("another program has been changing this computer's packages for ten minutes; try again when it is done".into());
-        }
-        std::thread::sleep(Duration::from_secs(1));
+    let ours = || unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETLK, &whole) } != -1;
+    if !within(Duration::from_secs(600), ours) {
+        let why = "another program has been changing this computer's packages for ten minutes";
+        return Err(format!("{why}; try again when it is done"));
     }
     Ok(file)
 }
@@ -175,9 +181,8 @@ fn dpkg(args: &[&str], names: &[String]) -> Result<(), String> {
     if names.is_empty() && !args.contains(&"-a") {
         return Ok(());
     }
-    let mut c = Command::new("dpkg");
+    let mut c = program("dpkg");
     c.envs([
-        ("LC_ALL", "C"),
         ("DEBIAN_FRONTEND", "noninteractive"),
         ("DPKG_FRONTEND_LOCKED", "1"),
         // Not everybody who is root has all of it.
@@ -188,18 +193,15 @@ fn dpkg(args: &[&str], names: &[String]) -> Result<(), String> {
     if ran.ok {
         return Ok(());
     }
-    let said = ran
-        .output
-        .lines()
-        .skip_while(|l| !l.starts_with("dpkg: error"));
+    let said = ran.output.lines();
+    let said = said.skip_while(|l| !l.starts_with("dpkg: error"));
     let said: Vec<&str> = said.map(str::trim).collect();
     Err(said.join(" "))
 }
 
 /// What apt would take with `ours`, if `keep` is needed: nothing is done.
 fn unneeded(ours: &[&str], keep: &[String]) -> Result<Vec<String>, String> {
-    let mut c = Command::new("apt-get");
-    c.env("LC_ALL", "C");
+    let mut c = program("apt-get");
     // What another only suggests, apt never brings, so it came with ours.
     c.args(["-s", "-o", "APT::AutoRemove::SuggestsImportant=false"]);
     for name in keep {
@@ -253,7 +255,7 @@ fn owners(said: &str) -> Vec<String> {
 
 /// As dpkg has it. Empty: it never heard of it.
 fn status(name: &str) -> String {
-    let mut c = Command::new("dpkg-query");
+    let mut c = program("dpkg-query");
     c.args(["-W", "-f=${db:Status-Status}", name]);
     stdout_or(c, SHORT, Text::Lossy).unwrap_or_default()
 }
@@ -263,7 +265,7 @@ fn there(name: &str) -> bool {
 }
 
 fn room(names: &[String]) -> u64 {
-    let mut c = Command::new("dpkg-query");
+    let mut c = program("dpkg-query");
     c.args(["-W", "-f=${Installed-Size}\n"]).args(names);
     let said = stdout_or(c, SHORT, Text::Lossy).unwrap_or_default();
     said.lines()
@@ -354,7 +356,7 @@ mod tests {
     /// agent/e2e-packages.sh runs it as root in a container of its own, after
     /// install.sh's part: this takes packages off the computer it runs on.
     #[test]
-    #[ignore = "it removes packages: agent/e2e-packages.sh runs it"]
+    #[ignore = "run by agent/e2e-packages.sh"]
     fn for_real() {
         assert!(
             Path::new("/w/e2e-packages").exists(),

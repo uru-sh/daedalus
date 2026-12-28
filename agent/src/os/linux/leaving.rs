@@ -88,6 +88,18 @@ fn lingering() -> Result<(), String> {
     super::containers::tool("loginctl", &["disable-linger", &u.user]).map(drop)
 }
 
+/// Asked again and again until it is so, or `limit` is over.
+pub(super) fn within(limit: Duration, so: impl Fn() -> bool) -> bool {
+    let until = Instant::now() + limit;
+    while !so() {
+        if Instant::now() > until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    true
+}
+
 /// Every running copy of this program of ours ended, but the one that does it.
 fn end(name: &str) -> Result<(), String> {
     let exe = Path::new(INSTALL_DIR).join(name);
@@ -103,12 +115,8 @@ fn end(name: &str) -> Result<(), String> {
             // SAFETY: a signal to a process that was just seen to be ours.
             unsafe { libc::kill(pid as libc::pid_t, signal) };
         }
-        let until = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < until {
-            if !super::runs(ours) {
-                return Ok(());
-            }
-            std::thread::sleep(Duration::from_millis(100));
+        if within(Duration::from_secs(5), || !super::runs(ours)) {
+            return Ok(());
         }
     }
     Err(format!("{} still runs", exe.display()))

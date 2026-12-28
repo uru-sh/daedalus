@@ -289,7 +289,7 @@ def case_whole(system, image, key):
         print(system, "taken off but for the data, which the next one finds")
         said = m.succeed("daedalus-agent uninstall keep-data --sure 2>&1")
         print(said)
-        kept = ['/var/lib/private/lemonade', '/var/lib/uru-apps/apps']
+        kept = ['/var/lib/private/lemonade', ROWS.rsplit("/", 2)[0]]
         assert all(k in said for k in kept), said
         m.succeed(f"find /var/lib/private/lemonade -name '*.gguf' | grep .", f"test -n \"$(ls {ROWS})\"")
         m.fail("command -v podman")

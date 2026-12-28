@@ -142,6 +142,11 @@ function AppRow({
             {home.doing ?? 'Starting'}
           </p>
         )}
+        {app.says.map((s) => (
+          <p key={s} className="m-0 mt-1 text-note text-muted-foreground">
+            {s}
+          </p>
+        ))}
         {problem !== null && !waits && (
           <p className={`${ERROR_NOTE} mt-2`}>
             {problem}

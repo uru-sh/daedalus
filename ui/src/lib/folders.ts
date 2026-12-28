@@ -10,6 +10,8 @@ export type Folder = {
   category: string
   /** Its name on the network, where it has one. */
   host?: string
+  /** What this home does not do for it yet. */
+  says?: string[]
 }
 
 let all: ReadonlyMap<string, Folder> = new Map()
@@ -30,6 +32,9 @@ export const folderOf = (id: string): Folder | undefined => all.get(id)
 /** The app that answers at a name, by its first word. */
 export const folderAt = (label: string): Folder | undefined =>
   [...all.values()].find((f) => f.host?.split('.')[0] === label)
+
+/** What this home does not do for an app yet, in the reader's sentences. */
+export const notYet = (id: string): readonly string[] => folderOf(id)?.says ?? []
 
 /** Where a picture is read from: a folder's (`icons/notes`) at the home, any other is a file of ours. */
 export function pictureAt(src: string): string {

@@ -1,5 +1,4 @@
-//! Core's half of the GitHub webhook (app/src/routes/api.github.webhook.ts,
-//! from the verified delivery on). Edge has already bounded the request,
+//! Core's half of the GitHub webhook. Edge has already bounded the request,
 //! checked the signature and the headers, and typed the push
 //! (edge/src/webhook.rs); what arrives here is `VerifiedDelivery`. Core
 //! decides from reads, then records the delivery and the queue decision in

@@ -269,7 +269,7 @@ pub fn github_path(path: &str) -> bool {
             ["pages", "builds"] => query(q, &[per_page]),
             ["deployments"] => query(q, &[("environment", github_pages_env), per_page]),
             ["deployments", id, "statuses"] => number(id) && query(q, &[per_page]),
-            // sweep.ts joins a branch's segments with `/`; actions.ts escapes them.
+            // The sweep joins a branch's segments with `/`; a build escapes them.
             ["commits", r @ ..] => !r.is_empty() && r.iter().all(|s| segment(s)) && q.is_none(),
             ["contents", file @ ..] => {
                 !file.is_empty() && file.iter().all(|s| segment(s)) && q.is_none()

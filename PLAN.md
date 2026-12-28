@@ -363,8 +363,7 @@ door on it.
   Actions queries in `ci.yml`. More of the code is Rust every area.
 - **The long forms.** Over 150 lines and worth splitting by section: the
   create wizard, AppsList, Settings › Network, OperatorSecrets,
-  ExternalApps, Tasks, McpTokens, and `modules/system/view/updates.tsx`
-  (allowlisted in `src/file-size.test.ts` until it splits).
+  ExternalApps, Tasks and McpTokens.
 - **TypeScript, for the screens:** `as` casts that hide narrowing;
   `satisfies` for config objects and exhaustive checks; branded types for
   app names, hashes, build ids and node ids; assess

@@ -1,8 +1,8 @@
-//! The Actions tabs as tab inputs (`actions/data/{runs,workflows,minutes}.ts`):
+//! The Actions tabs as tab inputs:
 //! the feed reader collects every watched repository's runs, workflows and
 //! jobs with the host's read-only Actions grant (`Request::Actions`), and
-//! `actions::tabs` assembles each tab as Node does. A reader with no answer
-//! is a failed fill, which keeps the app's value.
+//! `actions::tabs` assembles each tab. A reader with no answer is a failed
+//! fill.
 //!
 //! What a tab carries that this does not: the runs tab's `budget` (Node's
 //! own count of its anonymous calls; nothing here is anonymous). The

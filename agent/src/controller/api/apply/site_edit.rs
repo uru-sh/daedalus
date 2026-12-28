@@ -423,7 +423,7 @@ fn oidc_issuer_error(value: &str) -> Option<&'static str> {
         Some("An issuer has to be https.")
     }
 }
-/// `trustedAccountsError` (core/site/trusted-accounts.ts).
+/// Why the trusted accounts cannot be these, if so.
 fn trusted_accounts_error(value: &Value, app_owner: Option<i64>) -> Option<String> {
     let Some(list) = value.as_array() else {
         return Some("the trusted accounts are a list".into());

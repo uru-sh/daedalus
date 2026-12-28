@@ -22,11 +22,11 @@ export type LeagueMachine = {
     dropped: number
     at: string
   } | null
-  /** The bodies the page draws, by name (lib/league/summary.ts PHASE_KEYS). */
+  /** The bodies the page draws, by name. */
   bodies: Partial<Record<keyof typeof PHASE_KEYS, Json>>
   live: LiveSummary | null
   liveAt: string | null
-  /** The newest picture of the game window (screen.ts), without its bytes. */
+  /** The newest picture of the game window, without its bytes. */
   screen: {
     at: string
     width: number
@@ -107,7 +107,7 @@ export type GameDetail = {
   endedAt: string | null
   series: GamePoint[]
   final: LiveSummary | null
-  /** The final scoreboard, from the match history's record (lib/league/board.ts). */
+  /** The final scoreboard, from the match history's record. */
   board: Scoreboard | null
   keys: {
     kind: string

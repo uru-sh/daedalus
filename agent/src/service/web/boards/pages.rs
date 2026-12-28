@@ -1,5 +1,4 @@
-//! The engine's module page data files (`nix/modules/<id>/page/
-//! <category>.<tab>.data.ts`), each its slice of the tab as `load` writes it
+//! The engine's module pages, each its slice of the tab
 //! while the controller fills the slice's input. None dials a call: every
 //! value the call would give is its input's (`daily/inputs.rs`).
 //!
@@ -187,7 +186,7 @@ pub(super) fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
 }
 
-/// nix/modules/n8n/page/ai.consumers.data.ts
+/// n8n's part of AI › Consumers.
 async fn n8n(f: &Facts) -> J {
     const DAYS: i64 = 14;
     let version = f.image_tag_j("n8n");

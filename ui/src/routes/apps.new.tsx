@@ -13,13 +13,13 @@ import { fetchNewAppOptions } from '../server/registry'
 // switch, so a new app is born awaiting its first image: committed to
 // site/apps.json without a rebuild (nix makes nothing for it, and the builder
 // builds it), its first build queued at once, and set up by ONE Apply when
-// that build has published (lib/apps/setup.ts). The form asks where it runs,
+// that build has published. The form asks where it runs,
 // Lab or Public, and the app's page shows the way there.
 // What is found in the repository is said and prevents nothing.
 //
 // What this page deliberately cannot do: create the repo or push to it.
 // Daedalus reads a repository's contents and never writes them; all it posts
-// to a repo is a build's check run and Deployment (core/builds/report.ts).
+// to a repo is a build's check run and Deployment.
 
 export const Route = createFileRoute('/apps/new')({
   loader: () => ({ options: fetchNewAppOptions() }),

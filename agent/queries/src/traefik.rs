@@ -7,8 +7,7 @@ use serde_json::{json, Map, Value};
 
 pub const VERSION: [u8; 16] = *b"TRAEFIK\nversion\0";
 pub const OVERVIEW: [u8; 16] = *b"TRAEFIK\noverview";
-/// Every host name either router table serves (`servedHosts`,
-/// `network/data/dns-zone.ts`).
+/// Every host name either router table serves.
 pub const SERVED: [u8; 16] = *b"TRAEFIK\nserved\0\0";
 /// The served names' reply, at most.
 pub const SERVED_REPLY: usize = crate::service::ROUTER_REPLY;

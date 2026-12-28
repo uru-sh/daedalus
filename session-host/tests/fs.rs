@@ -222,7 +222,7 @@ async fn workspaces_icon_serves_the_exported_icon() {
         "not_found"
     );
 
-    // As the app writes it (app/src/host/workspace-icons.ts).
+    // As the controller writes it (agent/deploy/src/icons.rs).
     let icons = dir.path().join("icons");
     std::fs::create_dir_all(&icons).unwrap();
     let png = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];

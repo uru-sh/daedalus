@@ -4,8 +4,7 @@
 //! (`controller/first_start.rs`); a store without it refuses
 //! everyone.
 //!
-//! The rules are those of the app's retired `host/mcp/http.ts` and
-//! `tokens.ts`: a `Bearer` header, JavaScript-trimmed; `ddevice_` and empty
+//! The rules: a `Bearer` header, JavaScript-trimmed; `ddevice_` and empty
 //! refused; the gateway's token by constant-time digest; a table token by
 //! its SHA-256 and only while live. The gateway holds one token for each group
 //! of tools: the server's, which may change things, opens `/mcp` alone, and an
@@ -113,7 +112,7 @@ impl Who {
     pub(in crate::service::web) fn name(&self) -> &str {
         js_trim(&self.label)
     }
-    /// The diagnostics principal (`diagnostics.ts`):
+    /// The diagnostics principal:
     /// `sha256(JSON.stringify(["mcp", id, scope]))`.
     pub(super) fn principal(&self) -> String {
         let doc = format!(
@@ -125,7 +124,7 @@ impl Who {
     }
 }
 
-/// Why a call is refused, as http.ts answers it.
+/// Why a call is refused.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Refusal {
     /// Node's 401, byte for byte.
@@ -407,7 +406,7 @@ mod bearers {
             group: "server".into(),
         };
         assert_eq!(who.actor().as_deref(), Some("mcp:gateway"));
-        // sha256('["mcp","gateway","write"]'), as diagnostics.ts writes it.
+        // sha256('["mcp","gateway","write"]').
         assert_eq!(
             who.principal(),
             hex::encode(Sha256::digest(br#"["mcp","gateway","write"]"#))

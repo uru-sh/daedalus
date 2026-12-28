@@ -85,7 +85,7 @@ export const createAppFn = operation<
 
 export const deleteAppFn = operation<
   { name: string },
-  { ok: true }
+  { ok: true; left: string | null }
 >('registry.delete_app', 'W')
 
 export const fetchImagesTab = operation<

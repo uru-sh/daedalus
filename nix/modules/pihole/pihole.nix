@@ -435,17 +435,17 @@ in
       '';
     };
 
-    # gravity.db's schema follows the Pi-hole core, and only gravity.sh
+    # gravity.db's schema follows the Pi-hole core, and only pi-hole:gravity.sh
     # migrates it — FTL never does, and simply fails to use an old one
     # ("no such table: vw_allowlist": blocking off, resolution still up).
-    # Nothing here ran gravity.sh: the NixOS module's pihole-ftl-setup exists
+    # Nothing here ran it: the NixOS module's pihole-ftl-setup exists
     # only with `services.pihole-ftl.lists`, and even then its migration step
     # reads the SQL from /etc/.pihole (the one path the package leaves
-    # unpatched: gravity-db.sh's `scriptPath`), which NixOS does not have.
+    # unpatched: its `scriptPath`), which NixOS does not have.
     # So /etc/.pihole is the package's own tree (read-only, as upstream's
     # checkout would be; it also makes the UI's "Update gravity" migrate),
     # and every FTL start is preceded by the schema upgrade alone —
-    # `gravity.sh --upgrade`: no download, a no-op when the schema is
+    # `--upgrade`: no download, a no-op when the schema is
     # current. Wanted, not required: a failed migration must not take LAN
     # DNS down with it.
     environment.etc.".pihole".source = "${config.services.pihole-ftl.piholePackage}/share/pihole";

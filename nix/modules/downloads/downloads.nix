@@ -210,7 +210,7 @@ in
               VPN_PORT_FORWARDING_PROVIDER = "protonvpn";
               # When ProtonVPN hands out a new forwarded port, push it to
               # qBittorrent so qBT listens there. Requires "Bypass auth for
-              # localhost clients" in qBT, which stacks/tv/qbittorrent-auth.nix
+              # localhost clients" in qBT, which modules/tv/qbittorrent-auth.nix
               # keeps on: this wget cannot log in. {{PORTS}} is gluetun's template.
               VPN_PORT_FORWARDING_UP_COMMAND = "/bin/sh -c 'wget -O- --retry-connrefused --post-data \"json={\\\"listen_port\\\":{{PORTS}}}\" http://127.0.0.1:8090/api/v2/app/setPreferences 2>&1'";
             };

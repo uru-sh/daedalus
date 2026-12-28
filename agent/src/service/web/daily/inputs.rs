@@ -934,9 +934,8 @@ fn running(
     json!({"version": version, "source": source, "revision": revision})
 }
 
-/// A container's `running` (`imageVersion`) and its release gap, under
-/// `at` (`""` for the tab's own `running` and `gap`), as the monitoring
-/// tabs carry them (`monitoring/data/{jobs,probes,logs}.ts`). The binding
+/// A container's `running` and its release gap, under
+/// `at` (`""` for the tab's own `running` and `gap`). The binding
 /// is the container's name in `monitoring/feeds.json`.
 async fn pinned(data: &mut Value, socket: &Path, container: &str, at: &str) -> Result<()> {
     let (images, labels) = tokio::join!(images(), image_labels());
@@ -949,8 +948,7 @@ async fn pinned(data: &mut Value, socket: &Path, container: &str, at: &str) -> R
 }
 
 /// A monitoring server's own version (its `status/buildinfo`, through the
-/// metrics reader) and its release gap, under `at`
-/// (`monitoring/data/{metrics,logs}.ts`).
+/// metrics reader) and its release gap, under `at`.
 async fn built(data: &mut Value, path: &Path, build: Build, at: &str) -> Result<()> {
     let reply = read_fixed(
         path.to_owned(),
@@ -1011,8 +1009,8 @@ async fn routers(data: &mut Value, path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// DNS's served hosts (`servedHosts`, `network/data/dns-zone.ts`): which
-/// LAN names pointing at this box Traefik routes, from both router tables.
+/// DNS's served hosts: which LAN names pointing at this box Traefik routes,
+/// from both router tables.
 async fn served(data: &mut Value, path: &Path) -> Result<()> {
     use daedalus_queries::traefik::{SERVED, SERVED_REPLY};
     let names: Value =
@@ -1373,12 +1371,9 @@ mod tests {
         );
         assert_eq!(pg_version(&[row(&[])]), None);
     }
-    /// `fixtures/labels.json`, a golden record: what Node's `loadPostgres` and
-    /// `loadGarage` made of each recorded answer, frozen when 6.0.5 removed
-    /// those reads (its recorder was `git show
-    /// 718ca3ba^:agent/src/service/web/fixtures/labels.sh`, retired in 6.2.4).
-    /// The reader's projection and the controller's reading of it must give
-    /// the same `version`. No answer at all is a failed fill: `null`.
+    /// `fixtures/labels.json`, a golden record, frozen: what is made of each
+    /// recorded answer. The reader's projection and the controller's reading of
+    /// it must give the same `version`. No answer at all is a failed fill: `null`.
     #[test]
     fn every_golden_version_is_read() {
         type Read = fn(&[Map<String, Value>]) -> Option<String>;

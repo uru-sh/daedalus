@@ -2,8 +2,7 @@
 //
 // An image is built once and run on every box, so nothing here may be known at
 // build time: no `import.meta.env`, which Vite inlines into both bundles, and
-// no top-level read of anything. The server reads a `Site` per request from
-// its container env (host/site.ts, `ctx.site` in a module loader); the browser
+// no top-level read of anything. The server reads a `Site` per request; the browser
 // receives that same value in the root loader's data and reads it with
 // `useSite()` (lib/site-context.tsx). Everything below is a pure function of
 // the `Site` it is handed, which is what keeps this file client-safe.

@@ -1,6 +1,5 @@
-//! A live game as a reader with seconds to spare wants it: lib/league/brief.ts
-//! `brief` over lib/league/objectives.ts `objectives`, on the summary
-//! frames/league.rs `live_summary` makes, in the same words and key order.
+//! A live game as a reader with seconds to spare wants it: the brief and the
+//! objectives, over the live summary.
 use super::super::reads::machine::{Catalogue, Machine};
 use super::super::tracks::Change;
 use super::shop::{damage_kind, mix};
@@ -351,7 +350,7 @@ fn turret(name: &str, anchored: bool) -> Option<(&'static str, &'static str, &'s
 /// `null.toFixed(2)`.
 const TO_FIXED_OF_NULL: &str = "Cannot read properties of null (reading 'toFixed')";
 
-// ── objectives.ts ───────────────────────────────────────────────────────────
+// ── the objectives ──────────────────────────────────────────────────────────
 
 const SEASON: &str = "2026";
 const DRAGON_FIRST: f64 = 300.0;

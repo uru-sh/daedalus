@@ -1,11 +1,8 @@
 // Pure classification of environment variables — NO node builtins.
 //
-// Split out of host/env-snapshot.ts deliberately. That module reads the snapshot
-// off disk, so importing anything from it — even a plain lookup table — drags
-// `node:fs/promises` into the client bundle and Vite externalises it, which
-// fails at runtime with "Module has been externalized for browser
-// compatibility". The detail page renders these labels, so they have to live
-// somewhere a browser can import.
+// The detail page renders these labels, so they have to live somewhere a
+// browser can import: `node:fs/promises` in the client bundle fails at runtime
+// with "Module has been externalized for browser compatibility".
 //
 // Rule of thumb for this codebase: a module a route imports VALUES from must
 // be free of node builtins. Type-only imports are erased and are always safe.
@@ -20,7 +17,7 @@
  *   registry  declared in apps.json, so it round-trips through daedalus.
  *   secrets   from the app's site/vault/apps/<name>-env.sops. Write-only from
  *             here: the Secrets editor sets and removes keys through the host
- *             (lib/apps/secrets.ts), never reads the file back.
+ *             through the controller, never reads the file back.
  *   image     baked into the base image or set by podman.
  */
 export type EnvOrigin = 'platform' | 'registry' | 'secrets' | 'image'

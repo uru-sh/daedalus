@@ -1,7 +1,4 @@
-//! Settings › Developer's MCP tokens:
-//! `fetchMcpTokens`, `mintMcpTokenFn`, `revokeMcpTokenFn`
-//! (`ui/src/server/settings.ts` over `host/mcp/tokens.ts`), with their
-//! words and shapes.
+//! Settings › Developer's MCP tokens: listed, minted and revoked.
 use super::super::operations::{input, output, Context, OpError, Reply};
 use super::gate::{self, js_trim};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};

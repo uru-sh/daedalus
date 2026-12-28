@@ -122,7 +122,7 @@ function AppDetail() {
           </AlertDescription>
         </Alert>
       )}
-      {/* A new app on its way to its first container (lib/apps/setup.ts). */}
+      {/* A new app on its way to its first container. */}
       {!readOnly && setup !== null && <SetupLine name={app.name} setup={setup} />}
     </>
   )

@@ -1,5 +1,5 @@
-//! The game pictures the MCP tools send: the cut (picture.ts
-//! `cut`) and the reply that carries it. Which machine's picture, when, and
+//! The game pictures the MCP tools send: the cut and the reply that carries
+//! it. Which machine's picture, when, and
 //! which part of it is the tools' to choose.
 //!
 //! A picture is the newest one a machine pushed (frames.rs keeps it in
@@ -47,7 +47,7 @@ struct Pixels {
     rgb: Vec<u8>,
 }
 
-/// The newest decoded picture, by its `at` (picture.ts `pixels`).
+/// The newest decoded picture, by its `at`.
 fn kept() -> &'static Mutex<Option<(String, Arc<Pixels>)>> {
     static KEPT: Mutex<Option<(String, Arc<Pixels>)>> = Mutex::new(None);
     &KEPT
@@ -105,7 +105,7 @@ fn pixels(s: &Screen) -> Result<Arc<Pixels>, OpError> {
     Ok(px)
 }
 
-/// picture.ts `cut`: `region` of the picture as a JPEG, scaled down by a
+/// `region` of the picture as a JPEG, scaled down by a
 /// whole factor (a box filter) when wider than `MAX_WIDTH`.
 fn cut_pixels(px: &Pixels, region: Option<Region>) -> Result<Picture, OpError> {
     let clamp = |v: f64| v.clamp(0.0, 1.0);

@@ -1,15 +1,13 @@
-//! `builds.builder_tab` (lib/apps/builder.ts `loadBuilder`): the ledger's
-//! sections from the copy, the rest read as Node's container reads them.
+//! `builds.builder_tab`: the ledger's sections from the copy, and the rest.
 //!
-//! - The toolchain rows are Server › Updates' manual rows (lib/dashboard/
-//!   update-rows.ts `manualRows`): the export's `images.json` pins, each
-//!   reconciled against the image-freshness probe's file as
-//!   `reconcileFreshness` does. The crate keeps the toolchain's two.
+//! - The toolchain rows are Server › Updates' manual rows: the export's
+//!   `images.json` pins, each reconciled against the image-freshness probe's
+//!   file. The crate keeps the toolchain's two.
 //! - The image-update status is the root verb's file, with a run that ended
-//!   unreported read as failed (host/image-update.ts).
-//! - The machinery is daedalus-builder-snapshot's file (host/builder-facts.ts).
+//!   unreported read as failed.
+//! - The machinery is daedalus-builder-snapshot's file.
 //! - The refused-signature count is the controller's to fill (`logState:
-//!   pending`), as Node leaves it.
+//!   pending`).
 //!
 //! - The installation and GitHub's `/rate_limit` come through the deploy
 //!   reader (reader.rs), which holds a grant of its own: this process never
@@ -404,7 +402,7 @@ fn manual_from(pins: &Pins, manual: &Pins, probe: Option<&[(String, OJson)]>) ->
     rows.into_iter().map(|(_, _, row)| row).collect()
 }
 
-// ── the builder snapshot (host/builder-facts.ts) ──────────────────────────
+// ── the builder snapshot ──────────────────────────────────────────────────
 
 const FACTS: Shape = &[
     (

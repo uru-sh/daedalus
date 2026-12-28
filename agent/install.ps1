@@ -99,7 +99,7 @@ foreach ($name in $assets.Keys) {
 }
 Write-Host "installing $($release.tag_name)"
 
-# The release's manifest names every asset's SHA-256 (agent/src/update/feed.rs);
+# The release's manifest names every asset's SHA-256 (agent/src/node/update/feed.rs);
 # each download is checked against it. Its ed25519 signature is the agent's to
 # check on every later update: Windows PowerShell has no ed25519, so at
 # install the manifest's trust is HTTPS to GitHub.

@@ -1,5 +1,5 @@
 //! How many notifications each Grafana rule sent in a window: the MCP
-//! `alerts.recent` tool's `firedRecently` (`host/mcp/ops.ts` `recentAlerts`).
+//! `alerts.recent` tool's `firedRecently`.
 //! Only a rule id and a count leave the reader; never a log line.
 use super::Daily;
 use serde::{Deserialize, Serialize};

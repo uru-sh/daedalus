@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The machine's tunnel end to end, against a real wg-easy (the box's WireGuard
 # server) in rootless podman — the kernel's WireGuard on the other end, where
-# src/tunnel/tests.rs has boringtun on both. What the log-in does, minus the
+# src/node/tunnel/tests.rs has boringtun on both. What the log-in does, minus the
 # browser: the steps the app takes through wg-easy's API (HTTP Basic, the
 # password account), then the agent's tunnel with the config wg-easy made.
 #
@@ -16,7 +16,7 @@
 #      client posted back with AllowedIPs = TARGET/32 and a firewall of the
 #      link's and the session host's ports, MTU 1280, keepalive 25; its
 #      configuration read (GET …/configuration) and turned into tunnel.toml.
-#   5. The agent's tunnel (`tunnel::tests::e2e_against_wg_easy`, in a rust
+#   5. The agent's tunnel (`node::tunnel::tests::e2e_against_wg_easy`, in a rust
 #      container on the same bridge): 7788 and 7789 echo a MiB each, 2222 is
 #      dropped by the firewall.
 #   6. The client deleted (DELETE /api/client/:id): the same config gets no
@@ -133,7 +133,7 @@ tunnel() {
     -e CARGO_HOME=/tmp/agent-cargo -e CARGO_TARGET_DIR=/tmp/agent-target \
     -e E2E_TUNNEL=/e2e/tunnel.toml -e E2E_EXPECT="$1" \
     "$RUST_IMAGE" cargo test --locked --lib \
-    tunnel::tests::e2e_against_wg_easy -- --ignored --exact --nocapture
+    node::tunnel::tests::e2e_against_wg_easy -- --ignored --exact --nocapture
 }
 tunnel open | tee "$work/open.log"
 grep -q '^E2E_TUNNEL_OPEN_OK' "$work/open.log" || die "the tunnel did not carry the link"

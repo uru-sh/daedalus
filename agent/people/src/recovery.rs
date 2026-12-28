@@ -16,7 +16,7 @@
 //!
 //! **The same key names the computer that holds the home's settings**
 //! ([`TypedKey`]): it is the seed of a signing key whose public half stands
-//! in the list every computer keeps (core/who.rs). One key, two uses, and
+//! in the list every computer keeps (core/src/who.rs). One key, two uses, and
 //! the private half exists only while somebody types it.
 //!
 //! Neither needs Pocket ID, Postgres, Node, a paired device or a session.

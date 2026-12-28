@@ -10,8 +10,7 @@
 //! A delivery and the build it queues commit in one transaction, and a
 //! repeated delivery id answers with the decision first recorded for it.
 //! Nothing here calls GitHub, the root helper or the clock: callers pass the
-//! time. Ported from app/src/lib/repo/{builds,github-deliveries}.ts; the
-//! tables are `deploy_*`.
+//! time. The tables are `deploy_*`.
 use crate::builds::{BuildChecks, BuildState, Lane, Publish, Requester, Strategy};
 use crate::queue::{
     superseded_phase, BuildRow, EnqueueIntent, CANCELLED_BY_OPERATOR, ENGINE_VERDICTS, INTERRUPTED,

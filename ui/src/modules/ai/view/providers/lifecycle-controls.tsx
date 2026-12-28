@@ -56,8 +56,8 @@ const failed = (o: ReturnType<typeof useVerbRequest>['outcome']) =>
   o !== null && o.state !== 'running' && o.state !== 'done' ? o.detail : null
 
 export function LifecycleControls({ m }: { m: ProviderMachine }) {
-  // An agent that predates install and power would refuse every one of these
-  // (host/providers/lifecycle.ts); the board's notice says to update it.
+  // An agent that predates install and power would refuse every one of these;
+  // the board's notice says to update it.
   if (m.speaksLifecycle !== true) return null
   return (
     <div className="flex flex-col gap-3">

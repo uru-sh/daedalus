@@ -1,6 +1,4 @@
-//! 6.3.4: the gateway sync's choice of routes, out of `host/gateway-sync.ts`
-//! (`planRoutes`) and `lib/providers/{kinds,policy}.ts` (`resolveModel`,
-//! `defaultAlias`, `upstreamFor`, `apiBase`, `routeFor`). Pure: given the
+//! The gateway sync's choice of routes. Pure: given the
 //! providers' readings, the operator's model policies and what the gateway
 //! holds now, the routes it should hold and the aliases that could not be
 //! used. The cases in `litellm/cases.json` are checked against both this and

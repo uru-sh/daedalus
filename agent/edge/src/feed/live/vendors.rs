@@ -1,8 +1,6 @@
-//! The outside feeds that are not GitHub release lists, each answering for
-//! one Node collector on the same facts:
+//! The outside feeds that are not GitHub release lists:
 //!
-//! - `postgres`: `postgresGap(reported)` (`app/src/lib/dashboard/postgres.ts`),
-//!   www.postgresql.org's version index and release notes.
+//! - `postgres`: www.postgresql.org's version index and release notes.
 //! - `browsers`: `browserLatest(kinds, os, arch)`, Chrome's version history,
 //!   Edge's product feed and Brave's latest GitHub release.
 //! - `minecraft`: the Minecraft tab's `latestRelease`, `paperBuilds` and

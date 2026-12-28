@@ -63,8 +63,8 @@ if ! as_operator git diff --cached --quiet; then
   exit 0
 fi
 
-# System nix, not pkgs.nix: the running nix honors /etc/gitconfig's
-# safe.directory for the operator-owned repo, and a mismatched pkgs.nix trips
+# System nix, not the pinned one: the running nix honors /etc/gitconfig's
+# safe.directory for the operator-owned repo, and a mismatched nix trips
 # libgit2's ownership check and fails the unit.
 #
 # Update WITHOUT committing. On 2026-09-21 this committed first and built

@@ -1,4 +1,4 @@
-//! Node's two-clock cache (`app/src/lib/cache.ts`), bounded. A key is
+//! A cache with two clocks. A key is
 //! fresh for `ttl`; after a failed load it is not asked again for `retry`,
 //! and the last good value keeps being served meanwhile, up to `stale`.
 //! One lock per key coalesces concurrent loads of that key only.

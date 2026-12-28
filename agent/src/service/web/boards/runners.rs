@@ -35,7 +35,7 @@ const OSES: [&str; 4] = ["linux", "windows", "macos", "unknown"];
 
 const NSTR: S = S::Nullable(&S::Str);
 const NINT: S = S::Nullable(&S::Int);
-/// `runnersReport` (lib/agent/status.ts), field for field.
+/// One computer's runners, in the order the page's type has it.
 const REPORT: S = S::Obj(&[
     ("enabled", S::Bool),
     ("slots", S::Int),

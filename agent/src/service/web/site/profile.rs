@@ -1,5 +1,4 @@
-//! Settings › You and the rail's account button (`server/profile.ts`,
-//! `core/settings/profile.ts`): the signed-in person's Pocket ID account,
+//! Settings › You and the rail's account button: the signed-in person's Pocket ID account,
 //! read and edited through Pocket ID's admin API.
 //!
 //! **Which account.** The app took it from its Auth.js session's OIDC `sub`.
@@ -695,7 +694,7 @@ async fn picture_of(ctx: &Context, who: &Who) -> Option<(Vec<u8>, String)> {
     Some((bytes, kind))
 }
 
-/// `GET /api/profile-picture` (`routes/api.profile-picture.ts`): the
+/// `GET /api/profile-picture`: the
 /// signed-in person's Pocket ID picture, for the Profile page and the rail.
 /// The account is the one linked to this request's session, so the page
 /// never sends an id. A plain 404 with no body when there is none, since

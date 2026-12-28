@@ -191,10 +191,12 @@ let
     ];
     vars = operatorVars // {
       OUT_DIR = systemDir;
-      # The replications the host declares (fleet.backup), one "source<TAB>target"
-      # per line, so the panel watches exactly what the backup does.
+      # The replications the host declares (fleet.backup), one
+      # "source<TAB>target<TAB>unit" per line, so the panel watches exactly what the backup does.
       REPLICATION_PAIRS = lib.concatStringsSep "\n" (
-        lib.mapAttrsToList (source: r: "${source}\t${r.target}") config.fleet.backup.replications
+        lib.mapAttrsToList (
+          source: r: "${source}\t${r.target}\t${r.unit}.service"
+        ) config.fleet.backup.replications
       );
       SMARTCTL = "${pkgs.smartmontools}/bin/smartctl";
       DMIDECODE = "${pkgs.dmidecode}/bin/dmidecode";

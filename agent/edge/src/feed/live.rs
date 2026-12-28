@@ -45,8 +45,8 @@ const BUDGET: Duration = Duration::from_secs(30);
 const RELEASES: Duration = Duration::from_secs(6);
 const NIXOS_READ: Duration = Duration::from_secs(8);
 const NIXOS_ALL: Duration = Duration::from_secs(25);
-/// Node's clocks (`lib/dashboard/github.ts`, `core/settings/nixos.ts`), with
-/// a bound Node does not have: a value older than a day is not served.
+/// How long a value is fresh, and when a refused one is asked again. One older
+/// than a day is not served.
 const FEED_TTL: u64 = 15 * 60;
 const FEED_RETRY: u64 = 90;
 const NIXOS_TTL: u64 = 60 * 60;

@@ -4,7 +4,7 @@ use daedalus_deploy::ledger::Ledger;
 use std::path::PathBuf;
 
 #[test]
-#[ignore = "isolated controller created by registry-writer.sh"]
+#[ignore = "run by agent/deploy/tests/registry-writer.sh"]
 fn create_fixture() -> Result<()> {
     let dir = PathBuf::from(std::env::var("DAEDALUS_TEST_REGISTRY")?);
     ensure!(

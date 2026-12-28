@@ -8,7 +8,7 @@ use super::pages::now_ms;
 use super::{arr, b, empty_gap, field, items, n, num, o, s, text, Facts, Load, NULL};
 use daedalus_deploy::offbox::locale_compare;
 
-/// `UNREAD` (gap.ts).
+/// What was not read.
 fn unread() -> J {
     o(vec![
         ("version", NULL),

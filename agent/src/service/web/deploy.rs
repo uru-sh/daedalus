@@ -53,8 +53,7 @@ pub(in crate::service) mod writes;
 
 type Boxed<'a> = Pin<Box<dyn Future<Output = Reply> + Send + 'a>>;
 
-/// The box's identity as Node's container reads it (host/site.ts `readSite`,
-/// lib/site.ts `siteFrom`'s fallbacks), from the variables nix sets on both.
+/// The box's identity, from the variables nix sets.
 pub(super) fn site() -> Site {
     let bound = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let base_domain = bound("DAEDALUS_DEPLOY_BASE_DOMAIN").unwrap_or_else(|| "localhost".into());

@@ -32,17 +32,12 @@ use super::*;
 /// The ids whose replies hold them, and the keys masked to null before the
 /// two replies are compared whole.
 ///
-/// One explained difference, where Node is the one behind (2026-12-17): a
-/// connected machine's `status.policy` (`machine.report`,
-/// `claude.node_claude`, `machine.list` `machines[]`) is the policy the
-/// machine holds, link/wire.rs `Policy`. Node reads it through a decoder
-/// written before `runners`, `agent_pin` and the Lemonade policy's `pin`,
-/// `wanted`, `always_on` and `allowed_origins` (lib/agent/status.ts
-/// `policy`; generated/Policy.ts declares them all), and its `obj` drops what
-/// it does not list, so the page never receives them; no page reads them.
-/// Rust sends the document as the machine sent it. The comparison projects
-/// Rust's reply onto the keys Node's decoder keeps (`NODE_POLICY`) before
-/// the rest is compared; the reply itself is not cut.
+/// One explained difference: a connected machine's `status.policy`
+/// (`machine.report`, `claude.node_claude`, `machine.list` `machines[]`) is
+/// the policy the machine holds, link/wire.rs `Policy`, sent whole. The
+/// recorded replies lack the members that came after them, so the reply is
+/// compared on the keys they have (`NODE_POLICY`); the reply itself is not
+/// cut.
 pub(in super::super) fn own_fields(id: &str, rust: &[u8], legacy: &[u8]) -> bool {
     match node_policy_view(id, rust) {
         Some(projected) => {

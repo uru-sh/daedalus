@@ -27,8 +27,7 @@
 //! - `{"$call": "<name>", "$inputs": { "<input>": "<value>" }}`: the
 //!   module's declared call `<name>`, its answer as the reader cut it, or
 //!   null when unanswered. While the controller fills the slice's `input`,
-//!   it dials nothing and answers null, as the app's `meta.call` does
-//!   (host/modules.ts `loadSlice`).
+//!   it dials nothing and answers null.
 //!
 //! `"$at": "/a/b"` beside any of them picks one field of what it answers.
 //! Anything else beginning with `$` is refused: the tab fails closed (a 500),

@@ -618,7 +618,7 @@ let
         )
       ) pageData
     );
-  # A slice as code (`page/<key>.data.ts`): nothing runs one, so a
+  # A slice as code: nothing runs one, so a
   # page that ships one is refused.
   pageCode = lib.concatLists (
     lib.mapAttrsToList (

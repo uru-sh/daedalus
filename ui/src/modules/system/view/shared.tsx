@@ -35,7 +35,7 @@ export const HOST_READERS: readonly LogNeighbour[] = [
     source: { unit: 'host-liveness-exporter.service' },
     label: 'Each container’s figures',
     role: 'host-liveness-exporter: what each one uses',
-    note: 'A timer, not a daemon: every 60s it walks the rootless cgroup tree under user@1000.service that no packaged exporter can see, and writes the result as a textfile for node-exporter to serve. That 60s tick is also why the per-container numbers here are quantised, so a short rate window over them is reading the timer rather than the workload. A container that vanishes from these panels is usually this not having run.',
+    note: 'A timer, not a daemon: every 60s it walks the cgroup tree of the account the containers run under, which no packaged exporter can see, and writes the result as a textfile for node-exporter to serve. That 60s tick is also why the per-container numbers here are quantised, so a short rate window over them is reading the timer rather than the workload. A container that vanishes from these panels is usually this not having run.',
   },
 ]
 

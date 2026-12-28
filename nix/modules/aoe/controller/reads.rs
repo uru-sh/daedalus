@@ -1,10 +1,8 @@
-//! The Age of Empires tab's reads beside Node (core/aoe/read.ts):
-//! `aoe.now` (`readLive`), `aoe.history` (`readGames`) and `aoe.match`
-//! (`readGame`), over the store's aoe tables, the frames kept in memory (heard.rs: (each
+//! The Age of Empires tab's reads: `aoe.now`, `aoe.history` and `aoe.match`,
+//! over the store's aoe tables, the frames kept in memory (heard.rs: each
 //! reader's last description, and each game's lobby, status and when it was
 //! last heard) and the feed reader's datasets with the names the player
-//! taught (`names()`, core/aoe/catalogue.ts). `analyse` and `summarise` are
-//! lib/aoe/analysis.ts's, line for line.
+//! taught.
 use super::heard::{self, Heard};
 use super::{CLIENTS, GAMES, NAMES, OPS};
 use crate::service::web::integrations::{
@@ -94,7 +92,7 @@ fn same_key(a: &J, b: &J) -> bool {
     strict_eq(Some(a), Some(b))
 }
 
-// ── names (core/aoe/catalogue.ts, lib/aoe/names.ts) ─────────────────────────
+// ── names ───────────────────────────────────────────────────────────────────
 
 /// The kinds a name can be taught for (`NAME_KINDS`).
 const NAME_KINDS: [&str; 5] = ["unit", "building", "tech", "civ", "map"];
@@ -313,7 +311,7 @@ fn completed(n: &[u16]) -> bool {
     false
 }
 
-// ── analyse (lib/aoe/analysis.ts) ───────────────────────────────────────────
+// ── analyse ─────────────────────────────────────────────────────────────────
 
 const AGES: [(f64, &str); 3] = [(101.0, "feudal"), (102.0, "castle"), (103.0, "imperial")];
 const VILLAGERS: [f64; 2] = [83.0, 293.0];
@@ -854,9 +852,8 @@ fn analyse(lobby: &J, ops: &[J], names: &Names) -> Result<(J, f64, Vec<Line>), O
     Ok((analysis, clock, lines))
 }
 
-/// The ingest's `summarise(lobby, analyse(lobby, ops, names), names)`, and
-/// the analysis's clock (core/aoe/ingest.ts, a `status` frame); None where
-/// the TypeScript throws.
+/// The analysis of a game, summed for the list, and its clock; None for a
+/// game that cannot be read.
 pub(super) fn summary_of(lobby: &J, ops: &[J], names: &Names) -> Option<(J, f64)> {
     let (analysis, clock, lines) = analyse(lobby, ops, names).ok()?;
     let ended = at(Some(&analysis), "ended") == Some(&J::Bool(true));

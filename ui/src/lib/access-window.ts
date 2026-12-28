@@ -1,7 +1,6 @@
 // The time windows the access tab offers, split out from host/access.ts because
 // the route imports them as VALUES (the range picker, validateSearch) and
-// host/access.ts is server-only. Same split, and the same reason, as
-// ./env-groups vs host/env-snapshot.ts.
+// host/access.ts is server-only.
 
 export const ACCESS_WINDOWS = ['24h', '7d', '30d'] as const
 export type AccessWindow = (typeof ACCESS_WINDOWS)[number]

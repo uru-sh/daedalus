@@ -229,6 +229,21 @@ jobs:
         run: |
           cargo test --locked --features controller
           cargo test --locked -p daedalus-app
+      # What a home writes of its apps, through the doors a person uses: a
+      # store, a site and a helper of the test's own.
+      - name: The apps' writes (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          bash ci-ubuntu-packages.sh age
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/sops" \
+            https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+          echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  $RUNNER_TEMP/sops" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/sops"
+          bash deploy/tests/registry-writer.sh
+          PATH="$RUNNER_TEMP:$PATH" bash deploy/tests/registry-writer.sh --secret
+      - name: A phone joins (Linux)
+        if: runner.os == 'Linux'
+        run: bash e2e-join.sh
       # The menu and the window, the pages loaded in it, then gone.
       - name: Open the app (Linux)
         if: runner.os == 'Linux'

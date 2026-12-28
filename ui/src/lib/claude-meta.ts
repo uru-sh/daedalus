@@ -20,17 +20,8 @@
 //   than a card that says nothing, so this file's whole convention is:
 //   `null` and `0` both render as absence, and only a positive count speaks.
 //
-// ── why the prompt is redacted again here ─────────────────────────────────
-//
-// The agent redacts it before it leaves the machine (agent/src/claude/
-// redact.rs) — that is the layer that matters. This is the second pass, the
-// same two-layer shape the build log has (see lib/redact.ts's own header):
-// everything leaving this server passes through the patterns again, so an
-// agent that loses a pattern still cannot put a recognisable credential on
-// the page.
-//
-// Neither layer is a guarantee. Redaction of prose recognises credentials by
-// shape; a password or a passphrase has no shape.
+// The agent takes credentials out of the prompt before it leaves the machine;
+// `promptLine` does it once more, with the same list (lib/redact.ts).
 
 import type { Meta } from '../host/controller/generated'
 import { bytes, ms } from './format'
@@ -105,26 +96,6 @@ export function metaOf(m: Meta | null): TranscriptMeta {
   }
 }
 
-/**
- * The extra credential shapes a PROMPT can carry that a build log cannot.
- *
- * `lib/redact.ts` was written for build output and covers what a build
- * prints: GitHub tokens, JWTs, registry auth, URL userinfo. A prompt is
- * whatever the operator pasted, so it can carry the API keys of services this
- * box never builds against. These are appended rather than added to
- * `redact.ts` because that module has a linear-time contract and a test suite
- * built around the build path, and widening it for this page's sake is a
- * change to every log on the dashboard.
- *
- * Each is anchored at a literal prefix and bounded, so none can backtrack.
- */
-const PROMPT_PATTERNS: RegExp[] = [
-  /sk-(?:ant-)?[A-Za-z0-9_-]{16,}/g,
-  /AKIA[0-9A-Z]{16}/g,
-  /xox[baprs]-[A-Za-z0-9-]{10,}/g,
-  /AIza[0-9A-Za-z_-]{35}/g,
-]
-
 /** How much of a prompt a row shows. The agent already cut it; this is the cap
     that holds if it ever did not. */
 const PROMPT_MAX = 160
@@ -143,9 +114,7 @@ export function promptLine(meta: TranscriptMeta): string | null {
   if (raw === null) return null
   const flat = raw.replace(/\s+/g, ' ').trim()
   if (flat === '') return null
-  let out = redactSecrets(flat)
-  for (const re of PROMPT_PATTERNS) out = out.replace(re, '[redacted]')
-  out = out.trim()
+  const out = redactSecrets(flat).trim()
   if (out === '') return null
   return out.length > PROMPT_MAX ? `${out.slice(0, PROMPT_MAX - 1)}…` : out
 }

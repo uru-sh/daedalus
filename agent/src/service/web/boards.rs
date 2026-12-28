@@ -118,9 +118,8 @@ pub(super) fn empty_gap() -> J {
         ("note", NULL),
     ])
 }
-/// What a page or loader leaves for the feed reader:
-/// `{ ...EMPTY_GAP, installed, note: 'the release feed did not answer' }`
-/// (`pendingGap`, lib/dashboard/feed-gap.ts).
+/// What a page or loader leaves for the feed reader: an empty gap with
+/// `installed` and the note 'the release feed did not answer'.
 pub(super) fn pending_gap(installed: J) -> J {
     let gap = with(empty_gap(), "installed", installed);
     with(gap, "note", s(PENDING))
@@ -129,7 +128,7 @@ pub(super) const PENDING: &str = "the release feed did not answer";
 
 // ── the categories (ui/src/modules/*/manifest.ts) ──────────────────────────
 
-/// One manifest tab: its id and the nix modules it fronts (`TabSpec.nix`).
+/// One manifest tab: its id and the nix modules it fronts.
 pub(super) struct Spec {
     pub(super) id: &'static str,
     pub(super) nix: &'static [&'static str],
@@ -401,7 +400,7 @@ fn input(v: &Value) -> Result<(&'static Category, String), OpError> {
     Ok((module, tab.to_owned()))
 }
 
-// ── the request's selection (core/bridge.ts) ────────────────────────────────
+// ── the request's selection ────────────────────────────────────────────────
 
 /// What the controller's challenge tells Node for this request: the metric
 /// selection by name (`controllerMetric()`) and the inputs it fills
@@ -419,7 +418,7 @@ impl Selected {
         self.inputs.contains(input)
     }
 }
-/// `selections` (core/bridge.ts): a prefix is one tab's.
+/// A prefix is one tab's.
 const SELECTIONS: &[(&str, &str, &str, &str)] = &[
     ("network", "", "proxy", "daily"),
     ("network", "summary-", "proxy", "summary"),

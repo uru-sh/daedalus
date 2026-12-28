@@ -1,4 +1,4 @@
-//! host/mcp/ops.ts pendingUpdates. The daily report reads the same
+//! The updates that wait. The daily report reads the same
 //! projection, but only the dedicated tool keeps a queue observation.
 use super::super::{
     deploy::builder::pending as local,

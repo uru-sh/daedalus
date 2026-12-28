@@ -1,6 +1,6 @@
-//! An app's deploy history: lib/apps/deployments.ts `ingestDeployments`
-//! (deploy.sh's journal, `<DEPLOY_STATE_DIR>/<app>.log`, into the ledger)
-//! and lib/repo/deployments.ts, read back as the Deployments tab's rows.
+//! An app's deploy history: deploy.sh's journal
+//! (`<DEPLOY_STATE_DIR>/<app>.log`) into the ledger, read back as the
+//! Deployments tab's rows.
 //!
 //! The journal is read by the host, and so is each new digest's image
 //! information (the OCI labels zot still holds). What is here is which lines

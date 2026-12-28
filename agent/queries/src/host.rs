@@ -1,10 +1,7 @@
 //! The host reader's reads: Pi-hole's FTL API on the host's loopback and the
-//! LAN router's onboarding page (`ui/src/modules/network/data/`:
-//! `dns-resolver.ts`, `general.ts`'s `loadAsked` and `loadRouter`,
-//! `dhcp.ts`). A fixed frame per read, a fixed path, and a closed
-//! projection: each answer cut to the fields the app's loaders read, with
-//! the type they read them as. An answer that is missing, not JSON or of
-//! another shape is `null`, as `getJson` gives.
+//! LAN router's onboarding page. A fixed frame per read, a fixed path, and a
+//! closed projection: each answer cut to the fields the pages show. An answer
+//! that is missing, not JSON or of another shape is `null`.
 use serde_json::{Map, Value};
 
 /// FTL's webserver on the host (`nix/modules/pihole`, `webserver.port`).

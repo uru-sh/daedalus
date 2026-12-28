@@ -1,6 +1,5 @@
-//! The item shop's arithmetic (lib/league/items.ts) and `shop()` of
-//! core/league/assist.ts: over Riot's catalogue as the feed reader hands it
-//! (frames/league/mcp.rs `Catalogue`), the same sums in the same words.
+//! The item shop's arithmetic, over Riot's catalogue as the feed reader hands
+//! it.
 use super::super::reads::machine::{Catalogue, Item as CatItem, Machine};
 use super::live::Live;
 use super::{obj, round, s, some};

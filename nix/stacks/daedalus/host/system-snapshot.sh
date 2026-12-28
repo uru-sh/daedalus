@@ -207,7 +207,7 @@ datasets_json() {
 # ── replication ───────────────────────────────────────────────────────────
 #
 # The pairs are the ones the host declares (fleet.backup.replications), handed
-# in as REPLICATION_PAIRS — one "source<TAB>target" per line. Not re-derived
+# in as REPLICATION_PAIRS — one "source<TAB>target<TAB>unit" per line. Not re-derived
 # from dataset names: that needed to know the source pool, and a panel that
 # guesses the pairing can watch a tree the backup stopped using.
 #
@@ -216,7 +216,7 @@ datasets_json() {
 # source pruned — so "the target has snapshots" is not evidence of anything.
 # Comparing the newest snapshot on each side is.
 replication_json() {
-  printf '%s\n' "$REPLICATION_PAIRS" | while IFS=$'\t' read -r source target; do
+  printf '%s\n' "$REPLICATION_PAIRS" | while IFS=$'\t' read -r source target unit; do
     [ -n "$source" ] || continue
 
     newest() {
@@ -226,14 +226,14 @@ replication_json() {
     dst=$(newest "$target")
 
     "$JQ" -n -c \
-      --arg source "$source" --arg target "$target" \
+      --arg source "$source" --arg target "$target" --arg unit "$unit" \
       --arg src "$src" --arg dst "$dst" \
       --arg n "$("$ZFS" list -H -t snapshot -o name "$target" 2>/dev/null | wc -l)" '
       def parse($row): (if ($row | length) == 0 then null else
         ($row | split("\t")) as $f | { snapshot: ($f[0] | split("@")[1]), at: ($f[1] | tonumber) }
       end);
       parse($src) as $s | parse($dst) as $d
-      | { source: $source, target: $target,
+      | { source: $source, target: $target, unit: $unit,
           sourceLatest: ($s.snapshot // null), sourceAt: ($s.at // null),
           targetLatest: ($d.snapshot // null), targetAt: ($d.at // null),
           targetSnapshots: ($n | tonumber),

@@ -1,13 +1,9 @@
 //! `communications.bridge_report` and `communications.matrix_report`: the
 //! status files the Proton Mail Bridge supervisor and the Matrix stack's
-//! helper write, read as the app reads them (`readBridge` and `readMatrix` in
-//! `ui/src/modules/communications/data/`, through `readSnapshot` in
-//! `app/src/host/contract/snapshot.ts`).
+//! helper write.
 //!
-//! The reply must be the bytes Node writes. Node parses the file with
-//! `JSON.parse`, decodes it with its combinators (`lib/contract/decode.ts`),
-//! which rebuild each object in the decoder's key order and drop unknown
-//! keys, and the reply goes out through `JSON.stringify`. So this module
+//! Each object goes out in its decoder's key order, without unknown keys, as
+//! `JSON.stringify` writes it. So this module
 //! keeps JavaScript's value model for the length of one read: objects in
 //! insertion order (a repeated key keeps its first place and its last
 //! value), strings as UTF-16 code units (a lone surrogate survives the
@@ -372,7 +368,7 @@ pub(super) fn quote(out: &mut String, s: &[u16]) {
     out.push('"');
 }
 
-// ── the decoders of lib/contract/decode.ts ──────────────────────────────────
+// ── the decoders ────────────────────────────────────────────────────────────
 
 /// A `DecodeError`'s message: the path (`$` for the root), then the reason.
 pub(super) type Decoded = Result<J, String>;
@@ -946,10 +942,9 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 
 // ── T3 Code's status file ────────────────────────────────────────────────────
 
-/// `t3code.t3_restart_confirm` (`app/src/host/t3code.ts`, `restartConfirm` in
-/// `ui/src/lib/dashboard/t3code.ts`): what the Restart confirm says, from the
-/// status file the T3 Code stack's timer writes. The file decodes whole, as
-/// the app's `t3Status` decodes it, or it is no reading.
+/// `t3code.t3_restart_confirm`: what the Restart confirm says, from the
+/// status file the T3 Code stack's timer writes. The file decodes whole, or
+/// it is no reading.
 pub(super) mod t3 {
     use super::{date_parse, decode, number, parse, utf16, Fallback, ENVELOPE, J, S};
 

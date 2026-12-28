@@ -1,6 +1,6 @@
-//! What the League tools (`../tools.rs`, core/league/assist.ts) read of the
-//! frames: the machine to answer about and the lookups every tool wants of
-//! it (`machineOf`, `machine()`), over the same frames `league.now` reads.
+//! What the League tools (`../tools.rs`) read of the frames: the machine to
+//! answer about and the lookups every tool wants of it, over the same frames
+//! `league.now` reads.
 use super::super::heard::{self, Latest};
 use super::super::tracks::Change;
 use super::{a, at, copied, machines, n, o, s, CHAMPIONS, LIVE_KEY, PHASE_KEYS};
@@ -23,7 +23,7 @@ pub(in super::super) struct Machine {
     pub(in super::super) locale: String,
     /// When, width and height of the newest picture.
     pub(in super::super) screen: Option<(String, f64, f64)>,
-    /// What the tracker logged of its current game (track.ts `changes`).
+    /// What the tracker logged of its current game.
     pub(in super::super) changes: Vec<Change>,
 }
 
@@ -165,9 +165,9 @@ pub(in super::super) async fn machine() -> Result<Option<Machine>, OpError> {
     Ok(pick(all))
 }
 
-// ── the item catalogue (core/league/catalogue.ts, read by the feed reader) ───
+// ── the item catalogue, read by the feed reader ─────────────────────────────
 
-/// One purchasable item of Summoner's Rift (lib/league/items.ts `Item`).
+/// One purchasable item of Summoner's Rift.
 pub(in super::super) struct Item {
     pub(in super::super) id: f64,
     pub(in super::super) name: Vec<u16>,

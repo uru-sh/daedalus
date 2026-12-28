@@ -106,7 +106,7 @@ impl Selection {
         } else {
             vec![]
         };
-        // The tab's other inputs, alone: the app reads every legacy one.
+        // The tab's other inputs, alone.
         let only = if tab.is_empty() {
             None
         } else {

@@ -84,7 +84,7 @@ REQUESTED_BY="$(raw_field requestedBy)"
 [[ "$APP" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || fail "invalid build request: app is not an app name"
 # Cache-mount ids are global to the BuildKit daemon, and this box namespaces
 # them `<app>-…`: Railpack's frontend prefixes every plan cache with the
-# cache-key (`<cache-key>-<name>`, railpack buildkit/build_llb/cache_store.go),
+# cache-key (`<cache-key>-<name>`, railpack:buildkit/build_llb/cache_store.go),
 # the repo Dockerfile scan below demands it, Dockerfile.checks uses it. A
 # hyphen in the app name would let app `foo` with cache `bar-x` meet app
 # `foo-bar` with cache `x`.

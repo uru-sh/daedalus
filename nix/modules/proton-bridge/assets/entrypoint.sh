@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The container's entrypoint — the body of proton-bridge-entrypoint, wrapped
-# by writeShellApplication in stacks/proton-bridge/proton-bridge.nix (which
+# by writeShellApplication in modules/proton-bridge/proton-bridge.nix (which
 # prepends `set -euo pipefail` and puts Bridge, pass, gnupg and
 # docker-credential-pass on PATH).
 #

@@ -1,6 +1,6 @@
 # Janitorr — media-retention reporter/cleaner for the tv stack.
 # DRY-RUN PHASE: application.dry-run=true AND the media bind is :ro in
-# janitorr.nix — nothing is deleted or written; candidates are logged to
+# janitorr/module.json — nothing is deleted or written; candidates are logged to
 # /logs/janitorr.log. Going live later means: dry-run=false, media bind
 # rw, and solving the leaving-soon symlink namespace (jellyfin sees
 # <tv>/media as /data, janitorr sees <tv> as /data — symlink targets

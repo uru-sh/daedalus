@@ -1,5 +1,5 @@
-//! What the controller answers in the app's place: the bootstrap and the
-//! reader channel's token. The phone API's half is `phone/door.rs`.
+//! What the controller answers beside its operations: the bootstrap and the
+//! reader channel's token. The phone API's half is `phone.rs`.
 use super::*;
 use crate::controller::admission::{admits, Caller};
 use daedalus_controller_core::operations::{all, Action};

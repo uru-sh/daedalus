@@ -18,6 +18,9 @@ mkdir -p "$HOME" "$T/bin"
 git config --global user.name test
 git config --global user.email test@example.org
 git config --global init.defaultBranch main
+# The real one: a stub of it hands on what it does not answer.
+AGENT="$(command -v daedalus-agent)"
+export AGENT
 
 # A stub command on PATH, from stdin: its shebang is this bash, since the
 # build sandbox has no /usr/bin/env.
@@ -249,10 +252,10 @@ check "the command runs, setpriv does not" '[ "$out" = "$(printf "ran\nstatus ke
 # the unit's invocation (agent src/controller/root/mod.rs): never from a line's text.
 # `daedalus-agent outcome` sends the entry (agent src/controller/root/outcome.rs, which
 # has its own tests); the stub records what lib.sh hands it, and prints the
-# words as the binary does.
+# words as the binary does. The rest goes to the binary.
 echo "# outcome: refuse"
 stub daedalus-agent <<'EOF'
-[ "$1" = outcome ] || exit 2
+[ "$1" = outcome ] || exec "$AGENT" "$@"
 printf 'DAEDALUS_OUTCOME=%s\nDAEDALUS_DETAIL=%s\n' "$2" "$3" >>"$LOGGED"
 printf '%s\n' "$3"
 EOF
@@ -936,7 +939,7 @@ check "deploy-grant: an outage keeps the renamed account's own last grant, never
 # apply-reconcile finds it again by that alone.
 echo "# apply: the controller's operation"
 stub daedalus-agent <<'EOF'
-[ "$1" = outcome ] || exit 2
+[ "$1" = outcome ] || exec "$AGENT" "$@"
 printf '%s %s\n' "$2" "$3" >>"$LOGGED"
 printf '%s\n' "$3"
 EOF

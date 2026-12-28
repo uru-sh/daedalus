@@ -1,10 +1,7 @@
 //! `site/nodes.json` with core as its writer (wave 6.3.3).
 //!
-//! Node still decides: the `nodes` table in Postgres is the source of every
-//! machine's policy until 6.3.4. On each policy change Node hands the
-//! controller the table's rows as stored (`TableRow`, below), and this module
-//! turns them into the file: it resolves each row the way Node's
-//! `nodesForFile` does (approved, not a phone or tablet, the network label or
+//! On each policy change this module turns the machines' rows into the file:
+//! it resolves each row (approved, not a phone or tablet, the network label or
 //! the hostname's slug, every node provider kind with its port and offer),
 //! renders the bytes with `render::nodes`, and plans the commit against the
 //! committed file's digest. The git half runs under the shared rebuild lock

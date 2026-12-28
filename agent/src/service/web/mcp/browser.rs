@@ -264,7 +264,7 @@ pub(in crate::service::web) fn version_update_entry(_: &Context, v: Value) -> En
     })
 }
 
-// ── host.request_reboot (requestRebootFn, host/power.ts) ────────────────────
+// ── host.request_reboot ────────────────────────────────────────────────────
 
 /// The helper's own words for an answer that a shutdown cut off.
 const BROKE_OFF: &str = "the root helper's answer broke off:";

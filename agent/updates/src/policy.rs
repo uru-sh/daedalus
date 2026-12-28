@@ -157,7 +157,7 @@ fn js_trim(s: &str) -> &str {
 
 // ── the shapes the verbs accept ───────────────────────────────────────────
 
-/// image-update.sh: `^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`.
+/// `^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`.
 pub fn well_formed_tag(t: &str) -> bool {
     let b = t.as_bytes();
     !b.is_empty()
@@ -168,7 +168,7 @@ pub fn well_formed_tag(t: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
 }
 
-/// image-lock.sh: `^sha256:[0-9a-f]{64}$`.
+/// `^sha256:[0-9a-f]{64}$`.
 pub fn well_formed_digest(d: &str) -> bool {
     d.strip_prefix("sha256:").is_some_and(|h| {
         h.len() == 64

@@ -1,7 +1,5 @@
-//! What the controller's Apply plans from beside the site document, read
-//! here (wave 6.10.1, stream J) instead of from the app's
-//! `GET /api/controller/apply-inputs` (host/apply-inputs.ts, gone with
-//! this): the manifest nix built, the operator secrets moved since, the
+//! What the controller's Apply plans from beside the site document:
+//! the manifest nix built, the operator secrets moved since, the
 //! machines' rows as site/nodes.json resolves them, the nodes export, the
 //! Apply's status file as the host wrote it, the stamp's facts and the
 //! running document. The answer is the app's version 2, field for field, so
@@ -67,7 +65,7 @@ fn site_dir() -> Option<std::path::PathBuf> {
     files::path("DAEDALUS_CONTROLLER_SITE")
 }
 
-/// `nixApps()`: /export/apps.json decoded by apps.ts `shape`.
+/// /export/apps.json, decoded.
 fn nix_apps() -> Snap {
     node::read_snapshot(
         files::export("apps.json").as_deref(),

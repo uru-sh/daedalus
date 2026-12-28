@@ -1,8 +1,6 @@
-//! `league.now` (`fetchLeagueLiveFn` → `readLive`, core/league/read.ts):
-//! every machine that has pushed League frames, the one playing first, from
-//! the frames heard over `league_latest`, each live game summed by
-//! `liveSummary` (lib/league/summary.ts) at Data Dragon's prices; and one
-//! key as it was read (`league.league_key`, `readKey`).
+//! `league.now`: every machine that has pushed League frames, the one playing
+//! first, from the frames heard over `league_latest`, each live game summed at
+//! Data Dragon's prices; and one key as it was read (`league.league_key`).
 use super::heard::{self, Latest};
 use super::{datasets, LATEST};
 use crate::service::web::integrations::*;
@@ -43,7 +41,7 @@ const PHASE_KEYS: [(&str, &str); 13] = [
     ),
 ];
 const CHAMPIONS: &str = "/lol-champions/v1/owned-champions-minimal";
-/// ingest.ts `FRAME_GAMES`.
+/// The games whose frames are kept.
 const FRAME_GAMES: f64 = 3.0;
 
 /// What an item costs in full, by id (`Worth`).
@@ -83,7 +81,7 @@ pub(super) async fn known(feeds: Option<&Path>) -> Known {
         .collect()
 }
 
-// ── liveSummary (lib/league/summary.ts) ─────────────────────────────────────
+// ── the live summary ────────────────────────────────────────────────────────
 
 fn obj(fields: Vec<(&str, J)>) -> J {
     J::Obj(fields.into_iter().map(|(k, v)| (s16(k), v)).collect())

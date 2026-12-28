@@ -1,6 +1,5 @@
-//! The reads that are GitHub's beside the copy: `builds.build_commit`
-//! (server/builds.ts `fetchBuildCommit`) and `settings.github_app_status`
-//! (core/settings/github-app.ts `githubAppStatus`).
+//! The reads that are GitHub's beside the copy: `builds.build_commit` and
+//! `settings.github_app_status`.
 //!
 //! GitHub as the App comes through the deploy reader (reader.rs), with a
 //! grant of its own. Without the reader a commit is null and the status

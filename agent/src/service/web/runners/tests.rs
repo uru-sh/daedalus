@@ -1,5 +1,4 @@
-//! The pass against a world held in memory: what Node's dispatch.ts does
-//! for the same rows and the same machine reports.
+//! The pass against a world held in memory.
 use super::*;
 use std::collections::BTreeMap;
 

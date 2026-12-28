@@ -1,6 +1,5 @@
-//! The check of a candidate Cloudflare token (wave 6.5.6): Settings ›
-//! Integrations › Cloudflare › Replace token, the app's
-//! `core/settings/cloudflare-token.ts` `check`, asked of the sealed reader
+//! The check of a candidate Cloudflare token (Settings › Integrations ›
+//! Cloudflare › Replace token), asked of the sealed reader
 //! (agent/edge/src/cloudflare.rs), which alone may dial Cloudflare.
 //!
 //! The candidate crosses the reader's socket once, after its frame, and is

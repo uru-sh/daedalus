@@ -1,9 +1,7 @@
-//! Settings › Accounts › Cloudflare and Vercel › Replace token (wave
-//! 6.5.6): `settings.replace_cloudflare_token` and
-//! `settings.replace_vercel_token`, the app's
-//! `core/settings/{cloudflare,vercel}-token.ts`.
+//! Settings › Accounts › Cloudflare and Vercel › Replace token:
+//! `settings.replace_cloudflare_token` and `settings.replace_vercel_token`.
 //!
-//! The order is the app's, and the design: the candidate's shape, then a
+//! The order is the design: the candidate's shape, then a
 //! check against the provider by the sealed reader that alone may dial it
 //! (the Cloudflare reader, `daedalus_queries::cloudflare::candidate`; the
 //! deploy reader, `daedalus_queries::deploy::candidate`), which also refuses

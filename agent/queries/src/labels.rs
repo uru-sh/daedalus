@@ -73,8 +73,7 @@ impl Series {
             return None;
         }
         let body: Value = serde_json::from_slice(bytes).ok()?;
-        // `body?.data?.result ?? []` (`host/prom.ts`, `promVector`): no
-        // status check, and a missing list is an empty one.
+        // No status check, and a missing list is an empty one.
         let empty = vec![];
         let result = match body.get("data").and_then(|d| d.get("result")) {
             None | Some(Value::Null) => &empty,

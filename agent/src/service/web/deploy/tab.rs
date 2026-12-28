@@ -66,7 +66,7 @@ where
     raw(&value).map_err(|_| failed("the answer is not JSON"))
 }
 
-// ── the env snapshot (host/env-snapshot.ts) ────────────────────────────────
+// ── the env snapshot ───────────────────────────────────────────────────────
 
 /// `isSecret`, `IMAGE_KEYS`, `PLATFORM_KEYS`: where a variable came from.
 const IMAGE_KEYS: [&str; 13] = [
@@ -167,7 +167,7 @@ fn env_snapshot(
     }
 }
 
-// ── the operator secrets' names (host/app-secrets.ts) ───────────────────────
+// ── the operator secrets' names ─────────────────────────────────────────────
 
 /// `isSecretKey`.
 fn is_secret_key(key: &str) -> bool {
@@ -236,7 +236,7 @@ fn secret_history(app: &str) -> OJson {
     OJson::Object(out)
 }
 
-// ── the tasks tab (lib/apps/tasks.ts) ───────────────────────────────────────
+// ── the tasks tab ───────────────────────────────────────────────────────────
 
 /// `describeSchedule`.
 fn describe_schedule(on_calendar: &str) -> String {

@@ -224,9 +224,8 @@ const INVALID: &str =
     "Invalid or unsupported nodes.json. Check the file and engine version before applying.";
 
 /// What is in force where the document is silent (platform/site.nix): a
-/// module's roster and hidden list from its settings in `modules.json`,
-/// read as the app reads them (core/site/module-settings.ts): a value that
-/// does not decode is skipped.
+/// module's roster and hidden list from its settings in `modules.json`. A
+/// value that does not decode is skipped.
 fn in_force(site: &mut Site, modules: Option<&Value>) {
     let Some(all) = modules
         .and_then(|m| m.get("modules"))

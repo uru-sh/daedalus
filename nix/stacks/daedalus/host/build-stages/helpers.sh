@@ -33,44 +33,10 @@ registry_entry() {
 # ── the log ───────────────────────────────────────────────────────────────
 
 # stdin → stdout with credentials cut out, one line at a time and flushed, so
-# the build page's live tail sees each line as it happens. The same patterns
-# as the engine's second layer (redactBuildLog in ui/src/lib/builds.ts),
-# applied here first because the log file is the one copy on disk. Terminal
-# escapes go first: a colour code inside a token would end the match early.
+# the build page's live tail sees each line as it happens. The agent holds the
+# list of what a credential looks like (agent/redact).
 redact() {
-  awk '
-    BEGIN {
-      R = "[redacted]"
-      KEY_BEGIN = "-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----"
-      KEY_END = "-----END [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----"
-    }
-    {
-      line = $0
-      gsub(/\033\[[0-9;?]*[A-Za-z]/, "", line)
-      gsub(/\r/, "", line)
-      if (inkey) {
-        if (line !~ KEY_END) next
-        sub("^.*" KEY_END, R, line)
-        inkey = 0
-      }
-      if (line ~ KEY_BEGIN) {
-        if (line ~ (KEY_BEGIN ".*" KEY_END)) gsub(KEY_BEGIN ".*" KEY_END, R, line)
-        else { sub(KEY_BEGIN ".*$", R, line); inkey = 1 }
-      }
-      line = gensub(/github_pat_[A-Za-z0-9_]+/, R, "g", line)
-      line = gensub(/gh[opusr]_[A-Za-z0-9_]{20,}/, R, "g", line)
-      line = gensub(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/, R, "g", line)
-      line = gensub(/x-access-token:[^@[:space:]]+/, "x-access-token:" R, "g", line)
-      line = gensub(/("auth"[[:space:]]*:[[:space:]]*")[A-Za-z0-9+\/=]+"/, "\\1" R "\"", "g", line)
-      IGNORECASE = 1
-      line = gensub(/x-access-token%3A[^@%[:space:]]+/, "x-access-token%3A" R, "g", line)
-      line = gensub(/([a-z][a-z0-9+.-]*:\/\/[^[:space:]:@\/]*:)[^[:space:]\/]+@/, "\\1" R "@", "g", line)
-      line = gensub(/(authorization\\?["\047]?[[:space:]]*[:=][[:space:]]*(\\?["\047])?(basic|bearer|token)[[:space:]]+)[^[:space:]"\047\\,;]+/, "\\1" R, "g", line)
-      line = gensub(/(_authtoken[[:space:]]*=[[:space:]]*["\047]?)[^[:space:]"\047]+/, "\\1" R, "g", line)
-      IGNORECASE = 0
-      print line
-      fflush()
-    }'
+  daedalus-agent redact
 }
 
 # A compact JSON object on stdin, redacted, compact again — the one path by
@@ -92,7 +58,7 @@ cap_log() {
   # stdbuf: GNU head writes through stdio, and on ZFS a fresh file reports
   # st_blksize 128 KiB, so the log stayed EMPTY until the stream closed —
   # a typical build log is ~10 KB, which meant the live log on the build
-  # page showed nothing for the whole build. `redact` (awk) already
+  # page showed nothing for the whole build. `redact` already
   # flushes per line; this is the last buffer in the chain.
   stdbuf -o0 head -c "$MAX_LOG_BYTES" >>"$1"
   dropped="$(wc -c)"

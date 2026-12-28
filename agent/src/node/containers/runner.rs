@@ -133,10 +133,8 @@ pub trait Machine {
     fn now(&self) -> Instant {
         Instant::now()
     }
-    /// Whether the process a container is still is there, where it can be seen.
-    fn alive(&self, _pid: u32) -> bool {
-        true
-    }
+    /// Whether the process a container is still is there.
+    fn alive(&self, pid: u32) -> bool;
     /// The machine's ID for one inside a container.
     fn host_id(&mut self, inside: u32) -> Result<u32, String>;
     /// What a person does so that `id` may `may` (setfacl's word) in `path`.

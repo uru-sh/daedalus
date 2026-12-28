@@ -1,9 +1,7 @@
 //! The version a monitoring server reports about its own binary, from its
-//! HTTP API: Prometheus's and Loki's `status/buildinfo`
-//! (`ui/src/modules/monitoring/data/{metrics,logs}.ts`). A fixed frame per
+//! HTTP API: Prometheus's and Loki's `status/buildinfo`. A fixed frame per
 //! server, a fixed path, and a closed projection: the version string alone,
-//! or `null` where the server did not answer one, as `getJson` and the
-//! loaders' `?.version ?? null` give.
+//! or `null` where the server did not answer one.
 use serde_json::{json, Value};
 
 /// The reply crossing the reader's socket, at most.

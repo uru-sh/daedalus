@@ -3,12 +3,9 @@
 //! Roles, ownership and machine-local consent must still be checked at
 //! execution. An IPC request is neither a grant nor an idempotency key.
 //!
-//! The app checks what Node checks (server/nodes.ts, server/claude.ts,
-//! core/nodes.ts `sendNodeCommand`) and no more: whether the machine is
+//! What is refused here is the shape of the request: whether the machine is
 //! approved, connected and speaks the verb is the registry's to refuse at
-//! delivery (link/registry.rs), as it is under Node. The write turns
-//! (docs/daedalus-1.0/history/6-rust/check-write-turns.sh) hold the two to
-//! the same requests.
+//! delivery (link/registry.rs).
 use super::decisions::Step;
 use crate::{
     api::wire::{

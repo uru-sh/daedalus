@@ -38,7 +38,7 @@ export const PROVIDER_NAME: Record<ProviderKind, string> = {
  * The kinds a NODE can offer, and so the rows Devices › Add and manage draws for
  * one. `subgen` is left out on purpose: it is a container on this box, not
  * something a machine on the network runs, and the box contributes it from
- * its own module list (host/providers/fleet.ts). Adding a kind to this list
+ * its own module list. Adding a kind to this list
  * is what puts it on the page and into a node's policy.
  */
 export const NODE_PROVIDER_KINDS: readonly ProviderKind[] = ['lemonade']
@@ -74,7 +74,7 @@ export type ProviderModel = {
 // A node's provider is read by the node's own agent, on loopback, and
 // reaches this box as the providers document the controller keeps
 // (agent/src/node/providers/; `nodes.providers`). The agent carries the
-// provider's own words — labels, not modes — and host/controller/wire.ts
+// provider's own words — labels, not modes — and the controller
 // turns them into the shapes below; nothing here dials a provider.
 
 /**

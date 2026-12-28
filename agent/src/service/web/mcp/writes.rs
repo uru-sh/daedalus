@@ -1,10 +1,6 @@
-//! The nine /mcp writes that stayed on Node until wave 6.9.4: Apply, the
-//! image update and its queue, the game versions, the engine and Claude
-//! Code pins. Each is the app's tool body over the app's flow
-//! (`host/apply-flow.ts`, `update-flow.ts`, `mcp/ops.ts`,
-//! `core/update-queue.ts`, `mcp/versions.ts`, `version-update.ts`,
-//! `engine-flow.ts`, `claude-code-flow.ts`, `flow.ts`, `root-verb.ts`), in
-//! its order: check the input, refuse while the verb runs, prepare, start.
+//! Nine /mcp writes: Apply, the image update and its queue, the game
+//! versions, the engine and Claude Code pins. Each in this order: check the
+//! input, refuse while the verb runs, prepare, start.
 //! The start is the controller's own (`root.run`, `apply.run`,
 //! `updates.queue.*`): the same root verbs and the same guards as the
 //! buttons, and the helper is still the last word on one run at a time.
@@ -227,7 +223,7 @@ async fn export<T>(
     feeds::snapshot(&dir.join(format!("{domain}.json")), Some(accept), decode).await
 }
 
-// ── apply (host/apply-flow.ts runApply → controllerApply) ───────────────────
+// ── apply ──────────────────────────────────────────────────────────────────
 
 pub(super) fn apply<'a>(_: &'a Context, args: J, write: bool) -> Run<'a> {
     Box::pin(async move {
@@ -286,7 +282,7 @@ fn applied(ran: &J) -> Flow {
     }
 }
 
-// ── image.update (host/update-flow.ts runImageUpdate) ───────────────────────
+// ── image.update ───────────────────────────────────────────────────────────
 
 /// One pin to move: its name and, absent, a re-resolve of its own tag.
 #[derive(Clone, Serialize)]
@@ -572,7 +568,7 @@ pub(in crate::service::web) async fn image_flow(
     image_update(ctx, targets, confirm, actor, How::Plain).await
 }
 
-// ── the queue (core/update-queue.ts, mcp/ops.ts enqueue/runQueue) ───────────
+// ── the queue ──────────────────────────────────────────────────────────────
 
 /// One queued pin, in `QueueItem`'s key order.
 #[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
@@ -795,7 +791,7 @@ pub(in crate::service::web) async fn clear(_: &Context) -> Result<Flow, OpError>
     update(|_| vec![]).await
 }
 
-/// `queueItem` (core/update-queue.ts `withItem`): the page's own row, as it
+/// The page's own row, as it
 /// decided it, after any earlier entry for the same pin is dropped. Unlike
 /// the tools' `enqueue`, the page resolved the row itself.
 pub(super) async fn put(_: &Context, item: Item) -> Result<Flow, OpError> {
@@ -874,7 +870,7 @@ pub(super) async fn run_reviewed(
     image_update(ctx, targets, confirm, actor, How::Queue(sha256.to_owned())).await
 }
 
-// ── version.update (mcp/versions.ts requestGameUpdate) ──────────────────────
+// ── version.update ─────────────────────────────────────────────────────────
 
 /// `pickMove`: the offered move a request names, or the sentence why not.
 fn pick_move(

@@ -1240,6 +1240,14 @@ name = "daedalus-edge-protocol"
 version = "0.1.0"
 
 [[package]]
+name = "daedalus-guards"
+version = "0.1.0"
+dependencies = [
+ "regex-automata",
+ "serde_json",
+]
+
+[[package]]
 name = "daedalus-init"
 version = "0.1.0"
 dependencies = [
@@ -1299,6 +1307,10 @@ dependencies = [
 [[package]]
 name = "daedalus-redact"
 version = "0.1.0"
+dependencies = [
+ "regex-automata",
+ "serde_json",
+]
 
 [[package]]
 name = "daedalus-store"

@@ -19,7 +19,7 @@ pub(super) async fn load(f: &Facts, tab: &str) -> Load {
     }
 }
 
-/// `DAYS` (network/data/shared.ts).
+/// The days shown.
 const DAYS: f64 = 14.0;
 
 /// `loadGeneral`.

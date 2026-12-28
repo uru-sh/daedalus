@@ -11,8 +11,7 @@
 # that actually stops a run: stopping the unit, whose ExecStopPost reaper
 # (host/build-reaper.sh) then publishes `failed: interrupted`. The engine waits
 # for this unit's answer and only on a stop writes the row as
-# cancelled-by-operator, over that `interrupted` (app lib/repo/builds.ts
-# `markCancelled`); a refusal leaves the row to the host.
+# cancelled-by-operator, over that `interrupted`; a refusal leaves the row to the host.
 #
 # It stops the CURRENT run only, and only when it is that app's: a cancel that
 # arrives after the build it meant finished and another app's started must not

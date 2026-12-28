@@ -1,5 +1,4 @@
-//! `settings.integration_status` (`fetchIntegrationStatus` → core/settings
-//! integrations.ts `integrationStatus`): each credential asked of the service
+//! `settings.integration_status`: each credential asked of the service
 //! that issued it, through the reader that holds it. The Cloudflare token is
 //! asked of Cloudflare by the Cloudflare reader (`user/tokens/verify`, the
 //! zone and the tunnel, each proving the scope it uses); the Vercel token by

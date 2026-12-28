@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Block the start until the LiteLLM gateway accepts the agent's key — the body
 # of hermes-agent-wait-key, concatenated into a writeShellApplication wrapper
-# in stacks/hermes-agent/hermes-agent.nix (ExecStartPre of the container unit).
+# in modules/hermes-agent/hermes-agent.nix (ExecStartPre of the container unit).
 #
 # Parameters (assigned by the wrapper): ENV_FILE — the rendered env file that
 # holds LITELLM_API_KEY.

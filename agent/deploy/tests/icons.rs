@@ -1,7 +1,7 @@
-//! Replays fixtures/icons.json (host/app-icon.ts's probe over a faked fetch,
-//! host/workspace-icons.ts's plan and file writer, the screenshot routes'
-//! name rules) against daedalus_deploy::icons, and pins the routes' answers
-//! and the export's wiring in Node's words.
+//! Replays fixtures/icons.json (the probe over a faked fetch, the export's
+//! plan and file writer, the screenshot routes' name rules) against
+//! daedalus_deploy::icons, and pins the routes' answers and the export's
+//! wiring.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;

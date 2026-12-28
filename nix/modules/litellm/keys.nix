@@ -58,7 +58,7 @@
 # `allowedRoutes = [ "/model/info" ]` is LiteLLM's key-level
 # `allowed_routes`: the key may call those routes alone, whatever its role
 # and `models` say (enforced for every role, before the role's own check;
-# verified on 1.113.2, `auth/route_checks.py`). A path covers itself and
+# verified on 1.113.2, `litellm:auth/route_checks.py`). A path covers itself and
 # anything under it; a route group (`info_routes`) or a `*` pattern also
 # works. It is how a key lists every model (`/model/info` shows a key the
 # models it may call) without being able to call any.

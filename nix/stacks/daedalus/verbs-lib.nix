@@ -367,7 +367,6 @@ let
       pkgs.curl
       pkgs.jq
       pkgs.coreutils
-      pkgs.gnused # gh_redact
       pkgs.util-linux # setpriv, for lib.sh's operator-side status publish
     ];
     vars = operatorVars // {
@@ -398,7 +397,6 @@ let
       pkgs.jq
       pkgs.coreutils
       pkgs.findutils
-      pkgs.gnused # gh_redact
       pkgs.util-linux # setpriv, for lib.sh's operator-side check
     ];
     vars = operatorVars // {

@@ -72,7 +72,7 @@ fn number(v: &OJson) -> Option<f64> {
     }
 }
 
-// ── the decoders of lib/contract/decode.ts ─────────────────────────────────
+// ── the decoders ───────────────────────────────────────────────────────────
 
 /// One field's decoder. `O*` are `optional(…, default)`: an absent key
 /// takes the default, a present one must decode.
@@ -208,7 +208,7 @@ pub(super) fn str_of(v: Option<&OJson>) -> Option<&str> {
     }
 }
 
-// ── the root verbs' status files (host/root-verb.ts) ──────────────────────
+// ── the root verbs' status files ───────────────────────────────────────────
 
 const STATES: &[&str] = &["idle", "running", "done", "failed"];
 
@@ -227,7 +227,7 @@ pub(super) const APPLY: &[(&str, F)] = &[
     ("commit", F::Ons),
 ];
 
-/// `REGISTER_STATUS` (host/register.ts).
+/// The register verb's status file.
 pub(super) const REGISTER: &[(&str, F)] = &[
     ("id", F::Ons),
     ("state", F::OL(STATES, "idle")),
@@ -236,7 +236,7 @@ pub(super) const REGISTER: &[(&str, F)] = &[
     ("commit", F::Ons),
 ];
 
-/// `IMAGE_STATUS` (host/image-update.ts).
+/// The image update's status file.
 pub(super) const IMAGE_UPDATE: Shape = &[
     ("id", F::Ons),
     ("targets", F::Oas),
@@ -272,7 +272,7 @@ pub(super) fn verb_status(verb: &str, shape: Shape) -> OJson {
         .unwrap_or_else(idle)
 }
 
-// ── deploy state (host/deploy.ts, lib/apps/deployments.ts) ────────────────
+// ── deploy state ───────────────────────────────────────────────────────────
 
 fn deploy_dir() -> Option<PathBuf> {
     path("DAEDALUS_DEPLOY_STATE")

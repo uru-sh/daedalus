@@ -417,7 +417,7 @@ fn copies_that_do_not_answer_and_a_picked_file_that_disappears() {
 /// Not a test: the program that runs in the next one. A copy of a system's
 /// own is stopped by macOS.
 #[test]
-#[ignore]
+#[ignore = "run by a_tool_that_runs_keeps_its_program"]
 fn sleeps() {
     std::thread::sleep(Duration::from_secs(60));
 }

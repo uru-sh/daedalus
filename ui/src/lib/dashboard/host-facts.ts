@@ -79,6 +79,8 @@ export type DatasetFacts = {
 export type ReplicationPair = {
   source: string
   target: string
+  /** The unit that copies it, whose lines say why a copy failed. */
+  unit: string | null
   sourceLatest: string | null
   sourceAt: number | null
   targetLatest: string | null

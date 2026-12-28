@@ -15,7 +15,7 @@ export const manifest = {
   tabs: [
     // The relay is the platform's and exists on every box, so its tab has no
     // `nix` and comes first. It is named after the provider the box relays
-    // through (lib/mail-providers.ts, resolved by the server); "Relay" and
+    // through (resolved by the server); "Relay" and
     // the envelope are its face on a box relaying anywhere else. No head: it
     // is an account, not a service with a version.
     {

@@ -1,6 +1,5 @@
-//! The sweep's GitHub pass (core/builds/sweep.ts `sweepGithub`), transcribed
-//! from Node's branches: what it pins, what it queues, what it logs once and
-//! when it stops.
+//! The sweep's GitHub pass: what it pins, what it queues, what it logs once
+//! and when it stops.
 
 use std::collections::HashMap;
 

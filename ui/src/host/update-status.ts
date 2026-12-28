@@ -9,8 +9,7 @@ import type { FlowOutcome } from './flow'
 // Two kinds of thing stay:
 //   - the four verbs' status files, written by the Rust update driver
 //     (agent/updates) as the run goes, decoded as the page has always read
-//     them, with a run that ended without its last word read as failed
-//     (host/root-verb.ts);
+//     them, with a run that ended without its last word read as failed;
 //   - the queue and its runs, read from the controller's store
 //     (`updates.queue.read`, `updates.runs`), where they have been since
 //     wave 6.7.3.

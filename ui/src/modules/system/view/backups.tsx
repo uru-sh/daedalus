@@ -1,7 +1,7 @@
 import { Archive, Clock3, CloudOff } from 'lucide-react'
 import { useCut } from '../../../components/cut'
 import { Face, Row, Rows } from '../../../components/home/rows'
-import { LogBoard } from '../../../components/logs'
+import { LogBoard, type LogNeighbour } from '../../../components/logs'
 import { PageState } from '../../../components/parts'
 import { useNow } from '../../../components/poll'
 import {
@@ -16,6 +16,7 @@ import {
 } from '../../../components/table'
 import { Dot, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
+import type { ReplicationPair } from '../../../lib/dashboard/host-facts'
 import { bytes, DASH, num } from '../../../lib/format'
 import { whenOf } from '../../../lib/home'
 import type { SystemData } from '../data'
@@ -54,6 +55,14 @@ const NOT_COPIED = [
   { icon: Archive, name: 'Blocked names', what: 'gravity.db. The lists added by hand in Pi-hole' },
 ]
 
+/** The lines of what makes one copy. */
+const copier = (p: ReplicationPair, unit: string): LogNeighbour => ({
+  source: { unit },
+  label: holds(p.source),
+  role: `the ${copyOf(p.source).replace(/^C/, 'c')}`,
+  note: 'It runs every hour and writes only what went wrong. No lines is a good sign: look at the time of the last copy above.',
+})
+
 export function BackupsView({ d }: { d: Backups }) {
   const now = useNow(true)
   const late = d.pairs.filter((p) => (p.lagSeconds ?? LATE + 1) > LATE)
@@ -63,6 +72,7 @@ export function BackupsView({ d }: { d: Backups }) {
     ...d.unsnapshotted.map((c) => ({ ...c, snapshots: 0, kept: false })),
   ]
   const { shown, more } = useCut(places, 12)
+  const [first, ...others] = d.pairs.flatMap((p) => (p.unit === null ? [] : [copier(p, p.unit)]))
   return (
     <>
       <PageState>
@@ -166,19 +176,13 @@ export function BackupsView({ d }: { d: Backups }) {
         </p>
       </Section>
 
-      <LogBoard
-        source={{ unit: 'syncoid-rpool-selfhost.service' }}
-        title="What the copy of your apps wrote"
-        neighbours={[
-          {
-            source: { unit: 'syncoid-rpool-home.service' },
-            label: 'Your folders',
-            role: 'the copy of your folders',
-            note: 'Same schedule and the same flags. Both run --quiet, which drops syncoid’s progress-meter stage: the bundled pv aborts intermittently under headless piping and a crashed pv breaks the pipe and fails the whole replication.',
-          },
-          SYSTEM_SNAPSHOT,
-        ]}
-      />
+      {first !== undefined && (
+        <LogBoard
+          source={first.source}
+          title={`What the ${first.role.replace(/^the /, '')} wrote`}
+          neighbours={[...others, SYSTEM_SNAPSHOT]}
+        />
+      )}
     </>
   )
 }

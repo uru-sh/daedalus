@@ -1,9 +1,8 @@
-//! The control plane's preferences (wave 6.5.6): the values the app kept in
-//! its `settings` table that no rebuild reads, now kept beside the draft.
+//! The control plane's preferences: the values
+//! that no rebuild reads, kept beside the draft.
 //!
 //! A closed list of keys ([`Key`]), each one JSON value, written whole. An
-//! absent row answers `None` and the caller's default stands, the app's own
-//! reading of a missing row (lib/repo/settings.ts `readSetting`).
+//! absent row answers `None` and the caller's default stands.
 //!
 //! The tables are opt-in, like the draft's: a read on a store that never held
 //! a preference installs nothing.

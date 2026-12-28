@@ -213,7 +213,7 @@ fn curl(url: &str, headers: &[&str], token: &str, timeout: Duration) -> Reply {
     }
 }
 
-/// `retryAfterMs` (core/github-app.ts).
+/// How long a refusal says to wait.
 fn retry_after_ms(r: &Reply, now: i64) -> Option<i64> {
     const MIN: i64 = 60_000;
     if r.status != 403 && r.status != 429 {
@@ -633,11 +633,10 @@ fn read_dir(
 
 /// `actions-files --token-dir DIR --owner LOGIN --watched FILE
 /// [--previous FILE] [--fresh-for SECONDS]`: `tabs::FilesDoc` on stdout,
-/// every watched repository's workflow files as `readWorkflows` reads them
-/// (`modules/actions/data/collect.ts`), with the primary minter's tokens.
+/// every watched repository's workflow files, with the primary minter's tokens.
 /// A previous document younger than `--fresh-for` that names the same
-/// repositories is answered again unread, so GitHub is asked at most as
-/// often as Node's ten-minute cache would.
+/// repositories is answered again unread, so GitHub is asked at most that
+/// often.
 pub fn files_run(args: &[String]) -> Result<()> {
     let (mut token_dir, mut owner, mut watched, mut previous, mut fresh_for) =
         (None, None, None, None, 0_u64);

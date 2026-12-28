@@ -42,8 +42,7 @@ fn value(reply: &Value) -> &Value {
 /// What Cloudflare's tunnel reads need of the token (`CF_TUNNEL_READ`).
 const TUNNEL_READ: &str = "Account › Cloudflare One Connector: cloudflared › Read";
 
-/// `cfReadError(ctx, r, needs)` (`network/data/shared.ts`): why a read came
-/// back empty, or `null` when it did not fail.
+/// Why a read came back empty, or `null` when it did not fail.
 fn cf_error(reply: &Value, needs: &str) -> Value {
     if !value(reply).is_null() {
         return Value::Null;

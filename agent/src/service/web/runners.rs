@@ -351,7 +351,7 @@ fn write(store: &mut Store, puts: &[Put]) -> Result<()> {
     store.write_games(&changes)
 }
 
-// ── a delivery (core/runners/jobs.ts) ────────────────────────────────────
+// ── a delivery ───────────────────────────────────────────────────────────
 
 /// How far a job has come: a delivery that arrives late never moves one back.
 fn rank(status: &str) -> u8 {

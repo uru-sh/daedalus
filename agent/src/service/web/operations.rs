@@ -387,7 +387,7 @@ const HANDLERS: &[(&str, Handler)] = &[
         "nodes.save_box_providers",
         super::machine_writes::save_box_providers_entry,
     ),
-    // Lemonade's lifecycle on a machine (host/providers/lifecycle.ts).
+    // Lemonade's lifecycle on a machine.
     (
         "provider.install",
         super::machine_writes::provider_install_entry,
@@ -620,11 +620,8 @@ fn timezones_entry(
 ) -> Pin<Box<dyn Future<Output = Reply> + Send + '_>> {
     Box::pin(timezones(ctx, input))
 }
-/// `settings.timezones` (`app/src/core/settings/timezones.ts`): the zone
-/// names of the tzdata the host publishes. Node reads the same file, through
-/// its `/export` mount. Its fallback is the container's own tzdata; the
-/// controller's is the host's, which is the file the export copies. Node
-/// declares no input, and ignores what it is given; so does this.
+/// `settings.timezones`: the zone names of the tzdata the host publishes, else
+/// of the host's own. It ignores what it is given.
 async fn timezones(ctx: &Context, value: Value) -> Reply {
     ignored(value);
     let sources = ctx.export.iter().map(|dir| dir.join("zone.tab"));

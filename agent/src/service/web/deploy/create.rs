@@ -1,5 +1,5 @@
-//! The create form's reads (lib/apps/create.ts): `registry.new_app_options`
-//! and `registry.app_preflight`.
+//! The create form's reads: `registry.new_app_options` and
+//! `registry.app_preflight`.
 //!
 //! The repositories the picker lists and how a repo would be built are
 //! GitHub's, as the App installation; the image's presence is the box's
@@ -20,7 +20,7 @@ use super::files;
 use super::reads::{manifest, Unsourced};
 use super::{field, from_copy, site, Boxed};
 
-/// `listInstallationRepos`'s paging (core/github-app.ts).
+/// How the installation's repositories are paged.
 const PER_PAGE: usize = 100;
 const MAX_PAGES: usize = 10;
 
@@ -32,7 +32,7 @@ fn text(v: Option<&Value>) -> OJson {
     }
 }
 
-/// `listRepos` (host/github-repos.ts): the picker's rows, newest push
+/// The picker's rows, newest push
 /// first; on a refusal no rows and the reason, never half a list.
 fn picker_repos(host: &mut dyn OffboxHost) -> OJson {
     let mut rows: Vec<(String, Option<String>, OJson)> = Vec::new();

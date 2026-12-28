@@ -450,7 +450,7 @@ impl Summary {
         Self(time.0, Group::Memory)
     }
     /// Every gatus probe outside the `machines` group, as the MCP `health`
-    /// tool reads it (`lib/dashboard/health.ts`).
+    /// tool reads it.
     pub fn health(time: super::Daily) -> Self {
         Self(time.0, Group::Health)
     }

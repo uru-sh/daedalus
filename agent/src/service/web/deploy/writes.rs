@@ -206,7 +206,7 @@ pub(in crate::service::web) async fn manual_deploy(
     .await
 }
 
-/// `deploy.trigger` (`triggerDeploy`, lib/apps/deploy.ts `requestManualDeploy`):
+/// `deploy.trigger`:
 /// the request is the bare app name. A refusal is a failure with its reason; otherwise the
 /// root helper's `deploy` verb runs.
 pub(in crate::service::web) fn deploy_trigger_entry(_: &Context, input: Value) -> Boxed<'_> {
@@ -296,8 +296,7 @@ pub(in crate::service::web) fn remove_app_secret_entry(_: &Context, input: Value
     })
 }
 
-/// `registry.run_task_now` (`runTaskNow`, lib/apps/tasks.ts): a refusal is
-/// Node's throw; otherwise the `task-run` verb.
+/// `registry.run_task_now`: a refusal is an error; otherwise the `task-run` verb.
 pub(in crate::service::web) fn run_task_now_entry(_: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         super::object(&input)?;
@@ -342,10 +341,9 @@ pub(in crate::service::web) fn clone_workspace_entry(_: &Context, input: Value) 
     })
 }
 
-// ── the registry's rows (lib/repo/apps.ts, lib/apps/setup.ts) ───────────────
+// ── the registry's rows ─────────────────────────────────────────────────────
 
-/// `registry.delete_app` (`deleteAppFn`): a refusal is Node's throw. The
-/// register after it is dropped by Node too.
+/// `registry.delete_app`: `left` is why site/apps.json may still list the app.
 pub(in crate::service::web) fn delete_app_entry(_: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         super::object(&input)?;
@@ -366,7 +364,7 @@ pub(in crate::service::web) fn retry_app_setup_entry(_: &Context, input: Value) 
     })
 }
 
-// ── the GitHub App (core/settings/github-app.ts, core/site/trusted-accounts.ts)
+// ── the GitHub App ──────────────────────────────────────────────────────────
 
 use daedalus_deploy::github_app;
 
@@ -451,7 +449,7 @@ pub(in crate::service::web) fn trust_account_entry(_: &Context, input: Value) ->
     })
 }
 
-// ── the registry's edits (lib/repo/apps.ts `updateApp`, `createAppLinked`) ──
+// ── the registry's edits ────────────────────────────────────────────────────
 
 /// `registry.save_app` (`saveApp`): `{ patch: record, name }`, `{ok:true}`.
 pub(in crate::service::web) fn save_app_entry(_: &Context, input: Value) -> Boxed<'_> {

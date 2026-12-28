@@ -173,7 +173,7 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
         (says::NOT_A, own(app("/addresses/web/port", json!(0))),
             "notes/app.json, addresses.web.port: this must be a port, from 1 to 65535"),
         (says::NOT_A, own(app("/things/notes/from/at", json!("docker.io/example/notes:1.4"))),
-            "notes/app.json, things.notes.from.at: this must be a whole image name without a version, like docker.io/grocy/grocy"),
+            "notes/app.json, things.notes.from.at: this must be a whole image name without a version, like docker.io/library/redis"),
         (says::NOT_A, own(app("/runs/notes/stopSeconds", json!(500))),
             "notes/app.json, runs.notes.stopSeconds: this must be 120 at most"),
         (says::NOT_ONE_OF, own(app("/category", json!("houshold"))),

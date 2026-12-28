@@ -21,7 +21,9 @@ if [ "${1:-}" = --set ]; then
       for _ in $(seq 1800); do if grep -q "	$after	" "$run/result"; then break; fi; sleep 1; done
     fi
     where="$(where "$(field needs)")"
-    step() { if [ "$where" = here ]; then bash -euo pipefail -c "$(field run)"; else contained "$where" "$set" "$(field run)"; fi; }
+    # A Nix check reads every host at once and takes 13 GB: one at a time on a computer.
+    turn=(); if [ "$(field needs)" = nix ] && command -v flock >/dev/null; then turn=(flock "$cache/nix.lock"); fi
+    step() { if [ "$where" = here ]; then "${turn[@]}" bash -euo pipefail -c "$(field run)"; else contained "$where" "$set" "$(field run)"; fi; }
     start=$SECONDS
     if [ -n "${GITHUB_ACTIONS:-}" ]; then
       echo "::group::$name"

@@ -25,7 +25,7 @@
 #
 # qBittorrent needs no credentials for the same reason. Its "bypass
 # authentication for clients on localhost" is already on — it is what lets
-# gluetun's port-forward hook POST setPreferences (AGENTS.md, tv stack) — and
+# gluetun's port-forward hook POST setPreferences — and
 # an in-netns caller IS localhost. So QBITTORRENT_USERNAME/PASSWORD stay unset
 # rather than putting a fourth copy of that password on the box.
 #

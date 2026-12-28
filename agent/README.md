@@ -12,9 +12,10 @@ app beside it where there is a desktop. It
   too, while the policy holds);
 - **keeps one connection to the controller**, the box's own agent, and
   talks to nothing else (see "The link to the controller");
-- **listens on nothing, loopback included**: the app, the session and the
-  verbs reach the service through a local socket that knows who is calling
-  (see "The local socket");
+- **takes no orders from the network, loopback included**: the app, the session
+  and the verbs reach the service through a local socket that knows who is
+  calling (see "The local socket"). It listens on a port only to open an app
+  (see "Opening an app");
 - **reports the machine** — hardware, OS, usage, drives and their health,
   temperatures, network, battery, pending OS updates, browsers and
   applications, at the level `telemetry` sets (the header of

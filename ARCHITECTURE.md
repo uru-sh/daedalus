@@ -187,7 +187,8 @@ unless only the entries awaiting their first image change. It cannot run a
 command, name a path, or choose a unit to start.
 
 **The verbs** — THE list; `fleet.daedalus.rootVerbs` is its source, and
-`status` reads it back with each unit's state.
+`status` reads it back with each unit's state. A module may add one of its own, as
+`nix/modules/t3code` does (`t3code-restart`).
 
 | verb | unit | what it does |
 |---|---|---|
@@ -205,6 +206,7 @@ command, name a path, or choose a unit to start.
 | `runner-github` + payload | `daedalus-runner-github@<run>` | as the GitHub App: register one one-job runner on a repository and leave its config where only the controller reads it, or remove a registration; the token is narrowed to that repository and revoked in the same run |
 | `build` + payload, detached | `daedalus-build@<run>` | build an app's image and start its deploy; status `build-status.json`, followed by the scheduler (BUILDS.md) |
 | `apply` + payload, detached | `daedalus-apply@<run>` | write the managed files, commit, build, switch (or `test` under an engine override), roll back keeping the first error; the Apply loop, below |
+| `apply-reconcile` + payload | `daedalus-apply-reconcile` | asked only by the controller's own Apply: find the commit an Apply made, by its operation, when its answer was lost; writes nothing |
 | `register` + payload, detached | `daedalus-register@<run>` | commit apps.json entries that await their first image, and nothing else (every other entry must stay as it is); no rebuild |
 | `nodes-file` + payload | `daedalus-nodes-file@<run>` | asked only by the controller's `nodes.write_file` (refused to `root.run`): commit the site/nodes.json the controller rendered from the nodes table, under the rebuild lock, if HEAD's file is still the base the rows were read after; that one path, nothing else; no rebuild |
 | `image-update` + payload, detached | `daedalus-image-update@<run>` | move image pins: one commit, one rebuild, verify, revert on failure |
@@ -342,12 +344,9 @@ through the control plane rather than around it.
 **It is an adapter, not a second implementation.** Every read tool answers
 with the read the corresponding page makes; every write tool goes through the
 same operation and root verb the button does. So an MCP call can do nothing the UI cannot, and an MCP answer
-cannot disagree with the page that mirrors it. The tools (`ui/src/lib/mcp.ts` is the whole catalogue):
-
-| | |
-|---|---|
-| reads | `apps.list`, `apps.get`, `builds.list`, `builds.get`, `builds.log`, `deployments`, `images.freshness`, `dns.records`, `site.get`, `apply.preview`, `health`, `versions.pending` |
-| writes | `build.now`, `build.cancel`, `deploy.trigger`, `image.update`, `apply`, `apply.discard`, `provider.install`, `provider.power`, `provider.always_on`, `version.update` |
+cannot disagree with the page that mirrors it. The tools are the actions that are
+declared for an AI in `agent/controller-core/src/operations/`; `tools/list` answers
+with them.
 
 `apply.preview` is the diff an Apply would carry, computed by the very function
 Apply computes it with, and committing nothing. `apply.discard` is the Apply bar's Discard: the site draft dropped, each app's registry edit undone, nothing rebuilt. Two resources —
@@ -443,7 +442,7 @@ remote projects, which ride the same keys.
 
 A phone or tablet running the native app (`ios/`) is a node like the others:
 its own ed25519 key, one link to the controller, a card on
-Settings › Machines and a place in the System picker. It is a *light* one
+Computers and a place in the System picker. It is a *light* one
 (`ui/src/lib/agent/light.ts`; what makes it so is its OS, `ios` or `ipados`).
 It runs no Claude, no provider and no session host, the box holds it to a
 policy of nothing (`lightPolicy`), and it is connected only while its app is
@@ -479,7 +478,7 @@ watch is a phone without one.
 after it — one watch per phone, the first a sample lists — and it exists
 exactly while the phone is approved and its kept facts list a watch. The
 three places a machine is shown derive it from the phone's row they already
-hold: Settings › Machines gives it a row under its phone (what it is, "via
+hold: Computers gives it a row under its phone (what it is, "via
 <phone> · reported N ago", and its display name, the one thing the box holds
 about it: `watchName` in the phone's `policy`, written by
 its own operation, with no sync after it), the System picker gives it an
@@ -554,7 +553,7 @@ build's detail after 30 (the row stays), deploys after a year.
 | Agent → engine | The MCP tools at `/mcp`, on the LAN or through the host's LLM gateway behind a sign-in | A scoped bearer token, matched by the controller against a SHA-256 digest in its store before any work; fail-closed with none minted; writes are recorded under the token's label |
 | Browser or phone → an app of the home | An app on one of the home's computers, at `http://<app>.localhost` (`agent/src/node/front/`), over the direct line by way of the home when it is on another | Closed unless one function said yes (`decide.rs`), asked at both ends. On the computer itself: the system names the user at the other end of the loopback connection, `Host` must be the app's own name (a name bound anew in DNS opens nothing), and `Origin` and `Sec-Fetch-*` refuse whatever another website asks for beyond a link. From another computer: its line's key, and the home lets only approved computers speak; from a phone, its key on the link. Apps have a name each, so no cookie of one reaches another. The app's own port is reached by the agent alone. "Also on my home network" opens one app to that network and nothing more |
 | Browser → an app's own computer (built, not used yet) | A session as a signed note, for one app of one home, twelve hours at most (`agent/core/src/note.rs`) | The sign-in computer's signature, checked with its public key alone, so it holds while that computer is off. A signed list of ended sessions refuses a removed person at once where it arrives; a computer that hears nothing lets them in until the note ends |
-| Machine → controller → engine | Each machine's one link to the controller — the agent on the box, TCP 7788 on the LAN | TLS 1.3 with each side pinning the other's ed25519 key (the machine's pin from its install line or a later `pair`, which only an administrator can run — the app runs it elevated behind the OS's own prompt, and the agent's local socket has no pairing method, so a local non-admin cannot hand a machine's service to a controller of their own; nothing is trusted on first use, and a machine without a pin stays unpaired and dials nobody); an unknown key waits `pending` with no right and nothing stored, both sides showing six digits made from the two proven keys and a random value the controller draws after the proof; an owner compares them, types their password and approves exactly the key shown, which writes its row and its enrollment grant in one witnessed transaction. A revoked or withdrawn key, and any key while the records do not read, is refused, not made to wait. An approved machine may ask for its own keep-awake, Claude Remote Control and santree OFF (`policy_request`: absolute values, at most ten a minute) — never santree on, which the controller refuses; santree on is an admin's, on Settings › Machines, through a consent dialog that shows the machine and its full key, the controller re-checking the key shown, the row's approval and the session host. The controller writes only the keys asked for and sends the policy again: the machine changes nothing itself |
+| Machine → controller → engine | Each machine's one link to the controller — the agent on the box, TCP 7788 on the LAN | TLS 1.3 with each side pinning the other's ed25519 key (the machine's pin from its install line or a later `pair`, which only an administrator can run — the app runs it elevated behind the OS's own prompt, and the agent's local socket has no pairing method, so a local non-admin cannot hand a machine's service to a controller of their own; nothing is trusted on first use, and a machine without a pin stays unpaired and dials nobody); an unknown key waits `pending` with no right and nothing stored, both sides showing six digits made from the two proven keys and a random value the controller draws after the proof; an owner compares them, types their password and approves exactly the key shown, which writes its row and its enrollment grant in one witnessed transaction. A revoked or withdrawn key, and any key while the records do not read, is refused, not made to wait. An approved machine may ask for its own keep-awake, Claude Remote Control and santree OFF (`policy_request`: absolute values, at most ten a minute) — never santree on, which the controller refuses; santree on is an admin's, on Computers, through a consent dialog that shows the machine and its full key, the controller re-checking the key shown, the row's approval and the session host. The controller writes only the keys asked for and sends the policy again: the machine changes nothing itself |
 | Machine → session host | santree's protocol v1 — terminals, argv exec, file writes — from santree on a machine through the agent's local santree socket, piped by the agent over its own TLS connection to the box's session host, TCP 7789 on the LAN and the system VPN | **santree.sock: the installing user's processes (any of them) → node key → root on the box**: an admitted node key is a login as the operator, who has NOPASSWD sudo. The socket serves root and the user who installed the agent (recorded from `sudo` at install), never whoever holds the console; the agent pins the host's key, which the controller hands it from the host's status file. TLS 1.3 with each side pinning the other's ed25519 key; the host admits only the keys in the allow-list file the controller writes in its own directory (approved nodes whose policy turns santree on; missing or untrustworthy = nobody), re-read every second, and a node that leaves it loses its connections and the PTYs it opened. Revocation rides the controller: a revoke or santree turned off while the controller is down, reaches the host with the next set it takes. Confining working directories and writes to the projects root catches client bugs; it is not a boundary |
 | Machine's tunnel → box | A Mac's or a Linux machine's own WireGuard client of the box's wg-easy (UDP 51820, the forwarded port), ended inside the agent's service (boringtun + smoltcp, no utun): AllowedIPs the box's LAN address alone, and the agent dials only the link's and the session host's ports through it | WireGuard's keys; the machine makes the key pair, sends the public half over its approved link and keeps the private one, 0600 and the service's; the client is recorded on the machine's grant before it is made. **A stolen tunnel key is a LAN presence at the box's address**, so the client carries a per-client firewall (wg-easy's, on with `firewallEnabled`) of those two ports alone. wg-easy filters in its container's FORWARD chain, so that covers everything one hop on, traefik's 80/443 included; only what the container itself serves (the wg-easy UI at the tunnel's own address) stays reachable, as for every peer. Past the tunnel the node key still gates the controller and the session host. Revoke and log-out delete the client |
 | Phone → engine (joining) | `POST /api/device/pair/{ask,claim,pickup,challenge,redeem}`, outside the sign-in, private HTTPS | A one-use ticket, 256 bits, in the controller's memory by digest, five minutes, one per owner session and sixteen in all, sixty requests a minute from one address. The box proves the key the QR code named before the secret leaves the phone; the phone proves its own key; the owner compares six digits made from both keys and a nonce drawn after the claim, and approves the full key with their password. Whoever photographs the code can claim it first, but then the phone in the owner's hand is refused and shows no digits. Before the approval nothing is stored and nothing is provisioned; the invitation is handed only to the approved key, and the owner's session and the person's role are checked again at the redeem |
@@ -576,8 +575,10 @@ files forward; the operator's browser session is as privileged as the operator;
 and a leaked MCP write token is as privileged as the UI until it is revoked,
 which is why it is LAN-only, labelled, stamped on every use, and revocable from
 Settings in one click. A phone's node token is the same grant, and useless
-without its tunnel's key beside it: a lost phone is revoked on Settings ›
-Machines, which ends both.
+without its tunnel's key beside it: a lost phone is revoked on
+Computers, which ends both. A repository's `ONBUILD` cache mounts are not seen by
+the scan of a base image. Where a host mounts
+the builds' dataset `nofail`, a mount that failed is silent until the hourly check.
 
 ---
 

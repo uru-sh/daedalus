@@ -25,8 +25,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 
 - **A computer's owner decides, the home asks.** `allow` starts empty and masks the policy before
   anything reads it. `updates` in `config.toml` has the last word on updates.
-- **The agent listens on nothing**, not even on loopback, and there is no command to run anything
-  a caller likes.
+- **The agent takes no orders from the network**, not even on loopback: its local socket knows who
+  calls, and the only ports it opens carry visits to apps. No command runs whatever a caller likes.
 - **Nothing is trusted on first use.** A computer without the key of its home stays unpaired.
 - Never a downgrade, and never an unsigned release, for anybody who asks.
 - Claude's sessions are jobs of the system, not children of the agent, so an update ends none.

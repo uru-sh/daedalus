@@ -48,7 +48,7 @@ pub(super) fn typed(db: &Connection, t: Table) -> Result<BTreeMap<String, Value>
         }
         _ => anyhow::bail!("not a ledger table"),
     })?;
-    let columns: Vec<_> = stmt.column_names().into_iter().map(str::to_owned).collect();
+    let columns: Vec<_> = stmt.column_names().map(str::to_owned).collect();
     let mut rows = stmt.query([])?;
     let mut records = BTreeMap::new();
     while let Some(row) = rows.next()? {

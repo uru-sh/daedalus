@@ -1,0 +1,46 @@
+# The agent, and the controller inside it
+
+One Rust program for every computer; the one that keeps the home also runs the controller.
+How it behaves is [README.md](README.md); each module's header holds its protocol.
+
+## Traps
+
+- **Losing every key in `RELEASE_PUBLIC_KEYS` strands every installed agent** on its version. One is
+  a spare kept offline.
+- The agent cannot go back by being asked: only its own probation does. The way out of a bad
+  release is a newer one.
+- **A Mac's identifiers are fixed for good** (`me.toscanini.daedalus-agent*`): macOS ties what a
+  person allowed to them.
+- **A tunnel under a closed window can stall.** smoltcp ignores the ACK of a segment that comes
+  while our receive window is closed. Whoever stops reading until its own write is done waits for
+  `TCP_TIMEOUT`: read while you write.
+- Claude needs a terminal to resume a session. With pipes it falls back to `--print` and ends.
+- GitHub gives no jobs to a runner release about two months old: the pin has to move.
+- What needs a real computer (the service, the power request, the app, `install`, launchd, ConPTY)
+  is only compiled for each system by the checks. `./dev prove --by-hand` is for the rest.
+- A `.md` file under a crate's `src/` is part of the server's build. Write next to the crate instead.
+- Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
+
+## Decided
+
+- **A computer's owner decides, the home asks.** `allow` starts empty and masks the policy before
+  anything reads it. `updates` in `config.toml` has the last word on updates.
+- **The agent listens on nothing**, not even on loopback, and there is no command to run anything
+  a caller likes.
+- **Nothing is trusted on first use.** A computer without the key of its home stays unpaired.
+- Never a downgrade, and never an unsigned release, for anybody who asks.
+- Claude's sessions are jobs of the system, not children of the agent, so an update ends none.
+- **A reader of `edge/` never links the agent or the controller** (`sh check-boundaries.sh`). It holds
+  at most the one key its role needs, sends only the fixed requests of `queries/`, and answers one
+  user of the system. The strongest key (Cloudflare's) sits alone, never beside code that reads
+  text from the internet.
+- **The key of a model service outside the home is kept by LiteLLM alone.** It passes through the
+  controller once and is not stored, logged or answered.
+- **A model request that was sent is never sent again.** A computer that stops half way is an error
+  in words, never a whole answer.
+- iroh is async and stays inside `core/src/net/line.rs`; the agent itself is threads.
+
+## Hacks
+
+- `config.toml` is read and written under the names from before 0.48 too (`controller_address`,
+  `controller_pin`, `mode`), so that an update to 0.48 could be undone. Nothing else needs them.

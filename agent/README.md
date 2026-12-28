@@ -1,8 +1,4 @@
-# daedalus-a`./dev check agent` runs fmt, clippy for Linux with the controller and without
-it, the app on Linux and the tests, in a rust container. `./dev check other-systems`
-compiles the node and the controller for Windows (`x86_64-pc-windows-gnu`) and
-macOS (`aarch64-apple-darwin`, with zig as ring's C compiler), the shared crate for
-iOS, and the static musl build. The testst
+# daedalus-agent
 
 The box's presence on a machine it does not run: a Windows service, a
 macOS launchd daemon or a Linux systemd service, with the daedalus
@@ -27,8 +23,8 @@ app beside it where there is a desktop. It
   its install read off the install itself — runs the box's two residency
   verbs on them, and installs, updates, starts and stops them (see
   "Providers");
-- **follows the box's policy** once an admin approves the machine on
-  Settings › Machines — keep awake, Claude remote control and where,
+- **follows the box's policy** once an owner approves the machine on
+  Computers — keep awake, Claude remote control and where,
   providers (port, pinned release, power, startup), santree — and its
   commands (check for updates, update a tool with the installer that brought it, restart Claude). The
   last policy is kept in `policy.json`, so a restart starts from it. What
@@ -44,8 +40,8 @@ app beside it where there is a desktop. It
   the server ended (see "Claude outside the agent");
 - **is shown by the app**: the box's own screens in a window, this
   computer's page, and a small menu (see "The app");
-- **keeps the newest signed `agent-v*` release** ready and installs the one
-  the box applies, never an older one, and goes back to the previous binaries when a new one
+- **keeps the newest signed `agent-v*` release** ready and installs it, by
+  itself or when asked, never an older one, and goes back to the previous binaries when a new one
   does not prove itself (see "How an update happens").
 
 How the agent fits the rest of daedalus — the controller as the app's one
@@ -328,8 +324,8 @@ right: whatever it says but a heartbeat ends the link, and nothing of it is
 stored. Once each side has proven its key the box draws 32 random bytes for
 that connection and sends them; both sides make the same six digits from the
 two keys and those bytes (`core/src/pairing_code.rs`). The machine shows them
-in its app, in `status` and at the end of `install` and `pair`; Settings ›
-Machines shows them beside it. An owner compares, types their Daedalus
+in its app, in `status` and at the end of `install` and `pair`; Computers › Add
+and manage shows them beside it. An owner compares, types their Daedalus
 password and approves: one transaction writes the machine and its grant, for
 exactly the key shown. The waiting link ends and the machine comes back under
 its grant. An agent that sends no digits of its own still waits; the page
@@ -568,7 +564,7 @@ there: download the disk image (the website's "Download for Mac", or the
 newest release's `daedalus-agent-macos.dmg`), drag **Daedalus Agent** into
 Applications and open it. One administrator prompt says what it installs
 and for whom; then "Pair with the box…" joins the box. The install line of
-Settings › Machines does the same from a terminal, pairing included. Its `install` copies the bundle
+Computers › Add and manage does the same from a terminal, pairing included. Its `install` copies the bundle
 into a staging folder only root can reach, makes it root's, checks its
 identifier, its version and that its service answers with that version,
 and only then exchanges it into `/Library/Application Support/daedalus-agent/`,
@@ -648,7 +644,7 @@ set. Neither installs a release older than `MIN_VERSION`.
 A machine installed without a pin is unpaired: the service, session and app run, but it dials nobody
 (`src/node/pair.rs`). Where the home has a meeting server, `join CODE` or the
 app's Join takes the code it shows (Joining by a code, above). Three ways without
-one, each with the key Settings › Machines shows:
+one, each with the key Computers › Add and manage shows:
 
 - **The installer asks** at its end, where it has a terminal.
 - **`daedalus-agent pair --key KEY [--at HOST:PORT]`**, as root or
@@ -1033,10 +1029,6 @@ optional, and a top-level key the agent does not know is ignored, so an
 older install's file still starts the service. The header of
 `src/core/config.rs` is the reference.
 
-0.48 reads and writes the names before it too (`controller_address`,
-`controller_pin`, `mode = "controller"`), so an update can be rolled back. The
-release after it drops them.
-
 ```toml
 log_level = "info"        # a tracing filter: "debug" for a bug report; one that is not a filter is refused
 search_domains = []       # more domains to ask for _home-settings._tcp
@@ -1132,7 +1124,7 @@ repository's `agent-v<semver>` releases newer than its own, neither drafts
 nor prereleases, and reads each one's `release.json`, newest first, until
 one holds (`src/node/update/`): signed by a key in `RELEASE_PUBLIC_KEYS`
 over a context of its own, its version its tag's, carrying this target's
-required assets. Unless `updates = "report"`, `update::install` — the
+required assets. Unless `updates` says otherwise (below), `update::install` — the
 updater's and `update --apply`'s one path — streams each asset beside the
 binary as `.new`, keeps it only when size and SHA-256 are the manifest's,
 records the probation in `state.json` (nothing is replaced when that
@@ -1168,26 +1160,24 @@ is. While a version is on probation nothing newer goes over it, and
 `update --apply` refuses while the service runs (its instance lock is
 held), holding the lock itself while it installs.
 
-**Kept, then applied from the box.** Every agent fetches, verifies and
-keeps the newest signed release (`update_ready` in the status document,
-"ready" on the Machines page), and installs a release only when the box
-applies it: the machine's policy carries `agent_pin`, a version
-(`0.40.1`), set from Settings › Machines, per machine or for all. Absent,
-nothing is installed. Equal to the running version, the agent holds there.
-Newer, it installs exactly that release (the kept one when it is the same,
-else that one tag from GitHub), signed, published and on probation like
-any. Older, it installs nothing: an apply never downgrades, and the box
-refuses to save one older than the release the machine last reported. A
-version that is unsigned, missing, rolled back from on this machine, not
-a version, or older than `PIN_FLOOR` (0.39.0) installs nothing, and
-`last_update_result` says why. `updates = "report"` still wins: the
-machine's word is the last. A moved apply asks for a check at once, and
-`update --apply` on the command line installs the release the box last
-applied (with no policy kept yet, the newest). Agents at 0.39.x read the
-key as a pin (they also install the newest when it is absent, and an
-older pin), so 0.40.1 is the last release installed that way (0.40.0 was
-never published); the way
-back is probation's rollback, not an older pin.
+**Who decides.** The machine does. Every check verifies the newest signed
+release and keeps it ready (`update_ready` in the status document). It is
+installed by the first of:
+
+1. somebody at the machine, with the app's Update button;
+2. the home, which names a version (the policy's `agent_pin`) when its owner
+   presses Update for one computer or for all;
+3. the machine by itself, unless "Update automatically" is off in its app.
+
+What the home names installs exactly that release, signed, published and on
+probation like any. One that is older than the running version installs
+nothing, and neither does one that is unsigned, missing, rolled back from on
+this machine, or older than `PIN_FLOOR`; `last_update_result` says why. The
+way back is probation's, never an older version. `updates = "report"` in
+config.toml wins over all three: nothing is fetched, the machine only says
+that there is one. `"nix"` leaves updates to the server's configuration.
+`update --apply` on the command line installs what the home named, else the
+newest.
 
 ## Versions
 
@@ -1283,119 +1273,34 @@ the files there are not what the Rust generates now, and `./dev fix agent-genera
 writes them. A change to a wire type
 is the Rust, `./dev fix agent-generated` and the app's typecheck, in one commit.
 
-## Controller workspace
+## The readers, and models
 
-The existing controller service hosts the portable policy in
-`controller-core`. The installation plan assigns one update owner and
-one supervisor for local resources. Combined operation is exercised in
-fixtures. The current NixOS service keeps its Controller role.
+What a page shows from another service is read by the readers of `edge/`, one
+binary with a role each: metrics, the modules' services, release feeds,
+Cloudflare, deploys and so on (`edge/src/main.rs` has them all). Each runs apart,
+as a user of its own, with at most the one key its role needs. It sends the fixed
+requests of `queries/` and nothing a caller names, answers the controller
+alone, and gives back only the fields that were declared. One that is down
+fails its own read and nothing else. Each file's header says what it holds.
 
-`edge` is a separate Linux binary. It can use `edge-protocol` but cannot
-link the agent or controller. Run `sh check-boundaries.sh` from this
-directory to check resolved dependencies. The NixOS service mounts only
-the private readiness socket directory into the adapter, read-only. The
-adapter runs as an unprivileged container user of its own, never as
-container root (the operator), and the socket admits only that user's host
-uid (`DAEDALUS_EDGE_UID`), through a directory only the operator and the
-adapter's group can traverse. It accepts a single versioned handshake
-per connection. The metrics reader likewise runs as a user of its own, and
-the controller dials its socket only when that uid (`DAEDALUS_QUERY_UID`)
-serves it. It has no dispatch or forwarding commands. A failed
-probe leaves the machine link and existing API running. The adapter has
-no network until a service explicitly requires one.
+**Models from outside the home** (AI, "Add a source"). A service or an address
+is a record of the controller's (`store/src/sources.rs`), and its rows in
+LiteLLM are written with the computers' own
+(`controller-core/src/litellm/outside.rs`). Its key is proved first, by a
+reader that holds no key of its own, and then kept by LiteLLM alone. A row
+somebody added in LiteLLM by hand for the same service is taken over: its key
+is copied inside LiteLLM, the new rows are asked, and only then does the old
+one go.
 
-### Operations
-
-The private web front (`src/service/web/`) answers every browser operation
-declared for it (`controller-core/src/operations/`), on its two
-channels: the browser's `POST /operations/<id>` and the reader's `GET`. The
-controller's own session (`src/service/web/access.rs`) decides each one: role,
-origin, content type, envelope and revision. Nothing is handed to the app; a
-path or operation the controller does not know is a 404.
-
-A handler (`src/service/web/operations.rs`) takes the envelope's `input` as a
-typed value and returns its value serialized:
-`{"version":1,"requestId":…,"value":…}`. Every failure is an empty 500;
-nothing from the input is echoed or logged. The fixtures beside the handlers
-are what the app's own loaders answered, recorded before each was removed.
-
-`updates.changelog` and `updates.nixos_release` need the network, which
-the controller does not get. The controller reads what the box runs as the
-app reads it (the export's `images.json` and `site.json`, the image
-labels) and asks the feed reader, `daedalus-edge --feed-reader` in its own
-container (`daedalus-feeds`), over
-`/run/daedalus-feeds/feed.sock` with one typed request
-(`queries/src/release/wire.rs`). The reader holds no file of the box and
-no credential: it resolves the row against the compiled feed catalog, asks
-GitHub's API, Garage's forge, endoflife.date or raw.githubusercontent.com
-anonymously (https, no redirects, a deadline and a byte limit per request,
-an hourly allowance per provider that a quota reply pauses), caches as the
-app does (a day at most), and answers with the app's value
-(`edge/src/feed/live/`). The controller decodes that into the wire types
-and encodes it again. A reader that is down fails that read alone. Parity:
-`edge/src/feed/fixtures/feeds.json` holds what the app's own loaders
-answered over recorded replies, frozen since 6.2.4 removed them; the
-reader's test and the controller's hold their bytes and requests to it.
-Two differences are deliberate: a container no feed module names gets no
-notes (the app fell back to the image's source label), and a reader's
-cached answer is not served past a day.
-
-**Models from outside the house** (AI, "Add a source"): a service or an
-address is a record of the controller's (`store/src/sources.rs`), and the
-sync that writes the computers' models into LiteLLM writes its rows too
-(`controller-core/src/litellm/outside.rs`). Its key is kept by LiteLLM
-alone, as a credential named `daedalus-source-<id>`: it passes through the
-controller once and is never stored, logged or answered. It is proved
-before that by `daedalus-edge --sources-reader`, in a container of its own
-with no key and no file of the box. A row added in LiteLLM by hand for a
-service a source can be is taken over: its key is copied inside LiteLLM,
-the new rows are asked, and only then does the old one go.
-
-**One model name, several computers** (Computers, "What each does"): a name a
-person gave to computers has one row in LiteLLM, which leads to the
-`daedalus-models` container (`daedalus-edge --models`, bytes only, on a
-bridge of its own with LiteLLM), from there to a socket of the controller,
-and to one of the computers. `controller-core/src/models.rs` picks it for
-each request, from what is known at that moment, and says why;
-`src/controller/models.rs` carries the request. It goes over the computer's
-direct line (`talk::MODEL`, where the agent asks its owner's settings itself
-before and during the answer), or to its address where there is no line or
-an older agent. A request that was sent is never sent again: a computer that
-stops half way is an error in words, never a whole answer. Waking one, and
-paying outside, are two switches of the name, both off. The names, order and
-switches are in `site/nodes.json`; the last choice is in memory. What passes
-is not stored or logged. A name nobody gave to a computer keeps its own row,
-straight to the one computer that offers it.
-
-**Any number of inputs per tab.** A tab's route input and its log input
-(`daily/routes.rs`) are joined by the inputs of `daily/inputs.rs`, each its
-own id. The board leaves each named field at the value a failed read gives,
-for the controller to fill. A fill that fails keeps that value
-and logs `tab input unavailable`. The first two:
-`database.postgres.version` (`pg_static` through the metrics reader's
-`PROMLABEL` frame, then the feed reader's `Vendor` Postgres gap) and
-`database.garage.version` (`garage_build_info`, then the `Gap` of binding
-`garage`). `src/service/web/fixtures/labels.json` is a golden record of what the
-app's loaders made of each Prometheus answer before 6.0.5 removed them
-(its recorder, `labels.sh`, was retired in 6.2.4); the test holds the
-reader and the controller to it.
-
-`communications.bridge_report` and `communications.matrix_report` read the
-status file each stack writes (Proton Bridge's supervisor, the Matrix
-bridges' poller). The evaluation passes each
-host path, taken from the stack's own `fleet.dashboard` volume, as
-`DAEDALUS_PROTON_BRIDGE_STATUS_FILE` or `DAEDALUS_MATRIX_STATUS_FILE`. No
-file, or none bound, is the app's `{"status":null,"reporting":false,
-"error":null}`; a file over 8 MiB is a 500. `src/service/web/reports.rs`
-decodes the file with the same rules as the app's `readSnapshot` and its
-decoders: key order, duplicate keys, number formatting, escapes and error
-text. Its parity test replays `fixtures/reports/{bridge,matrix}/*` against
-`fixtures/reports.json`, recorded from the app's `readBridge` and `readMatrix`
-with a fixed clock.
-
-Monitoring › Metrics has a second input, `monitoring.metrics.targets`
-(`DAEDALUS_MONITOR_TARGETS_SOCKET`). The
-metrics reader asks Prometheus for `/api/v1/targets?state=active` with the
-fixed frame `PROMTARGETS`. `daedalus_queries::targets::project` keeps the
-app's `loadTargets` shape, `{up, down, list}`, with each `lastError` redacted
-and cut to 2048 characters. `fixtures/targets.json` holds the app's answers.
+**One model name, several computers** (Computers, "What each does"). A name a
+person gave to computers has one row in LiteLLM. It leads to the
+`daedalus-models` container, from there to a socket of the controller, and to
+one of the computers. `controller-core/src/models.rs` picks it for each
+request, from what is known at that moment, and says why;
+`src/controller/models.rs` carries the request, over the computer's direct
+line (where the agent asks its owner's settings itself, before and during the
+answer), or to its address where there is no line. Waking a computer, and
+paying outside, are two switches of the name, both off at first. The names,
+their order and their switches are in `site/nodes.json`; the last choice is in
+memory. What passes is not stored or logged. A name nobody gave to a computer
+keeps its own row, straight to the one computer that offers it.

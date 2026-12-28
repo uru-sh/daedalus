@@ -130,6 +130,7 @@ const DATA_FILES: &[&str] = &[
     "address-number",
     "agent.lock",
     "linux-pin.json",
+    "tested-1.signed",
     PACKED,
     "packages.new",
     "made.json.new",

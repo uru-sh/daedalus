@@ -288,6 +288,11 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
             .spawn("asks", crate::node::asks::run_loop)
             .context("spawning the apps' way to the models")?;
     }
+    if role.works {
+        workers
+            .spawn("tested", crate::node::tested::run_loop)
+            .context("spawning the look for tested versions")?;
+    }
     // The apps' own front (node/front/): it opens nothing while there is no app.
     if role.works {
         workers

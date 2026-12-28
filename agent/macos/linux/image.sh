@@ -5,9 +5,10 @@
 #
 # On an arm64 Debian 13, as root (the workflow uses a container). AGENT is the
 # static aarch64 Linux agent. OUT gets `linux-arm64.tar.xz` (kernel, initrd,
-# root.img) and `pin.json`, its fingerprint. Every package is as Debian had it
-# on SNAPSHOT, so the same agent gives the same image: to take Debian's
-# security updates, move the date.
+# root.img) and `pin.json`, its version for the tested list
+# (agent/pins/README.md). Every package is as Debian had it on SNAPSHOT, so the
+# same agent gives the same image: to take Debian's security updates, move the
+# date.
 #
 # Nothing is kept in it: each start is from a fresh copy (helper.swift), and
 # what lasts is on the second disk, mounted where the agent keeps its apps.
@@ -121,8 +122,10 @@ mkdir -p "$out"
 tar -C "$work/image" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
   -c initrd kernel root.img | xz -T0 -6 >"$out/linux-arm64.tar.xz"
 sha="$(sha256sum "$out/linux-arm64.tar.xz" | cut -d' ' -f1)"
-jq -n --arg sha256 "$sha" --argjson size "$(stat -c %s "$out/linux-arm64.tar.xz")" \
+jq -n --arg version "$snapshot" --arg digest "sha256:$sha" \
+  --argjson size "$(stat -c %s "$out/linux-arm64.tar.xz")" \
   --argjson unpacked "$(du -s --apparent-size --block-size=1 "$work/image" | cut -f1)" \
-  --argjson protocol "$("$agent" inside --protocol)" \
-  '{url: null, $sha256, $size, $unpacked, $protocol}' >"$out/pin.json"
+  --arg talk "linux-$("$agent" inside --protocol)" \
+  '{$version, builds: {"mac-arm64": {$digest, $size, $unpacked}}, data: "same", needs: [$talk]}' \
+  >"$out/pin.json"
 cat "$out/pin.json"

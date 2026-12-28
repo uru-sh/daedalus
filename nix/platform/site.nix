@@ -2,6 +2,7 @@
   config,
   lib,
   options,
+  pkgs,
   ...
 }:
 
@@ -462,7 +463,9 @@ in
       # Under a host's own pins: what it chose stands, and where it chose none it
       # runs what a server has proven.
       fleet.images = lib.mapAttrs (_: lib.mkDefault) (
-        import ./lib/tested-images.nix { inherit lib; } (builtins.readFile ../tested/images.json)
+        import ./lib/tested-images.nix { inherit lib; } (
+          if pkgs.stdenv.hostPlatform.isAarch64 then "linux-arm64" else "linux-x64"
+        ) (lib.importJSON ../tested/list.json)
       );
     }
     {

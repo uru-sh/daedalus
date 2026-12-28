@@ -15,6 +15,8 @@ use daedalus_plan::rows::{self, Home, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::node::containers::tested;
+
 /// The export, as the host writes it.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Placing {
@@ -181,9 +183,15 @@ fn unsupported(need: Need, server: &str) -> String {
 
 impl Placing {
     /// The plan with this app alone, for a computer called `on`; or every
-    /// reason there is none. `entered` are the values that computer has or
-    /// gets.
-    pub fn plan(&self, id: &str, on: &str, entered: &[String]) -> Result<Plan, Vec<String>> {
+    /// reason there is none. `processor` is that computer's, where it is known;
+    /// `entered` are the values it has or gets.
+    pub fn plan(
+        &self,
+        id: &str,
+        on: &str,
+        processor: Option<&str>,
+        entered: &[String],
+    ) -> Result<Plan, Vec<String>> {
         let Some(app) = self.apps.get(id) else {
             return Err(vec!["The catalog has no such app.".into()]);
         };
@@ -250,8 +258,17 @@ impl Placing {
         if !why.is_empty() {
             return Err(why);
         }
+        let (list, own) = (crate::node::tested::list(), crate::node::tested::built_in());
         // The app's own files travel in the plan.
         for (app, entry) in &mut plan.apps {
+            if let Some(processor) = processor {
+                for run in entry.runs.values_mut() {
+                    run.image =
+                        tested::on(&[&list, &own], &run.image, processor).ok_or_else(|| {
+                            vec![format!("{}.", tested::no_build(&entry.name, processor))]
+                        })?;
+                }
+            }
             for file in entry.files.values_mut() {
                 if let Some(asset) = file.asset.take() {
                     let text = self.apps[app].files.get(&asset);
@@ -266,7 +283,7 @@ impl Placing {
     pub fn cannot(&self, id: &str) -> Vec<String> {
         let asks = self.apps.get(id).map(Entry::asks).unwrap_or_default();
         let all: Vec<String> = asks.into_iter().map(|a| a.id).collect();
-        self.plan(id, "another-computer", &all)
+        self.plan(id, "another-computer", None, &all)
             .err()
             .unwrap_or_default()
     }

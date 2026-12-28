@@ -1,5 +1,5 @@
 {
-  "about": "What a new home offers first. Each works alone, is its manifest and nothing more, and does something useful in the first minute. Which version, and what it downloads, is in nix/tested/images.json, by the same id.",
+  "about": "What a new home offers first. Each works alone, is its manifest and nothing more, and does something useful in the first minute. Which version, and what it downloads, is in nix/tested/list.json, by the same id.",
   "apps": [
     {
       "id": "stirling-pdf",

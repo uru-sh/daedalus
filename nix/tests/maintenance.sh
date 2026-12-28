@@ -90,8 +90,8 @@ run_case() {
   else
     export UPDATE_KIND=tools
     # One tool, on this computer or only on another.
-    jq -n --arg on "${5-home}" '{schemaVersion:1, tools:{"claude-code":{version:"2.0.0",
-      builds:{"linux-x64":{sha256:("ab" * 32), size:7}}, computers:{($on):"install"}}}}' >"$SITE_DIR/tools.json"
+    jq -n --arg on "${5-home}" '{format:1, things:{"claude-code":{version:"2.0.0",
+      builds:{"linux-x64":{digest:("sha256:" + "ab" * 32), size:7}}, computers:{($on):"install"}}}}' >"$SITE_DIR/tools.json"
     jq -cn --arg id "$script-$CASE" --arg v "${6-2.0.1}" \
       '{id:$id,payload:({change:{do:"update",tools:{"claude-code":$v}},actor:"ana"} | tojson)}' >"$root/request"
   fi
@@ -127,7 +127,7 @@ for unrelated in unrelated-worktree unrelated-index; do
   grep -q 'gameBuild = "1";' "$FLAKE/game.nix"
   grep -q 'no binding published' "$VERBS_DIR/version-update-last.log"
 done
-listed() { [ "$(jq -r '.tools["claude-code"] | .version + " " + (.before.version // "")' "$SITE_DIR/tools.json")" = "$1" ]; }
+listed() { [ "$(jq -r '.things["claude-code"] | .version + " " + (.before[0].version // "")' "$SITE_DIR/tools.json")" = "$1" ]; }
 run_case tools current 'done' no-change home 2.0.0
 [ ! -s "$root/calls" ]
 for case in unheard wrong-key; do

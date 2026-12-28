@@ -7,7 +7,7 @@
 # owners.json: container -> the module that runs it. Looked for are addresses
 # (`//name:`, `name:8080`), units (`podman-name`), and the container as a key
 # or a value in module.json and in the options that take one. Comments,
-# READMEs and the text of alerts are for people. `owner` in module.json is an
+# READMEs, notes and the text of alerts are for people. `owner` in module.json is an
 # app's ID, and a face's `probes` are web addresses.
 set -euo pipefail
 cd "$1"
@@ -28,7 +28,7 @@ patterns=(
 listed="^[[:space:]]*\"(${containers//|traefik/})\"\$"
 {
   for pattern in "${patterns[@]}"; do
-    grep -rnoE --exclude='README.md' --exclude='*.test.*' --exclude='module.json' \
+    grep -rnoE --exclude='README.md' --exclude='AGENTS.md' --exclude='*.test.*' --exclude='module.json' \
       -- "^[^#]*$pattern" . || true
   done
   grep -rnoE --include='*.nix' -- "$listed" . || true

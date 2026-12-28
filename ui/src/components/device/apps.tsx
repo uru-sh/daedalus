@@ -6,7 +6,7 @@ import { usePlaced } from '../placed/use-placed'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
-import { Code, Details, type LineRow, Lines, Setting } from './kit'
+import { Code, Details, type LineRow, Lines, Nothing, Setting } from './kit'
 import { PlacedHere } from './placed'
 import { KeptData, RemoveApp } from './remove'
 import type { View } from './view'
@@ -65,6 +65,8 @@ export function Apps({ v }: { v: View }) {
           />
         </Details>
       )}
+      {(containers?.apps ?? []).length > 0 &&
+        containers?.notes.map((n) => <Nothing key={n}>{n}</Nothing>)}
       {here !== null && <KeptData here={here} kept={containers?.kept ?? []} />}
     </>
   )
@@ -108,18 +110,21 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
           name={
             newer.version === version
               ? 'A newer build is ready'
-              : `Version ${newer.version} is ready`
+              : newer.waits === null
+                ? `Version ${newer.version} is ready`
+                : `Version ${newer.version} cannot come yet`
           }
           what={
-            updating
+            newer.waits ??
+            (updating
               ? 'Updating. It is closed until the new version answers.'
               : here === null
                 ? 'It ran well in another home first. Updated in Daedalus on that computer.'
-                : 'It ran well in another home first.'
+                : 'It ran well in another home first.')
           }
           {...(failed === null ? {} : { wrong: failed })}
         >
-          {here !== null && (
+          {here !== null && newer.waits === null && (
             <Button
               size="sm"
               variant="outline"

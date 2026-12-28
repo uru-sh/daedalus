@@ -28,6 +28,55 @@ fn a_pick_is_kept_once_beside_what_was_there() {
     std::fs::remove_dir_all(at).unwrap();
 }
 
+fn nothing() -> ContainersReport {
+    ContainersReport::default()
+}
+
+fn pinned(
+    ids: &BTreeSet<String>,
+    list: &List,
+    here: &ContainersReport,
+) -> BTreeMap<String, String> {
+    let chosen = starters().iter().filter(|(s, _)| ids.contains(&s.id));
+    images(chosen, list, here)
+}
+
+/// It goes on running, and the others come.
+#[test]
+fn an_app_the_list_lost_stops_no_other() {
+    let ids: Vec<&String> = starters().iter().map(|(s, _)| &s.id).collect();
+    let (lost, other) = (ids[1], ids[2]);
+    let mut list = List::clone(&tested::list());
+    list.things.remove(lost);
+    let all: BTreeSet<String> = [lost.clone(), other.clone()].into();
+    let is = |images: BTreeMap<String, String>| {
+        let plan = plan("Etc/UTC".into(), images).unwrap();
+        plan.apps.into_keys().collect::<BTreeSet<_>>()
+    };
+    let images = pinned(&all, &list, &nothing());
+    let why = lacks(&all, &images).unwrap();
+    let name = starters()[1].1["name"].as_str().unwrap();
+    assert!(
+        why.starts_with(&format!("{name} does not run on this computer")),
+        "{why}"
+    );
+    assert_eq!(is(images), [other.clone()].into());
+
+    let runs = format!("ghcr.io/a-maker/app:1:{}", "a".repeat(64));
+    let app = serde_json::from_value(json!({
+        "id": lost, "name": name, "waiting": null, "addresses": [],
+        "runs": [{ "name": lost, "image": runs, "running": true }],
+    }));
+    let here = ContainersReport {
+        apps: vec![app.unwrap()],
+        ..nothing()
+    };
+    let images = pinned(&all, &list, &here);
+    assert_eq!(images[lost], runs);
+    assert_eq!(lacks(&all, &images), None);
+    assert_eq!(is(images), all);
+}
+
 fn manifest(id: &str) -> String {
     let of = |m: &&&str| m.contains(&format!("\"id\": \"{id}\""));
     MANIFESTS.iter().find(of).unwrap().to_string()
@@ -46,7 +95,7 @@ fn each_app_and_all_of_them_have_a_plan() {
     let mut sets: Vec<BTreeSet<String>> = ids.iter().map(|i| [i.clone()].into()).collect();
     sets.push(ids.iter().cloned().collect());
     for set in sets {
-        let plan = plan("Etc/UTC".into(), &set).unwrap();
+        let plan = plan("Etc/UTC".into(), pinned(&set, &tested::list(), &nothing())).unwrap();
         assert_eq!(plan.apps.keys().cloned().collect::<BTreeSet<_>>(), set);
         for (id, app) in &plan.apps {
             // It works alone: nothing it asks of a server, no secret but one
@@ -65,13 +114,11 @@ fn each_app_and_all_of_them_have_a_plan() {
 
 #[test]
 fn a_size_is_known_for_both_processors() {
+    let list = tested::list();
     for (s, _) in starters() {
         for processor in ["amd64", "arm64"] {
-            assert!(
-                s.image().download.get(processor).is_some_and(|mb| *mb > 0),
-                "{}",
-                s.id
-            );
+            let (_, build) = s.image(&list, processor).expect("a tested version");
+            assert!(build.size > 1_000_000, "{}", s.id);
         }
         assert!(!s.does.contains('—') && s.does.ends_with('.'), "{}", s.id);
     }
@@ -125,10 +172,14 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
     here.kind = crate::node::checks::Kind::Linux;
     here.rootless = None;
     let (s, _) = &starters()[0];
-    assert!(unfit(s, "It", &here, (700, 0), false).is_some());
-    assert_eq!(unfit(s, "It", &here, (700, 0), true), None);
+    let (_, image) = s.image(&tested::list(), "amd64").unwrap();
+    assert!(unfit(s, "It", &here, (None, 0), true)
+        .unwrap()
+        .contains("no build"));
+    assert!(unfit(s, "It", &here, (Some(&image), 0), false).is_some());
+    assert_eq!(unfit(s, "It", &here, (Some(&image), 0), true), None);
     here.disk = Some(1);
-    assert!(unfit(s, "It", &here, (700, 0), true).is_some());
+    assert!(unfit(s, "It", &here, (Some(&image), 0), true).is_some());
 }
 
 #[test]
@@ -137,7 +188,7 @@ fn each_app_can_go_to_another_computer() {
     for id in ids() {
         assert_eq!(all.cannot(id), Vec::<String>::new(), "{id}");
         assert!(all.apps[id].asks().is_empty(), "{id}");
-        let plan = all.plan(id, "studio", &[]).unwrap();
+        let plan = all.plan(id, "studio", None, &[]).unwrap();
         // The same version and the same ceiling as on the computer at home.
         for run in plan.apps[id].runs.values() {
             assert!(run.image.contains("@sha256:"), "{id}: {}", run.image);

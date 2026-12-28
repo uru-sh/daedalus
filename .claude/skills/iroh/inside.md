@@ -49,7 +49,7 @@ The wait before the relay is called again cannot be cut short from outside. With
 | Through the relay | 64 KB a packet, 512 packets waiting |
 
 ## What it costs to do nothing
-At the relay only: 3,000 packets and 1.4 MB an hour. With a line: 8,400 to 13,000 packets, 1.9 to 2.6 MB. A slower beat hardly helps.
+At the relay only: 3,000 packets and 1.4 MB an hour. With a line: 24,000 to 29,000 packets and 3.6 to 4.6 MB, of which our beat is about two fifths. Without our beat (agent 0.50) 14,000 and 2.8 MB. Leaving out iroh's own keep-alive beside our beat saves nothing.
 
 ## What others can see
 - **The relay**: both iroh keys, both addresses, when, how much.

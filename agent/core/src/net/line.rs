@@ -87,9 +87,9 @@ const NAME: usize = 32;
 const DIRECT: usize = 16;
 
 /// Each side asks this often whether the other is there: a talk without a
-/// name, which the other side ends at once.
+/// name. That it arrived is the answer, whether or not anybody listens there.
 const BEAT: Duration = Duration::from_secs(3);
-/// How long it has to do so. QUIC's own limit is the same, but it is only the
+/// How long that may take. QUIC's own limit is the same, but it is only the
 /// shortest: over a slow or lossy way iroh waits longer, up to a minute.
 const ANSWER: Duration = Duration::from_secs(8);
 /// How long a line may be without any way to the other computer.
@@ -122,7 +122,9 @@ const WAITING_STRANGER: u32 = 16 << 10;
 /// answers again: where it was at one, and where it never was.
 const AWAY: Duration = Duration::from_secs(2);
 const AWAY_FIRST: Duration = Duration::from_secs(10);
-/// Between two new starts for that, the shortest and the longest.
+/// How long an end that starts again waits for the last one to say goodbye.
+const GOODBYE: Duration = Duration::from_millis(250);
+/// Between two new starts for a relay, the shortest and the longest.
 const START_AGAIN: Duration = Duration::from_secs(5);
 const START_AGAIN_MAX: Duration = Duration::from_secs(60);
 
@@ -252,7 +254,8 @@ impl Line {
             end.keep(relay.url.parse()?, &relay.pass);
         }
         runtime.spawn(End::watch_the_clocks(Arc::downgrade(&end)));
-        runtime.spawn(End::watch_the_relay(Arc::downgrade(&end)));
+        let woke = end.lines.woke.subscribe();
+        runtime.spawn(End::watch_the_relay(Arc::downgrade(&end), woke));
         Ok(Self(end))
     }
 
@@ -372,11 +375,12 @@ impl Line {
                     end.call(&endpoint, all.clone()).await
                 };
                 tokio::select! {
+                    biased;
+                    // Asleep, or without its relay, the call was for nothing.
+                    Ok(()) = news.changed() => {}
                     called = timeout(wait, call) => {
                         break called.context("the other computer does not answer").flatten();
                     }
-                    // Asleep, or without its relay, the call was for nothing.
-                    Ok(()) = news.changed() => {}
                 }
             }
         });
@@ -516,24 +520,32 @@ impl End {
             if slept {
                 this.lines.story.tell(0, "this computer slept");
                 this.lines.woke.send_replace(());
-                this.tell_news();
             }
         }
     }
 
-    /// iroh goes back to a relay it lost, but waits up to 16 seconds between
-    /// two tries and cannot be told to look sooner. So when the relay answers
-    /// again and no line would be cut, this end starts again.
-    async fn watch_the_relay(this: Weak<Self>) {
+    /// When this end starts again. After a sleep: iroh may go on for 20 seconds
+    /// with a connection to the relay that died meanwhile. And when a relay that
+    /// was gone answers and no line would be cut: iroh waits up to 16 seconds
+    /// between two tries. It cannot be told to look sooner.
+    async fn watch_the_relay(this: Weak<Self>, mut woke: watch::Receiver<()>) {
         let mut at_one = false;
         let mut since = Instant::now();
         let mut away = AWAY_FIRST;
         let (mut next, mut wait) = (since, START_AGAIN);
         loop {
-            sleep(LOOK).await;
+            let slept = tokio::select! {
+                Ok(()) = woke.changed() => true,
+                () = sleep(LOOK) => false,
+            };
             let Some(this) = this.upgrade().filter(|e| !e.closed.load(Ordering::Acquire)) else {
                 return;
             };
+            if slept {
+                this.start_again().await;
+                (at_one, since, away) = (false, Instant::now(), AWAY_FIRST);
+                continue;
+            }
             let Some(endpoint) = this.endpoint().await else {
                 return;
             };
@@ -575,7 +587,10 @@ impl End {
 
     async fn start_again(&self) {
         if let Some(old) = self.endpoint.send_replace(None) {
-            old.close().await;
+            // Whoever is calling waits for the new one.
+            self.tell_news();
+            // On a dead network it would wait three seconds for the goodbyes.
+            let _ = timeout(GOODBYE, old.close()).await;
         }
         // The loop holds the old one, and so its port, until it ends.
         let answering = self.answering.lock_ok().take();
@@ -920,7 +935,7 @@ impl Talks {
 }
 
 /// Takes what the other side opens. A talk that does not say what it is for is
-/// dropped, and that is the whole answer to a beat.
+/// dropped, as a beat is.
 async fn hear(connection: Connection, cut: watch::Receiver<bool>, opened: mpsc::Sender<Opened>) {
     // Nobody holds the line any more.
     let mut left = cut.clone();
@@ -1016,18 +1031,17 @@ impl Watched {
             let heard = connection.stats().udp_rx.datagrams;
             let began = Instant::now();
             let ask = async {
-                let (mut tx, rx) = connection.open_bi().await.ok()?;
+                let (mut tx, _) = connection.open_bi().await.ok()?;
                 // Before whatever else waits to go.
                 let _ = tx.set_priority(1);
                 tx.write_all(&[0]).await.ok()?;
                 let _ = tx.finish();
-                Some(rx)
+                Some(tx)
             };
             let there = match timeout(ANSWER, ask).await {
-                Ok(Some(mut rx)) => {
+                Ok(Some(tx)) => {
                     let left = ANSWER.saturating_sub(began.elapsed());
-                    // Whatever comes back, only a computer that is there says.
-                    timeout(left, rx.read(&mut [0])).await.is_ok()
+                    timeout(left, tx.stopped()).await.is_ok()
                 }
                 Ok(None) => return,
                 // It could not be asked: too many talks, or too much waits. So

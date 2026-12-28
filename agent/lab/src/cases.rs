@@ -384,7 +384,7 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
                 let mut idle = case(format!("idle, {home}"), home, "home")
                     .env("LAB_IDLE", 60)
                     .secs(75);
-                idle.want.packets = Some(12_000);
+                idle.want.packets = Some(32_000);
                 idle
             })
             .collect(),

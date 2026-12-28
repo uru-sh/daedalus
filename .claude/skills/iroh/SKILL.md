@@ -31,7 +31,7 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 
 > **Not all of it is true in the code yet** (2026-12-28). The link still has its own encryption inside a talk (rule 6; its heartbeat stays for the TCP link and for agents of 0.50), and the note still holds one way (rule 9). When you finish one of them, delete it here.
 
-**When a line is over** (`wake.rs`): a look at both clocks once a second, and a look 3 s late means we slept: every line is hung up and called again. No path for 3 s. A beat of our own that is not answered within 8 s. The talks on it end with an error at that moment.
+**When a line is over** (`wake.rs`): a look at both clocks once a second, and a look 3 s late means we slept: every line is hung up, our end of iroh starts again (it may trust a dead connection to the relay for 20 s), and the call is made again. No path for 3 s. A beat of our own, one byte, whose receipt does not come back within 8 s; nobody has to listen for it. The talks on it end with an error at that moment.
 
 ## 2. The rules
 
@@ -61,7 +61,7 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | "Silence ends the line after 8 s" | The wait is the *longer* of ours and 3 × a value from the measured round trip, up to 60 s. After a pause it is 60 s |
 | "The line is up, it says direct" | A line can be dead and not know it. Only an answer to a beat proves it. `how()` is `None` between two paths, **and may stay so** |
 | "iroh notices sleep" | Not where the clock stands still in sleep (Linux, Mac). `wake.rs` does |
-| "Tell iroh the network changed" | Harmless, and it did not shorten the silence after waking in another network (8.4 s). Hanging up did (0.4 s) |
+| "Tell iroh the network changed" | Harmless, and it did not shorten the silence after waking in another network (8.4 s). Hanging up did (0.4 s), and in 1 of 40 iroh went on with its old connection to the relay (9.6 s). So we hang up **and** start our end again: 40 of 40 under 1.5 s |
 | "More addresses in a call are better" | On a network that lets UDP out one way only, the full list made **every call fail**. First the relay and the near addresses, then the rest |
 | "Give the small message priority" | It orders only what leaves *us*. The wait is in the router's queue, which CUBIC fills: 0.45 s beside a copy on 20 Mbit/s. Not solved |
 | "BBR3 is the better CUBIC" | On 20 Mbit/s, yes: 85 ms. On a fast path it crawled, down to nothing (noq #882), and by relay at 50 KB/s on a busy computer. Only its amount, without its rate, still got stuck in 1 of 20. So: CUBIC, until those reports are closed |

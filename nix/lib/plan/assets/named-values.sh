@@ -27,6 +27,10 @@ secret() {
 }
 
 variable() {
+  if [[ $value == *$'\n'* ]]; then
+    echo "The variable \"$1\" has a line break in it, and what comes after it would be another one. The app was not started."
+    exit 1
+  fi
   printf '%s=%s\n' "$1" "$value" >>"$VALUES/env"
   value='' secrets=()
 }

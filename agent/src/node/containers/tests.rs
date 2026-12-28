@@ -761,6 +761,12 @@ fn what_it_cannot_do_is_refused_before_a_pull() {
             json!({"B": ["a\0b", {"home": "proxy"}]}),
             "a.runs.web.environment: B",
         ),
+        // It is a line of a file, and what follows would be another variable.
+        (
+            "/runs/web/environment",
+            json!({"B": ["a\nC=b", {"home": "proxy"}]}),
+            "a.runs.web.environment: B",
+        ),
     ] {
         let why = refused(with(path, v));
         assert!(why.contains(&format!("apps.{says}")), "{why}");

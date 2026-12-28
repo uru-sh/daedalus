@@ -231,9 +231,10 @@ pub fn refusals(plan: &Plan, root: &str, places: &Places) -> Vec<String> {
                     && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
                 let plain = match v {
                     Filled::Text(text) => !text.contains('\0'),
+                    // One line of a file, where a break would make two.
                     Filled::Pieces(all) => !all
                         .iter()
-                        .any(|p| matches!(p, Piece::Text(t) if t.contains('\0'))),
+                        .any(|p| matches!(p, Piece::Text(t) if t.contains(['\0', '\n', '\r']))),
                 };
                 if !name || !plain {
                     no.push(format!("{at}.environment: {k} cannot be passed on"));

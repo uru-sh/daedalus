@@ -66,4 +66,16 @@ for bad in 'se"cret' "se'cret" 'se\cret' $'se\tcret' $'secret\r'; do
   same "$(cat "$root/said")" "The secret \"key\" has a quote, a backslash or a line break in it, and the app's file \"keys\" cannot hold that. The app was not started." "$bad"
   [ ! -e "$out/file-keys" ] || fail "a file was written with $bad"
 done
+
+# A variable is one line of its file, or what follows would be another one.
+printf 'KEY=x\n' >"$key"
+{
+  echo "VALUES=$out"
+  cat "$script" -
+} >"$root/start" <<'SAYS'
+text $'a\nPATH=/x'
+variable NOTE
+SAYS
+! bash -euo pipefail "$root/start" >"$root/said" 2>&1 || fail "a variable with two lines was written"
+[ ! -e "$out/env" ] || fail "it left a file of variables"
 echo "named-values: all well"

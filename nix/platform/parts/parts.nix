@@ -163,7 +163,8 @@ in
               Environment = "XDG_RUNTIME_DIR=${cfg.appsUser.runtimeDir}";
               Restart = "on-failure";
               RestartSec = "15s";
-              ExecStart = waitFor [ name ];
+              # systemd reads these two again, inside quotes too.
+              ExecStart = lib.replaceStrings [ "%" "$" ] [ "%%" "$$" ] (waitFor [ name ]);
             };
           };
         }

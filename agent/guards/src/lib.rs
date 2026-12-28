@@ -8,5 +8,6 @@
 //! In CI no rule's total may be above the last push's.
 
 pub mod exceptions;
+pub mod folders;
 pub mod read;
 pub mod rules;

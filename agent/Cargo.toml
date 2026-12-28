@@ -221,3 +221,8 @@ panic = "abort"
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
+# It reads the whole repository at every run.
+[profile.dev.package.daedalus-guards]
+opt-level = 2
+[profile.dev.package.regex-automata]
+opt-level = 2

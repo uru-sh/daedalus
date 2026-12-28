@@ -13,7 +13,7 @@ fn regex(text: &str) -> Regex {
 }
 
 /// Whether a Rust file is there for the tests alone.
-fn is_test(file: &str, only: &BTreeSet<String>) -> bool {
+pub(crate) fn is_test(file: &str, only: &BTreeSet<String>) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
     let folder = |f: &str| file.split('/').any(|part| part == f);
     name == "tests.rs"
@@ -27,7 +27,7 @@ fn is_test(file: &str, only: &BTreeSet<String>) -> bool {
 }
 
 /// Modules that a `#[cfg(test)] mod x;` brings in, as `folder/x`.
-fn only_in_tests(repo: &Repo) -> BTreeSet<String> {
+pub(crate) fn only_in_tests(repo: &Repo) -> BTreeSet<String> {
     let named =
         regex(r"#\[cfg\([^\]]*\btest\b[^\]]*\)\]\s*(?:pub(?:\([a-z]+\))? )?mod ([a-z0-9_]+);");
     let mut out = BTreeSet::new();

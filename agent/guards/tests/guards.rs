@@ -1,6 +1,7 @@
 //! One test for each rule of src/rules.rs.
 
 use daedalus_guards::exceptions::{check, risen};
+use daedalus_guards::folders;
 use daedalus_guards::read::Repo;
 use daedalus_guards::rules;
 
@@ -46,4 +47,18 @@ guard!(
 fn no_rule_has_more_exceptions_than_before() {
     let risen = risen();
     assert!(risen.is_empty(), "{}", risen.join("\n"));
+}
+
+/// `cargo test -p daedalus-guards folders -- --nocapture` prints the table.
+#[test]
+fn folders() {
+    let repo = Repo::open();
+    let found = folders::folders(&repo);
+    println!("{}", folders::table(&repo, &found));
+    check(
+        "folders",
+        "An app is one folder, nix/modules/<id>/, and nothing outside names it. Move what \
+         names it into the folder, or read it from its module.json.",
+        &found,
+    );
 }

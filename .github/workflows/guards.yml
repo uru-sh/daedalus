@@ -41,3 +41,6 @@ jobs:
       - name: Clippy
         if: ${{ !cancelled() }}
         run: cargo clippy --locked -p daedalus-guards --all-targets -- -D warnings
+      - name: How far each app is from being one folder
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p daedalus-guards --test guards folders -- --nocapture

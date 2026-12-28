@@ -36,7 +36,9 @@ assert
       console.enable = true;
     };
   };
-assert lib.length valid.warnings == 1;
+# An app that is on and is not here any more is said, and stops nobody.
+assert valid.gone == { absent = false; };
+assert (read { absent = on; }).gone == { absent = true; };
 # A module's own option owns its name; otherwise the platform reads the key
 # (platform/site.nix), for a switched-off module too, and the module never
 # sees it.
@@ -82,9 +84,6 @@ assert fails (
     )
   )
 );
-assert fails (read {
-  absent = on;
-});
 assert lib.all
   (
     entry:

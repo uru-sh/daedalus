@@ -262,6 +262,10 @@
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
         };
+        folders = import ./nix/tests/folders.nix {
+          inherit pkgs;
+          engine = self;
+        };
         module-policy = import ./nix/tests/module-policy.nix { inherit pkgs; };
         node-bindings = import ./nix/tests/node-bindings.nix { inherit pkgs; };
         formatting = treefmtEval.config.build.check self;
@@ -534,6 +538,10 @@
             } (root + "/stacks/daedalus");
           }
           { inherit (catalog) imports; }
+          {
+            imports = catalog.folders.code;
+            fleet.folders.ours = catalog.folders.source;
+          }
           ./nix/lib/manifest/selection.nix
           {
             fleet.moduleDefinitions = builtins.mapAttrs (_: entry: entry.manifest) (

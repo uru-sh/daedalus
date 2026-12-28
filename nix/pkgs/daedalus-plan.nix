@@ -4,6 +4,7 @@
 { lib, rustPlatform }:
 let
   crate = ../../agent/plan;
+  folders = ../../agent/folders;
   lockFile = import ./crate-lock.nix { inherit lib; } "daedalus-plan";
 in
 rustPlatform.buildRustPackage {
@@ -14,6 +15,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       (crate + "/Cargo.toml")
       (crate + "/src")
+      (folders + "/Cargo.toml")
+      (folders + "/src")
       ../lib/manifest/schema.json
     ];
   };

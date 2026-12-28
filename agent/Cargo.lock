@@ -1085,6 +1085,7 @@ dependencies = [
  "daedalus-core",
  "daedalus-deploy",
  "daedalus-edge-protocol",
+ "daedalus-folders",
  "daedalus-names",
  "daedalus-people",
  "daedalus-plan",

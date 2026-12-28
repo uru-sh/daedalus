@@ -181,6 +181,8 @@ in
       placeOf,
       # the site's sealed files, one folder per app
       vault,
+      # the app's picture, where it has one
+      logo,
       # a file of the catalog entry, by the name the plan gives it
       asset,
       # bridge -> the subnet it has here, else the one asked for
@@ -352,7 +354,7 @@ in
       scraped =
         run: lib.any (a: a ? metrics && a.run == run && !(a ? health)) (lib.attrValues app.addresses);
       gate = app ? signIn && !moved;
-      logo = asset app.icon;
+
       quoted = matcher: map (v: "${matcher}(`${v}`)");
       opened =
         let

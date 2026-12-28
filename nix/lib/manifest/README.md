@@ -5,10 +5,12 @@ The manifest owns stable run IDs, component references, mount identities,
 literal settings and service intent. Keep credentials, machine paths, selected
 image versions and addresses in the site or runtime.
 
-* Start with Stirling PDF for a private, authenticated HTTP application.
-  MySpeed also declares a scrape. MeTube uses an operator-supplied directory
+* Start with Stirling PDF for a private, authenticated HTTP application. MeTube uses an operator-supplied directory
   and an explicit exception for one unauthenticated GET path. Publication
   still needs site policy.
+* An app that is a folder with an `app.json` is not described here: its words are
+  the contract's, `agent/folders` reads them, and `folder.nix` hands NixOS the same
+  plan. This page goes with the last `module.json`.
 * An app whose folder holds a manifest and no Nix is data: the resolver below
   builds it from its words, listed under "The words".
 * A native entry must declare its required effects with reasons, and runs

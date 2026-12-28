@@ -4,6 +4,17 @@
 roots:
 let
   catalog = import ./catalog.nix { inherit lib; } roots;
+  # The folders with an app.json: read by a program, while the configuration is
+  # evaluated (folder.nix). Of these Nix sees only the name.
+  # Of a list of roots, the first is the one with folders: a home has one.
+  folders =
+    if roots == [ ] then
+      {
+        apps = [ ];
+        source = null;
+      }
+    else
+      import ./folders-in.nix { inherit lib; } { root = lib.head roots; };
   entries =
     root:
     lib.concatLists (
@@ -14,8 +25,9 @@ let
           native = dir + "/module.nix";
           data = dir + "/module.json";
           hasNative = builtins.pathExists native;
+          isFolder = builtins.pathExists (dir + "/app.json");
         in
-        lib.optional (kind == "directory" && (hasNative || builtins.pathExists data)) {
+        lib.optional (kind == "directory" && !isFolder && (hasNative || builtins.pathExists data)) {
           inherit id;
           value =
             assert lib.assertMsg (
@@ -30,11 +42,19 @@ let
         }
       ) (builtins.readDir root)
     );
-  index = lib.foldl' (
-    acc: e: if acc ? ${e.id} then throw "duplicate module: ${e.id}" else acc // { ${e.id} = e.value; }
-  ) { } (lib.concatMap entries roots);
+  index =
+    lib.foldl'
+      (acc: e: if acc ? ${e.id} then throw "duplicate module: ${e.id}" else acc // { ${e.id} = e.value; })
+      { }
+      (
+        lib.concatMap entries roots
+        ++ map (app: {
+          inherit (app) id;
+          value = import ./folder.nix app lib;
+        }) folders.apps
+      );
 in
 builtins.seq catalog {
-  inherit catalog index;
+  inherit catalog index folders;
   imports = lib.attrValues index;
 }

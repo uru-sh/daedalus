@@ -1,0 +1,122 @@
+# An app is a folder: one nobody here has heard of is put among a home's own
+# modules, and everything is there with nothing else changed. Beside it are
+# folders that are wrong, each in its way, and an app that is on and has no
+# folder any more. Each is one sentence, and none stops the rest.
+{
+  pkgs,
+  engine,
+}:
+let
+  inherit (pkgs) lib;
+  foldersIn = import ../lib/manifest/folders-in.nix { inherit lib; };
+  folderModule = app: import ../lib/manifest/folder.nix app lib;
+  wrong = foldersIn {
+    root = ./folders-wrong;
+    all = true;
+  };
+  ours = foldersIn { root = ./folders-ours; };
+  home =
+    extra:
+    (engine.lib.mkHost {
+      hostName = "box";
+      site = ../../example-host/site;
+      modules = ./folders;
+      custom = ../../example-host/custom;
+      hardware = ../../example-host/hardware-configuration.nix;
+      extraModules = [ ../../example-host/configuration.nix ] ++ extra;
+    }).config;
+  notes = home [
+    {
+      fleet.modules.notes = {
+        enable = true;
+        settings = {
+          language = "es";
+          langauge = "es";
+        };
+      };
+    }
+  ];
+  beside = home (
+    [
+      {
+        fleet.folders.own = lib.mkAfter [ wrong.source ];
+        fleet.modules = {
+          notes.enable = true;
+          torn.enable = true;
+          sealed.enable = true;
+        };
+      }
+    ]
+    ++ map folderModule wrong.apps
+  );
+  coded = home (
+    [ { fleet.folders.ours = lib.mkForce ours.source; } ] ++ ours.code ++ map folderModule ours.apps
+  );
+  none = home [ ];
+  container = notes.virtualisation.oci-containers.containers.notes;
+  said = config: lib.filter (lib.hasInfix "torn") config.warnings;
+  whole = config: builtins.seq config.system.build.toplevel.drvPath true;
+  policy =
+    modules:
+    import ../platform/lib/modules-lib.nix { inherit lib; } {
+      source = builtins.toJSON {
+        managedBy = "daedalus";
+        version = 1;
+        inherit modules;
+      };
+      declarations.notes = {
+        enable = lib.mkEnableOption "notes";
+        settings = lib.mkOption { type = lib.types.raw; };
+      };
+    };
+in
+# Off, it is known and runs nothing.
+assert none.fleet.moduleDefinitions.notes.name == "Notes";
+assert !(none.virtualisation.oci-containers.containers ? notes);
+# On, it runs the version of its own folder, for this kind of computer.
+assert whole notes;
+assert
+  container.image
+  == "docker.io/example/notes:1.4.0@sha256:${lib.concatStrings (lib.replicate 64 "1")}";
+assert lib.elem "--memory=128m" container.extraOptions;
+assert notes.fleet.webApps.notes.hostname == "notes.${notes.fleet.baseDomain}";
+assert notes.fleet.webApps.notes.auth == "oidc";
+assert notes.fleet.webApps.notes.authGroups == [ "admins" ];
+assert lib.any (j: j.job_name == "notes") notes.fleet.prometheusScrapes;
+assert baseNameOf notes.fleet.ssoClients.notes.logo == "icon.svg";
+assert notes.fleet.planned.notes.settings.language == "es";
+assert lib.any (
+  w: w == "Notes has no setting \"langauge\", so what the site says of it does nothing"
+) notes.warnings;
+# The control plane is told of it as of any other.
+assert notes.fleet.export.domains.catalog.data != none.fleet.export.domains.catalog.data;
+# A wrong one says why. Notes runs as if it were not there.
+assert whole beside;
+assert beside.virtualisation.oci-containers.containers ? notes;
+assert lib.length (said beside) > 0;
+assert lib.any (lib.hasInfix "Did you mean \"name\"?") beside.warnings;
+assert lib.elem "empty: add app.json, which says what this app is" beside.warnings;
+assert lib.elem "sealed: \"code/\" is only for folders that come with Daedalus" beside.warnings;
+assert !(beside.fleet.moduleDefinitions ? torn || beside.fleet.moduleDefinitions ? sealed);
+# Code among ours is imported by its name alone, and the reader saw the same.
+assert coded.environment.variables.CLOCK_FIXTURE == "imported";
+assert
+  map (path: lib.removePrefix "${toString ./folders-ours}/" (toString path)) ours.code
+  == lib.concatLists (
+    lib.mapAttrsToList (
+      _: e:
+      lib.optional (lib.elem "code/nix/module.nix" (e.code or [ ])) "${e.folder}/code/nix/module.nix"
+    ) coded.fleet.folders.index.apps
+  );
+# What the site chose for it reaches it whole, to be looked at with its words.
+assert
+  (policy {
+    notes = {
+      enabled = true;
+      settings.anything = 1;
+    };
+  }).modules.notes == {
+    enable = true;
+    settings.anything = 1;
+  };
+pkgs.runCommand "folders" { } "touch $out"

@@ -23,7 +23,7 @@ pub use root::Root;
 use json::At;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The newest contract this program reads, and so far the only one.
 pub const VERSION: u32 = 5;
@@ -48,6 +48,8 @@ pub struct Index {
     pub groups: BTreeMap<String, GroupEntry>,
     /// Why the others are not here.
     pub problems: Vec<Problem>,
+    #[serde(skip)]
+    old: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -187,6 +189,7 @@ pub const GROUP_KINDS: &[Kind] = &[
 pub fn walk(roots: &[Root]) -> Index {
     let mut index = Index::default();
     for root in roots {
+        index.old.extend(root.old.iter().cloned());
         for (name, found) in &root.folders {
             root::read(&mut index, root.from, name, found);
         }

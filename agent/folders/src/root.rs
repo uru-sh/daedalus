@@ -4,7 +4,7 @@
 use crate::says;
 use crate::{walk, Entry, From, GroupEntry, Index, Problem, Reading, Tree};
 use crate::{GROUP_KINDS, KINDS, MOST};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// A place with folders in it.
@@ -12,6 +12,8 @@ use std::path::Path;
 pub struct Root {
     pub(crate) from: From,
     pub(crate) folders: BTreeMap<String, Found>,
+    /// Names that are taken by what the reader before this one reads (17.10).
+    pub(crate) old: BTreeSet<String>,
 }
 
 /// One folder, before anybody looks at what the files say.
@@ -27,14 +29,19 @@ pub(crate) struct Found {
 impl Root {
     /// The folders of `at`. One that is not there has none.
     pub fn on_disk(from: From, at: &Path) -> Self {
-        let mut folders = BTreeMap::new();
+        let (mut folders, mut old) = (BTreeMap::new(), BTreeSet::new());
         for (name, dir) in listed(at) {
             let link = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_symlink());
-            if link || (dir.is_dir() && is_new(&dir)) {
+            if !link && !dir.is_dir() {
+                continue;
+            }
+            if !link && is_old(|file| dir.join(file).exists()) {
+                old.insert(name);
+            } else {
                 folders.insert(name.clone(), Found::on_disk(&name, &dir));
             }
         }
-        Self { from, folders }
+        Self { from, folders, old }
     }
 
     /// One folder alone, wherever it is.
@@ -45,10 +52,11 @@ impl Root {
         Self {
             from,
             folders: BTreeMap::from([(name.into_owned(), found)]),
+            old: BTreeSet::new(),
         }
     }
 
-    /// What `build.rs` put in the program: `myspeed/app.json` and its bytes.
+    /// What `build.rs` put in the program: `notes/app.json` and its bytes.
     pub fn packed(from: From, files: Tree) -> Self {
         let mut trees: BTreeMap<String, Tree> = BTreeMap::new();
         for (path, bytes) in files {
@@ -57,10 +65,13 @@ impl Root {
                 tree.insert(file.into(), bytes);
             }
         }
-        let folders = trees.into_iter();
+        let (old, new): (BTreeMap<_, _>, BTreeMap<_, _>) = trees
+            .into_iter()
+            .partition(|(_, t)| is_old(|file| t.contains_key(file)));
         Self {
             from,
-            folders: folders.map(|(n, t)| (n, Found::whole(t))).collect(),
+            folders: new.into_iter().map(|(n, t)| (n, Found::whole(t))).collect(),
+            old: old.into_keys().collect(),
         }
     }
 
@@ -69,10 +80,10 @@ impl Root {
     }
 }
 
-/// Is it for this reader? A folder with only the old `module.json` is not, and
-/// goes with the old reader (17.10).
-fn is_new(dir: &Path) -> bool {
-    dir.join("app.json").exists() || !dir.join("module.json").exists()
+/// A folder with only the old `module.json` is not for this reader, and goes
+/// with the one before it (17.10).
+fn is_old(has: impl Fn(&str) -> bool) -> bool {
+    has("module.json") && !has("app.json")
 }
 
 /// By name, without the ones that begin with a dot.
@@ -272,9 +283,10 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
 
 impl Index {
     fn has(&self, id: &str) -> bool {
-        self.apps.contains_key(id) || self.groups.contains_key(id)
+        self.apps.contains_key(id) || self.groups.contains_key(id) || self.old.contains(id)
     }
-    fn say(&mut self, from: From, folder: &str, said: Vec<String>) {
+    /// What else is wrong with a folder.
+    pub fn say(&mut self, from: From, folder: &str, said: Vec<String>) {
         self.problems.extend(said.into_iter().map(|says| Problem {
             from,
             folder: folder.into(),

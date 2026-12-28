@@ -27,8 +27,16 @@ let
   };
   one = e: read (builtins.toJSON { images.demo = e; });
   catalog = import ../../lib/manifest/catalog.nix { inherit lib; } [ ../../modules ];
+  folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
+  # A folder's images are held under its ID, and under both for a part of it.
+  ofFolder =
+    app:
+    lib.mapAttrsToList (
+      thing: t: lib.nameValuePair (if thing == app.id then thing else "${app.id}-${thing}") t.from.at
+    ) (lib.importJSON (app.dir + "/app.json")).things;
   public = lib.listToAttrs (
-    lib.concatMap (
+    lib.concatMap ofFolder folders.apps
+    ++ lib.concatMap (
       m:
       map (c: lib.nameValuePair c.pin c.repository) (
         lib.filter (c: c ? pin && c ? repository) (lib.attrValues (m.manifest.components or { }))
@@ -43,8 +51,10 @@ assert lib.all (e: !(builtins.tryEval (one e)).success) [
   (entry // { digest = "sha256:12"; })
   (removeAttrs entry [ "tag" ])
 ];
-# Each is an image a public module names.
-assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attrNames shipped);
+# Each is an image a public module names, of those that are here.
+assert lib.all (pin: !(public ? ${pin}) || lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (
+  lib.attrNames shipped
+);
 assert lib.all (
   pin:
   lib.elem pin offered

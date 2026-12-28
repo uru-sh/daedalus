@@ -1,0 +1,69 @@
+# One app's folder as a module. What it says is read while the configuration is
+# evaluated (../../platform/folders.nix), and an option cannot wait for that:
+# so every app has the same two, and whatever the folder says decides only what
+# is made of them. A folder that is not whole makes nothing, and says why.
+{ id, dir, ... }:
+lib:
+lib.setDefaultModuleLocation
+  # The owner of what it defines is read from this path (inventory.nix).
+  (
+    if baseNameOf (dirOf dir) == "modules" then
+      "${toString dir}/app.json"
+    else
+      "${toString dir}/modules/${id}/app.json"
+  )
+  (
+    { config, lib, ... }:
+    let
+      inherit (config) fleet;
+      cfg = fleet.modules.${id};
+      whole = fleet.folders.index.apps ? ${id};
+      entry = fleet.folders.index.apps.${id};
+      m = entry.manifest;
+      settings = lib.mapAttrs (name: s: cfg.settings.${name} or s.default) m.settings;
+      unknown = lib.attrNames (removeAttrs cfg.settings (lib.attrNames m.settings));
+      pins = map (c: c.pin) (lib.attrValues m.components);
+      unmet = removeAttrs entry.unmet fleet.done;
+      # Why it does not run here, though its folder is right.
+      stops =
+        lib.optional (!lib.all (pin: fleet.images ? ${pin}) pins) entry.noVersion ++ lib.attrValues unmet;
+    in
+    {
+      options.fleet.modules.${id} = {
+        enable = lib.mkEnableOption id;
+        settings = lib.mkOption {
+          type = lib.types.attrsOf lib.types.raw;
+          default = { };
+          description = "What the site chose, by the names in the app's own folder.";
+        };
+      };
+      config = lib.mkIf whole (
+        lib.mkMerge [
+          {
+            fleet.placeable.${id} = {
+              inherit settings;
+              files = { };
+            };
+            # Under what a host locked, and under the versions a server proved.
+            fleet.images = lib.mapAttrs (_: lib.mkOverride 1100) entry.images;
+          }
+          (lib.mkIf cfg.enable {
+            warnings =
+              stops
+              ++ map (
+                name: "${m.name} has no setting \"${name}\", so what the site says of it does nothing"
+              ) unknown;
+          })
+          (lib.mkIf (cfg.enable && stops == [ ]) (
+            import ./planned.nix { inherit config lib; } {
+              inherit id settings;
+              inherit (m) secrets;
+              files = { };
+              logo = "${dir}/${entry.icon}";
+              asset = file: throw "${id}: ${file} is not in its app.json";
+            }
+          ))
+        ]
+      );
+    }
+  )

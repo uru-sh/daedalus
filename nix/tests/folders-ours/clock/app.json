@@ -1,0 +1,32 @@
+{
+  "version": 5,
+  "id": "clock",
+  "name": "Clock",
+  "about": "Keeps what you write, and finds it again.",
+  "category": "household",
+  "things": {
+    "clock": {
+      "from": { "kind": "image", "at": "docker.io/example/clock" },
+      "source": { "kind": "github", "at": "example/notes" },
+      "data": "one-way"
+    }
+  },
+  "runs": {
+    "clock": {
+      "internet": true,
+      "folders": { "data": "/data" },
+      "environment": {
+        "NOTES_URL": "@app.url@",
+        "NOTES_LANGUAGE": "@setting.language@"
+      },
+      "memoryMb": 128
+    }
+  },
+  "folders": { "data": { "keeps": "state" } },
+  "addresses": {
+    "web": { "run": "clock", "port": 8080, "health": "/healthz", "signIn": "home" }
+  },
+  "settings": {
+    "language": { "label": "The language it checks your spelling in", "default": "en", "choices": ["en", "es"] }
+  }
+}

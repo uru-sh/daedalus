@@ -3,14 +3,8 @@
 //! condition, no loop and no default. Nix's reader is
 //! nix/lib/manifest/names.nix.
 
+pub use daedalus_folders::names::{all, parts, Part};
 use serde_json::Value;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Part<'a> {
-    Text(&'a str),
-    /// What is between the two `@`.
-    Name(&'a str),
-}
 
 /// A name of the list, not yet whether this app has what it asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,39 +21,6 @@ pub enum Name<'a> {
     /// A need, and which of what it gives.
     Need(&'a str, &'a str),
     PartHost(&'a str),
-}
-
-/// A letter first, so that `a@b.c` and `@@` stay what they are.
-pub fn parts(text: &str) -> Vec<Part<'_>> {
-    let mut all = Vec::new();
-    let (mut from, mut at) = (0, 0);
-    while let Some(open) = text[at..].find('@').map(|i| at + i) {
-        let rest = &text[open + 1..];
-        let end = rest.find(|c: char| !c.is_ascii_alphanumeric() && !"._-".contains(c));
-        match end.filter(|e| rest[*e..].starts_with('@')) {
-            Some(end) if rest.starts_with(|c: char| c.is_ascii_alphabetic()) => {
-                if from < open {
-                    all.push(Part::Text(&text[from..open]));
-                }
-                all.push(Part::Name(&rest[..end]));
-                at = open + end + 2;
-                from = at;
-            }
-            _ => at = open + 1,
-        }
-    }
-    if from < text.len() {
-        all.push(Part::Text(&text[from..]));
-    }
-    all
-}
-
-/// The names in a text, in order.
-pub fn all(text: &str) -> impl Iterator<Item = &str> {
-    parts(text).into_iter().filter_map(|p| match p {
-        Part::Name(name) => Some(name),
-        Part::Text(_) => None,
-    })
 }
 
 pub fn read(name: &str) -> Option<Name<'_>> {

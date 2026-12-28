@@ -30,6 +30,8 @@ rustPlatform.buildRustPackage {
       # The modules whose operations it names.
       (lib.fileset.fileFilter (f: f.name == "actions.rs") ../modules)
       # What its tests need, named by its manifest: they run in the crate's gate.
+      ../../agent/folders/Cargo.toml
+      ../../agent/folders/src
       ../../agent/plan/Cargo.toml
       ../../agent/plan/src
     ];

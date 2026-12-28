@@ -786,10 +786,12 @@ mod tests {
 
     #[test]
     fn setup_steps_are_ordered_records_with_a_completion_check() {
-        let speed: Value =
-            serde_json::from_str(include_str!("../../../nix/modules/myspeed/module.json")).unwrap();
-        let facts = read("myspeed", speed.clone()).unwrap();
-        assert_eq!(facts["setup"][0]["id"], "schedule");
+        let pdf: Value = serde_json::from_str(include_str!(
+            "../../../nix/modules/stirling-pdf/module.json"
+        ))
+        .unwrap();
+        let facts = read("stirling-pdf", pdf.clone()).unwrap();
+        assert!(facts["setup"].is_array());
         for (step, bad) in [
             (json!({"id": "a"}), "setup.0.text"),
             (json!({"id": "a", "text": "x"}), "setup.0.verify"),
@@ -830,22 +832,22 @@ mod tests {
                 "setup.0.secret",
             ),
         ] {
-            let mut input = speed.clone();
+            let mut input = pdf.clone();
             input["setup"] = json!([step]);
-            names("myspeed", input, bad);
+            names("stirling-pdf", input, bad);
         }
-        let mut twice = speed.clone();
+        let mut twice = pdf.clone();
         twice["setup"] = json!([
             {"id": "a", "text": "x", "verify": "v"},
             {"id": "a", "text": "y", "verify": "v"}
         ]);
-        names("myspeed", twice, "setup.0.id");
-        let mut good = speed;
+        names("stirling-pdf", twice, "setup.0.id");
+        let mut good = pdf;
         good["setup"] = json!([
             {"id": "a", "text": "x", "service": "web", "path": "/settings", "verify": "v"},
             {"id": "b", "text": "y", "url": "https://example.com/k", "values": {"name": "box"}, "slot": "env.sops"}
         ]);
-        assert!(read("myspeed", good).is_ok());
+        assert!(read("stirling-pdf", good).is_ok());
     }
 
     #[test]
@@ -1013,8 +1015,10 @@ mod tests {
         for group in ["modules", "stacks"] {
             for dir in std::fs::read_dir(root.join(group))? {
                 let dir = dir?;
-                if dir.file_type()?.is_dir() {
-                    let file = dir.path().join("module.json");
+                let file = dir.path().join("module.json");
+                // Of the others the reader is another (folder.rs).
+                let other = dir.path().join("app.json").exists();
+                if dir.file_type()?.is_dir() && !other {
                     parse(
                         &dir.file_name().to_string_lossy(),
                         &std::fs::read_to_string(file)?,
@@ -1031,27 +1035,28 @@ mod tests {
 
     #[test]
     fn app_coverage_and_platform_limits() -> Result<()> {
-        let header = json!({"version":1,"id":"myspeed","kind":"app","name":"MySpeed","icon":"icon-chromium.svg"});
-        assert!(read("myspeed", header).is_err());
-        let speed: Value =
-            serde_json::from_str(include_str!("../../../nix/modules/myspeed/module.json"))?;
+        let header = json!({"version":1,"id":"stirling-pdf","kind":"app","name":"Stirling PDF","icon":"icon-chromium.svg"});
+        assert!(read("stirling-pdf", header).is_err());
+        let pdf: Value = serde_json::from_str(include_str!(
+            "../../../nix/modules/stirling-pdf/module.json"
+        ))?;
         for path in [
             "/services/web/healthPath",
-            "/runs/myspeed",
-            "/resources/data",
+            "/runs/stirling-pdf",
+            "/resources/training-data",
         ] {
-            let mut m = speed.clone();
+            let mut m = pdf.clone();
             let (parent, key) = path.rsplit_once('/').unwrap();
             m.pointer_mut(parent)
                 .unwrap()
                 .as_object_mut()
                 .unwrap()
                 .remove(key);
-            assert!(read("myspeed", m).is_err());
+            assert!(read("stirling-pdf", m).is_err());
         }
-        let mut exposed = speed;
+        let mut exposed = pdf;
         exposed["services"]["web"]["reach"] = json!("public");
-        assert!(read("myspeed", exposed).is_err());
+        assert!(read("stirling-pdf", exposed).is_err());
         let mut game: Value =
             serde_json::from_str(include_str!("../../../nix/modules/factorio/module.json"))?;
         game["native"]["requires"]["unknown"] = json!("not supported");

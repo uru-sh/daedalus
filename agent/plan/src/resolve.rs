@@ -1017,6 +1017,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// The last is in its folder's own words (folder.rs), and not of the catalog.
     const APPS: [&str; 12] = [
         "calibre-web",
         "cleanuparr",
@@ -1024,12 +1025,12 @@ mod tests {
         "healthchecks",
         "janitorr",
         "metube",
-        "myspeed",
         "n8n",
         "recyclarr",
         "ryot",
         "seerr",
         "stirling-pdf",
+        "notes",
     ];
 
     /// A site with every app of the catalog that is only data.
@@ -1039,8 +1040,13 @@ mod tests {
         let mut images = Map::new();
         let mut apps = Map::new();
         for id in APPS {
-            let source = std::fs::read_to_string(catalog.join(id).join("module.json")).unwrap();
-            let m = manifest::parse(id, &source).unwrap();
+            let m = match id {
+                "notes" => crate::folder::tests::notes(),
+                _ => {
+                    let source = std::fs::read_to_string(catalog.join(id).join("module.json"));
+                    manifest::parse(id, &source.unwrap()).unwrap()
+                }
+            };
             for (_, c) in records(&m["components"]) {
                 let reference = format!(
                     "{}:1.0@sha256:{}",

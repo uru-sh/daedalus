@@ -33,7 +33,8 @@ let
         };
         proxy = bridge: "the network of ${bridge}";
         vault = "/vault";
-        asset = _: /no/such/icon;
+        logo = /no/such/icon;
+        asset = name: /no/such/${name};
         subnet = _: wanted: wanted;
         front = { };
       }

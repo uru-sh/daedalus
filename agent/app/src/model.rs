@@ -302,6 +302,7 @@ mod tests {
             ..Default::default()
         },
         controller: Some(LinkStatus {
+            away: None,
             pairing_code: None,
             address: Some("box.lan:7788".into()),
             found_via: None,

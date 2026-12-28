@@ -29,8 +29,10 @@ let
   inherit (pkgs) lib;
   names = lib.importJSON ../../../agent/names/names.json;
   starters = (lib.importJSON ../../../agent/src/controller/home/starters.json).apps;
+  tested = lib.importJSON ../../tested/images.json;
 
-  # The images a new home offers, whole, by the digest it names.
+  # The images a new home offers, whole, by the digest the tested list names. A
+  # moved version says the hash it wants here.
   hashes = {
     stirling-pdf = "sha256-PWfaZ+F/slAAs+/Pii8wY+LEsVTPtyqB2kYrO5FfQCE=";
     metube = "sha256-cx0ke70SU0xzax6dAh2qQCnOjTFtXN9U8q666YZmcOQ=";
@@ -38,11 +40,14 @@ let
     chat = "sha256-3vs5rON8yT3R0zf2CH7MnYWDO7CQ03RSG7lf5bjUSTU=";
   };
   images = map (
-    { id, image, ... }:
+    { id, ... }:
+    let
+      image = tested.images.${id} or tested.withoutServer.${id};
+    in
     {
       name = lib.concatStringsSep "/" (lib.tail (lib.splitString "/" image.repository));
       dir =
-        pkgs.runCommand "${id}-image"
+        pkgs.runCommand "${id}-image-${builtins.substring 7 12 image.digest}"
           {
             nativeBuildInputs = [ pkgs.skopeo ];
             SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";

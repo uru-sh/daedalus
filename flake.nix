@@ -324,6 +324,7 @@
         };
         tested = import ./nix/tests/tested {
           inherit pkgs;
+          tree = self;
           host = mkTestHost ./nix/tests/example-host;
         };
         named-values = import ./nix/tests/named-values.nix {

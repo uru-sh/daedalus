@@ -28,6 +28,7 @@ use crate::core::allow::Entry;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
+use crate::node::containers::tested::{tested, Image};
 use crate::node::containers::Ask;
 use crate::util::{LockExt, Shutdown};
 
@@ -54,25 +55,24 @@ struct Starters {
     apps: Vec<Starter>,
 }
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Starter {
     id: String,
     does: String,
     memory_mb: u64,
-    download: BTreeMap<String, u64>,
-    image: Image,
     /// The app of the catalog a server has for it, and offers itself.
     on_server: Option<String>,
 }
 impl Starter {
-    fn image(&self) -> String {
-        format!("{}@{}", self.image.repository, self.image.digest)
+    /// Its version and size, which only the tested list says.
+    fn image(&self) -> &'static Image {
+        let image = tested().first(&self.id);
+        image.expect("a first app is in nix/tested/images.json")
     }
-}
-#[derive(Deserialize)]
-struct Image {
-    repository: String,
-    digest: String,
+    fn reference(&self) -> String {
+        let image = self.image();
+        format!("{}@{}", image.repository, image.digest)
+    }
 }
 
 /// The home as its own page draws it.
@@ -220,10 +220,7 @@ fn plan(timezone: String, ids: &BTreeSet<String>) -> Result<Plan> {
             rows::Computer {
                 timezone,
                 images: chosen()
-                    .map(|(s, _)| {
-                        let image = format!("{}@{}", s.image.repository, s.image.digest);
-                        (s.id.clone(), image)
-                    })
+                    .map(|(s, _)| (s.id.clone(), s.reference()))
                     .collect(),
                 front: true,
                 models: true,
@@ -395,7 +392,7 @@ fn unfit(
     let mut all = checks::adding(here, &added, kept);
     all.retain(|c| !server || c.id != "system");
     let image = Layer {
-        digest: s.image.digest.clone(),
+        digest: s.image().digest.clone(),
         size: download * 1_000_000,
     };
     all.push(checks::fits(here, &added, &[image], here.disk));
@@ -451,7 +448,10 @@ pub fn on_server(of: Server) -> OwnHome {
 /// NixOS has no other, and offers its other computers the same ones.
 pub fn placing() -> Result<Placing> {
     let here = picked(&site())?;
-    let images: BTreeMap<_, _> = starters().iter().map(|(s, _)| (&s.id, s.image())).collect();
+    let images: BTreeMap<_, _> = starters()
+        .iter()
+        .map(|(s, _)| (&s.id, s.reference()))
+        .collect();
     let app = |(s, m): &(Starter, Value)| {
         let entry = json!({
             "manifest": m, "enabled": here.contains(&s.id), "folders": [], "settings": {},
@@ -491,7 +491,12 @@ fn page(of: Stand<'_>) -> OwnHome {
     let all = all.filter(|(s, _)| !of.server || s.on_server.is_none());
     let apps = all.map(|(s, m)| {
         let name = m["name"].as_str().unwrap_or(&s.id).to_owned();
-        let download = s.download.get(architecture).copied().unwrap_or_default();
+        let download = s
+            .image()
+            .download
+            .get(architecture)
+            .copied()
+            .unwrap_or_default();
         let stands = match (of.runs.contains(&s.id), of.wanted.contains(&s.id)) {
             (true, _) => Stands::Runs,
             (false, true) => Stands::Coming,

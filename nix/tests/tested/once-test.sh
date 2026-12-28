@@ -1,0 +1,34 @@
+# once.sh on small trees made up here: what it lets be, and what it finds.
+set -euo pipefail
+die() { echo "FAIL: $*" >&2; exit 1; }
+d() { printf "sha256:%s" "$(printf %s "$1" | sha256sum | cut -d' ' -f1)"; }
+zeros=sha256:$(printf '0%.0s' {1..64})
+mkdir -p tree/{nix/tested,agent/src/controller/home,website/src/data}
+image() { echo "{\"repository\":\"$1\",\"tag\":\"$2\",\"digest\":\"$(d "$2")\",\"before\":[$3],\"download\":{\"amd64\":$4}}"; }
+echo "{\"images\":{\"notes\":$(image ghcr.io/a/notes 2.0.1 "\"$(d old)\"" 61)},\"withoutServer\":{\"chat\":$(image ghcr.io/b/chat v7 "" 699)}}" >tree/nix/tested/images.json
+echo '{"apps":[{"id":"notes"},{"id":"chat"}]}' >tree/agent/src/controller/home/starters.json
+page() { echo "{\"steps\":[{\"before\":\"It is $1.\"}]}" >tree/website/src/data/two-computers.json; }
+page 'from 60 to 700 MB'
+
+finds() { ! bash "$ONCE" tree >said || die "not found: $1"; grep -q "$1" said || die "no word of $1: $(cat said)"; }
+passes() { bash "$ONCE" tree >said || die "$1: $(cat said)"; }
+
+printf '%s\n' "image = \"ghcr.io/a/notes:1.0@$zeros\"" 'repository: ghcr.io/a/notes' \
+ >tree/fine
+# Another image whose name only begins the same.
+echo "ghcr.io/a/notes-plus:3@$(d plus)" >tree/longer
+printf '{\n"repository": "ghcr.io/a/notes",\n"tag": "0.0.0",\n"digest": "%s"\n}\n' "$zeros" >tree/example.json
+# Another image, further down in the same file.
+printf '"repository": "ghcr.io/a/notes"\n\n\n\n\n\n\n"x@%s"\n' "$(d x)" >tree/far
+passes "what may be there"
+
+try() { printf '%b\n' "$1" >tree/bad; finds "$2"; rm tree/bad; }
+try "{\n\"repository\": \"ghcr.io/a/notes\",\n\"tag\": \"3\",\n\"digest\": \"$(d 3)\"\n}" 'bad:4: a version of ghcr.io/a/notes'
+try "image = \"ghcr.io/b/chat:v8@$(d 8)\";" 'bad:1: a version of ghcr.io/b/chat'
+try "x = $(d 2.0.1)" 'bad:1: a fingerprint'
+try "x = $(d old)" 'bad:1: a fingerprint'
+try 'podman pull ghcr.io/b/chat:v7' 'bad:1: the tested tag'
+try '"repository": "ghcr.io/a/notes",\n"tag": "2.0.1"' 'bad:2: the tested tag'
+page 'from 60 to 500 MB' && finds 'says 60 to 500 MB'
+page 'big' && finds 'no sizes'
+echo ok

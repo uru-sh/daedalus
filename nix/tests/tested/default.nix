@@ -1,10 +1,22 @@
 # The versions a server has proven: how one gets into nix/tested/images.json
-# (test.sh), and that NixOS reads the file as it reads a host's own lock.
-{ pkgs, host }:
+# (test.sh), that NixOS reads the file as it reads a host's own lock, and that no
+# other file of `tree` writes a version of it (once.sh).
+{
+  pkgs,
+  host,
+  tree,
+}:
 let
   inherit (pkgs) lib;
   read = import ../../platform/lib/tested-images.nix { inherit lib; };
   shipped = read (builtins.readFile ../../tested/images.json);
+  # The first apps that a server has another for, and their own manifests.
+  others = read (
+    builtins.toJSON { images = (lib.importJSON ../../tested/images.json).withoutServer; }
+  );
+  home = ../../../agent/src/controller/home;
+  offered = map (app: app.id) (lib.importJSON (home + "/starters.json")).apps;
+  own = pin: (lib.importJSON (home + "/${pin}.json")).components;
   digest = "sha256:" + lib.concatStrings (lib.replicate 64 "e");
   entry = {
     repository = "ghcr.io/a/demo";
@@ -33,6 +45,15 @@ assert lib.all (e: !(builtins.tryEval (one e)).success) [
 ];
 # Each is an image a public module names.
 assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attrNames shipped);
+assert lib.all (
+  pin:
+  lib.elem pin offered
+  && lib.any (c: c.pin or "" == pin && lib.hasPrefix "${c.repository}:" others.${pin}) (
+    lib.attrValues (own pin)
+  )
+) (lib.attrNames others);
+# Each first app has one version.
+assert lib.all (id: (shipped ? ${id}) != (others ? ${id})) offered;
 # A host's own choice stands; where it made none, the proven one.
 assert lib.all (pin: images.${pin} == locked.${pin} or shipped.${pin}) (lib.attrNames shipped);
 assert lib.all (pin: images.${pin} == locked.${pin}) (lib.attrNames locked);
@@ -47,8 +68,11 @@ pkgs.runCommand "tested"
     ];
     PROVE = ../../tested/prove.sh;
     CURL = ./curl.sh;
+    ONCE = ./once.sh;
   }
   ''
     bash ${./test.sh}
+    bash ${./once-test.sh}
+    bash $ONCE ${tree}
     touch $out
   ''

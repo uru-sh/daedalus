@@ -158,7 +158,7 @@ in
       default = { };
       example = {
         chat = {
-          machine = "a2272f1b0bdac468";
+          machine = "5f1c9a0e7b3d4826";
           kind = "lemonade";
           model = "Qwen3-8B-GGUF";
           revision = 1;

@@ -87,6 +87,15 @@ shot daedalus run <driver>.mjs [label]
 Read `events.json` in the run dir before trusting the PNGs; the baseline
 is zero page errors.
 
+## Where knowledge is
+
+Each folder says what must be known about it in its own `AGENTS.md`: traps, decisions,
+hacks, what we wait for. It loads when you Read a file there, not when you `cat` one, and
+it is gone after a compaction: Read it again. When you learn, decide or work around
+something, write it there in the same commit; `.claude/rules/knowledge.md` says where
+each kind of fact goes and what is never written. This repository is public: a fact of
+one home goes to that home's configuration.
+
 ## The rules are the guides
 
 - `.claude/rules/daedalus-app.md` (loads on `ui/**`): the architecture

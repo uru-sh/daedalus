@@ -122,25 +122,6 @@ PGPASSWORD="$(sudo grep '^POSTGRES_PASSWORD=' <machineState>/app-db/cluster/env 
   pg psql -U postgres -d postgres -c "ALTER ROLE foo CONNECTION LIMIT 10;"
 ```
 
-## File storage for apps
-
-Apps store user uploads as a `bytea` column in their own database.
-Constraints: ≤ ~10 MB per file, total per-app volume in the low GBs.
-Past that, separate object storage is the answer, not a bigger cluster.
-
-Example schema:
-
-```sql
-CREATE TABLE uploads (
-  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id    uuid NOT NULL,
-  filename    text NOT NULL,
-  content_type text NOT NULL,
-  bytes       bytea NOT NULL,
-  created_at  timestamptz NOT NULL DEFAULT now()
-);
-```
-
 ## Backups
 
 **One whole-cluster dump** (covers every app):

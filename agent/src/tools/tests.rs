@@ -563,3 +563,25 @@ fn the_last_line_is_what_is_told() {
     assert_eq!(last_line(" \n"), "It said nothing.");
     assert_eq!(last_line(&"x".repeat(400)).len(), 200);
 }
+
+/// A program that another thread was just starting holds the lock a moment longer.
+#[test]
+fn a_lock_that_is_let_go_at_once_is_waited_for() {
+    use super::keep::alone;
+    let stop = crate::util::Shutdown::new();
+    let root = std::env::temp_dir().join(format!("daedalus-alone-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let held = crate::os::lock_exclusive(&root.join("lock")).unwrap();
+    let lets_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(250));
+        drop(held);
+    });
+    assert_eq!(alone(&root, &stop, || Ok(())), Ok(()));
+    lets_go.join().unwrap();
+    // One that is really at work is said.
+    let _held = crate::os::lock_exclusive(&root.join("lock")).unwrap();
+    assert!(alone(&root, &stop, || Ok(()))
+        .unwrap_err()
+        .contains("at work"));
+    std::fs::remove_dir_all(&root).unwrap();
+}

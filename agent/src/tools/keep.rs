@@ -101,8 +101,8 @@ pub struct Keeper(Shutdown);
 
 impl Keeper {
     pub fn start(setup: Setup, door: Box<dyn Door>) -> Self {
-        let stop = Shutdown::new();
         let mut keep = Keep::new(setup);
+        let stop = keep.stop.clone();
         let until = stop.clone();
         let run = move || {
             while !until.is_stopped() {
@@ -155,6 +155,7 @@ pub(super) struct Keep {
     tried: BTreeMap<String, Tried>,
     doing: Doing,
     work: Option<JoinHandle<Done>>,
+    stop: Shutdown,
 }
 
 /// Outcomes kept for the page.
@@ -171,6 +172,7 @@ impl Keep {
             tried: BTreeMap::new(),
             doing: Doing::default(),
             work: None,
+            stop: Shutdown::new(),
         }
     }
 
@@ -363,13 +365,14 @@ impl Keep {
     fn start(&mut self, job: Job) {
         let at = Arc::clone(&self.at);
         let doing = Arc::clone(&self.doing);
+        let stop = self.stop.clone();
         let run = move || match job {
             Job::Put(tool, want) => {
-                let result = put(&at, tool, &want, &doing);
+                let result = put(&at, tool, &want, &doing, &stop);
                 Done::Kept(tool, Some(want), result)
             }
             Job::Remove(tool) => {
-                let result = alone(&at.spot.root, || {
+                let result = alone(&at.spot.root, &stop, || {
                     at.spot.remove(tool, &crate::os::runs_from)
                 });
                 Done::Kept(tool, None, result)
@@ -405,15 +408,32 @@ impl Keep {
 }
 
 /// One process at a time changes these folders.
-fn alone(root: &Path, f: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+pub(super) fn alone(
+    root: &Path,
+    stop: &Shutdown,
+    f: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
     std::fs::create_dir_all(root).map_err(|e| format!("its folder: {e}"))?;
-    let Some(_held) = crate::os::lock_exclusive(&root.join("lock")) else {
-        return Err("another program of Daedalus is at work on the tools".into());
-    };
-    f()
+    // The lock of a job that ended is still held by a program that another
+    // thread was just starting, until that one is started.
+    for _ in 0..10 {
+        if let Some(_held) = crate::os::lock_exclusive(&root.join("lock")) {
+            return f();
+        }
+        if stop.wait(Duration::from_millis(100)) {
+            break;
+        }
+    }
+    Err("another program of Daedalus is at work on the tools".into())
 }
 
-fn put(at: &Setup, tool: &Tool, want: &WantedTool, doing: &Doing) -> Result<(), String> {
+fn put(
+    at: &Setup,
+    tool: &Tool,
+    want: &WantedTool,
+    doing: &Doing,
+    stop: &Shutdown,
+) -> Result<(), String> {
     let none = "its maker has no build for this computer";
     let system = at.system.ok_or(none)?;
     let named = want.builds.get(system).ok_or(none)?;
@@ -445,7 +465,7 @@ fn put(at: &Setup, tool: &Tool, want: &WantedTool, doing: &Doing) -> Result<(), 
         };
         *doing.lock_ok() = Some((tool.id.clone(), words));
     };
-    alone(&at.spot.root, || {
+    alone(&at.spot.root, stop, || {
         let mut hands = Hands {
             fetch: &mut fetch,
             ask: &|p| ask(tool, p),

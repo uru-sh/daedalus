@@ -159,7 +159,8 @@ server's (`src/controller/home.rs`, which has the table of its folders).
   (`home.door`), and the page asks for a name and a passkey, or a password where
   the browser makes no passkey.
 - **The first apps** are those of `src/controller/home/starters.json`, carried
-  by the runner of every computer (`src/controller/home/apps.rs`).
+  by the runner of every computer (`src/controller/home/apps.rs`). Their versions
+  and sizes are the tested ones, in `nix/tested/images.json` and nowhere else.
 - **AI models** answer at one address, as OpenAI does, from whichever computer of
   the home allows it ("Run models", asked on each computer). There is no LiteLLM:
   `src/controller/home/models.rs` knows what each computer has, and

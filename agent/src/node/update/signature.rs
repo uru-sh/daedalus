@@ -27,13 +27,21 @@ pub fn verifying_keys() -> Result<Vec<VerifyingKey>> {
 /// -rawin` writes it) over `MANIFEST_CONTEXT` then the manifest's bytes,
 /// against any of `keys`.
 pub fn verify_manifest(manifest: &[u8], sig: &[u8], keys: &[VerifyingKey]) -> Result<()> {
-    let sig = Signature::from_slice(sig).context("the signature is not 64 bytes")?;
-    let mut signed = Vec::with_capacity(MANIFEST_CONTEXT.len() + manifest.len());
-    signed.extend_from_slice(MANIFEST_CONTEXT);
-    signed.extend_from_slice(manifest);
-    if keys.iter().any(|k| k.verify_strict(&signed, &sig).is_ok()) {
+    if signed(MANIFEST_CONTEXT, manifest, sig, keys)? {
         Ok(())
     } else {
         bail!("the manifest's signature matches no release key")
     }
+}
+
+/// Whether one of `keys` signed `text` as what `context` says it is.
+pub(crate) fn signed(
+    context: &[u8],
+    text: &[u8],
+    sig: &[u8],
+    keys: &[VerifyingKey],
+) -> Result<bool> {
+    let sig = Signature::from_slice(sig).context("the signature is not 64 bytes")?;
+    let signed = [context, text].concat();
+    Ok(keys.iter().any(|k| k.verify_strict(&signed, &sig).is_ok()))
 }

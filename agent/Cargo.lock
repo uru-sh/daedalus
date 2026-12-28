@@ -1254,6 +1254,7 @@ version = "0.1.0"
 dependencies = [
  "daedalus-controller-core",
  "daedalus-names",
+ "daedalus-pins",
  "daedalus-plan",
  "serde",
  "serde_json",

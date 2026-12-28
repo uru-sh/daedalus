@@ -1,0 +1,186 @@
+{
+  "format": 1,
+  "made": "2026-12-28T20:24:28Z",
+  "things": {
+    "calibre-web": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:034dfd0aafa7a7e44c6c114e22ba02d2540b9daa877a6ca1e047d03e36b78450",
+          "size": 612503590
+        },
+        "linux-x64": {
+          "digest": "sha256:1297be5207318acea7030884a2d283ef3e805c745eaeaa4c5602bc3dc9b7f47a",
+          "size": 623764274
+        }
+      },
+      "from": "docker.io/crocodilestick/calibre-web-automated:v4.0.8",
+      "version": "4.0.8"
+    },
+    "chat": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:e56d3b24c2574041d61888937d0b8557e41a40f1594834a6634a05bbb28edf11",
+          "size": 266101935
+        },
+        "linux-x64": {
+          "digest": "sha256:87153f4ecd1ac8fff2fdb730b94f381ca63fd0f26b4d9a0bdb165cbfbb97dba7",
+          "size": 265353799
+        }
+      },
+      "from": "ghcr.io/open-webui/open-webui:v0.14.3-slim",
+      "version": "0.14.3-slim"
+    },
+    "cleanuparr": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:11e53e03790d8ec7eed6cf3c87358d822dd85df0f94cd34e99d072d999983dae",
+          "size": 209338425
+        },
+        "linux-x64": {
+          "digest": "sha256:fbee9a783d642354b0a9340d1965cbc8336bb819b28254b56bba088229fb29d6",
+          "size": 219713608
+        }
+      },
+      "from": "ghcr.io/cleanuparr/cleanuparr:2.11.5",
+      "version": "2.11.5"
+    },
+    "factorio": {
+      "builds": {
+        "linux-x64": {
+          "digest": "sha256:2b031bc1ec51e437a90b24266ce87f82362b4d16670e3804688610b4ac03b608",
+          "size": 54671061
+        }
+      },
+      "from": "docker.io/ofsm/ofsm:0.10.1",
+      "version": "0.10.1"
+    },
+    "grocy": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:87dfd08b0b2b056007c5a36eea4024271ba83a558b69adec13a18db6aa0fbc62",
+          "size": 88502018
+        },
+        "linux-x64": {
+          "digest": "sha256:075fc872f845b7353034f0f3780b8bbfc7f29ed996b48522178728f39b298764",
+          "size": 87947152
+        }
+      },
+      "from": "docker.io/linuxserver/grocy:v4.8.0-ls355",
+      "version": "4.8.0-ls355"
+    },
+    "healthchecks": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:d78040e9f60b8a409d7a3105b36970a5625683b8014f841dfca8b8dc80e0398b",
+          "size": 106571138
+        },
+        "linux-x64": {
+          "digest": "sha256:bc906a0dbb30ab78eb5d73ce359b3ffc51e82bb87577b10040738caf8639a66f",
+          "size": 106830309
+        }
+      },
+      "from": "docker.io/healthchecks/healthchecks:v5.0.3",
+      "version": "5.0.3"
+    },
+    "janitorr": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:2937aeb98c2355d71ee20ba5c5f54a55995d63c35b61843e5da213f910229bee",
+          "size": 176609077
+        },
+        "linux-x64": {
+          "digest": "sha256:eb8f3f3ff5c92d1dc01475807252082ffdb0df8bde9805b169e60dead711b1d2",
+          "size": 179065834
+        }
+      },
+      "from": "ghcr.io/schaka/janitorr:jvm-v2.2.2",
+      "version": "2.2.2"
+    },
+    "mac-linux": {
+      "builds": {
+        "mac-arm64": {
+          "digest": "sha256:a39ca94155d95f0418a82495f8fcdbdd4e4b417bf78d4df3d170de8fb7cfcd6b",
+          "size": 98205460,
+          "unpacked": 634662591
+        }
+      },
+      "data": "same",
+      "from": "https://github.com/uru-sh/daedalus/releases/download/mac-linux-v3/linux-arm64.tar.xz",
+      "needs": [
+        "linux-2"
+      ],
+      "version": "3"
+    },
+    "metube": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:a5a2469d3410bf977aa0543cee208ea464a03c535602f9ba4c6071f132d566e8",
+          "size": 285141686
+        },
+        "linux-x64": {
+          "digest": "sha256:92d68341e7ecd7cb26264787cd82f3e5e6f8a6618bce76ed58234fdf2094859f",
+          "size": 297458549
+        }
+      },
+      "from": "ghcr.io/alexta69/metube:2026.12.24",
+      "version": "2026.12.24"
+    },
+    "myspeed": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:3fc9adb4cc53fc2a24dee4dd1ebde1775a7d151031d8b1e34e064a05a77fd758",
+          "size": 61892506
+        },
+        "linux-x64": {
+          "digest": "sha256:3fbf1e2908079dbd10651c2b4f9550c4163a0d6e42110dd395a19cf3f8063879",
+          "size": 62274369
+        }
+      },
+      "from": "docker.io/germannewsmaker/myspeed:1.0.9",
+      "version": "1.0.9"
+    },
+    "recyclarr": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:6ad68b244169357efc2a3238d384d3fb0825e9100ce8cf627c11f64bbce02c2d",
+          "size": 77835675
+        },
+        "linux-x64": {
+          "digest": "sha256:74a1704e02d10c27f2fe561302e455e10f9f338c8981e310604d47a57b849333",
+          "size": 80113390
+        }
+      },
+      "from": "ghcr.io/recyclarr/recyclarr:9.2.0",
+      "version": "9.2.0"
+    },
+    "seerr": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:1d675c282584c86039a4c883f9b2bbb408da8921994a301d0e1f1c4e87d3f123",
+          "size": 147101251
+        },
+        "linux-x64": {
+          "digest": "sha256:ccddd8e5c5b026790b447f4c97937751083227584c793864db218b460def7959",
+          "size": 146831099
+        }
+      },
+      "from": "ghcr.io/seerr-team/seerr:v3.5.2",
+      "version": "3.5.2"
+    },
+    "stirling-pdf": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:660d9606f192b5d6a0c79b36b0fffa1c875d9eabe60eae7e40f8914ab3f9e54c",
+          "size": 687175241
+        },
+        "linux-x64": {
+          "digest": "sha256:5f31be8fcd60e9314e02a3530388b052b14e319dbad1279fd2472312af73a4a2",
+          "size": 699087353
+        }
+      },
+      "from": "docker.io/stirlingtools/stirling-pdf:3.6.3",
+      "version": "3.6.3"
+    }
+  },
+  "until": "2027-03-28"
+}

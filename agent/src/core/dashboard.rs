@@ -115,6 +115,7 @@ pub fn sample() -> Dashboard {
                 newer: Some(crate::node::containers::ContainerNewer {
                     version: "2.0".into(),
                     changes_data: true,
+                    waits: None,
                 }),
                 waiting: None,
                 without: Vec::new(),

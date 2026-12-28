@@ -278,7 +278,7 @@ fn the_page_says_when_the_catalog_has_another_version() {
         };
         places("memos", &catalog(), &all, Some(had), Some(1)).unwrap()
     };
-    let same = catalog().plan("memos", "studio", &[]).unwrap();
+    let same = catalog().plan("memos", "studio", None, &[]).unwrap();
     assert!(!had(mark(&same, "memos")).newer);
     let old = had("old".into());
     assert!(old.newer);

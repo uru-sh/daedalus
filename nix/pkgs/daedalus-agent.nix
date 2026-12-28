@@ -47,7 +47,7 @@ let
         (catalog + "/myspeed/module.json")
         (catalog + "/stirling-pdf/module.json")
         ../lib/plan/assets
-        ../tested/images.json
+        ../tested/list.json
         (crate + "/controller-core")
         (crate + "/queries")
         (crate + "/names")

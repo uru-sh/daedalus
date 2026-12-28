@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
+use daedalus_pins::{Build, List};
 use daedalus_plan::document::Plan;
 use daedalus_plan::resolve::{resolve, Choices, Input};
 use daedalus_plan::rows;
@@ -28,8 +29,9 @@ use crate::core::allow::Entry;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
-use crate::node::containers::tested::{tested, Image};
-use crate::node::containers::Ask;
+use crate::node::containers::tested::{no_build, reference, system, Tested};
+use crate::node::containers::{Ask, ContainersReport};
+use crate::node::tested;
 use crate::util::{LockExt, Shutdown};
 
 const STARTERS: &str = include_str!("starters.json");
@@ -64,14 +66,12 @@ struct Starter {
     on_server: Option<String>,
 }
 impl Starter {
-    /// Its version and size, which only the tested list says.
-    fn image(&self) -> &'static Image {
-        let image = tested().first(&self.id);
-        image.expect("a first app is in nix/tested/images.json")
-    }
-    fn reference(&self) -> String {
-        let image = self.image();
-        format!("{}@{}", image.repository, image.digest)
+    /// Its version for `architecture`, and what it downloads, which only the
+    /// tested list says. None when that has none this computer can run.
+    fn image(&self, list: &List, architecture: &str) -> Option<(String, Build)> {
+        let system = system(architecture);
+        let (release, build) = Tested(list).first(&self.id, system)?;
+        Some((reference(release, system)?, build.clone()))
     }
 }
 
@@ -205,6 +205,13 @@ fn timezone() -> String {
         .unwrap_or_else(|| "Etc/UTC".into())
 }
 
+/// What each of `all` is here: its image, by its own name.
+fn images<'a>(all: impl Iterator<Item = &'a (Starter, Value)>) -> BTreeMap<String, String> {
+    let (list, architecture) = (tested::list(), architecture(&this_computer()));
+    all.filter_map(|(s, _)| Some((s.id.clone(), s.image(&list, architecture)?.0)))
+        .collect()
+}
+
 /// What the plan calls this computer: not its own name, which a person changes.
 const MACHINE: &str = "home";
 
@@ -219,9 +226,7 @@ fn plan(timezone: String, ids: &BTreeSet<String>) -> Result<Plan> {
             MACHINE.into(),
             rows::Computer {
                 timezone,
-                images: chosen()
-                    .map(|(s, _)| (s.id.clone(), s.reference()))
-                    .collect(),
+                images: images(chosen()),
                 front: true,
                 models: true,
             },
@@ -338,7 +343,8 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     if let Some(other) = here.iter().find(|id| known(id).is_none()) {
         anyhow::bail!("{other} was put on this computer by hand, and it would go. Take it away first with sudo daedalus-agent containers undo");
     }
-    let plan = plan(timezone(), &wanted)?;
+    let mut plan = plan(timezone(), &wanted)?;
+    stay(&mut plan, &report);
     b.asked = Some(
         shared
             .containers
@@ -346,6 +352,18 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
             .map_err(|e| anyhow!(e))?,
     );
     Ok(true)
+}
+
+/// One more app moves none that is here to another version.
+fn stay(plan: &mut Plan, here: &ContainersReport) {
+    for app in &here.apps {
+        let runs = plan.apps.get_mut(&app.id).map(|a| &mut a.runs);
+        for (name, run) in runs.into_iter().flatten() {
+            if let Some(now) = app.runs.iter().find(|r| r.name == *name) {
+                run.image.clone_from(&now.image);
+            }
+        }
+    }
 }
 
 /// Somebody picked `id`, or presses again after something went wrong.
@@ -382,9 +400,12 @@ fn unfit(
     s: &Starter,
     name: &str,
     here: &Here,
-    (download, kept): (u64, u64),
+    (image, kept): (Option<&Build>, u64),
     server: bool,
 ) -> Option<String> {
+    let Some(image) = image else {
+        return Some(format!("{}.", no_build(name, architecture(here))));
+    };
     let added = Added {
         names: vec![name.into()],
         memory: s.memory_mb * MB,
@@ -392,8 +413,8 @@ fn unfit(
     let mut all = checks::adding(here, &added, kept);
     all.retain(|c| !server || c.id != "system");
     let image = Layer {
-        digest: s.image().digest.clone(),
-        size: download * 1_000_000,
+        digest: image.digest.clone(),
+        size: image.size,
     };
     all.push(checks::fits(here, &added, &[image], here.disk));
     checks::wrong(&all)
@@ -448,10 +469,7 @@ pub fn on_server(of: Server) -> OwnHome {
 /// NixOS has no other, and offers its other computers the same ones.
 pub fn placing() -> Result<Placing> {
     let here = picked(&site())?;
-    let images: BTreeMap<_, _> = starters()
-        .iter()
-        .map(|(s, _)| (&s.id, s.reference()))
-        .collect();
+    let images = images(starters().iter());
     let app = |(s, m): &(Starter, Value)| {
         let entry = json!({
             "manifest": m, "enabled": here.contains(&s.id), "folders": [], "settings": {},
@@ -486,17 +504,12 @@ fn page(of: Stand<'_>) -> OwnHome {
     let here = this_computer();
     let kept = of.wanted.iter().filter_map(|id| known(id));
     let kept: u64 = kept.map(|s| s.memory_mb * MB).sum();
-    let architecture = architecture(&here);
+    let (list, architecture) = (tested::list(), architecture(&here));
     let all = starters().iter();
     let all = all.filter(|(s, _)| !of.server || s.on_server.is_none());
     let apps = all.map(|(s, m)| {
         let name = m["name"].as_str().unwrap_or(&s.id).to_owned();
-        let download = s
-            .image()
-            .download
-            .get(architecture)
-            .copied()
-            .unwrap_or_default();
+        let image = s.image(&list, architecture).map(|(_, build)| build);
         let stands = match (of.runs.contains(&s.id), of.wanted.contains(&s.id)) {
             (true, _) => Stands::Runs,
             (false, true) => Stands::Coming,
@@ -505,14 +518,14 @@ fn page(of: Stand<'_>) -> OwnHome {
         HomeApp {
             address: (of.address)(&s.id).filter(|_| stands == Stands::Runs),
             problem: match stands {
-                Stands::Offered => unfit(s, &name, &here, (download, kept), of.server),
+                Stands::Offered => unfit(s, &name, &here, (image.as_ref(), kept), of.server),
                 Stands::Coming => of.problem.clone(),
                 Stands::Runs => None,
             },
             id: s.id.clone(),
             name,
             does: s.does.clone(),
-            download,
+            download: image.map_or(0, |i| i.size.div_ceil(1_000_000)),
             memory: s.memory_mb,
             stands,
         }

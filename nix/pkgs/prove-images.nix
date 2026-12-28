@@ -1,10 +1,9 @@
 # `nix run .#prove-images -- /etc/nixos .`: what this server has proven, into
-# nix/tested/images.json. `podman` is the server's own, not pinned here.
+# nix/tested/list.json. `podman` is the server's own, not pinned here.
 {
   writeShellApplication,
   coreutils,
   curl,
-  diffutils,
   gawk,
   git,
   gnugrep,
@@ -16,7 +15,6 @@ writeShellApplication {
   runtimeInputs = [
     coreutils
     curl
-    diffutils
     gawk
     git
     gnugrep

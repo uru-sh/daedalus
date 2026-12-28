@@ -25,8 +25,9 @@ rustPlatform.buildRustPackage {
       (crate + "/src")
       ../../agent/controller-core
       ../../agent/names
+      ../../agent/pins
       ../../agent/src/controller/home/starters.json
-      ../tested/images.json
+      ../tested/list.json
       # The modules whose operations it names.
       (lib.fileset.fileFilter (f: f.name == "actions.rs") ../modules)
       # What its tests need, named by its manifest: they run in the crate's gate.

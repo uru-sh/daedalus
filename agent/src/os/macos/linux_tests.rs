@@ -33,11 +33,23 @@ fn a_new_image_that_does_not_come_up_goes_back_and_is_not_tried_again() {
     assert_eq!(i.previous.as_deref(), Some("four"));
 }
 
+/// The list an agent is built with has a Linux it can talk to; a word it does
+/// not know, and an image for another processor, are left alone.
 #[test]
-fn the_pin_is_read_and_is_of_this_protocol() {
-    let p: Pin = serde_json::from_str(PIN).unwrap();
-    assert_eq!(p.protocol, PROTOCOL, "make a new image and pin it");
-    assert_eq!(p.sha256.len(), 64);
+fn the_list_has_a_linux_for_this_agent() {
+    let text = include_bytes!("../../../../nix/tested/list.json");
+    let mut list = List::read(text).unwrap();
+    let ours = listed(&list).expect("make a new image and put it on the list");
+    let (url, build) = parts(&ours).unwrap();
+    assert!(url.starts_with("https://") && build.unpacked.is_some());
+    // A later one that talks another way: the one before it still serves.
+    let linux = list.things.get_mut("mac-linux").unwrap();
+    linux.before = vec![linux.now.clone()];
+    linux.now.needs = vec!["linux-99".into()];
+    linux.now.version = "99".into();
+    assert_eq!(listed(&list), Some(ours));
+    list.things.get_mut("mac-linux").unwrap().before.clear();
+    assert_eq!(listed(&list), None);
 }
 
 /// helper.swift and this agree on what neither can import from the other.
@@ -88,39 +100,30 @@ fn only_the_pinned_image_is_kept() {
     tar.args(["kernel", "initrd", "root.img"]);
     exec::stdout_or(tar, QUICK, Text::Lossy).unwrap();
     let body = std::fs::read(dir.join("t")).unwrap();
-    let (size, sha256) = hash(&mut &body[..], std::io::sink(), &|| false).unwrap();
-    let pin = |body: &[u8]| Pin {
-        url: Some(served(body.to_vec())),
-        sha256: sha256.clone(),
+    let (size, sha) = hash(&mut &body[..], std::io::sink(), &|| false).unwrap();
+    let build = Build {
+        digest: format!("sha256:{sha}"),
         size,
-        unpacked: 1,
-        protocol: PROTOCOL,
+        unpacked: None,
     };
+    let get = |body: &[u8], off: bool| fetch(&served(body.to_vec()), &build, &images, &|| off);
 
     let mut other = body.clone();
     other[40] ^= 1;
     let mut longer = body.clone();
     longer.push(0);
     for bad in [&other[..], &longer, &body[..body.len() - 1]] {
-        assert!(fetch(&pin(bad), &images, &|| false).is_err());
-        assert!(!images.join(&sha256).exists());
+        assert!(get(bad, false).is_err());
+        assert!(!images.join(&sha).exists());
     }
     // Switched off while it comes: given up, and nothing of it is kept.
-    let off = fetch(&pin(&body), &images, &|| true).unwrap_err();
+    let off = get(&body, true).unwrap_err();
     assert!(off.contains("given up"), "{off}");
-    assert!(!images.join(&sha256).exists());
-    fetch(&pin(&body), &images, &|| false).unwrap();
-    let kept = std::fs::read_to_string(images.join(&sha256).join("root.img")).unwrap();
+    assert!(!images.join(&sha).exists());
+    get(&body, false).unwrap();
+    let kept = std::fs::read_to_string(images.join(&sha).join("root.img")).unwrap();
     assert_eq!(kept, "root.img");
     assert!(!images.join("new").exists());
-
-    let unpublished = Pin {
-        url: None,
-        ..pin(&body)
-    };
-    assert!(fetch(&unpublished, &images, &|| false)
-        .unwrap_err()
-        .contains("no Linux for apps yet"));
     std::fs::remove_dir_all(dir).unwrap();
 }
 

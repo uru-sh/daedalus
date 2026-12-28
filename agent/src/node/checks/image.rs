@@ -264,10 +264,9 @@ mod tests {
     #[test]
     #[ignore = "needs the internet"]
     fn a_real_image_has_a_size() {
-        let heavy = crate::node::containers::tested::tested().pin("metube");
-        let heavy = heavy
-            .map(|i| format!("{}@{}", i.repository, i.digest))
-            .unwrap();
+        let list = crate::node::tested::list();
+        let heavy = &list.things["metube"].now;
+        let heavy = crate::node::containers::tested::reference(heavy, "linux-x64").unwrap();
         for (r, least) in [
             ("docker.io/valkey/valkey@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d", 40),
             (heavy.as_str(), 200),

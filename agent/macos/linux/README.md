@@ -20,7 +20,7 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 |------|------|
 | `helper.swift`, `helper.sh` | the machine program; compiled and signed, with `entitlements.plist` |
 | `image.sh` | makes the Linux: Debian 13 as it was on one day, podman, the agent |
-| `pin.json` | the image this agent brings, by its SHA-256 |
+| `mac-linux` in `nix/tested/list.json` | the image a Mac runs, by its fingerprint (`agent/pins/README.md`) |
 | `e2e.sh`, `e2e/` | everything on a real Mac, from nothing to nothing |
 | `NOTES.md` | what was measured, and how |
 
@@ -52,9 +52,11 @@ When Debian has security updates move `snapshot` and `SOURCE_DATE_EPOCH` in
 
 1. Merge, then push a tag `mac-linux-v<n>`: `.github/workflows/mac-linux.yml`
    builds it twice, compares, and publishes a release that is not the latest.
-2. Commit the pin the run prints as `pin.json`.
-3. The next agent release brings it.
+2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`. While older
+   agents talk the way before (`needs`), its version stays under `before`.
+3. The next list that is signed brings it, and so does the next agent. A Mac moves to
+   it when Daedalus starts there next.
 
 To try one that is not published: `image.sh` on an arm64 Debian, its `pin.json`
-with a `url` as `<data>/linux-pin.json` on the Mac, `containers on`.
+with a `from` as `<data>/linux-pin.json` on the Mac, `containers on`.
 `e2e.sh IMAGE [IMAGE2]` does all of it in a folder of its own.

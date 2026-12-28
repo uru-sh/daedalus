@@ -1,6 +1,7 @@
 //! What a NixOS machine needs beside `site/`: the flake that builds it, the
 //! owner's folders and who can open its secrets.
 use crate::{Answers, Files};
+use daedalus_pins::{List, Next};
 use serde_json::{json, Value};
 
 /// Where the engine is published.
@@ -37,8 +38,8 @@ fn images() -> Option<String> {
     let first: Value = serde_json::from_str(include_str!("images.json")).ok()?;
     let starters = include_str!("../../src/controller/home/starters.json");
     let starters: Value = serde_json::from_str(starters).ok()?;
-    let tested = include_str!("../../../nix/tested/images.json");
-    let tested: Value = serde_json::from_str(tested).ok()?;
+    let here = daedalus_pins::here()?;
+    let tested = List::read(include_bytes!("../../../nix/tested/list.json")).ok()?;
     let mut images = first["images"].as_object()?.clone();
     for app in starters["apps"].as_array()? {
         // A server has an app of its own for it.
@@ -46,9 +47,13 @@ fn images() -> Option<String> {
             continue;
         }
         let id = app["id"].as_str()?;
-        let image = tested["images"].get(id)?;
-        let pin = ["repository", "tag", "digest"].map(|k| (k.to_owned(), image[k].clone()));
-        images.insert(id.into(), Value::Object(pin.into_iter().collect()));
+        let Next::To(release) = tested.things.get(id)?.first(here, &[]) else {
+            return None;
+        };
+        let (repository, tag) = release.from.as_ref()?.rsplit_once(':')?;
+        let digest = &release.builds.get(here)?.digest;
+        let pin = json!({ "repository": repository, "tag": tag, "digest": digest });
+        images.insert(id.into(), pin);
     }
     String::from_utf8(crate::managed(json!({ "images": images }))?).ok()
 }

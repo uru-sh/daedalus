@@ -127,6 +127,17 @@ struct Known {
     reached: bool,
 }
 
+impl Known {
+    /// None while the computer has not said it.
+    fn processor(&self) -> Option<&str> {
+        self.node.arch.as_deref().filter(|a| *a != "unknown")
+    }
+}
+
+fn processor<'a>(all: &'a [Known], id: &str) -> Option<&'a str> {
+    all.iter().find(|k| k.node.id == id)?.processor()
+}
+
 fn known(registry: &Registry) -> Vec<Known> {
     let line = registry.line();
     let all = registry.list().into_iter();
@@ -193,13 +204,15 @@ fn places(
     let entry = placing.apps.get(app)?;
     let asks = entry.asks();
     let every: Vec<String> = asks.iter().map(|a| a.id.clone()).collect();
-    let plan = placing.plan(app, "another-computer", &every);
+    let plan = placing.plan(app, "another-computer", None, &every);
     let without = plan.as_ref().ok();
     let without = without.and_then(|p| p.apps.get(app).map(|a| a.goes_without()));
     // As it would be put there today, with what that computer has.
     let today = placed.as_ref().and_then(|p| {
         let entered: Vec<String> = p.entered.iter().cloned().collect();
-        placing.plan(app, &p.computer_name, &entered).ok()
+        placing
+            .plan(app, &p.computer_name, processor(all, &p.computer), &entered)
+            .ok()
     });
     let newer = match (&placed, today) {
         (Some(p), Some(plan)) => p.now == Now::Runs && p.mark != mark(&plan, app),
@@ -387,7 +400,7 @@ fn decide(
         return Err(format!("{name} needs {what}. Enter it first."));
     }
     let plan = placing
-        .plan(&app, &k.name, &entered)
+        .plan(&app, &k.name, k.processor(), &entered)
         .map_err(|why| why.join(" "))?;
     let on = Computer {
         id: computer,

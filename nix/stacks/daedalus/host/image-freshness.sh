@@ -140,6 +140,14 @@ while IFS=$'\t' read -r name image repo tag pinned; do
   remote=${remote_cache[$image]}
   err=${error_cache[$image]}
 
+  # The tested list pins the build of one processor (agent/pins/README.md). The
+  # tag has not moved while it still names that build.
+  if [ -z "$err" ] && [ "$remote" != "$pinned" ] &&
+    timeout 45 skopeo inspect --raw "docker://$image" 2>/dev/null |
+    jq -e --arg d "$pinned" 'any(.manifests[]?; .digest == $d)' >/dev/null; then
+    remote=$pinned
+  fi
+
   moved=false
   created=""
   remote_version=""

@@ -125,7 +125,7 @@ fn a_word_in_its_file_changes_the_answer() {
 
 #[test]
 fn the_plan_is_for_that_computer_alone_and_has_no_value() {
-    let plan = catalog().plan("memos", "studio", &[]).unwrap();
+    let plan = catalog().plan("memos", "studio", None, &[]).unwrap();
     assert_eq!(plan.machine, "studio");
     assert_eq!(plan.apps.keys().collect::<Vec<_>>(), ["memos"]);
     let app = &plan.apps["memos"];
@@ -151,7 +151,7 @@ fn the_apps_own_files_travel_in_the_plan() {
     );
     let files = &mut all.apps.get_mut("metube").unwrap().files;
     files.insert("assets/page.conf".into(), "one\ntwo\n".into());
-    let plan = all.plan("metube", "studio", &[]).unwrap();
+    let plan = all.plan("metube", "studio", None, &[]).unwrap();
     let file = plan.apps["metube"].files.values().next().unwrap();
     assert!(file.asset.is_none());
     assert!(matches!(&file.text, Some(Filled::Text(t)) if t == "one\ntwo\n"));

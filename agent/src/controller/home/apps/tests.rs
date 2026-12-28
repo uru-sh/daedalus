@@ -65,13 +65,11 @@ fn each_app_and_all_of_them_have_a_plan() {
 
 #[test]
 fn a_size_is_known_for_both_processors() {
+    let list = tested::list();
     for (s, _) in starters() {
         for processor in ["amd64", "arm64"] {
-            assert!(
-                s.image().download.get(processor).is_some_and(|mb| *mb > 0),
-                "{}",
-                s.id
-            );
+            let (_, build) = s.image(&list, processor).expect("a tested version");
+            assert!(build.size > 1_000_000, "{}", s.id);
         }
         assert!(!s.does.contains('—') && s.does.ends_with('.'), "{}", s.id);
     }
@@ -125,10 +123,14 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
     here.kind = crate::node::checks::Kind::Linux;
     here.rootless = None;
     let (s, _) = &starters()[0];
-    assert!(unfit(s, "It", &here, (700, 0), false).is_some());
-    assert_eq!(unfit(s, "It", &here, (700, 0), true), None);
+    let (_, image) = s.image(&tested::list(), "amd64").unwrap();
+    assert!(unfit(s, "It", &here, (None, 0), true)
+        .unwrap()
+        .contains("no build"));
+    assert!(unfit(s, "It", &here, (Some(&image), 0), false).is_some());
+    assert_eq!(unfit(s, "It", &here, (Some(&image), 0), true), None);
     here.disk = Some(1);
-    assert!(unfit(s, "It", &here, (700, 0), true).is_some());
+    assert!(unfit(s, "It", &here, (Some(&image), 0), true).is_some());
 }
 
 #[test]
@@ -137,7 +139,7 @@ fn each_app_can_go_to_another_computer() {
     for id in ids() {
         assert_eq!(all.cannot(id), Vec::<String>::new(), "{id}");
         assert!(all.apps[id].asks().is_empty(), "{id}");
-        let plan = all.plan(id, "studio", &[]).unwrap();
+        let plan = all.plan(id, "studio", None, &[]).unwrap();
         // The same version and the same ceiling as on the computer at home.
         for run in plan.apps[id].runs.values() {
             assert!(run.image.contains("@sha256:"), "{id}: {}", run.image);

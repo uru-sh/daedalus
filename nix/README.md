@@ -365,11 +365,11 @@ Computers › Tools, which commits it, builds and switches
 with `nix build .#tools`. A host that turns `fleet.modules.t3code` on needs
 `t3code`, `claude-code` and `codex` in that list.
 
-**Tested versions** (`tested/images.json`, `platform/lib/tested-images.nix`). The
-image of each public app that a server has run well, by its fingerprint. A host
-that pins an app in `site/images.lock.json` keeps its pin; for one it does not
-pin it runs the tested one, which then moves with the engine. The agent carries
-the same file for the computers without NixOS. A version gets in with
+**Tested versions** (`tested/list.json`, `platform/lib/tested-images.nix`). The
+image of each public app that a server has run well, by the fingerprint of each
+processor's build; the format is `agent/pins/README.md`. A host that pins an app
+in `site/images.lock.json` keeps its pin; for one it does not pin it runs the
+tested one, which then moves with the engine. A version gets in with
 
 ```
 nix run .#prove-images -- /etc/nixos .     # on the server, from a checkout of the engine
@@ -377,12 +377,13 @@ nix run .#prove-images -- /etc/nixos .     # on the server, from a checkout of t
 
 and a commit of the file. `tested/prove.sh` says what counts as proven; it takes
 only images a public module names in its `module.json` with a `repository`, and
-says which it left and why. Run it before a release.
+says which it left and why. Whether a version opens the data of the one before,
+and from which one it may be reached, is written by hand (`data`, `comesFrom`).
 The first apps of a new home get their version and size from this file too: the
 agent, `init` and the tests read it, and `checks.tested` fails when one is
-written anywhere else. `withoutServer` in it holds those a server has another app
-for (the chat): no server proves them, so they are moved by hand, with the
-`first-minutes` tests.
+written anywhere else. What no server proves is moved by hand: the chat, which a
+server has another app for, with the `first-minutes` tests, and the Mac's Linux
+(`agent/macos/linux/README.md`).
 
 **Claude's logs** (`stacks/daedalus/claude-logs.nix`) reach Loki as
 `fleet.logFiles` sources: `claude-rc.log` as `unit="daedalus-claude-rc.service"`,

@@ -4,8 +4,9 @@ die() { echo "FAIL: $*" >&2; exit 1; }
 d() { printf "sha256:%s" "$(printf %s "$1" | sha256sum | cut -d' ' -f1)"; }
 zeros=sha256:$(printf '0%.0s' {1..64})
 mkdir -p tree/{nix/tested,agent/src/controller/home,website/src/data}
-image() { echo "{\"repository\":\"$1\",\"tag\":\"$2\",\"digest\":\"$(d "$2")\",\"before\":[$3],\"download\":{\"amd64\":$4}}"; }
-echo "{\"images\":{\"notes\":$(image ghcr.io/a/notes 2.0.1 "\"$(d old)\"" 61)},\"withoutServer\":{\"chat\":$(image ghcr.io/b/chat v7 "" 699)}}" >tree/nix/tested/images.json
+image() { echo "{\"from\":\"$1:$2\",\"builds\":{\"linux-x64\":{\"digest\":\"$(d "$2")\",\"size\":$4000000}},\"before\":[{\"from\":\"$1:0\",\"builds\":{$3}}]}"; }
+echo "{\"things\":{\"notes\":$(image ghcr.io/a/notes 2.0.1 "\"linux-x64\":{\"digest\":\"$(d old)\"}" 61),\"chat\":$(image ghcr.io/b/chat v7 "" 699),
+  \"linux\":{\"from\":\"https://example.org/a.tar.xz\",\"builds\":{\"mac-arm64\":{\"digest\":\"$(d linux)\",\"size\":1}}}}}" >tree/nix/tested/list.json
 echo '{"apps":[{"id":"notes"},{"id":"chat"}]}' >tree/agent/src/controller/home/starters.json
 page() { echo "{\"steps\":[{\"before\":\"It is $1.\"}]}" >tree/website/src/data/two-computers.json; }
 page 'from 60 to 700 MB'

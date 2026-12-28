@@ -9,7 +9,7 @@ export type ContainerApp = { id: string, name: string,
  */
 version: string | null, 
 /**
- * A newer one that is tested and has a build for this processor.
+ * A newer one that is tested.
  */
 newer: ContainerNewer | null, 
 /**

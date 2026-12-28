@@ -89,20 +89,26 @@ fn lower(rule: &str, found: &Files) {
     std::fs::write(file(), text + "\n").expect("exceptions.json");
 }
 
+/// What git answers from the root of the repository; None if it is not there or refuses.
+pub(crate) fn git(args: &[&str]) -> Option<String> {
+    let out = Command::new("git")
+        .args(["-c", "safe.directory=*"])
+        .args(args)
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+        .output();
+    let out = out.ok().filter(|o| o.status.success())?;
+    Some(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 /// The rules whose total is above what it was before this change. A file that
 /// moves takes its number along; a rule that is new has no before.
 pub fn risen() -> Vec<String> {
     let before = std::env::var("DAEDALUS_GUARDS_BEFORE").unwrap_or_else(|_| "HEAD".into());
-    let old = Command::new("git")
-        .args(["-c", "safe.directory=*", "show"])
-        .arg(format!("{before}:agent/guards/exceptions.json"))
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .output();
     // No git, or no list then: nothing to compare with.
-    let Some(old) = old.ok().filter(|o| o.status.success()) else {
+    let Some(old) = git(&["show", &format!("{before}:agent/guards/exceptions.json")]) else {
         return Vec::new();
     };
-    let old = list(&String::from_utf8_lossy(&old.stdout));
+    let old = list(&old);
     let new = list(&std::fs::read_to_string(file()).expect("exceptions.json"));
     rose(&old, &new)
 }

@@ -1,5 +1,5 @@
 # The modules of a folder: every `<name>.nix`, and `<name>/<name>.nix`, in the
-# order of their names. A `-lib.nix` is a library somebody imports, and whatever
+# order of their names. A name that ends in `-lib` is a library somebody imports, and whatever
 # else a folder holds is a part of a module beside it, which imports it.
 #
 # The order is a part of every server: lists of options are joined in it. So

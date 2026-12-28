@@ -1,6 +1,7 @@
 //! The rules. Each reads the whole repository and answers what it found, by
 //! file; tests/guards.rs compares that with the list.
 
+use serde_json::Value;
 use std::collections::BTreeSet;
 
 use regex_automata::meta::Regex;
@@ -157,13 +158,19 @@ pub fn unrun(repo: &Repo) -> Files {
     // In a command, not in a list of what is linted.
     let run = regex(r"(?m)(?:^|[\s;&|])(?:(?:bash|sh)|run:) ([\w./-]+\.sh)\b");
     let by = regex(r"^run by (\w+)$");
-    let mut started = BTreeSet::new();
+    // What the workflows say themselves, and the steps they run with ./dev.
+    let steps: Value = serde_json::from_str(&repo.text("dev.d/steps.json")).expect("the steps");
+    let steps = steps.as_array().into_iter().flatten();
+    let mut commands: Vec<_> = steps
+        .filter_map(|s| s["run"].as_str().map(String::from))
+        .collect();
     for file in repo.files.iter().filter(|f| f.starts_with(".github/")) {
-        let Some(split) = split(file, &repo.text(file)) else {
-            continue;
-        };
-        for c in run.captures_iter(&split.code) {
-            started.insert(split.code[c.get_group(1).expect("a script").range()].to_string());
+        commands.extend(split(file, &repo.text(file)).map(|s| s.code));
+    }
+    let mut started = BTreeSet::new();
+    for text in &commands {
+        for c in run.captures_iter(text) {
+            started.insert(text[c.get_group(1).expect("a script").range()].to_string());
         }
     }
     let mut found = Files::new();

@@ -4,27 +4,32 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use crate::exceptions::git;
+
 pub struct Repo {
     pub root: PathBuf,
-    /// Every file git has, and those it does not know yet.
+    /// Every file git has, and those it does not know yet. What it ignores is made by a build.
     pub files: BTreeSet<String>,
 }
-
-/// Never written by hand.
-const SKIP: [&str; 6] = [
-    "node_modules",
-    "target",
-    "dist",
-    ".git",
-    ".direnv",
-    "result",
-];
 
 impl Repo {
     pub fn open() -> Self {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let mut files = BTreeSet::new();
-        walk(&root, "", &mut files);
+        let list = git(&[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
+        .expect("git lists the files");
+        let there = |f: &&str| root.join(f).is_file();
+        let files: BTreeSet<_> = list
+            .split_terminator('\0')
+            .filter(there)
+            .map(Into::into)
+            .collect();
+        assert!(!files.is_empty(), "git knows no file here");
         Self { root, files }
     }
 
@@ -36,24 +41,6 @@ impl Repo {
     /// The Rust that is ours, tests included.
     pub fn rust(&self) -> impl Iterator<Item = &String> {
         self.files.iter().filter(|f| f.ends_with(".rs"))
-    }
-}
-
-fn walk(dir: &Path, at: &str, out: &mut BTreeSet<String>) {
-    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        let path = if at.is_empty() {
-            name.clone()
-        } else {
-            format!("{at}/{name}")
-        };
-        match e.file_type() {
-            Ok(t) if t.is_dir() && !SKIP.contains(&name.as_str()) => walk(&e.path(), &path, out),
-            Ok(t) if t.is_file() => {
-                out.insert(path);
-            }
-            _ => {}
-        }
     }
 }
 

@@ -62,15 +62,23 @@ let
   refused = config: map (a: a.message) (lib.filter (a: !a.assertion) config.assertions);
   # `notes` in a group and beside it, `notes-db` beside a part of the same name,
   # and a name of Daedalus itself.
-  met =
-    (engine.lib.mkHost {
-      hostName = "box";
-      site = ../../example-host/site;
-      modules = ./folders-met;
-      custom = ../../example-host/custom;
-      hardware = ../../example-host/hardware-configuration.nix;
-      extraModules = [ ../../example-host/configuration.nix ];
-    }).config;
+  meeting = engine.lib.mkHost {
+    hostName = "box";
+    site = ../../example-host/site;
+    modules = ./folders-met;
+    custom = ../../example-host/custom;
+    hardware = ../../example-host/hardware-configuration.nix;
+    extraModules = [
+      ../../example-host/configuration.nix
+      {
+        fleet.modules.notes.enable = true;
+        fleet.images = lib.genAttrs [ "notes" "notes-db" ] (
+          _: "docker.io/example/notes:1@sha256:${lib.concatStrings (lib.replicate 64 "1")}"
+        );
+      }
+    ];
+  };
+  met = meeting.config;
   # Whatever a word is by the time it gets here, it is one word.
   hostile = home [
     {
@@ -144,6 +152,9 @@ assert lib.hasSuffix ". Mend it, or switch the app off." (lib.head (refused brok
 # Names that meet are sentences of the second folder, and the first is what it is.
 assert whole met;
 assert met.fleet.folders.index.apps.notes.folder == "desk/notes";
+assert lib.all (lib.hasInfix "/desk/notes/")
+  meeting.options.fleet.modules.notes.enable.declarations;
+assert lib.hasSuffix "/desk/notes/icon.svg" met.fleet.ssoClients.notes.logo;
 assert !(met.fleet.folders.index.apps ? notes-db || met.fleet.folders.index.apps ? id);
 assert lib.any (lib.hasInfix "already an app called notes") met.warnings;
 assert lib.any (lib.hasInfix "the name notes-db is already taken by a part of notes") met.warnings;

@@ -35,5 +35,13 @@
     "db": {
       "internet": true
     }
+  },
+  "addresses": {
+    "web": {
+      "run": "notes",
+      "port": 8080,
+      "signIn": "home",
+      "health": "/"
+    }
   }
 }

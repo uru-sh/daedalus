@@ -307,18 +307,20 @@ def case_whole(system, image, key):
                   # How much went by is no difference.
                   "sed -i -E 's/packets [0-9]+ bytes [0-9]+//' /var/tmp/looks/*/firewall")
         left = m.succeed("cd /var/tmp/looks; for w in $(ls before); do diff before/$w after/$w | sed -n \"s,^[<>],$w &,p\"; done || true")
-        wrong = [l for l in left.splitlines() if not EXPECTED.search(l)]
+        # Debian recommends it beside what was there, so apt calls it needed.
+        stays = set(m.execute("dpkg -L dbus-user-session 2>/dev/null")[1].split())
+        wrong = [l for l in left.splitlines() if not EXPECTED.search(l) and not stays.intersection(l.split())]
         assert not wrong, "\n".join(wrong)
     m.shutdown()
 
 
 # What the system itself writes meanwhile (nix/tests/remove-vm/test.py), and
 # an empty folder dpkg takes along with the last package that shares it.
-# snapd and the like end by themselves where nothing asks them.
+# snapd, packagekitd and the like end by themselves where nothing asks them.
 EXPECTED = re.compile(
     r" /var/lib/private$| /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit|PackageKit|snapd|chrony)"
     r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab|apparmor\.d/disable$)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$"
-    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd|/snapd/snapd$|systemd --switched-root ")
+    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd|/packagekitd$|/snapd/snapd$|systemd --switched-root ")
 
 
 def answers(system, id):

@@ -18,7 +18,7 @@ CASES="${*:-clean theirs settings broken bits32 offline busy cut used}"
 cargo="${E2E_CARGO:-/tmp/agent-cargo}"
 built="${E2E_TARGET:-/tmp/e2e-packages-target}"
 work="$(mktemp -d)"
-trap '[ -z "${E2E_LOGS:-}" ] || cp "$work"/*.* "$E2E_LOGS"/; podman unshare rm -rf "$work"' EXIT
+trap '[ -z "${E2E_LOGS:-}" ] || cp "$work"/*.log "$E2E_LOGS"/; podman unshare rm -rf "$work"' EXIT
 mkdir -p "$cargo" "$built" "$work/w"
 
 # Built on an older system than any of them, so it runs on all.
@@ -35,11 +35,11 @@ one() {
   [ "$2" != offline ] || net=(--network=none)
   kept="$work/${1/:/-}"
   if podman run --rm --memory=2g "${net[@]}" -v "$work/w":/w:ro -v "$kept":/kept \
-    "docker.io/library/$1" bash /w/e2e-packages "$2" >"$kept.$2" 2>&1; then
+    "docker.io/library/$1" bash /w/e2e-packages "$2" >"$kept.$2.log" 2>&1; then
     echo "ok      $1 $2"
   else
     echo "FAILED  $1 $2"
-    tail -n 60 "$kept.$2" | sed 's/^/    /'
+    tail -n 60 "$kept.$2.log" | sed 's/^/    /'
     return 1
   fi
 }

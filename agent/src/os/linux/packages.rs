@@ -178,6 +178,8 @@ fn apt(args: &[&str], keep: &[&str]) -> Result<String, String> {
         ("NEEDRESTART_MODE", "l"),
     ]);
     c.args(["-y", "-o", "DPkg::Lock::Timeout=600"]);
+    // What another only suggests, apt never brings, so it came with ours.
+    c.args(["-o", "APT::AutoRemove::SuggestsImportant=false"]);
     for name in keep {
         c.args(["-o", &format!("APT::NeverAutoRemove::=^{}$", exactly(name))]);
     }

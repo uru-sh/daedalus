@@ -33,11 +33,11 @@ all() {
   find /etc -type f -exec md5sum {} +
   ls -A /var/lib /opt
 }
-# made NAME DEPENDS: a package of the person's own.
+# made NAME DEPENDS [RECOMMENDS]: a package of the person's own.
 made() {
   mkdir -p "/tmp/$1/DEBIAN"
-  printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: x\nDescription: x\nDepends: %s\n' \
-    "$1" "$2" >"/tmp/$1/DEBIAN/control"
+  printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: x\nDescription: x\nDepends: %s\nRecommends: %s\n' \
+    "$1" "$2" "${3:-dpkg}" >"/tmp/$1/DEBIAN/control"
   dpkg-deb -b "/tmp/$1" "/tmp/$1.deb" >/dev/null
 }
 # hold SECONDS: another program at work on the packages, as unattended-upgrades.
@@ -100,11 +100,11 @@ case_theirs() {
   add
   echo "── asked for since, by the person and by a package of theirs"
   their install passt
-  made theirs-new catatonit
+  made theirs-new catatonit uidmap
   their install /tmp/theirs-new.deb
   take_off | tee /tmp/said
   said '^GONE Ok'
-  for p in unzip passt theirs-old libgomp1 libjq1 theirs-new catatonit; do
+  for p in unzip passt theirs-old libgomp1 libjq1 theirs-new catatonit uidmap; do
     there "$p"
     ! grep -qE "^PLAN .*[\" ]${p}[\" ]" /tmp/said || no "it says $p goes"
   done

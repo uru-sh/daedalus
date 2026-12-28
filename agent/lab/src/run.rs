@@ -1,0 +1,359 @@
+//! Builds the networks of a case, runs its processes, and holds what they
+//! said against the case's limits.
+
+use std::fs::{read_to_string, OpenOptions};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::{bail, ensure, Context, Result};
+use patchbay::{Device, IpSupport, Lab, LinkCondition, LinkDirection, Nat, Router, RouterPreset};
+use serde_json::{json, Value};
+
+use crate::cases::{cases, Case, Then};
+use crate::peer::{prepare, unix_ms, NAME};
+
+/// Runs the cases, one JSON object a line, then says how many were good.
+pub fn run(sets: &[&str]) -> Result<()> {
+    // They mostly wait, but each is six processes and networks.
+    let at_once = std::env::var("LAB_AT_ONCE");
+    let at_once = at_once.ok().and_then(|n| n.parse().ok()).unwrap_or(8);
+    let mut all = vec![];
+    for set in sets {
+        all.extend(cases(set)?);
+    }
+    let count = all.len();
+    let out = std::env::var("LAB_OUT").unwrap_or("/tmp/lab".into());
+    let out = PathBuf::from(out).join(unix_ms().to_string());
+    std::fs::create_dir_all(&out)?;
+    println!("{}", json!({ "out": out }));
+    ensure!(count > 0, "lab run <set>...");
+    let bad = tokio::runtime::Runtime::new()?.block_on(async {
+        let places = Arc::new(tokio::sync::Semaphore::new(at_once));
+        let mut going = tokio::task::JoinSet::new();
+        for (n, case) in all.into_iter().enumerate() {
+            let (places, out) = (places.clone(), out.clone());
+            going.spawn(async move {
+                let _place = places.acquire_owned().await;
+                let (told, broken) = match one(&out, n, &case).await {
+                    Ok(told) => judged(&case, &told),
+                    Err(e) => (json!({}), vec![format!("{e:#}")]),
+                };
+                println!(
+                    "{}",
+                    json!({ "case": case.name, "is": told, "broken": broken })
+                );
+                !broken.is_empty()
+            });
+        }
+        let mut bad = 0;
+        while let Some(one) = going.join_next().await {
+            bad += usize::from(one.unwrap_or(true));
+        }
+        bad
+    });
+    println!("{}", json!({ "cases": count, "bad": bad }));
+    ensure!(bad == 0, "{bad} of {count} broke a limit");
+    Ok(())
+}
+
+/// What a case left behind.
+struct Told {
+    dir: PathBuf,
+    calling: u64,
+    /// When the thing happened that the case is about.
+    event: Option<u64>,
+    said: Vec<Value>,
+    /// Each small message: when it was said, and when answered.
+    pings: Vec<(u64, Option<u64>)>,
+}
+impl Told {
+    fn all<'a>(&'a self, what: &'a str) -> impl Iterator<Item = (u64, &'a Value)> {
+        self.said
+            .iter()
+            .filter_map(move |v| Some((v["at"].as_u64()?, v.get(what)?)))
+    }
+    fn answered_since(&self, since: u64) -> Option<u64> {
+        let after = self.pings.iter().filter(|(sent, _)| *sent >= since);
+        let first = after.filter_map(|(_, answered)| *answered).min()?;
+        Some(first - since)
+    }
+}
+
+fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
+    let want = &case.want;
+    let mut broken = vec![];
+    let mut is = json!({});
+    let mut most = |what: &str, is_now: Option<u64>, most: Option<u64>| {
+        is[what] = json!(is_now);
+        match (is_now, most) {
+            (_, None) => {}
+            (Some(is), Some(most)) if is <= most => {}
+            (Some(is), Some(most)) => broken.push(format!("{what}: {is}, not {most}")),
+            (None, Some(_)) => broken.push(format!("{what}: never")),
+        }
+    };
+    let idle = told.all("idle").next().map(|(_, idle)| idle.clone());
+    if let Some(idle) = &idle {
+        most("packets", idle["packets"].as_u64(), want.packets);
+    } else {
+        most("first", told.answered_since(told.calling), want.first);
+    }
+    if let (Some(event), Some(_)) = (told.event, want.back) {
+        most("back", told.answered_since(event), want.back);
+    }
+    if let (Some(event), Some(_)) = (told.event, want.told) {
+        let open = case.env.iter().find(|(k, _)| *k == "LAB_OPEN");
+        let open: usize = open.and_then(|(_, n)| n.parse().ok()).unwrap_or(0);
+        let ends: Vec<u64> = told
+            .all("told")
+            .filter(|(_, t)| t["heard"] == true && t["error"] == true)
+            .map(|(at, _)| at.saturating_sub(event))
+            .collect();
+        let last = ends.iter().max().copied().filter(|_| ends.len() == open);
+        most("told", last, want.told);
+    }
+    if let Some((copying, _)) = told.all("copying").next() {
+        // The first second is the copies' own start.
+        let beside = told.pings.iter().filter(|(sent, _)| *sent > copying + 1000);
+        let mut took: Vec<u64> = beside
+            .map(|(sent, at)| at.map_or(u64::MAX, |at| at - sent))
+            .collect();
+        took.sort_unstable();
+        let at = |q: usize| took.get((took.len() * q / 100).min(took.len().max(1) - 1));
+        most("beside", at(95).copied(), want.beside);
+        is["median"] = json!(at(50));
+        is["worst"] = json!(took.last());
+    }
+    let way = told.all("end").next().map(|(_, way)| way.clone());
+    if let Some(want) = want.way.filter(|want| way != Some(json!(want))) {
+        broken.push(format!(
+            "it goes {}, not {want}",
+            way.clone().unwrap_or_default()
+        ));
+    }
+    let lines = told.all("line").count();
+    if want.holds && lines != 1 {
+        broken.push(format!("{lines} lines, not one"));
+    }
+    is["way"] = json!(way);
+    is["lines"] = json!(lines);
+    is["ended"] = json!(told.all("ended").map(|(_, why)| why).collect::<Vec<_>>());
+    if let Some((_, mbit)) = told.all("mbit").next() {
+        is["mbit"] = mbit.clone();
+    }
+    if let Some(least) = want
+        .mbit
+        .filter(|least| is["mbit"].as_f64().is_none_or(|is| is < *least))
+    {
+        broken.push(format!("mbit: {}, not {least}", is["mbit"]));
+    }
+    if let Some(idle) = idle {
+        is["kb"] = idle["kb"].clone();
+    }
+    is["at"] = json!(told.dir.file_name().map(|name| name.to_string_lossy()));
+    (is, broken)
+}
+
+async fn router(lab: &Lab, name: &str, kind: &str, v6: bool) -> Result<Router> {
+    let ip = if v6 {
+        IpSupport::DualStack
+    } else {
+        IpSupport::V4Only
+    };
+    let build = lab.add_router(name);
+    let router = match kind {
+        "public" => build.preset(RouterPreset::Public).ip_support(ip),
+        "home" => build.preset(RouterPreset::Home).ip_support(ip),
+        "strict" => build
+            .preset(RouterPreset::Home)
+            .nat(Nat::Strict)
+            .ip_support(ip),
+        "hotel" => build.preset(RouterPreset::Hotel).ip_support(ip),
+        "only6" => build.preset(RouterPreset::IspV6),
+        "double" => {
+            let isp = lab.add_router(&format!("{name}-isp"));
+            let isp = isp.preset(RouterPreset::IspCgnat).ip_support(ip);
+            build
+                .upstream(isp.build().await?.id())
+                .nat(Nat::Moderate)
+                .ip_support(ip)
+        }
+        other => bail!("no such router: {other}"),
+    };
+    router.build().await
+}
+
+/// The same program built with the line of agent 0.50 (`lab.sh older`).
+fn older() -> Result<PathBuf> {
+    let at = std::env::var("LAB_OLDER").context("LAB_OLDER names no program")?;
+    Ok(at.into())
+}
+
+fn child(at: &Device, what: &str, dir: &Path, case: &Case) -> Result<Child> {
+    let side = match what {
+        "answer" => "home",
+        "dial" => "node",
+        _ => "",
+    };
+    let before = std::env::var("LAB_BEFORE").is_ok();
+    let program = if !side.is_empty() && (before || case.older == side) {
+        older()?
+    } else {
+        std::env::current_exe()?
+    };
+    let to = |end: &str| {
+        let file = dir.join(format!("{what}.{end}"));
+        OpenOptions::new().create(true).append(true).open(file)
+    };
+    let mut command = Command::new(program);
+    command.arg(what).arg(dir).stdin(Stdio::null());
+    command.stdout(to("out")?).stderr(to("err")?);
+    command.envs(case.env.iter().map(|(k, v)| (*k, v.as_str())));
+    at.spawn_command_sync(command)
+}
+
+fn signal(child: &Child, signal: i32) {
+    unsafe { libc::kill(child.id() as i32, signal) };
+}
+
+async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
+    let short = case.name.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+    let dir = out.join(format!("{n}-{short}"));
+    prepare(&dir)?;
+    // Root of a container without any right on the computer (lab.sh).
+    let lab = Lab::builder().allow_real_root().build().await?;
+    let cloud = lab
+        .add_router("cloud")
+        .preset(RouterPreset::Public)
+        .ip_support(IpSupport::DualStack)
+        .build()
+        .await?;
+    let at_relay = lab.add_device("relay").uplink(cloud.id()).build().await?;
+    let dns = lab.dns_server()?;
+    dns.set_host(NAME, at_relay.ip().context("the relay's address")?.into())?;
+    if case.v6 {
+        dns.set_host(NAME, at_relay.ip6().context("its v6")?.into())?;
+    }
+    let homes = router(&lab, "homes", case.home, case.v6).await?;
+    let nodes = router(&lab, "nodes", case.node, case.v6).await?;
+    let home = lab.add_device("home").uplink(homes.id()).build().await?;
+    let node = lab.add_device("node").uplink(nodes.id()).build().await?;
+    let link = |ms, loss, kbit| {
+        let mut link = LinkCondition::default();
+        (link.latency_ms, link.loss_pct, link.rate_kbit) = (ms, loss, kbit);
+        link
+    };
+    let (home_link, node_link) = (
+        home.default_iface().context("a link")?,
+        node.default_iface().context("a link")?,
+    );
+    let both = LinkDirection::Both;
+    home_link.set_condition(link(10, 0.0, None), both).await?;
+    let (ms, loss, kbit) = case.link.unwrap_or((10, 0.0, None));
+    node_link.set_condition(link(ms, loss, kbit), both).await?;
+    if case.one_way {
+        // Of the home's packets only what the relay carries arrives.
+        let from = home.ip().context("the home's address")?;
+        for rule in [
+            "add table inet lab".to_string(),
+            "add chain inet lab in { type filter hook input priority 0; }".into(),
+            format!("add rule inet lab in ip saddr {from} udp dport 1-65535 drop"),
+        ] {
+            let mut nft = Command::new("nft");
+            nft.arg(rule);
+            ensure!(node.spawn_command_sync(nft)?.wait()?.success(), "nft");
+        }
+    }
+    let mut relay = child(&at_relay, "relay", &dir, case)?;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let mut answers = child(&home, "answer", &dir, case)?;
+    let mut dials = child(&node, "dial", &dir, case)?;
+    let waited = Instant::now();
+    let calling = loop {
+        let at = read_to_string(dir.join("calling")).ok();
+        if let Some(at) = at.and_then(|at| at.parse().ok()) {
+            break at;
+        }
+        if waited.elapsed() > Duration::from_secs(40) {
+            bail!("it never called: {}", dir.display());
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    let secs = |s| tokio::time::sleep(Duration::from_secs(s));
+    let mut event = None;
+    match case.then {
+        Then::Nothing => {}
+        Then::RelayDies(at, again) => {
+            secs(at).await;
+            relay.kill()?;
+            relay.wait()?;
+            event = Some(unix_ms());
+            secs(again).await;
+            relay = child(&at_relay, "relay", &dir, case)?;
+        }
+        Then::Moves(at) => {
+            let cafe = router(&lab, "cafe", "home", case.v6).await?;
+            secs(at).await;
+            node_link.replug(cafe.id()).await?;
+            event = Some(unix_ms());
+        }
+        Then::Sleeps(at, long) | Then::WakesElsewhere(at, long) => {
+            secs(at).await;
+            signal(&dials, libc::SIGSTOP);
+            if matches!(case.then, Then::WakesElsewhere(..)) {
+                let cafe = router(&lab, "cafe", "home", case.v6).await?;
+                node_link.replug(cafe.id()).await?;
+            }
+            secs(long).await;
+            event = Some(unix_ms());
+            signal(&dials, libc::SIGCONT);
+        }
+        Then::HomeSleeps(at, long) => {
+            secs(at).await;
+            event = Some(unix_ms());
+            signal(&answers, libc::SIGSTOP);
+            secs(long).await;
+            signal(&answers, libc::SIGCONT);
+        }
+        Then::PowerLoss(at) => {
+            secs(at).await;
+            event = Some(unix_ms());
+            home_link.link_down().await?;
+            answers.kill()?;
+        }
+        Then::HomeRestarts(at) => {
+            secs(at).await;
+            event = Some(unix_ms());
+            answers.kill()?;
+            answers.wait()?;
+            answers = child(&home, "answer", &dir, case)?;
+        }
+    }
+    while dials.try_wait()?.is_none() {
+        if waited.elapsed() > Duration::from_secs(300) {
+            dials.kill()?;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    for one in [&mut relay, &mut answers] {
+        let _ = one.kill();
+        let _ = one.wait();
+    }
+    let lines = |file: &str| read_to_string(dir.join(file)).unwrap_or_default();
+    let said = lines("dial.out");
+    let said = said.lines().filter_map(|l| serde_json::from_str(l).ok());
+    let pings = lines("pings");
+    let pings = pings.lines().filter_map(|line| {
+        let (sent, answered) = line.split_once(' ')?;
+        Some((sent.parse().ok()?, answered.parse().ok()))
+    });
+    Ok(Told {
+        calling,
+        event,
+        said: said.collect(),
+        pings: pings.collect(),
+        dir: dir.clone(),
+    })
+}

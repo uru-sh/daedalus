@@ -16,6 +16,8 @@ build = "build.rs"
 # one target directory serve both, and the gate checks it as a package.
 [workspace]
 members = [".", "app", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "edge", "store", "people", "redact", "updates", "deploy", "names", "meet", "tools"]
+# Its own workspace: what a lab needs is not in our lock file.
+exclude = ["lab"]
 default-members = [".", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "updates", "names", "tools"]
 
 [lib]

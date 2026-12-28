@@ -24,7 +24,7 @@ Now change something, a text in `ui/src/` for example, and look again:
 git commit -am "What it does now, in one line"
 ```
 
-What failed is named in the last lines, with its log. `./dev fix pages-lint` lets a
+The last lines say what failed. `./dev fix pages-lint` lets a
 step repair what it can; formatting is never yours to do by hand.
 
 ## The checks

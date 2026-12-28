@@ -53,7 +53,7 @@ checks). What a component looks like:
    zero-width column). The kit holds only what something renders: a
    primitive nothing uses is deleted, and added back from shadcn
    (new-york) the day a component needs it.
-3. **Every button is `Button`** (`ui/button.tsx`), whose variants carry
+3. **Every button is `Button`** (`ui/src/components/ui/button.tsx`), whose variants carry
    the looks: `default` is the one main action of a page, a panel or a
    problem, `outline` (a plain grey fill) everything beside it, `ghost`
    has no fill at rest, `destructive` is red words on the grey fill. A

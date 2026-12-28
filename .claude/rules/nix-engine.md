@@ -32,7 +32,7 @@ is a mistake in someone's bootloader, firewall or backups.
 Stack authoring (the `fleet.*` option reference, the stack template, the
 enable-switch rules, rootless uid mapping) is NOT duplicated here: most
 stacks still live in the operator's private configuration, and so does
-their reference (`.claude/rules/module-system.md` in that repo). What
+their reference (that repository's rule `module-system.md`). What
 follows is what is particular to editing the ENGINE.
 
 ## 1. Public: no box identity, anywhere

@@ -9,8 +9,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   a spare kept offline.
 - The agent cannot go back by being asked: only its own probation does. The way out of a bad
   release is a newer one.
-- **A Mac's identifiers are fixed for good** (`me.toscanini.daedalus-agent*`): macOS ties what a
-  person allowed to them.
+- **A Mac's identifiers are fixed for good** (`macService` in `names/names.json` and its kin): macOS
+  ties what a person allowed to them.
 - **A tunnel under a closed window can stall.** smoltcp ignores the ACK of a segment that comes
   while our receive window is closed. Whoever stops reading until its own write is done waits for
   `TCP_TIMEOUT`: read while you write.

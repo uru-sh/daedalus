@@ -178,6 +178,8 @@
           root = ./.;
         };
         daedalus-plan = pkgs.callPackage ./nix/pkgs/daedalus-plan.nix { };
+        # What is written about each app, checked; a home runs it on itself.
+        knowledge = pkgs.callPackage ./nix/pkgs/knowledge.nix { };
         # The meeting server and relay (modules/meeting).
         meet = pkgs.callPackage ./nix/pkgs/meet.nix { };
         phone = pkgs.callPackage ./nix/pkgs/phone.nix { };

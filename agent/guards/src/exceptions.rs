@@ -1,8 +1,10 @@
 //! What still breaks a rule: exceptions.json.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use crate::read::root;
 
 /// What a rule found in one file.
 #[derive(Default)]
@@ -32,14 +34,26 @@ fn list(text: &str) -> List {
 
 /// Fails unless what was found is exactly what the list has.
 pub fn check(rule: &str, why: &str, found: &Files) {
-    let all = list(&std::fs::read_to_string(file()).expect("exceptions.json"));
-    let none = BTreeMap::new();
-    let known = all.get(rule).unwrap_or(&none);
-    if std::env::var_os("DAEDALUS_GUARDS_LOWER").is_some() {
-        return lower(rule, found);
+    let said = look(&file(), rule, found);
+    let lower = "Fewer than agent/guards/exceptions.json has is good: write it down with \
+                 DAEDALUS_GUARDS_LOWER=1 cargo test -p daedalus-guards";
+    assert!(said.is_empty(), "\n{why}\n{}\n{lower}\n", said.join("\n"));
+}
+
+/// Whether the list is to be lowered, and nothing compared.
+pub fn lowering() -> bool {
+    std::env::var_os("DAEDALUS_GUARDS_LOWER").is_some()
+}
+
+/// Where what was found is not what the list in `file` has. Or lowers it.
+pub fn look(file: &Path, rule: &str, found: &Files) -> Vec<String> {
+    if lowering() {
+        lower(file, rule, found);
+        return Vec::new();
     }
-    let said = compare(known, found);
-    assert!(said.is_empty(), "\n{why}\n{}\n", said.join("\n"));
+    let all = list(&std::fs::read_to_string(file).expect("the exceptions"));
+    let none = BTreeMap::new();
+    compare(all.get(rule).unwrap_or(&none), found)
 }
 
 fn compare(known: &BTreeMap<String, u64>, found: &Files) -> Vec<String> {
@@ -57,23 +71,16 @@ fn compare(known: &BTreeMap<String, u64>, found: &Files) -> Vec<String> {
             fewer.push(format!("{file}: {now} now, {may} in the list"));
         }
     }
-    if !fewer.is_empty() {
-        said.append(&mut fewer);
-        said.push(
-            "Fewer than agent/guards/exceptions.json has. Good: write it down with \
-             DAEDALUS_GUARDS_LOWER=1 cargo test -p daedalus-guards"
-                .into(),
-        );
-    }
+    said.append(&mut fewer);
     said
 }
 
 /// The list, with what is no longer needed gone. No number is ever raised.
-fn lower(rule: &str, found: &Files) {
+fn lower(file: &Path, rule: &str, found: &Files) {
     // One test at a time has the file.
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = list(&std::fs::read_to_string(file()).expect("exceptions.json"));
+    let mut all = list(&std::fs::read_to_string(file).expect("the exceptions"));
     match all.get_mut(rule) {
         Some(known) => known.retain(|file, may| {
             *may = found.get(file).map_or(0, |f| f.count).min(*may);
@@ -86,15 +93,15 @@ fn lower(rule: &str, found: &Files) {
         }
     }
     let text = serde_json::to_string_pretty(&all).expect("a list");
-    std::fs::write(file(), text + "\n").expect("exceptions.json");
+    std::fs::write(file, text + "\n").expect("the exceptions");
 }
 
-/// What git answers from the root of the repository; None if it is not there or refuses.
-pub(crate) fn git(args: &[&str]) -> Option<String> {
+/// What git answers in `root`; None if it is not there or refuses.
+pub(crate) fn git(root: &Path, args: &[&str]) -> Option<String> {
     let out = Command::new("git")
         .args(["-c", "safe.directory=*"])
         .args(args)
-        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+        .current_dir(root)
         .output();
     let out = out.ok().filter(|o| o.status.success())?;
     Some(String::from_utf8_lossy(&out.stdout).into_owned())
@@ -105,7 +112,10 @@ pub(crate) fn git(args: &[&str]) -> Option<String> {
 pub fn risen() -> Vec<String> {
     let before = std::env::var("DAEDALUS_GUARDS_BEFORE").unwrap_or_else(|_| "HEAD".into());
     // No git, or no list then: nothing to compare with.
-    let Some(old) = git(&["show", &format!("{before}:agent/guards/exceptions.json")]) else {
+    let Some(old) = git(
+        &root(),
+        &["show", &format!("{before}:agent/guards/exceptions.json")],
+    ) else {
         return Vec::new();
     };
     let old = list(&old);
@@ -147,7 +157,7 @@ mod tests {
         assert_eq!(more[0], "a.rs: 3 where 2 may be");
         assert_eq!(more[2], "c.rs: 1 where 0 may be");
         let fewer = compare(&list, &found(&[("a.rs", 1)]));
-        assert_eq!(fewer.len(), 3);
+        assert_eq!(fewer.len(), 2);
         assert_eq!(fewer[1], "b.rs: 0 now, 1 in the list");
     }
 

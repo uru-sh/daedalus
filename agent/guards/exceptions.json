@@ -2482,6 +2482,33 @@
     "nix/modules/seerr/assets/redact-stderr.cjs": 1,
     "nix/modules/tv/assets/qbittorrent-auth.sh": 1
   },
+  "knowledge_form": {},
+  "knowledge_links": {
+    "SECURITY.md": 1
+  },
+  "knowledge_missing": {
+    "nix/modules/apps": 1,
+    "nix/modules/garage": 1,
+    "nix/modules/gatus": 1,
+    "nix/modules/hermes-agent": 1,
+    "nix/modules/home-assistant": 1,
+    "nix/modules/intercept": 1,
+    "nix/modules/litellm": 1,
+    "nix/modules/logging": 1,
+    "nix/modules/minecraft": 1,
+    "nix/modules/pocket-id": 1,
+    "nix/modules/registry": 1,
+    "nix/modules/shotter": 1,
+    "nix/modules/t3code": 1
+  },
+  "knowledge_nobody": {},
+  "knowledge_size": {
+    ".claude/rules/nix-engine.md": 5
+  },
+  "knowledge_twice": {
+    "agent/README.md": 2
+  },
+  "knowledge_waiting": {},
   "long_rust": {
     "agent/controller-core/src/litellm.rs": 11,
     "agent/core/src/link/client.rs": 10,

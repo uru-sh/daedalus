@@ -2,7 +2,7 @@
   pkgs,
   root,
   # The module pages the browser bundle carries, by module id
-  # (nix/stacks/daedalus/module-pages.nix): the same the app's image has.
+  # (nix/stacks/daedalus/module-pages-lib.nix): the same the app's image has.
   pages ? { },
 }:
 let

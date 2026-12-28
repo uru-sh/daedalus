@@ -3,7 +3,7 @@
 # app. Until it has a domain:
 #
 #   - the apps a new home offers first are opened through Daedalus
-#     (./front.nix), under a name that each computer and phone of the home has;
+#     (front/front.nix), under a name that each computer and phone of the home has;
 #   - the home's own pages have such a name as well, and the controller is told
 #     so (`DAEDALUS_NO_DOMAIN`, stacks/daedalus/controller.nix);
 #   - this computer itself finds the name behind the proxy.
@@ -16,7 +16,7 @@
 }:
 let
   inherit (config) fleet;
-  starters = (lib.importJSON ../../../agent/src/controller/home/starters.json).apps;
+  starters = (lib.importJSON ../../agent/src/controller/home/starters.json).apps;
   # Its place in the list, so its port stays when another app comes or goes.
   first = lib.imap0 (n: app: app // { port = 18100 + n; }) starters;
   # Not one a server has an app of its own for.

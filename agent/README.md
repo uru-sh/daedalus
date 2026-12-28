@@ -176,7 +176,7 @@ server's (`src/controller/home.rs`, which has the table of its folders).
 
 **A server without a domain** has the same first page. Its site says `home.arpa`,
 as `init` writes it, and nix tells the controller so (`DAEDALUS_NO_DOMAIN`,
-nix/platform/front/no-domain.nix). No browser knows the certificate of its proxy
+nix/platform/no-domain.nix). No browser knows the certificate of its proxy
 and no phone finds its name, so its pages and its first apps also have the names
 above, `http://<name>.localhost`, on every computer and phone that was let in. A
 pick there is a change of its settings, which the controller applies by itself

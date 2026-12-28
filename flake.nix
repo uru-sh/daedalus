@@ -58,81 +58,7 @@
         };
       };
 
-      platformModules = [
-        "apply/apply.nix"
-        "apps-options.nix"
-        "autoupgrade/autoupgrade.nix"
-        "backup.nix"
-        "census/census.nix"
-        "tools/tools.nix"
-        "claude/claude.nix"
-        "config-bundle.nix"
-        "ddclient/ddclient.nix"
-        "export.nix"
-        "front/front.nix"
-        "front/no-domain.nix"
-        "git/git.nix"
-        "hc-ping/hc-ping.nix"
-        "homes.nix"
-        "identity.nix"
-        "isolation.nix"
-        "machine-state.nix"
-        "mail/mail.nix"
-        "nodes.nix"
-        "operator.nix"
-        "apps-user.nix"
-        "parts/parts.nix"
-        "places.nix"
-        "placing.nix"
-        "podman-prune.nix"
-        "podman.nix"
-        "publishing-options.nix"
-        "service-contracts.nix"
-        "inbound.nix"
-        "publishing.nix"
-        "runner/runner.nix"
-        "site.nix"
-        "smartd.nix"
-        "sops.nix"
-        "storage.nix"
-        "upgrade-guard/upgrade-guard.nix"
-        "zfs.nix"
-      ];
-
-      daedalusModules = [
-        "access.nix"
-        "actions-grant.nix"
-        "build-agent.nix"
-        "builder.nix"
-        "claude-logs.nix"
-        "controller-facts.nix"
-        "controller.nix"
-        "daedalus-github.nix"
-        "daedalus-runners.nix"
-        "daedalus-deploy.nix"
-        "daedalus-nodes.nix"
-        "daedalus-site.nix"
-        "daedalus-snapshots.nix"
-        "daedalus-verbs.nix"
-        "daedalus.nix"
-        "service-keys.nix"
-        "deploy-reader.nix"
-        "engine-update.nix"
-        "enrollment.nix"
-        "enrollment-discovery.nix"
-        "enrollment-vpn.nix"
-        "mcp-tokens.nix"
-        "modules-reader.nix"
-        "network-view.nix"
-        "railpack.nix"
-        "recovery.nix"
-        "root-helper.nix"
-        "session-host.nix"
-        "switch-quiet.nix"
-        "tools-update.nix"
-        "updates-plan.nix"
-        "version-update.nix"
-      ];
+      modulesIn = import ./nix/lib/modules-in.nix { inherit (nixpkgs) lib; };
 
       # Keep core and catalog at the original nesting depth.
       discover = import ./nix/lib/manifest/discover.nix { inherit (nixpkgs) lib; };
@@ -587,8 +513,23 @@
       # one list would reorder every host's units.
       nixosModules.default = {
         imports = [
-          { imports = map (m: root + "/platform/${m}") platformModules; }
-          { imports = map (m: root + "/stacks/daedalus/${m}") daedalusModules; }
+          {
+            imports = modulesIn {
+              "tools" = "census-tools";
+              "no-domain.nix" = "front-no-domain";
+              "apps-user.nix" = "operator.nix-apps";
+              "service-contracts.nix" = "publishing-options.nix-a";
+              "inbound.nix" = "publishing-options.nix-b";
+            } (root + "/platform");
+          }
+          {
+            imports = modulesIn {
+              "daedalus-github.nix" = "daedalus-a";
+              "daedalus-runners.nix" = "daedalus-b";
+              "service-keys.nix" = "daedalus.nix-keys";
+              "enrollment.nix" = "enrollment-";
+            } (root + "/stacks/daedalus");
+          }
           { inherit (catalog) imports; }
           ./nix/lib/manifest/selection.nix
           {

@@ -8,7 +8,7 @@
   ...
 }:
 let
-  inherit (import ./daedalus-lib.nix { inherit config lib pkgs; })
+  inherit (import ../daedalus-lib.nix { inherit config lib pkgs; })
     mkAgent
     haveGithubApp
     githubAppField
@@ -34,12 +34,12 @@ let
       REPORTER_UID = hostUid cfg.adapterUids.reporter;
     };
     files = [
-      ./host/github-lib.sh
-      ./host/report-grant.sh
+      ../host/github-lib.sh
+      ../host/report-grant.sh
     ];
   };
   command = "${script}/bin/daedalus-report-grant";
-  common = (import ../../platform/lib/hardening-lib.nix).hardening // {
+  common = (import ../../../platform/lib/hardening-lib.nix).hardening // {
     Type = "oneshot";
     TimeoutStartSec = "2min";
     UMask = "0077";

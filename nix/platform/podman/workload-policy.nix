@@ -27,12 +27,12 @@ let
   # Only a reviewed forward-proxy peer can be selected. Environment proxy
   # settings are advisory and never substitute for a namespace policy.
   selected = cfg.allocations.overrides.proxies or { };
-  proxyEnv = import ./lib/forward-proxy.nix { inherit cfg selected; };
+  proxyEnv = import ../lib/forward-proxy.nix { inherit cfg selected; };
   restricted = lib.filterAttrs (_: p: p.kind != "direct") policies;
   owner = id: "policy-${id}";
   fences = lib.mapAttrs (
     id: p:
-    (import ./lib/fence.nix { inherit pkgs; }).mkOwner {
+    (import ../lib/fence.nix { inherit pkgs; }).mkOwner {
       name = owner id;
       tenants = [ id ];
       policy = {

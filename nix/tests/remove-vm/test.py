@@ -13,7 +13,7 @@ COPIES = re.compile(r" /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$")
 ACCOUNT = re.compile(r"uru-apps:|/etc/(passwd|group|shadow|gshadow|subuid|subgid)$")
 # What the system itself writes while it runs, whoever is on it.
 SYSTEM = re.compile(
-    r" /var/(log|cache|tmp)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt)(/|$)"
+    r" /var/lib/private$| /var/(log|cache|tmp)(/|$)| /var/lib/(systemd|dbus|dpkg|apt)(/|$)"
     r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|\.updated|mtab)$| /root/\.bash_history$")
 
 # A home that never answers: its key, as a person pastes it.

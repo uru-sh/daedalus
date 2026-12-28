@@ -627,7 +627,7 @@ Named on the terminal before it starts, and taken away by
 | The session | `/etc/systemd/user/daedalus-agent-session.service`, as the person who ran `sudo`, who also runs with nobody signed in (linger) | Claude Code as that person; root only to register it |
 | The app | `/etc/xdg/autostart`, on a desktop | Runs as whoever signs in |
 | Its settings and key | `/var/lib/daedalus-agent` | The key is this computer's identity |
-| Packages of the system | named in `/var/lib/daedalus-agent/packages`: only those that were not there | podman and its helpers for apps; the libraries Lemonade needs; Vulkan with a graphics card; WebKitGTK on a desktop |
+| Packages of the system | whatever is not there yet of what `daedalus-agent-needs` asks for, an empty package made by install.sh | podman and its helpers for apps; the libraries Lemonade needs; Vulkan with a graphics card; WebKitGTK on a desktop. As that package goes, apt says what nothing else needs, and only that goes with it; settings that were changed stay (`src/os/linux/packages.rs`, `e2e-packages.sh`) |
 | Folders that were not there | named in `/var/lib/daedalus-agent/made.json` | `/opt` and `/usr/local/bin` are others' too, so they go only when empty |
 | *Once apps are allowed* | the account `uru-apps` with its range of user numbers, `/var/lib/uru-apps` | Apps run as that account, never as root, and nobody can sign in to it |
 | *Once models are installed* | `/opt/daedalus-agent/lemonade`, `/etc/systemd/system/lemond.service`, `/var/lib/lemonade` | Lemonade runs as an account systemd makes for it, never as root. It answers on port 13305: this computer alone, or in a home with a server the network too, where no firewall stops it |

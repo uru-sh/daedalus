@@ -244,8 +244,8 @@ def case_whole(system, image, key):
     m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent allow on providers 2>&1")
     # The same switch, and it waits until the apps can run.
     print(m.succeed("daedalus-agent containers on 2>&1", timeout=120))
-    m.succeed(f"cat >/run/plan.json <<'END'\n{PLAN}\nEND")
-    print(m.succeed("daedalus-agent containers apply /run/plan.json 2>&1", timeout=900))
+    m.succeed(f"cat >/var/tmp/plan.json <<'END'\n{PLAN}\nEND")
+    print(m.succeed("daedalus-agent containers apply /var/tmp/plan.json 2>&1", timeout=900))
     opens(m)
     sql(m, "create table the_test as select 42 as n")
     # Nobody runs a container as root.
@@ -297,7 +297,7 @@ def case_whole(system, image, key):
         install(m)
         well(m)
         m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent containers on 2>&1", timeout=120)
-        print(m.succeed("daedalus-agent containers apply /run/plan.json 2>&1", timeout=900))
+        print(m.succeed("daedalus-agent containers apply /var/tmp/plan.json 2>&1", timeout=900))
         opens(m)
         assert sql(m, "select n from the_test") == "42"
 

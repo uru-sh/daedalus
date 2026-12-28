@@ -164,7 +164,8 @@ impl Release {
         self.builds.values().try_for_each(Build::check)
     }
 
-    fn known(&self, can: &[&str]) -> bool {
+    /// Whether a reader that can do `can` can work with it.
+    pub fn known(&self, can: &[&str]) -> bool {
         self.needs.iter().all(|n| can.contains(&n.as_str()))
     }
 }
@@ -217,6 +218,33 @@ impl Thing {
         }
         why
     }
+}
+
+/// What a thing that moves by itself, with nobody pressing, takes next: of the
+/// first of `things` (one of each list, the list that counts first) that has
+/// something for it. `runs` is what is there now. None: that one stays.
+///
+/// Never one that is older, nor one that `runs` may not come from, nor one after
+/// which the way back is shut. Where nothing is known of what runs, or this
+/// reader cannot work with it (it is itself older than the one that brought it),
+/// it starts as a computer without the thing does.
+pub fn by_itself<'a>(
+    things: impl IntoIterator<Item = &'a Thing>,
+    runs: Option<&Release>,
+    system: &str,
+    can: &[&str],
+) -> Option<&'a Release> {
+    let runs = runs.filter(|r| r.known(can));
+    things.into_iter().find_map(|thing| {
+        let next = match runs {
+            Some(r) => thing.next(&r.version, system, can),
+            None => thing.first(system, can),
+        };
+        match next {
+            Next::To(r) if runs.is_none() || r.data != Data::OneWay => Some(r),
+            _ => None,
+        }
+    })
 }
 
 impl List {

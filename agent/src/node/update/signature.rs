@@ -13,7 +13,12 @@ pub const MANIFEST_CONTEXT: &[u8] = b"daedalus-agent release manifest v1\0";
 
 /// The keys a release may be signed with (`RELEASE_PUBLIC_KEYS`), parsed.
 pub fn verifying_keys() -> Result<Vec<VerifyingKey>> {
-    RELEASE_PUBLIC_KEYS
+    keys_of(RELEASE_PUBLIC_KEYS)
+}
+
+/// Public keys, each as 64 hex digits.
+pub(crate) fn keys_of(hex_keys: &[&str]) -> Result<Vec<VerifyingKey>> {
+    hex_keys
         .iter()
         .map(|hex_key| {
             let raw = hex::decode(hex_key).context("public key hex")?;

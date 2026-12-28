@@ -15,7 +15,7 @@ use daedalus_plan::rows::{self, Home, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::node::containers::tested::Tested;
+use crate::node::containers::tested;
 
 /// The export, as the host writes it.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -258,12 +258,15 @@ impl Placing {
         if !why.is_empty() {
             return Err(why);
         }
-        let list = crate::node::tested::list();
+        let (list, own) = (crate::node::tested::list(), crate::node::tested::built_in());
         // The app's own files travel in the plan.
         for (app, entry) in &mut plan.apps {
             if let Some(processor) = processor {
                 for run in entry.runs.values_mut() {
-                    run.image = Tested(&list).on(&run.image, processor);
+                    run.image =
+                        tested::on(&[&list, &own], &run.image, processor).ok_or_else(|| {
+                            vec![format!("{}.", tested::no_build(&entry.name, processor))]
+                        })?;
                 }
             }
             for file in entry.files.values_mut() {

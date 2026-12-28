@@ -53,7 +53,7 @@ When Debian has security updates move `snapshot` and `SOURCE_DATE_EPOCH` in
 1. Merge, then push a tag `mac-linux-v<n>`: `.github/workflows/mac-linux.yml`
    builds it twice, compares, and publishes a release that is not the latest.
 2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`. While older
-   agents talk the way before (`needs`), its version stays under `before`.
+   agents talk the way before (`needs`), its version stays under `before`. Move `made` too: of two lists the later counts.
 3. The next list that is signed brings it, and so does the next agent. A Mac moves to
    it when Daedalus starts there next.
 

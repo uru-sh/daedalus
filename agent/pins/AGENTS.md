@@ -22,11 +22,16 @@ list of tested versions, a home's tools and the Mac's Linux are written in it.
   is no news.
 - **The signature is over the bytes as they are**, with words of its own before them,
   so one made for a release of the agent is not one for a list.
+- **The list has a key of its own and is signed by hand** (2026-12-28): never a
+  release's key, and no timer and no secret on GitHub. A leaked one cannot replace the
+  program, and nobody who can write to `main` can sign.
 - **The Mac takes another Linux when Daedalus starts**, not when a list comes: it stops
-  the apps for a moment.
+  the apps for a moment. Nobody presses for it, so it never goes to an older one, nor
+  to one that shuts the way back (`by_itself`).
+- **An update of an app is of the same repository**, so a list offers no other maker's
+  image in its place.
 
 ## Waiting
 
-- Choose who signs the list, and with which key. Waits for: the operator. Since: 2026-12-28.
-  By hand or by the timer of `.github/workflows/tested-list.yml`; with the release key,
-  or with one of its own, which the agent must then carry before a list is signed with it.
+- Make the key of the list (README.md, "The key of the list"). Waits for: the operator. Since: 2026-12-28.
+  Its public half goes in `agent/src/node/tested.rs`. Until then no list is asked for, and each Daedalus uses the one it was built with.

@@ -109,9 +109,15 @@ impl<'a> Tested<'a> {
             let thing = self.of(id, &run.image)?;
             let listed = self.release(id, &run.image).map(|r| r.version.clone());
             let running = listed.or_else(|| of_tag(parts(&run.image)?.1?).map(Into::into))?;
+            // An update is of the image that runs, never one of another maker.
+            let same = |r: &Release| {
+                let to = r.from.as_deref().map(|f| named(f).0);
+                to.is_some_and(|to| parts(&run.image).is_some_and(|(is, ..)| is == to))
+            };
             to.push(match thing.next(&running, system, &CAN) {
                 Next::Nothing => None,
-                Next::To(r) => Some(r),
+                Next::To(r) if same(r) => Some(r),
+                Next::To(_) => return None,
                 not => return Some(Err((not, running))),
             });
         }
@@ -196,19 +202,24 @@ impl<'a> Tested<'a> {
             _ => None,
         }
     }
+}
 
-    /// `image` for a computer of `architecture`: a fingerprint of the list is
-    /// that of one processor, and the same version may have one for this.
-    #[cfg(feature = "controller")]
-    pub fn on(&self, image: &str, architecture: &str) -> String {
-        let of = |digest: &str| {
-            let all = self.0.things.values().flat_map(Thing::all);
-            let mut its = all.filter(|r| r.builds.values().any(|b| b.digest == digest));
-            reference(its.next()?, system(architecture))
-        };
-        let own = parts(image).and_then(|(_, _, digest)| of(digest));
-        own.unwrap_or_else(|| image.to_owned())
+/// `image` for a computer of `architecture`: a fingerprint of a list is that of
+/// one processor, and the same version may have another for this one. Looked for
+/// in each of `lists`; None when that version has no build for it. One that no
+/// list has is as the home's own lock says, for every processor.
+#[cfg(feature = "controller")]
+pub fn on(lists: &[&List], image: &str, architecture: &str) -> Option<String> {
+    let Some((_, _, digest)) = parts(image) else {
+        return Some(image.to_owned());
+    };
+    let all = lists.iter().flat_map(|l| l.things.values());
+    let its = |r: &&Release| r.builds.values().any(|b| b.digest == digest);
+    let mut its = all.flat_map(Thing::all).filter(its).peekable();
+    if its.peek().is_none() {
+        return Some(image.to_owned());
     }
+    its.find_map(|r| reference(r, system(architecture)))
 }
 
 /// The images of `to` in `app`, in the order of its parts.

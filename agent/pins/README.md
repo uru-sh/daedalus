@@ -127,16 +127,56 @@ One file, `tested-1.signed`: the signatures, an empty line, and the list as it i
 ```
 
 A signature (ed25519) is over the words `daedalus tested list v1`, a zero byte, and every byte
-after the empty line. One of a key the reader knows is enough.
+after the empty line. One of a key the reader knows is enough; it looks at the first
+four.
 
 | What a computer finds | What it does | What it says |
 |---|---|---|
 | A later list, signed | Keeps it, and uses it. | The day it is from. |
 | The one it has | Nothing. | The day it is from. |
 | No signature | Throws it away. | That the newest list is not signed. |
-| A signature of another key, or a list changed after it was signed | Throws it away. | That someone who is not Daedalus signed it. |
+| A signature of another key, or a list changed or cut short after it was signed | Throws it away. | That it is damaged or was not signed by Daedalus. |
 | A list older than the one it was given last | Throws it away. | That it was given an older list. |
+| `made` more than a day ahead of its own clock | Throws it away. | That the day has not come yet by this computer's clock. |
 | Another `format` | Throws it away. | That the newest list is for a newer Daedalus. |
 | A list it cannot read | Throws it away. | That it cannot read it. |
 | `until` has passed | Uses what it has. Nothing stops. | That there is no news since that day. |
 | Its own copy on the disk is damaged | Uses the one it was built with. | The day that one is from. |
+| This Daedalus carries no key of the list | Does not ask for one. | The day its own is from, and that newer ones come with a new Daedalus. |
+
+## The key of the list
+
+The list has a key of its own, never a release's: who holds it chooses the image of
+every app on the list, and the Linux of every Mac. It is used by hand, on a computer of
+the person who holds it, and is in no service. **There is none yet.**
+
+**Make it**, on a computer with the network off:
+
+1. `openssl genpkey -algorithm ed25519 -aes256 -out list-key.pem`. It asks for a
+   password twice, and later at each signing.
+2. `openssl pkey -in list-key.pem -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n'`
+   prints the public half: 64 digits.
+3. Keep `list-key.pem` in two places that are not the same computer, and the password
+   in a third. Then turn the network on.
+
+**Tell Daedalus.** The 64 digits go in `LIST_PUBLIC_KEYS` in
+`agent/src/node/tested.rs`, and a release of Daedalus brings them. A Daedalus from
+before that release goes on with the list it was built with.
+
+**Sign a list.** The first time, the release that holds it is made; it is never the
+latest one:
+
+```
+nix/tested/sign.sh nix/tested/list.json tested-1.signed list-key.pem
+gh release create tested --latest=false --title "Tested versions" --notes "Every Daedalus looks here once a day."
+gh release upload tested tested-1.signed --clobber
+```
+
+**Change it for another.** Make the new one, add its public half beside the old one, and
+release. From then on sign with both: `sign.sh LIST OUT old.pem new.pem`. Once no
+Daedalus from before that release is in use, sign with the new one alone and take the old
+half out in the next release.
+
+**It leaked, or is lost.** Release a Daedalus with a new half in place of the old one. A
+list signed with the old key is then not used any more, and each computer goes back to the
+one it was built with. Until a computer has that release, a leaked key still counts there.

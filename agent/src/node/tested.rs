@@ -14,9 +14,14 @@ use daedalus_pins::{List, FORMAT};
 use ed25519_dalek::VerifyingKey;
 
 use crate::core::shared::Shared;
-use crate::node::update::{fetch_capped, signed, verifying_keys};
+use crate::node::update::{fetch_capped, keys_of, signed};
 use crate::time::{day, epoch_ms, now_rfc3339};
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
+
+/// The public halves of the keys a list may be signed with: 64 hex digits each.
+/// They are the list's own, never a release's. While there is none, no list is
+/// asked for or taken. How one is made and changed: agent/pins/README.md.
+const LIST_PUBLIC_KEYS: &[&str] = &[];
 
 const BUILT_IN: &str = include_str!("../../../nix/tested/list.json");
 /// What a signature of the list covers before the list itself.
@@ -24,6 +29,11 @@ const CONTEXT: &[u8] = b"daedalus tested list v1\0";
 /// The format is in the name: another one is another file.
 const FILE: &str = "tested-1.signed";
 const LONGEST: u64 = 4 << 20;
+/// Two are enough while a key is changed; each is checked over the whole list.
+const SIGNATURES: usize = 4;
+/// A clock may be wrong by a zone. A list from later than that would make every
+/// true one after it an old one.
+const AHEAD_MS: u64 = 24 * 3600 * 1000;
 
 const DAY: Duration = Duration::from_secs(24 * 3600);
 const HOUR: Duration = Duration::from_secs(3600);
@@ -37,6 +47,7 @@ enum Refused {
     AnotherFormat,
     Unreadable,
     Older,
+    NotYet,
 }
 
 struct Lists {
@@ -52,6 +63,7 @@ fn open(bytes: &[u8], keys: &[VerifyingKey]) -> Result<List, Refused> {
     let (head, text) = end.map_or((&bytes[..0], bytes), |at| (&bytes[..at], &bytes[at + 2..]));
     let signatures: Vec<_> = head
         .split(|b| *b == b'\n')
+        .take(SIGNATURES)
         .filter_map(|line| hex::decode(line).ok().filter(|s| s.len() == 64))
         .collect();
     if signatures.is_empty() {
@@ -95,9 +107,15 @@ impl Lists {
         later.unwrap_or(&self.built_in)
     }
 
-    /// What came from the internet. True when it is a new one, to be kept.
-    fn take(&mut self, bytes: &[u8], keys: &[VerifyingKey]) -> Result<bool, Refused> {
-        let came = open(bytes, keys).and_then(|list| match &self.given {
+    /// What `open` made of what came. True when it is a new one, to be kept.
+    fn take(&mut self, came: Result<List, Refused>, now: &str) -> Result<bool, Refused> {
+        let ahead = |list: &List| {
+            let (made, now) = (epoch_ms(&list.made), epoch_ms(now));
+            made.zip(now)
+                .is_none_or(|(made, now)| made > now + AHEAD_MS)
+        };
+        let came = came.and_then(|list| match &self.given {
+            _ if ahead(&list) => Err(Refused::NotYet),
             Some(had) if list.made < had.made => Err(Refused::Older),
             Some(had) if list.made == had.made => Ok(false),
             _ => {
@@ -110,9 +128,14 @@ impl Lists {
     }
 
     /// How the list stands on `now`, in a sentence or two for a person.
-    fn said(&self, now: &str) -> String {
+    /// `asks`: this agent has a key to know a later one by.
+    fn said(&self, now: &str, asks: bool) -> String {
         let list = self.now();
         let from = day(&list.made).unwrap_or_else(|| list.made.clone());
+        let these = format!("The tested versions of apps are those of {from}.");
+        if !asks {
+            return format!("{these} Newer ones come with a new version of Daedalus.");
+        }
         let stays = format!("The one of {from} is used.");
         let newest = "The newest list of tested versions";
         match self.refused {
@@ -120,7 +143,7 @@ impl Lists {
                 format!("{newest} is not signed, so it was thrown away. {stays}")
             }
             Some(Refused::AnotherKey) => format!(
-                "{newest} is signed by someone who is not Daedalus, so it was thrown away. {stays}"
+                "{newest} is damaged or was not signed by Daedalus, so it was thrown away. {stays}"
             ),
             Some(Refused::Unreadable) => {
                 format!("{newest} cannot be read, so it was thrown away. {stays}")
@@ -132,10 +155,14 @@ impl Lists {
                 "This computer was given a list of tested versions that is older than the one it \
                  has, so it was thrown away. {stays}"
             ),
+            Some(Refused::NotYet) => format!(
+                "{newest} is from a day that has not come yet by this computer’s clock, so it was \
+                 thrown away. {stays}"
+            ),
             None if list.old(now) => format!(
                 "There is no news about tested versions since {from}. Your apps go on as they are."
             ),
-            None => format!("The tested versions of apps are those of {from}."),
+            None => these,
         }
     }
 }
@@ -152,9 +179,8 @@ fn lists() -> &'static Mutex<Lists> {
     })
 }
 
-/// The keys a list may be signed with: those of a release.
 fn keys() -> Vec<VerifyingKey> {
-    verifying_keys().unwrap_or_default()
+    keys_of(LIST_PUBLIC_KEYS).unwrap_or_default()
 }
 
 /// The list that counts now.
@@ -162,9 +188,17 @@ pub fn list() -> Arc<List> {
     lists().lock_ok().now().clone()
 }
 
+/// The one this agent was built with, which is good for it when the one that
+/// counts has nothing.
+pub fn built_in() -> Arc<List> {
+    lists().lock_ok().built_in.clone()
+}
+
 /// How it stands, for a person.
 pub fn said() -> String {
-    lists().lock_ok().said(&now_rfc3339())
+    lists()
+        .lock_ok()
+        .said(&now_rfc3339(), !LIST_PUBLIC_KEYS.is_empty())
 }
 
 fn address() -> String {
@@ -175,8 +209,16 @@ fn address() -> String {
 }
 
 /// One look. True when what came was good.
-fn look(lists: &Mutex<Lists>, keys: &[VerifyingKey], bytes: &[u8], file: &Path) -> bool {
-    match lists.lock_ok().take(bytes, keys) {
+fn look(
+    lists: &Mutex<Lists>,
+    keys: impl Fn() -> Vec<VerifyingKey>,
+    bytes: &[u8],
+    file: &Path,
+) -> bool {
+    // The pages and the runner wait for the lock, so only the change is made under it.
+    let came = open(bytes, &keys());
+    let took = lists.lock_ok().take(came, &now_rfc3339());
+    match took {
         Ok(true) => {
             tracing::info!("a new list of tested versions");
             // Used all the same; the next one is asked for tomorrow.
@@ -196,12 +238,15 @@ fn look(lists: &Mutex<Lists>, keys: &[VerifyingKey], bytes: &[u8], file: &Path) 
 /// Asks once a day, by the clock on the wall; after a look that failed sooner,
 /// and each time later.
 pub fn run_loop(_: Arc<Shared>, stop: Shutdown) {
+    if LIST_PUBLIC_KEYS.is_empty() {
+        return;
+    }
     let mut wait = Duration::from_secs(60);
     let mut again = HOUR;
     while !sleep(&stop, wait) {
         let came = fetch_capped(&address(), LONGEST);
         let good = match came {
-            Ok(bytes) => look(lists(), &keys(), &bytes, &file()),
+            Ok(bytes) => look(lists(), keys, &bytes, &file()),
             Err(e) => {
                 tracing::info!(error = format!("{e:#}"), "no list of tested versions came");
                 false

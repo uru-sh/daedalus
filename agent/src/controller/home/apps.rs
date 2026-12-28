@@ -205,28 +205,43 @@ fn timezone() -> String {
         .unwrap_or_else(|| "Etc/UTC".into())
 }
 
-/// What each of `all` is here: its image, by its own name.
-fn images<'a>(all: impl Iterator<Item = &'a (Starter, Value)>) -> BTreeMap<String, String> {
-    let (list, architecture) = (tested::list(), architecture(&this_computer()));
-    all.filter_map(|(s, _)| Some((s.id.clone(), s.image(&list, architecture)?.0)))
-        .collect()
+/// The image of each of `all`, by its own name: what runs here, or else the
+/// tested one. One that has neither is not among them.
+fn images<'a>(
+    all: impl Iterator<Item = &'a (Starter, Value)>,
+    list: &List,
+    here: &ContainersReport,
+) -> BTreeMap<String, String> {
+    let architecture = architecture(&this_computer());
+    all.filter_map(|(s, _)| {
+        let runs = here.apps.iter().find(|a| a.id == s.id);
+        let runs = runs.and_then(|a| Some(a.runs.first()?.image.clone()));
+        let image = runs.or_else(|| Some(s.image(list, architecture)?.0))?;
+        Some((s.id.clone(), image))
+    })
+    .collect()
 }
 
 /// What the plan calls this computer: not its own name, which a person changes.
 const MACHINE: &str = "home";
 
-fn plan(timezone: String, ids: &BTreeSet<String>) -> Result<Plan> {
+/// `images`: of each of its apps.
+fn plan(timezone: String, images: BTreeMap<String, String>) -> Result<Plan> {
     let row = || rows::Row {
         home: MACHINE.into(),
         number: 1,
     };
-    let chosen = || starters().iter().filter(|(s, _)| ids.contains(&s.id));
+    let chosen = || {
+        starters()
+            .iter()
+            .filter(|(s, _)| images.contains_key(&s.id))
+    };
     let home = rows::Home {
         computers: BTreeMap::from([(
             MACHINE.into(),
             rows::Computer {
                 timezone,
-                images: images(chosen()),
+                images: images.clone(),
                 front: true,
                 models: true,
             },
@@ -234,7 +249,7 @@ fn plan(timezone: String, ids: &BTreeSet<String>) -> Result<Plan> {
         domains: BTreeMap::new(),
         addresses: BTreeMap::new(),
         homes: std::iter::once("settings".to_owned())
-            .chain(ids.iter().cloned())
+            .chain(images.keys().cloned())
             .map(|thing| (thing, row()))
             .collect(),
         mail: None,
@@ -343,7 +358,14 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     if let Some(other) = here.iter().find(|id| known(id).is_none()) {
         anyhow::bail!("{other} was put on this computer by hand, and it would go. Take it away first with sudo daedalus-agent containers undo");
     }
-    let mut plan = plan(timezone(), &wanted)?;
+    // One that has no version for here waits, and the others come all the same.
+    let chosen = starters().iter().filter(|(s, _)| wanted.contains(&s.id));
+    let images = images(chosen, &tested::list(), &report);
+    if images.keys().all(|id| here.contains(id)) {
+        b.problem = lacks(&wanted, &images);
+        return Ok(true);
+    }
+    let mut plan = plan(timezone(), images)?;
     stay(&mut plan, &report);
     b.asked = Some(
         shared
@@ -352,6 +374,17 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
             .map_err(|e| anyhow!(e))?,
     );
     Ok(true)
+}
+
+/// Why the first of `wanted` without an image does not come.
+fn lacks(wanted: &BTreeSet<String>, images: &BTreeMap<String, String>) -> Option<String> {
+    let id = wanted.iter().find(|id| !images.contains_key(*id))?;
+    let (_, m) = starters().iter().find(|(s, _)| s.id == *id)?;
+    let name = m["name"].as_str().unwrap_or(id);
+    Some(format!(
+        "{}.",
+        no_build(name, architecture(&this_computer()))
+    ))
 }
 
 /// One more app moves none that is here to another version.
@@ -469,7 +502,11 @@ pub fn on_server(of: Server) -> OwnHome {
 /// NixOS has no other, and offers its other computers the same ones.
 pub fn placing() -> Result<Placing> {
     let here = picked(&site())?;
-    let images = images(starters().iter());
+    let images = images(
+        starters().iter(),
+        &tested::list(),
+        &ContainersReport::default(),
+    );
     let app = |(s, m): &(Starter, Value)| {
         let entry = json!({
             "manifest": m, "enabled": here.contains(&s.id), "folders": [], "settings": {},

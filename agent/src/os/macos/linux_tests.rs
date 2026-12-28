@@ -39,7 +39,7 @@ fn a_new_image_that_does_not_come_up_goes_back_and_is_not_tried_again() {
 fn the_list_has_a_linux_for_this_agent() {
     let text = include_bytes!("../../../../nix/tested/list.json");
     let mut list = List::read(text).unwrap();
-    let ours = listed(&list).expect("make a new image and put it on the list");
+    let ours = listed(&[&list], None).expect("make a new image and put it on the list");
     let (url, build) = parts(&ours).unwrap();
     assert!(url.starts_with("https://") && build.unpacked.is_some());
     // A later one that talks another way: the one before it still serves.
@@ -47,9 +47,31 @@ fn the_list_has_a_linux_for_this_agent() {
     linux.before = vec![linux.now.clone()];
     linux.now.needs = vec!["linux-99".into()];
     linux.now.version = "99".into();
-    assert_eq!(listed(&list), Some(ours));
+    assert_eq!(listed(&[&list], None), Some(ours));
     list.things.get_mut("mac-linux").unwrap().before.clear();
-    assert_eq!(listed(&list), None);
+    assert_eq!(listed(&[&list], None), None);
+}
+
+/// Newer than any list, or not known to one: it goes on running.
+#[test]
+fn the_linux_that_is_here_stays_when_no_list_has_a_newer_one() {
+    let dir = std::env::temp_dir().join(format!("daedalus-linux-here-{}", std::process::id()));
+    let sha = "ab".repeat(32);
+    std::fs::create_dir_all(dir.join("images").join(&sha)).unwrap();
+    let linux = Linux { dir: dir.clone() };
+    let mut here = Images::default();
+    here.take(&sha);
+    linux.write("image.json", &here).unwrap();
+    let mut release = listed(&lists(), None).unwrap();
+    release.version = "99".into();
+    let file = format!("images/{sha}/release.json");
+    linux.write(&file, &release).unwrap();
+    assert_eq!(linux.image(false, &|| false), Ok(here));
+    // One that talks another way serves nobody.
+    release.needs = vec!["linux-99".into()];
+    linux.write(&file, &release).unwrap();
+    assert_eq!(linux.image(false, &|| true), Err("stopping".into()));
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// helper.swift and this agree on what neither can import from the other.

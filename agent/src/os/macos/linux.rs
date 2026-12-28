@@ -6,13 +6,16 @@
 //! **Where.** `<data>/linux/`:
 //!
 //! - `images/<sha256>/`: `kernel`, `initrd` and `root.img`, as downloaded and
-//!   checked. Never written to: a start is from a copy.
+//!   checked. Never written to: a start is from a copy. `release.json` beside
+//!   them is what the list said of it.
 //! - `image.json`: which of them runs, and which ran before.
 //! - `machine.json`, `job.plist`: what is wanted of the machine, and its job.
 //! - `own/`: the operator's, who the machine runs as. `data.img` is the disk
 //!   with all the apps have, which nothing here replaces.
 //!
-//! **One image, by its fingerprint**: `mac-linux` of the tested list (node/tested.rs).
+//! **One image, by its fingerprint**: `mac-linux` of the tested list (node/tested.rs),
+//! or of the one the agent was built with where that has none for it. It moves on by
+//! itself and never back; without a newer one, what is here stays.
 //! Another fingerprint is another image, whole. One that does not come up is
 //! refused for good and the one before it runs again; that one stays on the disk, so
 //! going back to an older agent needs no download either.
@@ -23,10 +26,10 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
-use daedalus_pins::{Build, List, Next, Release};
+use daedalus_pins::{Build, List, Release, Thing};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -69,31 +72,30 @@ fn talk() -> String {
     format!("linux-{PROTOCOL}")
 }
 
-/// The image this agent takes of `list`.
-fn listed(list: &List) -> Option<Release> {
-    let here = daedalus_pins::here()?;
-    match list.things.get("mac-linux")?.first(here, &[&talk()]) {
-        Next::To(release) => Some(release.clone()),
-        _ => None,
-    }
+/// The image this agent takes of `lists` when `runs` is here; None: that one stays.
+fn listed(lists: &[&List], runs: Option<&Release>) -> Option<Release> {
+    let things = lists.iter().filter_map(|l| l.things.get("mac-linux"));
+    daedalus_pins::by_itself(things, runs, daedalus_pins::here()?, &[&talk()]).cloned()
 }
 
-/// The image to run: of the tested list as it was when this program started,
-/// so that a list that comes later stops no app; or the one a developer names
-/// in `<data>/linux-pin.json`.
-fn pin() -> Result<Release, String> {
-    static LISTED: OnceLock<Option<Release>> = OnceLock::new();
+/// The tested lists as they were when this program started, so that one that
+/// comes later stops no app: the one that counts, then the built-in one.
+fn lists() -> [&'static List; 2] {
+    static LISTS: OnceLock<[Arc<List>; 2]> = OnceLock::new();
+    let [now, own] = LISTS.get_or_init(|| [tested::list(), tested::built_in()]);
+    [now, own]
+}
+
+/// The image a developer names in `<data>/linux-pin.json`.
+fn named() -> Result<Option<Release>, String> {
     match std::fs::read(data_dir().join("linux-pin.json")) {
         Ok(text) => {
             let pin: Release =
                 serde_json::from_slice(&text).map_err(|e| format!("linux-pin.json: {e}"))?;
             pin.check().map_err(|e| format!("linux-pin.json: {e}"))?;
-            Ok(pin)
+            Ok(Some(pin))
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => LISTED
-            .get_or_init(|| listed(&tested::list()))
-            .clone()
-            .ok_or_else(|| NONE.into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("linux-pin.json: {e}")),
     }
 }
@@ -379,7 +381,20 @@ impl Linux {
         Ok(())
     }
 
-    /// The image this agent names, or the one before it when it was refused.
+    /// What the list said of the image `sha`, which is here: an agent from
+    /// before it was kept wrote no such file.
+    fn release(&self, sha: &str, lists: &[&List]) -> Option<Release> {
+        let kept = self.dir.join("images").join(sha).join("release.json");
+        let kept = std::fs::read(kept).ok();
+        kept.and_then(|b| serde_json::from_slice(&b).ok())
+            .or_else(|| {
+                let things = lists.iter().filter_map(|l| l.things.get("mac-linux"));
+                let is = |r: &&Release| r.builds.values().any(|b| b.hex() == sha);
+                things.flat_map(Thing::all).find(is).cloned()
+            })
+    }
+
+    /// The image the list has next, or the one that is here.
     /// Only to remove the apps (`leaving`), the one that is here: another is
     /// not downloaded for that.
     fn image(&self, leaving: bool, stopping: &dyn Fn() -> bool) -> Result<Images, String> {
@@ -388,7 +403,24 @@ impl Linux {
         if leaving && kept.current.as_ref().is_some_and(here) {
             return Ok(kept);
         }
-        let pin = pin()?;
+        let lists = lists();
+        let current = kept.current.as_ref().filter(|sha| here(sha));
+        let runs = current.and_then(|sha| self.release(sha, &lists));
+        let next = named()?.or_else(|| listed(&lists, runs.as_ref()));
+        let Some(pin) = next else {
+            // One this agent cannot talk to is not kept: nothing would come up.
+            let good = runs.as_ref().is_none_or(|r| r.known(&[&talk()]));
+            if let Some((sha, r)) = current.zip(runs.as_ref()) {
+                let kept = format!("images/{sha}/release.json");
+                // A list that comes later may not know this one any more.
+                if !self.dir.join(&kept).exists() {
+                    self.write(&kept, r)?;
+                }
+            }
+            return (current.is_some() && good)
+                .then_some(kept)
+                .ok_or_else(|| NONE.into());
+        };
         let (url, build) = parts(&pin)?;
         if kept.take(build.hex()) {
             if !self.dir.join("images").join(build.hex()).exists() {
@@ -402,6 +434,7 @@ impl Linux {
                 }
                 fetch(url, build, &self.dir.join("images"), stopping)?;
             }
+            self.write(&format!("images/{}/release.json", build.hex()), &pin)?;
             self.write("image.json", &kept)?;
         }
         Ok(kept)

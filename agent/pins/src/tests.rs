@@ -100,3 +100,46 @@ fn a_list_speaks_for_its_last_day_too() {
     assert!(!list.old("2027-03-28T23:59:59Z"));
     assert!(list.old("2027-03-29T00:00:00Z"));
 }
+
+fn linux(version: &str, talk: &str, data: &str) -> Release {
+    let digest = format!("sha256:{}", version.repeat(64));
+    let text = format!(
+        r#"{{"version":"{version}","needs":["{talk}"],"data":"{data}",
+            "builds":{{"mac-arm64":{{"digest":"{digest}","size":9}}}}}}"#
+    );
+    serde_json::from_str(&text).unwrap()
+}
+
+/// The Linux of the Mac moves with nobody pressing.
+#[test]
+fn what_moves_by_itself_never_goes_back() {
+    let takes = |lists: &[&Release], runs: Option<&Release>| {
+        let things: Vec<_> = lists
+            .iter()
+            .map(|now| Thing {
+                now: (*now).clone(),
+                before: vec![],
+            })
+            .collect();
+        by_itself(&things, runs, "mac-arm64", &["linux-2"]).map(|r| r.version.clone())
+    };
+    let [three, four] = ["3", "4"].map(|v| linux(v, "linux-2", "same"));
+    let other = linux("5", "linux-3", "same");
+    assert_eq!(takes(&[&four], Some(&three)).as_deref(), Some("4"));
+    // A later list has an older one, or none this agent can work with.
+    assert_eq!(takes(&[&three], Some(&four)), None);
+    assert_eq!(takes(&[&other], Some(&four)), None);
+    assert_eq!(takes(&[], Some(&four)), None);
+    // Then the list the agent was built with is looked in.
+    assert_eq!(takes(&[&other, &four], Some(&three)).as_deref(), Some("4"));
+    assert_eq!(takes(&[&other, &three], None).as_deref(), Some("3"));
+    // Nobody is there to say yes to one that shuts the way back.
+    let shuts = linux("4", "linux-2", "one-way");
+    assert_eq!(takes(&[&shuts], Some(&three)), None);
+    assert_eq!(takes(&[&shuts], None).as_deref(), Some("4"));
+    // An agent that went back cannot work with the one its later self brought.
+    assert_eq!(takes(&[&three], Some(&other)).as_deref(), Some("3"));
+    let mut far = four.clone();
+    far.comes_from = Some("3.5".into());
+    assert_eq!(takes(&[&far], Some(&three)), None);
+}

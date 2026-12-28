@@ -856,10 +856,11 @@ what it was tried on.
 - **An app runs a tested version**, by its fingerprint. `nix/tested/list.json`
   is what a server has proven. This agent carries the list it was built with, and
   asks for a later, signed one once a day (`src/node/tested.rs`); what it does with
-  one that is old, not signed or not ours is in [pins/README.md](pins/README.md). The page of an app says its version and offers a newer one of the list;
-  one press (`containers update APP`) moves to it, and one that does not start
-  puts back the one before. A newer one that cannot come here is named with the
-  reason. An image the list does not know is left alone. One
+  one that is old, not signed or not ours, and the key of the list, are in
+  [pins/README.md](pins/README.md). The page of an app says its version and offers a
+  newer one of the list; one press (`containers update APP`) moves to it, and one that
+  does not start puts back the one before. A newer one that cannot come here is named
+  with the reason. An image the list does not know is left alone. One
   with no build for this processor is refused before anything is downloaded.
 - **On a Mac** podman is in one small Linux the agent brings, updates and removes
   by itself ([macos/linux/README.md](macos/linux/README.md)); all of the above

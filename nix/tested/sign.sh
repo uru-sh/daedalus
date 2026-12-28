@@ -2,8 +2,6 @@
 # sign.sh LIST OUT KEY.pem [KEY.pem…]: the list of tested versions as it
 # travels (agent/pins/README.md), from now on and good for ninety days. With two
 # keys it has both signatures, for while one takes over from the other.
-#
-# By hand and in .github/workflows/tested-list.yml alike.
 set -euo pipefail
 [ $# -ge 3 ] || { echo "usage: sign.sh LIST OUT KEY.pem [KEY.pem…]" >&2; exit 2; }
 list=$1 out=$2

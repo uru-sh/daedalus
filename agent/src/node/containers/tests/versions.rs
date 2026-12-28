@@ -354,8 +354,43 @@ fn the_same_version_by_another_fingerprint_is_not_newer() {
     #[cfg(feature = "controller")]
     {
         let arm = format!("example.org/app:3@sha256:{}", "8".repeat(64));
-        assert_eq!(tested.on(&image('c'), "aarch64"), arm);
-        assert_eq!(tested.on(&image('d'), "aarch64"), image('d'));
-        assert_eq!(tested.on(&arm, "aarch64"), arm);
+        let on = |lists: &[&List], image: &str| tested::on(lists, image, "aarch64");
+        assert_eq!(on(&[&list], &image('c')).as_ref(), Some(&arm));
+        assert_eq!(on(&[&list], &image('d')), Some(image('d')));
+        assert_eq!(on(&[&list], &arm).as_ref(), Some(&arm));
+        // A later list has gone on without this version: the agent's own still has it.
+        let mut later = List::clone(&list);
+        later.things.remove("a");
+        assert_eq!(on(&[&later, &list], &image('c')).as_ref(), Some(&arm));
+        // One that is for another processor alone is not sent.
+        let mut alone = List::clone(&list);
+        let a = alone.things.get_mut("a").unwrap();
+        a.now.builds.remove("linux-arm64");
+        assert_eq!(on(&[&alone], &image('c')), None);
     }
+}
+
+/// Whoever signs a list can offer a version, and not another image in its place.
+#[test]
+fn an_update_is_never_another_repository() {
+    let other = list_with(|a| {
+        let was = a.now.clone();
+        a.now.from = Some("example.net/theirs:3".into());
+        a.before = vec![daedalus_pins::Release {
+            version: "1".into(),
+            from: Some("example.org/app:1".into()),
+            ..was
+        }];
+    });
+    let old = runs_tagged("1");
+    assert_eq!(Tested(&other).newer("a", &old.apps["a"], "amd64"), None);
+    assert!(Tested(&list())
+        .newer("a", &old.apps["a"], "amd64")
+        .is_some());
+}
+
+fn runs_tagged(tag: &str) -> Plan {
+    let mut a = app("a", 'a');
+    a["runs"]["web"]["image"] = json!(image('a').replace("app@", &format!("app:{tag}@")));
+    plan(&[("a", a)])
 }

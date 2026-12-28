@@ -145,9 +145,10 @@ to no it reads nothing more and closes.
 
 Every 3 seconds each side opens a stream that holds one zero byte, a talk without
 a name. The other side drops it; that the byte was received is the answer, whether
-or not anybody listens there. Without one within 8 seconds, after 3 seconds without any path, or when this computer slept (one of
-its clocks ran 3 seconds more than it waited), the line is over whatever the
-transport says, and whoever called calls again.
+or not anybody listens there. Without one within 8 seconds, after 3 seconds
+without any path, or when this computer slept (one of its clocks ran 3 seconds
+more than it waited), the line is over whatever the transport says, and whoever
+called calls again.
 
 ## The server
 

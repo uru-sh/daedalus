@@ -124,7 +124,8 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
         let at = |q: usize| took.get((took.len() * q / 100).min(took.len().max(1) - 1));
         most("beside", at(95).copied(), want.beside);
         is["median"] = json!(at(50));
-        is["worst"] = json!(took.last());
+        // `null`: one was still on its way at the end.
+        is["worst"] = json!(took.last().filter(|ms| **ms != u64::MAX));
     }
     let way = told.all("end").next().map(|(_, way)| way.clone());
     if let Some(want) = want.way.filter(|want| way != Some(json!(want))) {

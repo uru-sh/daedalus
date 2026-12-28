@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # qbittorrent-auth — make qBittorrent's WebUI authentication match what
-# modules/tv/qbittorrent-auth.nix declares. The body of the wrapper there
+# stacks/tv/qbittorrent-auth.nix declares. The body of the wrapper there
 # (which prepends `set -euo pipefail`). Runs as root; touches no file of
 # qBittorrent's, only its own API (/api/v2/app/setPreferences), which then
 # writes qBittorrent.conf itself.

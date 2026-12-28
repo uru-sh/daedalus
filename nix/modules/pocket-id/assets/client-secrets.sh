@@ -1,5 +1,5 @@
 # Ensure every declared SSO client has a secret — concatenated into a
-# writeShellApplication wrapper in modules/pocket-id/clients.nix.
+# writeShellApplication wrapper in stacks/pocket-id/clients.nix.
 #
 # Required env (exported by the wrapper):
 #   FILE       — the secrets dotenv (machine-generated, gitignored)

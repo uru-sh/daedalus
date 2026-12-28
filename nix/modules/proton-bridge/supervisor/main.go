@@ -1,6 +1,6 @@
 // bridge-supervisor runs Proton Mail Bridge in its gRPC mode, as its child,
 // and is the one client of that interface. It is compiled inside Bridge's own
-// source tree (modules/proton-bridge/proton-bridge.nix), so it speaks exactly
+// source tree (stacks/proton-bridge/proton-bridge.nix), so it speaks exactly
 // the generated client of the release it supervises, from the same pinned
 // modules.
 //

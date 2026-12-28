@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # proton-bridge-cli — Bridge's interactive shell, for the one-time login and
 # the settings only the shell can change. The body of the wrapper in
-# modules/proton-bridge/proton-bridge.nix (which prepends `set -euo pipefail`).
+# stacks/proton-bridge/proton-bridge.nix (which prepends `set -euo pipefail`).
 #
 # Parameters (from the wrapper): UNIT, OPERATOR, RUNTIME_DIR, IMAGE,
 # IMAGE_STREAM, and RUN_ARGS — an array: the service's own user, mount, env

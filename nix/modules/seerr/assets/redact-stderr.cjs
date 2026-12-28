@@ -1,4 +1,4 @@
-// Preloaded into seerr's node (NODE_OPTIONS=--require, see seerr/module.json).
+// Preloaded into seerr's node (NODE_OPTIONS=--require, see seerr.nix).
 //
 // seerr passes the *arr API key as a query parameter (`?apikey=`) and in
 // axios's `params`. When an *arr call fails and the promise goes unhandled,

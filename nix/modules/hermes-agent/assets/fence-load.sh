@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Load the fence into hermes-agent's own network namespace — the body of
 # hermes-agent-fence, concatenated into a writeShellApplication wrapper in
-# modules/hermes-agent/hermes-agent.nix (which prepends `set -euo pipefail`).
+# stacks/hermes-agent/hermes-agent.nix (which prepends `set -euo pipefail`).
 #
 # Parameters (assigned by the wrapper): RULES4, RULES6 — the nix-generated
 # iptables-restore files. Runs as ExecStartPost of podman-hermes-agent and,

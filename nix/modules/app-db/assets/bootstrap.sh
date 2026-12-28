@@ -1,5 +1,5 @@
 # Per-app database bootstrap — concatenated into a systemd
-# unit script by modules/app-db/app-db.nix.
+# unit script by stacks/app-db/app-db.nix.
 #
 # Expects env vars (exported by the wrapper):
 #   APP_NAME       — postgres role + database name

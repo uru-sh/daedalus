@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Re-check the fence — the body of hermes-agent-fence-check, concatenated into
-# a writeShellApplication wrapper in modules/hermes-agent/hermes-agent.nix.
+# a writeShellApplication wrapper in stacks/hermes-agent/hermes-agent.nix.
 #
 # Parameters (assigned by the wrapper): FENCE_LOAD — the fence-load wrapper.
 #

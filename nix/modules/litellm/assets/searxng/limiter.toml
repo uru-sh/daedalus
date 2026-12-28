@@ -1,7 +1,7 @@
 # SearXNG botdetection config.
 #
 # This file exists even though the LIMITER IS OFF (`server.limiter: false`
-# in settings.yml), and that is not a contradiction — searxng:searx/limiter.py
+# in settings.yml), and that is not a contradiction — searx/limiter.py
 # says so in its own words:
 #
 #     # even if the limiter is not activated, the botdetection must be

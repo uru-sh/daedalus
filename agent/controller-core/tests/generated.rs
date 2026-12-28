@@ -2,7 +2,7 @@
 //! with their types (`ui/src/server/`), the tools Settings counts,
 //! and the names the pages inside the phone's app may ask for. This fails when
 //! one is not what the declarations say; `DAEDALUS_TS_WRITE=1` writes them
-//! (`agent/gate.sh gen`).
+//! (`./dev fix agent-generated`).
 #![cfg(unix)] // Windows checks out other line ends.
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -13,7 +13,7 @@ use std::{
 use daedalus_controller_core::operations::{all, offered, Mode};
 
 const HEADER: &str =
-    "// Generated from agent/controller-core/src/operations/ (agent/gate.sh gen). Do not edit.\n";
+    "// Generated from agent/controller-core/src/operations/ (./dev fix agent-generated). Do not edit.\n";
 const SERVER: &str = "ui/src/server";
 const PHONE_PAGE: &str = "ios/Packages/DaedalusKit/Sources/DaedalusFeature/Core/PageAction.swift";
 
@@ -154,6 +154,6 @@ fn the_clients_files_are_what_the_declarations_say() {
     }
     assert!(
         stale.is_empty(),
-        "not what the declarations say (run agent/gate.sh gen): {stale:?}"
+        "not what the declarations say (run ./dev fix agent-generated): {stale:?}"
     );
 }

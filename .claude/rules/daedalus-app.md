@@ -56,7 +56,7 @@ files, the controller (`agent/`) serves them and answers every operation.
   edit it. **Adding one:** its declaration in
   `agent/controller-core/src/operations/`, its answer in
   `agent/src/service/web/`, a type it names in `src/lib/operation-types.ts`,
-  then `agent/gate.sh gen`. A test fails on an action only one side knows.
+  then `./dev fix agent-generated`. A test fails on an action only one side knows.
 - **The dashboard modules — `src/modules/<id>/`**: one directory per category
   page, found by `import.meta.glob`, never listed. Each holds `manifest.ts`
   (label, lede, rail `order`, the tabs with the `nix` module ids each fronts),
@@ -67,7 +67,7 @@ files, the controller (`agent/`) serves them and answers every operation.
   `infrastructure/`.
 - `src/host/`, `src/core/`, `src/lib/` — the types of what the controller
   answers and the pure helpers pages share. `src/host/controller/generated/`
-  is written by `agent/gate.sh gen`; never edit it.
+  is written by `./dev fix agent-generated`; never edit it.
 - `src/host/boundary.test.ts` fails when a file reaches a `node:` module,
   `process.env` or `import.meta.env.VITE_*`.
 

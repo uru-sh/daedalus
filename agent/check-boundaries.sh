@@ -2,7 +2,7 @@
 # Check the resolved transitive graph, including build dependencies.
 set -eu
 check_tree() {
-  tree=$(cargo tree --locked -e normal,build --prefix none --target all "$@")
+  tree=$(cargo tree --locked -e normal,build --prefix none --target "${system:-all}" "$@")
   forbidden=$(printf '%s\n' "$tree" | grep -E "$deny" || :)
   if [ -n "$forbidden" ]; then
     printf 'Forbidden dependency of %s:\n%s\n' "$*" "$forbidden" >&2
@@ -26,6 +26,9 @@ deny='^(iroh|noq|tokio|hyper)[a-z-]* '
 check_tree -p daedalus-agent --depth 1
 # The phone's library is built without the line.
 check_tree -p daedalus-core
+# Its C code would need a compiler more to build for Windows.
+deny='^aws-lc'
+system=x86_64-pc-windows-gnu check_tree --features controller
 named=$(
   {
     grep -rlE '\biroh(_[a-z]+)?::' --include='*.rs' src app core controller-core

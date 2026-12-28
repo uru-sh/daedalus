@@ -58,81 +58,7 @@
         };
       };
 
-      platformModules = [
-        "apply/apply.nix"
-        "apps-options.nix"
-        "autoupgrade/autoupgrade.nix"
-        "backup.nix"
-        "census/census.nix"
-        "tools/tools.nix"
-        "claude/claude.nix"
-        "config-bundle.nix"
-        "ddclient/ddclient.nix"
-        "export.nix"
-        "front/front.nix"
-        "front/no-domain.nix"
-        "git/git.nix"
-        "hc-ping/hc-ping.nix"
-        "homes.nix"
-        "identity.nix"
-        "isolation.nix"
-        "machine-state.nix"
-        "mail/mail.nix"
-        "nodes.nix"
-        "operator.nix"
-        "apps-user.nix"
-        "parts/parts.nix"
-        "places.nix"
-        "placing.nix"
-        "podman-prune.nix"
-        "podman.nix"
-        "publishing-options.nix"
-        "service-contracts.nix"
-        "inbound.nix"
-        "publishing.nix"
-        "runner/runner.nix"
-        "site.nix"
-        "smartd.nix"
-        "sops.nix"
-        "storage.nix"
-        "upgrade-guard/upgrade-guard.nix"
-        "zfs.nix"
-      ];
-
-      daedalusModules = [
-        "access.nix"
-        "actions-grant.nix"
-        "build-agent.nix"
-        "builder.nix"
-        "claude-logs.nix"
-        "controller-facts.nix"
-        "controller.nix"
-        "daedalus-github.nix"
-        "daedalus-runners.nix"
-        "daedalus-deploy.nix"
-        "daedalus-nodes.nix"
-        "daedalus-site.nix"
-        "daedalus-snapshots.nix"
-        "daedalus-verbs.nix"
-        "daedalus.nix"
-        "service-keys.nix"
-        "deploy-reader.nix"
-        "engine-update.nix"
-        "enrollment.nix"
-        "enrollment-discovery.nix"
-        "enrollment-vpn.nix"
-        "mcp-tokens.nix"
-        "modules-reader.nix"
-        "network-view.nix"
-        "railpack.nix"
-        "recovery.nix"
-        "root-helper.nix"
-        "session-host.nix"
-        "switch-quiet.nix"
-        "tools-update.nix"
-        "updates-plan.nix"
-        "version-update.nix"
-      ];
+      modulesIn = import ./nix/lib/modules-in.nix { inherit (nixpkgs) lib; };
 
       # Keep core and catalog at the original nesting depth.
       discover = import ./nix/lib/manifest/discover.nix { inherit (nixpkgs) lib; };
@@ -180,11 +106,11 @@
 
       formatter.${system} = treefmtEval.config.build.wrapper;
 
-      # A VM test, run by hand (never a check: no VM builds in CI) — the
-      # container unit shape under this nixpkgs (nix/tests/container-unit-vm).
-      #
       # The two Rust binaries the box runs, as the modules build them
       # (nix/pkgs/): the controller and root helper, and the session host.
+      #
+      # A vmtest-<name> is a test in virtual computers: a row of nix/tests/proofs.json
+      # and never a check, since it needs KVM. `./dev prove <name>` runs it.
       packages.${system} = {
         vmtest-container-unit = import ./nix/tests/container-unit-vm { inherit pkgs; };
         vmtest-fence = import ./nix/tests/fence-vm { inherit pkgs; };
@@ -192,6 +118,7 @@
         vmtest-observe = import ./nix/tests/observe-vm.nix { inherit pkgs; };
         vmtest-exit-move = import ./nix/tests/exit-move-vm.nix { inherit pkgs; };
         vmtest-exit = import ./nix/tests/exit-vm { inherit pkgs; };
+        vmtest-engine-update = import ./nix/tests/engine-update-vm { inherit pkgs; };
         vmtest-folder-disk = import ./nix/tests/folder-disk-vm.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
@@ -243,10 +170,12 @@
         # The same with the home's pages in it, as a release is: what keeps a home
         # on a computer without nix.
         daedalus-agent-with-pages = self.packages.${system}.daedalus-agent.override {
-          pages = import ./nix/pkgs/controller-assets.nix {
-            inherit pkgs;
-            root = ./.;
-          };
+          inherit (self.packages.${system}) pages;
+        };
+        # The pages of a home, as static files.
+        pages = import ./nix/pkgs/controller-assets.nix {
+          inherit pkgs;
+          root = ./.;
         };
         daedalus-plan = pkgs.callPackage ./nix/pkgs/daedalus-plan.nix { };
         # The meeting server and relay (modules/meeting).
@@ -553,6 +482,17 @@
         # repositories with nixos-rebuild, curl and gpg stubbed: no network,
         # no root (nix/tests/host-scripts).
         host-scripts = import ./nix/tests/host-scripts { inherit pkgs; };
+
+        proofs =
+          let
+            inherit (nixpkgs) lib;
+            built = lib.filter (lib.hasPrefix "vmtest-") (lib.attrNames self.packages.${system});
+          in
+          import ./nix/tests/proofs.nix {
+            inherit pkgs;
+            vmTests = map (lib.removePrefix "vmtest-") built;
+            checks = lib.attrNames self.checks.${system};
+          };
       };
 
       # `nix flake init -t github:uru-sh/daedalus#config`: the
@@ -574,8 +514,23 @@
       # one list would reorder every host's units.
       nixosModules.default = {
         imports = [
-          { imports = map (m: root + "/platform/${m}") platformModules; }
-          { imports = map (m: root + "/stacks/daedalus/${m}") daedalusModules; }
+          {
+            imports = modulesIn {
+              "tools" = "census-tools";
+              "no-domain.nix" = "front-no-domain";
+              "apps-user.nix" = "operator.nix-apps";
+              "service-contracts.nix" = "publishing-options.nix-a";
+              "inbound.nix" = "publishing-options.nix-b";
+            } (root + "/platform");
+          }
+          {
+            imports = modulesIn {
+              "daedalus-github.nix" = "daedalus-a";
+              "daedalus-runners.nix" = "daedalus-b";
+              "service-keys.nix" = "daedalus.nix-keys";
+              "enrollment.nix" = "enrollment-";
+            } (root + "/stacks/daedalus");
+          }
           { inherit (catalog) imports; }
           ./nix/lib/manifest/selection.nix
           {

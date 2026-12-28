@@ -287,7 +287,7 @@ fn resolve_tab_of(c: &Category, tab: &str) -> &'static str {
 // ── the module pages this box's UI is built with (D19) ──────────────────────
 
 /// The page files by module, as nix gathers them for the UI
-/// (`nix/stacks/daedalus/module-pages.nix`), named in
+/// (`nix/stacks/daedalus/module-pages-lib.nix`), named in
 /// `DAEDALUS_CONTROLLER_MODULE_PAGES`: `{ "<module>": ["<file>", …] }`.
 #[derive(Default)]
 pub(super) struct Inventory {

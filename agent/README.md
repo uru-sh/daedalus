@@ -1,4 +1,8 @@
-# daedalus-agent
+# daedalus-a`./dev check agent` runs fmt, clippy for Linux with the controller and without
+it, the app on Linux and the tests, in a rust container. `./dev check other-systems`
+compiles the node and the controller for Windows (`x86_64-pc-windows-gnu`) and
+macOS (`aarch64-apple-darwin`, with zig as ring's C compiler), the shared crate for
+iOS, and the static musl build. The testst
 
 The box's presence on a machine it does not run: a Windows service, a
 macOS launchd daemon or a Linux systemd service, with the daedalus
@@ -173,7 +177,7 @@ server's (`src/controller/home.rs`, which has the table of its folders).
 
 **A server without a domain** has the same first page. Its site says `home.arpa`,
 as `init` writes it, and nix tells the controller so (`DAEDALUS_NO_DOMAIN`,
-nix/platform/front/no-domain.nix). No browser knows the certificate of its proxy
+nix/platform/no-domain.nix). No browser knows the certificate of its proxy
 and no phone finds its name, so its pages and its first apps also have the names
 above, `http://<name>.localhost`, on every computer and phone that was let in. A
 pick there is a change of its settings, which the controller applies by itself
@@ -1141,8 +1145,8 @@ app or the session on it too. Claude keeps running in its jobs.
 
 A feed that does not answer is asked again after an hour; the status
 document's `last_update_check` is the last time it did answer.
-[`e2e-update.sh`](e2e-update.sh) is the proof: the released 0.49.0, built
-from its tag, updates itself to this tree and stays, and comes back by
+[`e2e-update.sh`](e2e-update.sh) is the proof: the release before this
+version, built from its tag, updates itself to this tree and stays, and comes back by
 itself from one that keeps dying.
 
 **On a Mac the release is the app.** Its one asset is unpacked into
@@ -1206,18 +1210,21 @@ with every change under `agent/src` meant to ship.
 
 ## Releasing
 
-Bump `version` in `Cargo.toml` and `app/Cargo.toml`, give the release a name
-no release had (`release` in `names/names.json`, and `MARKETING_VERSION` in
-`ios/Config/Shared.xcconfig`; the `names` check compares them), run `agent/gate.sh gen` (the app's
-generated `constants.ts` carries the version) and `agent/gate.sh`, which also
-moves `session-host/interop/Cargo.lock` to it; commit them all, tag
-`agent-v<version>` on a commit on `main` whose Agent workflow is green, push
-the tag. The tag does not run the checks again: it asks GitHub whether that
-commit passed them on `main`, and refuses to release it otherwise. It refuses as
-well a commit with which nobody walked the page
-[Two computers in ten minutes](../website/src/data/two-computers.json): run
-`agent/two-computers.sh` on that commit, once it is on `main`, before the tag. It does every step
-in virtual computers (a Linux with KVM and nix) and tells GitHub how it ended.
+`./dev release <version> [<name>]`, on `main`, on a Linux with KVM and nix. In this
+order, each part refusing to go on when the one before it failed:
+
+1. It raises the build number, which agents compare, and the name, which people
+   read and which no release had (`dev.d/version.sh` knows every place), with the
+   lock files and generated files that follow, and commits that.
+2. `./dev check all`, then the push.
+3. `./dev prove release`: the proofs a release waits for (`nix/tests/proofs.json`),
+   in virtual computers, their results told to GitHub on that commit.
+4. It waits for GitHub's own checks of that commit.
+5. It tags it `agent-v<version>` and pushes the tag.
+
+The same line again goes on where it stopped. The tag runs no check again: it asks
+GitHub whether that commit passed them on `main` and whether each of those proofs
+worked with it, and refuses to release it otherwise.
 [`.github/workflows/agent.yml`](../.github/workflows/agent.yml) builds the
 Windows binaries, Daedalus Agent.app (universal; zipped for the updater,
 and the disk image), the static Linux service for x86_64 and aarch64 (musl,
@@ -1232,11 +1239,9 @@ true` is published as a draft, which no agent is offered: try it, then
 `gh release edit agent-v<version> -R uru-sh/daedalus
 --draft=false --latest`, and drop the table in the next bump.
 
-What no virtual computer shows is walked by a person, once a release, down the
-same page: a Mac as the first computer, from the disk image, with its warning
-and its password, and the passkey in Safari; a real iPhone, that scans the code and opens both apps; Ubuntu
-as the second computer, from `install.sh`, by the app's window and not its commands; and
-the installer on Windows, with its warning.
+What no virtual computer shows is walked by a person, once a release:
+`./dev prove --by-hand mac`, `iphone`, `ubuntu` and `windows` say the steps, ask how it
+went and write who did it and when on the commit.
 
 The Mac's bundle is put together by [`macos/package.sh`](macos/package.sh),
 codesigned (Developer ID, hardened runtime; identifiers
@@ -1251,13 +1256,11 @@ agent on its version.
 
 ## Developing
 
-[`gate.sh`](gate.sh) runs, in a throwaway rust container, fmt, clippy for
-Linux with the controller and without it, the app on Linux, the node and the
-controller for Windows (`x86_64-pc-windows-gnu`) and macOS
-(`aarch64-apple-darwin`, with zig as ring's C compiler), the shared crate
-for iOS (`aarch64-apple-ios`, the same zig), the tests with the
-controller's, and the static musl build: `agent/gate.sh
-[fmt|check|test|musl|gen|all]`. The tests are platform-neutral — the OS
+`./dev check agent` runs fmt, clippy for Linux with the controller and without
+it, the app on Linux and the tests, in a rust container. `./dev check other-systems`
+compiles the node and the controller for Windows (`x86_64-pc-windows-gnu`) and
+macOS (`aarch64-apple-darwin`, with zig as ring's C compiler), the shared crate for
+iOS, and the static musl build. The tests are platform-neutral — the OS
 tools' parsers (`src/telemetry/parse/`), the DNS SRV codec, the units
 `install` writes, every OS's Claude job as command lines — and what needs
 the machine itself (the service, the power request, the app, `install`,
@@ -1276,9 +1279,9 @@ The pages' TypeScript types for what the controller answers are generated from t
 [ts-rs](https://github.com/Aleph-Alpha/ts-rs) into
 `ui/src/host/controller/generated/` (`src/ts.rs`, a test of the
 controller's build, so no release binary carries it). The test fails when
-the files there are not what the Rust generates now, and `agent/gate.sh gen`
+the files there are not what the Rust generates now, and `./dev fix agent-generated`
 writes them. A change to a wire type
-is the Rust, `gate.sh gen` and the app's typecheck, in one commit.
+is the Rust, `./dev fix agent-generated` and the app's typecheck, in one commit.
 
 ## Controller workspace
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2154 # the test that runs this names the program
 set -euo pipefail
 echo '{"a":{"internal":true,"subnet":"192.0.2.0/24","members":["reader"]}}' >wanted
 echo '[{"name":"a","driver":"bridge","internal":true,"dns_enabled":true,"subnets":[{"subnet":"192.0.2.0/24"}],"containers":{"id":{"name":"reader"}}}]' >live

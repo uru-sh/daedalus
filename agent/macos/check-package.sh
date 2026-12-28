@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# The Mac's app as a release packages it (package.sh), signed ad hoc, and what a Mac says and
+# runs of it: the bundle, the zip, the disk image. Run by ./dev check desktop-package.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+pkg="$(mktemp -d)"
+mnt=""
+clean() {
+  [ -z "$mnt" ] || hdiutil detach "$mnt" >/dev/null || true
+  rm -rf "$pkg"
+}
+trap clean EXIT
+
+cargo build --locked -p daedalus-agent --features controller
+cargo build --locked -p daedalus-app
+version="$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')"
+macos/package.sh "$version" "${CARGO_TARGET_DIR:-target}/debug" "$pkg"
+
+app="$pkg/Daedalus Agent.app"
+codesign --verify --deep --strict --verbose=2 "$app"
+# Read whole first: `grep -q` leaving early would SIGPIPE codesign
+# under pipefail.
+said="$(codesign -dv "$app/Contents/MacOS/daedalus-agent" 2>&1)"
+grep -qx 'Identifier=me.toscanini.daedalus-agent' <<< "$said"
+said="$(codesign -dv "$app" 2>&1)"
+grep -qx 'Identifier=me.toscanini.daedalus-agent-tray' <<< "$said"
+linux="$app/Contents/MacOS/daedalus-agent-linux"
+said="$(codesign -dv --entitlements - --xml "$linux" 2>&1)"
+grep -qx 'Identifier=me.toscanini.daedalus-agent-linux' <<< "$said"
+grep -q com.apple.security.virtualization <<< "$said"
+"$linux" state "$(mktemp -d)/none" | grep -q '"running":false'
+"$app/Contents/MacOS/daedalus-agent" version
+# The menu and the window built in the window server, then gone.
+DAEDALUS_AGENT_SMOKE=1 "$app/Contents/MacOS/daedalus-agent-tray"
+# The zip unpacks to the one bundle, as the updater requires.
+x="$(mktemp -d)"
+ditto -x -k "$pkg/daedalus-agent-universal-apple-darwin.app.zip" "$x"
+[ "$(ls "$x")" = "Daedalus Agent.app" ]
+# The disk image: the app, the Applications link, the window's art
+# and the stored layout (dmg-layout.DS_Store).
+mnt="$(mktemp -d)"
+hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$pkg/daedalus-agent-macos.dmg" > /dev/null
+test -d "$mnt/Daedalus Agent.app"
+[ "$(readlink "$mnt/Applications")" = /Applications ]
+test -f "$mnt/.background/background.png"
+test -f "$mnt/.DS_Store"

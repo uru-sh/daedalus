@@ -68,7 +68,7 @@ open ios/Daedalus.xcodeproj
 Checks that run without a Mac:
 
 ```sh
-ios/core/gate.sh                   # the Rust library: fmt, clippy (Linux and both iOS targets), tests
+./dev check phone ios-phone         # the Rust library: fmt, clippy (Linux and both iOS targets), tests
 ```
 
 The Swift under `Core/` is Foundation-only so it can also be compiled and tested on Linux with a

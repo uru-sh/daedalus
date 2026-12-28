@@ -16,7 +16,7 @@
   listed in `PageShellTests.webKitFindsEveryMethod`.
 - The app is a light node: `core/` (Rust) runs its WireGuard tunnel, its link to the controller and a
   loopback proxy in-process, over `agent/core`. `NodeCore.swift` is the only file that calls it;
-  `core/include/daedalus_ios.h` is its interface. After changing Rust, run `ios/core/gate.sh`.
+  `core/include/daedalus_ios.h` is its interface. After changing Rust, run `./dev check phone ios-phone`.
 - Keep the app target thin (`Daedalus/`: @main, assets). All code lives in `Packages/DaedalusKit`:
   `Sources/DaedalusFeature` (the shell, pairing, transport) and `Sources/AppFeature` (RootView).
 - `Sources/DaedalusFeature/Core/` is pure logic: Foundation only, no UIKit/SwiftUI. New logic that can be

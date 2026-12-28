@@ -45,3 +45,5 @@ website/tsconfig.tsbuildinfo
 # Copied in from agent/install.{ps1,sh} by the Pages workflow at build time.
 website/public/install.ps1
 website/public/install.sh
+# A build of the pages works in one of these, and takes it away again.
+ui/.controller-*/

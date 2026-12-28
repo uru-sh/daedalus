@@ -591,8 +591,8 @@ let
       lib.getAttrs (builtins.filter (name: boardEnv ? ${name}) names) boardEnv
     );
   # Every page folder this box's UI is built with, the engine's and the
-  # host's (module-pages.nix).
-  allPages = import ./module-pages.nix { inherit lib config; };
+  # host's (module-pages-lib.nix).
+  allPages = import ./module-pages-lib.nix { inherit lib config; };
   # Whether the engine ships this under one of its own modules' folders.
   engineShips =
     path:
@@ -601,7 +601,7 @@ let
       ../../stacks
     ];
   # The host's pages and slices that would silently take an engine page's
-  # place: a page folder under an engine module's id (module-pages.nix lets
+  # place: a page folder under an engine module's id (module-pages-lib.nix lets
   # the host's win), and a slice for a tab an engine page draws (the
   # controller reads a declared slice before the engine's own, boards.rs).
   shadows =

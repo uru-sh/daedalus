@@ -4,8 +4,7 @@
 # catalog (modules/<id>/ with a mod.rs), so a commit that touches anything
 # else in the repository does not rebuild it; its version names that source
 # (`+src.<hash>`, agent/README.md "Versions"). With the controller, and
-# without the desktop app. The tests run in the crate's own gate
-# (agent/gate.sh) and in CI, not here.
+# without the desktop app. The tests are `./dev check agent`, not here.
 {
   lib,
   rustPlatform,

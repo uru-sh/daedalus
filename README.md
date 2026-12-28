@@ -55,14 +55,12 @@ to match. The craftsman, not the labyrinth.
 
 ## Developing
 
-A box runs the control plane as an image built from the engine rev its
-configuration pins, so a change reaches it as a commit and a lock bump;
-[`AGENTS.md`](AGENTS.md) has that loop and the verification commands.
+`./dev check` looks at the code, `./dev prove` tries it in virtual computers, and
+`./dev` alone lists the rest. git, nix and podman or docker are all it needs.
+[CONTRIBUTING.md](CONTRIBUTING.md) goes from a clone to a first checked change.
 
-None of that is needed to work on it. Node 24, a throwaway Postgres and
-two environment variables are enough, and the checks need nothing at all:
-[CONTRIBUTING.md](CONTRIBUTING.md) — every command in it was run from a
-fresh clone with no host present.
+A server builds the control plane from the engine rev its configuration locks, so a
+change reaches it as a commit and a lock bump; [`AGENTS.md`](AGENTS.md) has that loop.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) is how the pieces fit together, and
 why an unprivileged container can drive a machine safely.

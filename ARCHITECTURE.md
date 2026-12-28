@@ -431,7 +431,7 @@ through LiteLLM's own API, and an unread catalog keeps them as they are.
 A model name that was given to computers leads from LiteLLM back to the
 controller, which picks one of them for each request.
 
-The wire types are defined once, in Rust: `agent/gate.sh gen` generates the
+The wire types are defined once, in Rust: `./dev fix agent-generated` generates the
 TypeScript the pages read into `ui/src/host/controller/generated/`.
 [agent/README.md](agent/README.md) is the agent's own
 mechanics; [session-host/README.md](session-host/README.md) is santree's

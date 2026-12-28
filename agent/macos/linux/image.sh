@@ -82,6 +82,7 @@ printf '127.0.0.1 localhost apps\n::1 localhost\n' | put etc/hosts
 
 keys=/usr/share/keyrings/debian-archive-keyring.gpg
 mirror="http://snapshot.debian.org/archive"
+# shellcheck disable=SC2016 # the hooks are for its own shell
 mmdebstrap --mode=root --variant=minbase --architectures=arm64 --format=directory \
   --aptopt='Acquire::Check-Valid-Until "false"' --aptopt='Acquire::Retries "5"' \
   --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright' \
@@ -109,7 +110,7 @@ mkdir "$work/image"
 kernel="$(realpath "$root/vmlinuz")"
 if gzip -t "$kernel" 2>/dev/null; then gzip -dc "$kernel"; else cat "$kernel"; fi >"$work/image/kernel"
 cp "$(realpath "$root/initrd.img")" "$work/image/initrd"
-rm -rf "$root"/boot/* "$root"/vmlinuz* "$root"/initrd.img*
+rm -rf "${root:?}"/boot/* "${root:?}"/vmlinuz* "${root:?}"/initrd.img*
 find "$root" -newermt "@$SOURCE_DATE_EPOCH" -print0 | xargs -0r touch -hd "@$SOURCE_DATE_EPOCH"
 
 size=$(($(du -s --apparent-size --block-size=1M "$root" | cut -f1) * 115 / 100 + 200))

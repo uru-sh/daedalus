@@ -1,4 +1,4 @@
-// Generated from agent/controller-core/src/operations/ (agent/gate.sh gen). Do not edit.
+// Generated from agent/controller-core/src/operations/ (./dev fix agent-generated). Do not edit.
 import { operation } from '../lib/operation'
 import type {
   Site,

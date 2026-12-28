@@ -1,7 +1,6 @@
 //! The host reader's inputs: Pi-hole's FTL and the LAN router, read from the
 //! host's own network namespace by `daedalus-host-reader`
-//! (`agent/edge/src/host.rs`). Each fill is the app's own shaping of one
-//! read (`network/data/`: `dns-resolver.ts`, `general.ts`, `dhcp.ts`), over
+//! (`agent/edge/src/host.rs`). Each fill shapes one read, over
 //! the closed projection the reader answers with (`daedalus_queries::host`).
 use super::{put, Path, Result, Value};
 use crate::os::neighbours::{neighbour, UnixStream};

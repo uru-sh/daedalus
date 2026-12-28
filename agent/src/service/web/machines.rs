@@ -85,7 +85,7 @@ pub(super) async fn call(request: ApiRequest) -> Result<Result<Box<RawValue>, Ap
 
 // ── actions.get ─────────────────────────────────────────────────────────────
 
-/// `NODE_ID` in `ui/src/lib/contract/fields.ts`, as the API checks it too.
+/// A machine's id, as the API checks it too.
 pub(crate) fn node_id(id: &str) -> bool {
     crate::api::wire::valid_node_id(id)
 }

@@ -1,4 +1,4 @@
-//! The Actions tabs' collection (`collect.ts`), read with the host's Actions
+//! The Actions tabs' collection, read with the host's Actions
 //! grant: `Request::Actions` answers `actions::tabs::Collection`, and
 //! `Request::Runners` each watched repository's runners page
 //! (`tabs::RunnersCollection`, the Runners tab's `registered`).
@@ -65,7 +65,7 @@ const MARGIN: u64 = 60;
 /// at most two lists a repository and sixteen fresh jobs; a cold one of
 /// twenty repositories is 56, and lists are remembered three minutes.
 pub(super) const HOURLY: u32 = 1500;
-/// `TIMEOUT_MS` (core/github-app.ts).
+/// How long GitHub has to answer.
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// The collection's own deadline, inside the reader's `BUDGET`.
 const DEADLINE: Duration = Duration::from_secs(25);

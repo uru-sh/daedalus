@@ -43,7 +43,7 @@ const DEFAULT_PATH: &str =
     "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
 /// The job's one line: the config read into the environment and its file
-/// removed, then GitHub's own `run.sh` in its place.
+/// removed, then GitHub's own runner script in its place.
 const START_LINE: &str =
     r#"j=$(/bin/cat "$1") && /bin/rm -f "$1" && ACTIONS_RUNNER_INPUT_JITCONFIG="$j" exec ./run.sh"#;
 

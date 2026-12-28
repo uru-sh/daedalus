@@ -129,7 +129,7 @@ export const APP_TAB_VIEWS: { [K in Kind]: K extends Inlined ? Inline : Streamed
     ),
   },
   // Grafana renders these and does its own querying, so tabData is not read
-  // here (lib/apps/tabs.ts says why it is empty). No Panel around it: you are
+  // here. No Panel around it: you are
   // already on the Logs tab, so a box captioned "Logs" inside it is a second
   // label for the same thing.
   logs: {

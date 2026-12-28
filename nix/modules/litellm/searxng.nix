@@ -41,8 +41,8 @@ in
     # callers dial it straight over the `websearch` bridge, so there is no
     # proxy and never was meant to be one. Not fixable in its config either —
     # `botdetection` initialises even when the limiter is off
-    # (searx/limiter.py says so in as many words), and the check is
-    # unconditional in botdetection/trusted_proxies.py.
+    # (searxng:searx/limiter.py says so in as many words), and the check is
+    # unconditional in searxng:botdetection/trusted_proxies.py.
     #
     # Dropped rather than tolerated because it is the ONLY line this
     # container emits, so leaving it turns a permanently-red panel into the

@@ -1,5 +1,4 @@
-//! The Actions tabs as Node assembles them (`ui/src/modules/actions/data/
-//! {runs,workflows,minutes}.ts`), from one collection the feed reader makes
+//! The Actions tabs, from one collection the feed reader makes
 //! with its read-only `actions` grant (`edge/src/feed/live/actions.rs`).
 //!
 //! The collection is the projected pages of `super::Request::project`, per
@@ -63,7 +62,7 @@ pub struct Scanned {
     pub file: Value,
 }
 
-/// One watched repository's collection (`RepoActions` in `collect.ts`).
+/// One watched repository's collection.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct RepoActions {

@@ -1,5 +1,5 @@
-//! Deterministic v1 compatibility renderer. Each typed projection is an
-//! allowlist, in the field order of the existing decoder and renderer.
+//! What a planned write puts in each file. Each typed projection is an
+//! allowlist, in a fixed field order.
 //! No filesystem, wall clock, deployment decisions or vault access here.
 //! Callers must authorize and validate edits separately. This module only
 //! describes bytes to compare with a planned write.

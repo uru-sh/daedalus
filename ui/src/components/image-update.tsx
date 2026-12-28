@@ -25,7 +25,7 @@ import { ranSays, Steps, Wrote } from './updates/run'
 // impossible to trigger by accident. It names the tag it is moving to, it
 // names every OTHER container that moves with it, and while it runs it reports
 // the phase the host agent is actually in rather than spinning. The vocabulary
-// lives in nix/stacks/daedalus/host/image-update.sh; a phase this list has not heard of still
+// lives in agent/updates/src/image.rs; a phase this list has not heard of still
 // renders as progress rather than blanking the tracker.
 
 const NOTE = 'm-0 text-note text-muted-foreground'

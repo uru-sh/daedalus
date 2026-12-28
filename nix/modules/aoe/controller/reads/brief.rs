@@ -1,8 +1,5 @@
-//! What the Age of Empires MCP tools answer with in a game and for a review
-//! (`app/src/lib/aoe/brief.ts` `brief` and `review`, through
-//! `core/aoe/assist.ts` `now` and `match`), over this module's analysis and
-//! names. Line for line: the figures, the words and the key order are the
-//! app's, so the tool's text is the same byte for byte.
+//! What the Age of Empires MCP tools answer with in a game and for a review,
+//! over this module's analysis and names.
 use super::{
     analyse, at, ends_ci, find_ci, jstr, names, put, read_copy, strict_eq, terminator, trim,
     with_reader, Fields, Names, J,
@@ -50,7 +47,7 @@ fn banked(age: Age) -> f64 {
     }
 }
 
-// ── JavaScript, as brief.ts reads its values ────────────────────────────────
+// ── JavaScript's way with values ────────────────────────────────────────────
 
 /// `Number(v)`, for the values the analysis holds (numbers, or nothing).
 fn num(v: Option<&J>) -> f64 {
@@ -105,7 +102,7 @@ fn items(v: Option<&J>) -> &[J] {
 fn round(x: f64) -> f64 {
     (x + 0.5).floor()
 }
-/// `lib/aoe/analysis.ts` `clockText`.
+/// A game's clock, in words.
 fn clock_text(ms: f64) -> String {
     let s = (ms / 1000.0).floor();
     let rest = number(s % 60.0);
@@ -203,7 +200,7 @@ fn has_ci(t: &[u16], pats: &[&str]) -> bool {
     pats.iter().any(|p| find_ci(t, p, 0).is_some())
 }
 
-// ── brief.ts ────────────────────────────────────────────────────────────────
+// ── the brief ───────────────────────────────────────────────────────────────
 
 fn mark<'a>(p: &'a J, age: &str) -> Option<&'a J> {
     at(at(Some(p), "ages"), age)
@@ -894,7 +891,7 @@ impl Names {
     }
 }
 
-// ── assist.ts ───────────────────────────────────────────────────────────────
+// ── the machine, the game and the picture ───────────────────────────────────
 
 /// `now`'s game half: `brief` over the game `aoe.now` read (`game`: its
 /// value's `game`, live), the copy's operations for it and the names.

@@ -1,4 +1,4 @@
-//! `league.history` (`readGames`, core/league/read.ts): the kept games, the
+//! `league.history`: the kept games, the
 //! newest first, each named by the champion lists the machines sent and Riot's own, and
 //! what the three tables take.
 use super::reads::Known;

@@ -50,7 +50,7 @@ let
   envFile = "${config.fleet.machineState}/garage/console/env";
   host = config.fleet.webApps.garage.hostname;
 
-  # Every admin endpoint the console's v2 client calls (its admin_v2.go), and
+  # Every admin endpoint the console's v2 client calls, and
   # nothing else: no layout, no admin tokens, no workers, blocks or repairs —
   # it has no page for those, and `CreateAdminToken` in a scope is `*`.
   scope = [

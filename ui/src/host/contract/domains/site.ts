@@ -1,8 +1,4 @@
-// /export/site.json — the box's identity, as nix built it. The four facts both
-// sides of the app spell hostnames from come from env instead (host/site.ts
-// says why); this reader is for the server-only facts a page renders: mail,
-// the operator, the release and the rest of what the box calls itself
-// (Settings › General).
+// /export/site.json — the box's identity, as nix built it: the facts a page renders: mail,
 
 /**
  * Who the box's mail is from and to, the relay it leaves through

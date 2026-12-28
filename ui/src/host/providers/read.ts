@@ -19,7 +19,7 @@ export type ProviderManaged = Pick<
 // answers the box exactly as it answers its own machine, and what the box
 // knows about it is as fresh as the agent's last read — a minute, ten
 // seconds while a download runs, at once after a residency verb. Only the
-// gateway's routes still dial the machine (host/providers/fleet.ts `base`).
+// gateway's routes still dial the machine.
 //
 // The box's own subgen is a container here, reached through the host
 // gateway alias, and read directly.

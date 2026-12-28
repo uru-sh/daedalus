@@ -5,8 +5,7 @@
   #d97757, hardcoded here rather than inherited because this file is loaded
   as an <img> by the service header and an <img> has no currentColor.
 
-  The rail draws the same path in currentColor instead — see
-  src/components/nav-icon.tsx.
+  The pages draw the same path in currentColor.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"
      fill="#d97757" role="img" aria-label="Claude">

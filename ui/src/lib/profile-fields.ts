@@ -1,6 +1,6 @@
 // The Profile rows' checks, shared by the page (before a request is made) and
 // the server functions (before Pocket ID is asked). The limits are Pocket ID's
-// own — dto/user_dto.go, v2.14.0: username 1–50, first and last name 50,
+// own — pocket-id:dto/user_dto.go, v2.14.0: username 1–50, first and last name 50,
 // display name 100 — so a value refused here is one Pocket ID would refuse
 // too, said before the round trip rather than after it.
 

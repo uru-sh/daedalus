@@ -36,7 +36,7 @@ const READER_DEADLINE: Duration = Duration::from_secs(32);
 /// An export file this large is not one the host wrote.
 const MAX_SNAPSHOT: u64 = 16 * 1024 * 1024;
 
-// ── the snapshot decoders (lib/contract/decode.ts) ────────────────────────
+// ── the snapshot decoders ──────────────────────────────────────────────────
 //
 // `None` is a decode that throws. `optional` treats only an absent key as
 // absent; `null` goes to the inner decoder.

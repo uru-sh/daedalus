@@ -19,8 +19,7 @@
 // on every render would exhaust that in a couple of minutes of clicking around
 // and then show nothing at all — the worst failure mode, since it looks like
 // the feature is broken rather than throttled. Release lists also change a
-// handful of times a WEEK, so a cache costs nothing in accuracy. The mechanism
-// is lib/cache.ts's two-clock contract.
+// handful of times a WEEK, so a cache costs nothing in accuracy.
 
 export type ReleaseNote = {
   version: string

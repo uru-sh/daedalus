@@ -1,5 +1,4 @@
-//! Replays fixtures/app-tab.json (lib/apps/tabs.ts `loadAppTab` with
-//! lib/apps/deployments.ts's journal ingest) against
+//! Replays fixtures/app-tab.json against
 //! daedalus_deploy::app_tab, bytes included: each case's world goes through
 //! the host fake below, the builds and the deploy table through the ledger.
 

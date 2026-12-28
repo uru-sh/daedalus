@@ -381,7 +381,7 @@ fn timed_out(t: &ureq::Transport) -> bool {
     false
 }
 
-/// Node's `MIN_BACKOFF_MS` (core/github-app.ts).
+/// The least wait after a refusal that names none.
 const MIN_BACKOFF_MS: i64 = 60_000;
 
 /// A GitHub answer as `ghFetch` makes one: the status, the body parsed or

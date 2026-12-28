@@ -87,7 +87,7 @@ function Form({ repo, options, onOther }: { repo: Repo; options: Options; onOthe
   const [asking, setAsking] = useState(false)
   const [again, setAgain] = useState(0)
   const { run, busy, error } = useAction()
-  // Added, but not linked to its repository (lib/apps/create.ts createAppLinked).
+  // Added, but not linked to its repository.
   const [unlinked, setUnlinked] = useState<string | null>(null)
 
   const nameErr = appNameError(name, options.taken, options.reservedLabels)

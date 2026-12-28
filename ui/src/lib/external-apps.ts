@@ -73,7 +73,7 @@ export type ProviderStatus = {
   detail: string | null
 }
 
-/** The detail page's read of a Pages site (core/offbox/github-pages.ts). */
+/** The detail page's read of a Pages site. */
 export type PagesDetail = {
   buildType: 'legacy' | 'workflow' | null
   source: { branch: string; path: string } | null
@@ -83,7 +83,7 @@ export type PagesDetail = {
   deploys: { at: string; sha: string | null; state: string; url: string | null }[]
 }
 
-/** The detail page's read of a Vercel project (core/offbox/vercel.ts). */
+/** The detail page's read of a Vercel project. */
 export type VercelDetail = {
   framework: string | null
   domains: {

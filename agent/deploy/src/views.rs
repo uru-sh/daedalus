@@ -1,8 +1,5 @@
-//! The builds pages' reads: server/builds.ts (`fetchBuilds`, `fetchBuild`,
-//! `fetchBuildApp`, `fetchBuilderNow`) over
-//! lib/repo/build-views.ts and lib/build-display.ts. Rows come from the
-//! ledger; the log tail, the deployment of a digest and the report failure
-//! are host reads.
+//! The builds pages' reads. Rows come from the ledger; the log tail, the
+//! deployment of a digest and the report failure are host reads.
 
 use serde_json::{Map, Value};
 

@@ -72,7 +72,7 @@ export type TabSpec = {
    */
   nix?: string | readonly string[]
   /**
-   * Set by the server (lib/modules/active.ts), never by a manifest: every nix
+   * Set by the server, never by a manifest: every nix
    * module this tab fronts is declared on the box and switched off. The tab
    * stays in the rail, greyed, and its page draws the switch, not the boards.
    */

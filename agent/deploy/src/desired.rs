@@ -32,8 +32,8 @@ impl PublicClientSettings {
             .unwrap_or_default()
     }
 
-    /// `permits` (app lib/apps/desired.ts): a host-approved value by its
-    /// sha256, otherwise any name that does not read as a credential.
+    /// A host-approved value by its sha256, otherwise any name that does not
+    /// read as a credential.
     pub fn permits(&self, app: &str, key: &str, value: &str) -> bool {
         match self.0.get(app).and_then(|settings| settings.get(key)) {
             Some(expected) => {

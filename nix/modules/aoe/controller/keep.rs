@@ -1,4 +1,4 @@
-//! core/aoe/ingest.ts: a machine's reader into `aoe_clients`, a game's
+//! A machine's reader into `aoe_clients`, a game's
 //! lobby, batches of operations and status into `aoe_games` and `aoe_ops`,
 //! and the list's summary every `SUMMARY_EVERY_MS` and at the end. Every game
 //! is kept (decision 13).

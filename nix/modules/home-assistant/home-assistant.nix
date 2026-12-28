@@ -32,7 +32,7 @@
 #     visibility. Losing the sniffer only costs immediacy (discovery on
 #     ARP refresh instead of the instant a lease is issued) and devices
 #     whose ARP entry has gone stale.
-#   - Bluetooth WORKS, via host/hardware/bluetooth.nix's uid-rewriting D-Bus
+#   - Bluetooth WORKS, via the host's uid-rewriting D-Bus
 #     relay — see there for why the obvious approaches do not. The
 #     `habluetooth` NET_ADMIN/NET_RAW error still appears at startup and
 #     is cosmetic: it disables adapter auto-recovery, not scanning or
@@ -188,7 +188,7 @@ let
 
   # Ember mug — a BLE device that must be CONNECTED to, not merely
   # listened for (iot_class local_polling). It therefore depends on the
-  # fd-passing half of host/hardware/bluetooth.nix's relay: BlueZ hands out a
+  # fd-passing half of the host's D-Bus relay: BlueZ hands out a
   # descriptor for GATT notifications, and dbus-fast raises rather than
   # falling back if that cannot be negotiated.
   #
@@ -485,7 +485,7 @@ in
         # BlueZ lives on the D-Bus SYSTEM bus, so Bluetooth needs a socket
         # rather than a device node. NOT the real /run/dbus: this
         # container claims uid 0 while the bus sees the operator, and D-Bus
-        # rejects that mismatch outright. ha-dbus-relay (host/hardware/bluetooth.nix)
+        # rejects that mismatch outright. The host's ha-dbus-relay
         # re-presents the bus with a matching uid. Mounted rw — connecting
         # to a unix socket needs write permission on the socket inode.
         "/run/ha-dbus:/run/ha-dbus"
@@ -500,7 +500,7 @@ in
       # home coordinates configuration.yaml reads via !env_var) from
       # env.sops, which also carries HA_PROMETHEUS_TOKEN — Home Assistant
       # ignores that one. HA_OIDC_CLIENT_SECRET is appended by
-      # stacks/pocket-id/clients.nix from the `consumers` list above.
+      # modules/pocket-id/clients.nix from the `consumers` list above.
       environmentFiles = [
         dbEnvFile
         config.sops.secrets."home-assistant-env".path

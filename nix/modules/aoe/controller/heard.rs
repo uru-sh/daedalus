@@ -1,13 +1,13 @@
 //! What the machines said last, in memory: each reader's description of
 //! itself, and the newest games. Neither goes with the machine: a game heard
 //! outlives the connection it came on, with the lobby and status as the bus
-//! carried them (core/aoe/ingest.ts `clients` and `games`).
+//! carried them.
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-/// ingest.ts `IN_MEMORY`.
+/// The games kept in memory.
 pub(super) const MAX_GAMES: usize = 4;
 
 /// A game a machine sent a frame of: when, and its lobby and status, once a

@@ -13,7 +13,7 @@
 //
 // Rendered by an Apply like apps.json (the controller's `apply.run`), or, with the
 // controller as its writer, by the controller from the same rows on every
-// change (host/nodes-file-sync.ts, agent controller-core nodes_file, which
+// change (agent controller-core nodes_file, which
 // must resolve exactly as nodesForFile does: its parity fixture runs this
 // code). Read back by
 // platform/site.nix as `fleet.nodes`; example-host/site/nodes.json is its sample.

@@ -1,13 +1,9 @@
 //! The live feed reader's private socket, and the two values it answers
 //! with. The reader (`daedalus-edge --feed-reader`) fetches; the controller
 //! asks it for one row or the NixOS card and re-encodes the reply through
-//! these types before a browser sees it, so the key order is always the one
-//! Node writes and nothing the reader adds reaches the page.
-//!
-//! Node's shapes: `UpdateNotes`, `VersionGap`, `ReleaseNote` and `CommitGap`
-//! (`ui/src/lib/dashboard/{update-rows,github}.ts`), `NixosRelease`
-//! (`ui/src/core/settings/types.ts`) with `NixosCycle`, `Support` and
-//! `NixosNotes` (`ui/src/lib/nixos.ts`). Field order below IS the wire.
+//! these types before a browser sees it, so the key order is always this one
+//! and nothing the reader adds reaches the page. Field order below IS the
+//! wire.
 use serde::{Deserialize, Serialize};
 
 /// One request, at most this long. A container name, two version strings
@@ -68,7 +64,7 @@ impl PlayerQuery {
     }
 }
 
-/// What Mojang said of a name (core/site/players.ts `lookupMojang`).
+/// What Mojang said of a name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "outcome", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum PlayerLookup {
@@ -172,15 +168,14 @@ pub enum VendorQuery {
         #[serde(default)]
         ask: std::collections::BTreeMap<String, String>,
     },
-    /// `lemonadeNotes(installed)` (`app/src/host/providers/lemonade-release.ts`):
-    /// Lemonade's releases between what runs and the newest, a `VersionGap`
+    /// Lemonade's releases between what runs and the newest,
     /// read by calendar tag (`v2026.40.0`). The repository is the reader's own.
     Lemonade { installed: Option<String> },
     /// `resolvePublic(name)` (`network/data/wireguard.ts`): the name's first
     /// A record as 1.1.1.1 answers it over HTTPS, `{ip, ttl}`, both `null`
     /// when it has none or does not answer. An empty name is asked nothing.
     Resolve { name: String },
-    /// `profileOf(uuid)` for each roster row (`app/src/core/site/players.ts`):
+    /// For each roster row:
     /// the name Mojang's session server has for the account now, its skin's
     /// arm model, whether it wears a cape, and its face from crafthead as a
     /// `data:` URL. `{profiles: [...]}`, one per uuid in order, each

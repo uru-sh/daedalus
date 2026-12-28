@@ -128,7 +128,7 @@ pub fn list(file: &Path, root: &Path) -> Result<WorkspacesResult, String> {
 const MAX_ICON: u64 = WORKSPACE_ICON_MAX as u64;
 
 /// The icon the control plane exported for workspace `name`: `dir/<name>.icon`
-/// (app/src/host/workspace-icons.ts writes it). Missing, or not a file this
+/// (agent/deploy/src/icons.rs writes it). Missing, or not a file this
 /// host will serve (a symlink, not a regular file, empty, over [`MAX_ICON`],
 /// not a type [`sniff_icon`] knows): `not_found` — santree draws its own mark.
 /// A name that is not one plain component: `bad_request`.

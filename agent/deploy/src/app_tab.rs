@@ -1,5 +1,4 @@
-//! One tab of an app's page (`registry.app_tab`): lib/apps/tabs.ts
-//! `loadAppTab`.
+//! One tab of an app's page (`registry.app_tab`).
 //!
 //! The deploy platform's own parts are here: the latest build with its
 //! detection, the recent builds, the deploy history (ingested first, as
@@ -25,7 +24,7 @@ pub const DEPLOYMENTS_SHOWN: i64 = 25;
 /// The builds it lists.
 pub const BUILDS_SHOWN: i64 = 10;
 
-/// One env snapshot variable (host/env-snapshot.ts).
+/// One env snapshot variable.
 #[derive(Clone, Debug)]
 pub struct EnvVar {
     pub key: String,

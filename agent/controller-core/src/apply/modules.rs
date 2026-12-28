@@ -8,7 +8,7 @@
 //! desired document is rendered as the app renders it (`render::site`), and
 //! `sitemodules::migrate` cuts its `modules` member out and moves each value
 //! to its own file, so every Apply builds the system the same document built
-//! when `site.json` held the keys (the wave's proof, check-site-modules-built.sh).
+//! when `site.json` held the keys.
 //!
 //! The legacy writer is the default and changes nothing here: `split` is not
 //! called, and the plan is the one 6.5.4 made.

@@ -1,22 +1,20 @@
 //! Browser operations whose app handler has nothing left to do but answer
 //! (stream G, 2026-12-21): the T3 Code restart's stale-tab refusal, the login
 //! page's shell, Settings › Sign-in's issuer test, a module page's probe
-//! dots, and the two registry tabs' skeletons. Each answers the app's bytes:
+//! dots, and the two registry tabs' skeletons.
 //!
-//! - `t3code.restart_t3_code` (server/t3code.ts `restartT3CodeFn`): always the
+//! - `t3code.restart_t3_code`: always the
 //!   refusal an old tab gets; the restart itself is the named action.
-//! - `shell.login_shell` (server/shell.ts `fetchLoginShell`): the stored
+//! - `shell.login_shell`: the stored
 //!   theme (`preferences.theme`, apply/preferences.rs) or the default, and the
 //!   box's identity (`site.get`'s).
-//! - `settings.test_oidc_issuer` (core/settings/sign-in.ts `testIssuer`): the
-//!   issuer's discovery document, read with the app's `getJson` (lib/http.ts):
-//!   the same attempt ladder, no redirect followed, a non-2xx answer final, a
+//! - `settings.test_oidc_issuer`: the issuer's discovery document:
+//!   a ladder of attempts, no redirect followed, a non-2xx answer final, a
 //!   failed connection or a body that is no JSON tried again.
-//! - `modules.probe_health` (server/modules.ts `fetchProbeHealth`): each named
-//!   probe's verdict from `loadHealth` (lib/dashboard/health.ts), the metrics
+//! - `modules.probe_health`: each named probe's verdict, from the metrics
 //!   reader's `health` summary that the MCP `health` tool reads too.
-//! - `registry.images_tab`, `registry.packages_tab` (lib/apps/registries.ts):
-//!   the skeleton the app answers, every metric pending; the controller fills
+//! - `registry.images_tab`, `registry.packages_tab`:
+//!   the skeleton, every metric pending; the controller fills
 //!   it (`daily::DEPLOY_COMPOSED`, `direct`'s registry targets) as it filled
 //!   Node's.
 use super::super::daily::read_fixed;
@@ -89,7 +87,7 @@ fn login_shell_text(theme: &Value, site: &impl serde::Serialize) -> Result<Strin
 
 // ── settings.test_oidc_issuer ───────────────────────────────────────────────
 
-/// `lib/http.ts` `ATTEMPT_MS`, and `PATIENT_MS` for a bare container name.
+/// How long each attempt may take, and a bare container name's.
 const ATTEMPT_MS: [u64; 4] = [400, 800, 1_500, 2_500];
 const PATIENT_MS: [u64; 1] = [8_000];
 /// The most of a discovery document read.
@@ -169,7 +167,7 @@ fn host_of(url: &str) -> Option<String> {
     (!host.is_empty()).then(|| host.to_ascii_lowercase())
 }
 
-/// `getJson` (lib/http.ts `attempt`): each attempt bounded by its budget,
+/// Each attempt bounded by its budget,
 /// body included; a non-2xx answer (a redirect too: none is followed) is no
 /// document and is not retried; a failed request or a body that is no JSON
 /// is tried again with the next budget. Never throws.
@@ -343,9 +341,8 @@ fn packages_skeleton(url: &str) -> String {
     )
 }
 
-/// `ctx.hosts.base(app)` (host/hosts.ts): `https://<its hostname>`, or the
-/// bare name when the publishing export names no such web app or does not
-/// decode as `publishingFacts` decodes it (then it is the app's `EMPTY`).
+/// `https://<its hostname>`, or the bare name when the publishing export names
+/// no such web app or does not decode.
 pub(in crate::service::web) async fn base(export: Option<&Path>, app: &str) -> String {
     let hostname = match export {
         Some(dir) => {
@@ -374,7 +371,7 @@ pub(super) async fn web_app_hostname(export: Option<&Path>, app: &str) -> Option
     .map(|(_, host)| host)
 }
 
-/// `publishingFacts`'s `shape` (host/contract/domains/publishing.ts), whole:
+/// The publishing export's shape, whole:
 /// a member that does not decode refuses the file. The hostnames by web app.
 pub(in crate::service::web) fn web_app_hostnames(v: &Value) -> Option<Vec<(String, String)>> {
     let o = v.as_object()?;

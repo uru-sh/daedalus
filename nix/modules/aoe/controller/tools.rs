@@ -1,5 +1,4 @@
-//! Its tools (`/mcp/aoe`): each is the app's tool body (host/mcp/aoe.ts and
-//! core/aoe/assist.ts) over the operation the page reads: the same value,
+//! Its tools (`/mcp/aoe`), over the operations the page reads: the same value,
 //! projected as the tool projects it, in the same key order.
 use super::reads::brief;
 use crate::service::web::integrations::*;
@@ -12,7 +11,7 @@ pub(super) const TOOLS: &[(&str, Tool)] = &[
     ("aoe.screen", screen),
 ];
 
-/// `brief.ts` `resultOf`.
+/// How a game ended, in a word.
 fn result_of(players: &[(bool, bool)]) -> J {
     let Some(me) = players.iter().find(|p| p.0) else {
         return J::Null;
@@ -28,7 +27,7 @@ fn result_of(players: &[(bool, bool)]) -> J {
     }
 }
 
-/// `aoe.history` (`assist.ts` `history`): the kept games (the `aoe.history`
+/// `aoe.history`: the kept games (the `aoe.history`
 /// operation's value), as rows and the form over the last 20.
 fn history<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     Box::pin(async move {
@@ -189,7 +188,7 @@ fn history_of(read: &J, limit: f64) -> Result<J, OpError> {
     ]))
 }
 
-/// `aoe.now` (`assist.ts` `now`): the reader and the game the `aoe.now`
+/// `aoe.now`: the reader and the game the `aoe.now`
 /// operation reads; in a game the brief (reads/brief.rs), between games
 /// the reader and the last three games. With `picture`, the
 /// newest picture of the game after the text.
@@ -205,7 +204,7 @@ fn now<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
         };
         let live = value(ctx, "aoe.now", serde_json::Value::Null).await?;
         let m = reader(&live)?;
-        // assist.ts takes the picture first, and a failed cut fails the call.
+        // The picture first: a failed cut fails the call.
         let shot = match (text(get(&args, "picture")), m.and_then(id_of)) {
             (Some(view), Some(id)) => shot(&id, &view, None).await?,
             _ => None,
@@ -256,7 +255,7 @@ fn now<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     })
 }
 
-/// `aoe.match` (`assist.ts` `match`): one kept game's review, or the app's
+/// `aoe.match`: one kept game's review, or the
 /// error for a game it does not keep.
 fn one<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     Box::pin(async move {
@@ -268,7 +267,7 @@ fn one<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     })
 }
 
-/// `aoe.name` (`aoe.ts`): the operation the Gaming page's button runs, then
+/// `aoe.name`: the operation the Gaming page's button runs, then
 /// what was saved or forgotten, under its label.
 fn name<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     Box::pin(async move {
@@ -291,7 +290,7 @@ fn name<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
 
 // ── the pictures ────────────────────────────────────────────────────────────
 
-/// `CUTS` (core/aoe/assist.ts): the minimap and the resource bar of the
+/// The minimap and the resource bar of the
 /// game's default interface; none for `full`.
 fn cut(view: &str, w: f64, h: f64) -> Option<Region> {
     match view {
@@ -314,8 +313,8 @@ async fn shot(node: &str, view: &str, region: Option<Region>) -> Result<Option<S
     picture::shot(&shot, region, view, asked).await.map(Some)
 }
 
-/// The machine `aoe.now` and `aoe.screen` answer about (assist.ts
-/// `reader`): the one playing, else the first.
+/// The machine `aoe.now` and `aoe.screen` answer about:
+/// the one playing, else the first.
 fn reader(live: &J) -> Result<Option<&J>, OpError> {
     let Some(J::Arr(machines)) = get(live, "machines") else {
         return Err(OpError::Failed);
@@ -354,8 +353,8 @@ fn screen<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
 mod tests {
     use super::*;
 
-    /// `fixtures/history.json`: a kept-games value and what `assist.ts`
-    /// `history` answers for it, at three limits, recorded from the app.
+    /// `fixtures/history.json`: a kept-games value and what is answered for
+    /// it, at three limits, as recorded.
     #[test]
     fn history_projects_as_the_app_does() {
         let fixture = parse(include_str!("fixtures/history.json")).unwrap();

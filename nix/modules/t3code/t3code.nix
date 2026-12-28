@@ -16,7 +16,7 @@
 #              The agents are the list's too: `claude` and `codex`.
 #   unit       `t3code.service`, a system unit running as the operator with
 #              the operator's login environment — the session host's
-#              pattern (<engine>/nix/stacks/daedalus/session-host.nix), for
+#              pattern (nix/stacks/daedalus/session-host.nix), for
 #              the same reason: its children `git push`, build and run
 #              `sudo nixos-rebuild`, so no ProtectSystem or NoNewPrivileges.
 #              restartIfChanged = false: every running agent turn and

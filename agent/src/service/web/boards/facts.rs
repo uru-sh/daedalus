@@ -180,8 +180,7 @@ impl Facts {
     }
 }
 
-/// One VPN exit as `vpnEgress` decodes it (lib/contract/vpn-egress.ts): what
-/// `tunnelOf` reads of it.
+/// One VPN exit: what `tunnelOf` reads of it.
 #[derive(Clone)]
 pub(super) struct Exit {
     pub(super) container: String,
@@ -474,7 +473,7 @@ impl Facts {
     }
 }
 
-/// `network.json`'s shape (host/contract/domains/network.ts).
+/// `network.json`'s shape.
 fn network_decodes(v: &Value) -> bool {
     let Some(o) = v.as_object() else { return false };
     let opt = |k: &str, f: &dyn Fn(&Value) -> bool| o.get(k).is_none_or(f);

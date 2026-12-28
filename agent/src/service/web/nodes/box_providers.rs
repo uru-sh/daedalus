@@ -17,7 +17,7 @@ use serde_json::{value::RawValue, Map, Number, Value};
 
 /// `BOX_PROVIDERS_KEY` (lib/providers/policy.ts).
 const KEY: &str = "providers.box";
-/// `MODULES_EXPORT` (core/ctx.ts).
+/// The export that names the modules.
 const MODULES: &str = "modules.json";
 
 pub(super) async fn box_providers(env: &Env, value: Value) -> Reply {
@@ -30,7 +30,7 @@ pub(super) async fn box_providers(env: &Env, value: Value) -> Reply {
     answer(present, stored.as_ref())
 }
 
-/// `boxProviders`' two reads (host/providers/fleet.ts), for the gateway
+/// Two reads for the gateway
 /// sync: whether the `tv` module runs, and the stored policy when
 /// `isBoxProviderPolicy` accepts it. A store that cannot be read fails.
 pub(in crate::service::web) async fn box_policy(

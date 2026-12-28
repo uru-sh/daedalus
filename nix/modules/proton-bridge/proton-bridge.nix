@@ -28,12 +28,12 @@
 # ── network: loopback only, and a fence ────────────────────────────────
 #
 # Bridge binds IMAP (1143) and SMTP (1025) to 127.0.0.1, a Go const
-# (internal/constants/constants.go:71) with no flag to change it. Every
+# (bridge:internal/constants/constants.go:71) with no flag to change it. Every
 # community image puts a forwarder on 0.0.0.0 in front of it; this stack
 # doesn't. Proton has never tested Bridge against a hostile local client
 # (proton-bridge PR #270), and the ports show it: an IMAP/SMTP login as
 # `crash@bandicoot` panics Bridge before any password check
-# (services/useridentity/state.go:231), SMTP accepts AUTH without TLS, and
+# (bridge:services/useridentity/state.go:231), SMTP accepts AUTH without TLS, and
 # the one Bridge password per account grants read, send and permanent
 # delete. So the only client shares this namespace and dials 127.0.0.1.
 #
@@ -59,10 +59,10 @@
 # vault.enc, AES-256-GCM under sha256 of a 32-byte key it fetches from a
 # keychain. Two traps in that:
 #   - no keychain does not stop it: it falls back to a vault keyed by
-#     sha256(""), i.e. plaintext (internal/app/vault.go). A keychain item
+#     sha256(""), i.e. plaintext (bridge:internal/app/vault.go). A keychain item
 #     that goes missing makes it mint a new key and wipe the vault.
 #   - it logs hex(sha256(key)), the AES key itself, at Info on every start
-#     (app/vault.go:213), and the default level is debug. Hence
+#     (bridge:app/vault.go:213), and the default level is debug. Hence
 #     `--log-level warn`, and the log directory on tmpfs regardless.
 # Community images keep an unprotected gpg key beside the pass store, which
 # protects nothing. Here the key is BRIDGE_VAULT_KEY in env.sops, generated

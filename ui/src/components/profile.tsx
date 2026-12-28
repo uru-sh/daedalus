@@ -27,7 +27,7 @@ import { Section } from './viz'
 
 // Settings › You: the person, their ways in, and the one account of theirs that is the server's.
 //
-// The name, the mail and the picture are Pocket ID's (core/settings/profile.ts): a save lands at once,
+// The name, the mail and the picture are Pocket ID's: a save lands at once,
 // with no Apply. The password and the recovery key are the controller's own (components/access).
 
 export function ProfilePage({

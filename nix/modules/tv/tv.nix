@@ -368,7 +368,7 @@ in
     # Jellyfin runs outside gluetun: LAN streaming must not ride the VPN
     # exit (slow, paid bandwidth). renderD128 = Intel Alder Lake iGPU
     # render node; mode 0666 on host so no `--group-add=render` needed
-    # for rootless. i915 is force-loaded in host/hardware/gpu.nix.
+    # for rootless. The host force-loads i915.
     #
     # If LAN client auto-discovery is ever needed back, SSDP 1900 + 7359
     # have to land on host networking — multicast doesn't cross bridges.

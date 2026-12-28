@@ -1,7 +1,5 @@
-//! The check of a candidate Vercel token (wave 6.5.6): Settings ›
-//! Integrations › Vercel › Replace token, the app's
-//! `core/settings/vercel-token.ts` `check` (with `core/offbox/vercel.ts`
-//! `vercelScopes` and `vercelProjectsReadable`), asked of the sealed deploy
+//! The check of a candidate Vercel token (Settings › Integrations › Vercel ›
+//! Replace token), asked of the sealed deploy
 //! reader (agent/edge/src/deploy.rs), which alone may dial Vercel.
 //!
 //! The candidate is read with as the off-box list reads: naming its user,

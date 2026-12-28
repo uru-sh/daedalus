@@ -1,5 +1,4 @@
-//! The engine updater: host/engine-update.sh and the app's
-//! host/engine-flow.ts, as one machine, and [`Watchdog`], the steps root's
+//! The engine updater, and [`Watchdog`], the steps root's
 //! unit runs for it.
 //!
 //! ```text
@@ -103,7 +102,7 @@ pub struct Request {
     pub actor: String,
 }
 
-/// The flow's refusal (host/engine-flow.ts): an override is refused before
+/// The flow's refusal: an override is refused before
 /// the helper is asked.
 pub fn check(site: &Site) -> Result<(), String> {
     if site.engine_override {

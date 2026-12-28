@@ -1,8 +1,6 @@
-//! A new app, from the create form to its first queued build:
-//! lib/apps/create.ts (`loadNewAppOptions`, `appPreflight`,
-//! `createAppLinked`), lib/apps/image-gate.ts (`gatedReference`) and
-//! core/builds/link.ts (`linkAppRepo`). GitHub, the box's registry and the
-//! store are host reads and writes; the decisions are here.
+//! A new app, from the create form to its first queued build. GitHub, the
+//! box's registry and the store are host reads and writes; the decisions are
+//! here.
 
 use crate::apps::{register_awaiting, App, RegisterHost, Site};
 use crate::js;

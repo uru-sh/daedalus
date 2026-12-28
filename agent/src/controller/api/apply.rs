@@ -41,7 +41,7 @@ pub(crate) mod site_edit;
 pub(crate) use github::Token;
 pub(crate) use preferences::theme_preference;
 
-/// The helper's verb that writes, commits and rebuilds (host/apply.sh).
+/// The helper's verb that writes, commits and rebuilds (host/apply-run.sh).
 pub const APPLY_VERB: &str = "apply";
 /// The helper's verb that says what became of an operation nobody saw end
 /// (host/apply-reconcile.sh).

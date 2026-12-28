@@ -1,6 +1,5 @@
-//! The deploy platform's mutations with more than one door — Build now,
-//! Cancel and a manual deploy (app/src/core/builds/actions.ts and
-//! lib/apps/deploy.ts). The doors (browser, MCP) resolve WHO; everything
+//! The deploy platform's mutations with more than one door: Build now,
+//! Cancel and a manual deploy. The doors (browser, MCP) resolve WHO; everything
 //! after the actor is here once.
 //!
 //! A request may carry a durable key, scoped to (principal, operation,

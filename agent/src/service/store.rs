@@ -1,5 +1,4 @@
-//! An unavailable future store must not prevent agent links, recovery,
-//! or the legacy app from starting during the side-by-side migration.
+//! A store that cannot be opened must not prevent agent links or recovery.
 use daedalus_store::Store;
 use std::path::PathBuf;
 

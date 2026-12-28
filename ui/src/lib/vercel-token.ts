@@ -1,6 +1,6 @@
 // A Vercel API token, before it goes anywhere — the check the page runs as it
 // is typed and the server runs again. What happens to it once it passes is
-// the vault's (lib/vault.ts, core/vault.ts).
+// the vault's.
 //
 // Client-safe: no node imports. The server half is the controller's (agent service/web/site/tokens.rs).
 

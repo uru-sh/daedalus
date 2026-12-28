@@ -30,7 +30,7 @@
 # rather than putting a fourth copy of that password on the box.
 #
 # Shelfmark COPIES a finished torrent into the ingest folder rather than
-# moving it ("to preserve seeding", download/staging.py), so qBittorrent keeps
+# moving it ("to preserve seeding", shelfmark:download/staging.py), so qBittorrent keeps
 # seeding from /data/books and CWA imports its own copy. A book is a few MB;
 # the duplication is not worth avoiding.
 #

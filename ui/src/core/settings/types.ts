@@ -197,7 +197,7 @@ export type NixosRelease = {
   note: string | null
 }
 
-/** Where the box's GitHub App stands (core/settings/github-app.ts). */
+/** Where the box's GitHub App stands. */
 export type GithubAppState =
   | 'none'
   | 'created'

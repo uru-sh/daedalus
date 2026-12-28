@@ -1,9 +1,7 @@
 //! The feed reader's vendor answers as tab inputs: the Minecraft and
-//! Factorio tabs' public feeds (`gaming/data/{minecraft,factorio}.ts`), the
-//! DNS tab's registration (`network/data/dns-registration.ts`) and the
-//! Minecraft roster's profiles (`core/site/players.ts` `profileOf`). Each
-//! reads the pin or domain the app's own reply carries and asks the reader;
-//! a reader with no answer is a failed fill, which keeps the app's value.
+//! Factorio tabs' public feeds, the DNS tab's registration and the
+//! Minecraft roster's profiles. Each reads the pin or domain the tab already
+//! carries and asks the reader; a reader with no answer is a failed fill.
 use super::{feed, without_partial};
 use anyhow::{Context, Result};
 use daedalus_queries::release::wire::{Request, VendorQuery, PROFILES};

@@ -1,6 +1,5 @@
-//! The legacy decoders' error words (ui/src/lib/contract/decode.ts), so a
-//! refusal reads the same from Rust as from Node: `<path>: <message>`, with
-//! `$` for the root, and a value's kind as JavaScript's `typeof` names it.
+//! The words of a refused value: `<path>: <message>`, with `$` for the root,
+//! and a value's kind as JavaScript's `typeof` names it.
 use serde_json::Value;
 use std::fmt;
 

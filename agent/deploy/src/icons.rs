@@ -1,10 +1,8 @@
-//! App icons and deploy screenshots: host/app-icon.ts (the probe),
-//! routes/api.app-icon.$name.ts, routes/api.deploy-shot.$name.ts,
-//! routes/api.shot-run.$run.$file.ts and host/workspace-icons.ts (the
-//! quarter-hour export to the session host).
+//! App icons and deploy screenshots, and the quarter-hour export to the
+//! session host.
 //!
 //! Every fetch is the host's ([`IconHost::get_all`], one call per round so
-//! the host can ask in parallel, as Node does), and so is the hour-long
+//! the host can ask in parallel), and so is the hour-long
 //! cache ([`IconHost::remembered`] / [`IconHost::remember`]); a miss is an
 //! answer and is remembered too, for a minute. What is here is what Node decides: which
 //! origins and paths to ask, which answer is an icon, what the routes send,

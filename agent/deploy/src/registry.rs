@@ -1,10 +1,8 @@
-//! The app registry's one writer (app/src/lib/apps/validate.ts,
-//! lib/apps/env-vars.ts, lib/tasks.ts, lib/build-settings.ts and
-//! lib/repo/apps.ts `updateApp`). The browser's `registry.save_app` and MCP's
+//! The app registry's one writer. The browser's `registry.save_app` and MCP's
 //! `app.update` are two doors onto `save_app`.
 //!
 //! Patches arrive as ordered key lists: the first refusal is the first bad
-//! key in the order the caller wrote them, as Node's `Object.entries` reads.
+//! key in the order the caller wrote them.
 use crate::builds::{
     build_env_name_refusal, is_app_name, is_railpack_name, railpack_value_refusal, Publish,
     Strategy, BUILD_ENV_ENTRIES_MAX, BUILD_ENV_VALUE_MAX,

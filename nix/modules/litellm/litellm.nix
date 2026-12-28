@@ -274,7 +274,7 @@ in
     fleet.monitoredJobs."litellm-breakglass-sync" = { };
 
     # LiteLLM's MCP gateway lets one virtual key hold 8 list-changed
-    # listeners at a time (`max_per_caller` in its subscriptions.py, hard-coded,
+    # listeners at a time (`max_per_caller`, hard-coded,
     # no setting). Every MCP session asks for one, so the `claude` key (14
     # servers behind the edge) and `claude-code` (every session on this box) go
     # past it all day, and each refusal prints a 49-line exception-group

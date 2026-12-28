@@ -1,4 +1,4 @@
-//! host/mcp/server.ts deployment reads. Browser summaries omit columns,
+//! The deployment reads. Browser summaries omit columns,
 //! the MCP build and deployment tools return the underlying rows.
 use super::super::{
     daily, deploy,

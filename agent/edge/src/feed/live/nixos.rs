@@ -1,8 +1,6 @@
-//! `nixosRelease` (`app/src/core/settings/nixos.ts`) and the pure half it
-//! renders through (`ui/src/lib/nixos.ts`), as Node computes them: the
-//! same three upstreams, the same notes, the same sentences. The operator
-//! check in `feed/nixos.rs` reads the newer calendar API and refuses more;
-//! this is the value the page has always shown.
+//! The NixOS release the pages show: three upstreams, the notes, the
+//! sentences. The operator check in `feed/nixos.rs` reads the newer calendar
+//! API and refuses more.
 use super::gap::{js_slice, js_space};
 use chrono::{DateTime, Duration as Days, NaiveDate, SecondsFormat, Utc};
 use daedalus_queries::release::wire::{

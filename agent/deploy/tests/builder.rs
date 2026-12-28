@@ -1,6 +1,5 @@
-//! Replays fixtures/builder.json (lib/build-stats.ts `buildStats`) against
-//! daedalus_deploy::builder, bytes included, and pins the Builder tab's
-//! composition (lib/apps/builder.ts `loadBuilder`) in Node's words.
+//! Replays fixtures/builder.json against daedalus_deploy::builder, bytes
+//! included, and pins the Builder tab's composition.
 
 use daedalus_deploy::builder::{self, BuilderFacts};
 use daedalus_deploy::github_app::{Installation, Snapshot};

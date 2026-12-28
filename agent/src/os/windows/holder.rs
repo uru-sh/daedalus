@@ -141,8 +141,8 @@ pub fn run(args: &[String]) -> Result<i32> {
 /// through the attribute list, and its standard handles explicitly
 /// INVALID — `STARTF_USESTDHANDLES` with nothing in them — so it does not
 /// inherit the holder's own (the log file, NUL) and ConPTY's are what the
-/// CLI sees; without that it finds no TTY and exits (portable-pty's
-/// psuedocon.rs does the same).
+/// CLI sees; without that it finds no TTY and exits (portable-pty does the
+/// same).
 fn startup_info(list: LPPROC_THREAD_ATTRIBUTE_LIST) -> STARTUPINFOEXW {
     let mut si = STARTUPINFOEXW::default();
     si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;

@@ -1,9 +1,7 @@
-//! Home › Sign-in (`home/data/signin.ts`): who can sign in to this house, and
+//! Home › Sign-in: who can sign in to this house, and
 //! to what. Pocket ID's clients, accounts, groups, settings and audit log,
 //! read with its own key by the services reader (`daedalus_queries::services`),
-//! and the clients nix declares (the export's `sso.json`), shaped as the app's
-//! `loadIdp` shaped them before 6.1.6 removed its reads (`git show
-//! f5ec0709:app/src/modules/home/data/signin.ts`).
+//! and the clients nix declares (the export's `sso.json`).
 use super::{routes::client_host, services::read, Path, Result, Value};
 use crate::service::web::nodes::locale_cmp;
 use daedalus_queries::services::{Read, AUDIT_PAGES};

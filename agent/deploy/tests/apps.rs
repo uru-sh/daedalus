@@ -1,6 +1,5 @@
-//! Replays fixtures/apps.json: what Node's lib/apps/{list,detail,
-//! manifest-map,setup}.ts answered on each recorded world, against the same
-//! world run through daedalus_deploy::apps. The answers are compared as
+//! Replays fixtures/apps.json: the recorded answer on each recorded world,
+//! against the same world run through daedalus_deploy::apps. They are compared as
 //! bytes, key order included; the host calls as values.
 
 use std::collections::HashMap;
@@ -603,7 +602,7 @@ fn a_step_that_did_not_start_says_why() {
     );
 }
 
-/// host/registry.ts's guard on what may be asked of `manifests/`.
+/// The guard on what may be asked of `manifests/`.
 #[test]
 fn the_registry_guard_takes_what_nodes_does() {
     let ok = apps::manifest_ref_ok;

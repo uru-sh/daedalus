@@ -1,5 +1,4 @@
-//! lib/league/summary.ts's `gameSummary`, `gameIdOf` and `queueName`: what
-//! the game list shows of a game, filled from the bodies as they arrive.
+//! What the game list shows of a game, filled from the bodies as they arrive.
 use super::diff::js_keys;
 use super::reads::live_summary;
 use crate::service::web::integrations::{at, s16, J};

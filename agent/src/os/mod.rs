@@ -2,7 +2,8 @@
 //!
 //! One module per OS — `windows/`, `macos/`, `linux/` — each exporting
 //! the SAME names, and exactly one of them selected here. The rest of the
-//! crate calls `os::…` and never tests the target itself, so an OS that
+//! crate calls `os::…`, and the guards count the files that still test the
+//! target themselves. An OS that
 //! lacks one of the names below is a compile error on that OS, not an
 //! empty string at run time. `unix.rs` holds what macOS and Linux share.
 //!

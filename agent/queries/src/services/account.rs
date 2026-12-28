@@ -1,6 +1,5 @@
 //! The services reader's one writing door: Pocket ID's admin API for one
-//! account, the Profile page's (`app/src/core/settings/profile.ts`, which
-//! called it with the app's own copy of the key). The controller names the
+//! account, the Profile page's. The controller names the
 //! account by the id its people store links to the signed-in person; the
 //! reader holds the key, dials `pocket-id:1411` and sends the fixed request
 //! for the operation, nothing the controller could widen: a fixed method

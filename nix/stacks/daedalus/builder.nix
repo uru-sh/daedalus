@@ -66,7 +66,7 @@ let
 
   # Pinned, so the fence matches numbers: a name lookup is one more thing that
   # can fail inside the firewall script at early boot. Free on this box and in
-  # nixos/modules/misc/ids.nix (which ends at 327; dynamic system ids count
+  # nixpkgs:nixos/modules/misc/ids.nix (which ends at 327; dynamic system ids count
   # down from 999). Each group shares its user's number.
   ids = {
     buildkitUid = 350;

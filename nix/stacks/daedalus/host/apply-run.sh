@@ -1,5 +1,4 @@
-# The Apply with the Rust adapter deciding (Daedalus 1.0 wave 6.5.6; the verb
-# it replaced, host/apply.sh, made every decision itself): every branch is
+# The Apply: every branch is
 # taken by agent/src/controller/apply_run.rs and this file only acts.
 #
 # Runs as root, because only root can activate a system. Every git call

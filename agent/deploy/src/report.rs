@@ -1,5 +1,4 @@
-//! What a build's GitHub report says (app/src/lib/build-report-text.ts and
-//! lib/github-app.ts `checkRunOutput`): the check run named `daedalus`, its
+//! What a build's GitHub report says: the check run named `daedalus`, its
 //! title, summary and fenced log, and the Deployment status a deploy earns.
 //! Core decides the words; edge posts them.
 use crate::builds::{BuildState, Publish};
@@ -18,8 +17,8 @@ const ESC: char = '\u{1b}';
 const BEL: char = '\u{07}';
 const CSI8: char = '\u{9b}';
 
-/// lib/ansi.ts `stripAnsi`: CSI (7- and 8-bit), OSC, and any other two-byte
-/// escape, tried in that order at each position as the regex alternation is.
+/// Drops CSI (7- and 8-bit), OSC, and any other two-byte escape, tried in
+/// that order at each position.
 pub fn strip_ansi(s: &str) -> String {
     let c: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
@@ -264,8 +263,7 @@ pub fn title_text(row: &BuildRow, box_host: &str, delivery: Option<Delivery>) ->
     }
 }
 
-/// core/github-checks.ts `clampChars`: at most `max` UTF-16 units, with an
-/// ellipsis in the last when cut.
+/// At most `max` UTF-16 units, with an ellipsis in the last when cut.
 pub fn clamp_chars(s: &str, max: usize) -> String {
     if s.encode_utf16().count() <= max {
         return s.to_owned();

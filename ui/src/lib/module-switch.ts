@@ -1,7 +1,7 @@
 // The pure half of switching a module: the shape a page draws, and the
 // reasons the structural ones stay on. Client-safe on purpose — the settings
 // tab and the service dialog import from here; the reads and the writes are
-// in core/site/switches.ts, which needs the machine.
+// the controller's (service/web/site/switches.rs).
 
 /** One published hostname as the operator may move it: null keeps the host's word. */
 export type WebOverride = { label: string | null; public: boolean | null }

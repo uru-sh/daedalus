@@ -6,8 +6,7 @@
 //! only, each path fixed here and built from the zone, account and tunnel
 //! ids nix binds, never from a caller.
 //!
-//! The reply carries the outcome as the app's `getJsonResult` classes it
-//! (`lib/http.ts`), so the pages' `cfReadError` reads the same either side:
+//! The reply carries the outcome, which the pages put in words:
 //! `{"status": <HTTP status of a refused read>|null, "error":
 //! "malformed"|"timeout"|"unreachable"|"token"|null, "value": <the answer cut
 //! to the fields the app reads>|null}`. `"token"` is the reader holding no
@@ -37,11 +36,10 @@ pub enum Read {
     /// `accounts/<account>/cfd_tunnel/<tunnel>/configurations`: the ingress rules.
     Ingress,
     /// `zones?per_page=50`: every zone the token can see, Settings › General's
-    /// domain list (core/settings/zones.ts). Needs no bound id.
+    /// domain list. Needs no bound id.
     Zones,
     /// `user/tokens/verify`: the token's own status and expiry, Settings ›
-    /// Integrations' check of it (core/settings/integrations.ts). Needs no
-    /// bound id.
+    /// Integrations' check of it. Needs no bound id.
     Verify,
 }
 

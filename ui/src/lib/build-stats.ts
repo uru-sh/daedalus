@@ -1,7 +1,7 @@
 // What the builder's history says in aggregate, for Apps › Builder: per app,
 // how often a build lands and how long it takes; per stage, how long each one
 // usually runs; and the latest failures with the line that explains them.
-// Pure — the rows come from lib/repo/build-views.ts `buildsSince`.
+// Pure — the rows come from the ledger.
 
 export type AppBuildStats = {
   app: string

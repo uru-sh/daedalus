@@ -66,7 +66,7 @@ export type SiteDocument = {
   /** Absent means no App, the same as `app: null`. No settings tab edits
       `app`: it is carried from the committed document, and only the
       App-creation callback writes a new one. `trustedAccounts` is edited from
-      Settings › Accounts (core/site/trusted-accounts.ts). */
+      Settings › Accounts. */
   github?: { app: SiteGithubApp | null; trustedAccounts: SiteTrustedAccount[] }
   /**
    * The switch of the break-glass local login, retired in 6.4.5: nothing
@@ -124,13 +124,13 @@ export type SiteDocument = {
    *
    * `players.<id>` is a game server's whole roster, not an override: who may
    * join and who may run commands, each resolved from the vendor before it
-   * was written (core/site/players.ts). Nix hands it to the stack as
+   * was written. Nix hands it to the stack as
    * `fleet.site.players.<id>`. Where it is silent the module's settings in
-   * modules.json hold the roster (core/site/module-settings.ts), so an empty
+   * modules.json hold the roster, so an empty
    * list stays in the document: it is "nobody" over them.
    *
    * `hiddenProjects.<id>` is the projects a coding-agent server keeps out of
-   * its list (core/site/hidden-projects.ts): workspace roots, every other one
+   * its list: workspace roots, every other one
    * shown. Nix hands it to the stack as `fleet.site.hiddenProjects.<id>`, with
    * the module settings' list where it is silent, as for a roster.
    *
@@ -152,7 +152,7 @@ export type SiteDocument = {
 export const COMMIT_AUTHORS = ['box', 'operator'] as const
 export type CommitAuthor = (typeof COMMIT_AUTHORS)[number]
 
-/** One published hostname as the operator moved it (core/site/switches.ts). */
+/** One published hostname as the operator moved it. */
 type SiteWebOverride = { label: string | null; public: boolean | null }
 
 /** One account on a game server's roster. `uuid` is dashed and lower-case. */

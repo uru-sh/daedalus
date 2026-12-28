@@ -226,8 +226,7 @@ pub(super) fn engine_override_entry(_: &Context, input: Value) -> Boxed<'_> {
     })
 }
 
-/// A document as the app's decoder answers it (host/contract/domains/
-/// site-doc.ts `decodeSiteDocument`): only the keys its shape names, in its
+/// A document, decoded: only the keys its shape names, in its
 /// order, every absent `optional` filled with its default. Not the renderer's
 /// bytes: those drop a block while it is blank (`oidc`, `developer`,
 /// `modules` and its maps), and the decoder keeps it. None for a document
@@ -564,7 +563,7 @@ pub(super) async fn timezones(ctx: &Context) -> Vec<String> {
     Vec::new()
 }
 
-/// `listZones` (core/settings/zones.ts), through the sealed Cloudflare reader
+/// The zones, through the sealed Cloudflare reader
 /// (`daedalus_queries::cloudflare::Read::Zones`): by name, `(id, name, status)`.
 async fn zone_list() -> Result<Vec<(String, String, String)>, &'static str> {
     use daedalus_queries::cloudflare::{Read, REPLY};
@@ -785,10 +784,10 @@ pub(super) fn save_theme_entry(_: &Context, value: Value) -> Boxed<'_> {
     })
 }
 
-// ── the edits on a module's page (core/site/players.ts, hidden-projects.ts) ─
+// ── the edits on a module's page ────────────────────────────────────────────
 
 /// A module's list as its settings in modules.json hold it, where site.json
-/// is silent (core/site/module-settings.ts `moduleLists`).
+/// is silent.
 fn settings_list(modules: Option<&Value>, id: &str, key: &str) -> Option<Value> {
     let v = modules?
         .get("modules")?
@@ -839,7 +838,7 @@ fn lists(edit: &SiteEdit, field: &str, id: &str) -> Lists {
     }
 }
 
-/// `roster(ctx, id)` (core/site/players.ts): the players as committed and as
+/// The players as committed and as
 /// the next Apply would write them, each where site.json is silent being
 /// what the module's settings hold (web/boards/gaming.rs).
 pub(in crate::service::web) async fn roster(
@@ -1048,7 +1047,7 @@ pub(super) fn set_project_shown_entry(ctx: &Context, value: Value) -> Boxed<'_> 
             .ok_or(OpError::Failed)?
             .to_owned();
         let shown = shown.as_bool().ok_or(OpError::Failed)?;
-        // hidden-projects.ts `ROOT`: an absolute path on one line, 512 units at most.
+        // An absolute path on one line, 512 units at most.
         let one_line = root.encode_utf16().count() <= 512 && !root.contains(['\n', '\r', '\0']);
         if !one_line {
             return raw_j(&not_ok("a project is named by its absolute path"));

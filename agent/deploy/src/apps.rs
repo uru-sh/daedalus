@@ -1,7 +1,5 @@
 //! The app registry as the pages read it, and the steps a new app takes to
-//! its first running container: lib/apps/manifest-map.ts (`asDeclared`,
-//! `driftOf`, `toRegistryExport`), lib/apps/list.ts, lib/apps/detail.ts and
-//! lib/apps/setup.ts.
+//! its first running container.
 //!
 //! Every fact the box holds (the store's rows, apps.json, metrics, probes,
 //! the snapshots) is a host read; what this module decides is the shape and
@@ -568,7 +566,7 @@ pub fn register_file(records: &[App], committed: &Committed) -> Option<RegisterF
     })
 }
 
-/// The register verb's request (host/register.ts `startRegister`).
+/// The register verb's request.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisterRequest {
@@ -1274,7 +1272,7 @@ pub fn retry_setup(host: &mut dyn RetryHost, name: &str, actor: &str) -> Result<
 
 // ── the image gate and the tick ────────────────────────────────────────────
 
-/// `FirstImage` (lib/apps/image-gate.ts): whether an app's first image exists.
+/// Whether an app's first image exists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FirstImage {
@@ -1285,9 +1283,8 @@ pub enum FirstImage {
     Unchecked,
 }
 
-/// `imagePresence`'s guard (host/registry.ts): a repository path and a tag
-/// or digest, nothing that could climb out of `manifests/`. Anything else is
-/// `unknown` without asking.
+/// A repository path and a tag or digest, nothing that could climb out of
+/// `manifests/`. Anything else is `unknown` without asking.
 pub fn manifest_ref_ok(repo: &str, reference: &str) -> bool {
     // ^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*$
     let component = |c: &str| {

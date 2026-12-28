@@ -1,5 +1,4 @@
-//! The version updater: host/version-update.sh and the app's
-//! host/version-update.ts, as one machine.
+//! The version updater as one machine.
 //!
 //! ```text
 //! validate ─▶ (no move: done/no-change) ─▶ lock ─▶ find + rewrite (per field) ─▶ commit ─▶ build
@@ -58,7 +57,7 @@ pub struct Move {
 /// none.
 pub type Matcher = fn(pattern: &str, value: &str) -> bool;
 
-/// The flow's structural check (host/version-update.ts), asked before busy.
+/// The flow's structural check, asked before busy.
 /// Values are checked in key order; the flow walks the request's own order.
 pub fn check(request: &Request) -> Result<(), String> {
     if !policy::target_name(&request.target) {

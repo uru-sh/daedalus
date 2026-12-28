@@ -1,5 +1,4 @@
-//! The image updater: host/image-update.sh (with image-lock.sh) and the
-//! app's host/update-flow.ts, as one machine.
+//! The image updater as one machine.
 //!
 //! ```text
 //! validate ─▶ resolve (per member) ─▶ pull (per changed move) ─▶ lock ─▶ read lock ─▶ publish
@@ -95,7 +94,7 @@ pub enum Check {
     },
 }
 
-// ── before a run exists (host/update-flow.ts) ─────────────────────────────
+// ── before a run exists ────────────────────────────────────────────────────
 
 /// `runImageUpdate`'s structural check, asked before the busy check.
 pub fn check(targets: &[Target]) -> Result<(), String> {
@@ -429,7 +428,7 @@ pub fn commit_message(moves: &[Move], actor: &str) -> Vec<String> {
     ]
 }
 
-/// image-lock.sh's first jq: the changed moves, keyed by the lock entry they
+/// The changed moves, keyed by the lock entry they
 /// write, one per entry. `Err` for a pin the site lock does not hold, or two
 /// moves of one shared pin that disagree.
 pub fn lock_moves(moves: &[Move], pins: &Pins) -> Result<Vec<Move>, String> {
@@ -472,7 +471,7 @@ pub fn lock_moves(moves: &[Move], pins: &Pins) -> Result<Vec<Move>, String> {
     Ok(out)
 }
 
-/// image-lock.sh's second jq and the header it writes: the lock with the
+/// The lock with the
 /// moves applied, byte for byte as published (jq -S, then the first line
 /// replaced), or `Err` for an invalid lock or a stale pin.
 pub fn apply_moves(before: &str, locked: &[Move]) -> Result<String, String> {

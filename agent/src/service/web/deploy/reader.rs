@@ -508,7 +508,7 @@ pub(super) fn site_has_icon(id: &str, public_host: &str) -> bool {
     icons::site_icon(&mut Reader::new(), id, public_host).is_some()
 }
 
-// ── the box's registry (host/registry.ts) ──────────────────────────────────
+// ── the box's registry ─────────────────────────────────────────────────────
 
 const REVISION: &str = "org.opencontainers.image.revision";
 const SOURCE: &str = "org.opencontainers.image.source";
@@ -624,7 +624,7 @@ pub(super) fn image_info(repo: &str, reference: &str) -> Image {
     }
 }
 
-// ── GitHub contents (core/github-app.ts `repoFileExists`) ──────────────────
+// ── GitHub contents ────────────────────────────────────────────────────────
 
 /// `repoFileExists(fullName, path)`.
 pub(super) fn repo_file(full_name: &str, path: &str) -> RepoFile {

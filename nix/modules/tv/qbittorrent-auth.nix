@@ -24,7 +24,7 @@
 #     Download Clients, drop this entry and the whitelist turns off.
 #
 # Everyone else logs in: the modules reader (QBT_USER/QBT_PASS,
-# stacks/tv/calls.nix), and a browser after Pocket ID.
+# modules/tv/calls.nix), and a browser after Pocket ID.
 #
 # The converge logs in with QBT_USER/QBT_PASS from the service keys, reads
 # the three preferences, and sets them only when they differ. It runs after

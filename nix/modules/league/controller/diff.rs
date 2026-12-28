@@ -1,7 +1,7 @@
-//! lib/league/diff.ts: a structural diff of two JSON values, for the
+//! A structural diff of two JSON values, for the
 //! frames a game keeps between its full bodies. Objects and same-length
 //! arrays are walked key by key in JavaScript's property order; anything
-//! else that differs is replaced whole. The diff is the object Node stores,
+//! else that differs is replaced whole. The diff is
 //! `{ set: [[path, value]…], del: [path…] }`.
 use crate::service::web::integrations::*;
 

@@ -28,7 +28,7 @@ import { BOX, MONO } from '../tokens'
 // The browser half of the module registry: every module's `views` record,
 // keyed by the directory the glob found it in.
 //
-// Lazy, one chunk per module, like the loaders (host/modules.ts): a page
+// Lazy, one chunk per module: a page
 // downloads the views of the module it shows and no other. The chunk loads
 // behind the same placeholder the boards' data waits behind, so a first
 // visit shows one skeleton for both and a second visit none. What must NOT
@@ -241,8 +241,8 @@ export function ModuleBoards({
 }
 
 /**
- * A tab whose stack is switched off. No loader ran (host/modules.ts), so
- * there are no boards to draw; what the page owes the operator is the fact,
+ * A tab whose stack is switched off: there are
+ * no boards to draw; what the page owes the operator is the fact,
  * and the one control that changes it: a labelled button under the message.
  */
 function OffPanel({ module, tab }: { module: string; tab: string }) {

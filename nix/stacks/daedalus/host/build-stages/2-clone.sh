@@ -62,7 +62,7 @@ if [ "$CLONE_BYTES" -gt "$MAX_CLONE_BYTES" ]; then
 fi
 
 # Which of the files that steer this build — or that the published `repo`
-# facts are read from (start.mjs, pnpm-workspace.yaml) — exist as regular
+# facts are read from (its start script, pnpm-workspace.yaml) — exist as regular
 # files at the root, asked of the build user like every other look at the
 # tree.
 # shellcheck disable=SC2016 # the probe's own positional parameter
@@ -147,7 +147,7 @@ fi
 # ── what the clone says about itself ──────────────────────────────────────
 #
 # Shapes and names, never contents. The engine's warning engine reads these to
-# explain a build the way a person would — "the repository has no start.mjs",
+# explain a build the way a person would — "the repository has no start script",
 # "the build script wants a runner this image has not got" — instead of
 # quoting the log at whoever opens the page. All of it is repository content,
 # which the log already carries; but only NAMES leave here, never a value out

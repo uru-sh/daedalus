@@ -8,7 +8,7 @@
 //! | `machines.machine_nodes`  | `listNodes`, approved only         | the copy, `nodes.list`                                |
 //! | `machine.list`            | `loadMachines`                     | the copy, `nodes.list`, `system.info`, `santree.status`, `machines.unknown`, the export |
 //! | `claude.node_claude`      | `loadNodeClaude`                   | the copy, `nodes.get`, `nodes.claude`, `nodes.claude_roster` |
-//! | `nodes.nodes_change`      | `nodesChange` (host/apply-flow.ts) | the copy, site/nodes.json, the export                 |
+//! | `nodes.nodes_change`      | `nodesChange`                      | the copy, site/nodes.json, the export                 |
 //!
 //! A row is rebuilt as `lib/repo/nodes.ts` `row()` builds it, from the
 //! image `to_jsonb` wrote: timestamps as postgres-js hands them over (a
@@ -223,7 +223,7 @@ pub(super) async fn rows() -> Result<Vec<NodeRec>, OpError> {
     with_reader(all_rows).await
 }
 
-// ── the household's reservations (host/dhcp-hosts.ts) ───────────────────────
+// ── the household's reservations ───────────────────────────────────────────
 
 /// `householdMacs`: the MACs the household's DHCP reservations name,
 /// lowercased, from the render the app mounts as `DHCP_HOSTS_PATH`; empty
@@ -266,7 +266,7 @@ pub(super) fn macs_of(text: &str) -> HashSet<String> {
     out
 }
 
-/// `fingerprintOf` (host/enroll.ts): the SHA-256 of the key's bytes, in
+/// The SHA-256 of the key's bytes, in
 /// colon-separated groups of four hex digits. `Buffer.from(hex, 'hex')`
 /// stops at the first pair that is not hex.
 pub(super) fn fingerprint(public_key: &str) -> String {
@@ -451,8 +451,7 @@ fn reply(v: &J) -> Reply {
     RawValue::from_string(stringify(Some(v))).map_err(|_| OpError::Failed)
 }
 
-/// A summary in the order Node's wire decoder rebuilds it (`nodeSummaryShape`
-/// in wire.ts): `kind` after `claude`, where the agent writes it after
+/// A summary in the order the page's type has it: `kind` after `claude`, where the agent writes it after
 /// `state`. A pending machine's summary reaches the page as decoded.
 fn node_order(s: J) -> J {
     let J::Obj(mut fields) = s else { return s };
@@ -631,8 +630,7 @@ fn controller_view(info: &Result<J, String>) -> Result<J, OpError> {
     }
 }
 
-/// `lanDomain` (host/providers/fleet.ts) over `networkFacts`: the export's
-/// `lanDomain`, `lan` when it is empty or the file does not decode.
+/// The export's `lanDomain`, `lan` when it is empty or the file does not decode.
 pub(in crate::service) async fn lan_domain(export: Option<&std::path::Path>) -> String {
     let decoded = match export {
         Some(dir) => snapshot(&dir.join("network.json"), Some(&[1.0]), network_facts).await,
@@ -643,7 +641,7 @@ pub(in crate::service) async fn lan_domain(export: Option<&std::path::Path>) -> 
         _ => "lan".into(),
     }
 }
-/// The `network.json` decoder (host/contract/domains/network.ts): the whole
+/// The `network.json` decoder: the whole
 /// shape must hold for its `lanDomain` to be read.
 fn network_facts(v: Option<&Value>) -> Option<String> {
     let o = v?.as_object()?;
@@ -961,7 +959,7 @@ pub(super) async fn node_claude(env: &Env, value: Value) -> Reply {
     ))
 }
 
-// ── nodes.nodes_change (host/apply-flow.ts `nodesChange`) ───────────────────
+// ── nodes.nodes_change ─────────────────────────────────────────────────────
 
 /// `JSON.stringify(v, null, 2)`.
 pub(super) fn pretty(out: &mut String, v: &J, indent: &str) {
@@ -1119,7 +1117,7 @@ fn render_as(wanted: &[Wanted], bindings: Option<&Bindings>) -> String {
     out
 }
 
-/// The `nodes.json` export (host/contract/domains/nodes.ts): who writes
+/// The `nodes.json` export: who writes
 /// site/nodes.json, and the file the running generation was built from.
 struct Export {
     sha256: Option<String>,

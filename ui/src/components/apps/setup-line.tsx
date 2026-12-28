@@ -1,5 +1,5 @@
 // A new app's way to its first container, as one line on its page:
-// setting up · building · starting · running (lib/apps/setup.ts decides
+// setting up · building · starting · running (agent/deploy/src/apps.rs decides
 // where it is). A step that stopped says why, with the build's log when there
 // is one, and a Try again that runs that step again.
 

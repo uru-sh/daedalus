@@ -1,4 +1,4 @@
-//! The hourly sweep (core/builds/sweep.ts `runSweep`): retention, then the
+//! The hourly sweep: retention, then the
 //! GitHub pass, which pins each registry app to the repository the App sees
 //! under its name and queues the default branch's head when no build of it
 //! succeeded. The beat that decides when it runs is scheduler.rs's.

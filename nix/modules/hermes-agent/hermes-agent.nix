@@ -254,7 +254,7 @@
 # The image's default: s6-overlay supervises the gateway (a dynamic
 # gateway-default service) and the dashboard. The container's command
 # `gateway run` is only a `sleep infinity` heartbeat that starts the s6
-# gateway (hermes_cli/gateway.py, _maybe_redirect_run_to_s6_supervision), so
+# gateway (hermes:hermes_cli/gateway.py, _maybe_redirect_run_to_s6_supervision), so
 # the start is the same on a first boot, a restart, a stop/start, a recreate
 # and a reboot, whatever gateway_state.json holds. Do NOT set
 # HERMES_GATEWAY_NO_SUPERVISE: the old gateway persists "running" at SIGTERM,

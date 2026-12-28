@@ -3,7 +3,7 @@
 # is left at the proxy, it answers on this computer alone, the controller is
 # told where, and nothing else of the host changes. Put back, the host is
 # word for word what it was. And which apps may not move.
-# `front-vm.nix` runs it.
+# `front-vm.py` runs it.
 {
   pkgs,
   host,

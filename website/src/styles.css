@@ -122,7 +122,7 @@ body {
   }
 
   /* Visible keyboard focus everywhere; never remove without replacing. In the base layer, so a
-   * component's own offset or ring (decisions.css, kitchen.css, made.css) wins by the cascade alone.
+   * component's own offset or ring wins by the cascade alone.
    * The outline follows the element's border-radius: a pill gets a pill, a card a card, a bar
    * control the control radius, and a footer link a 4px corner held clear of its glyphs by its
    * padding. A link inside a sentence (.link) takes a tint instead. */

@@ -1,8 +1,6 @@
-//! `readGame` (core/league/read.ts): one kept game from the copy's
-//! league_games and league_frames, its live frames replayed through their
-//! diffs (lib/league/diff.ts `apply`) into a series of `liveSummary` points,
-//! its final scoreboard read from the match history's record
-//! (lib/league/board.ts `scoreboard`) with the machine's own row marked.
+//! One kept game from league_games and league_frames, its live frames replayed
+//! through their diffs into a series of live summaries, its final scoreboard
+//! read from the match history's record with the machine's own row marked.
 use super::super::{FRAMES, GAMES};
 use super::*;
 
@@ -326,7 +324,7 @@ fn point(s: &J) -> J {
     ])
 }
 
-// ── lib/league/diff.ts `apply` ──────────────────────────────────────────────
+// ── a diff, applied ─────────────────────────────────────────────────────────
 
 /// A path step: an array index or an object key.
 enum Step<'a> {
@@ -412,7 +410,7 @@ fn apply(mut root: J, d: &J) -> Result<J, OpError> {
     Ok(root)
 }
 
-// ── lib/league/board.ts `scoreboard` ────────────────────────────────────────
+// ── the scoreboard ──────────────────────────────────────────────────────────
 
 /// An object's members.
 type Members = [(Vec<u16>, J)];

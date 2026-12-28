@@ -1,7 +1,6 @@
-//! A roster name to its Java account (wave 6.5.6, `players.add_player`):
-//! the app's `core/site/players.ts` `lookupMojang`. One GET of Mojang's
-//! profile lookup for a name checked first, within the provider's allowance,
-//! and nothing else; never cached, since a name can change hands.
+//! A roster name to its Java account (`players.add_player`). One GET of
+//! Mojang's profile lookup for a name checked first, within the provider's
+//! allowance, and nothing else; never cached, since a name can change hands.
 use super::{Live, Method};
 use daedalus_queries::release::wire::{PlayerLookup, PlayerQuery};
 use std::time::{Duration, Instant};

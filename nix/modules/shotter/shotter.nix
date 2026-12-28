@@ -10,7 +10,7 @@
 #
 # THE FLOW (also `shot help`):
 #   shot quick https://app.example.org/        one URL → sliced screenshots
-#   shot run ./driver.mjs my-label              scripted flow (login, click…)
+#   shot run <driver> my-label                  scripted flow (login, click…)
 #   shot daedalus quick /settings               the control plane, under its gate
 #   shot show [id] · shot dir [id] · shot ls    read a run back
 #   shot stats · shot prune                     archive upkeep
@@ -51,7 +51,7 @@
 # archive/ledger under the label `deploy-<name>`.
 #
 # POST-DEPLOY CHECKS: the same trigger, one step further. A screenshot proves
-# the page answered; a check proves it WORKS. `assets/checks/<app>.mjs` is an
+# the page answered; a check proves it WORKS. A driver named for its app is an
 # ordinary `shot run` driver — the file's existence IS the wiring, so dropping
 # one in (and `git add`-ing it, as the flake only sees tracked files) creates
 # `shot-check-<app>.{path,service}` on the next rebuild, and an app with no

@@ -130,7 +130,7 @@ impl Live<'_> {
         }
     }
 
-    /// `run` (host/runners/github.ts): the verb, and its run's id when done.
+    /// The verb, and its run's id when done.
     fn verb(&self, payload: &Value) -> Result<String, String> {
         let answer = self.api(ApiRequest::RootRun(RootRun {
             verb: VERB.into(),

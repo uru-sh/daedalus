@@ -1,6 +1,4 @@
-//! Fixtures from core/site/network-edit.ts and network-file.ts (and their
-//! tests, network-edit.test.ts / network-file.test.ts), answered as the app's
-//! functions answer them.
+//! What each edit makes of the file.
 use super::*;
 use serde_json::json;
 

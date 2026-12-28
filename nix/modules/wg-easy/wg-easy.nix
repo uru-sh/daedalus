@@ -67,7 +67,7 @@
 #
 # Through traefik, passwords stay OFF. Turning them on in the app opened
 # them on the hostname too — the password form (POST /api/auth/password)
-# and Basic auth on every API route (session.ts reads `Authorization:
+# and Basic auth on every API route (its session reads `Authorization:
 # Basic` whenever there is no session cookie) — and the hostname is not
 # behind forward-auth (native OIDC is the gate). So a router beside the
 # webApp's (`wg-easy-deny.yml` below, through traefikRawRules) answers

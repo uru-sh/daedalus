@@ -1,5 +1,5 @@
-//! Which queued builds are cancelled, held, and which runs next
-//! (app/src/lib/build-dispatch.ts), and the request the chosen one becomes.
+//! Which queued builds are cancelled, held, and which runs next, and the
+//! request the chosen one becomes.
 use crate::queue::{next_to_run, BuildRow, Held};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -88,11 +88,10 @@ pub fn plan_dispatch(
     }
 }
 
-/// The apps the host builder will accept (core/builds/dispatch.ts
-/// `buildableNames`): the entries of the committed apps.json that do not
-/// build from a local source, less those awaiting their first image while a
-/// register is writing the file (the work tree can hold one a moment before
-/// the index does).
+/// The apps the host builder will accept: the entries of the committed
+/// apps.json that do not build from a local source, less those awaiting their
+/// first image while a register is writing the file (the work tree can hold
+/// one a moment before the index does).
 pub fn buildable_names(committed: &Map<String, Value>, writing: bool) -> Vec<String> {
     committed
         .iter()

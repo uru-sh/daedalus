@@ -2,12 +2,7 @@
 //! three doors show and the request the root helper's `apply` verb takes.
 //!
 //! Pure: no reads, no clock, no git, no store. The controller gathers the
-//! inputs (agent src/controller/api/apply.rs): the committed site.json and
-//! nodes.json it reads itself, the draft from its store, and what the app
-//! still owns (the registry rows and their apps.json, the machines' rows, the
-//! commit switch, the stamp's facts) through one read on the legacy socket.
-//! Each step mirrors the app's (host/apply-flow.ts, core/site/index.ts), so
-//! the preview and the files are the app's, byte for byte.
+//! inputs (agent src/controller/api/apply.rs).
 use super::files::{Approval, ChangeSet, Rendered};
 use crate::render::{self, preview, registry};
 use serde::Serialize;
@@ -73,10 +68,9 @@ fn set(doc: &mut Value, path: &[&str], value: Option<&Value>) -> Option<()> {
     Some(())
 }
 
-/// The blocks the app's decoder fills in when a file leaves them out
-/// (host/contract/domains/site-doc.ts, each `optional(…, default)`): the
-/// app overlays a draft on the DECODED committed document, so a draft field
-/// lands beside these defaults (a trusted account beside `github.app: null`).
+/// The blocks filled in when a file leaves them out: a draft lies over the
+/// decoded committed document, so a draft field lands beside these defaults
+/// (a trusted account beside `github.app: null`).
 fn filled(doc: &Value) -> Option<Value> {
     let mut out = doc.clone();
     let root = out.as_object_mut()?;
@@ -271,7 +265,7 @@ pub struct Binding<'a> {
 }
 
 /// What the plan was read against, rechecked by the host under the rebuild
-/// lock before it writes a byte (host/apply.sh).
+/// lock before it writes a byte.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Base {
     /// The checkout's HEAD, when it could be read.

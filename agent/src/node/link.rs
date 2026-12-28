@@ -117,6 +117,10 @@ const WHO_ID: u64 = 6;
 const MOVED: &str = "going on over the direct line";
 /// What `connect_once` says where only the line could reach the home.
 const NO_ADDRESS: &str = "your home has no address on this network, and its line does not answer";
+/// Why a link over the line ends when the line does. It calls again at once.
+const LINE_OVER: &str = "the direct line to your home ended";
+/// How often a link that waits to try again looks whether it need not.
+const NEWS_CHECK: Duration = Duration::from_millis(250);
 /// How long a DNS-found address is used before the record is asked again.
 const REDISCOVER: Duration = Duration::from_secs(10 * 60);
 /// How long the loop waits when there is no controller to try.
@@ -194,6 +198,7 @@ pub fn hello_of(cfg: &Config, id: &Identity, facts: &crate::core::facts::Facts) 
         capabilities: crate::api::capabilities(cfg, crate::api::Serves::default()),
         telemetry: cfg.telemetry,
         kind: None,
+        line_beats: true,
     }
 }
 
@@ -231,19 +236,22 @@ pub fn run_loop(
 }
 
 /// Wait `total`, cut short by a stop (true) or by the link's keys moving
-/// past `seen` (shared/link.rs `LinkHub::set_keys`); other nudges are slept through.
+/// past `seen` (shared/link.rs `LinkHub::set_keys`); other nudges are slept
+/// through. This computer waking up ends the wait too, and its relay coming
+/// back (`NodeLine::news`).
 fn wait_keys(stop: &Shutdown, shared: &Shared, seen: u64, total: Duration) -> bool {
     let until = Instant::now() + total;
+    let news = shared.link.line.news();
     loop {
         let nudges = stop.nudges();
-        if shared.link.keys().1 != seen {
+        if shared.link.keys().1 != seen || shared.link.line.news() != news {
             return false;
         }
         let left = until.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return stop.is_stopped();
         }
-        if stop.wait_nudged(nudges, left) {
+        if stop.wait_nudged(nudges, left.min(NEWS_CHECK)) {
             return true;
         }
     }
@@ -430,8 +438,9 @@ pub fn run_loop_at(
                 });
                 Duration::ZERO
             }
-            Ended::Dropped(why) if why == MOVED => {
-                tracing::info!(why, "link: the direct line is up");
+            // A line that ends again and again waits by itself (node/line.rs).
+            Ended::Dropped(why) if why == MOVED || why == LINE_OVER => {
+                tracing::info!(why, "link: starting over");
                 backoff = BACKOFF_MIN;
                 Duration::ZERO
             }
@@ -702,7 +711,10 @@ pub fn connect_once(
     let keys_at = shared.link.keys().1;
     let (opened, held) = match reach(target, client, &hello, shared, config) {
         Ok(o) => o,
-        Err(e) => return e,
+        Err(e) => {
+            shared.link.set_status(|l| l.away = shared.link.line.away());
+            return e;
+        }
     };
     let way = |held: &Option<Held>| match held {
         Some(held) => crate::node::line::way(held),
@@ -736,6 +748,7 @@ pub fn connect_once(
         l.pairing_code = code;
         l.error = None;
         l.way = way(&held);
+        l.away = shared.link.line.away().filter(|_| held.is_none());
     });
     if !welcome.jobs.is_empty() && shared.link.status().is_none_or(|l| l.jobs != welcome.jobs) {
         crate::node::jobs::keep(config, &welcome.jobs);
@@ -769,6 +782,7 @@ pub fn connect_once(
         keys_at,
         held.as_ref(),
     );
+    let over = held.as_ref().and_then(crate::line::away);
     if !matches!(ended, Ended::Stopped | Ended::Revoked) {
         tls.close();
     }
@@ -777,8 +791,12 @@ pub fn connect_once(
         l.since = None;
         l.pairing_code = None;
         l.way = None;
+        l.away = over.or(l.away);
     });
-    ended
+    match ended {
+        Ended::Dropped(_) if over.is_some() => Ended::Dropped(LINE_OVER.into()),
+        ended => ended,
+    }
 }
 
 /// `https://host[:port]` as the box says it, or None: what reaches a
@@ -1360,6 +1378,8 @@ fn converse(
     over: Option<&Held>,
 ) -> Ended {
     let mut state = welcome.state;
+    // The line's own beat says whether the home is there.
+    let quiet = over.is_some() && welcome.line_beats;
     if let (NodeState::Approved, Some(p)) = (state, welcome.policy) {
         apply_policy(shared, p);
     }
@@ -1522,7 +1542,7 @@ fn converse(
                 said = Instant::now();
             }
         }
-        if said.elapsed() >= cadence.heartbeat {
+        if !quiet && said.elapsed() >= cadence.heartbeat {
             if let Err(e) = tls.send(wire::HB_LINE) {
                 return Ended::Dropped(format!("a write failed: {e}"));
             }
@@ -1531,7 +1551,7 @@ fn converse(
         let line = match tls.recv() {
             Ok(Recv::Line(l)) => l,
             Ok(Recv::Idle) => {
-                if heard.elapsed() > cadence.dead_after {
+                if over.is_none() && heard.elapsed() > cadence.dead_after {
                     return Ended::Dropped(format!(
                         "no word from your home for {} s",
                         cadence.dead_after.as_secs()

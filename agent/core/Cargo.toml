@@ -54,7 +54,7 @@ hmac = "0.12"
 # The direct line, behind `line`. Exactly this version: why, meeting/SPEC.md.
 # Without its defaults: no port mapping on the router, no metrics.
 iroh = { version = "=1.7.0", default-features = false, features = ["tls-ring-ml-kem"], optional = true }
-tokio = { version = "1", features = ["rt-multi-thread", "time"], optional = true }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"], optional = true }
 ts-rs = { version = "12", default-features = false, features = ["serde-compat", "serde-json-impl", "no-serde-warnings"], optional = true }
 
 # The tunnel (tunnel/): boringtun's sans-IO `noise::Tunn` for WireGuard and

@@ -31,8 +31,8 @@ use crate::link::wire::{
 };
 use crate::link::wire::{NodeKind, Policy, SessionHost};
 use crate::link::{
-    DEAD_AFTER, HEARTBEAT, MAX_CONNECTIONS, MAX_PENDING, MAX_PREAUTH, PENDING_PER_IP, PENDING_TTL,
-    POLICY_REQUESTS_PER_MINUTE, PREAUTH_BUDGET, PREAUTH_PER_IP, UNKNOWN_ADDRESSES,
+    Away, DEAD_AFTER, HEARTBEAT, MAX_CONNECTIONS, MAX_PENDING, MAX_PREAUTH, PENDING_PER_IP,
+    PENDING_TTL, POLICY_REQUESTS_PER_MINUTE, PREAUTH_BUDGET, PREAUTH_PER_IP, UNKNOWN_ADDRESSES,
     UNKNOWN_PER_MINUTE,
 };
 use crate::node::providers::{ProviderKind, ProviderReport};
@@ -158,6 +158,8 @@ struct Entry {
     conn: Option<Conn>,
     last_seen: Option<String>,
     last_seen_at: Option<Instant>,
+    /// Why its line is down, while it is not connected.
+    away: Option<Away>,
 }
 
 impl Entry {
@@ -177,6 +179,7 @@ impl Entry {
             conn: None,
             last_seen: None,
             last_seen_at: None,
+            away: None,
         }
     }
 
@@ -427,6 +430,9 @@ impl Reg {
             since: e.and_then(|e| e.conn.as_ref()).map(|c| c.since.clone()),
             pairing_code: e.and_then(|e| e.conn.as_ref()).and_then(|c| c.code.clone()),
             last_seen: e.and_then(|e| e.last_seen.clone()),
+            away: e
+                .and_then(|e| e.away)
+                .filter(|_| e.is_some_and(|e| e.conn.is_none())),
             hostname: e.and_then(|e| e.hostname.clone()),
             os: h.map(|h| h.os.clone()),
             arch: h.map(|h| h.arch.clone()),
@@ -1474,6 +1480,7 @@ impl Registry {
             code: None,
             who: None,
         });
+        entry.away = None;
         entry.touch();
         drop(reg);
         Admission::Welcome {
@@ -1486,6 +1493,7 @@ impl Registry {
                 pairing: None,
                 app_url: None,
                 jobs: vec![],
+                line_beats: true,
             }),
             id,
             conn_id,
@@ -1745,6 +1753,15 @@ impl Registry {
             }
         }
         reg.prune();
+    }
+
+    /// The line of the computer with this key is over, and its link with it.
+    pub(super) fn line_over(&self, key: &[u8; 32], away: Option<Away>) {
+        let mut reg = self.lock();
+        let entry = reg.nodes.get_mut(&node_id_of(key));
+        if let Some(entry) = entry.filter(|e| e.public_key == *key) {
+            entry.away = away;
+        }
     }
 
     /// The app's complete set of decided keys (module doc). The caller

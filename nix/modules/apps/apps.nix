@@ -1,96 +1,35 @@
 # apps — the platform for the box's own self-built apps.
 #
-# Each entry in `fleet.apps` materializes:
-#   - A container `app-<name>` on `traefik-net`, listening on the
-#     hardcoded internal port 3000. Also joins the shared `app-db-net`
-#     bridge when `postgres.enable = true` (dials the shared `pg`
-#     cluster there — see modules/app-db).
-#   - A webApp at `<name>.<baseDomain>`. `stage = "live"` flips
-#     exposeRemotely so cloudflared-route-sync upserts the public CNAME.
-#   - (Opt-in, `prometheus.enable`) scrape on the app's own /metrics,
-#     plus the per-app Grafana dashboard (in the "Apps" folder) when
-#     one is supplied. Postgres metrics are separate — the shared
-#     `app-db-exporter` (modules/app-db) covers them either way.
-#   - An auto-deploy timer + oneshot (`deploy.enable`, ON by default) that
-#     polls the image registry and redeploys the container when the digest
-#     moves. This is the "push to main and it's live" half of the platform;
-#     see assets/deploy.sh for why an explicit pull is unavoidable.
+# Each entry in `fleet.apps` (declared in platform/apps-options.nix, whose options say what
+# each switch does) materializes:
+#   - a container `app-<name>` listening on port 3000. On `traefik-net`, and on the
+#     shared database's and store's bridges when it uses them;
+#   - a webApp at `<name>.<baseDomain>`; `stage = "live"` also publishes it;
+#   - with `postgres.enable`, a role and database `<name>` (modules/app-db); with
+#     `objectStorage.enable`, a bucket and its key (modules/garage);
+#   - with `auth.mode`, a client at the identity provider (modules/pocket-id/clients.nix):
+#     "proxy" gates the router and the app never knows, "native" hands the app its OIDC_*;
+#   - with `prometheus.enable`, a scrape and the app's dashboard;
+#   - the deploy timer and unit (assets/deploy.sh), and one timer per scheduled task.
 #
-# Convention enforced: every app container LISTENS ON PORT 3000.
-# No per-app port override. The image is built by us; the rule is ours.
+# The key is used as it is for the container, the role, the database, the vault file and
+# the repository under the site's GitHub owner. Port and storage are not options: we build
+# the images, so the rules are ours. What an operator must know is in AGENTS.md.
 #
-# Naming: the declaration key (e.g. `foo`) is used verbatim for the
-# hostname `<name>.<baseDomain>`, the dashboard tag, the container name
-# `app-<name>`, the
-# postgres role + database `<name>` on the shared cluster (when
-# `postgres.enable`), and its repository under the site's GitHub owner.
-#
-# Image default: `<registry hostname>/<name>:latest` — the box's own
-# zot (modules/registry), fed by the build agent that builds every app
-# image on this host (daedalus-build, stacks/daedalus). Override for
-# forks or pinned digests.
-#
-# Database: `postgres.enable = true` materializes a role + database
-# on the shared `pg` cluster via modules/app-db. App reads
-# `DATABASE_URL` from the bootstrap-generated env file
-# (postgresql://<name>:<pwd>@pg:5432/<name>).
-#
-# Baseline secrets (always-on per app):
-#   - AUTH_SECRET — random hex32, generated at first boot by
-#     app-<name>-secrets-bootstrap.service, written to
-#     <machineState>/apps/<name>/env (mode 0600, outside the checkout).
-#     The app uses it for session signing / JWT / CSRF / etc.
-#
-# Optional features (opt-in; `false` by default):
-#   - postgres.enable   → injects DATABASE_URL (+ POSTGRES_*)
-#   - objectStorage.enable → a private S3 bucket on the shared Garage store:
-#                         S3_ENDPOINT/REGION/BUCKET + the app's own key
-#   - litellm.enable    → injects LITELLM_BASE_URL (fleet.litellmBaseUrl)
-#   - prometheus.enable → /metrics scrape + per-app Grafana dashboard
-#   - mail.enable       → the box's mail relay: SMTP_HOST/PORT/USER +
-#                         MAIL_TO, SMTP_PASSWORD in a rendered env file
-#   - auth.mode         → SSO against Pocket ID, either shape (below)
-#   - …future features follow the same pattern (off by default,
-#     env injection conditional on opt-in).
-#
-# SSO — `auth.mode`, one option covering both shapes:
-#
-#   "proxy"  — traefik's forward-auth middleware gates the router; the
-#              app never learns there is an IdP. For apps with no user
-#              model of their own. Zero app-side work.
-#   "native" — the app IS the OIDC client: it gets OIDC_ISSUER_URL,
-#              OIDC_CLIENT_ID, OIDC_REDIRECT_URI, OIDC_PROVIDER_ID,
-#              OIDC_SCOPES in its environment and OIDC_CLIENT_SECRET in
-#              an env file. For apps with accounts of their own, which
-#              keep per-user data isolation.
-#
-# Either way the client itself is declared, not clicked: the entry
-# materializes `fleet.ssoClients.<name>` (modules/pocket-id/clients.nix),
-# whose oneshot creates/updates it at the IdP with the id and secret
-# this box chose. Adding SSO to an app is this one option: the secret is
-# generated the first time the client is declared.
-#
-# Convention enforced #2: an app gets no persistent disk. Records live in
-# Postgres (postgres.enable), files in its bucket (objectStorage.enable,
-# modules/garage), and the container's own filesystem is scratch that the
-# next deploy discards. Same reasoning as the port — we build the images,
-# so the rule is ours: a host directory per app would be state outside
-# both stores, snapshotted by accident and invisible to the control plane.
-#
-# Environment plumbing — fully declarative:
+# Where a container's environment comes from:
 #
 #   environmentFiles = [
-#     <machineState>/apps/<name>/env    # always (AUTH_SECRET)
-#     <machineState>/app-db/<name>/env  # when postgres=true
-#     <machineState>/garage/<name>/env  # when objectStorage=true (S3_*)
-#     /run/app-<name>-smtp/env          # when mail.enable (SMTP_PASSWORD)
-#     <user-supplied per-app overlays>             # via .environmentFiles
+#     <machineState>/apps/<name>/env    # always: AUTH_SECRET, minted at first boot
+#     <machineState>/app-db/<name>/env  # postgres (DATABASE_URL, POSTGRES_*)
+#     <machineState>/garage/<name>/env  # objectStorage (S3_*)
+#     /run/app-<name>-smtp/env          # mail (SMTP_PASSWORD)
+#     <the app's own>                   # .environmentFiles
 #   ];
 #   environment = {
 #     APP_NAME, APP_HOSTNAME, APP_PUBLIC_URL, PORT     # always
-#     LITELLM_BASE_URL = fleet.litellmBaseUrl          # when litellm.enable
-#     SMTP_HOST, SMTP_PORT, SMTP_USER, MAIL_TO         # when mail.enable
-#     <user-supplied static env>                       # via .env
+#     LITELLM_BASE_URL                                 # litellm
+#     SMTP_HOST, SMTP_PORT, SMTP_USER, MAIL_TO         # mail
+#     <the app's own>                                  # .env
 #   };
 #
 # The host brings:
@@ -578,8 +517,8 @@ let
     }:
     {
       # The key is emitted for every app, even as `[ ]`: registration is what
-      # earns the mandatory Type=oneshot systemd override (rootless podman
-      # cannot do Type=notify).
+      # gives its unit the platform's restart policy and ordering
+      # (platform/podman.nix).
       #
       # "traefik" joins the shared bridge for DNS routing, and only while
       # `exposed` (an app with no router has no reason to sit on it). `[ ]`
@@ -956,11 +895,10 @@ let
           # `--init`: every app here is node as PID 1, and node does not reap.
           # An app that spawns processes (a headless browser, say) leaves each
           # orphaned grandchild as a zombie holding a pid until the container's
-          # 2048 ceiling, where it can no longer fork and dies under a green
-          # oneshot — the failure one MCP sidecar documented, measured there at
-          # ~14 pids an hour. catatonit is PID 1 instead; signals still reach the
-          # app, which podman forwards through it. Platform-wide rather than per
-          # app because we build these images and the rule is ours, like port 3000.
+          # 2048 ceiling, where it can no longer fork and dies. catatonit is
+          # PID 1 instead; signals still reach the app, which podman forwards
+          # through it. Platform-wide rather than per app because we build these
+          # images and the rule is ours, like port 3000.
           join = app.egress.container;
           beforeJoin = [ "--init" ];
           extraOptions = resourceFlags;

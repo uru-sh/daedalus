@@ -1,11 +1,8 @@
 # garage/console.nix — a web console for the object store: Noooste's
 # garage-ui (https://github.com/Noooste/garage-ui).
 #
-# Garage ships no UI of its own yet: Deuxfleurs' garage-webadmin is a
-# pre-release with no image and no object browser, its embedding into the
-# binary still a work in progress. garage-ui is maintained, speaks the v2 admin
-# API, keeps the admin token on its backend (the browser talks only to the
-# console), reads secrets from env files, and browses objects.
+# It speaks the v2 admin API, keeps the admin token on its backend (the browser talks
+# only to the console), reads secrets from env files, and browses objects.
 #
 # Shape:
 #   - `garage-ui` on garage-net, `garage.<baseDomain>` through traefik, LAN
@@ -21,14 +18,10 @@
 #   - Read-only root, sessions signed by a key generated per start in a tmpfs:
 #     a restart signs everyone out, and the console keeps no state at all.
 #
-# What its token can do, said plainly: everything an operator does to buckets
-# and keys, and READ EVERY ACCESS KEY'S SECRET — the object browser has no S3
-# key of its own and borrows, per bucket, a key that already has access
-# (`GetKeyInfo` with the secret). That is why the console is admins-only, and
-# why it is a switch of its own. Buckets made for tenants are declared: the
-# console can delete an app's key, and the bucket bootstrap then fails until
-# the app's env file is deleted and a new key minted
-# (assets/bucket-bootstrap.sh).
+# Its token can do everything an operator does to buckets and keys, and READ EVERY
+# ACCESS KEY'S SECRET: the object browser has no S3 key of its own and borrows, per
+# bucket, one that already has access (`GetKeyInfo` with the secret). That is why the
+# console is admins-only and a switch of its own.
 #
 # The host brings:
 #   fleet.modules.garage.console.enable   the switch (default off)

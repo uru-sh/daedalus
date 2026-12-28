@@ -1,90 +1,29 @@
 # registry — zot, the box's own OCI registry.
 #
-# The apps pipeline's rendezvous point: the box's build agent
-# (daedalus-build, stacks/daedalus in the engine) builds every app image here on the
-# host and pushes it as the `builder` user; the apps platform's deploy
-# timers and containers pull anonymously via
-# https://registry.<baseDomain> (the proxy, wildcard TLS). GHCR is out
-# of the deploy loop entirely — recovery note: images live ONLY here
-# (the state dataset's snapshots + syncoid mirror); after a total box loss
-# each app needs one rebuild from its repo before it can deploy.
+# Where the apps pipeline meets: the build agent (daedalus-build, stacks/daedalus)
+# pushes every app image here as the `builder` user, and the deploy timers and containers
+# pull anonymously via https://registry.<baseDomain>. What is kept and why, and what an
+# operator must know, is in AGENTS.md: assets/config.json is JSON and carries no comments.
 #
-# Auth model (three doors, one house):
-#   - podman/push protocol traffic: htpasswd basic auth. The `builder`
-#     user (machine-generated, stacks/daedalus/builder.nix) is the ONLY
-#     writer — the box's own build agent. Anonymous = pull-only
-#     (accessControl anonymousPolicy) — that's what lets deploy timers
-#     and app containers pull with zero credentials. NOTE: zot
-#     deliberately rejects anonymous DOCKER-CLI pulls when auth is
-#     configured (UA-sniffing workaround, zot PR #3868); podman is
-#     unaffected, and everything on this box is podman.
-#   - browser UI: native Pocket ID OIDC (generic "oidc" provider —
-#     confidential client, no PKCE: zot only does PKCE for public
-#     clients). A declarative `fleet.ssoClients.zot`; its id+secret come
-#     from the identity provider's render, not env.sops. Callback:
+# Three doors:
+#   - pushes: htpasswd basic auth. `builder` (machine-generated,
+#     stacks/daedalus/builder.nix) is the only writer.
+#   - pulls: anonymous, read only (accessControl anonymousPolicy), so deploy timers and
+#     containers carry no credential. zot rejects anonymous DOCKER-CLI pulls by user agent
+#     when auth is configured (zot PR #3868); podman is unaffected.
+#   - the browser UI: native Pocket ID OIDC through the generic "oidc" provider, a
+#     confidential client without PKCE (zot does PKCE for public clients only). Callback:
 #     <externalUrl>/zot/auth/callback/oidc.
 #
-# Config is RENDERED at boot (mkSecretRender: OIDC id/secret + a
-# bcrypt htpasswd hashed from env.sops) to /run/registry/ — NOT
-# /run/zot: that's the container unit's RuntimeDirectory and systemd
-# wipes it on container stop (the nextcloud-redis trap).
+# The config is RENDERED at boot (mkSecretRender: the OIDC pair and a bcrypt htpasswd) to
+# /run/registry/, NOT /run/zot: that is the container unit's RuntimeDirectory, which
+# systemd wipes when the container stops.
 #
-# Retention is LIVE (assets/config.json, which is JSON and cannot carry
-# comments — the policy is explained here). It runs inside zot's GC
-# scheduler, so `gcInterval` is also the retention cadence, and
-# `journalctl -u podman-zot | grep -i retention` is where it reports.
-# meta.db (the push/pull timestamps retention depends on) lives with the
-# blobs in the state dir — never prune metadata files independently.
+# Retention runs inside zot's GC, so `gcInterval` is its cadence;
+# `podman logs zot | grep -i retention` is where it reports.
 #
-# Two policies, and ORDER MATTERS: "a repository will apply the FIRST policy
-# it matches", so `cache/**` must stay above `**`. Within one policy the
-# keepTags rules are additive — a tag survives if ANY rule keeps it — which
-# is why a catch-all `pushedWithin` rule can only ever ADD retention: a long
-# one silently defeats every tighter rule above it.
-#
-#   First, when the host names any: its `retireRepositories` (an option; the
-#   description there says why zot, not `rm -rf`, empties a repository).
-#
-#   cache/** — BuildKit's registry cache export (stacks/daedalus/host/build.sh's
-#   `--export-cache` to `<registry>/cache/<app>:buildkit`). Exactly one tag
-#   there is live, `buildkit`, and it is kept BY NAME with no time condition:
-#   that is the defence against zot #4233 (a metaDB rebuild loses the
-#   timestamps and a purely time-based rule then expires everything). Beside
-#   it, every build leaves a crowd of digest-named tags: `mode=max` exports one
-#   per cached step, so the count grows with build traffic rather than with the
-#   number of apps (one app alone has carried hundreds). Those are what the
-#   48h rule is for — a steady-state window, not a safety net for a mistaken
-#   push. This is where most of the store lives, so the window is tight. Two
-#   days is chosen against how these apps are built, not how long cache stays
-#   theoretically useful: a repo that is pushed at all is pushed most days, so
-#   it re-warms its own cache, and a repo that has been quiet for a week is
-#   about to rebuild its install step whatever this number says.
-#
-#   ** — the app repos. `latest` by name (same #4233 reasoning: the tag every
-#   deploy timer pulls must not depend on a timestamp). Then the 10 most
-#   recently pushed `sha-` tags per repo: a rollback means redeploying a
-#   previous `sha-`, and ten builds back is roughly a week of active work and
-#   much longer when idle — far past the point where the answer is "rebuild
-#   from the repo" rather than "pull an old image". At an observed ~66 MB
-#   marginal per build (shared base layers + dedupe) that is well under a
-#   gigabyte per app. Last, a 72h catch-all: it expires `candidate-` tags
-#   (built only to compare against a live image, and read within minutes)
-#   three days after the comparison, and it keeps a hand-pushed tag alive
-#   long enough for a human to notice it is there.
-#
-# `deleteUntagged` + `delay: 24h` cover the blobs a push leaves behind; an
-# untagged manifest younger than a day is an upload in flight, not garbage.
-#
-# readTimeout/writeTimeout are raised from zot's 60s default — a
-# single blob PATCH slower than the timeout aborts the whole upload
-# (#4079). Registry pushes must never ride the CF tunnel (100 MB
-# request-body cap), and none do: the registry is not published
-# remotely, so the build agent's pushes and every pull alike reach zot
-# through traefik on LAN websecure.
-#
-# v2.2.0 WARNING: a breaking on-disk storage refactor is queued
-# upstream. Stay on v2.1.x digests until its migration notes are read
-# (update-images will surface the bump; don't take it blind).
+# readTimeout/writeTimeout are raised from zot's 60s: a single blob PATCH slower than the
+# timeout aborts the whole upload (zot #4079).
 #
 # The host brings:
 #   fleet.modules.registry.enable       the switch (default off, as every catalog module)
@@ -114,7 +53,7 @@ let
   inherit (config.fleet) builder;
 
   # The host's retirements as zot's FIRST retention policy (it applies the
-  # first policy a repository matches — the header explains the order), or
+  # first policy a repository matches — AGENTS.md explains the order), or
   # nothing. The trailing comma is the template's: its own policies follow.
   #
   # keepTags must name a pattern no tag can match, never be empty: zot deletes
@@ -187,9 +126,8 @@ in
 
     fleet.statePaths.${dataDir} = { };
 
-    # zot PANICS if OIDC discovery fails at startup, and the dead container
-    # hides behind a green oneshot unit — which silently stops the whole
-    # deploy loop, since app-*-deploy can no longer pull from here.
+    # zot PANICS if OIDC discovery fails at startup, and while it is down the
+    # whole deploy loop stops: app-*-deploy can no longer pull from here.
     fleet.sso.discoveryConsumers = [ "zot" ];
 
     fleet.webApps.registry = {

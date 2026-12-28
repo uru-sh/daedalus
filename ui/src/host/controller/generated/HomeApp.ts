@@ -17,4 +17,8 @@ address: string | null,
 /**
  * Before a pick, why it does not fit; after one, what went wrong.
  */
-problem: string | null, };
+problem: string | null, 
+/**
+ * What this home does not do for it yet.
+ */
+says: Array<string>, };

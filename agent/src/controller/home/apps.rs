@@ -33,7 +33,7 @@ use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
 use crate::node::containers::tested::tested;
-use crate::node::containers::Ask;
+use crate::node::containers::{Ask, Carry};
 use crate::util::{LockExt, Shutdown};
 
 /// Which apps a new home offers first, and nothing an app's folder says itself.
@@ -85,6 +85,8 @@ struct Starter {
     download: BTreeMap<String, u64>,
     /// Why it runs in no home without NixOS as it is.
     cannot: Option<String>,
+    /// What this home does not do for it yet.
+    says: Vec<String>,
 }
 
 /// The home as its own page draws it.
@@ -126,6 +128,8 @@ pub struct HomeApp {
     pub address: Option<String>,
     /// Before a pick, why it does not fit; after one, what went wrong.
     pub problem: Option<String>,
+    /// What this home does not do for it yet.
+    pub says: Vec<String>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -195,6 +199,7 @@ impl Starter {
             id: word("id"),
             name: word("name"),
             does: folder.map(|e| e.app.about.clone()).unwrap_or_default(),
+            says: folder.map(|e| e.not_yet()).unwrap_or_default(),
             on_server,
             images: BTreeMap::new(),
             download: BTreeMap::new(),
@@ -432,35 +437,57 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
         b.asked = None;
         b.problem = (!last.ok).then(|| last.said.clone());
     }
-    let (on, wanted) = (on(&site())?, picked(&site())?);
+    let on = on(&site())?;
     let here: BTreeSet<_> = report.apps.iter().map(|a| a.id.clone()).collect();
-    let unknown = || here.iter().filter(|id| known(id).is_none());
-    // Its folder was taken away, so it stops. Its data stays.
-    let gone = unknown().any(|id| on.contains(id) && wrong(id).is_none());
-    if wanted.is_subset(&here) && !gone {
+    let change = Change::of(&on, &here, &|id| known(id).is_some(), &|id| {
+        wrong(id).is_some()
+    });
+    if change.put.is_subset(&here) && !change.gone {
         b.problem = None;
         return Ok(false);
     }
     if !due {
         return Ok(false);
     }
-    // Apps that somebody put here by hand are not this home's to take away.
-    if let Some(other) = unknown().find(|id| !on.contains(*id)) {
-        anyhow::bail!("{other} was put on this computer by hand, and it would go. Take it away first with sudo daedalus-agent containers undo");
-    }
-    // One with a wrong folder keeps running as it was, and a new plan would
-    // take it away.
-    if let Some(why) = on.iter().find_map(|id| wrong(id)) {
-        anyhow::bail!("{why}");
-    }
-    let plan = plan(timezone(), &wanted)?;
-    b.asked = Some(
-        shared
-            .containers
-            .ask(Ask::Apply(plan))
-            .map_err(|e| anyhow!(e))?,
-    );
+    let carry = Carry {
+        put: plan(timezone(), &change.put)?,
+        going: change.going,
+        delete: BTreeSet::new(),
+        fresh: BTreeSet::new(),
+    };
+    let asked = shared.containers.ask(Ask::Carry(carry));
+    b.asked = Some(asked.map_err(|e| anyhow!(e))?);
     Ok(true)
+}
+
+/// What is asked of the runner. An app it does not name stays as it runs: one
+/// whose folder is wrong keeps its last good words, and one somebody put here
+/// by hand is not this home's to take away.
+#[derive(Debug, PartialEq)]
+struct Change {
+    put: BTreeSet<String>,
+    going: BTreeSet<String>,
+    /// The folder of one that is on was taken away, so it stops. Its data stays.
+    gone: bool,
+}
+impl Change {
+    fn of(
+        on: &BTreeSet<String>,
+        here: &BTreeSet<String>,
+        known: &dyn Fn(&str) -> bool,
+        wrong: &dyn Fn(&str) -> bool,
+    ) -> Self {
+        let good = on.iter().filter(|id| known(id) && !wrong(id));
+        let gone = |id: &String| on.contains(id) && !known(id) && !wrong(id);
+        // Off, and its folder is here to say it was ours.
+        let off = |id: &String| !on.contains(id) && known(id);
+        let going = here.iter().filter(|id| gone(id) || off(id));
+        Self {
+            put: good.cloned().collect(),
+            going: going.cloned().collect(),
+            gone: here.iter().any(gone),
+        }
+    }
 }
 
 /// Somebody picked `id`, or presses again after something went wrong.
@@ -522,40 +549,50 @@ pub fn own(shared: &Shared) -> Result<OwnHome> {
         .iter()
         .filter(|a| a.runs.iter().all(|r| r.running) && a.addresses.iter().all(|x| x.answers));
     let runs: BTreeSet<_> = runs.map(|a| a.id.clone()).collect();
+    let address = |id: &str| {
+        let found = opens.iter().find(|o| o.id == id && o.computer.is_none());
+        found.and_then(|o| o.address.clone())
+    };
     let mut home = page(Stand {
         wanted,
-        runs,
+        runs: runs.clone(),
         doing: report.doing,
         problem: problem.or(report.problem),
         stops: checks::stops(Entry::Apps),
         server: false,
-        address: &|id| {
-            let found = opens.iter().find(|o| o.id == id && o.computer.is_none());
-            found.and_then(|o| o.address.clone())
-        },
+        address: &address,
     });
-    home.apps.extend(unread(&on));
+    home.apps.extend(unread(&on, &runs, &address));
     Ok(home)
 }
 
 /// The folders of this home that are not right, and the apps that are on and
-/// have none any more, each with its sentence.
-fn unread(on: &BTreeSet<String>) -> Vec<HomeApp> {
+/// have none any more, each with its sentence. One that was right before runs
+/// on as it was.
+fn unread(
+    on: &BTreeSet<String>,
+    runs: &BTreeSet<String>,
+    address: &dyn Fn(&str) -> Option<String>,
+) -> Vec<HomeApp> {
     let problems = folders().index.problems.iter();
     let own = problems.filter(|p| p.from == From::Own);
     let own = own.filter_map(|p| p.folder.rsplit('/').next().map(str::to_owned));
     let all: BTreeSet<_> = own.chain(on.iter().cloned()).collect();
     let all = all.into_iter().filter(|id| known(id).is_none());
-    all.map(|id| HomeApp {
-        problem: wrong(&id).or_else(|| Some(gone(&id, None))),
-        icon: icon_of(&id),
-        name: id.clone(),
-        id,
-        does: String::new(),
-        download: 0,
-        memory: 0,
-        stands: Stands::Offered,
-        address: None,
+    all.map(|id| {
+        let runs = runs.contains(&id) && wrong(&id).is_some();
+        HomeApp {
+            problem: wrong(&id).or_else(|| Some(gone(&id, None))),
+            icon: icon_of(&id),
+            name: id.clone(),
+            does: String::new(),
+            says: Vec::new(),
+            download: 0,
+            memory: 0,
+            stands: if runs { Stands::Runs } else { Stands::Offered },
+            address: address(&id).filter(|_| runs),
+            id,
+        }
     })
     .collect()
 }
@@ -641,11 +678,13 @@ fn page(of: Stand<'_>) -> OwnHome {
             problem: match stands {
                 Stands::Offered => unfit(s, &here, (download, kept), of.server),
                 Stands::Coming => of.problem.clone(),
-                Stands::Runs => None,
+                // It runs as it was before its folder asked for that.
+                Stands::Runs => s.cannot.clone(),
             },
             id: s.id.clone(),
             name: s.name.clone(),
             does: s.does.clone(),
+            says: s.says.clone(),
             icon: icon_of(&s.id),
             download,
             memory: s.memory_mb,

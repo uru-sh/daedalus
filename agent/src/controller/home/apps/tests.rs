@@ -105,6 +105,26 @@ fn a_server_says_the_same_of_its_apps() {
     assert_eq!(coming.problem.as_deref(), Some("It did not work"));
 }
 
+/// A wrong folder holds nobody up: its app stays as it runs, and the runner is
+/// asked for the others alone.
+#[test]
+fn an_app_with_a_wrong_folder_stays_as_it_is() {
+    let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
+    let known = |id: &str| ["notes", "clock", "torn-need", "old"].contains(&id);
+    let wrong = |id: &str| id.starts_with("torn");
+    let of = |on: &[&str], here: &[&str]| Change::of(&set(on), &set(here), &known, &wrong);
+    // One runs and its folder broke, one asks for what nobody does here any
+    // more, one never ran: none is named, so none is touched.
+    let on = ["notes", "clock", "torn", "torn-need", "torn-new"];
+    let change = of(&on, &["notes", "torn", "torn-need"]);
+    assert_eq!(change.put, set(&["clock", "notes"]));
+    assert_eq!((change.going, change.gone), (set(&[]), false));
+    // One without a folder stops, one put here by hand does not.
+    let change = of(&["notes", "lost"], &["notes", "lost", "by-hand", "old"]);
+    assert_eq!(change.put, set(&["notes"]));
+    assert_eq!((change.going, change.gone), (set(&["lost", "old"]), true));
+}
+
 /// Its service cannot ask podman, and its owner could install none there.
 #[test]
 fn a_server_is_not_asked_for_what_nixos_brings() {

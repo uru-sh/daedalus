@@ -14,9 +14,14 @@ use serde::Deserialize;
 
 use super::ContainerNewer;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct Tested {
     images: BTreeMap<String, Image>,
+    /// Of a new home's first apps, those a server has another app for: no
+    /// server proves them, and no newer version is offered.
+    #[cfg(feature = "controller")]
+    #[serde(default, rename = "withoutServer")]
+    without_server: BTreeMap<String, Image>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -57,9 +62,7 @@ pub fn tested() -> &'static Tested {
     static LIST: OnceLock<Tested> = OnceLock::new();
     LIST.get_or_init(|| {
         let text = include_str!("../../../../nix/tested/images.json");
-        serde_json::from_str(text).unwrap_or(Tested {
-            images: BTreeMap::new(),
-        })
+        serde_json::from_str(text).unwrap_or_default()
     })
 }
 
@@ -67,6 +70,12 @@ impl Tested {
     /// The proven image a module's `pin` stands for.
     pub fn pin(&self, pin: &str) -> Option<&Image> {
         self.images.get(pin)
+    }
+
+    /// The image of an app a new home offers first.
+    #[cfg(feature = "controller")]
+    pub fn first(&self, id: &str) -> Option<&Image> {
+        self.pin(id).or_else(|| self.without_server.get(id))
     }
 
     /// The entry an app's image comes from. Two pins may share a repository:

@@ -35,6 +35,16 @@
       "tag": "0.0.0",
       "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
     },
+    "metube": {
+      "repository": "ghcr.io/alexta69/metube",
+      "tag": "0.0.0",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "myspeed": {
+      "repository": "docker.io/germannewsmaker/myspeed",
+      "tag": "0.0.0",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
     "node-exporter": {
       "repository": "docker.io/prom/node-exporter",
       "tag": "0.0.0",

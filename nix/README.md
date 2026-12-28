@@ -378,6 +378,11 @@ nix run .#prove-images -- /etc/nixos .     # on the server, from a checkout of t
 and a commit of the file. `tested/prove.sh` says what counts as proven; it takes
 only images a public module names in its `module.json` with a `repository`, and
 says which it left and why. Run it before a release.
+The first apps of a new home get their version and size from this file too: the
+agent, `init` and the tests read it, and `checks.tested` fails when one is
+written anywhere else. `withoutServer` in it holds those a server has another app
+for (the chat): no server proves them, so they are moved by hand, with the
+`first-minutes` tests.
 
 **Claude's logs** (`stacks/daedalus/claude-logs.nix`) reach Loki as
 `fleet.logFiles` sources: `claude-rc.log` as `unit="daedalus-claude-rc.service"`,

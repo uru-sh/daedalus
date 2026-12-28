@@ -37,13 +37,18 @@ fn images() -> Option<String> {
     let first: Value = serde_json::from_str(include_str!("images.json")).ok()?;
     let starters = include_str!("../../src/controller/home/starters.json");
     let starters: Value = serde_json::from_str(starters).ok()?;
+    let tested = include_str!("../../../nix/tested/images.json");
+    let tested: Value = serde_json::from_str(tested).ok()?;
     let mut images = first["images"].as_object()?.clone();
     for app in starters["apps"].as_array()? {
         // A server has an app of its own for it.
         if app.get("onServer").is_some() {
             continue;
         }
-        images.insert(app["id"].as_str()?.into(), app["image"].clone());
+        let id = app["id"].as_str()?;
+        let image = tested["images"].get(id)?;
+        let pin = ["repository", "tag", "digest"].map(|k| (k.to_owned(), image[k].clone()));
+        images.insert(id.into(), Value::Object(pin.into_iter().collect()));
     }
     String::from_utf8(crate::managed(json!({ "images": images }))?).ok()
 }

@@ -68,7 +68,7 @@ fn a_size_is_known_for_both_processors() {
     for (s, _) in starters() {
         for processor in ["amd64", "arm64"] {
             assert!(
-                s.download.get(processor).is_some_and(|mb| *mb > 0),
+                s.image().download.get(processor).is_some_and(|mb| *mb > 0),
                 "{}",
                 s.id
             );

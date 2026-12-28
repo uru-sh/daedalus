@@ -264,9 +264,13 @@ mod tests {
     #[test]
     #[ignore = "needs the internet"]
     fn a_real_image_has_a_size() {
+        let metube = crate::node::containers::tested::tested().pin("metube");
+        let metube = metube
+            .map(|i| format!("{}@{}", i.repository, i.digest))
+            .unwrap();
         for (r, least) in [
             ("docker.io/valkey/valkey@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d", 40),
-            ("ghcr.io/alexta69/metube@sha256:fe1db8c44aab65141376a7e4057fee1bc42e5ed3277cada2432cf83992566132", 200),
+            (metube.as_str(), 200),
         ] {
             let all = layers(r, "amd64", "").unwrap();
             let mb = all.iter().map(|l| l.size).sum::<u64>() / 1_000_000;

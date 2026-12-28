@@ -35,7 +35,7 @@ list=engine/nix/tested/images.json
 now=2000000000 day=86400
 old=$((now - 9 * day))
 
-echo '{"images":{}}' >$list
+echo '{"images":{},"withoutServer":{"chat":{"tag":"5"}}}' >$list
 echo '{"id":"notes","components":{"web":{"pin":"notes","repository":"docker.io/a/notes"},"db":{"build":"x"}}}' >engine/nix/modules/notes/module.json
 echo '{"id":"films","components":{"web":{"pin":"films","repository":"ghcr.io/b/films"},"side":{"pin":"side"}}}' >engine/nix/modules/films/module.json
 echo '{"id":"old"}' >engine/nix/modules/old/module.json
@@ -113,4 +113,5 @@ lock $now "$(pin notes registry.home.example/me/notes 4 "$(d 4)")"
 cp $list was && prove && cmp was $list && grep -q 'another image' said || die "another image"
 echo '{"id":"films"}' >engine/nix/modules/films/module.json
 prove && is '.images | keys' '["notes"]'
+is .withoutServer '{"chat":{"tag":"5"}}'
 echo ok

@@ -59,6 +59,16 @@
       "repository": "ghcr.io/schaka/janitorr",
       "tag": "jvm-v2.2.2"
     },
+    "metube": {
+      "before": [],
+      "digest": "sha256:fe1db8c44aab65141376a7e4057fee1bc42e5ed3277cada2432cf83992566132",
+      "download": {
+        "amd64": 297,
+        "arm64": 285
+      },
+      "repository": "ghcr.io/alexta69/metube",
+      "tag": "2026.12.24"
+    },
     "myspeed": {
       "before": [],
       "digest": "sha256:3a3e774b3f78d930a5a962d625b99bcb3d71730bfeb4a6b93e04fd38cfe7d9a9",
@@ -98,6 +108,18 @@
       },
       "repository": "docker.io/stirlingtools/stirling-pdf",
       "tag": "3.6.3"
+    }
+  },
+  "withoutServer": {
+    "chat": {
+      "before": [],
+      "digest": "sha256:89dc128359c27d7380dc6096b03a53d3a5e9740289e859086b25acd1a3762b47",
+      "download": {
+        "amd64": 265,
+        "arm64": 266
+      },
+      "repository": "ghcr.io/open-webui/open-webui",
+      "tag": "v0.14.3-slim"
     }
   }
 }

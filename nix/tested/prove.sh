@@ -8,7 +8,8 @@
 #     nightly restart, and
 #   - a container of exactly that image has run for an hour without a stop,
 #     and does not say it is unhealthy.
-# What is not proven keeps the entry it had.
+# What is not proven keeps the entry it had, and `withoutServer` (a first app
+# that a server has another for) is not looked at.
 #
 # Only an image a module of the public catalog names, with its repository, is
 # looked at; of anything else in the lock only the number is said. The

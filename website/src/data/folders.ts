@@ -1,8 +1,8 @@
 import { SERVICES, type Service } from "./services";
 
-/** The apps that are a folder with an app.json: name and picture come from the folder, and no file here names them. */
-const names = import.meta.glob("../../../nix/modules/*/app.json", { eager: true, import: "name" }) as Record<string, string>;
-const icons = import.meta.glob("../../../nix/modules/*/icon.*", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+/** The apps that are a folder with an app.json: name and picture come from the folder, and no file here names them. A group's are one folder deeper. */
+const names = import.meta.glob(["../../../nix/modules/*/app.json", "../../../nix/modules/*/*/app.json"], { eager: true, import: "name" }) as Record<string, string>;
+const icons = import.meta.glob(["../../../nix/modules/*/icon.*", "../../../nix/modules/*/*/icon.*"], { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
 const dir = (path: string) => path.slice(0, path.lastIndexOf("/"));
 const pictures = new Map(Object.entries(icons).map(([path, url]) => [dir(path), url]));

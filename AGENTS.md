@@ -46,7 +46,7 @@ rev its configuration locks. No Node process runs and there is no image.
 Nothing in this checkout is live: `ui/` and `nix/` alike reach the box
 only through a commit.
 
-1. Edit, run the gates below, commit on `main` (as `santiago`; stage by
+1. Edit, run the checks below, commit on `main` (as `santiago`; stage by
    path), `git push origin main` — pushing is the normal step, because a
    host's lock must only ever name a rev a fresh clone contains.
 2. In the configuration (`/etc/nixos`): `nix flake update daedalus`, then
@@ -66,6 +66,8 @@ What a change also needs:
 - `nix/` → `nix fmt` + `nix flake check`; `.claude/rules/nix-engine.md` loads on `nix/**`.
 
 ## Verify before calling it done
+
+The skills say how: `check`, `prove`, `release`, `delegate` (`.claude/skills/`).
 
 `./dev check` runs the quick steps and `./dev check all` every one that runs on
 this computer: the list GitHub runs too (`dev.d/steps.json`). `./dev check agent`,

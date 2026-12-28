@@ -20,6 +20,7 @@ version_write() { # version name
   DEV_FIX=1 bash dev.d/check.sh agent-generated
 }
 
+# shellcheck disable=SC2154 # $build is of lib.sh
 swap() { # file, sed's words: `sed -i` is another command on a Mac
   sed "$2" "$1" >"$build/swap" && cat "$build/swap" >"$1"
 }

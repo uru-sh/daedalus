@@ -14,7 +14,7 @@ case "$1" in
     scripts() { git ls-files -- "$@" | while IFS= read -r f; do if head -n 1 "$f" | grep -qE '^#!.*[ /](ba)?sh( |$)'; then echo "$f"; fi; done; }
     lint="nix run --inputs-from . nixpkgs#shellcheck --"
     # shellcheck disable=SC2086
-    scripts dev '*.sh' ':!nix' | xargs $lint dev.d/lib.sh || bad=1
+    scripts dev '*.sh' ':!nix' | xargs $lint dev.d/lib.sh dev.d/version.sh || bad=1
     # shellcheck disable=SC2086
     scripts 'nix/*.sh' | xargs $lint --severity=warning || bad=1
     ;;

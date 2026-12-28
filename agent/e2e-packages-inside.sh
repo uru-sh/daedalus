@@ -247,14 +247,15 @@ case_busy() {
   hold 8
   take_off &
   until grep -q '^PLAN' /tmp/said 2>/dev/null; do sleep 0.1; done
-  echo "── nobody's since the words, and before the deed"
+  echo "── since the words, and before the deed: one is nobody's, one is asked for"
   held || no "too late"
   apt-mark auto jq
+  apt-mark manual unzip
   wait $!
   ! held || no "it did not wait"
   said '^GONE Ok'
   off podman
-  there jq
+  there jq unzip
 }
 
 case_cut() {

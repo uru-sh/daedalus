@@ -99,7 +99,7 @@ pub fn gone() -> Result<(), Why> {
     dpkg(&["--remove"], &plan.goes).map_err(Why::Failed)?;
     // Their settings, which the system keeps for a next time.
     let mut left = plan.all.clone();
-    left.retain(|p| !plan.changed.contains(p) && status(p) == "config-files");
+    left.retain(|p| !plan.changed.iter().any(|c| c == bare(p)) && status(p) == "config-files");
     dpkg(&["--purge"], &left).map_err(Why::Failed)?;
     if plan.all.iter().any(|p| p == "podman") && !there("podman") {
         storage()?;
@@ -188,7 +188,10 @@ fn dpkg(args: &[&str], names: &[String]) -> Result<(), String> {
     if ran.ok {
         return Ok(());
     }
-    let said = ran.output.lines().skip_while(|l| !l.starts_with("dpkg: error"));
+    let said = ran
+        .output
+        .lines()
+        .skip_while(|l| !l.starts_with("dpkg: error"));
     let said: Vec<&str> = said.map(str::trim).collect();
     Err(said.join(" "))
 }
@@ -205,40 +208,31 @@ fn unneeded(ours: &[&str], keep: &[String]) -> Result<Vec<String>, String> {
     c.arg("autoremove").args(ours);
     let ran = both(c, SHORT).ok_or("apt-get does not answer")?;
     if ran.ok {
-        let mut c = Command::new("dpkg-query");
-        c.args(["-W", "-f=${Package} ${Architecture} ${binary:Package}\n"]);
-        let all = stdout_or(c, SHORT, Text::Lossy).map_err(|e| e.to_string())?;
-        return Ok(taken(&ran.output, &all));
+        return Ok(taken(&ran.output));
     }
     let said = ran.output.lines().filter_map(|l| l.strip_prefix("E: "));
     let said: Vec<&str> = said.collect();
     Err(format!("apt-get says: {}", said.join(" ")))
 }
 
-/// A name as a pattern that only it fits, whatever processor it is for.
-fn exactly(name: &str) -> String {
-    let name = name.split(':').next().unwrap_or(name);
-    name.replace('.', "\\.").replace('+', "\\+")
+/// Without the processor it is for.
+fn bare(name: &str) -> &str {
+    name.split(':').next().unwrap_or(name)
 }
 
-/// The names in what apt says it would take away, as dpkg has them in `all`:
-/// apt leaves the processor out where it is this computer's own, and dpkg
-/// refuses that where the package is there for another one too.
-fn taken(said: &str, all: &str) -> Vec<String> {
-    let rows: Vec<Vec<&str>> = all.lines().map(|l| l.split(' ').collect()).collect();
-    let own = rows.iter().find(|r| r[0] == "dpkg").map_or("", |r| r[1]);
-    let dpkgs = |name: &str| {
-        let (name, of) = name.split_once(':').unwrap_or((name, own));
-        let mut rows = rows.iter();
-        rows.find(|r| r[0] == name && [of, "all"].contains(&r[1]))
-            .map(|r| r[2].to_string())
-    };
+/// A name as a pattern that only it fits, whatever processor it is for.
+fn exactly(name: &str) -> String {
+    bare(name).replace('.', "\\.").replace('+', "\\+")
+}
+
+/// The names in what apt says it would take away.
+fn taken(said: &str) -> Vec<String> {
     let gone = said.lines().filter_map(|l| {
         let mut words = l.split(' ');
         let verb = words.next()?;
         ["Remv", "Purg"].contains(&verb).then(|| words.next())?
     });
-    gone.map(|n| dpkgs(n).unwrap_or(n.into())).collect()
+    gone.map(String::from).collect()
 }
 
 /// The settings files that are not as they came, in what `dpkg --verify` says.
@@ -253,7 +247,7 @@ fn changed(said: &str) -> Vec<String> {
 /// The packages in what `dpkg-query -S` says of files.
 fn owners(said: &str) -> Vec<String> {
     let all = said.lines().filter_map(|l| l.split_once(": /"));
-    all.flat_map(|(names, _)| names.split(", ").map(String::from))
+    all.flat_map(|(names, _)| names.split(", ").map(|n| bare(n).into()))
         .collect()
 }
 
@@ -347,17 +341,14 @@ mod tests {
         let said = "Reading package lists...\nThe following packages will be REMOVED:\n  unzip\n\
                     Remv daedalus-agent-needs [1]\nRemv libc6:i386 [2.39-0ubuntu8.6]\n\
                     Purg libstdc++6 [14.2.0-4ubuntu2]\nConf other (1 now)\n";
-        let all = "dpkg amd64 dpkg\ndaedalus-agent-needs all daedalus-agent-needs\n\
-                   libc6 amd64 libc6:amd64\nlibc6 i386 libc6:i386\nlibstdc++6 amd64 libstdc++6:amd64\n";
-        let names = [NEEDS, "libc6:i386", "libstdc++6:amd64"];
-        assert_eq!(taken(said, all), names);
+        assert_eq!(taken(said), [NEEDS, "libc6:i386", "libstdc++6"]);
         assert_eq!(exactly("libc6:i386"), "libc6");
         assert_eq!(exactly("libstdc++6"), "libstdc\\+\\+6");
         let said = "??5?????? c /etc/containers/registries.conf\nmissing   c /etc/x\n\
                     missing     /usr/share/doc/podman/README\n??5??????   /usr/bin/podman\n";
         assert_eq!(changed(said), ["/etc/containers/registries.conf"]);
-        let said = "golang-github-containers-common: /etc/containers/registries.conf\n";
-        assert_eq!(owners(said), ["golang-github-containers-common"]);
+        let said = "libx:amd64, golang-github-containers-common: /etc/containers/registries.conf\n";
+        assert_eq!(owners(said), ["libx", "golang-github-containers-common"]);
     }
 
     /// agent/e2e-packages.sh runs it as root in a container of its own, after

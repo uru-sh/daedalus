@@ -54,6 +54,7 @@ By hand:
 
 ## Security updates
 
-The relay is iroh's own, pinned exactly in `agent/meet/Cargo.toml` and
-`agent/core/Cargo.toml`: they move together. Eight of its ten security reports
+The relay is iroh's own, pinned exactly in `agent/meet/Cargo.toml`. A newer one
+serves computers that have an older line, so this server is updated first, once
+`agent/lab` passes with their line. Eight of its ten security reports
 in 2026 were about the relay, so its releases are watched in System › Updates.

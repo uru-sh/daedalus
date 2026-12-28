@@ -141,8 +141,13 @@ After the proofs either side opens streams, each a talk of its own: one byte of
 length, then the talk's name (`link`, `sessions`), then its bytes. A side drops a
 name it does not know. The answering side asks whether the caller may speak
 before it reads a stream, and again while the line is open; when the answer turns
-to no it reads nothing more and closes. Each side is heard from every 3 seconds;
-8 seconds of silence end the line.
+to no it reads nothing more and closes.
+
+Every 3 seconds each side opens a stream that holds one zero byte, a talk without
+a name. The other side ends it unread, and that is the answer. Without one within
+8 seconds, after 3 seconds without any path, or when this computer slept (one of
+its clocks ran 3 seconds more than it waited), the line is over whatever the
+transport says, and whoever called calls again.
 
 ## The server
 
@@ -206,6 +211,8 @@ strangers use it.
 one. Ten security reports were published this autumn, eight about the relay;
 all are fixed by 1.6.0. Version 3 of the relay protocol, needed so that a relay
 cannot use a computer's signature at another relay, came with 1.6. The version
-is exact because the relay and the line must move together. Version 2.0 is
+is exact because every new one goes through the line's lab first (agent/lab). The
+relay need not wait for the computers: both ends speak version 3 of its protocol,
+so a relay with a newer 1.x serves older computers. Version 2.0 is
 announced, not released, and will change what an iroh address is. Nothing above
 depends on that: it would be `iroh/2`, in a newer address note.

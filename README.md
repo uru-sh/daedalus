@@ -32,10 +32,10 @@ to match. The craftsman, not the labyrinth.
 - **Push to main, live in minutes.** A push wakes the box, which builds
   the app's image itself, lands it in its own registry, and deploys on
   the digest change. Nothing leaves the house.
-- **The app holds zero host privilege.** Daedalus runs in a rootless
-  container and asks the machine for a fixed list of systemd
-  verbs through one root helper — it can't rebuild, restart or read
-  anything the host didn't explicitly hand it.
+- **The app holds zero host privilege.** Daedalus runs as an
+  account without rights and asks one small root helper for a fixed list
+  of actions. It can't rebuild, restart or read anything the host didn't
+  explicitly hand it.
 - **Honest by construction.** Every panel distinguishes "no" from
   "couldn't ask": a dead probe renders as unknown, never as healthy;
   a stale snapshot is treated as absent, never served as current.
@@ -51,7 +51,7 @@ to match. The craftsman, not the labyrinth.
 | [`session-host/`](session-host/) | santree's remote projects, served on the box to approved machines — [`session-host/README.md`](session-host/README.md). |
 | [`website/`](website/) | The landing site and the [external-setup docs](https://daedalus.toscanini.me/docs), deployed to GitHub Pages by [`.github/workflows/website.yml`](.github/workflows/website.yml). |
 | [`.claude/`](.claude/) | Path-scoped rules for Claude Code sessions working on the app, its UI and the nix tree. |
-| [`PLAN.md`](PLAN.md) | What is still missing, and how to build it — forward-looking only; what landed is in git history. |
+| [`PLAN.md`](PLAN.md) | What is still missing. What landed is in git history. |
 
 ## Developing
 
@@ -63,6 +63,6 @@ A server builds the control plane from the engine rev its configuration locks, s
 change reaches it as a commit and a lock bump; [`AGENTS.md`](AGENTS.md) has that loop.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) is how the pieces fit together, and
-why an unprivileged container can drive a machine safely.
+why a program without rights can drive a machine safely.
 [BUILDS.md](BUILDS.md) is what happens between a push and a running
 container.

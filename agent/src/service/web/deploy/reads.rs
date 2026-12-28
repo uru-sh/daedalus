@@ -398,8 +398,7 @@ impl SetupHost for Host<'_> {
     fn apply_status(&mut self) -> RunStatus {
         run_status(&self.facts.apply)
     }
-    /// The passive comparison cannot see Node's process memory. The
-    /// active owner records its setup run across controller restarts.
+    /// The active owner records its setup run across controller restarts.
     fn last_setup_apply(&mut self) -> Option<SetupApply> {
         super::super::machines::api()?
             .deploy_writer()
@@ -407,6 +406,9 @@ impl SetupHost for Host<'_> {
             .setup_memory()
             .ok()?
             .1
+    }
+    fn not_started(&mut self, step: apps::Step) -> Option<String> {
+        super::settlement::why_not_started(step)
     }
 }
 

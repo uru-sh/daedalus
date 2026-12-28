@@ -663,6 +663,13 @@ pub struct SetupApply {
     pub apps: Vec<String>,
 }
 
+/// A step setup takes by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Register,
+    Apply,
+}
+
 pub trait SetupHost {
     /// Is the app's entry in the committed apps.json awaiting its image?
     fn committed_awaiting(&mut self, name: &str) -> bool;
@@ -670,6 +677,10 @@ pub trait SetupHost {
     fn last_live_build(&mut self, app_id: &str) -> Option<BuildBrief>;
     fn apply_status(&mut self) -> RunStatus;
     fn last_setup_apply(&mut self) -> Option<SetupApply>;
+    /// Why a step did not start when setup last tried it.
+    fn not_started(&mut self, _step: Step) -> Option<String> {
+        None
+    }
 }
 
 /// Where a new app is on its way to running (`setupProgress`).
@@ -708,16 +719,14 @@ pub fn setup_progress(
     if r.awaiting_image {
         if !host.committed_awaiting(&r.name) {
             let reg = host.register_status();
-            return if reg.state == "failed" {
-                progress(
-                    "setting up",
-                    Some(("register", detail(&reg.error))),
-                    None,
-                    None,
-                )
-            } else {
-                progress("setting up", None, None, None)
+            let failed = match reg.state.as_str() {
+                "failed" => Some(("register", detail(&reg.error))),
+                "running" => None,
+                _ => host
+                    .not_started(Step::Register)
+                    .map(|reason| ("register", Some(OJson::str(reason)))),
             };
+            return progress("setting up", failed, None, None);
         }
         let Some(build) = host.last_live_build(&r.id) else {
             return progress(
@@ -762,12 +771,11 @@ pub fn setup_progress(
                 None,
             );
         }
-        return progress(
-            "starting",
-            None,
-            (apply.state != "running").then_some("Waiting for an Apply to create it."),
-            None,
-        );
+        let waits = (apply.state != "running").then(|| {
+            host.not_started(Step::Apply)
+                .unwrap_or_else(|| "Waiting for an Apply to create it.".into())
+        });
+        return progress("starting", None, waits.as_deref(), None);
     }
     if !container_up && !deployed_once {
         return progress("starting", None, None, None);
@@ -1222,6 +1230,9 @@ pub trait RetryHost: SetupHost + RegisterHost {
     /// `runApply`: its run id, or why it did not start.
     fn run_apply(&mut self, actor: &str) -> Result<String, String>;
     fn set_setup_apply(&mut self, last: Option<SetupApply>);
+    /// What `not_started` answers from now on; None: it started, or there was
+    /// nothing to start.
+    fn set_not_started(&mut self, step: Step, reason: Option<String>);
     fn log(&mut self, line: &str);
 }
 
@@ -1331,6 +1342,9 @@ pub trait SettleHost: RetryHost {
     fn mark_first_image(&mut self, observed: &App) -> bool;
     /// The file a register was last asked to write (`remember_register`'s).
     fn remembered_register(&mut self) -> Option<String>;
+    /// Whether an entry whose app is gone is taken out again, after a register
+    /// that failed: no page shows it any more, so nobody else asks for it.
+    fn removal_due(&mut self) -> bool;
 }
 
 /// `settled`: nix has rendered the app, and not as awaiting its image.
@@ -1338,11 +1352,11 @@ fn settled(m: Option<&ManifestEntry>) -> bool {
     m.is_some_and(|m| !m.awaiting_image)
 }
 
-/// `settleNewApps`: one step for every new app, on every scheduler tick,
-/// inside `scheduler::run_tick` (Node's step (e), after the fold, so a build
-/// that just published is seen). Registered, then the marker cleared once
+/// One step for every new app, on every scheduler tick, after the fold, so a
+/// build that just published is seen. Registered, then the marker cleared once
 /// the image exists, then the Apply that sets it up, when that is all the
-/// Apply would carry and not again after one it started failed.
+/// Apply would carry and not again after one it started failed. A step that
+/// does not start says why on the app's page (`set_not_started`).
 pub fn settle_new_apps(
     host: &mut dyn SettleHost,
     ledger: &crate::ledger::Ledger,
@@ -1363,13 +1377,20 @@ pub fn settle_new_apps(
             .as_deref()
             .and_then(|text| parse_committed_with_policy(text, host.public_client_settings()))
             .and_then(|c| register_file(&records, &c));
-        if let Some(file) = file {
-            let failed_same = register.state == "failed"
-                && host.remembered_register().as_deref() == Some(file.text.as_str());
-            if file.changed && !failed_same {
-                let _ = register_awaiting(host, SETUP_ACTOR);
+        let reason = match file {
+            None => Some("site/apps.json is missing or unreadable.".into()),
+            Some(file) if file.changed => {
+                let failed_same = register.state == "failed"
+                    && host.remembered_register().as_deref() == Some(file.text.as_str());
+                if failed_same && !(file.added.is_empty() && host.removal_due()) {
+                    None
+                } else {
+                    register_awaiting(host, SETUP_ACTOR).err()
+                }
             }
-        }
+            Some(_) => None,
+        };
+        host.set_not_started(Step::Register, reason);
     }
 
     // The marker, once the image exists: asked of the registry only for an
@@ -1415,6 +1436,7 @@ pub fn settle_new_apps(
         .map(|r| r.name)
         .collect();
     if names.is_empty() {
+        host.set_not_started(Step::Apply, None);
         return Ok(());
     }
     let apply = host.apply_status();
@@ -1427,31 +1449,20 @@ pub fn settle_new_apps(
             return Ok(());
         }
     }
-    let _ = start_setup_apply(host, &names);
+    let refused = start_setup_apply(host, &names).err();
+    host.set_not_started(Step::Apply, refused);
     Ok(())
 }
 
-/// What `registry.delete_app` needs beyond the register.
-pub trait DeleteHost: RegisterHost {
-    fn get_app(&mut self, name: &str) -> Option<App>;
-    /// The row; its env, tasks, builds and deployments go with it.
-    fn delete(&mut self, id: &str);
+/// After an app is deleted, its awaiting entry leaves site/apps.json at once.
+/// Some: why it did not, for the person who deleted it. The app is gone all
+/// the same: the next tick, or the next Apply, takes the entry out.
+pub fn unregister(host: &mut dyn RegisterHost, name: &str, actor: &str) -> Option<String> {
+    register_awaiting(host, actor)
+        .err()
+        .map(|reason| still_listed(name, &reason))
 }
 
-/// `deleteAppFn`: refuse what is not the registry's, delete, then commit the
-/// awaiting entries again, so an app deleted before its first image leaves
-/// apps.json at once. The register's answer is not the delete's: Node drops
-/// it, and so does this. Err is what Node throws.
-pub fn delete_app(host: &mut dyn DeleteHost, name: &str, actor: &str) -> Result<(), String> {
-    let Some(record) = host.get_app(name) else {
-        return Err(format!("no app named {name}"));
-    };
-    if record.managed_in_nix {
-        return Err(format!(
-            "{name} is declared by hand in Nix — remove it there, not here"
-        ));
-    }
-    host.delete(&record.id);
-    let _ = register_awaiting(host, actor);
-    Ok(())
+pub fn still_listed(name: &str, reason: &str) -> String {
+    format!("{name} is removed, but site/apps.json may still list it: {reason} It is tried again by itself, and the next Apply takes it out.")
 }

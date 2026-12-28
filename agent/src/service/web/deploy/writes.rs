@@ -344,8 +344,7 @@ pub(in crate::service::web) fn clone_workspace_entry(_: &Context, input: Value) 
 
 // ── the registry's rows (lib/repo/apps.ts, lib/apps/setup.ts) ───────────────
 
-/// `registry.delete_app` (`deleteAppFn`): a refusal is Node's throw. The
-/// register after it is dropped by Node too.
+/// `registry.delete_app`: `left` is why site/apps.json may still list the app.
 pub(in crate::service::web) fn delete_app_entry(_: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         super::object(&input)?;

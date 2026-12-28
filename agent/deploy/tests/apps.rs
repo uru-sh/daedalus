@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use daedalus_deploy::apps::{
     self, App, BuildBrief, Change, DetailHost, FirstImage, ListHost, ManifestEntry, RegisterHost,
-    RegisterRequest, RetryHost, RunStatus, SettleHost, SetupApply, SetupHost, Site,
+    RegisterRequest, RetryHost, RunStatus, SettleHost, SetupApply, SetupHost, Site, Step,
 };
 use daedalus_deploy::ojson::OJson;
 use serde::de::DeserializeOwned;
@@ -46,6 +46,7 @@ struct Fake {
     w: OJson,
     calls: Vec<Value>,
     setup_apply: Option<SetupApply>,
+    not_started: [Option<String>; 2],
     log: Vec<String>,
     /// The register slot, and the rows whose marker the tick cleared.
     register_text: Option<String>,
@@ -62,6 +63,7 @@ impl Fake {
             w: w.clone(),
             calls: Vec::new(),
             setup_apply,
+            not_started: [None, None],
             log: Vec::new(),
             register_text: text(w.get("registerText").unwrap_or(&OJson::Null)),
             cleared: Vec::new(),
@@ -197,6 +199,9 @@ impl SetupHost for Fake {
     fn last_setup_apply(&mut self) -> Option<SetupApply> {
         self.setup_apply.clone()
     }
+    fn not_started(&mut self, step: Step) -> Option<String> {
+        self.not_started[step as usize].clone()
+    }
 }
 
 impl DetailHost for Fake {
@@ -309,6 +314,9 @@ impl RetryHost for Fake {
     fn set_setup_apply(&mut self, last: Option<SetupApply>) {
         self.setup_apply = last;
     }
+    fn set_not_started(&mut self, step: Step, reason: Option<String>) {
+        self.not_started[step as usize] = reason;
+    }
     fn log(&mut self, line: &str) {
         self.log.push(line.to_owned());
     }
@@ -355,6 +363,9 @@ impl SettleHost for Fake {
     }
     fn remembered_register(&mut self) -> Option<String> {
         self.register_text.clone()
+    }
+    fn removal_due(&mut self) -> bool {
+        true
     }
 }
 
@@ -503,59 +514,92 @@ fn the_answers_keep_nodes_bytes() {
     assert_eq!(h.calls[0]["register"]["summary"], "fresh: new");
 }
 
-/// `deleteApp`'s refusals, in Node's words (lib/repo/apps.ts), and the
-/// register after it, whose refusal the delete does not carry.
-#[test]
-fn a_delete_refuses_what_is_not_the_registrys() {
-    use daedalus_deploy::apps::DeleteHost;
-    struct D(Fake, Vec<String>);
-    impl RegisterHost for D {
-        fn list_apps(&mut self) -> Vec<App> {
-            self.0
-                .apps()
-                .into_iter()
-                .filter(|a| !self.1.contains(&a.id))
-                .collect()
-        }
-        fn committed_registry(&mut self) -> Option<String> {
-            RegisterHost::committed_registry(&mut self.0)
-        }
-        fn commit_switch(&mut self) -> Value {
-            json!(true)
-        }
-        fn remember_register(&mut self, _: &str) {}
-        fn start_register(&mut self, r: &RegisterRequest) -> Result<String, String> {
-            self.0.calls.push(json!({ "register": r.summary }));
-            Err("a register is running".into())
-        }
-    }
-    impl DeleteHost for D {
-        fn get_app(&mut self, name: &str) -> Option<App> {
-            self.0.apps().into_iter().find(|a| a.name == name)
-        }
-        fn delete(&mut self, id: &str) {
-            self.1.push(id.to_owned());
-        }
-    }
+/// A world the recorded register case starts from: `fresh` awaits its image
+/// and apps.json does not list it yet.
+fn unregistered() -> Fake {
     let x = exchanges()
         .into_iter()
         .find(|x| text(at(x, &["op"])).as_deref() == Some("register"))
         .unwrap();
-    let mut d = D(Fake::new(at(&x, &["input", "world"])), Vec::new());
+    Fake::new(at(&x, &["input", "world"]))
+}
+
+fn set(h: &mut Fake, key: &str, value: Value) {
+    let OJson::Object(fields) = &mut h.w else {
+        panic!("a world is an object")
+    };
+    let value = OJson::from(&value);
+    match fields.iter_mut().find(|(k, _)| k == key) {
+        Some(field) => field.1 = value,
+        None => fields.push((key.into(), value)),
+    }
+}
+
+/// The app is deleted before the register: what it answers is for the person.
+#[test]
+fn a_delete_says_what_the_file_still_lists() {
+    let gone = |start: Value| {
+        let mut h = unregistered();
+        apps::register_awaiting(&mut h, "alice").unwrap();
+        let listed = h.register_text.clone().unwrap();
+        set(&mut h, "committed", json!(listed));
+        let rest: Vec<Value> = at(&h.w, &["apps"])
+            .value()
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|a| a["name"] != "fresh")
+            .cloned()
+            .collect();
+        set(&mut h, "apps", json!(rest));
+        set(&mut h, "registerStart", start);
+        h.calls.clear();
+        h
+    };
+    let mut h = gone(json!({"ok": true, "id": "run-1"}));
+    assert_eq!(apps::unregister(&mut h, "fresh", "alice"), None);
     assert_eq!(
-        apps::delete_app(&mut d, "nope", "alice"),
-        Err("no app named nope".into())
+        h.calls[0]["register"]["summary"],
+        "fresh: removed before its first image"
     );
-    assert_eq!(
-        apps::delete_app(&mut d, "daedalus", "alice"),
-        Err("daedalus is declared by hand in Nix — remove it there, not here".into())
+
+    let mut h = gone(json!({"ok": false, "reason": "A register is running."}));
+    let left = apps::unregister(&mut h, "fresh", "alice").unwrap();
+    assert!(left.starts_with("fresh is removed, but"), "{left}");
+    assert!(left.contains("A register is running."), "{left}");
+
+    // The register that took it out failed. No page shows the app any more,
+    // so the tick asks again by itself.
+    set(&mut h, "register", json!({"state": "failed", "error": "x"}));
+    h.calls.clear();
+    setup_tick(&mut h);
+    assert_eq!(h.calls.len(), 1, "{:?}", h.calls);
+}
+
+/// A step the tick could not start is said where the app is shown.
+#[test]
+fn a_step_that_did_not_start_says_why() {
+    let mut h = unregistered();
+    set(
+        &mut h,
+        "committed",
+        json!(r#"{"schemaVersion":2,"apps":{}}"#),
     );
-    assert!(d.1.is_empty());
-    assert_eq!(apps::delete_app(&mut d, "fresh", "alice"), Ok(()));
-    assert_eq!(d.1, ["id-fresh"]);
+    set(
+        &mut h,
+        "registerStart",
+        json!({"ok": false, "reason": "The disk is full."}),
+    );
+    setup_tick(&mut h);
     assert_eq!(
-        d.0.calls,
-        [json!({ "register": "fresh: removed before its first image" })]
+        h.not_started[Step::Register as usize].as_deref(),
+        Some("The disk is full.")
+    );
+    let fresh = h.apps().into_iter().find(|a| a.name == "fresh").unwrap();
+    let said = apps::setup_progress(&mut h, &fresh, None, false, false).unwrap();
+    assert_eq!(
+        said.get("failed").unwrap().value(),
+        json!({"what": "register", "detail": "The disk is full."})
     );
 }
 

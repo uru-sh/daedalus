@@ -92,7 +92,7 @@ pub(super) const ACTIONS: &[Action] = &[
         .browser("registry", "createAppFn"),
     asks("registry.delete_app", Owner)
         .takes("{ name: string }")
-        .answers("{ ok: true }")
+        .answers("{ ok: true; left: string | null }")
         .browser("registry", "deleteAppFn"),
     // The container registry tab: its own entry point, so it renders as soon as its
     // upstream answers.

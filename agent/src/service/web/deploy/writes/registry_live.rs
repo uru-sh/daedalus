@@ -182,11 +182,15 @@ pub(super) async fn delete(input: Value, name: String) -> Reply {
                     return Ok(Err("delete refused".into()));
                 }
             }
-            // As in deleteAppFn, deletion stands if registration must wait.
-            if let Ok(mut host) = settlement::new() {
-                let _ = apps::register_awaiting(&mut host, actor);
-            }
-            Ok(Ok(saved()))
+            // The app is gone whatever this answers; the person hears it.
+            let left = match settlement::new() {
+                Ok(mut host) => apps::unregister(&mut host, &name, actor),
+                Err(e) => Some(apps::still_listed(&name, &e.to_string())),
+            };
+            Ok(Ok(OJson::obj(vec![
+                ("ok", OJson::Bool(true)),
+                ("left", OJson::opt_str(left.as_deref())),
+            ])))
         },
     )
     .await
@@ -261,8 +265,8 @@ impl CreateHost for Create<'_> {
             .ok_or("setup unavailable")?
             .build_now(name, actor)
     }
-    fn warn(&mut self, _: &str) {
-        tracing::warn!("new app awaits setup")
+    fn warn(&mut self, line: &str) {
+        tracing::warn!("{line}")
     }
 }
 impl LinkHost for Create<'_> {

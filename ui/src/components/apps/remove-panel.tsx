@@ -20,7 +20,14 @@ export function RemovePanel({
   const { run, busy, error } = useAction()
 
   const remove = () => {
-    run(() => deleteAppFn({ data: { name } }), { leaveTo: { to: '/apps' } })
+    run(
+      async () => {
+        const { left } = await deleteAppFn({ data: { name } })
+        // The app is gone, but not all of it: say so here instead of leaving.
+        if (left !== null) throw new Error(left)
+      },
+      { leaveTo: { to: '/apps' } },
+    )
   }
 
   return (

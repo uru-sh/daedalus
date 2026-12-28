@@ -1,33 +1,22 @@
-# immich — photo backup + ML. 4 containers on immich-net (server + ML +
-# postgres + redis). Custom bridge because the server dials postgres and
-# redis by DNS name (DB_HOSTNAME=database, REDIS_HOSTNAME=redis); pasta
-# doesn't do inter-container DNS, a user-defined bridge does (via
-# netavark/aardvark-dns). The server container also joins traefik-net:
-# traefik dials the UI on 2283 by container DNS, and prometheus (same
-# bridge) scrapes the api/microservices metrics ports 8081/8082 — no
-# host ports published.
+# immich: photo backup and search. Four containers on immich-net (server,
+# machine learning, postgres, redis), upstream's compose file for rootless
+# podman. The server also joins traefik-net, for the UI and the two metrics
+# ports. No port of the host is published. What bites is in AGENTS.md beside
+# this file.
 #
-# Faithful translation of the upstream docker-compose to rootless
-# oci-containers. Notable deviations:
-#   - ML uses the -openvino tag for Alder Lake iGPU acceleration
-#     (~5-10x faster than CPU on CLIP + face detection + OCR).
-#   - Server + ML both get /dev/dri (QSV transcoding + OpenVINO).
-#   - --userns=keep-id:uid=1000 maps container `node` (UID 1000) to
-#     the host operator (compose runs rootful, so this is rootless-only).
-#   - --network=immich-net:alias=database / :alias=redis preserves the
-#     standard hostnames the server expects.
-#   - IMMICH_TRUSTED_PROXIES set because traefik is in front.
+# What is different from upstream's compose file:
+#   - machine learning uses the `-openvino` image, for the Intel GPU
+#   - the server and machine learning get /dev/dri (video and OpenVINO)
+#   - --userns=keep-id:uid=1000 maps the container's `node` to the operator
+#   - the aliases `database` and `redis` keep the names the server expects
+#   - IMMICH_TRUSTED_PROXIES names traefik's network
 #
-# Postgres image is non-negotiable: ghcr.io/immich-app/postgres:<major>-vectorchord*
-# — Immich uses the `vectorchord` extension for vector similarity
-# (face recognition, smart search), built into this custom image.
-#
-# Storage layout:
+# Storage:
 #   the folder `photos`          UPLOAD_LOCATION
 #     upload/                    fresh uploads
 #     library/<storageLabel>/    managed, template-organized
-#     thumbs/, encoded-video/    regenerable
-#     profile/, backups/         avatars + auto pg_dumps
+#     thumbs/, encoded-video/    can be made again
+#     profile/, backups/         avatars and its own pg_dumps
 #   the folders `database` and `model-cache`: on a fast disk
 
 {
@@ -41,20 +30,8 @@
 }:
 
 let
-  # The server tag. Bump intentionally — iOS app version mismatches stall
-  # background sync silently.
-
-  # The ML tag, normally the server's, moved with it as one lockstep. Held
-  # at v3.4.1 because v3.4.2 shipped no `-openvino` build: its workflow could
-  # not clone onnxruntime, which Microsoft had made private. Upstream says to
-  # keep v3.4.1-openvino with a v3.4.2 server (immich-app/immich#33470; no
-  # ML changes in 3.4.2). Keep both tags in the lock. Restore
-  # `fleet.imageUpdates.immich.lockstep = [ "immich-machine-learning" ]`,
-  # once a release ships its openvino image.
-
   # The tag carries two versions that move by hand, never by the Update button:
-  #  - the PostgreSQL MAJOR (19 since 2026-12-05, from 18; the newest Immich publishes). A new major will not
-  #    open the old data dir, so it is a dump/restore into a NEW directory:
+  #  - the PostgreSQL MAJOR. A new major will not open the old data dir, so it is a dump/restore into a NEW directory:
   #    stop immich + ML, `pg_dump --clean --if-exists` from the old container,
   #    initdb the new major in a throwaway container on the new dir (same
   #    POSTGRES_USER/DB/INITDB_ARGS, TZ and env file; --network none), restore
@@ -63,7 +40,7 @@ let
   #    row-count/schema fingerprint of both, then point the volume below at
   #    the new dir. The immich server must never start against the empty dir:
   #    it would migrate it and show the first-admin onboarding page.
-  #  - the vchord version (1.5.0 here). Immich runs ALTER EXTENSION UPDATE and
+  #  - the vchord version. Immich runs ALTER EXTENSION UPDATE and
   #    reindexes on its own when the image carries a newer one; never go
   #    backwards ("currently has … activated").
   immichPostgresImage =

@@ -1,128 +1,28 @@
-# home-assistant — the home-automation hub. One container, host netns,
-# recorder on the shared app-db cluster, Pocket ID SSO via a vendored
-# custom component. Published on LAN + the Cloudflare tunnel.
+# home-assistant: the home-automation hub. One container in the HOST's network
+# namespace, its recorder on the shared app-db cluster, sign-in through a
+# vendored component, published on the LAN and the tunnel. What bites, and why
+# it is built this way, is in AGENTS.md beside this file.
 #
-# ── Why --network=host (and not traefik-net) ────────────────────────────
-# Upstream's documented shape, and structural here: every local-push
-# integration worth having (ESPHome, Shelly, Sonos, Chromecast, WLED,
-# Apple TV, HomeKit Bridge, Matter) is discovered over mDNS/zeroconf or
-# SSDP, which are multicast on the LAN segment. A bridge netns sees
-# none of that — devices would all have to be added by hand-typed IP and
-# HomeKit Bridge could not advertise at all.
+# What runs where:
+#   home-assistant    :8123 on the host, closed in the firewall: traefik is the way in,
+#                     over `host.containers.internal`. Two multicast ports are open on the
+#                     LAN interface for discovery (mDNS 5353, SSDP 1900)
+#   the image         built here on the pinned upstream one, with the Python packages the
+#                     vendored components need and upstream does not ship
+#   configuration     assets/configuration.yaml. Nix fills in the `@name@` values, checks
+#                     that it parses, and mounts it read-only. Its three `!include`s are the
+#                     writable files of the UI's automation, script and scene editors
+#   secrets           `!env_var` in that file, never a value in the store
+#   recorder          `fleet.appDatabases.home_assistant`, by the cluster's public name
+#   components        read-only from pinned trees: auth_oidc (sign-in), local_openai (Assist
+#                     over the model gateway), ember_mug (Bluetooth)
 #
-# Consequences, each handled below:
-#   - No traefik-net, so no `serviceName`. Traefik dials the escape
-#     hatch `http://host.containers.internal:8123`, the same shape the
-#     gluetun-netns TV stack uses.
-#   - 8123 binds on the host but is NOT opened in the firewall: LAN
-#     clients reach Home Assistant only through traefik's HTTPS, which
-#     is also what makes the wildcard cert and the access log useful.
-#   - Multicast discovery DOES need the kernel to accept inbound
-#     224.0.0.251:5353 / 239.255.255.250:1900, so those two UDP ports
-#     are opened on enp3s0 only (see the firewall block).
-#   - The `dhcp` integration logs `aiodhcpwatcher: Cannot watch for dhcp
-#     packets: Operation not permitted` at every start. That is ONE of
-#     its five watchers — the passive sniffer, which needs a CAP_NET_RAW
-#     packet socket rootless podman cannot grant. DHCP discovery still
-#     works: `NetworkWatcher` uses aiodiscover, which sweeps the ARP
-#     neighbour table for MAC/IP and resolves hostnames by PTR against
-#     the box's resolver, i.e. pi-hole — which is also the LAN's DHCP
-#     server, so its leases come back as `<host>.lan`. Being in the host
-#     netns is what makes that possible; a bridge netns has no LAN ARP
-#     visibility. Losing the sniffer only costs immediacy (discovery on
-#     ARP refresh instead of the instant a lease is issued) and devices
-#     whose ARP entry has gone stale.
-#   - Bluetooth WORKS, via the host's uid-rewriting D-Bus
-#     relay — see there for why the obvious approaches do not. The
-#     `habluetooth` NET_ADMIN/NET_RAW error still appears at startup and
-#     is cosmetic: it disables adapter auto-recovery, not scanning or
-#     connecting.
-#
-# ── Trusted proxy is the HOST address, not the bridge subnet ────────────
-# Measured, not assumed: a container on traefik-net dialing
-# `host.containers.internal` arrives at a host-netns listener with source
-# the host's LAN address — pasta SNATs to the host's own LAN address, so the
-# 10.89.7.0/24 traefik-net subnet never appears. `trusted_proxies` must
-# therefore name the host, and the trust boundary is "anything already
-# running on this box", which is exactly who can reach the closed port.
-#
-# ── The image is built here, not pulled ─────────────────────────────────
-# `mkLocalImage` on top of the digest-pinned upstream image, adding the
-# Python dependencies the vendored components need that upstream omits
-# (`demoji` for local_openai, `python-ember-mug` for ember_mug).
-# Everything else they and auth_oidc want — openai, psycopg2, aiofiles,
-# jinja2, joserfc — is already in the base. The alternative is
-# letting Home Assistant pip-install into /config/deps at startup, which
-# works but leaves a version-keyed tree that drifts across Python bumps
-# and never appears in the rebuild trail.
-#
-# Trade-off accepted: the image build now gates container start. Layer
-# cache makes an unchanged rebuild ~instant, and the digest-pinned FROM
-# resolves locally once pulled, so this does not make boot depend on
-# the registry being reachable.
-#
-# ── Recorder lives on the shared Postgres cluster ───────────────────────
-# `fleet.appDatabases.home_assistant`. psycopg2 (2.9.13) comes from the
-# upstream image — but transitively, not declared in recorder's
-# manifest, so a version bump should re-check it (`podman run --rm
-# --entrypoint /bin/sh <image> -c 'python3 -c "import psycopg2"'`).
-# The bootstrap's DATABASE_URL points
-# at `pg:5432`, a bridge name this container cannot resolve, so
-# home-assistant-db-env below uses the SNI route through Traefik.
-# libpq 18 negotiates direct TLS and checks the DNS name and system roots.
-# Recheck the driver and recorder with the isolated Phase 3 fixture.
-#
-# Long-term statistics (the 5-minute/hourly rollups the Energy and
-# History dashboards read) are kept for years regardless of recorder's
-# 10-day `purge_keep_days` default, so the default is left alone.
-#
-# ── configuration.yaml is an asset; UI-authored YAML is not ─────────────
-# The core config lives at assets/configuration.yaml — a real file, like
-# every other config on the box (traefik, registry). Nix only
-# substitutes the handful of `@name@` placeholders whose values it
-# already knows (timezone, URL, LAN IP, traefik subnet, issuer), then
-# parses the result before the container can see it. Changing Home
-# Assistant's core config means editing that file and rebuilding; it is
-# bind-mounted read-only from the store.
-#
-# The three `!include`s point at writable files in /config that the UI
-# automation/script/scene editors own — pre-created by fleet.statePaths
-# so a fresh restore starts with valid includes.
-#
-# Secrets never land in the config file: Home Assistant's YAML loader
-# supports `!env_var`, so the recorder URL, the OIDC client secret and
-# the home coordinates (a home address — env.sops, not cleartext, and
-# not because the repo happens to be private) come in through
-# environmentFiles and stay out of the store.
-#
-# ── Custom components are vendored, not installed ───────────────────────
-# All live-mounted read-only from pinned fetchFromGitHub trees rather
-# than through HACS, which is a runtime package manager and the opposite
-# of the rest of this repo. Nothing is fetched or pip-installed at
-# runtime; their dependencies are in the image (see above).
-#   auth_oidc      — Pocket ID SSO (below)
-#   local_openai   — Assist against the LiteLLM gateway
-#   ember_mug      — BLE mug; needs an ACTIVE connection, so it is the
-#                    reason the D-Bus relay forwards file descriptors
-#
-# ── SSO ─────────────────────────────────────────────────────────────────
-# Home Assistant's own login stays enabled. That is not a preference —
-# `POST /api/onboarding/users` has `vol.Required("password")`, so a
-# local owner MUST exist before any OIDC login can happen. The owner is
-# `santito`, matching the Pocket ID preferred_username; its password is
-# in owner-password.sops, read by nothing, kept only so the break-glass
-# survives a restore-from-repo.
-#
-# Going SSO-only later means `homeassistant.auth_providers: []` — which
-# works, because auth_oidc registers by mutating `hass.auth._providers`
-# directly rather than through that option. Upstream advises against it
-# and there is an unresolved report of the login flows degrading under
-# it (discussion #67), so verify against this HA version before taking
-# it.
-#
-# Deliberately NOT in `fleet.sso.discoveryConsumers`: the component
-# fetches discovery lazily at first login, and gating a house's
-# automation on the IdP being up would be the wrong failure mode.
+# The host brings:
+#   fleet.modules.home-assistant.enable      the switch (default off, as every catalog module)
+#   fleet.modules.home-assistant.components  rev and hash of each vendored component
+#   fleet.images.home-assistant-llm          the digest-pinned upstream image
+#   site/vault/modules/home-assistant/env.sops  HA_LATITUDE, HA_LONGITUDE, HA_PROMETHEUS_TOKEN
+#   for Bluetooth, a D-Bus relay on the host that presents the bus with a matching uid
 
 {
   config,
@@ -190,34 +90,7 @@ let
   # listened for (iot_class local_polling). It therefore depends on the
   # fd-passing half of the host's D-Bus relay: BlueZ hands out a
   # descriptor for GATT notifications, and dbus-fast raises rather than
-  # falling back if that cannot be negotiated.
-  #
-  # ── If the mug will not connect, read this before debugging ──────────
-  # Two upstream quirks, both documented in the component's README, both
-  # of which cost hours here on 2026-08-01:
-  #
-  # 1. The mug serves exactly ONE central. While a phone has it, every
-  #    connection attempt from here fails with a bare TimeoutError that
-  #    looks like a range or driver problem and is not. Turn off the
-  #    phone's Bluetooth (the README says forget the device entirely).
-  #    Note the mug still advertises as CONNECTABLE (PDU 0x0013) while
-  #    the slot is taken, so the advertising flags prove nothing.
-  #
-  # 2. Once the slot is free, the first connection still fails with
-  #    `GATT Protocol Error: Unlikely Error` (ATT 0x0e) and the mug
-  #    hanging up — `org.bluez.Reason.Remote`. The README's fix is
-  #    literal and strange: leave an IDLE `bluetoothctl` session open
-  #    while the mug is in pairing mode, type nothing, and wait. It
-  #    registers a BlueZ agent and takes the adapter out of a passive
-  #    mode the author never found a programmatic way to leave.
-  #    Piping commands into bluetoothctl does NOT work — the session
-  #    must stay open:
-  #
-  #      sleep 150 | sudo bluetoothctl
-  #
-  # After that the integration polls happily on its own. Expect to
-  # repeat step 2 if the mug is ever fully reset or re-paired to a
-  # phone.
+  # falling back if that cannot be negotiated. It will not connect: AGENTS.md.
   emberMug = pkgs.fetchFromGitHub {
     owner = "sopelj";
     repo = "hass-ember-mug-component";
@@ -341,10 +214,9 @@ in
     fleet.appDatabases.home_assistant.consumers = [ "home-assistant" ];
 
     # The bootstrap writes DATABASE_URL against `pg:5432`, a bridge name
-    # the host netns cannot resolve. Re-point it at the cluster's
-    # plain-TCP host port on loopback — the same escape hatch the
-    # gluetun-netns *arrs use, one hop shorter because we are already on
-    # the host. Password is `openssl rand -hex 32`, so no URL-encoding.
+    # the host netns cannot resolve. home-assistant-db-env writes it again
+    # with the cluster's public name: direct TLS through traefik, the name and
+    # the system roots checked. The password is hex, so no URL-encoding.
     systemd.services.home-assistant-image-build = haImage.service;
 
     # The Bluetooth integration probes the bus during startup; without
@@ -426,12 +298,8 @@ in
     fleet.grafanaDashboardsByFolder."Services".home-assistant =
       builtins.readFile ./assets/dashboard.json;
 
-    # Pocket ID client — id `home-assistant`, secret generated on the box,
-    # rendered
-    # into the container as HA_OIDC_CLIENT_SECRET (the name the generated
-    # configuration.yaml reads via !env_var). Admin-only for now: there is
-    # nothing for the household to see until the phase-2 dashboards land,
-    # and `allowedGroups` is a one-line widening then.
+    # Pocket ID client, its secret generated on the box and rendered into the
+    # container as HA_OIDC_CLIENT_SECRET (the name configuration.yaml reads).
     fleet.ssoClients.home-assistant = {
       displayName = "Home Assistant";
       description = "Home automation";
@@ -444,7 +312,7 @@ in
 
     fleet.webApps.home-assistant = {
       inherit hostname;
-      # Host netns — no container DNS name to dial. See the header.
+      # Host netns — no container DNS name to dial.
       serviceUrl = "http://host.containers.internal:8123";
       inherit (config.fleet.modules.home-assistant) exposeRemotely;
       # Static, unauthenticated, and cheap — a crisper gatus assertion
@@ -454,7 +322,7 @@ in
 
     # Multicast discovery, LAN interface only. Without these the kernel
     # drops mDNS responses and SSDP announcements and zeroconf/ssdp find
-    # nothing — see the header. Both are link-local by design; neither is
+    # nothing. Both are link-local by design; neither is
     # routable off the segment.
     fleet.inboundSockets = {
       home-assistant-mdns = {
@@ -473,7 +341,6 @@ in
       # Built by home-assistant-image-build below; the tag carries the
       # build-context hash, so changing the base digest or the pinned
       # demoji version produces a new tag and restarts this container.
-      # Upstream's digest lives in haBaseDigest, not here.
       inherit (haImage) image;
 
       volumes = [
@@ -509,20 +376,9 @@ in
       networkVariant = "hostDiscovery";
       extraOptions = [
         # NOT --cap-add=NET_ADMIN/NET_RAW, though Home Assistant's repair
-        # notification asks for exactly that. Tried and reverted:
-        # --cap-add really does set the bits (CapEff 0x800405fb ->
-        # 0x800435fb, bits 12/13) and the mgmt socket then binds — but the
-        # error is unchanged, because the kernel's Bluetooth mgmt handlers
-        # test capable(CAP_NET_ADMIN) against the INITIAL user namespace,
-        # which a rootless container can never satisfy. habluetooth
-        # detects this from the MGMT reply status (0x14 permission denied),
-        # not by reading the capability bits, so setting them only adds
-        # privilege without changing behaviour.
+        # notification asks for it: the kernel tests them against the INITIAL
+        # user namespace, so they only add privilege (AGENTS.md).
         #
-        # What it costs: adapter auto-recovery (resetting a wedged
-        # controller). NOT scanning and NOT connecting — both go through
-        # BlueZ's D-Bus API and demonstrably work. The repair is safe to
-        # Ignore in the UI; it is unfixable under rootless podman.
         # Home Assistant's own s6 gracetime is 240s; give it room to flush
         # the recorder queue and close its DB connections rather than
         # being SIGKILLed 10s into a reboot.

@@ -67,8 +67,7 @@ checks). What a component looks like:
    `lib/format.ts` for every number — a time rendered from the clock
    during render is a hydration mismatch.
 5. **One component per board, under 400 lines a file**
-   (`src/file-size.test.ts` fails a longer one; its allowlist names the
-   exceptions and why).
+   (a guard, `long_screens` in `agent/guards`, fails a longer one).
 6. **Keep an exported API identical** when restyling. The shared
    components have many call sites; a props change turns a restyle into
    a refactor.

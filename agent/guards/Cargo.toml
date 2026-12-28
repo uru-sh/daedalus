@@ -1,0 +1,13 @@
+[package]
+name = "daedalus-guards"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "What the source of this repository may not do. Only tests; nothing ships."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "hybrid", "perf-literal", "unicode-perl", "unicode-word-boundary"] }
+serde_json = "1"

@@ -1,0 +1,68 @@
+# The list of tested versions, signed and put where every Daedalus looks for it
+# once a day (agent/src/node/tested.rs): one file of the release `tested`, which
+# is never the latest one. The format is agent/pins/README.md.
+#
+# By hand: start it here. By a timer: set the repository variable
+# TESTED_LIST_BY_TIMER to `yes`, and it signs each Monday what `main` has, which
+# also says anew that it is still so (`until`). The key is the secret
+# TESTED_LIST_KEY of the environment `tested-list`; without one nothing is
+# published. Somebody who keeps the key to themselves does the same at home with
+# nix/tested/sign.sh and `gh release upload`.
+#
+# Convention: third-party actions are pinned to full commit SHAs.
+name: Tested list
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 9 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tested-list
+
+jobs:
+  sign:
+    name: Sign and publish
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.TESTED_LIST_BY_TIMER == 'yes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: tested-list
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign
+        env:
+          TESTED_LIST_KEY: ${{ secrets.TESTED_LIST_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$TESTED_LIST_KEY" ] || { echo "the environment tested-list has no TESTED_LIST_KEY" >&2; exit 1; }
+          umask 077
+          printf '%s\n' "$TESTED_LIST_KEY" >key.pem
+          bash nix/tested/sign.sh nix/tested/list.json tested-1.signed key.pem
+          rm -f key.pem
+      # One that no installed Daedalus would take is not published.
+      - name: Check it against the keys of the agent
+        run: |
+          set -euo pipefail
+          head -1 tested-1.signed | xxd -r -p >signature
+          { printf 'daedalus tested list v1\0'; sed '1,/^$/d' tested-1.signed; } >signed.bin
+          sed -n '/RELEASE_PUBLIC_KEYS: /,/];/p' agent/src/node/update/mod.rs | grep -oE '[0-9a-f]{64}' >keys
+          while read -r hex; do
+            printf '302a300506032b6570032100%s' "$hex" | xxd -r -p >pub.der
+            if openssl pkeyutl -verify -pubin -inkey pub.der -keyform DER -rawin -in signed.bin -sigfile signature; then exit 0; fi
+          done <keys
+          exit 1
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view tested --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create tested --repo "$GITHUB_REPOSITORY" --target main --latest=false \
+              --title "Tested versions" --notes "The versions of apps that ran well on a server first. Every Daedalus looks here once a day; there is nothing to install by hand."
+          gh release upload tested tested-1.signed --clobber --repo "$GITHUB_REPOSITORY"

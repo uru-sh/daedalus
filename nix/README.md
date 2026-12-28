@@ -385,6 +385,22 @@ written anywhere else. What no server proves is moved by hand: the chat, which a
 server has another app for, with the `first-minutes` tests, and the Mac's Linux
 (`agent/macos/linux/README.md`).
 
+The computers without NixOS look for the list once a day, whatever version of
+Daedalus they have. It reaches them signed, in one of two ways:
+
+- **In the workflow** `tested-list.yml`, by hand, or each Monday once the
+  repository variable `TESTED_LIST_BY_TIMER` is `yes`. The key is the secret
+  `TESTED_LIST_KEY` of the environment `tested-list`.
+- **At home**, by whoever has the key:
+
+  ```
+  nix/tested/sign.sh nix/tested/list.json tested-1.signed key.pem
+  gh release upload tested tested-1.signed --clobber
+  ```
+
+A signed list is good for ninety days. After that the computers go on with it, and
+say that there is no news.
+
 **Claude's logs** (`stacks/daedalus/claude-logs.nix`) reach Loki as
 `fleet.logFiles` sources: `claude-rc.log` as `unit="daedalus-claude-rc.service"`,
 and every `claude-session-*.log` (not the rotated `.log.1`) as

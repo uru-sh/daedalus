@@ -1,6 +1,6 @@
 # The versions a server has proven: how one gets into nix/tested/list.json
 # (test.sh), that NixOS reads the file as it reads a host's own lock, and that no
-# other file of `tree` writes a version of it (once.sh).
+# other file of `tree` writes a version of it (once.sh). What signs it: sign-test.sh.
 {
   pkgs,
   host,
@@ -71,14 +71,18 @@ pkgs.runCommand "tested"
       pkgs.jq
       pkgs.diffutils
       pkgs.gawk
+      pkgs.openssl
     ];
     PROVE = ../../tested/prove.sh;
     CURL = ./curl.sh;
     ONCE = ./once.sh;
+    SIGN = ../../tested/sign.sh;
+    SIGNED = ../../../agent/src/node/tested/by-the-script.signed;
   }
   ''
     bash ${./test.sh}
     bash ${./once-test.sh}
+    bash ${./sign-test.sh}
     bash $ONCE ${tree}
     touch $out
   ''

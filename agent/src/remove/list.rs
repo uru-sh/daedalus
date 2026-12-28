@@ -105,8 +105,9 @@ pub const WINDOW_OPEN: &str = "window-open";
 pub const MARKER: &str = "removing.json";
 /// The shared folders install made.
 pub const MADE: &str = "made.json";
-/// The packages of the system that install.sh added, one a line.
-pub const PACKED: &str = "packages";
+/// Packages of the system come, or go (install.sh, os/linux/packages.rs).
+pub const ADDING: &str = "adding-packages";
+pub const TAKING: &str = "taking-packages.json";
 /// Lemonade on a Linux, where Daedalus put it (os/linux/lemonade.rs).
 pub const LEMONADE: &str = concat!("/opt/", names::service!(), "/lemonade");
 
@@ -130,8 +131,8 @@ const DATA_FILES: &[&str] = &[
     "address-number",
     "agent.lock",
     "linux-pin.json",
-    PACKED,
-    "packages.new",
+    ADDING,
+    TAKING,
     "made.json.new",
     HALF,
 ];

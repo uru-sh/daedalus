@@ -25,8 +25,8 @@
 #     person at it, the disk image is the same install.
 #   Linux: Ubuntu 24.04 and Debian 13 or newer, x86_64 and aarch64. Anything
 #     else is refused before a thing is written (`supported`). First the
-#     packages of the system that apps and models need and are not there yet,
-#     which it names and writes down for `uninstall`; then the static service
+#     packages of the system that apps and models need, by an empty package of
+#     our own that needs them (`plan_packages`); then the static service
 #     under /opt/daedalus-agent/bin — and on x86_64 the app, for desktops —
 #     then `daedalus-agent install`: a root systemd service, the session as a
 #     systemd user unit for the user who ran sudo (lingering on, so Claude
@@ -249,9 +249,8 @@ install_macos() {
 ROOT="/opt/daedalus-agent"
 BIN="$ROOT/bin"
 DATA="/var/lib/daedalus-agent"
-# The packages this put on the computer, one a line: what `uninstall` takes
-# away again. Written before the first of them is there.
-RECORD="$DATA/packages"
+# Here while apt adds our package, so an install that was cut is known.
+CUT="$DATA/adding-packages"
 
 # What a clean Ubuntu or Debian lacks, each with what it is for.
 #   apps, in containers and without root (agent/src/node/checks/needs.rs says
@@ -262,6 +261,10 @@ APPS="podman uidmap slirp4netns passt aardvark-dns catatonit dbus-user-session"
 MODELS="libdrm-amdgpu1 libgomp1 libatomic1 libvulkan1 unzip"
 #   this script: the signature on a release, and the certificates of websites
 TRUST="openssl ca-certificates"
+# A package of our own, made here and empty, that needs all of these. So apt
+# knows what came for Daedalus and what the person asked for, and `uninstall`
+# asks apt (agent/src/os/linux/packages.rs).
+NEEDS="daedalus-agent-needs"
 
 # unsupported WHY: nothing has been written yet when this is said.
 unsupported() { die "$* Nothing was changed on this computer."; }
@@ -305,22 +308,32 @@ supported() {
     aarch64 | arm64) arch=aarch64 ;;
     *) unsupported "Daedalus needs a 64-bit Intel, AMD or ARM processor. This computer has $(uname -m)." ;;
   esac
+  # Root runs what is there, so nobody else may change it.
+  for d in /opt "$ROOT" "$BIN"; do
+    case "$(stat -Lc '%u %A' "$d" 2>/dev/null)" in
+      "" | "0 d"????[!w]??[!w][xt]) ;;
+      *) unsupported "$d must be a folder that only root can change and everybody can open. Put it right with: sudo chown root:root $d && sudo chmod 755 $d" ;;
+    esac
+  done
   for d in /usr /var; do
     free="$(df -Pk "$d" | awk 'NR == 2 { print $4 }')"
     [ "$free" -ge 1572864 ] || unsupported "Daedalus needs 1.5 GB of free disk to install. This computer has $((free / 1024)) MB free. Make room, and try again."
   done
 }
 
-# is_in PACKAGE: installed whole.
-is_in() { [ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
-
+# apt, waiting for whoever changes packages now. Its lists and downloads are in
+# $tmp: the computer's own are neither needed nor touched. It takes nothing
+# away, and a settings file that is there stays as it is.
 apt() {
-  DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get -o DPkg::Lock::Timeout=600 \
-    -o Acquire::Retries=5 "$@"
+  DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none NEEDRESTART_MODE=l \
+    apt-get -qq --no-remove --no-install-recommends -o DPkg::Lock::Timeout=600 -o Acquire::Retries=5 \
+    -o Dir::State::lists="$tmp/lists" -o Dir::Cache::archives="$tmp/archives" \
+    -o Acquire::GzipIndexes=true -o Acquire::Languages=none \
+    -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" </dev/null
 }
 
-# lacking: the packages to add, and nothing where all are there.
-lacking() {
+# needs: what our package needs on this computer, as dpkg writes it.
+needs() {
   want="$APPS $MODELS $TRUST"
   # What turns a graphics card into one that models can use.
   for card in /dev/dri/renderD*; do [ -e "$card" ] && want="$want mesa-vulkan-drivers" && break; done
@@ -330,12 +343,57 @@ lacking() {
       [ -e "$desk" ] && want="$want libwebkit2gtk-4.1-0 libayatana-appindicator3-1" && break
     done
   fi
-  for p in $want; do is_in "$p" || printf '%s ' "$p"; done
+  echo "$want" | sed 's/ /, /g'
 }
 
-# to_add PACKAGE…: these and all they bring, that are not there now.
-to_add() {
-  apt -s --no-install-recommends install "$@" | sed -n 's/^Inst \([^ ]*\) \[.*/\1/;t;s/^Inst \([^ ]*\) (.*/\1/p'
+# plan_packages: our package in $tmp and, in $new, what apt would add with it.
+# Both are nothing where all of it is there.
+plan_packages() {
+  new=""
+  fix=""
+  want="$(needs)"
+  was="$(dpkg-query -W -f='${db:Status-Status} ${Depends}' "$NEEDS" 2>/dev/null)" || true
+  if [ "$was" = "installed $want" ] && ! [ -e "$CUT" ]; then return 0; fi
+  echo "asking $system for what apps and models need; if it is updating itself, this waits for it"
+  mkdir -p "$tmp/lists" "$tmp/archives" "$tmp/$NEEDS/DEBIAN"
+  if [ -e "$CUT" ]; then
+    echo "finishing what an earlier install left half done"
+    fix=--fix-broken
+    apt check >/dev/null 2>&1 || true
+    DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold --configure -a </dev/null >&2 || true
+  elif ! apt check >&2 || ! dpkg --audit >&2 || [ -n "$(dpkg --audit)" ]; then
+    unsupported "This computer cannot add programs now: some are broken or half installed (above). Daedalus leaves them alone. Put them right, and run this again."
+  fi
+  apt update >&2 || true
+  version="$(dpkg-query -W -f='${Version}' "$NEEDS" 2>/dev/null)" || true
+  cat >"$tmp/$NEEDS/DEBIAN/control" <<END
+Package: $NEEDS
+Version: $((${version:-0} + 1))
+Architecture: all
+Maintainer: $REPO
+Depends: $want
+Description: What Daedalus needs of this system
+ Made by its installer. "daedalus-agent uninstall" takes it away again.
+END
+  dpkg-deb --root-owner-group --build "$tmp/$NEEDS" "$tmp/$NEEDS.deb" >/dev/null
+  # shellcheck disable=SC2086 # nothing, or one word
+  apt -s $fix install "$tmp/$NEEDS.deb" >"$tmp/plan" ||
+    die "$system cannot give what apps and models need; what it says is above. Is this computer online? Nothing was added to it."
+  new="$(sed -n "/^Inst $NEEDS /d;s/^Inst \([^ ]*\) \[.*/\1/;t;s/^Inst \([^ ]*\) (.*/\1/p" "$tmp/plan")"
+}
+
+# add_packages: what `plan_packages` said.
+add_packages() {
+  mkdir -p "$DATA"
+  : >"$CUT"
+  sync "$CUT"
+  # shellcheck disable=SC2086 # nothing, or one word
+  if ! apt -y $fix install "$tmp/$NEEDS.deb" >&2; then
+    # Half there, the next install finishes it; else there is nothing to finish.
+    [ -n "$(dpkg --audit)" ] || rm -f "$CUT"
+    die "$system could not add what apps and models need; what it says is above. Put that right, and run this again."
+  fi
+  rm -f "$CUT"
 }
 
 # keep FILE: its new text (stdin) in place of the old, whole or not at all.
@@ -343,30 +401,6 @@ keep() {
   cat >"$1.new"
   sync "$1.new"
   mv -f "$1.new" "$1"
-}
-
-# note_packages: the record, less what never came to the computer.
-note_packages() {
-  came=""
-  while IFS= read -r p; do
-    case "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" in
-      "" | not-installed) ;;
-      *) came="$came$p
-" ;;
-    esac
-  done <"$RECORD"
-  printf '%s' "$came" | keep "$RECORD"
-}
-
-add_packages() { # PACKAGE…
-  mkdir -p "$DATA"
-  # In the record before they are there: an install that is cut is known.
-  { cat "$RECORD" 2>/dev/null || true; printf '%s\n' "$new"; } | sort -u | keep "$RECORD"
-  apt -y --no-install-recommends install "$@" >&2 || {
-    note_packages
-    die "Ubuntu or Debian could not install what is missing (above). Try again, or run: sudo apt-get install $*"
-  }
-  note_packages
 }
 
 # same FILE NAME: FILE is there and is the manifest's NAME.
@@ -409,13 +443,6 @@ say_what() {
   echo
 }
 
-# apt goes by the date of its lists: ones that lost their content in a power
-# cut it takes for current, or cannot read. They are only copies.
-fresh_lists() {
-  rm -rf /var/lib/apt/lists/*
-  apt -qq update >&2
-}
-
 install_linux() {
   supported
   asset="daedalus-agent-${arch}-unknown-linux-musl"
@@ -439,32 +466,15 @@ install_linux() {
   fi
   base="https://github.com/$REPO/releases/download/$tag"
 
-  # An install that was cut may have left files half written, and packages
-  # half there.
-  rm -f "$RECORD.new" "$DATA/made.json.new" "$BIN/daedalus-agent.new" "$BIN/daedalus-agent-tray.new"
-  if [ -s "$RECORD" ] && [ -n "$(dpkg --audit)" ]; then
-    echo "finishing what an earlier install left half done"
-    # One that was cut while it was unpacked is brought again, so the lists
-    # come first: they may be as half there.
-    fresh_lists
-    DEBIAN_FRONTEND=noninteractive dpkg --configure -a >&2 || true
-    apt -y --fix-broken install >&2
-  fi
-  lack="$(lacking)"
-  new=""
-  if [ -n "$lack" ]; then
-    echo "asking $system for its packages"
-    apt -qq update >&2 || true
-    # shellcheck disable=SC2086 # a list of words
-    new="$(to_add $lack)"
-    if [ -z "$new" ]; then
-      fresh_lists
-      # shellcheck disable=SC2086 # a list of words
-      new="$(to_add $lack)"
-    fi
-    [ -n "$new" ] || die "$system has no $lack"
-  fi
-  if [ -n "$new" ] || ! [ -e "$BIN/daedalus-agent" ]; then
+  # Where the disk is, and not memory; and where apt's own user gets in.
+  tmp="$(mktemp -d /var/tmp/daedalus.XXXXXX)"
+  trap 'rm -rf "$tmp"' EXIT
+  trap 'exit 1' HUP INT TERM
+  chmod 755 "$tmp"
+  # An install that was cut may have left files half written.
+  rm -f "$DATA/made.json.new" "$BIN/daedalus-agent.new" "$BIN/daedalus-agent-tray.new"
+  plan_packages
+  if [ -e "$tmp/$NEEDS.deb" ] || ! [ -e "$BIN/daedalus-agent" ]; then
     say_what
     # (In a subshell: a failed redirection on a special builtin ends dash.)
     if (true </dev/tty) 2>/dev/null; then
@@ -473,11 +483,7 @@ install_linux() {
     fi
   fi
   echo "installing $tag"
-  # shellcheck disable=SC2086 # a list of words
-  [ -z "$lack" ] || add_packages $lack
-
-  tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' EXIT
+  [ ! -e "$tmp/$NEEDS.deb" ] || add_packages
   fetch_manifest "$tag" "$tmp"
   # Folders others use too, for `uninstall` to take away if nobody does.
   folders=""

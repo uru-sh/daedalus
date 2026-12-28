@@ -1,28 +1,17 @@
 # cloudflared — Cloudflare Tunnel (outbound only), locally-managed.
 #
-# How the pieces fit together:
-#   - `fleet.cloudflareRoutes.<name>.hostname` is the public FQDN.
-#     The default service is the plain HTTP cfweb entrypoint on Traefik.
-#   - By default each hostname has a rule followed by a final 404.
-#     With proxyIngress the sole rule delegates selection to cfweb.
-#   - `cloudflared-route-sync.service` reconciles Cloudflare DNS CNAMEs
-#     against `cloudflareRoutes` — at boot, and on any rebuild that changes
-#     the declared set (its script embeds the hostnames) or rotates the
-#     token — using the box's CF_DNS_API_TOKEN (platform/site.nix renders
-#     it from site/vault/cloudflare-api-token.sops). Idempotent.
-#   - `credentials.json.sops` (sops) carries `{AccountTag, TunnelID,
-#     TunnelSecret}` — CF exposes the secret ONLY at tunnel creation
-#     (POST response). Encrypted and tracked, the tunnel identity is in
-#     the rebuild trail; no out-of-tree backup is needed.
+#   - `fleet.cloudflareRoutes.<name>.hostname` is a public name; its service is by default
+#     Traefik's plain HTTP `cfweb` entrypoint. Each has a rule, then a final 404; with
+#     proxyIngress the one rule hands everything to cfweb.
+#   - `cloudflared-route-sync.service` reconciles the zone's CNAMEs with those routes, at
+#     boot and on a rebuild that changes the set (its script embeds the names) or rotates
+#     the token. Idempotent.
+#   - `credentials.json.sops` carries `{AccountTag, TunnelID, TunnelSecret}`.
 #
-# DNS fallback if the tunnel ever fails to register with a DNS error:
-# add `"--dns=1.1.1.1"` to extraOptions below (pasta's normal DNS chain
-# forwards through pi-hole on the host, so a broken pi-hole would
-# otherwise take the tunnel registration down with it).
+# :8888 (cfweb) and not :443: Cloudflare terminates TLS at the edge, and websecure would
+# mean a second TLS with the home's certificate checked from inside cloudflared.
 #
-# Why :8888 (cfweb) and not :443: CF terminates TLS at the edge — using
-# websecure would double-TLS with cert validation against the home cert
-# from inside cloudflared. cfweb is plain HTTP, no redirect to https.
+# What an operator must know is in AGENTS.md.
 #
 # The host brings:
 #   fleet.modules.cloudflared.enable               the switch (default off, as every catalog module)
@@ -75,10 +64,9 @@ let
 
   # Idempotent CF DNS reconciler:
   #   1. UPSERT — for each cloudflareRoutes entry, ensure a proxied
-  #      CNAME `<hostname> -> <tunnelId>.cfargotunnel.com` exists. An
-  #      existing CNAME of that name is PATCHED onto the tunnel whatever it
-  #      pointed at, hand-made or not — never declare a hostname whose record
-  #      is managed elsewhere.
+  #      CNAME `<hostname> -> <tunnelId>.cfargotunnel.com` exists. One of
+  #      that name which points elsewhere and does not carry our mark is left
+  #      alone, and the run fails at the end.
   #   2. SWEEP — DELETE any CNAME that points at this tunnel but isn't in
   #      the declared set (so removing an entry + rebuild removes the
   #      CNAME). Records pointing elsewhere are never touched.
@@ -137,7 +125,7 @@ in
       CF_TUNNEL_ID = tunnelId;
     };
 
-    # Tunnel credentials (see the header).
+    # The tunnel's identity (AGENTS.md: the vault holds the only copy).
     sops.secrets."cloudflared-credentials" = {
       sopsFile = config.fleet.site.moduleVault + "/cloudflared/credentials.json.sops";
       format = "binary";

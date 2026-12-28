@@ -8,6 +8,7 @@
 //! home without NixOS calls `walk` when it starts.
 
 pub mod app;
+pub mod chars;
 pub mod group;
 pub mod home;
 pub mod json;
@@ -29,6 +30,11 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const VERSION: u32 = 5;
 /// Of a folder, all files together.
 pub const MOST: u64 = 2 * 1024 * 1024;
+/// And how many, and how deep one may be.
+pub const FILES: usize = 500;
+pub const DEEP: usize = 8;
+/// Mistakes that are told of one folder.
+pub const MANY: usize = 20;
 
 /// Whose a folder is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -48,8 +54,14 @@ pub struct Index {
     pub groups: BTreeMap<String, GroupEntry>,
     /// Why the others are not here.
     pub problems: Vec<Problem>,
+    /// The folders' names that are taken. A wrong folder keeps its own: another
+    /// app never stands in its place.
     #[serde(skip)]
-    old: BTreeSet<String>,
+    ids: BTreeSet<String>,
+    /// What the apps' versions, containers and secrets are called on a computer,
+    /// and whose each is.
+    #[serde(skip)]
+    names: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -198,7 +210,10 @@ pub const GROUP_KINDS: &[Kind] = &[
 pub fn walk(roots: &[Root]) -> Index {
     let mut index = Index::default();
     for root in roots {
-        index.old.extend(root.old.iter().cloned());
+        for (id, names) in &root.old {
+            index.ids.insert(id.clone());
+            index.claim(id, names);
+        }
         for (name, found) in &root.folders {
             root::read(&mut index, root.from, name, found);
         }
@@ -238,6 +253,11 @@ impl Reading<'_> {
                 self.said.push(says::UNKNOWN_FILE.with(&gaps));
             }
         }
+        for file in tree.keys().filter(|f| !chars::part(f)) {
+            let gaps: [(&str, &dyn std::fmt::Display); 2] =
+                [("folder", &self.folder), ("file", file)];
+            self.said.push(says::FILE_NAME.with(&gaps));
+        }
         for kind in kinds {
             if kind.names.iter().any(|n| tops.contains(n)) {
                 (kind.read)(self);
@@ -247,6 +267,11 @@ impl Reading<'_> {
             if self.newer {
                 return;
             }
+        }
+        if self.said.len() > MANY {
+            self.said.truncate(MANY);
+            let more = says::MORE.with(&[("folder", &self.folder)]);
+            self.said.push(more);
         }
     }
 
@@ -272,6 +297,10 @@ impl Reading<'_> {
                 self.said.push(says::NOT_A.with(&gaps));
             }
         }
+        // Only the text of a file has more than one line.
+        let lines: fn(&[String]) -> bool =
+            |at| matches!(at, [files, _, text] if files == "files" && text == "text");
+        json::seen(&at, &value, lines, &mut self.said);
         json::read(&at, value, &mut self.said)
     }
 
@@ -303,7 +332,7 @@ fn picture(r: &mut Reading) {
 /// Texts that are only held against the others' words, or read by people.
 fn texts(r: &mut Reading, of: &str) {
     for (file, bytes) in r.tree.iter().filter(|(f, _)| f.starts_with(of)) {
-        if std::str::from_utf8(bytes).is_err() {
+        if !std::str::from_utf8(bytes).is_ok_and(|t| chars::seen(t, true)) {
             let at = At::file(r.folder, file);
             r.said.push(says::NOT_TEXT.with(&[("at", &at)]));
         }

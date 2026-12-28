@@ -3,7 +3,7 @@
 
 use crate::json::{self, At};
 use crate::says;
-use crate::Reading;
+use crate::{chars, Reading};
 use serde::de::value::MapAccessDeserializer;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -11,6 +11,10 @@ use std::collections::BTreeMap;
 use std::fmt::Display;
 
 type Map<T> = BTreeMap<String, T>;
+
+/// What page.json takes of the samples, and the day it is in them.
+const EXPECT: &str = "expect";
+const TODAY: &str = "today";
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -135,6 +139,14 @@ impl<'de> Deserialize<'de> for Take {
     }
 }
 
+impl Page {
+    /// One of its tests is about the day it is.
+    fn asks_the_day(&self) -> bool {
+        let mut takes = self.reads.values().flat_map(|r| r.take.values());
+        takes.any(|t| matches!(t, Take::Of(of) if of.only.values().any(|t| t.before.is_some())))
+    }
+}
+
 /// `a.b` in a JSON answer, `.` for all of it. What is not there is nothing.
 fn at<'a>(answer: &'a Value, path: &str) -> &'a Value {
     let words = path.split('.').filter(|w| !w.is_empty());
@@ -189,23 +201,6 @@ impl Test {
                 day.is_some_and(|day| day < today)
             })
     }
-}
-
-/// The day it is, in UTC.
-pub fn today() -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    let days = now.map_or(0, |d| d.as_secs() / 86_400) as i64;
-    // Days to a date in the calendar that begins in March, by eras of 400 years.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02}")
 }
 
 /// The handler of `page.json`, an app's or a group's.
@@ -272,43 +267,47 @@ pub fn read(r: &mut Reading) {
     {
         no_such(&["own"], "app.json, addresses,", own);
     }
+    if page.path.as_ref().is_some_and(|p| !chars::path(p)) {
+        say(says::NOT_A, &["path"], &[("kind", &"a path like /admin")]);
+    }
     for (name, read) in &page.reads {
         let place = ["reads", name, "get"];
-        if !read.get.starts_with('/') {
-            say(
-                says::NOT_A,
+        let mut must = |ok: bool, place: &[&str], kind: &str| {
+            if !ok {
+                say(says::NOT_A, place, &[("kind", &kind)]);
+            }
+        };
+        // Its sample is a file of this name, beside `expect` and its `today`.
+        let own = chars::id(name) && !matches!(name.as_str(), EXPECT | TODAY);
+        let what = "a name like an id, and not expect or today";
+        must(own, &["reads", name], what);
+        must(chars::path(&read.get), &place, "a path like /api/stats");
+        if let Some(key) = &read.key {
+            let place = ["reads", name, "key"];
+            must(
+                chars::header(&key.header),
                 &place,
-                &[("kind", &"a path that begins with /")],
+                "in a header with a plain name",
             );
         }
         for (name, take) in &read.take {
+            must(
+                chars::word(name),
+                &["reads", place[1], "take", name],
+                "a name of letters, digits, _ and -",
+            );
             let Take::Of(of) = take else { continue };
             let place = ["reads", place[1], "take", name];
-            if of.count.is_some() == of.list.is_some() {
-                say(
-                    says::NOT_A,
-                    &place,
-                    &[("kind", &"a count or a list, one of them")],
-                );
-            }
-            if of.count.is_some() && (of.first.is_some() || !of.fields.is_empty()) {
-                say(
-                    says::TOGETHER,
-                    &place,
-                    &[("one", &"count"), ("other", &"fields, first")],
-                );
-            }
+            let one = of.count.is_some() != of.list.is_some();
+            must(one, &place, "a count or a list, one of them");
+            let plain = of.count.is_none() || of.first.is_none() && of.fields.is_empty();
+            must(plain, &place, "a count without fields and first");
             let one = |t: &Test| {
                 let tests = [t.is.is_some(), t.not.is_some(), t.before.is_some()];
                 tests.iter().filter(|t| **t).count() == 1
             };
-            if !of.only.values().all(one) {
-                say(
-                    says::NOT_A,
-                    &place,
-                    &[("kind", &"tests with one of is, not and before")],
-                );
-            }
+            let tests = of.only.values().all(one);
+            must(tests, &place, "tests with one of is, not and before");
         }
     }
     if page.own.is_some() && !(page.boards.is_empty() && page.reads.is_empty()) {
@@ -322,7 +321,7 @@ pub fn read(r: &mut Reading) {
         say(says::MISSING, &[], &[("word", &"own")]);
     }
     if !page.reads.is_empty() {
-        for file in page.reads.keys().map(String::as_str).chain(["expect"]) {
+        for file in page.reads.keys().map(String::as_str).chain([EXPECT]) {
             let file = format!("samples/{file}.json");
             if !r.tree.contains_key(&file) {
                 say(says::MISSING, &["reads"], &[("word", &file)]);
@@ -337,31 +336,55 @@ pub fn read(r: &mut Reading) {
 pub fn samples(r: &mut Reading) {
     let none = Page::default();
     let page = r.page.as_ref().unwrap_or(&none);
+    // A page that was not read says nothing about its samples.
+    let read = r.page.is_some() || !r.tree.contains_key("page.json");
     let mut said = Vec::new();
     let mut answers = Map::new();
     for (file, bytes) in r.tree.iter().filter(|(f, _)| f.starts_with("samples/")) {
         let name = file["samples/".len()..].strip_suffix(".json");
-        match name.filter(|n| *n == "expect" || page.reads.contains_key(*n)) {
+        match name.filter(|n| *n == EXPECT || page.reads.contains_key(*n)) {
             Some(name) => {
                 let at = At::file(r.folder, file);
                 if let Some(answer) = json::parse(&at, bytes, &mut said) {
                     answers.insert(name.to_owned(), answer);
                 }
             }
-            None if r.page.is_some() || !r.tree.contains_key("page.json") => {
+            None if read => {
                 said.push(says::UNKNOWN_FILE.with(&[("folder", &r.folder), ("file", file)]));
             }
             None => {}
         }
     }
-    if let Some(expect) = answers.remove("expect") {
-        let today = today();
+    if let Some(expect) = answers.remove(EXPECT).filter(|_| read) {
+        let at = At::file(r.folder, "samples/expect.json");
+        // Of the day the samples are from, or a folder would turn wrong one day.
+        let today = expect[TODAY].as_str().unwrap_or_default();
+        let day = match &expect[TODAY] {
+            Value::Null if page.asks_the_day() => {
+                Some(says::MISSING.with(&[("at", &at), ("word", &TODAY)]))
+            }
+            Value::Null => None,
+            _ if chars::day(today) => None,
+            _ => Some(
+                says::NOT_A.with(&[("at", &at.to(&[TODAY])), ("kind", &"a day like 2026-12-28")]),
+            ),
+        };
+        if let Some(why) = day {
+            // Without its day no count means anything.
+            r.said.extend(said);
+            return r.said.push(why);
+        }
+        let words = expect.as_object().into_iter().flatten().map(|(w, _)| w);
+        for word in words.filter(|w| *w != TODAY && !page.reads.contains_key(*w)) {
+            let hint = says::hint(word, page.reads.keys().map(String::as_str));
+            said.push(says::UNKNOWN_WORD.with(&[("at", &at), ("word", word), ("hint", &hint)]));
+        }
         for (name, read) in &page.reads {
             let Some(answer) = answers.get(name) else {
                 continue;
             };
             for (value, take) in &read.take {
-                let got = take.of(answer, &today);
+                let got = take.of(answer, today);
                 let wanted = &expect[name][value];
                 if got != *wanted {
                     let at = At::file(r.folder, "page.json").to(&[name, value]);

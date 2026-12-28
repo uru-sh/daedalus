@@ -2,6 +2,7 @@
 //! that is wrong is set aside and the rest is read on.
 
 use crate::says::{self, hint};
+use crate::{chars, MANY};
 use serde::de::{DeserializeOwned, Error, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -59,6 +60,26 @@ pub fn parse(at: &At, bytes: &[u8], said: &mut Vec<String>) -> Option<Value> {
     }
 }
 
+/// A person can read every text in it, and it is one line, but where `lines`
+/// says that it may be more.
+pub fn seen(at: &At, value: &Value, lines: fn(&[String]) -> bool, said: &mut Vec<String>) {
+    match value {
+        Value::String(text) if !chars::seen(text, lines(&at.place)) => {
+            said.push(says::UNSEEN.with(&[("at", at)]));
+        }
+        Value::Array(all) => all.iter().for_each(|v| seen(at, v, lines, said)),
+        Value::Object(all) => {
+            for (key, v) in all {
+                if !chars::seen(key, false) {
+                    said.push(says::UNSEEN.with(&[("at", at)]));
+                }
+                seen(&at.to(&[key]), v, lines, said);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// JSON that is this type, or all that keeps it from being one.
 pub fn read<T: DeserializeOwned>(at: &At, mut value: Value, said: &mut Vec<String>) -> Option<T> {
     let before = said.len();
@@ -69,6 +90,10 @@ pub fn read<T: DeserializeOwned>(at: &At, mut value: Value, said: &mut Vec<Strin
             Ok(all) => return (said.len() == before).then_some(all),
             Err(error) => error,
         };
+        // Each one is another reading of the whole file.
+        if said.len() - before > MANY {
+            return None;
+        }
         let mut path: Vec<String> = Vec::new();
         for segment in error.path().iter() {
             match segment {
@@ -140,8 +165,9 @@ fn kind(why: &str) -> String {
         "a sequence" => "a list of texts",
         "a map" => "a group of words in { }",
         e if e.starts_with("struct ") => "a group of words in { }",
-        "a nonzero u16" | "u16" => "a port, from 1 to 65535",
-        "u8" | "u32" | "u64" | "a nonzero u32" => "a whole number, 1 or more",
+        "a nonzero u16" => "a port, from 1 to 65535",
+        "u16" => "a whole number, 65535 at most",
+        "u32" | "u64" | "a nonzero u32" => "a whole number, 1 or more",
         other => other,
     }
     .into()

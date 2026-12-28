@@ -3,7 +3,7 @@
 use crate::json::At;
 use crate::needs;
 use crate::says::{self, hint};
-use crate::{names, Reading};
+use crate::{chars, names, Reading};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -126,7 +126,7 @@ pub struct Run {
     pub environment: Map<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arguments: Vec<String>,
-    #[serde(default, skip_serializing_if = "no")]
+    /// No default: a home that holds the others back asks each one.
     pub internet: bool,
     /// Only while this optional need is met.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -155,7 +155,7 @@ pub struct Folder {
     pub keeps: Keeps,
     /// The user inside the container that owns it.
     #[serde(default)]
-    pub uid: u32,
+    pub uid: u16,
     /// The home's folder with this name, which other apps see too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shared: Option<String>,
@@ -343,12 +343,16 @@ impl App {
     }
 }
 
-pub fn id(x: &str) -> bool {
-    let mut all = x.bytes();
-    x.len() <= 40
-        && all.next().is_some_and(|b| b.is_ascii_lowercase())
-        && all.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+/// The name of a part beside the others, its container's on NixOS, and of a
+/// thing beside the other versions: the app's own for the one named like it.
+pub fn part_name(app: &str, own: &str) -> String {
+    match own == app {
+        true => app.into(),
+        false => format!("{app}-{own}"),
+    }
 }
+
+const TEXT: &str = "a text, not empty";
 
 /// What the types cannot say: every name points at something, and the words of
 /// one place go together.
@@ -358,11 +362,8 @@ struct Check<'a, 'r> {
     r: &'a mut Reading<'r>,
 }
 
-/// A path inside a container, or of an address.
-pub fn path(x: &str) -> bool {
-    x.starts_with('/') && !x.contains(':') && !x.split('/').any(|p| p == "..")
-}
-const PATH: &str = "a path that begins with /";
+const PATH: &str = "a path like /api/health, of letters, digits and . _ ~ - / ? = & %";
+const PLACE: &str = "a place in the container like /data, of letters, digits and . _ + - /";
 
 impl Check<'_, '_> {
     fn say(&mut self, what: &says::Sentence, place: &[&str], gaps: &[(&str, &dyn Display)]) {
@@ -382,7 +383,7 @@ impl Check<'_, '_> {
         }
     }
     fn ids<'k>(&mut self, place: &str, ids: impl Iterator<Item = &'k String>) {
-        for key in ids.filter(|k| !id(k)) {
+        for key in ids.filter(|k| !chars::id(k)) {
             self.say(says::BAD_ID, &[place], &[("id", key)]);
         }
     }
@@ -390,7 +391,7 @@ impl Check<'_, '_> {
     fn all(&mut self) {
         let a = self.app;
         for (place, text) in [("name", &a.name), ("about", &a.about)] {
-            self.must(!text.trim().is_empty(), &[place], "a text, not empty");
+            self.must(!text.trim().is_empty(), &[place], TEXT);
         }
         self.ids("things", a.things.keys());
         self.ids("runs", a.runs.keys());
@@ -427,8 +428,10 @@ impl Check<'_, '_> {
         }
         for (name, s) in &a.settings {
             let place = ["settings", name, "default"];
-            let plain = s.default.is_boolean() || s.default.is_number() || s.default.is_string();
-            self.must(plain, &place, "true or false, a number or a text");
+            let plain = s.default.is_boolean() || s.default.is_i64() || s.default.is_string();
+            self.must(plain, &place, "true or false, a whole number or a text");
+            let label = !s.label.trim().is_empty();
+            self.must(label, &["settings", name, "label"], TEXT);
             let chosen = |c: &String| Some(c.as_str()) == s.default.as_str();
             let among = s.choices.is_empty() || s.choices.iter().any(chosen);
             self.must(among, &place, "one of its choices");
@@ -443,31 +446,25 @@ impl Check<'_, '_> {
             if !used(name) && !a.things.values().any(with) {
                 self.say(says::UNUSED, &["things", name], &[]);
             }
-            let whole = |at: &str| {
-                let (host, rest) = at.split_once('/').unwrap_or_default();
-                host.contains('.') && !rest.is_empty() && !rest.contains([':', '@'])
-            };
             const IMAGE: &str =
                 "a whole image name without a version, like docker.io/library/redis";
-            self.must(whole(&t.from.at), &["things", name, "from", "at"], IMAGE);
+            self.must(
+                chars::image(&t.from.at),
+                &["things", name, "from", "at"],
+                IMAGE,
+            );
             let place = ["things", name, "source", "at"];
             match t.source.kind {
-                News::Image => self.must(whole(&t.source.at), &place, IMAGE),
+                News::Image => self.must(chars::image(&t.source.at), &place, IMAGE),
                 _ => {
-                    let owner = t.source.at.split_once('/');
-                    let ok = owner.is_some_and(|(o, r)| {
-                        !o.is_empty() && !r.is_empty() && !r.contains('/') && !o.contains('.')
-                    });
+                    let ok = chars::repository(&t.source.at);
                     self.must(ok, &place, "an owner and a repository, like somebody/notes");
                 }
             }
             if let Some(tag) = &t.source.tag {
                 let place = ["things", name, "source", "tag"];
-                self.must(
-                    tag.contains("{version}"),
-                    &place,
-                    "a text with {version} in it",
-                );
+                let what = "a tag with {version} in it, like v{version}";
+                self.must(chars::tag(tag), &place, what);
             }
             for other in &t.with {
                 self.points(&a.things, "things", other, &["things", name, "with"]);
@@ -482,22 +479,17 @@ impl Check<'_, '_> {
         self.points(&a.things, "things", thing, &["runs", name]);
         for (id, to) in &r.folders {
             self.points(&a.folders, "folders", id, &place("folders"));
-            self.must(path(to), &["runs", name, "folders", id], PATH);
+            self.must(chars::place(to), &["runs", name, "folders", id], PLACE);
         }
         for (id, to) in &r.files {
             self.points(&a.files, "files", id, &place("files"));
-            self.must(path(to), &["runs", name, "files", id], PATH);
+            self.must(chars::place(to), &["runs", name, "files", id], PLACE);
         }
         for (key, value) in &r.environment {
             let at = self.at.to(&["runs", name, "environment", key]);
-            let letters = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-            let ok = key.bytes().all(letters) && !key.starts_with(|c: char| c.is_ascii_digit());
-            let variable = "the name of a variable: letters, digits and _";
-            self.must(
-                ok && !key.is_empty(),
-                &["runs", name, "environment", key],
-                variable,
-            );
+            let what = "the name of a variable: letters, digits and _";
+            let place = ["runs", name, "environment", key];
+            self.must(chars::variable(key), &place, what);
             names::check(a, &at, value, None, &mut self.r.said);
         }
         for name in r.arguments.iter().flat_map(|v| names::all(v)) {
@@ -515,7 +507,7 @@ impl Check<'_, '_> {
             self.say(says::BEFORE_ITSELF, &place("dependsOn"), &[]);
         }
         if let Some(at) = r.ready.as_ref().and_then(|r| r.path.as_ref()) {
-            self.must(path(at), &["runs", name, "ready", "path"], PATH);
+            self.must(chars::path(at), &["runs", name, "ready", "path"], PATH);
         }
         let long = r.stop_seconds.is_some_and(|s| s.get() > 120);
         self.must(!long, &place("stopSeconds"), "120 at most");
@@ -533,17 +525,16 @@ impl Check<'_, '_> {
             if !a.runs.values().any(|r| r.folders.contains_key(name)) {
                 self.say(says::UNUSED, &["folders", name], &[]);
             }
-            if let Some(shared) = f.shared.as_ref().filter(|s| !id(s)) {
+            if let Some(shared) = f.shared.as_ref().filter(|s| !chars::id(s)) {
                 self.say(
                     says::BAD_ID,
                     &["folders", name, "shared"],
                     &[("id", shared)],
                 );
             }
-            let inside = |p: &String| !p.split('/').any(|w| matches!(w, "" | "." | ".."));
             let part = f.part.as_ref();
             self.must(
-                part.is_none_or(|p| f.shared.is_some() && inside(p)),
+                part.is_none_or(|p| f.shared.is_some() && chars::part(p)),
                 &["folders", name, "part"],
                 "a folder inside a shared one",
             );
@@ -612,25 +603,16 @@ impl Check<'_, '_> {
             }
         }
         if let Some(health) = &w.health {
-            self.must(path(health), &place("health"), PATH);
+            self.must(chars::path(health), &place("health"), PATH);
         }
         let home = w.sign_in == Some(SignIn::Home);
-        let header = |h: &str| {
-            h.starts_with(|c: char| c.is_ascii_alphabetic())
-                && h.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        };
         const BEHIND: &str = "with \"signIn\": \"home\"";
         if let Some(open) = &w.open {
             self.must(home, &place("open"), BEHIND);
-            let plain = |p: &String| {
-                p.len() > 1
-                    && path(p)
-                    && p.bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"._/-".contains(&b))
-            };
-            let all = open.paths.iter().chain(&open.prefixes).all(plain);
+            let mut all = open.paths.iter().chain(&open.prefixes);
+            let all = all.all(|p| chars::open(p));
             self.must(all, &place("open"), "paths like /api, not / itself");
-            let all = open.headers.iter().all(|h| header(h));
+            let all = open.headers.iter().all(|h| chars::header(h));
             self.must(
                 all,
                 &["addresses", name, "open", "headers"],
@@ -640,10 +622,13 @@ impl Check<'_, '_> {
         if let Some(who) = &w.signed_in_as {
             self.must(home, &place("signedInAs"), BEHIND);
             self.must(
-                header(&who.header),
+                chars::header(&who.header),
                 &place("signedInAs"),
                 "in a header with a plain name",
             );
+            let plain = who.user.as_ref().is_none_or(|u| chars::person(u));
+            let what = "a user of letters, digits and . _ - @";
+            self.must(plain, &["addresses", name, "signedInAs", "user"], what);
             let ways = [
                 who.claim.is_some(),
                 who.user.is_some(),
@@ -674,11 +659,13 @@ impl Check<'_, '_> {
         }
         let paths = n.callbacks.iter().chain(&n.logout);
         for x in paths.chain(&n.launch).chain(&n.path) {
-            self.must(path(x), &["needs", name], PATH);
+            self.must(chars::path(x), &["needs", name], PATH);
         }
-        for also in n.also.iter().filter(|a| !id(a)) {
+        for also in n.also.iter().filter(|a| !chars::id(a)) {
             self.say(says::BAD_ID, &place("also"), &[("id", also)]);
         }
+        let plain = n.extensions.iter().all(|x| chars::word(x));
+        self.must(plain, &place("extensions"), "names of extensions");
         let missing: &[&str] = match name {
             "sign-in" if n.callbacks.is_empty() => &["callbacks"],
             "exit" | "graphics" if n.runs.is_empty() => &["runs"],
@@ -712,7 +699,7 @@ pub fn read(r: &mut Reading) {
             ("id", &app.id),
         ];
         r.said.push(says::OTHER_ID.with(&gaps));
-    } else if !id(&app.id) {
+    } else if !chars::id(&app.id) {
         r.said
             .push(says::BAD_ID.with(&[("at", &at.to(&["id"])), ("id", &app.id)]));
     }

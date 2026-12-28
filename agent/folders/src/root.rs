@@ -1,9 +1,11 @@
 //! Where folders are: on a disk, or packed into the program. Both come out as
 //! the same names and bytes, so what a folder says does not depend on it.
 
+use crate::app::{part_name, App};
 use crate::says;
 use crate::{walk, Entry, From, GroupEntry, Index, Problem, Reading, Tree};
-use crate::{GROUP_KINDS, KINDS, MOST};
+use crate::{DEEP, FILES, GROUP_KINDS, KINDS, MOST};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -12,31 +14,44 @@ use std::path::Path;
 pub struct Root {
     pub(crate) from: From,
     pub(crate) folders: BTreeMap<String, Found>,
-    /// Names that are taken by what the reader before this one reads (17.10).
-    pub(crate) old: BTreeSet<String>,
+    /// Names that are taken by what the reader before this one reads, each with
+    /// what it calls its containers and versions (17.10).
+    pub(crate) old: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// One folder, before anybody looks at what the files say.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Found {
     tree: Tree,
+    group: bool,
     /// The folders in it, where it is a group.
     inside: BTreeMap<String, Found>,
     /// What went wrong while it was taken in.
     said: Vec<String>,
 }
 
+/// What was taken in so far.
+#[derive(Default)]
+struct Taken {
+    bytes: u64,
+    files: usize,
+    /// It is more than a folder may be, and nothing more is looked at.
+    over: bool,
+}
+
 impl Root {
     /// The folders of `at`. One that is not there has none.
     pub fn on_disk(from: From, at: &Path) -> Self {
-        let (mut folders, mut old) = (BTreeMap::new(), BTreeSet::new());
+        let (mut folders, mut old) = (BTreeMap::new(), BTreeMap::new());
         for (name, dir) in listed(at) {
             let link = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_symlink());
             if !link && !dir.is_dir() {
                 continue;
             }
             if !link && is_old(|file| dir.join(file).exists()) {
-                old.insert(name);
+                let file = std::fs::read(dir.join("module.json"));
+                let names = old_names(&name, &file.unwrap_or_default());
+                old.insert(name, names);
             } else {
                 folders.insert(name.clone(), Found::on_disk(&name, &dir));
             }
@@ -52,7 +67,7 @@ impl Root {
         Self {
             from,
             folders: BTreeMap::from([(name.into_owned(), found)]),
-            old: BTreeSet::new(),
+            old: BTreeMap::new(),
         }
     }
 
@@ -71,7 +86,10 @@ impl Root {
         Self {
             from,
             folders: new.into_iter().map(|(n, t)| (n, Found::whole(t))).collect(),
-            old: old.into_keys().collect(),
+            old: old
+                .into_iter()
+                .map(|(id, t)| (id.clone(), old_names(&id, &t["module.json"])))
+                .collect(),
         }
     }
 
@@ -84,6 +102,67 @@ impl Root {
 /// with the one before it (17.10).
 fn is_old(has: impl Fn(&str) -> bool) -> bool {
     has("module.json") && !has("app.json")
+}
+
+/// What such a folder calls its containers and its versions. One with code of
+/// its own names its containers itself.
+fn old_names(id: &str, file: &[u8]) -> BTreeSet<String> {
+    let m: Value = serde_json::from_slice(file).unwrap_or_default();
+    let all = |of: &str| m[of].as_object().into_iter().flatten();
+    let runs = all("runs").map(|(run, _)| match m.get("native") {
+        None => part_name(id, run),
+        Some(_) => run.clone(),
+    });
+    let pins = all("components").filter_map(|(_, c)| c["pin"].as_str().map(Into::into));
+    runs.chain(pins).chain([id.into()]).collect()
+}
+
+/// What an app's versions, containers and secrets are called.
+fn names_of(app: &App) -> BTreeSet<String> {
+    let parts = app.things.keys().chain(app.runs.keys());
+    let parts = parts.map(|own| part_name(&app.id, own));
+    // A sealed secret is a file of this name, and of no container.
+    let secrets = app.secrets.keys().map(|s| secret_name(&app.id, s));
+    parts.chain(secrets).chain([app.id.clone()]).collect()
+}
+fn secret_name(app: &str, own: &str) -> String {
+    format!("{SECRET}{app}-{own}")
+}
+const SECRET: &str = "the secret ";
+
+/// What Daedalus itself calls something on a computer: a container, a service,
+/// a folder of the state, a name of the home.
+fn core(name: &str) -> bool {
+    const NAMES: [&str; 24] = [
+        "ai",
+        "books",
+        "builder",
+        "builds",
+        "controller",
+        "daedalus",
+        "database",
+        "door",
+        "id",
+        "image-prune",
+        "pg",
+        "rootless-ready",
+        "settings",
+        "sign-in",
+        "tv",
+        "zot",
+        "the secret claude-mcp-json",
+        "the secret cloudflare-api-token",
+        "the secret github-app-pem",
+        "the secret github-app-webhook-secret",
+        "the secret github-ssh-key",
+        "the secret hc-ping-key",
+        "the secret mail-relay-password",
+        "the secret vercel-api-token",
+    ];
+    let begins = ["daedalus-", "network-"]
+        .iter()
+        .any(|b| name.starts_with(b));
+    begins || NAMES.contains(&name)
 }
 
 /// By name, without the ones that begin with a dot.
@@ -104,7 +183,9 @@ impl Found {
                 .push(says::LINK.with(&[("folder", &name), ("file", &name)]));
             return found;
         }
+        let mut taken = Taken::default();
         if dir.join("group.json").exists() {
+            found.group = true;
             for (file, path) in listed(dir) {
                 let real = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir());
                 if real {
@@ -112,14 +193,13 @@ impl Found {
                         .inside
                         .insert(file.clone(), Self::on_disk(&file, &path));
                 } else {
-                    found.take(name, &path, &file, &mut 0);
+                    found.take(name, &path, &file, 1, &mut taken);
                 }
             }
-            return found;
+        } else {
+            found.take(name, dir, "", 0, &mut taken);
         }
-        let mut size = 0;
-        found.take(name, dir, "", &mut size);
-        if size > MOST {
+        if taken.over {
             // Half of it is not a folder to judge.
             found.tree.clear();
         }
@@ -127,7 +207,10 @@ impl Found {
     }
 
     /// `path`, which is `file` in the folder, and all under it.
-    fn take(&mut self, name: &str, path: &Path, file: &str, size: &mut u64) {
+    fn take(&mut self, name: &str, path: &Path, file: &str, deep: usize, taken: &mut Taken) {
+        if taken.over {
+            return;
+        }
         let unreadable = |why: &std::io::Error| {
             says::UNREADABLE.with(&[("folder", &name), ("file", &file), ("why", &why.kind())])
         };
@@ -138,19 +221,29 @@ impl Found {
         if is.is_symlink() {
             self.said
                 .push(says::LINK.with(&[("folder", &name), ("file", &file)]));
-        } else if is.is_dir() {
+            return;
+        }
+        if deep > DEEP || taken.files > FILES {
+            taken.over = true;
+            return self.said.push(says::TOO_MANY.with(&[("folder", &name)]));
+        }
+        taken.files += 1;
+        if is.is_dir() {
             for (inside, path) in listed(path) {
                 let slash = if file.is_empty() { "" } else { "/" };
-                self.take(name, &path, &format!("{file}{slash}{inside}"), size);
+                self.take(
+                    name,
+                    &path,
+                    &format!("{file}{slash}{inside}"),
+                    deep + 1,
+                    taken,
+                );
             }
         } else if is.is_file() {
-            *size += is.len();
-            if *size > MOST {
-                let why = says::TOO_BIG.with(&[("folder", &name)]);
-                if !self.said.contains(&why) {
-                    self.said.push(why);
-                }
-                return;
+            taken.bytes += is.len();
+            if taken.bytes > MOST {
+                taken.over = true;
+                return self.said.push(says::TOO_BIG.with(&[("folder", &name)]));
             }
             match std::fs::read(path) {
                 Ok(bytes) => {
@@ -171,6 +264,7 @@ impl Found {
             found.tree = tree;
             return found;
         }
+        found.group = true;
         let mut inside: BTreeMap<String, Tree> = BTreeMap::new();
         for (path, bytes) in tree {
             match path.split_once('/') {
@@ -191,16 +285,19 @@ impl Found {
     }
 }
 
-/// One folder into the index: whole, or its sentences.
+/// One folder into the index: whole, or its sentences. Either way its name is
+/// taken.
 pub(crate) fn read(index: &mut Index, from: From, name: &str, found: &Found) {
-    if !found.tree.contains_key("group.json") {
+    if !found.group {
         return app(index, from, name, None, found);
     }
     let there: Vec<String> = found.inside.keys().cloned().collect();
     let mut r = Reading::new(name, from, &found.tree, &there);
     r.said.extend(found.said.iter().cloned());
-    r.through(GROUP_KINDS);
-    if r.said.is_empty() && index.has(name) {
+    if !found.tree.is_empty() {
+        r.through(GROUP_KINDS);
+    }
+    if !index.ids.insert(name.into()) {
         r.said.push(says::TAKEN.with(&[("id", &name)]));
     }
     let Reading {
@@ -226,7 +323,7 @@ pub(crate) fn read(index: &mut Index, from: From, name: &str, found: &Found) {
     }
     // Its apps are complete without it, so a wrong group stops none of them.
     for (inside, found) in &found.inside {
-        if found.tree.contains_key("group.json") {
+        if found.group {
             let why = says::GROUP_IN_GROUP.with(&[("folder", inside)]);
             index.say(from, &format!("{name}/{inside}"), vec![why]);
         } else {
@@ -243,8 +340,17 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
     if !found.tree.is_empty() || found.said.is_empty() {
         r.through(KINDS);
     }
-    if r.said.is_empty() && index.has(name) {
+    if !index.ids.insert(name.into()) {
         r.said.push(says::TAKEN.with(&[("id", &name)]));
+    } else if core(name) {
+        r.said
+            .push(says::CORE.with(&[("folder", &folder), ("id", &name)]));
+    } else if let Some(app) = r.app.as_ref().filter(|_| r.said.is_empty()) {
+        let names = names_of(app);
+        r.said.extend(index.meets(&folder, &names));
+        if r.said.is_empty() {
+            index.claim(name, &names);
+        }
     }
     let named = |f: &String, of: &str| f.starts_with(of);
     let files = r
@@ -282,8 +388,26 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
 }
 
 impl Index {
-    fn has(&self, id: &str) -> bool {
-        self.apps.contains_key(id) || self.groups.contains_key(id) || self.old.contains(id)
+    pub(crate) fn claim(&mut self, id: &str, names: &BTreeSet<String>) {
+        for name in names {
+            self.names.insert(name.clone(), id.into());
+        }
+    }
+    /// The first of `names` that something else has.
+    fn meets(&self, folder: &str, names: &BTreeSet<String>) -> Option<String> {
+        names.iter().find_map(|name| {
+            let whose = match self.names.get(name) {
+                Some(id) if id == name => format!("the app {id}"),
+                Some(id) if name.starts_with(SECRET) => format!("a secret of {id}"),
+                Some(id) => format!("a part of {id}"),
+                None if core(name) => "Daedalus itself".into(),
+                None => return None,
+            };
+            let name = name.strip_prefix(SECRET).unwrap_or(name);
+            let gaps: [(&str, &dyn std::fmt::Display); 3] =
+                [("folder", &folder), ("name", &name), ("what", &whose)];
+            Some(says::MEETS.with(&gaps))
+        })
     }
     /// What else is wrong with a folder.
     pub fn say(&mut self, from: From, folder: &str, said: Vec<String>) {

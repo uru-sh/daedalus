@@ -1,50 +1,15 @@
 //! Every sentence, said by a folder that deserves it. The first ones are the
 //! table of the contract, word for word.
 
+mod kit;
+
 use daedalus_folders::says::{self, Sentence};
 use daedalus_folders::{home, From, Index, Root, Tree};
+use kit::{app, notes, own, read, said, with, NOTES};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-const NOTES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../nix/tests/folders");
-
-/// The files of the sample app, `app.json` and the others.
-fn notes() -> Tree {
-    let mut tree = Tree::new();
-    for file in [
-        "app.json",
-        "icon.svg",
-        "page.json",
-        "files/rules.txt",
-        "samples/stats.json",
-        "samples/all.json",
-        "samples/expect.json",
-        "versions.json",
-        "README.md",
-    ] {
-        let path = Path::new(NOTES).join("notes").join(file);
-        tree.insert(file.into(), std::fs::read(path).unwrap());
-    }
-    tree
-}
-
-/// `tree` with the value at `path` of one of its files another one; null takes
-/// it out.
-fn with(mut tree: Tree, file: &str, path: &str, value: Value) -> Tree {
-    let mut all: Value = serde_json::from_slice(&tree[file]).unwrap();
-    let (parent, last) = path.rsplit_once('/').unwrap();
-    let parent = all.pointer_mut(parent).unwrap().as_object_mut().unwrap();
-    match value {
-        Value::Null => parent.remove(last),
-        value => parent.insert(last.into(), value),
-    };
-    tree.insert(file.into(), all.to_string().into());
-    tree
-}
-fn app(path: &str, value: Value) -> Tree {
-    with(notes(), "app.json", path, value)
-}
 fn file(name: &str, bytes: &[u8]) -> Tree {
     let mut tree = notes();
     tree.insert(name.into(), bytes.into());
@@ -56,19 +21,12 @@ fn without(name: &str) -> Tree {
     tree
 }
 
-fn read(from: From, folders: &[(&str, Tree)]) -> Index {
-    let mut all = Tree::new();
-    for (folder, tree) in folders {
-        let files = tree.iter();
-        all.extend(files.map(|(file, bytes)| (format!("{folder}/{file}"), bytes.clone())));
-    }
-    Root::packed(from, all).walk()
-}
-fn said(index: Index) -> Vec<String> {
-    index.problems.into_iter().map(|p| p.says).collect()
-}
-fn own(tree: Tree) -> Vec<String> {
-    said(read(From::Own, &[("notes", tree)]))
+fn packed(from: From, tree: Tree) -> Root {
+    let files = tree.into_iter();
+    Root::packed(
+        from,
+        files.map(|(f, b)| (format!("notes/{f}"), b)).collect(),
+    )
 }
 
 fn group() -> Tree {
@@ -114,11 +72,7 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
         (says::NO_PICTURE, own(without("icon.svg")),
             "notes: add icon.svg or icon.png"),
         (says::TAKEN, {
-            let packed = |from| {
-                let files = notes().into_iter();
-                Root::packed(from, files.map(|(f, b)| (format!("notes/{f}"), b)).collect())
-            };
-            let index = daedalus_folders::walk(&[packed(From::Daedalus), packed(From::Own)]);
+            let index = daedalus_folders::walk(&[packed(From::Daedalus, notes()), packed(From::Own, notes())]);
             assert_eq!(index.apps["notes"].from, From::Daedalus);
             said(index)
         }, "There is already an app called notes. Give this folder and its id another name, for example notes-2"),
@@ -179,7 +133,38 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
         (says::NOT_ONE_OF, own(app("/category", json!("houshold"))),
             "notes/app.json, category: \"houshold\" is not one of media, household, health, games, ai, messages, work, network, system. Did you mean \"household\"?"),
         (says::BAD_ID, own(app("/secrets/The_Key", json!({}))),
-            "notes/app.json, secrets: \"The_Key\" cannot be an id. Use small letters, digits and \"-\", a letter first, 40 at most"),
+            "notes/app.json, secrets: \"The_Key\" cannot be an id. Use small letters, digits and \"-\", a letter first, no \"-\" last, 40 at most"),
+        (says::MEETS, {
+            // `notes` has a part `db`, and beside it is an app `notes-db`.
+            let mut db = with(notes(), "app.json", "/id", json!("notes-db"));
+            db = with(db, "app.json", "/name", json!("Notes db"));
+            said(read(From::Own, &[("notes", with_part("db")), ("notes-db", db)]))
+        }, "notes-db: the name notes-db is already taken by a part of notes. Give one of the two another name"),
+        (says::CORE, {
+            let id = with(notes(), "app.json", "/id", json!("id"));
+            said(read(From::Own, &[("id", id)]))
+        }, "id: Daedalus itself uses the name id. Give this folder and its id another name, for example id-2"),
+        (says::NOT_HELD, read(From::Own, &[("notes", app("/runs/notes/internet", json!(false)))])
+            .apps["notes"].not_yet(),
+            "Notes says it needs no internet. This home does not hold it back yet"),
+        (says::TOO_MANY, disk("many", |dir| {
+            for n in 0..500 {
+                std::fs::write(dir.join(format!("files/{n}")), "").unwrap();
+            }
+        }), "notes: the folder has more than 500 files, or folders more than 8 deep. They belong in the container"),
+        (says::TOO_MANY, disk("deep", |dir| {
+            std::fs::create_dir_all(dir.join("files/2/3/4/5/6/7/8/9")).unwrap();
+        }), "notes: the folder has more than 500 files, or folders more than 8 deep. They belong in the container"),
+        (says::FILE_NAME, own(file("files/two words", b"")),
+            "notes: \"files/two words\" cannot be the name of a file. Use letters, digits, \".\", \"_\" and \"-\""),
+        (says::UNSEEN, own(app("/about", json!("One\nTwo"))),
+            "notes/app.json, about: there is a line break in it, or a character nobody can see. Take it out"),
+        (says::MISSING, own(app("/runs/notes/internet", Value::Null)),
+            "notes/app.json, runs.notes: \"internet\" is missing"),
+        (says::MISSING, own(with(notes(), "samples/expect.json", "/today", Value::Null)),
+            "notes/samples/expect.json: \"today\" is missing"),
+        (says::NOT_A, own(app("/folders/data/uid", json!(70000))),
+            "notes/app.json, folders.data.uid: this must be a whole number, 65535 at most"),
         (says::NO_SUCH, own(app("/addresses/web/run", json!("server"))),
             "notes/app.json, addresses.web.run: runs has no \"server\""),
         (says::NO_SUCH, own(with(notes(), "page.json", "/runningVersion", json!("stats.name"))),
@@ -216,6 +201,18 @@ fn disk(name: &str, change: impl Fn(&Path)) -> Vec<String> {
     said(Root::on_disk(From::Own, &root).walk())
 }
 
+/// The sample with a second thing and a second container, both called `part`.
+fn with_part(part: &str) -> Tree {
+    let mut tree = notes();
+    let all: Value = serde_json::from_slice(&tree["app.json"]).unwrap();
+    let mut run = all["runs"]["notes"].clone();
+    run.as_object_mut().unwrap().remove("environment");
+    for (at, value) in [("things", all["things"]["notes"].clone()), ("runs", run)] {
+        tree = with(tree, "app.json", &format!("/{at}/{part}"), value);
+    }
+    tree
+}
+
 #[test]
 fn every_sentence_is_said_word_for_word() {
     let mut met = BTreeSet::new();
@@ -246,7 +243,12 @@ fn every_sentence_is_said_word_for_word() {
         // Root reads everything, and tests run as root in a container.
         let why = "notes: \"README.md\" cannot be read (permission denied)";
         assert!(shut.is_empty() || shut == [why], "{shut:?}");
-        met.extend([says::LINK.what, says::UNREADABLE.what]);
+        met.extend([
+            says::LINK.what,
+            says::UNREADABLE.what,
+            // `twenty_mistakes_are_enough` has it.
+            says::MORE.what,
+        ]);
         let all: BTreeSet<_> = says::ALL.iter().map(|s| s.what).collect();
         assert_eq!(met, all, "a sentence no folder here deserves");
     }
@@ -295,6 +297,80 @@ fn one_folder_never_stops_another() {
     assert_eq!(index.apps.keys().collect::<Vec<_>>(), ["a", "c"]);
     assert!(index.problems.iter().all(|p| p.folder == "b"));
     assert_eq!(index.problems.len(), 1, "{:?}", index.problems);
+}
+
+/// Twenty, and then that there are more: a broken file is not a book.
+#[test]
+fn twenty_mistakes_are_enough() {
+    let mut tree = notes();
+    for n in 0..200 {
+        tree = with(tree, "app.json", &format!("/word{n}"), json!(1));
+    }
+    let got = own(tree);
+    assert_eq!(got.len(), 21);
+    assert_eq!(got[20], "notes: and more. Put these right first");
+}
+
+/// A wrong folder is still the one of its name: another app with that name does
+/// not come in its place, with this one's data.
+#[test]
+fn a_wrong_folder_keeps_its_name() {
+    let broken = {
+        let mut tree = notes();
+        tree.insert("app.json".into(), b"{".to_vec());
+        tree
+    };
+    let index = daedalus_folders::walk(&[packed(From::Own, broken), packed(From::Own, notes())]);
+    assert!(index.apps.is_empty());
+    let taken = "There is already an app called notes. Give this folder and its id another name, for example notes-2";
+    assert_eq!(index.problems.last().unwrap().says, taken);
+}
+
+/// Two folders never share the name of a container, a version or a secret, and
+/// none takes one of Daedalus itself.
+#[test]
+fn names_that_meet_are_told_before_anything_is_built() {
+    let named = |id: &str| with(notes(), "app.json", "/id", json!(id));
+    let secret = |tree, own: &str| with(tree, "app.json", &format!("/secrets/{own}"), json!({}));
+    let two = |a: (&str, Tree), b: (&str, Tree)| said(read(From::Own, &[a, b]));
+    assert_eq!(
+        two(("notes", secret(notes(), "a-b")), ("notes-a", secret(named("notes-a"), "b"))),
+        ["notes-a: the name notes-a-b is already taken by a secret of notes. Give one of the two another name"]
+    );
+    // The same word for a secret of one and a container of the other is none.
+    assert!(two(
+        ("notes", secret(notes(), "db")),
+        ("notes-db", named("notes-db"))
+    )
+    .is_empty());
+    for id in ["daedalus-notes", "pg", "database", "door", "settings"] {
+        let got = said(read(From::Own, &[(id, named(id))]));
+        assert!(
+            got.iter()
+                .any(|s| s.contains("Daedalus itself uses the name")),
+            "{id}: {got:?}"
+        );
+    }
+}
+
+/// A group has one size, whatever it is cut into.
+#[test]
+fn a_group_is_as_large_as_a_folder() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("folders-shelf");
+    let _ = std::fs::remove_dir_all(&root);
+    for (name, bytes) in group() {
+        let path = root.join("desk").join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    for part in ["one", "two", "three"] {
+        std::fs::write(root.join("desk").join(part), vec![b'x'; 1024 * 1024]).unwrap();
+    }
+    let got = said(Root::on_disk(From::Own, &root).walk());
+    assert_eq!(
+        got,
+        ["desk: the folder is larger than 2 MB. Large files belong in the container"]
+    );
 }
 
 /// `order` names a lamp nobody has, and does not name a folder that is there.
@@ -405,14 +481,4 @@ fn what_we_know_of_it_is_accepted_and_handed_to_nobody() {
         assert_eq!(json(&known), json(&plain));
         assert!(!json(&known).to_string().contains("AGENTS"));
     }
-}
-
-#[test]
-fn today_is_a_day() {
-    let today = daedalus_folders::page::today();
-    assert_eq!(today.len(), 10);
-    assert!(
-        ("2026-01-01".."2100-01-01").contains(&today.as_str()),
-        "{today}"
-    );
 }

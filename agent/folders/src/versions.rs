@@ -2,6 +2,7 @@
 //! section 6). The list Daedalus publishes says the same about its own.
 
 use crate::app::choices;
+use crate::chars;
 use crate::json::At;
 use crate::says;
 use crate::Reading;
@@ -49,6 +50,15 @@ pub fn read(r: &mut Reading) {
                 ("at", &at.to(&["things"])),
                 ("place", &"app.json, things,"),
                 ("id", thing),
+            ]));
+        }
+        if !chars::version(&v.version) {
+            r.said.push(says::NOT_A.with(&[
+                ("at", &at.to(&["things", thing, "version"])),
+                (
+                    "kind",
+                    &"a version like 1.4.0, of letters, digits and . _ -",
+                ),
             ]));
         }
         for (platform, build) in &v.builds {

@@ -19,6 +19,6 @@
     "web": { "run": "myspeed", "port": 5216, "health": "/favicon.ico", "signIn": "home" }
   },
   "needs": {
-    "metrics": { "optional": "Its page shows the last test, and no line of the week.", "path": "/api/prometheus/metrics" }
+    "metrics": { "optional": "The Network page shows no speed tests.", "path": "/api/prometheus/metrics" }
   }
 }

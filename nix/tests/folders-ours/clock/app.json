@@ -13,7 +13,7 @@
   },
   "runs": {
     "clock": {
-      "internet": true,
+      "internet": false,
       "folders": { "data": "/data" },
       "environment": {
         "NOTES_URL": "@app.url@",

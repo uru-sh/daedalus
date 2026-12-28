@@ -29,12 +29,18 @@ sentences! {
         "{folder}: add icon.svg or icon.png";
     TAKEN: "Name taken",
         "There is already an app called {id}. Give this folder and its id another name, for example {id}-2";
+    MEETS: "Two names that meet",
+        "{folder}: the name {name} is already taken by {what}. Give one of the two another name";
+    CORE: "A name of Daedalus",
+        "{folder}: Daedalus itself uses the name {id}. Give this folder and its id another name, for example {id}-2";
     UNMET: "A need nobody meets",
         "{name} needs {need}, and no app here offers one. Add {who} that offers \"{offer}\"";
     NO_VERSION: "No version",
         "{folder}: nobody said which version works. Add versions.json, or choose one on its page";
     NOT_HERE: "Not for this computer",
         "{name} has no build for this computer ({platform})";
+    NOT_HELD: "Says it needs no internet",
+        "{name} says it needs no internet. This home does not hold it back yet";
     NOTHING: "A name that is nothing",
         "{at}: @{name}@ is used, but {place} has no \"{id}\"";
     SAMPLE: "Sample does not match",
@@ -51,10 +57,16 @@ sentences! {
         "{folder}: \"{file}\" is a link to somewhere else. Put the file itself in the folder";
     TOO_BIG: "Too big",
         "{folder}: the folder is larger than 2 MB. Large files belong in the container";
+    TOO_MANY: "Too many files",
+        "{folder}: the folder has more than 500 files, or folders more than 8 deep. They belong in the container";
+    FILE_NAME: "Not a name for a file",
+        "{folder}: \"{file}\" cannot be the name of a file. Use letters, digits, \".\", \"_\" and \"-\"";
     UNREADABLE: "Not readable",
         "{folder}: \"{file}\" cannot be read ({why})";
     NOT_TEXT: "Not text",
         "{at}: this file is not UTF-8 text";
+    UNSEEN: "A character nobody sees",
+        "{at}: there is a line break in it, or a character nobody can see. Take it out";
     NOT_JSON: "Not JSON",
         "{at}: this is not JSON ({why})";
     NOT_A_PICTURE: "Not a picture",
@@ -72,7 +84,7 @@ sentences! {
     NOT_ONE_OF: "Not one of the choices",
         "{at}: \"{word}\" is not one of {choices}.{hint}";
     BAD_ID: "Not a name for an id",
-        "{at}: \"{id}\" cannot be an id. Use small letters, digits and \"-\", a letter first, 40 at most";
+        "{at}: \"{id}\" cannot be an id. Use small letters, digits and \"-\", a letter first, no \"-\" last, 40 at most";
     NO_SUCH: "Points at nothing",
         "{at}: {place} has no \"{id}\"";
     UNUSED: "Used by nothing",
@@ -81,6 +93,9 @@ sentences! {
         "{at}: \"{one}\" and \"{other}\" do not go together";
     BEFORE_ITSELF: "Waits for itself",
         "{at}: it waits for itself";
+
+    MORE: "Many mistakes",
+        "{folder}: and more. Put these right first";
 
     // Names in a value.
     NO_SUCH_NAME: "Not a name",
@@ -103,7 +118,7 @@ impl Sentence {
                 break;
             };
             match gaps.iter().find(|(name, _)| *name == gap) {
-                Some((_, value)) => said.push_str(&value.to_string()),
+                Some((_, value)) => said.push_str(&plain(&value.to_string())),
                 None => said.push_str(&format!("{{{gap}}}")),
             }
             rest = after;
@@ -112,8 +127,22 @@ impl Sentence {
     }
 }
 
+const LONGEST: usize = 200;
+
+/// What a folder says, as a page and a terminal may show it.
+fn plain(value: &str) -> String {
+    let shown = |c: char| if c.is_control() { ' ' } else { c };
+    match value.char_indices().nth(LONGEST) {
+        None => value.chars().map(shown).collect(),
+        Some((end, _)) => value[..end].chars().map(shown).chain(['…']).collect(),
+    }
+}
+
 /// The word somebody meant, if one is close enough.
 pub fn closest<'a>(word: &str, words: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    if word.len() > LONGEST {
+        return None;
+    }
     let near = |w: &str| distance(&word.to_lowercase(), &w.to_lowercase());
     let allowed = (word.len() / 3).max(1);
     let all = words.into_iter().map(|w| (near(w), w));

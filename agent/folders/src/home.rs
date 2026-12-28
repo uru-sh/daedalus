@@ -36,6 +36,19 @@ impl Index {
 }
 
 impl Entry {
+    /// What it is told of, and no home does yet: a part that needs no internet
+    /// has it all the same (17.12).
+    pub fn not_yet(&self) -> Vec<String> {
+        let runs = &self.app.runs;
+        let without = runs.iter().filter(|(_, r)| !r.internet);
+        let mut who: Vec<_> = without.map(|(run, _)| format!("The part {run}")).collect();
+        if !who.is_empty() && who.len() == runs.len() {
+            who = vec![self.app.name.clone()];
+        }
+        let say = |name: &String| says::NOT_HELD.with(&[("name", name)]);
+        who.iter().map(say).collect()
+    }
+
     /// Nobody said which version works.
     pub fn no_version(&self) -> String {
         says::NO_VERSION.with(&[("folder", &self.app.id)])

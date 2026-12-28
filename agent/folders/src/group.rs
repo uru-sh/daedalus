@@ -35,7 +35,7 @@ pub fn read(r: &mut Reading) {
             ("file", &"group.json"),
             ("id", &group.id),
         ]));
-    } else if !crate::app::id(&group.id) {
+    } else if !crate::chars::id(&group.id) {
         let at = At::file(r.folder, "group.json").to(&["id"]);
         r.said
             .push(says::BAD_ID.with(&[("at", &at), ("id", &group.id)]));

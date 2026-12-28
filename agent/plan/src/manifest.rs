@@ -87,6 +87,12 @@ fn offer(m: &Value, p: &Value) -> bool {
 }
 
 pub(crate) fn accepts(spec: &Value, x: &Value) -> bool {
+    // One line: a value becomes a line of a file or a word of a command.
+    let line = |x: &Value| {
+        x.as_str()
+            .filter(|x| !x.bytes().any(|b| b.is_ascii_control()))
+            .is_some()
+    };
     match spec["type"].as_str().unwrap_or("") {
         "boolean" => x.is_boolean(),
         "integer" | "duration" => x.as_i64().is_some_and(|i| {
@@ -94,12 +100,12 @@ pub(crate) fn accepts(spec: &Value, x: &Value) -> bool {
                 && i >= spec["min"].as_i64().unwrap_or(i64::MIN)
                 && i <= spec["max"].as_i64().unwrap_or(i64::MAX)
         }),
-        "string" => x.is_string(),
+        "string" => line(x),
         "enum" => spec["choices"].as_array().is_some_and(|a| a.contains(x)),
-        "stringList" => x.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
+        "stringList" => x.as_array().is_some_and(|a| a.iter().all(line)),
         "path" => x
             .as_str()
-            .is_some_and(|p| p.starts_with('/') && !p.split('/').any(|v| v == "..")),
+            .is_some_and(|p| line(x) && p.starts_with('/') && !p.split('/').any(|v| v == "..")),
         "reference" => x.as_object().is_some_and(|o| {
             o.len() == 2
                 && o.contains_key("kind")

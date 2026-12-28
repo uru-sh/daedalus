@@ -5,9 +5,9 @@
 //! carry out yet is said, never dropped.
 
 use crate::manifest;
-use daedalus_folders::app::{Address, App, Category, News, SignIn};
-use daedalus_folders::names::{parts, Part};
-use daedalus_folders::{Entry, From, Index, Root};
+use daedalus_folders::app::{part_name, Address, App, Category, News, SignIn};
+use daedalus_folders::names::{self, parts, Part};
+use daedalus_folders::{needs, Entry, From, Index, Root};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
@@ -15,18 +15,20 @@ use std::collections::BTreeMap;
 /// the home's choice and the same for every app, so no folder has it.
 pub const WHO: &str = "authGroups";
 
-/// Who does what a need asks for, as the manifests of today call it.
-const ROLES: [(&str, &str); 9] = [
+/// Who does what a need asks for, as the manifests of today call it. A job of
+/// `needs::OFFERS` that is not here is done for no folder yet.
+const ROLES: [(&str, &str); 5] = [
     ("database", "database"),
     ("mail", "mail"),
     ("models", "ai-gateway"),
     ("sign-in", "sign-in"),
     ("metrics", "monitoring"),
-    ("dashboards", "monitoring"),
-    ("files", "object-storage"),
-    ("exit", "vpn-egress"),
-    ("assistants", "assistants"),
 ];
+
+/// A job of the contract that nothing here does yet, whatever the home has.
+fn is_later(offer: &str) -> bool {
+    needs::known(offer).is_some() && !ROLES.iter().any(|(name, _)| *name == offer)
+}
 
 /// The manifests of the apps that are whole, by ID. One that cannot run yet
 /// moves to the problems.
@@ -55,7 +57,14 @@ pub fn check(dir: &std::path::Path) -> Result<Vec<String>, Vec<String>> {
     if !dir.is_dir() {
         return Err(vec![format!("{} is no folder", dir.display())]);
     }
-    let mut index = Root::of(From::Own, dir).walk();
+    let says = told(Root::of(From::Own, dir).walk())?;
+    match says.is_empty() {
+        true => Err(vec![format!("{} has no app.json", dir.display())]),
+        false => Ok(says),
+    }
+}
+
+fn told(mut index: Index) -> Result<Vec<String>, Vec<String>> {
     manifests(&mut index);
     if !index.problems.is_empty() {
         return Err(index.problems.into_iter().map(|p| p.says).collect());
@@ -67,11 +76,9 @@ pub fn check(dir: &std::path::Path) -> Result<Vec<String>, Vec<String>> {
         .collect();
     let groups = index.groups.values();
     says.extend(groups.map(|g| format!("{} is right", g.group.name)));
-    if says.is_empty() {
-        return Err(vec![format!("{} has no app.json", dir.display())]);
-    }
+    says.extend(apps.clone().flat_map(Entry::not_yet));
     let none = apps.filter(|e| e.versions.is_none());
-    says.extend(none.map(daedalus_folders::Entry::no_version));
+    says.extend(none.map(Entry::no_version));
     Ok(says)
 }
 
@@ -99,7 +106,10 @@ pub fn images(entry: &Entry, platform: &str) -> BTreeMap<String, String> {
             let at = &entry.app.things.get(name)?.from.at;
             let digest = &v.builds.get(platform)?.digest;
             let version = &v.version;
-            Some((pin(&entry.app, name), format!("{at}:{version}@{digest}")))
+            Some((
+                part_name(&entry.app.id, name),
+                format!("{at}:{version}@{digest}"),
+            ))
         })
         .collect()
 }
@@ -114,15 +124,6 @@ pub fn unmet(index: &Index, entry: &Entry) -> BTreeMap<&'static str, String> {
             Some((*role, index.nobody(&entry.app.name, offer)))
         })
         .collect()
-}
-
-/// The name a version is held under: the app's own, and one more word for what
-/// stands beside it.
-fn pin(app: &App, thing: &str) -> String {
-    match thing == app.id {
-        true => app.id.clone(),
-        false => format!("{}-{thing}", app.id),
-    }
 }
 
 struct Bridge<'a> {
@@ -181,7 +182,7 @@ impl Bridge<'_> {
             }).collect::<Map<_, _>>(),
             "resources": self.resources(),
             "components": app.things.iter().map(|(name, t)| (name.clone(), json!({
-                "project": t.source.at, "repository": t.from.at, "pin": pin(app, name),
+                "project": t.source.at, "repository": t.from.at, "pin": part_name(&app.id, name),
             }))).collect::<Map<_, _>>(),
             "runs": self.runs(),
             "services": web.map(|w| json!({"web": self.web(w)})).unwrap_or(json!({})),
@@ -246,14 +247,24 @@ impl Bridge<'_> {
         let mut all = Map::new();
         for (offer, n) in &app.needs {
             let known = ROLES.iter().find(|(name, _)| name == offer);
-            let role = known.map_or(offer.as_str(), |(_, role)| role);
-            // One that can be missing is missing, and its sentence says so.
+            // One that can be missing is missing: no home has this role, so
+            // `without` tells what the app does not do.
+            let later = format!("{offer}-later");
+            let role = match known {
+                Some((_, role)) => role,
+                None if is_later(offer) => later.as_str(),
+                None => offer.as_str(),
+            };
+            // Through a VPN or not at all: with a way out of its own it would
+            // do what it says it must not.
+            if is_later(offer) && (n.optional.is_none() || offer == "exit") {
+                self.not_yet(format!("needs.{offer}"));
+            }
+            if offer == "database" && !is_a_database(&app.id) {
+                self.not_yet(format!("needs.database: for an id like {}", app.id));
+            }
             if !n.also.is_empty() || !n.extensions.is_empty() {
                 self.not_yet(format!("needs.{offer}: more than one database"));
-            }
-            let carried = ["database", "mail", "models", "sign-in", "metrics"];
-            if known.is_some() && !carried.contains(&offer.as_str()) && n.optional.is_none() {
-                self.not_yet(format!("needs.{offer}"));
             }
             let why = format!("{} needs it.", app.name);
             all.insert(offer.clone(), need(role, n.optional.as_ref(), &why));
@@ -352,7 +363,14 @@ impl Bridge<'_> {
             ]);
             run["component"] = app.thing_of(name).into();
             run["mounts"] = mounts.filter_map(|(own, to)| mount(own, to)).collect();
-            let values = r.environment.iter();
+            // A variable goes with its need.
+            let later = |value: &str| {
+                names::all(value).any(|n| {
+                    n.strip_prefix("need.")
+                        .is_some_and(|n| n.split('.').next().is_some_and(is_later))
+                })
+            };
+            let values = r.environment.iter().filter(|(_, v)| !later(v));
             run["environment"] = values
                 .map(|(k, v)| (k.clone(), old_names(v).into()))
                 .collect::<Map<_, _>>()
@@ -423,7 +441,7 @@ impl Bridge<'_> {
                 .tag
                 .as_ref()
                 .and_then(|t| t.split_once("{version}"));
-            let container = crate::parts::part_name(&self.app.id, name);
+            let container = part_name(&self.app.id, name);
             let (repo, kind) = match t.source.kind {
                 News::Github => (&t.source.at, None),
                 News::GithubTags => (&t.source.at, Some("tags")),
@@ -459,6 +477,12 @@ pub fn rail(category: Category) -> &'static str {
         Category::Network => "network",
         Category::System => "system",
     }
+}
+
+/// The database of an app and who owns it are called like the app, and the
+/// cluster takes no `-` and has names of its own.
+fn is_a_database(id: &str) -> bool {
+    !id.contains('-') && !matches!(id, "postgres" | "template0" | "template1")
 }
 
 /// A text with its names as the resolver knows them.
@@ -569,6 +593,65 @@ pub(crate) mod tests {
         assert_eq!(said, ["notes: addresses.admin is not carried out yet"]);
     }
 
+    /// Each need of the contract is met by somebody, named in what the app goes
+    /// without, or stops the app. None is dropped in silence.
+    #[test]
+    fn no_need_is_dropped_in_silence() {
+        let asks = |offer: &str, optional: bool| {
+            let mut need = match offer {
+                "sign-in" => json!({"callbacks": ["/back"]}),
+                "exit" | "graphics" => json!({"runs": ["notes"]}),
+                "dashboards" => json!({"show": ["files/rules.txt"]}),
+                _ => json!({}),
+            };
+            if optional {
+                need["optional"] = "It does less.".into();
+            }
+            let gives = needs::gives(offer).first();
+            let index = with(|app| {
+                app["needs"] = json!({});
+                app["needs"][offer] = need.clone();
+                if let Some(field) = gives {
+                    let value = format!("@need.{offer}.{field}@");
+                    app["runs"]["notes"]["environment"]["GIVEN"] = value.into();
+                }
+            });
+            assert_eq!(index.problems, [], "{offer}");
+            manifest_of(&index.apps["notes"])
+        };
+        for needs::Offer { name, .. } in needs::OFFERS {
+            let carried = ROLES.iter().find(|(offer, _)| offer == name);
+            let stops = Err(vec![format!("notes: needs.{name} is not carried out yet")]);
+            match carried {
+                Some((_, role)) => {
+                    for optional in [true, false] {
+                        assert_eq!(asks(name, optional).unwrap()["needs"][name]["role"], *role);
+                    }
+                }
+                None => assert_eq!(asks(name, false), stops),
+            }
+            if carried.is_none() && *name != "exit" {
+                let m = asks(name, true).unwrap();
+                let need = &m["needs"][name];
+                assert_eq!(need["missing"], "degrade");
+                assert_eq!(need["reason"], "It does less.");
+                // No module of any home has this role.
+                assert_eq!(need["role"], format!("{name}-later"));
+                assert!(m["runs"]["notes"]["environment"].get("GIVEN").is_none());
+            }
+        }
+        // Even one that says it can be without: it never gets its own way out.
+        let exit = asks("exit", true).unwrap_err();
+        assert_eq!(exit, ["notes: needs.exit is not carried out yet"]);
+    }
+
+    #[test]
+    fn a_database_has_a_name_the_cluster_takes() {
+        for (id, takes) in [("notes", true), ("my-notes", false), ("postgres", false)] {
+            assert_eq!(is_a_database(id), takes, "{id}");
+        }
+    }
+
     /// What `check` says to the person who writes one.
     #[test]
     fn a_folder_is_checked_alone() {
@@ -578,6 +661,14 @@ pub(crate) mod tests {
                 .join(f)
         };
         assert_eq!(check(&at("folders/notes")).unwrap(), ["Notes is right"]);
+        assert_eq!(
+            told(with(|app| app["runs"]["notes"]["internet"] = false.into())).unwrap(),
+            [
+                "Notes is right",
+                "Notes says it needs no internet. This home does not hold it back yet",
+                "notes: nobody said which version works. Add versions.json, or choose one on its page",
+            ]
+        );
         // Code is only for what comes with Daedalus.
         assert_eq!(check(&at("folders-wrong/sealed")).unwrap_err().len(), 1);
         assert!(!check(&at("folders-wrong/torn")).unwrap_err().is_empty());

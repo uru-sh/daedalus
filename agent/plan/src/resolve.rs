@@ -1727,7 +1727,7 @@ mod tests {
         ] {
             assert_eq!(file_says(text, &more).unwrap_err(), [format!("seerr: {why}")]);
         }
-        for bad in ["a\"b", "it's", "a\nb", "a\\"] {
+        for bad in ["a\"b", "it's", "a\\"] {
             let more = [
                 ("/modules/seerr/settings", title.clone()),
                 ("/apps/seerr/settings", json!({"title": bad})),
@@ -1741,12 +1741,27 @@ mod tests {
 
     #[test]
     fn a_variable_with_a_secret_is_one_line() {
-        let text = json!({"type": "string", "scope": "box", "label": "x", "default": "a\nA=b"});
-        let more = [("/modules/ryot/settings/note", text)];
-        assert!(asked("@setting.note@", &more).is_ok());
+        assert!(asked("a\nA=b", &[]).is_ok());
         assert_eq!(
-            asked("@setting.note@ @secret.admin@", &more).unwrap_err(),
+            asked("a\nA=b @secret.admin@", &[]).unwrap_err(),
             ["ryot: runs.ryot.environment.A has a secret in it, so it is one line"]
+        );
+    }
+
+    /// Whatever it goes into, what a person chose stays one value.
+    #[test]
+    fn a_setting_is_one_line() {
+        let spec = json!({"type": "string", "scope": "box", "label": "x", "default": "a"});
+        let more = |value: &str| {
+            [
+                ("/modules/ryot/settings/note", spec.clone()),
+                ("/apps/ryot/settings", json!({"note": value})),
+            ]
+        };
+        assert!(asked("@setting.note@", &more("a b")).is_ok());
+        assert_eq!(
+            asked("@setting.note@", &more("a\nA=b")).unwrap_err(),
+            ["ryot: the setting note is not valid: it takes a string"]
         );
     }
 

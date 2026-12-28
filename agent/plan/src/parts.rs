@@ -8,13 +8,7 @@ use std::collections::BTreeMap;
 /// What only version 3 of the words has.
 const WORDS: [&str; 4] = ["arguments", "dependsOn", "ready", "stopSeconds"];
 
-/// The name a part has beside the others, and its container's on NixOS.
-pub fn part_name(app: &str, run: &str) -> String {
-    match run == app {
-        true => app.into(),
-        false => format!("{app}-{run}"),
-    }
-}
+pub use daedalus_folders::app::part_name;
 
 /// The same of any module: one with its own code names its containers itself,
 /// and may offer one its `runs` do not tell.

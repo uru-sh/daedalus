@@ -35,6 +35,9 @@ pub struct Named {
     /// Its name on the network, where it has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
+    /// What this home does not do for it yet.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub says: Vec<String>,
 }
 
 pub fn folders() -> &'static Folders {
@@ -62,14 +65,15 @@ impl Folders {
     }
 
     pub fn named(&self) -> Vec<Named> {
-        let app = |a: &daedalus_folders::app::App| Named {
-            id: a.id.clone(),
-            name: a.name.clone(),
-            about: a.about.clone(),
-            category: folder::rail(a.category).into(),
+        let named = |e: &daedalus_folders::Entry| Named {
+            id: e.app.id.clone(),
+            name: e.app.name.clone(),
+            about: e.app.about.clone(),
+            category: folder::rail(e.app.category).into(),
             host: None,
+            says: e.not_yet(),
         };
-        self.index.apps.values().map(|e| app(&e.app)).collect()
+        self.index.apps.values().map(named).collect()
     }
 
     /// An app's or a group's picture, and what kind it is.

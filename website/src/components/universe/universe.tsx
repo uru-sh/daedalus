@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { iconUrl } from "~/data/icons";
-import { SHOWN, type Service } from "~/data/services";
+import { SHOWN } from "~/data/folders";
+import type { Service } from "~/data/services";
 
 /** Everything it touches, as a wall: every integration and hosted app on one still grid of glass
  * tiles, under the /integrations page's own heading. The wall is plain DOM in the prerender, so the

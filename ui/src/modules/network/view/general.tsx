@@ -58,25 +58,23 @@ export function GeneralView({ data }: { data: General }) {
 
       <Places data={data} />
 
-      <Section
-        title="What the line can carry"
-        aside={
-          line.url === null ? (
-            'Measured every hour'
-          ) : (
+      {line.url !== null && (
+        <Section
+          title="What the line can carry"
+          aside={
             <a href={line.url} target="_blank" rel="noreferrer" className={OUT}>
               Measured every hour in MySpeed <OutIcon />
             </a>
-          )
-        }
-        className="mt-11"
-      >
-        <div className={THREE}>
-          <Level title="Down" values={line.downHistory} hours={168} show={mbps} />
-          <Level title="Up" values={line.upHistory} hours={168} show={mbps} />
-          <Level title="Delay" values={line.pingHistory} hours={168} show={rtt} />
-        </div>
-      </Section>
+          }
+          className="mt-11"
+        >
+          <div className={THREE}>
+            <Level title="Down" values={line.downHistory} hours={168} show={mbps} />
+            <Level title="Up" values={line.upHistory} hours={168} show={mbps} />
+            <Level title="Delay" values={line.pingHistory} hours={168} show={rtt} />
+          </div>
+        </Section>
+      )}
 
       <Section
         title="What crosses the cable"
@@ -114,11 +112,13 @@ export function GeneralView({ data }: { data: General }) {
 
       <TheRouter data={data} />
 
-      <LogBoard
-        source={{ container: 'myspeed' }}
-        title="What the hourly speed test wrote"
-        neighbours={READERS}
-      />
+      {line.url !== null && (
+        <LogBoard
+          source={{ container: 'myspeed' }}
+          title="What the hourly speed test wrote"
+          neighbours={READERS}
+        />
+      )}
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { BoxIcon } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '../lib/cn'
+import { pictureAt } from '../lib/folders'
 
 /**
  * A service's mark on its tile: white in both themes, because a mark is drawn for white. `full` is an
@@ -39,7 +40,7 @@ export function IconTile({
       style={{ width: size, height: size }}
     >
       <img
-        src={src}
+        src={pictureAt(src)}
         alt=""
         decoding="async"
         onError={() => setBad(src)}

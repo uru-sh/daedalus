@@ -18,8 +18,9 @@
  * landing says the one-click move to it is not built yet, and a tile among the services the box talks
  * to would say otherwise.
  *
- * `module` is a catalog module id under nix/modules; the site build fails if a module directory has no
- * entry here or an entry names one that does not exist. `hidden` keeps a module covered without a tile
+ * An app whose folder has an app.json is not listed here: its folder says its name and has its picture
+ * (folders.ts). `module` is any other module id under nix/modules; the site build fails if such a directory
+ * has no entry here or an entry names one that does not exist. `hidden` keeps a module covered without a tile
  * (the apps platform and cloudflared have no mark of their own apart from Daedalus and Cloudflare;
  * MeTube, the download tier and the helpers are left off the wall, and so is a game
  * reader, which is a part of the agent and not a service). */
@@ -66,7 +67,6 @@ export const SERVICES: Service[] = [
   cat("grocy", "Grocy", "app", { module: "grocy" }),
   cat("memos", "Memos", "app", { module: "memos", hidden: true }),
   cat("metube", "MeTube", "app", { module: "metube", hidden: true }),
-  cat("myspeed", "MySpeed", "sso", { module: "myspeed" }),
   cat("stirling-pdf", "Stirling PDF", "app", { module: "stirling-pdf" }),
   cat("intel-gpu", "Intel GPU exporter", "si", { module: "intel-gpu-exporter" }),
   cat("age-of-empires", "Age of Empires II", "app", { module: "aoe", hidden: true }),
@@ -115,6 +115,3 @@ export const SERVICES: Service[] = [
   out("yazio", "Yazio", "app"),
   out("hardcover", "Hardcover", "app"),
 ];
-
-/** What the field shows. */
-export const SHOWN = SERVICES.filter((x) => !x.hidden);

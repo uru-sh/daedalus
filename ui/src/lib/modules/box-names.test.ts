@@ -62,16 +62,17 @@ function walk(dir: string, out: string[] = []): string[] {
 function stackNames(root: string): string[] {
   const names = new Set<string>()
   for (const e of readdirSync(root, { withFileTypes: true })) {
-    const manifest = join(root, e.name, 'module.json')
+    const own = join(root, e.name, 'app.json')
+    const manifest = existsSync(own) ? own : join(root, e.name, 'module.json')
     if (!e.isDirectory() || !existsSync(manifest)) continue
     names.add(e.name)
     const m = JSON.parse(readFileSync(manifest, 'utf8')) as {
       runs?: Record<string, unknown>
       components?: Record<string, unknown>
+      things?: Record<string, unknown>
     }
-    for (const n of [...Object.keys(m.runs ?? {}), ...Object.keys(m.components ?? {})]) {
+    for (const n of [m.runs, m.components, m.things].flatMap((x) => Object.keys(x ?? {})))
       names.add(n)
-    }
   }
   return [...names].sort()
 }

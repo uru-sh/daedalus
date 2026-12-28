@@ -3,7 +3,11 @@ import type { Stands } from "./Stands";
 
 export type HomeApp = { id: string, name: string, does: string, 
 /**
- * In MB, on this computer's processor.
+ * The address of its picture.
+ */
+icon: string, 
+/**
+ * In MB, on this computer's processor. 0: nobody measured it.
  */
 download: number, memory: number, stands: Stands, 
 /**

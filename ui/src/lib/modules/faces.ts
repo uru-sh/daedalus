@@ -45,8 +45,8 @@ export type ModuleTab = {
  */
 export const GENERIC_VIEWS: ReadonlySet<string> = new Set(['generic'])
 
-/** A mark the UI ships, by its file name; never a path or a URL. */
-const SHIPPED_MARK = /^icon-[a-z0-9-]+\.(?:svg|png)$/
+/** A mark the UI ships, by its file name, or that of an app's folder; never another path or a URL. */
+const SHIPPED_MARK = /^(?:icon-[a-z0-9-]+\.(?:svg|png)|icons\/[a-z0-9-]+)$/
 
 /**
  * The tab a generic page wears: plain text and a shipped mark from its

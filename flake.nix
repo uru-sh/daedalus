@@ -180,11 +180,11 @@
 
       formatter.${system} = treefmtEval.config.build.wrapper;
 
-      # A VM test, run by hand (never a check: no VM builds in CI) — the
-      # container unit shape under this nixpkgs (nix/tests/container-unit-vm).
-      #
       # The two Rust binaries the box runs, as the modules build them
       # (nix/pkgs/): the controller and root helper, and the session host.
+      #
+      # A vmtest-<name> is a test in virtual computers: a row of nix/tests/proofs.json
+      # and never a check, since it needs KVM. `./dev prove <name>` runs it.
       packages.${system} = {
         vmtest-container-unit = import ./nix/tests/container-unit-vm { inherit pkgs; };
         vmtest-fence = import ./nix/tests/fence-vm { inherit pkgs; };
@@ -192,6 +192,7 @@
         vmtest-observe = import ./nix/tests/observe-vm.nix { inherit pkgs; };
         vmtest-exit-move = import ./nix/tests/exit-move-vm.nix { inherit pkgs; };
         vmtest-exit = import ./nix/tests/exit-vm { inherit pkgs; };
+        vmtest-engine-update = import ./nix/tests/engine-update-vm { inherit pkgs; };
         vmtest-folder-disk = import ./nix/tests/folder-disk-vm.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
@@ -554,6 +555,17 @@
         # repositories with nixos-rebuild, curl and gpg stubbed: no network,
         # no root (nix/tests/host-scripts).
         host-scripts = import ./nix/tests/host-scripts { inherit pkgs; };
+
+        proofs =
+          let
+            inherit (nixpkgs) lib;
+            built = lib.filter (lib.hasPrefix "vmtest-") (lib.attrNames self.packages.${system});
+          in
+          import ./nix/tests/proofs.nix {
+            inherit pkgs;
+            vmTests = map (lib.removePrefix "vmtest-") built;
+            checks = lib.attrNames self.checks.${system};
+          };
       };
 
       # `nix flake init -t github:uru-sh/daedalus#config`: the

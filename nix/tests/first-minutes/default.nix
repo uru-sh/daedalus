@@ -12,11 +12,9 @@
 #             first is answered by it (card 11.11);
 #   page      the documentation's "Two computers in ten minutes", every step of
 #             it, read from the page's own file. A release waits for it
-#             (agent/two-computers.sh).
+#             (`./dev prove release`).
 #
-# Not flake checks (no VM builds in CI). Run them by hand:
-# `nix build --no-link .#vmtest-first-minutes .#vmtest-first-minutes-stopped
-# .#vmtest-first-minutes-nixos .#vmtest-first-minutes-models -L`.
+# Not flake checks: `./dev prove first-minutes` runs one (nix/tests/proofs.json).
 {
   pkgs,
   agent,

@@ -4,6 +4,7 @@
   { "name": "workflows-lint", "set": "scripts", "when": "fast", "needs": "nix", "run": "nix shell --inputs-from . nixpkgs#actionlint nixpkgs#shellcheck -c actionlint" },
   { "name": "workflows-safe", "set": "scripts", "when": "all", "needs": "nix", "run": "nix run --inputs-from . nixpkgs#zizmor -- .github/workflows" },
   { "name": "steps", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh steps" },
+  { "name": "proofs-table", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/proofs-table.sh", "fix": "bash dev.d/proofs-table.sh write" },
   { "name": "toolchains", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh toolchains" },
   { "name": "own-paths", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh own-paths" },
 
@@ -21,7 +22,7 @@
 
   { "name": "agent-format", "set": "agent", "when": "fast", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo fmt --all --check", "fix": "cd agent && cargo fmt --all" },
   { "name": "agent-boundaries", "set": "agent", "when": "fast", "needs": "rust", "run": "cd agent && sh check-boundaries.sh" },
-  { "name": "agent-generated", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo test --locked -p daedalus-controller-core --test generated && cargo test --locked --lib --features controller ts::", "fix": "cd agent && export DAEDALUS_TS_WRITE=1 && cargo test -p daedalus-controller-core --test generated && cargo test --lib --features controller ts::" },
+  { "name": "agent-generated", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo test --locked -p daedalus-controller-core --test generated && cargo test --locked --lib --features controller ts::the_generated_types_are_current", "fix": "cd agent && export DAEDALUS_TS_WRITE=1 && cargo test -p daedalus-controller-core --test generated && cargo test --lib --features controller ts::the_generated_types_are_current" },
   { "name": "agent-clippy", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo clippy --locked --workspace --exclude daedalus-app --features controller --all-targets -- -D warnings" },
   { "name": "agent-clippy-node", "set": "agent", "when": "all", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo clippy --locked --all-targets -- -D warnings" },
   { "name": "agent-clippy-home", "set": "agent", "when": "all", "needs": "rust", "on": ["mac", "windows"], "run": "cd agent && cargo clippy --locked --features controller --all-targets -- -D warnings" },

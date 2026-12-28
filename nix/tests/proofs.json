@@ -1,0 +1,50 @@
+[
+  { "name": "two-computers", "days": 7, "release": true, "says": "PAGE .*|STEP [0-9]+ [a-z-]+", "what": "The page \"Two computers in ten minutes\", every step of `website/src/data/two-computers.json` in its order: two computers and a phone, the page's own words pressed and read in a browser, with the time. A step added, dropped or moved on one side alone fails." },
+  { "name": "first-minutes", "days": 7, "release": true, "what": "Somebody's first ten minutes on a Linux where Daedalus was just installed, in a real browser: Start here, an owner with a passkey, an app, the app on a phone. Ten times, each from an empty disk, with its time." },
+  { "name": "install", "days": 7, "release": true, "run": "agent/e2e-install.sh", "what": "The installer on the systems as Ubuntu and Debian publish them (`install-vm/`), beside a home that has no way out. Needs the network, podman and 15 GB of disk; the script's first lines say what it tries." },
+  { "name": "remove", "days": 7, "release": true, "what": "Daedalus put on a clean Debian and taken off again, the whole computer compared before and after: files, jobs, accounts, programs, mounts, firewall and network. With an app that runs, with the data kept and found again, with a planted link, a broken service, a read-only disk and the power cut." },
+  { "name": "put-app", "days": 7, "release": true, "what": "Memos, with its database and its secret, put on another computer: a real home, a real agent and the real images. Opened by name, taken off and deleted, with the power cut on both sides." },
+
+  { "name": "first-start", "days": 7, "release": false, "what": "The real controller unit over empty directories: a first owner, an authority record and a working MCP token with no command run by hand, then each missing part and an older database refused. The shortest of them all." },
+  { "name": "first-minutes-stopped", "days": 7, "release": false, "what": "The first ten minutes with something going wrong at each step (a window closed, the power, the network, a full disk, two windows), with somebody else on the network who wants the home first, and on a computer that has a home." },
+  { "name": "first-minutes-nixos", "days": 7, "release": false, "what": "The first ten minutes on the server `init` writes; only `nixos-rebuild` is a stand-in. It ends with an app that got out of its container: it is `uru-apps`, and reads neither the owner's home, the settings nor a key." },
+  { "name": "first-minutes-models", "days": 7, "release": false, "what": "Two computers: the chat of the first is answered by the model of the second, which is then refused, asleep, without that model and cut from its power half way. A program stands in for the model server." },
+  { "name": "real-life", "days": 7, "release": false, "what": "What a computer meets in years, with the home and app of `put-app`: each part killed, an app that keeps crashing, both disks really full, nine hours asleep and another network, and the power cut on both sides while an app is put there and settings are saved." },
+  { "name": "parts-nixos", "days": 7, "release": false, "what": "An app of three parts as the host's own units: in order, each part killed, the power cut at each step of the start, a part that never answers, another app that tries to reach one, and the removal." },
+  { "name": "parts-agent", "days": 7, "release": false, "what": "The same app in the agent's podman. The page is opened at its name, and another user and another app's container are refused." },
+  { "name": "front", "days": 7, "release": false, "what": "An app that left the proxy: the control plane's user gets to it, and no other user, no other app's container." },
+  { "name": "folder-disk", "days": 14, "release": false, "what": "An app's folder on a throwaway disk, once under NixOS and once under the agent. The app waits while the disk is away, is another one or has lost the folder; nothing is made in its place, and it starts when the disk is back." },
+  { "name": "engine-update", "days": 14, "release": false, "what": "The update of the engine as its button starts it, on a disposable server: the switch, a control plane that does not come back, and the way back to the version before." },
+
+  { "name": "container-unit", "days": 30, "release": false, "what": "The unit every container has: it starts without root, comes back by itself when killed or gone, and stays stopped when stopped. Worth a run after nixpkgs moves." },
+  { "name": "fence", "days": 30, "release": false, "what": "A fenced network of its own: who may join it, and that it comes back after its owner fails. Run it before changing the owner. No request leaves the computer." },
+  { "name": "exit", "days": 30, "release": false, "what": "A way out over WireGuard with a DNS resolver, both disposable: source addresses, bridge names, peer ports, control and metrics before and after the tunnel is lost, the exporter restarted and the network renewed. Its storage is a stand-in: check real databases and object stores apart. It pulls images by digest; compare both in `exit-vm/default.nix` with what your server runs." },
+  { "name": "exit-move", "days": 30, "release": false, "what": "An app without ports moved to another network under the real NixOS switch." },
+  { "name": "wg-dns", "days": 30, "release": false, "what": "The WireGuard server on a fresh install, and that its clients find names through it." },
+  { "name": "observe", "days": 30, "release": false, "what": "The count of routed IPv4 traffic, traffic outside the list, what stays on one bridge, and gaps in the samples." },
+  { "name": "join", "days": 30, "release": false, "run": "agent/e2e-join.sh", "what": "A phone joins between two programs over HTTP: the code, the digits compared, the approval, and what the phone may do as \"look\", as \"act\" and once revoked. Needs podman." },
+  { "name": "meet", "days": 30, "release": false, "run": "agent/e2e-meet.sh", "what": "Two computers join by a code and talk, each behind its own router, with the meeting server between them: easy routers, hard ones, ones that drop UDP, and ones that change their mind. Needs podman." },
+  { "name": "tunnel", "days": 30, "release": false, "run": "agent/e2e-tunnel.sh", "what": "The agent's tunnel against a real wg-easy: only the allowed ports answer, and a deleted client gets no handshake. Needs podman." },
+
+  { "name": "mac", "days": 30, "release": false, "what": "A real Mac as the first computer.", "byHand": [
+    "On a Mac that never had it, download the disk image from the release and open it. The warning is the one the page shows.",
+    "Install it, with the administrator's password, and follow \"Two computers in ten minutes\" from its first line.",
+    "In Safari, make the owner with a passkey (the fingerprint).",
+    "Put one app there and open it."
+  ] },
+  { "name": "iphone", "days": 30, "release": false, "what": "A real iPhone that joins a home.", "byHand": [
+    "Scan the code that the home shows with the iPhone's camera.",
+    "Compare the digits on both screens and let it in.",
+    "Open both apps from the phone, at home and once with its Wi-Fi off."
+  ] },
+  { "name": "ubuntu", "days": 30, "release": false, "what": "A real Ubuntu as the second computer.", "byHand": [
+    "Install it with the one line of install.sh.",
+    "Join the home by the app's window, with no command typed.",
+    "Put an app there from the first computer and open it."
+  ] },
+  { "name": "windows", "days": 30, "release": false, "what": "The installer on a real Windows PC.", "byHand": [
+    "Run the line of install.ps1 in an administrator's PowerShell. The warning is the one the page shows.",
+    "Join the home from the icon beside the clock.",
+    "Turn the PC off and on: it is in the home again by itself."
+  ] }
+]

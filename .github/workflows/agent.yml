@@ -233,7 +233,7 @@ jobs:
       contents: read
       # What this workflow said of the commit on main.
       actions: read
-      # What agent/two-computers.sh said of it.
+      # What ./dev prove said of it.
       statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -263,21 +263,13 @@ jobs:
             exit 1
           fi
           echo "checked in $passed"
-      # No runner of GitHub's walks the page: agent/two-computers.sh does, on a
-      # computer with KVM, and tells it as a status of the commit. Only who may
-      # push here can write one. The newest counts.
-      - name: Somebody can follow "Two computers in ten minutes" with it
+      # Which proofs a release waits for is in nix/tests/proofs.json. ./dev prove
+      # runs them on a computer with KVM and tells it as a status of the commit.
+      # Only who may push here can write one. The newest counts.
+      - name: Every proof a release waits for worked with it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          said="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" \
-            --jq '[.[] | select(.context == "two-computers")][0] // empty | .state + ": " + .description')"
-          if [[ "$said" != success:* ]]; then
-            echo "::error::the page was not walked with $GITHUB_SHA (${said:-nothing said}). Run agent/two-computers.sh $GITHUB_SHA, then re-run this job."
-            exit 1
-          fi
-          echo "$said"
+        run: ./dev prove --ready --commit "$GITHUB_SHA"
       # Two releases under one name are one release to whoever reads it.
       - name: A name no release had
         env:

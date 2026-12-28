@@ -49,7 +49,7 @@ run="$build/runs/$(date +%Y-%m-%d-%H%M%S)-$$"
 mkdir -p "$run"
 # What was asked for; `asked` steps only by name.
 jq --arg fix "$fix" '
-  map(select((.name, .set | IN($ARGS.positional[]))
+  map(select(any(.name, .set; IN($ARGS.positional[]))
     or (.when == "fast" and ($ARGS.positional | any(IN("fast", "all"))))
     or (.when == "all" and ($ARGS.positional | index("all") != null))))
   | if $fix == "" then . else map(select(.fix) | .run = .fix) end' dev.d/steps.json --args "$@" >"$run/asked.json"
@@ -69,7 +69,7 @@ passed="$(grep -c '^ok' "$run/result" || true)"
   jq -r --slurpfile here "$run/steps.json" '(. - $here[0])[] | "elsewhere  \(.name) (needs \(.on // ["linux"] | join(" or ")); GitHub runs it)"' "$run/asked.json"
   echo "$passed of $asked passed"
   grep '^not run' "$run/result" | cut -f1,2 || true
-  grep '^FAILED' "$run/result" | cut -f2 | while read -r name; do
+  { grep '^FAILED' "$run/result" || true; } | cut -f2 | while read -r name; do
     echo "FAILED  $name  $run/$name.log"
     if [ -z "$fix" ] && jq -e --arg n "$name" 'any(.[]; .name == $n and .fix)' "$run/steps.json" >/dev/null; then
       echo "        ./dev fix $name  may put it right"

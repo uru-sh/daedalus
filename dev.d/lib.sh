@@ -7,6 +7,8 @@
 # DEV_MEMORY    a limit for each container, as 10g (default none)
 # DEV_HOST_CONFIG  a checkout of a server's own configuration, to check its pages too
 
+set -euo pipefail
+
 die() {
   echo "$*" >&2
   exit 1
@@ -81,3 +83,14 @@ where() { # needs
     *) echo here ;;
   esac
 }
+
+# Whether everything passed on these very files; `check all` runs only if nobody asked before.
+# Leaves what it said in $said.
+checked() {
+  [ -z "$(git status --porcelain)" ] || die "commit first; these files are in no commit:
+$(git status --short)"
+  said="$build/checked/$(git rev-parse 'HEAD^{tree}')"
+  passed_all || bash dev.d/check.sh all || true
+  passed_all
+}
+passed_all() { grep -q '^\([1-9][0-9]*\) of \1 passed' "$said" 2>/dev/null; }

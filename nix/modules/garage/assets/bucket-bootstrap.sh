@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Per-tenant bucket bootstrap: one bucket, one access key that may read, write
-# and own it, and the env file the tenant's container reads.
+# Per-tenant bucket bootstrap: one bucket, one access key that may read and
+# write it, and the env file the tenant's container reads.
 #
 # Parameters (set by the wrapper in garage.nix):
 #   BUCKET          the bucket's global alias (= the tenant's name)

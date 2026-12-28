@@ -121,6 +121,10 @@ in
           rev = "0.0.0";
           hash = lib.fakeHash;
         });
+        place = {
+          country = "NZ";
+          currency = "NZD";
+        };
       };
       immich.enable = true;
       intel-gpu-exporter.enable = true;

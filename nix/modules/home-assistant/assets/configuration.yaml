@@ -38,7 +38,7 @@ homeassistant:
   longitude: !env_var HA_LONGITUDE
   # Approximate. Elevation only refines solar-position maths; being out by a
   # few metres moves sunrise/sunset by well under a second.
-  elevation: 5
+  elevation: @
 
   # `metric` is the UI's "Celsius, kilograms" option — °C, km, grams,
   # litres — as opposed to `us_customary`.
@@ -46,8 +46,8 @@ homeassistant:
 
   # Currency is only a display unit here (tariffs, cost sensors). Country
   # drives regional defaults, not money.
-  currency: USD
-  country: AR
+  currency: "@"
+  country: "@"
 
   # Interface language, independent of country.
   language: en

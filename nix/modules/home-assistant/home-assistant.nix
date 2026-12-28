@@ -107,10 +107,12 @@ let
   # The YAML itself lives at assets/configuration.yaml — the fleet
   # convention for a real config file (traefik and registry do
   # this). `writeText` is reserved here for configs COMPUTED from nix
-  # data, which this is not: it is a static document with five values
+  # data, which this is not: it is a static document with a few values
   # substituted in, each of which is already a fact nix knows.
   substitutedConfigurationYaml = pkgs.replaceVars ./assets/configuration.yaml {
     inherit (config.time) timeZone;
+    inherit (config.fleet.modules.home-assistant.place) country currency;
+    elevation = toString config.fleet.modules.home-assistant.place.elevation;
     inherit url;
     inherit (config.fleet) lanIp;
     traefikSubnet = config.fleet.bridgeSubnets.traefik;
@@ -157,6 +159,24 @@ in
       local_openai = pin "local_openai";
       ember_mug = pin "ember_mug";
     };
+  options.fleet.modules.home-assistant.place = {
+    country = lib.mkOption {
+      type = lib.types.strMatching "[A-Z]{2}";
+      example = "NZ";
+      description = "Two letters. The regional defaults Home Assistant starts from.";
+    };
+    currency = lib.mkOption {
+      type = lib.types.strMatching "[A-Z]{3}";
+      example = "NZD";
+      description = "The unit that costs are shown in.";
+    };
+    elevation = lib.mkOption {
+      type = lib.types.int;
+      default = 0;
+      description = "Metres above the sea, about. It refines sunrise and sunset by less than a second.";
+    };
+  };
+
   options.fleet.modules.home-assistant.exposeRemotely = lib.mkOption {
     type = lib.types.bool;
     default = false;

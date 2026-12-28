@@ -104,7 +104,7 @@ in
 
     allowedSubjects = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      example = [ "1ae66034-d627-46f7-9c04-1d8c05639a1a" ];
+      example = [ "00000000-0000-4000-8000-000000000001" ];
       description = ''
         Identity-provider subject ids (the `sub` claim, a UUID at Pocket ID)
         allowed to open the dashboard. Policy, and the host's: gatus's own OIDC

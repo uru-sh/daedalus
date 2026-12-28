@@ -63,6 +63,7 @@ let
     "--cap-drop=ALL"
     "--pids-limit=${toString pids}"
     "--memory=${mem}"
+    "--memory-swap=${mem}"
   ];
 
   # Upstream's Dockerfile, on the stack's alpine base: better-sqlite3 may

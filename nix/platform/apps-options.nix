@@ -224,7 +224,7 @@ in
                 description = ''
                   When true, materialize a bucket `<name>` on the shared
                   Garage object store via modules/garage/, with an access key
-                  that may read, write and own that bucket and nothing else.
+                  that may read and write that bucket and nothing else.
                   The container joins the `garage-net` bridge (or, in `egress`
                   mode, dials the store's host port) and receives S3_ENDPOINT,
                   S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID and

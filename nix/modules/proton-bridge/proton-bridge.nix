@@ -169,7 +169,7 @@ let
     "--init"
     # Bridge sizes its sync buffers from HOST memory (up to half of it), not
     # the cgroup's; 2 GiB is its default ceiling. Swap equal to memory: see
-    # the --memory-swap trap in the monitoring rule.
+    # the --memory-swap trap in modules/apps/AGENTS.md.
     "--memory=3g"
     "--memory-swap=3g"
     "--pids-limit=512"

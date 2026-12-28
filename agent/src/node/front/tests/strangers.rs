@@ -121,7 +121,13 @@ fn the_system_says_whose_a_connection_is() {
     }
     // The test's own program may be where no other user can read it.
     let exe = std::env::temp_dir().join(format!("daedalus-knocks-{}", std::process::id()));
-    std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+    // Copied by another process: a file this one had open to write could be held by a child
+    // that a test beside it starts, and then running it answers "Text file busy".
+    let copied = std::process::Command::new("cp")
+        .arg(std::env::current_exe().unwrap())
+        .arg(&exe)
+        .status();
+    assert!(copied.unwrap().success());
     let out = std::process::Command::new(&exe)
         .args(["--exact", "--nocapture"])
         .arg("node::front::tests::strangers::the_system_says_whose_a_connection_is")

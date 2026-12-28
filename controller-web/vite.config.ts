@@ -17,7 +17,8 @@ export default defineConfig({
         for (const chunk of Object.values(bundle)) {
           if (chunk.type !== 'chunk') continue
           for (const id of Object.keys(chunk.modules)) {
-            if (id.endsWith('/src/host/controller/generated/constants.ts')) continue
+            // Types and fixed values, written from the Rust code: nothing of a server in them.
+            if (id.includes('/src/host/controller/generated/')) continue
             if (
               /\/src\/(host|lib\/repo)\/|node:|vite-browser-external|@tanstack\/react-start\//.test(
                 id,

@@ -3,7 +3,7 @@ name = "daedalus-guards"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "What the source of this repository may not do. Only tests; nothing ships."
+description = "What the source of this repository may not do, and what is written about it."
 
 [lib]
 path = "src/lib.rs"

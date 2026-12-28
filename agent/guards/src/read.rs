@@ -14,22 +14,28 @@ pub struct Repo {
 
 impl Repo {
     pub fn open() -> Self {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let list = git(&[
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-        ])
-        .expect("git lists the files");
-        let there = |f: &&str| root.join(f).is_file();
-        let files: BTreeSet<_> = list
-            .split_terminator('\0')
-            .filter(there)
-            .map(Into::into)
-            .collect();
-        assert!(!files.is_empty(), "git knows no file here");
+        Self::at(&root())
+    }
+
+    /// Without git beside it a folder is what a build was given: all of it.
+    pub fn at(root: &Path) -> Self {
+        let mut files = BTreeSet::new();
+        if root.join(".git").exists() {
+            let all = [
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ];
+            let list = git(root, &all).expect("git lists the files");
+            let there = |f: &&str| root.join(f).is_file();
+            files.extend(list.split_terminator('\0').filter(there).map(Into::into));
+        } else {
+            walk(root, "", &mut files);
+        }
+        assert!(!files.is_empty(), "no file in {}", root.display());
+        let root = root.to_path_buf();
         Self { root, files }
     }
 
@@ -41,6 +47,24 @@ impl Repo {
     /// The Rust that is ours, tests included.
     pub fn rust(&self) -> impl Iterator<Item = &String> {
         self.files.iter().filter(|f| f.ends_with(".rs"))
+    }
+}
+
+/// The root of this repository.
+pub(crate) fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn walk(root: &Path, folder: &str, files: &mut BTreeSet<String>) {
+    for entry in std::fs::read_dir(root.join(folder)).expect("a folder") {
+        let entry = entry.expect("an entry");
+        let path = format!("{folder}{}", entry.file_name().to_string_lossy());
+        // A link to a folder is that folder a second time.
+        if entry.file_type().expect("a type").is_dir() {
+            walk(root, &format!("{path}/"), files);
+        } else if entry.path().is_file() {
+            files.insert(path);
+        }
     }
 }
 

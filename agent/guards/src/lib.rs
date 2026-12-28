@@ -9,5 +9,6 @@
 
 pub mod exceptions;
 pub mod folders;
+pub mod knowledge;
 pub mod read;
 pub mod rules;

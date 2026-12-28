@@ -16,6 +16,9 @@
     "agent/meet/Cargo.toml": [
       "repository = \"https://github.com/${repo}\""
     ],
+    "agent/folders/Cargo.toml": [
+      "repository = \"https://github.com/${repo}\""
+    ],
     "agent/plan/Cargo.toml": [
       "repository = \"https://github.com/${repo}\""
     ],

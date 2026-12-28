@@ -13,11 +13,7 @@ A game server that people play on, with a web page to manage it.
 ## Decided
 
 - The web page keeps OFSM's own sign-in and stays on the LAN. In front of it, the identity provider
-  would ask people to sign in twice.
-
-## Waiting
-
-- Put the page behind the identity provider, with `FSM_AUTH_MODE=proxy`. Waits for: https://github.com/OpenFactorioServerManager/factorio-server-manager/releases from v0.11.0. Since: 2026-12-28.
-  In that mode OFSM takes the user's name from a header, only from `proxy_trusted_cidrs`. Give the
-  page a private bridge: a whole shared one would let every container on it choose a name.
+  would ask people to sign in twice. From OFSM 0.11.0 it can go: with `FSM_AUTH_MODE=proxy` OFSM
+  takes the user's name from a header, only from `proxy_trusted_cidrs`. Give the page a private
+  bridge then: a whole shared one would let every container on it choose a name.
   https://github.com/OpenFactorioServerManager/factorio-server-manager/pull/451

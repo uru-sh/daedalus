@@ -12,7 +12,8 @@ Files, calendar and contacts. The steps of an upgrade are in the header of `next
 - **Never mount one file, or a folder, over `/var/www/html/config`.** The entrypoint copies its own
   files there. Give a setting as `NC_<key>` in the environment.
 - **Its sign-in is not made from here.** The client is in the app's own database (`user_oidc`), so a
-  change at the identity provider must be made there by hand.
+  change at the identity provider must be made there by hand. The client there needs both redirect
+  addresses, `/apps/user_oidc/code` and `/index.php/apps/user_oidc/code`.
 - `occ db:schema:check` ends with 1 on a healthy server.
 
 ## Decided

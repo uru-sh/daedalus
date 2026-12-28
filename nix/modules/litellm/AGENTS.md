@@ -11,6 +11,7 @@ bring is in the header of `litellm.nix`.
 - **A thinking model spends `max_tokens` on thinking first.** With a small number the answer is
   a 200 with empty content. Send `chat_template_kwargs: {"enable_thinking": false}`, or give
   several times the length you expect, and treat empty content as an error.
+- **Never put a sign-in page in front of `/v1`.** Its callers send a key and cannot follow one.
 - `docker.litellm.ai` is on some block lists. The image comes from `ghcr.io/berriai/litellm`.
 - LiteLLM reads its env files only when it starts. After a key or a token changes, restart
   `podman-litellm`, and also each consumer: it keeps the old value in memory.

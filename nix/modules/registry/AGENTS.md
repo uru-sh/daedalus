@@ -36,7 +36,8 @@ What is kept. The rules are in `assets/config.json`, which cannot hold a comment
 
 The rest:
 
-- Reading is open to all at home. Only the builder writes, and it cannot delete.
+- Reading is open to all at home. The builder writes and cannot delete. The operator's own account
+  can do both.
 - The read and write limits are 600 seconds. With zot's 60, one slow layer breaks the whole push.
 
 ## Waiting

@@ -103,7 +103,9 @@ in
     # rendered into the container as the
     # VERDACCIO_OPENID_CLIENT_* pair config.yaml references by name.
     # Three callbacks: the web UI, `npm login --auth-type=web` (authn) and
-    # the CLI flow. PKCE off — the plugin doesn't send a verifier.
+    # the CLI flow. PKCE off — the plugin doesn't send a verifier. The npm
+    # login is the only way in for a shell: verdaccio refuses a Basic `_auth`
+    # line, and there is no htpasswd.
     fleet.ssoClients.verdaccio = {
       description = "Private npm registry";
       launchURL = "https://${config.fleet.webApps.verdaccio.hostname}";

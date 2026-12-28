@@ -91,7 +91,8 @@ fn folders() -> std::io::Result<()> {
             list_one(root, old, &mut files);
         }
     }
-    files.retain(|(name, _)| !name.contains("/."));
+    // What we know of an app is for whoever works on it, never in the program.
+    files.retain(|(name, _)| !name.contains("/.") && !name.ends_with("/AGENTS.md"));
     files.sort();
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("folders.bin");
     let read = |(name, path): (String, PathBuf)| {

@@ -374,6 +374,39 @@ fn the_sample_is_whole_from_a_disk_and_packed() {
     assert_eq!(json(&one), json(&disk));
 }
 
+/// What we know of an app is for whoever works on it: the index is the same
+/// with it and without, for an app and for a group.
+#[test]
+fn what_we_know_of_it_is_accepted_and_handed_to_nobody() {
+    let group = json!({
+        "version": 5, "id": "desk", "name": "Desk", "about": "What is on a desk.",
+        "category": "work", "order": ["notes"],
+    });
+    let mut desk = Tree::new();
+    desk.insert("group.json".into(), group.to_string().into());
+    desk.insert("icon.svg".into(), notes()["icon.svg"].clone());
+    for (name, file) in notes() {
+        desk.insert(format!("notes/{name}"), file);
+    }
+    for (folder, plain, places) in [
+        ("notes", notes(), &["AGENTS.md"][..]),
+        ("desk", desk, &["AGENTS.md", "notes/AGENTS.md"][..]),
+    ] {
+        let mut known = plain.clone();
+        for place in places {
+            known.insert(place.to_string(), b"It loses its list. \xff".to_vec());
+        }
+        let (plain, known) = (
+            read(From::Daedalus, &[(folder, plain)]),
+            read(From::Daedalus, &[(folder, known)]),
+        );
+        assert_eq!(known.problems, []);
+        let json = |i: &Index| serde_json::to_value(i).unwrap();
+        assert_eq!(json(&known), json(&plain));
+        assert!(!json(&known).to_string().contains("AGENTS"));
+    }
+}
+
 #[test]
 fn today_is_a_day() {
     let today = daedalus_folders::page::today();

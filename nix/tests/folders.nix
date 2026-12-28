@@ -108,6 +108,10 @@ assert
       lib.optional (lib.elem "code/nix/module.nix" (e.code or [ ])) "${e.folder}/code/nix/module.nix"
     ) coded.fleet.folders.index.apps
   );
+# What we know of it is there, and no build gets it.
+assert builtins.pathExists ./folders-ours/clock/AGENTS.md;
+assert builtins.pathExists "${ours.source}/clock/app.json";
+assert !(builtins.pathExists "${ours.source}/clock/AGENTS.md");
 # What the site chose for it reaches it whole, to be looked at with its words.
 assert
   (policy {

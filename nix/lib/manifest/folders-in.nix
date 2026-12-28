@@ -32,9 +32,13 @@ let
       }
   ) mine;
   old = lib.filter (name: !(lib.elem name mine) && has (root + "/${name}") "module.json") folders;
-  fileset = lib.fileset.unions (
-    map (name: root + "/${name}") mine ++ map (name: root + "/${name}/module.json") old
+  # What we know of an app is for whoever works on it, and makes nothing build again.
+  known = map (dir: lib.fileset.maybeMissing (dir + "/AGENTS.md")) (
+    map (name: root + "/${name}") mine ++ map (app: app.dir) found
   );
+  fileset = lib.fileset.difference (lib.fileset.unions (
+    map (name: root + "/${name}") mine ++ map (name: root + "/${name}/module.json") old
+  )) (lib.fileset.unions known);
 in
 {
   apps = found;

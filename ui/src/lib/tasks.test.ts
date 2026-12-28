@@ -37,7 +37,7 @@ describe('taskMinute', () => {
     'some-longer-app-name',
   ]
 
-  it('never returns 0 — :00 is the speed test's DNS blackout', () => {
+  it('never returns 0 — :00 is the DNS blackout of the speed test', () => {
     // Beyond the real names: 5000 synthetic ones, because the failure mode is
     // one unlucky app landing on the one forbidden minute.
     for (let i = 0; i < 5_000; i += 1) {

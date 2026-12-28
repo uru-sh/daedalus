@@ -107,6 +107,8 @@ mod tests {
 
     #[test]
     fn ours_are_carried_whole() {
+        let carried = packed(OURS).unwrap();
+        assert!(carried.keys().all(|name| !name.ends_with("AGENTS.md")));
         let all = Folders::read(std::iter::empty());
         assert_eq!(all.index.problems, []);
         assert_eq!(all.manifests.len(), all.index.apps.len());

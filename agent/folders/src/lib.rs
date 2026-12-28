@@ -139,6 +139,13 @@ const README: Kind = Kind {
     read: |r| texts(r, "README.md"),
     required: None,
 };
+/// What we know of it: traps, decisions, what waits. It may be there, and is
+/// handed to nobody: no page, no phone, no website, no build.
+const AGENTS: Kind = Kind {
+    names: &["AGENTS.md"],
+    read: |_| (),
+    required: None,
+};
 
 /// All that is read of an app's folder. `app.json` is first: the others are
 /// held against it.
@@ -166,6 +173,7 @@ pub const KINDS: &[Kind] = &[
         required: None,
     },
     README,
+    AGENTS,
     Kind {
         names: &["code/"],
         read: code,
@@ -183,6 +191,7 @@ pub const GROUP_KINDS: &[Kind] = &[
     PICTURE,
     PAGE,
     README,
+    AGENTS,
 ];
 
 /// Reads every folder of every root. A name belongs to the first that has it.

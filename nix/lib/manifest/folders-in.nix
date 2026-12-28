@@ -9,24 +9,30 @@
   all ? false,
 }:
 let
-  dirs = at: lib.attrNames (lib.filterAttrs (_: kind: kind == "directory") (builtins.readDir at));
+  named = kind: at: lib.attrNames (lib.filterAttrs (_: is: is == kind) (builtins.readDir at));
+  dirs = named "directory";
   has = at: file: builtins.pathExists (at + "/${file}");
-  folders = if root == null || !builtins.pathExists root then [ ] else dirs root;
+  there = root != null && builtins.pathExists root;
+  folders = lib.optionals there (dirs root);
+  # The reader says that a link is none of the home's.
+  links = lib.optionals (there && all) (named "symlink" root);
   isGroup = name: has (root + "/${name}") "group.json";
   mine = lib.filter (name: all || isGroup name || has (root + "/${name}") "app.json") folders;
   inGroup =
     group:
     map (id: {
-      inherit id group;
+      inherit id group root;
       dir = root + "/${group}/${id}";
     }) (lib.filter (id: has (root + "/${group}/${id}") "app.json") (dirs (root + "/${group}")));
-  # Where each app is, by the name of its folder, which is its ID.
+  # Where each app is, by the name of its folder, which is its ID. Of two with
+  # one name the first is it, as for the reader.
   found = lib.concatMap (
     name:
     if isGroup name then
       inGroup name
     else
       lib.optional (has (root + "/${name}") "app.json") {
+        inherit root;
         id = name;
         dir = root + "/${name}";
       }
@@ -37,7 +43,7 @@ let
     map (name: root + "/${name}") mine ++ map (app: app.dir) found
   );
   fileset = lib.fileset.difference (lib.fileset.unions (
-    map (name: root + "/${name}") mine ++ map (name: root + "/${name}/module.json") old
+    map (name: root + "/${name}") (mine ++ links) ++ map (name: root + "/${name}/module.json") old
   )) (lib.fileset.unions known);
 in
 {
@@ -49,5 +55,6 @@ in
   # What the reader walks: these, and of the older ones the file that takes a
   # name (17.10). Nothing else here makes it read again.
   inherit fileset;
-  source = if mine ++ old == [ ] then null else lib.fileset.toSource { inherit root fileset; };
+  source =
+    if mine ++ links ++ old == [ ] then null else lib.fileset.toSource { inherit root fileset; };
 }

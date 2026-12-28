@@ -1,7 +1,8 @@
 # An app is a folder: one nobody here has heard of is put among a home's own
 # modules, and everything is there with nothing else changed. Beside it are
 # folders that are wrong, each in its way, and an app that is on and has no
-# folder any more. Each is one sentence, and none stops the rest.
+# folder any more. Each is one sentence, and none stops the rest: only one that
+# is on stops the build, so that it keeps running as it was.
 {
   pkgs,
   engine,
@@ -40,15 +41,48 @@ let
     [
       {
         fleet.folders.own = lib.mkAfter [ wrong.source ];
+        fleet.modules.notes.enable = true;
+      }
+    ]
+    ++ map folderModule wrong.apps
+  );
+  # The same, and one of them is on.
+  broken = home (
+    [
+      {
+        fleet.folders.own = lib.mkAfter [ wrong.source ];
         fleet.modules = {
           notes.enable = true;
           torn.enable = true;
-          sealed.enable = true;
         };
       }
     ]
     ++ map folderModule wrong.apps
   );
+  refused = config: map (a: a.message) (lib.filter (a: !a.assertion) config.assertions);
+  # `notes` in a group and beside it, `notes-db` beside a part of the same name,
+  # and a name of Daedalus itself.
+  met =
+    (engine.lib.mkHost {
+      hostName = "box";
+      site = ../../example-host/site;
+      modules = ./folders-met;
+      custom = ../../example-host/custom;
+      hardware = ../../example-host/hardware-configuration.nix;
+      extraModules = [ ../../example-host/configuration.nix ];
+    }).config;
+  # Whatever a word is by the time it gets here, it is one word.
+  hostile = home [
+    {
+      fleet.modules.notes.enable = true;
+      fleet.images.notes = lib.mkForce "docker.io/example/notes:1; touch /x@sha256:${lib.concatStrings (lib.replicate 64 "1")}";
+      fleet.appParts.asked.parts.asked.ready = {
+        port = 80;
+        path = "/a%b$c";
+      };
+    }
+  ];
+  ruleWord = import ../platform/lib/rule-word.nix { inherit lib; };
   coded = home (
     [ { fleet.folders.ours = lib.mkForce ours.source; } ] ++ ours.code ++ map folderModule ours.apps
   );
@@ -97,7 +131,30 @@ assert lib.length (said beside) > 0;
 assert lib.any (lib.hasInfix "Did you mean \"name\"?") beside.warnings;
 assert lib.elem "empty: add app.json, which says what this app is" beside.warnings;
 assert lib.elem "sealed: \"code/\" is only for folders that come with Daedalus" beside.warnings;
+assert lib.any (lib.hasInfix "\"linked\" is a link to somewhere else") beside.warnings;
 assert !(beside.fleet.moduleDefinitions ? torn || beside.fleet.moduleDefinitions ? sealed);
+# One that is on stops the build with its sentence and the way on.
+assert !(builtins.tryEval (whole broken)).success;
+assert lib.length (refused broken) == 1;
+assert lib.hasPrefix "torn is on and cannot run, so nothing was changed. " (
+  lib.head (refused broken)
+);
+assert lib.hasInfix "Did you mean \"name\"?" (lib.head (refused broken));
+assert lib.hasSuffix ". Mend it, or switch the app off." (lib.head (refused broken));
+# Names that meet are sentences of the second folder, and the first is what it is.
+assert whole met;
+assert met.fleet.folders.index.apps.notes.folder == "desk/notes";
+assert !(met.fleet.folders.index.apps ? notes-db || met.fleet.folders.index.apps ? id);
+assert lib.any (lib.hasInfix "already an app called notes") met.warnings;
+assert lib.any (lib.hasInfix "the name notes-db is already taken by a part of notes") met.warnings;
+assert lib.any (lib.hasInfix "Daedalus itself uses the name id") met.warnings;
+# One word stays one word, in a script, a unit and a rule.
+assert lib.hasPrefix "'docker.io/example/notes:1; touch /x@"
+  hostile.virtualisation.oci-containers.containers.notes.image;
+assert lib.hasSuffix " asked 80 '/a%%b$$c'"
+  hostile.systemd.services.asked-ready.serviceConfig.ExecStart;
+assert ruleWord "/a" == "`/a`";
+assert ruleWord "/a`) || Host(`b" == "\"/a`) || Host(`b\"";
 # Code among ours is imported by its name alone, and the reader saw the same.
 assert coded.environment.variables.CLOCK_FIXTURE == "imported";
 assert

@@ -42,17 +42,13 @@ let
         }
       ) (builtins.readDir root)
     );
+  old = lib.foldl' (
+    acc: e: if acc ? ${e.id} then throw "duplicate module: ${e.id}" else acc // { ${e.id} = e.value; }
+  ) { } (lib.concatMap entries roots);
+  # A name belongs to the first that has it, and the reader says so of the other.
   index =
-    lib.foldl'
-      (acc: e: if acc ? ${e.id} then throw "duplicate module: ${e.id}" else acc // { ${e.id} = e.value; })
-      { }
-      (
-        lib.concatMap entries roots
-        ++ map (app: {
-          inherit (app) id;
-          value = import ./folder.nix app lib;
-        }) folders.apps
-      );
+    lib.listToAttrs (map (app: lib.nameValuePair app.id (import ./folder.nix app lib)) folders.apps)
+    // old;
 in
 builtins.seq catalog {
   inherit catalog index folders;

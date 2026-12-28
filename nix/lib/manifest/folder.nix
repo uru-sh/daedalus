@@ -2,7 +2,16 @@
 # evaluated (../../platform/folders.nix), and an option cannot wait for that:
 # so every app has the same two, and whatever the folder says decides only what
 # is made of them. A folder that is not whole makes nothing, and says why.
-{ id, dir, ... }:
+#
+# An app that is on keeps running as it was while its folder is wrong. A build
+# cannot keep one app of the system before, so there is none until the folder is
+# mended or the app is off.
+{
+  id,
+  dir,
+  root,
+  ...
+}:
 lib:
 lib.setDefaultModuleLocation
   # The owner of what it defines is read from this path (inventory.nix).
@@ -17,8 +26,10 @@ lib.setDefaultModuleLocation
     let
       inherit (config) fleet;
       cfg = fleet.modules.${id};
-      whole = fleet.folders.index.apps ? ${id};
-      entry = fleet.folders.index.apps.${id};
+      inherit (fleet.folders) index;
+      whole = index.apps ? ${id};
+      wrong = map (p: p.says) (lib.filter (p: baseNameOf p.folder == id) index.problems);
+      entry = index.apps.${id};
       m = entry.manifest;
       settings = lib.mapAttrs (name: s: cfg.settings.${name} or s.default) m.settings;
       unknown = lib.attrNames (removeAttrs cfg.settings (lib.attrNames m.settings));
@@ -26,7 +37,10 @@ lib.setDefaultModuleLocation
       unmet = removeAttrs entry.unmet fleet.done;
       # Why it does not run here, though its folder is right.
       stops =
-        lib.optional (!lib.all (pin: fleet.images ? ${pin}) pins) entry.noVersion ++ lib.attrValues unmet;
+        if whole then
+          lib.optional (!lib.all (pin: fleet.images ? ${pin}) pins) entry.noVersion ++ lib.attrValues unmet
+        else
+          wrong;
     in
     {
       options.fleet.modules.${id} = {
@@ -37,33 +51,41 @@ lib.setDefaultModuleLocation
           description = "What the site chose, by the names in the app's own folder.";
         };
       };
-      config = lib.mkIf whole (
-        lib.mkMerge [
-          {
-            fleet.placeable.${id} = {
-              inherit settings;
-              files = { };
-            };
-            # Under what a host locked, and under the versions a server proved.
-            fleet.images = lib.mapAttrs (_: lib.mkOverride 1100) entry.images;
-          }
-          (lib.mkIf cfg.enable {
-            warnings =
-              stops
-              ++ map (
+      config = lib.mkMerge [
+        {
+          assertions = [
+            {
+              assertion = !cfg.enable || stops == [ ];
+              message = "${id} is on and cannot run, so nothing was changed. ${lib.concatStringsSep ". " stops}. Mend it, or switch the app off.";
+            }
+          ];
+        }
+        (lib.mkIf whole (
+          lib.mkMerge [
+            {
+              fleet.placeable.${id} = {
+                inherit settings;
+                files = { };
+              };
+              # Under what a host locked, and under the versions a server proved.
+              fleet.images = lib.mapAttrs (_: lib.mkOverride 1100) entry.images;
+            }
+            (lib.mkIf cfg.enable {
+              warnings = map (
                 name: "${m.name} has no setting \"${name}\", so what the site says of it does nothing"
               ) unknown;
-          })
-          (lib.mkIf (cfg.enable && stops == [ ]) (
-            import ./planned.nix { inherit config lib; } {
-              inherit id settings;
-              inherit (m) secrets;
-              files = { };
-              logo = "${dir}/${entry.icon}";
-              asset = file: throw "${id}: ${file} is not in its app.json";
-            }
-          ))
-        ]
-      );
+            })
+            (lib.mkIf (cfg.enable && stops == [ ]) (
+              import ./planned.nix { inherit config lib; } {
+                inherit id settings;
+                inherit (m) secrets;
+                files = { };
+                logo = "${root}/${entry.folder}/${entry.icon}";
+                asset = file: throw "${id}: ${file} is not in its app.json";
+              }
+            ))
+          ]
+        ))
+      ];
     }
   )

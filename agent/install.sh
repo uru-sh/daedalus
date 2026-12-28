@@ -249,8 +249,9 @@ install_macos() {
 ROOT="/opt/daedalus-agent"
 BIN="$ROOT/bin"
 DATA="/var/lib/daedalus-agent"
-# Here while apt adds our package, so an install that was cut is known.
+# Here while our package comes, or goes (`uninstall`): one that was cut is known.
 CUT="$DATA/adding-packages"
+TAKING="$DATA/taking-packages.json"
 
 # What a clean Ubuntu or Debian lacks, each with what it is for.
 #   apps, in containers and without root (agent/src/node/checks/needs.rs says
@@ -346,18 +347,21 @@ needs() {
   echo "$want" | sed 's/ /, /g'
 }
 
-# plan_packages: our package in $tmp and, in $new, what apt would add with it.
-# Both are nothing where all of it is there.
+# plan_packages: our package in $tmp and what apt would do with it: add $new,
+# update $newer. All are nothing where all of it is there.
 plan_packages() {
   new=""
+  newer=""
   fix=""
   want="$(needs)"
   was="$(dpkg-query -W -f='${db:Status-Status} ${Depends}' "$NEEDS" 2>/dev/null)" || true
-  if [ "$was" = "installed $want" ] && ! [ -e "$CUT" ]; then return 0; fi
+  cut=""
+  if [ -e "$CUT" ] || [ -e "$TAKING" ]; then cut=1; fi
+  if [ "$was" = "installed $want" ] && [ -z "$cut" ]; then return 0; fi
   echo "asking $system for what apps and models need; if it is updating itself, this waits for it"
   mkdir -p "$tmp/lists" "$tmp/archives" "$tmp/$NEEDS/DEBIAN"
-  if [ -e "$CUT" ]; then
-    echo "finishing what an earlier install left half done"
+  if [ -n "$cut" ]; then
+    echo "finishing what Daedalus left half done"
     fix=--fix-broken
     apt check >/dev/null 2>&1 || true
     DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold --configure -a </dev/null >&2 || true
@@ -377,9 +381,13 @@ Description: What Daedalus needs of this system
 END
   dpkg-deb --root-owner-group --build "$tmp/$NEEDS" "$tmp/$NEEDS.deb" >/dev/null
   # shellcheck disable=SC2086 # nothing, or one word
-  apt -s $fix install "$tmp/$NEEDS.deb" >"$tmp/plan" ||
+  if ! apt -s $fix install "$tmp/$NEEDS.deb" >"$tmp/plan" 2>/dev/null; then
+    # Once more, with every word of it.
+    apt -o quiet=0 -s $fix install "$tmp/$NEEDS.deb" >&2 || true
     die "$system cannot give what apps and models need; what it says is above. Is this computer online? Nothing was added to it."
-  new="$(sed -n "/^Inst $NEEDS /d;s/^Inst \([^ ]*\) \[.*/\1/;t;s/^Inst \([^ ]*\) (.*/\1/p" "$tmp/plan")"
+  fi
+  new="$(sed -n "/^Inst $NEEDS /d;s/^Inst \([^ ]*\) (.*/\1/p" "$tmp/plan")"
+  newer="$(sed -n "/^Inst $NEEDS /d;s/^Inst \([^ ]*\) \[.*/\1/p" "$tmp/plan")"
 }
 
 # add_packages: what `plan_packages` said.
@@ -417,6 +425,9 @@ put() {
   mv -f "$2.new" "$2"
 }
 
+# names: those of stdin, below each other's in say_what.
+names() { tr '\n' ' ' | fold -s -w 76 | sed 's/^/                      /'; echo; }
+
 # say_what: everything this puts on the computer.
 say_what() {
   who="${SUDO_USER:-}"
@@ -431,8 +442,11 @@ say_what() {
   echo "  its settings        $DATA"
   if [ -n "$new" ]; then
     echo "  from $([ "$ID" = ubuntu ] && echo Ubuntu || echo Debian)         $(echo "$new" | wc -l) packages that apps and models need:"
-    echo "$new" | tr '\n' ' ' | fold -s -w 76 | sed 's/^/                      /'
-    echo
+    echo "$new" | names
+  fi
+  if [ -n "$newer" ]; then
+    echo "                      and a newer version of what these need, $(echo "$newer" | wc -l) that are here:"
+    echo "$newer" | names
   fi
   echo "When you allow apps, it also makes an account for them that is not root and that nobody"
   echo "can sign in to, uru-apps, and keeps them in /var/lib/uru-apps. When you allow"
@@ -484,6 +498,8 @@ install_linux() {
   fi
   echo "installing $tag"
   [ ! -e "$tmp/$NEEDS.deb" ] || add_packages
+  # Whatever stops it from here on, the packages are there and nothing says so.
+  trap 'rm -rf "$tmp"; [ -e "$BIN/daedalus-agent" ] || echo "Daedalus is not installed, but the packages it needs are. Run this again, or take them away with: sudo apt-get --purge autoremove $NEEDS" >&2' EXIT
   fetch_manifest "$tag" "$tmp"
   # Folders others use too, for `uninstall` to take away if nobody does.
   folders=""

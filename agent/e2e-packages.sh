@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The packages apps and models need, put on and taken off by install.sh's own
 # functions and os/linux/packages.rs, on containers of the systems it is for:
-# with a person's own packages and settings, a broken system, no network,
-# somebody else at work, and the power cut (e2e-packages-inside.sh). What the
+# with a person's own packages and settings, a broken system, a package that will
+# not go, no network, somebody else at work, and the power cut, with what the
+# person does after it (e2e-packages-inside.sh). What the
 # service does with them is in e2e-install.sh, which takes far longer.
 #
 # Needs podman and the network. Prints PACKAGES_OK.
@@ -14,7 +15,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 SYSTEMS="ubuntu:24.04 ubuntu:26.04 debian:13"
-CASES="${*:-clean theirs settings broken bits32 offline busy cut used}"
+CASES="${*:-clean theirs settings broken fails bits32 offline words busy cut since used}"
 cargo="${E2E_CARGO:-/tmp/agent-cargo}"
 built="${E2E_TARGET:-/tmp/e2e-packages-target}"
 work="$(mktemp -d)"

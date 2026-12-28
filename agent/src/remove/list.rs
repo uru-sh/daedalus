@@ -132,7 +132,6 @@ const DATA_FILES: &[&str] = &[
     "agent.lock",
     "linux-pin.json",
     ADDING,
-    TAKING,
     "made.json.new",
     HALF,
 ];
@@ -284,6 +283,7 @@ impl List<'_> {
         self.put("made", SETTINGS, Is::File(data.join(MADE)));
         self.put("config", SETTINGS, Is::File(config.join("config.toml")))
             .data = self.w.home;
+        self.put("marker", SETTINGS, Is::File(data.join(TAKING)));
         self.put("marker", SETTINGS, Is::File(config.join(MARKER)));
         let none: &[&str] = &[];
         if data != config {

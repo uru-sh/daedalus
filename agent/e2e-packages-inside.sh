@@ -18,14 +18,20 @@ is() { [ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" = "$2" ]; 
 there() { for p in "$@"; do is "$p" installed || no "$p is not there"; done; }
 off() { for p in "$@"; do ! is "$p" installed || no "$p is still there"; done; }
 halves() { dpkg-query -W -f='${Package} ${db:Status-Status}\n' | grep -v ' installed$' || true; }
+whole() { [ -z "$(halves)" ] || no "half there: $(halves)"; }
 
 # What install_linux does with them.
 add() {
   rm -f "$tmp/$NEEDS.deb"
   (set -eu; plan_packages; [ ! -e "$tmp/$NEEDS.deb" ] || add_packages) 2>&1
 }
-# The words before, and the deed.
-take_off() { GONE=1 /w/agent for_real --ignored --nocapture 2>&1; }
+# The words before, and the deed, all in /tmp/said. The plan goes at the end
+# of a removal in which nothing failed (remove/list.rs).
+take_off() {
+  GONE=1 /w/agent for_real --ignored --nocapture >/tmp/said 2>&1
+  cat /tmp/said
+  grep -q '^GONE Err(Failed' /tmp/said || rm -f "$TAKING"
+}
 # Everything dpkg and apt hold, and every setting.
 all() {
   dpkg-query -W -f='${Package}:${Architecture} ${db:Status-Status}\n'
@@ -33,21 +39,23 @@ all() {
   find /etc -type f -exec md5sum {} +
   ls -A /var/lib /opt
 }
-# made NAME DEPENDS [RECOMMENDS]: a package of the person's own.
+# made NAME DEPENDS: a package of the person's own.
 made() {
   mkdir -p "/tmp/$1/DEBIAN"
-  printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: x\nDescription: x\nDepends: %s\nRecommends: %s\n' \
-    "$1" "$2" "${3:-dpkg}" >"/tmp/$1/DEBIAN/control"
+  printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: x\nDescription: x\nDepends: %s\n' "$1" "$2" >"/tmp/$1/DEBIAN/control"
   dpkg-deb -b "/tmp/$1" "/tmp/$1.deb" >/dev/null
 }
 # hold SECONDS: another program at work on the packages, as unattended-upgrades.
 hold() {
-  perl -e 'use Fcntl; for my $f ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock") {
-    open(my $h, "+>", $f); push @h, $h;
-    fcntl($h, F_SETLK, pack("s s l! l! i", F_WRLCK, 0, 0, 0, 0) . ("\0" x 16)) or die "no: $!" }
+  perl -e 'use Fcntl; my $all = pack("s s x4 q q i x4", F_WRLCK, 0, 0, 0, 0); my @held;
+    for my $f ("/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock") {
+      open(my $h, "+>", $f) or die; push @held, $h; fcntl($h, F_SETLK, $all) or die "no: $!" }
     sleep $ARGV[0]' "$1" &
+  holder=$!
   sleep 0.5
+  held || no "nobody holds the lock"
 }
+held() { kill -0 "$holder" 2>/dev/null; }
 # their WORDS: apt as the person runs it.
 their() {
   DEBIAN_FRONTEND=noninteractive apt-get -qq -y -o Dir::State::lists="$tmp/lists" \
@@ -60,8 +68,30 @@ stop() {
   done
   sleep 1
 }
+# script WHICH WORDS: unzip's own script does this as it goes; `well` ends that.
+script() {
+  theirs="/var/lib/dpkg/info/unzip.$1"
+  [ ! -e "$theirs" ] || cp -p "$theirs" /tmp/theirs
+  printf '#!/bin/sh\n%s\n' "$2" >"$theirs"
+  chmod 755 "$theirs"
+}
+well() { if [ -e /tmp/theirs ]; then mv /tmp/theirs "$theirs"; else rm -f "$theirs"; fi; }
+# cut WHICH: the power goes as unzip goes, before or after its files do.
+cut() {
+  rm -f /tmp/now
+  script "$1" 'touch /tmp/now; exec sleep 1000'
+  take_off >/dev/null &
+  for _ in $(seq 600); do [ ! -e /tmp/now ] || break; sleep 0.1; done
+  [ -e /tmp/now ] || no "it did not come to unzip"
+  kill -9 $!
+  stop /w/agent /usr/bin/dpkg "$(readlink -f /usr/bin/sleep)"
+  well
+  [ -e "$TAKING" ] || no "it did not write down what it takes"
+}
 # said WORDS: they are in what it said (/tmp/said).
 said() { grep -qE "$1" /tmp/said || no "it does not say: $1"; }
+# goes NAME: the words before say that it goes.
+goes() { grep -qE "^PLAN Some\(\(\"([^\"]* )?$1[ \"]" /tmp/said; }
 
 case_fetch() {
   mkdir -p "$tmp/lists" "$tmp/archives"
@@ -76,18 +106,20 @@ case_clean() {
   add
   there podman passt unzip "$NEEDS"
   [ "$(apt-mark showmanual | grep -E '^(podman|passt|daedalus-agent-needs)$')" = "$NEEDS" ] || no "apt thinks they were asked for"
+  # What podman only recommends, and it a lot more.
+  off buildah criu
   [ -z "$(ls "$DATA")" ] || no "something of it is left"
   echo "── again"
   [ -z "$(add)" ] || no "the second time it did something"
-  take_off | tee /tmp/said
-  said '^PLAN Some\(\("[^"]* podman '
+  take_off
+  goes podman || no "it does not say that podman goes"
   said '^GONE Ok'
   rmdir "$DATA"
   all >/tmp/after
   diff /tmp/before /tmp/after || true
   # On so bare a system apt leaves what another package recommends.
-  for p in podman uidmap passt aardvark-dns catatonit unzip libvulkan1 libgomp1; do off "$p"; done
-  [ -z "$(halves)" ] || no "settings are left: $(halves)"
+  off podman uidmap passt aardvark-dns catatonit unzip libvulkan1 libgomp1
+  whole
   [ ! -e /etc/containers ] || no "/etc/containers is left"
 }
 
@@ -100,31 +132,35 @@ case_theirs() {
   add
   echo "── asked for since, by the person and by a package of theirs"
   their install passt
-  made theirs-new catatonit uidmap
+  made theirs-new "catatonit, uidmap"
   their install /tmp/theirs-new.deb
-  take_off | tee /tmp/said
+  take_off
   said '^GONE Ok'
   for p in unzip passt theirs-old libgomp1 libjq1 theirs-new catatonit uidmap; do
     there "$p"
-    ! grep -qE "^PLAN .*[\" ]${p}[\" ]" /tmp/said || no "it says $p goes"
+    ! goes "$p" || no "it says $p goes"
   done
   off podman aardvark-dns "$NEEDS"
 }
 
 case_settings() {
+  echo 'APT::Get::Purge "true";' >/etc/apt/apt.conf.d/99theirs
   mkdir -p /etc/containers
   echo '# mine' >/etc/containers/registries.conf
   add
   [ "$(cat /etc/containers/registries.conf)" = '# mine' ] || no "their settings are changed"
   echo ' ' >>/etc/containers/policy.json
   policy="$(md5sum /etc/containers/policy.json)"
-  take_off | tee /tmp/said
+  mkdir -p /run/containers/0
+  echo '{}' >/run/containers/0/auth.json
+  take_off
   for f in registries.conf policy.json; do
     said "^PLAN .*/etc/containers/$f, which was changed"
     said "^GONE Err\(Theirs\(.*/etc/containers/$f, which was changed"
   done
   [ "$(cat /etc/containers/registries.conf)" = '# mine' ] || no "their settings are gone"
   [ "$(md5sum /etc/containers/policy.json)" = "$policy" ] || no "their settings are gone"
+  [ -e /run/containers/0/auth.json ] || no "what root signed in to is gone"
   off podman
 }
 
@@ -142,14 +178,28 @@ case_broken() {
   there podman
   echo "── broken since: said, and not repaired"
   dpkg -i /tmp/theirs-broken.deb >/dev/null 2>&1 || true
-  take_off | tee /tmp/said
+  take_off
   said '^GONE Err\(Failed\("apt-get says: .*[Uu]nmet'
   is theirs-broken unpacked || no "it was repaired"
   there podman "$NEEDS"
   dpkg -r theirs-broken >/dev/null
-  take_off | tee /tmp/said
+  take_off
   said '^GONE Ok'
   off podman
+}
+
+# One that does not go: the rest does, it is said, and the next time ends it.
+case_fails() {
+  add
+  script prerm 'echo "no, says unzip"; exit 1'
+  take_off
+  said '^GONE Err\(Failed\("dpkg: error processing package unzip'
+  there unzip
+  well
+  take_off
+  said '^GONE Ok'
+  off podman passt unzip "$NEEDS"
+  whole
 }
 
 case_bits32() {
@@ -159,7 +209,7 @@ case_bits32() {
   add
   there podman libgomp1:amd64 libgomp1:i386
   [ -z "$(add)" ] || no "the second time it did something"
-  take_off | tee /tmp/said
+  take_off
   said '^GONE Ok'
   there libgomp1:i386 libdrm-amdgpu1:i386
   off podman libgomp1:amd64
@@ -175,14 +225,36 @@ case_offline() {
   diff /tmp/before /tmp/after || no "something was changed"
 }
 
+# What the list before an install says: what gets newer, and what is missing.
+case_words() {
+  v="$(dpkg-query -W -f='${Version}' libgcc-s1)"
+  sed -i "s/$v/$v~old/g" /var/lib/dpkg/status
+  (set -eu; plan_packages; say_what) 2>&1 | tee /tmp/said
+  said '^ +and a newer version of what these need'
+  said '^ .* libgcc-s1 '
+  printf 'Package: passt\nPin: release *\nPin-Priority: -1\n' >/etc/apt/preferences.d/theirs
+  ! add >/tmp/said || no "it went on"
+  cat /tmp/said
+  said 'passt'
+}
+
 case_busy() {
+  their install jq
   hold 6
   add
+  ! held || no "it did not wait"
   there podman
-  hold 6
-  take_off | tee /tmp/said
+  hold 8
+  take_off &
+  until grep -q '^PLAN' /tmp/said 2>/dev/null; do sleep 0.1; done
+  echo "── nobody's since the words, and before the deed"
+  held || no "too late"
+  apt-mark auto jq
+  wait $!
+  ! held || no "it did not wait"
   said '^GONE Ok'
   off podman
+  there jq
 }
 
 case_cut() {
@@ -193,25 +265,55 @@ case_cut() {
   stop /usr/bin/apt-get /usr/bin/dpkg /usr/bin/dpkg-deb
   [ -e "$CUT" ] && [ -n "$(halves)" ] || no "it was not cut"
   add | tee /tmp/said
-  said 'finishing what an earlier install left'
+  said 'finishing what Daedalus left half done'
   there podman "$NEEDS"
   [ -z "$(dpkg --audit)" ] && [ ! -e "$CUT" ] || no "it is not whole"
-  echo "── and as it goes"
-  take_off >/dev/null &
-  while is podman installed; do sleep 0.02; done
-  stop /w/agent /usr/bin/apt-get /usr/bin/dpkg
-  take_off | tee /tmp/said
-  said '^GONE Ok'
-  off podman passt aardvark-dns "$NEEDS"
-  [ -z "$(halves)" ] || no "something is half there: $(halves)"
+  for when in prerm postrm; do
+    echo "── as it goes, at unzip's $when"
+    cut $when
+    take_off
+    said '^GONE Ok'
+    off podman passt aardvark-dns unzip "$NEEDS"
+    whole
+    add >/dev/null
+  done
+}
+
+# Between a removal that was cut and the next.
+case_since() {
+  for when in prerm postrm; do
+    add >/dev/null
+    cut $when
+    echo "── the person asks for some of it, after unzip's $when"
+    # apt asks for this first, and leaves one that is half there as it is.
+    dpkg --configure -a >/dev/null 2>&1 || true
+    their --fix-broken --reinstall install unzip passt
+    take_off
+    said '^GONE Ok'
+    there unzip passt
+    off podman aardvark-dns "$NEEDS"
+    their --purge autoremove unzip passt
+    add >/dev/null
+    cut $when
+    echo "── it is installed again, after unzip's $when"
+    add | tee /tmp/said
+    said 'finishing what Daedalus left half done'
+    there podman unzip passt "$NEEDS"
+    rm "$TAKING" # as `install` does
+    take_off
+    said '^GONE Ok'
+    off podman passt unzip "$NEEDS"
+    whole
+  done
 }
 
 case_used() {
   add
   mkdir -p /var/lib/containers/storage/overlay-images
   echo '[]' >/var/lib/containers/storage/overlay-images/images.json
-  take_off | tee /tmp/said
+  take_off
   said '^PLAN .*podman, because root uses it'
+  ! goes podman || no "it says podman goes"
   said '^GONE Err\(Theirs\("podman, because root'
   off unzip "$NEEDS"
   their autoremove

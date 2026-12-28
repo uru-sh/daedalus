@@ -530,21 +530,21 @@ fn what_cannot_be_stopped_is_not_removed() {
 #[test]
 fn what_failed_can_be_asked_again() {
     let d = disk("linux");
+    let taking = d.w.data.join(super::list::TAKING);
+    write(&taking, "{}");
     let mut system = Fake {
-        refuses: Some("apps-running"),
+        refuses: Some("packages"),
         ..Default::default()
     };
     let out = d.go(Choice::Everything, &mut system).unwrap();
-    assert_eq!(
-        out.failed,
-        [("The programs your apps ran with".into(), "no".into())]
-    );
+    assert_eq!(out.failed, [(super::list::PACKAGES.into(), "no".into())]);
     assert!(!system.asked.contains(&WINDOW_OPEN.to_string()));
     assert!(d
         .w
         .root
         .join("opt/daedalus-agent/bin/daedalus-agent")
         .exists());
+    assert!(taking.exists(), "what was to go is forgotten");
     assert!(marker(&d.w.config).is_some());
     let said = super::ended(Choice::Everything, &Default::default(), &out);
     assert!(said.unwrap_err().to_string().contains("run this again"));

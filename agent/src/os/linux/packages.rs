@@ -4,10 +4,15 @@
 //! itself knows what came with it and what the person asked for, before or
 //! since. Ours goes, and with it what apt then calls no longer needed and did
 //! not call so before. Settings that somebody changed stay.
+//!
+//! apt only says which. dpkg takes them, by their names and no others, with
+//! the lock held from before apt is asked: nobody changes anything between.
 
-use std::path::Path;
+use std::fs::File;
+use std::os::fd::AsRawFd;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -20,12 +25,13 @@ use crate::util::{write_atomic, Access};
 const NEEDS: &str = concat!(daedalus_names::service!(), "-needs");
 
 /// What goes and what stays: the same for the words before and for the deed.
-/// On the disk while it is done, so one that was cut ends as it began.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// On the disk until the whole removal is done (`list::TAKING`).
+#[derive(Debug, Default, Serialize, Deserialize)]
 struct Plan {
+    #[serde(skip)]
     goes: Vec<String>,
-    /// Not needed by anything before us either: not ours to take.
-    before: Vec<String>,
+    /// With those that went before a removal was cut: nothing else goes then.
+    all: Vec<String>,
     /// Those whose settings somebody changed, and the files.
     changed: Vec<String>,
     files: Vec<String>,
@@ -41,155 +47,171 @@ impl Plan {
         who.chain(files.map(|f| format!("{f}, which was changed on this computer")))
             .collect()
     }
+}
 
-    /// What apt is not to call unneeded.
-    fn keep(&self) -> Vec<&str> {
-        let podman = self.podman.iter().map(|_| "podman");
-        self.before
-            .iter()
-            .map(String::as_str)
-            .chain(podman)
-            .collect()
-    }
+fn taking() -> PathBuf {
+    data_dir().join(list::TAKING)
+}
+
+/// Nothing of the system's came for Daedalus.
+fn nothing() -> bool {
+    !taking().exists() && !there(NEEDS)
 }
 
 /// For a person to read before it is done.
 pub fn goes() -> Option<Goes> {
-    match plan() {
-        Ok(None) => None,
-        Ok(Some(p)) => Some(Goes {
+    if nothing() {
+        return None;
+    }
+    Some(match plan() {
+        Ok(p) => Goes {
             bytes: room(&p.goes),
             stays: p.stays(),
             names: p.goes,
-        }),
-        Err(why) => Some(Goes {
+        },
+        Err(why) => Goes {
             names: vec![format!("the system cannot say what: {why}")],
             ..Default::default()
-        }),
-    }
+        },
+    })
 }
 
 pub fn gone() -> Result<(), Why> {
-    let file = data_dir().join(list::TAKING);
-    let again = file.exists();
-    let cut = again || data_dir().join(list::ADDING).exists();
-    let Some(plan) = plan().map_err(Why::Failed)? else {
+    if nothing() {
         return Ok(());
-    };
-    let text = serde_json::to_vec(&plan).map_err(|e| Why::Failed(e.to_string()))?;
-    write_atomic(&file, &text, Access::Mode(0o644)).map_err(|e| Why::Failed(e.to_string()))?;
+    }
+    let cut = taking().exists() || data_dir().join(list::ADDING).exists();
+    let _held = lock().map_err(Why::Failed)?;
     if cut {
         // What of it does not work is said by apt, next.
-        let mut c = Command::new("dpkg");
-        c.env("DEBIAN_FRONTEND", "noninteractive");
-        c.args(["--force-confdef", "--force-confold", "--configure", "-a"]);
-        let _ = both(c, LONG);
+        let own = ["--force-confdef", "--force-confold", "--configure", "-a"];
+        let _ = dpkg(&own, &[]);
     }
-    let there = |p: &&String| status(p) == "installed";
-    if again {
-        // As apt begins to take them it forgets that nobody asked for them.
-        mark("auto", plan.goes.iter().filter(there));
+    let plan = plan().map_err(Why::Failed)?;
+    let text = serde_json::to_vec(&plan).map_err(|e| Why::Failed(e.to_string()))?;
+    write_atomic(&taking(), &text, Access::Mode(0o644)).map_err(|e| Why::Failed(e.to_string()))?;
+    if plan.podman.is_some() {
+        // It is theirs from now on.
+        let mut c = Command::new("apt-mark");
+        c.args(["manual", "podman"]);
+        let _ = both(c, SHORT);
     }
-    mark("manual", plan.podman.iter().map(|_| "podman"));
-    let ours: &[&str] = if status(NEEDS).is_empty() {
-        &[]
-    } else {
-        &[NEEDS]
-    };
-    if let Err(why) = apt(&[&["autoremove"], ours].concat(), &plan.keep()) {
-        if status(NEEDS) == "installed" {
-            // Nothing went: it is asked anew next time.
-            wipe::file(&file)?;
-        }
-        return Err(Why::Failed(why));
-    }
+    dpkg(&["--remove"], &plan.goes).map_err(Why::Failed)?;
     // Their settings, which the system keeps for a next time.
-    let left = plan.goes.iter().map(String::as_str);
-    let left: Vec<&str> = left
-        .filter(|p| !plan.changed.iter().any(|c| c == p) && status(p) == "config-files")
-        .collect();
-    if !left.is_empty() {
-        apt(&[&["purge"], &left[..]].concat(), &plan.keep()).map_err(Why::Failed)?;
-    }
-    if plan.goes.iter().any(|p| p == "podman") && status("podman") != "installed" {
+    let mut left = plan.all.clone();
+    left.retain(|p| !plan.changed.contains(p) && status(p) == "config-files");
+    dpkg(&["--purge"], &left).map_err(Why::Failed)?;
+    if plan.all.iter().any(|p| p == "podman") && !there("podman") {
         storage()?;
     }
-    wipe::file(&file)?;
     match plan.stays().as_slice() {
         [] => Ok(()),
         stays => Err(Why::Theirs(stays.join("; "))),
     }
 }
 
-/// What apt is to think of them: that somebody asked for them, or nobody.
-fn mark(how: &str, names: impl Iterator<Item = impl AsRef<std::ffi::OsStr>>) {
-    let mut c = Command::new("apt-mark");
-    c.arg(how).args(names);
-    if c.get_args().len() > 1 {
-        let _ = both(c, SHORT);
-    }
-}
-
-/// None: nothing of the system's came for Daedalus.
-fn plan() -> Result<Option<Plan>, String> {
-    if let Ok(text) = std::fs::read(data_dir().join(list::TAKING)) {
-        return serde_json::from_slice(&text)
-            .map(Some)
-            .map_err(|e| e.to_string());
-    }
-    if ["", "not-installed"].contains(&status(NEEDS).as_str()) {
-        return Ok(None);
-    }
-    let mut p = Plan {
-        before: taken(&apt(&["-s", "autoremove"], &[])?),
-        ..Default::default()
+fn plan() -> Result<Plan, String> {
+    let mut p: Plan = match std::fs::read(taking()) {
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| e.to_string())?,
+        Err(_) => Plan::default(),
     };
-    let ask = |p: &Plan| apt(&["-s", "autoremove", NEEDS], &p.keep()).map(|s| taken(&s));
-    p.goes = ask(&p)?;
+    // Not needed by anything before us either: not ours to take.
+    let mut keep = unneeded(&[], &[])?;
+    keep.retain(|n| !p.all.contains(n));
+    let ours: &[&str] = if there(NEEDS) { &[NEEDS] } else { &[] };
+    p.goes = unneeded(ours, &keep)?;
     if p.goes.iter().any(|n| n == "podman") {
         let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
         p.podman = uses_podman(&passwd, Path::new("/"));
         if p.podman.is_some() {
-            p.goes = ask(&p)?;
+            keep.push("podman".into());
+            p.goes = unneeded(ours, &keep)?;
         }
+    }
+    let new = p.goes.iter().filter(|n| !p.all.contains(n)).cloned();
+    p.all.extend(new.collect::<Vec<_>>());
+    if p.goes.is_empty() {
+        return Ok(p);
     }
     let mut c = Command::new("dpkg");
     c.arg("--verify").args(&p.goes);
-    p.files = changed(&both(c, SHORT).ok_or("dpkg does not answer")?.output);
-    if !p.files.is_empty() {
+    let mut files = changed(&both(c, SHORT).ok_or("dpkg does not answer")?.output);
+    files.retain(|f| !p.files.contains(f));
+    if !files.is_empty() {
         let mut c = Command::new("dpkg-query");
-        c.arg("-S").args(&p.files);
+        c.arg("-S").args(&files);
         let said = stdout_or(c, SHORT, Text::Lossy).map_err(|e| e.to_string())?;
-        p.changed = owners(&said);
+        p.changed.extend(owners(&said));
+        p.files.extend(files);
     }
-    Ok(Some(p))
+    Ok(p)
 }
 
 const SHORT: Duration = Duration::from_secs(60);
-/// Longer than apt waits for another that changes packages.
-const LONG: Duration = Duration::from_secs(1500);
+const LONG: Duration = Duration::from_secs(900);
 
-/// What apt did or, with `-s`, would do. Why not, in its own words.
-fn apt(args: &[&str], keep: &[&str]) -> Result<String, String> {
-    let mut c = Command::new("apt-get");
+/// What apt and dpkg hold while they change packages, waited for and then
+/// held until it is dropped.
+fn lock() -> Result<File, String> {
+    let at = "/var/lib/dpkg/lock-frontend";
+    let file = File::options().read(true).write(true).open(at);
+    let file = file.map_err(|e| format!("{at}: {e}"))?;
+    // SAFETY: a plain C struct, of which zeros mean the whole file.
+    let mut whole: libc::flock = unsafe { std::mem::zeroed() };
+    whole.l_type = libc::F_WRLCK as _;
+    let until = Instant::now() + Duration::from_secs(600);
+    // SAFETY: the file is open and `whole` outlives the call.
+    while unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETLK, &whole) } == -1 {
+        if Instant::now() > until {
+            return Err("another program has been changing this computer's packages for ten minutes; try again when it is done".into());
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    Ok(file)
+}
+
+/// dpkg, with the lock held by us. Why not, in its own words.
+fn dpkg(args: &[&str], names: &[String]) -> Result<(), String> {
+    if names.is_empty() && !args.contains(&"-a") {
+        return Ok(());
+    }
+    let mut c = Command::new("dpkg");
     c.envs([
         ("LC_ALL", "C"),
         ("DEBIAN_FRONTEND", "noninteractive"),
-        ("NEEDRESTART_MODE", "l"),
+        ("DPKG_FRONTEND_LOCKED", "1"),
+        // Not everybody who is root has all of it.
+        ("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"),
     ]);
-    c.args(["-y", "-o", "DPkg::Lock::Timeout=600"]);
+    c.args(args).args(names);
+    let ran = both(c, LONG).ok_or("dpkg does not answer")?;
+    if ran.ok {
+        return Ok(());
+    }
+    let said = ran.output.lines().skip_while(|l| !l.starts_with("dpkg: error"));
+    let said: Vec<&str> = said.map(str::trim).collect();
+    Err(said.join(" "))
+}
+
+/// What apt would take with `ours`, if `keep` is needed: nothing is done.
+fn unneeded(ours: &[&str], keep: &[String]) -> Result<Vec<String>, String> {
+    let mut c = Command::new("apt-get");
+    c.env("LC_ALL", "C");
     // What another only suggests, apt never brings, so it came with ours.
-    c.args(["-o", "APT::AutoRemove::SuggestsImportant=false"]);
+    c.args(["-s", "-o", "APT::AutoRemove::SuggestsImportant=false"]);
     for name in keep {
         c.args(["-o", &format!("APT::NeverAutoRemove::=^{}$", exactly(name))]);
     }
-    c.args(args);
-    let ran = both(c, LONG).ok_or("apt-get does not answer")?;
+    c.arg("autoremove").args(ours);
+    let ran = both(c, SHORT).ok_or("apt-get does not answer")?;
     if ran.ok {
-        return Ok(ran.output);
+        let mut c = Command::new("dpkg-query");
+        c.args(["-W", "-f=${Package} ${Architecture} ${binary:Package}\n"]);
+        let all = stdout_or(c, SHORT, Text::Lossy).map_err(|e| e.to_string())?;
+        return Ok(taken(&ran.output, &all));
     }
-    let said = ran.output.lines().filter(|l| l.starts_with("E: "));
-    let said: Vec<&str> = said.map(|l| &l[3..]).collect();
+    let said = ran.output.lines().filter_map(|l| l.strip_prefix("E: "));
+    let said: Vec<&str> = said.collect();
     Err(format!("apt-get says: {}", said.join(" ")))
 }
 
@@ -199,14 +221,24 @@ fn exactly(name: &str) -> String {
     name.replace('.', "\\.").replace('+', "\\+")
 }
 
-/// The names in what apt says it would take away.
-fn taken(said: &str) -> Vec<String> {
-    let all = said.lines().filter_map(|l| {
+/// The names in what apt says it would take away, as dpkg has them in `all`:
+/// apt leaves the processor out where it is this computer's own, and dpkg
+/// refuses that where the package is there for another one too.
+fn taken(said: &str, all: &str) -> Vec<String> {
+    let rows: Vec<Vec<&str>> = all.lines().map(|l| l.split(' ').collect()).collect();
+    let own = rows.iter().find(|r| r[0] == "dpkg").map_or("", |r| r[1]);
+    let dpkgs = |name: &str| {
+        let (name, of) = name.split_once(':').unwrap_or((name, own));
+        let mut rows = rows.iter();
+        rows.find(|r| r[0] == name && [of, "all"].contains(&r[1]))
+            .map(|r| r[2].to_string())
+    };
+    let gone = said.lines().filter_map(|l| {
         let mut words = l.split(' ');
         let verb = words.next()?;
         ["Remv", "Purg"].contains(&verb).then(|| words.next())?
     });
-    all.map(String::from).collect()
+    gone.map(|n| dpkgs(n).unwrap_or(n.into())).collect()
 }
 
 /// The settings files that are not as they came, in what `dpkg --verify` says.
@@ -232,6 +264,10 @@ fn status(name: &str) -> String {
     stdout_or(c, SHORT, Text::Lossy).unwrap_or_default()
 }
 
+fn there(name: &str) -> bool {
+    !["", "not-installed", "config-files"].contains(&status(name).as_str())
+}
+
 fn room(names: &[String]) -> u64 {
     let mut c = Command::new("dpkg-query");
     c.args(["-W", "-f=${Installed-Size}\n"]).args(names);
@@ -252,10 +288,17 @@ fn storage() -> Result<(), Why> {
         return Ok(());
     }
     wipe::all(Path::new(STORAGE))?;
-    for dir in ["/run/podman", "/run/libpod", "/run/containers"] {
+    // Beside them in /run/containers is what root signed in to, with any tool.
+    for dir in [
+        "/run/podman",
+        "/run/libpod",
+        "/run/containers/storage",
+        "/run/containers/networks",
+    ] {
         let _ = wipe::all(Path::new(dir));
     }
     for dir in [
+        "/run/containers",
         "/var/lib/containers",
         "/var/lib/cni/networks",
         "/var/lib/cni",
@@ -304,7 +347,10 @@ mod tests {
         let said = "Reading package lists...\nThe following packages will be REMOVED:\n  unzip\n\
                     Remv daedalus-agent-needs [1]\nRemv libc6:i386 [2.39-0ubuntu8.6]\n\
                     Purg libstdc++6 [14.2.0-4ubuntu2]\nConf other (1 now)\n";
-        assert_eq!(taken(said), [NEEDS, "libc6:i386", "libstdc++6"]);
+        let all = "dpkg amd64 dpkg\ndaedalus-agent-needs all daedalus-agent-needs\n\
+                   libc6 amd64 libc6:amd64\nlibc6 i386 libc6:i386\nlibstdc++6 amd64 libstdc++6:amd64\n";
+        let names = [NEEDS, "libc6:i386", "libstdc++6:amd64"];
+        assert_eq!(taken(said, all), names);
         assert_eq!(exactly("libc6:i386"), "libc6");
         assert_eq!(exactly("libstdc++6"), "libstdc\\+\\+6");
         let said = "??5?????? c /etc/containers/registries.conf\nmissing   c /etc/x\n\

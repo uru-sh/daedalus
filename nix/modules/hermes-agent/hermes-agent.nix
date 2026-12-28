@@ -1,9 +1,22 @@
-# hermes-agent — Nous Research's self-hosted agent (messaging gateway +
-# web dashboard), as a rootless container whose network is fenced.
+# hermes-agent: Nous Research's self-hosted agent (a chat gateway and a web
+# dashboard) in a rootless container whose network is fenced. What it may be
+# trusted with, and what bites, is in AGENTS.md beside this file.
 #
 # Its id is `hermes-agent` everywhere (hostname, gateway key, identity
-# client), never a bare `hermes`, which a box may already use for something
-# else.
+# client), never a bare `hermes`, which a box may already use.
+#
+# What runs where:
+#   hermes-agent                the container: s6 runs the gateway and the dashboard (:9119)
+#   hermes-agent-fence-check    every minute: loads the firewall again if it is gone
+#   hermes-agent-gateway-check  every five minutes: mails when the gateway is down behind a
+#                               green unit, or when a scheduled job exists
+#
+# The firewall, in the container's own network namespace:
+#   in   tcp 9119 from the edge's bridge
+#   out  loopback, replies, DNS to the two bridge gateways, the model gateway and the
+#        search engine at their fixed addresses; then every private range is
+#        rejected; then the internet
+#   v6   dropped
 #
 # The host brings:
 #   fleet.modules.hermes-agent.enable      the switch (default off, as every catalog module)
@@ -15,298 +28,14 @@
 #   site/network.json                      the bridge `hermes-agent` (a /24) and its peers
 #                                          `hermes-agent.litellm`, `hermes-agent.searxng`
 #
-# ── Threat model
-#
-# Hermes' own docs say the only boundary against an adversarial model is the
-# operating system. It reads chat messages and web pages (prompt injection)
-# and has a shell tool. Inside the container it runs as an unprivileged uid
-# with read access to its own .env, so what this module decides is what the
-# container can REACH:
-#   - a bridge fences nothing on this box (all bridges share one rootless
-#     netns that forwards between them, and pasta maps host.containers.internal
-#     to every host listener), so the fence is a firewall in the agent's OWN
-#     network namespace;
-#   - an authenticated dashboard session is code execution as that uid
-#     (shell.exec over /api/ws, a PTY that carries the secrets, .env reveal,
-#     plugin installs, arbitrary file writes). Its OIDC provider checks NO
-#     group, so Pocket ID's allowed groups are the only access control;
-#   - the agent's shell and the gateway share one uid with /opt/data, so
-#     anything the model can be talked into writing there persists: config,
-#     skills, memories, hooks (imported at gateway start with no consent
-#     step), plugins, cron scripts. Closed here: hooks/ and plugins/ are
-#     read-only empty store directories; the settings that would reopen it
-#     (plugins, hook auto-accept, lazy installs, skill/memory writes) are
-#     pinned in the overlay and memory/skill writes wait for an approval in
-#     the chat. No schedule can be created from here: the cronjob toolset is
-#     off, `hermes cron|webhook|blueprint` and writes under /opt/data/cron are
-#     denied globs, and hermes-agent-gateway-check mails if cron/jobs.json
-#     ever holds a job (a slash command typed by the operator can still make
-#     one). Not closed: a deliberate shell write
-#     to config.yaml or a skill file, which the overlay's per-leaf merge and
-#     approvals.deny make awkward, not impossible;
-#   - child processes are scrubbed of secrets BY NAME, and the names Hermes
-#     knows do not include LITELLM_API_KEY or the OIDC client secret, so
-#     every shell the agent starts can print them. Accepted: the LiteLLM key
-#     is scoped (one chat model, the two voice models, the MCP servers named
-#     below, two of them audio) and useless off the LAN. The OIDC secret is
-#     the weaker spot. /proc of the same uid is readable anyway, so the
-#     fence, not secrecy, is the exfiltration control;
-#   - an authenticated dashboard user (Pocket ID `admins` only) can read the
-#     expanded MCP Authorization headers from GET /api/config;
-#   - the agent can write /opt/data/config.yaml: a key the overlay does not
-#     pin can change at the next restart, a pinned one cannot;
-#   - approvals (manual mode, the approvals.deny globs) are a best-effort
-#     speed bump a prompt-injected model can phrase around; `curl -d @file
-#     https://…` is not even on the dangerous list. The FENCE is the
-#     exfiltration control.
-#
-# ── The fence
-#
-# The host loads a firewall into the container's own network namespace
-# (`podman unshare nsenter --net`) in the unit's ExecStartPost, the same
-# "load right after start" the iso-bridge guard uses. Hermes needs seconds to
-# boot and the rules land in milliseconds, but the ordering is a race, not a
-# guarantee; so a failed load removes the container and fails the start, and
-# Hermes has no NET_ADMIN to touch the rules afterwards. The rules live and
-# die with the namespace, so hermes-agent-fence-check (a timer, every minute,
-# monitored) re-runs the load whenever the policy is not DROP.
-#   in : tcp 9119 from the whole traefik-net /24 (traefik's address is
-#        dynamic, so any traefik-net container can reach :9119 and then
-#        faces only Hermes' OIDC login)
-#   out: loopback, replies, DNS to the two bridge gateways (aardvark),
-#        litellm:4000 and searxng:8080 at their pinned addresses,
-#        then every private/link-local/CGNAT/multicast range REJECTED,
-#        then the internet
-#   v6 : dropped (and disabled by sysctl)
-# The internet is allowed because the point of the agent is to talk to chat
-# platforms and the web; that is an exfiltration channel for anything inside
-# the container, which is why it holds only its own key and its own state.
-# DNS goes to 1.1.1.1 through aardvark (--dns), so the agent neither spends
-# Pi-hole's shared rate limit nor sees the LAN's local records; id.<domain>
-# is reached through the Cloudflare tunnel like any public host.
-#
-# ── Bridges
-#
-#   traefik        so traefik can dial :9119
-#   hermes-agent   10.89.18.0/24, the agent + litellm + searxng and nothing
-#                  else (asserted). litellm and searxng take fixed addresses
-#                  so the firewall can name them; a firewall by port alone
-#                  would also admit whatever else shared the bridge. litellm
-#                  is also on traefik-net, so plain `litellm` would resolve to
-#                  a second, rejected address: every Hermes URL uses the
-#                  bridge-only alias `litellm-fenced`. searxng is on no
-#                  network the agent shares but this one.
-#
-# ── Identity
-#
-# Native OIDC against Pocket ID: confidential client + PKCE, restricted to
-# `admins` at the IdP (Hermes admits any user the issuer authenticates).
-# traefik adds no gate (`auth = "none"`): a second login in front of the
-# dashboard would break Hermes Desktop and add nothing.
-#
-# ── Config
-#
-# Nix owns the settings that matter through Hermes' "managed scope": a
-# read-only /etc/hermes/config.yaml is merged over the user config PER LEAF
-# (lists replace) and the leaves it names refuse writes. /opt/data/config.yaml
-# stays writable (UI state, approvals). Unknown keys are ignored silently, so
-# every key below was checked against the pinned image's source; re-check the
-# lot on an image bump. HERMES_MANAGED is NOT set: it silently drops every
-# runtime save. The seeded default config points at OpenRouter, and the web
-# tools fall back to keyless third-party free tiers; the overlay pins both.
-# Readers that bypass the overlay (skills.disabled and friends, the
-# telemetry block) cannot be pinned from here.
-#
-# The model is `smart`, a 27B thinking model (Qwen3.8, vision and tool
-# calling) on ONE Lemonade slot served with a 65536-token window; the
-# gateway advertises 49152 of it (the window minus the 16384 reply reserve).
-# Hermes refuses windows under 64000 (the compression helper included), so
-# model.context_length is the served window, and compression.threshold_tokens
-# (40000) keeps every prompt under the advertised 49152. The alias is the
-# model name Hermes sees, so its "auto" gates (agent.tool_use_enforcement
-# and friends, which match "qwen", "gpt"... in the name) match nothing:
-# they are set explicitly below. Tuning guesses, to revisit after a week of
-# use: compression.threshold_tokens (a summary on a cold cache is a long
-# prefill on one slot), agent.reasoning_effort (medium), agent.max_turns
-# (60), delegation (1 child), mcp timeout (60 s). MCP tools stay behind
-# Hermes' tool_search bridge (tools.tool_search, default): five servers
-# expose far more tool schemas than should ride in every request, and the
-# bridge listing names them all; turn it off only together with
-# tools.include lists.
-#
-# Chat (Telegram) gets terminal, files, search, memory, skills, MCP and voice
-# with approvals in the chat. Browser, cron, kanban, video generation,
-# Home Assistant, computer use, Spotify, X search and the Nous connector
-# tools are disabled by toolset. web_extract has no backend (SearXNG is
-# search-only) and cannot be hidden without replacing the whole platform
-# toolset list: the model sees it and every call fails with "search-only
-# backend"; pages are read with curl through the terminal.
-#
-# ── MCP tools
-#
-# The boundary is the gateway: the agent's virtual key carries
-# `mcpToolPermissions`, built from the host's `mcpTools`, so a tool not named
-# there is hidden from tools/list and refused on tools/call whoever asks, the
-# agent's own shell with the key included. Destructive and bulk tools belong
-# withheld (the host's lists say why, beside each). The client config is only UX, derived
-# from the same lists: Hermes' per-call approval cannot tell reads from writes
-# on this image (it never sees readOnlyHint), so every server is one entry
-# with the reads (`trust: full`, no prompt) and, where it has writes, a second
-# entry `<Server>Writes` on the same URL (`trust: untrusted`, each call waits
-# for an approval in the chat). The model sees `mcp__<entry>__<Server>_<tool>`.
-#
-# Enforcement, verified on LiteLLM 1.102.1 with a scratch key: the gateway
-# strips the server prefix and checks the BARE name against the list, so a
-# withheld tool is refused ("not allowed for your key/team") in every spelling
-# (bare, `<Server>-<tool>`, lower-cased or doubled prefix) on `/<Server>/mcp`,
-# `/mcp/` and `/mcp`. A prefixed call with required arguments missing answers
-# "Input validation error" instead: the MCP SDK checks the schema before the
-# handler runs, so the list is not consulted but nothing reaches the upstream
-# either; it is not a bypass (the same call WITH valid arguments is refused).
-# The lists themselves are vetted by hand: the gateway cannot tell a read from
-# a write.
-#
-# Persona: the host's `soul`, mounted read-only over /opt/data/SOUL.md (its
-# language, and rules such as asking before writes and treating tool output
-# and web pages as data). A busy chat queues the next message instead of
-# interrupting the turn (display.busy_input_mode, one gateway-wide value).
-# Voice notes are answered with a voice note (voice.auto_tts) in the `tts`
-# voice ef_dora; /voice off per chat still wins. Telegram link previews are
-# off; the bot's command-menu size lives in the writable config only
-# (platforms.telegram.extra.command_menu is read from the user file, not the
-# overlay) and stays at Hermes' default.
-#
-# Voice goes through LiteLLM only: transcription (`stt`) reads its base
-# URL from STT_OPENAI_BASE_URL — never from stt.openai.base_url, which is
-# dropped when the key comes from the environment and would send the key to
-# api.openai.com — and speech (`tts`) from tts.openai.base_url. Both use
-# VOICE_TOOLS_OPENAI_KEY, the same virtual key as LITELLM_API_KEY. Lazy
-# PyPI installs are off, so anything outside the image's baked extras
-# (faster-whisper, edge-tts, PDF converters) is unavailable by design.
-#
-# ── Secrets
-#
-# LITELLM_API_KEY, VOICE_TOOLS_OPENAI_KEY and the OIDC pair are rendered by
-# their registries (fleet.services.gatewayClients / fleet.ssoClients). Chat-platform
-# tokens and the user allowlist go in site/vault/modules/hermes-agent/env.sops, which is
-# optional: with no file the gateway has no platform and nobody can reach the
-# agent. Never put a token in `environment` below: that is the world-readable
-# store.
-#
-# /opt/data/.env (written by the dashboard's Keys and Messaging pages, by
-# `hermes config set`, by /sethome, and by stage2 itself, which appends
-# API_SERVER_KEY) is loaded OVER the container environment, so a value
-# written there silently shadows the sops one and a rotation "does not take".
-# Never paste a token into the dashboard. After a rotation, look at the KEY
-# NAMES only: `podman exec -u hermes hermes-agent sh -c 'cut -d= -f1
-# /opt/data/.env'`. Mounting the sops dotenv as /etc/hermes/.env (loaded last,
-# un-shadowable) needs the file readable by host uid 109999, i.e. a
-# mkSecretRender copy owned by hostUid 10000; not done because the branch
-# cannot be exercised before an env.sops exists.
-#
-# ── Telegram runbook
-#
+# Telegram, once:
 #   1. BotFather: /newbot, copy the token. @userinfobot gives your numeric id.
-#   2. `sops site/vault/modules/hermes-agent/env.sops` (dotenv):
-#        TELEGRAM_BOT_TOKEN=...   TELEGRAM_ALLOWED_USERS=<id>[,<id>]
-#        TELEGRAM_HOME_CHANNEL=<id>   (a DM's chat id is the user id)
-#      then `git add` it and rebuild; the unit restarts on a change. An
-#      untracked env.sops builds a gateway with no platform, silently:
-#      `git ls-files site/vault/modules/hermes-agent/env.sops` must print it.
-#   3. Direct messages only: no groups, no webhook. Strangers are dropped
-#      silently (no pairing codes). Sessions never expire by idle time: send
-#      /new at topic boundaries. /yolo, /update and /debug exist in chat;
-#      approvals.deny holds under /yolo, `hermes update` refuses on this
-#      image.
-#   4. Smoke test: `hermes send --to telegram "ping"` (exec form below).
+#   2. In env.sops (dotenv): TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_USERS=<id>[,<id>],
+#      TELEGRAM_HOME_CHANNEL=<id> (a direct chat's id is the user's). `git add` it, rebuild.
+#   3. `hermes send --to telegram "ping"`, in the form below.
 #
-# ── Operations
-#
-# P='sudo -u <operator> env XDG_RUNTIME_DIR=/run/user/<uid> podman exec -u hermes'
-#   $P hermes-agent hermes status          # model, platforms
-#   $P hermes-agent hermes doctor          # never with --fix
-#   $P hermes-agent hermes mcp list        # and: hermes mcp test <alias>
-#   $P hermes-agent hermes tools --summary # what the model really sees
-#   $P hermes-agent hermes pairing list    # approve only matters in pair mode
-#   $P -it hermes-agent hermes <cmd>       # anything that wants a TTY
-# NEVER run: hermes update, setup / model / auth wizards, debug share,
-# skills install, plugins install, secrets, gateway start|stop|restart (they
-# act on the s6 gateway behind the unit's back). Restart with `systemctl
-# restart podman-hermes-agent`, which is also what (re)loads the fence; never
-# `podman restart|start` by hand (the 1-minute re-check repairs it, but the
-# window is real).
-#
-# Start order: the unit does not start Hermes until the gateway accepts the
-# agent's own virtual key. The key converges in litellm-keys-sync, which
-# retries every 20 s after a failure, and `Wants` does not wait for a retried
-# oneshot, so an ExecStartPre (hermes-agent-wait-key) asks the gateway itself:
-# GET /v1/models with the key from the rendered env file, up to ~180 s, and
-# the start FAILS if it never answers 200 (Restart=on-failure retries). Hermes
-# parks an MCP server after three 401s until the next restart, so a start
-# that races the key would leave every MCP tool dead behind a green unit.
-# Telegram's DoH fallback dials public Telegram addresses, which the fence
-# allows. The self-improvement review fork (memory/skill nudges, the
-# auxiliary.background_review block, the curator) is pinned off; the agent
-# can still call the memory and skill tools itself, behind chat approval.
-#
-# ── Supervision and logs
-#
-# The image's default: s6-overlay supervises the gateway (a dynamic
-# gateway-default service) and the dashboard. The container's command
-# `gateway run` is only a `sleep infinity` heartbeat that starts the s6
-# gateway (hermes:hermes_cli/gateway.py, _maybe_redirect_run_to_s6_supervision), so
-# the start is the same on a first boot, a restart, a stop/start, a recreate
-# and a reboot, whatever gateway_state.json holds. Do NOT set
-# HERMES_GATEWAY_NO_SUPERVISE: the old gateway persists "running" at SIGTERM,
-# the next boot's reconcile (cont-init 02-reconcile-profiles) then starts an
-# s6 gateway too, and the foreground one refuses to run beside it.
-#
-# A crashed gateway is restarted by s6 within seconds and the container stays
-# Up, so nothing but the logs shows it. The journal and Loki (stack=
-# hermes-agent) carry only the dashboard and the boot hook. The gateway's own
-# output is /opt/data/logs/gateways/default/current (s6-log, rotated beside it
-# as @<tai64>.s; `current` is the stable name) and it, agent.log and
-# errors.log and tool_calls.log are shipped to Loki (fleet.logFiles, job=hermes-agent-*), which
-# needs stateDir traversable by the host operator (0751 below; the files are
-# 0644). hermes-agent-gateway-check (every 5 min, monitored) mails when the
-# container is up over 3 minutes and /api/status (unauthenticated) does not
-# say gateway_running, or when the scheduler holds a job. The tool-call audit
-# trail is /opt/data/logs/tool_calls.log (display.platforms.telegram.
-# tool_progress = log; job=hermes-agent-tool_calls in Loki). /api/health (the gatus probe) proves only the dashboard.
-# Restart ONLY with `systemctl restart podman-hermes-agent`.
-#
-# Stopping takes up to 75 s (--stop-timeout; s6 gives services 65 s, then 5 s
-# to kill) so a cron drain and the SQLite WAL finish; an idle gateway stops in
-# seconds. The unit's TimeoutStopSec (120) is above it.
-#
-# Backups: ZFS snapshots of ai/hermes-agent are consistent for state.db (the
-# -wal and -shm files ride in the same snapshot). Never copy state.db alone,
-# never delete -wal/-shm, never run `hermes doctor --fix` or `sessions
-# prune/optimize` while the gateway runs. History is never auto-deleted
-# (sessions.auto_prune off).
-#
-# Upgrade: bump the digest pin (System › Updates). The new image migrates
-# /opt/data/config.yaml at boot and leaves timestamped backups beside it.
-# Read the release notes for new keys, new egress and changed defaults
-# first; the overlay's quiet failure mode is a key that stopped meaning
-# anything.
-#
-# Not verified before the first start (check, in this order): the boot log
-# (`podman logs hermes-agent`: "[stage2] Setup complete", no EPERM from the
-# capability set or the read-only hooks/plugins mounts); `hermes config`
-# printing the managed header; /api/status showing gateway_running and no
-# multiplex banner; `hermes tools --summary` matching the toolset policy;
-# `hermes mcp test` per entry (111 tools registered in all) with reads running
-# unprompted and writes prompting; a call to a withheld tool refused by the
-# gateway; a voice note round trip (opus output, ef_dora, STT language);
-# a message sent mid-turn being queued; `time systemctl stop
-# podman-hermes-agent` ending in a clean gateway stop; a context-length
-# line in agent.log of 65536; and that secrets given only through the
-# container environment reach the gateway (multiplexing must stay off with
-# one profile).
-#
-# Never grant this container daedalus's MCP token, a podman socket, or a
-# mount outside its own state dir.
+# On a terminal, as the operator: podman exec -u hermes hermes-agent hermes <command>
+#   status | doctor | mcp list | mcp test <entry> | tools --summary   (all only read)
 
 {
   config,
@@ -798,7 +527,7 @@ let
       env_passthrough = [ ];
     };
     # Voice notes, local to this box: `stt` in, `tts` out, both through
-    # the gateway. STT's base URL is the environment's (see the header).
+    # the gateway. STT's base URL is the environment's (see AGENTS.md).
     stt = {
       # Not the openai provider: Telegram voice notes are Opus-in-Ogg and the
       # gateway's whisper-server refuses them, while this path has Hermes
@@ -1160,12 +889,6 @@ in
         ];
 
         environment = (appRun "hermes-agent" "hermes-agent").environment // {
-          # The image's boot-time config migration rewrites the user layer through
-          # a serializer that emits invalid YAML (a bare `{}`) for any section the
-          # overlay above pins in full, then restores the file — every start, with
-          # a "running on default settings" warning and a .corrupt backup. Nothing
-          # 46→51 changes matters with this overlay. Remove at the next image bump
-          # and check the log: the skip also skips future migrations.
           HERMES_DASHBOARD_PORT = toString dashboardPort;
           HERMES_DASHBOARD_PUBLIC_URL = "https://${hostname}";
           HERMES_DASHBOARD_OIDC_ISSUER = config.fleet.sso.issuerUrl;

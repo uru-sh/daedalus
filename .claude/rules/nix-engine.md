@@ -260,9 +260,11 @@ this tree has.)
   `nixpkgs-unstable` input here feeds only the test hosts under
   `nix/tests/`); say so in `nix/README.md` if you
   add a third.
-- **Every container unit is `Type=oneshot` + `RemainAfterExit`** (rootless
-  podman cannot do notify). A green unit proves nothing about the
-  container; never "fix" it with `sdnotify = "healthy"`.
+- **Every container unit is the one NixOS ships** (`Type=notify`, conmon as
+  its main process) with `Restart=always` after 15 s
+  (`platform/lib/fleet-lib.nix`). A green unit says only that the container
+  started. Never set `podman.sdnotify = "healthy"`: most images have no
+  health check, and the start then waits for ever.
 - **Eval is pure.** `fleet.config.repo` and `fleet.site.path` are run-time
   strings for units and agents; the module side reads `fleet.site.source`
   (a store path). Never `builtins.readFile` through a run-time path.

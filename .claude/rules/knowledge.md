@@ -18,6 +18,7 @@ Take the first line that fits.
 | How to do something, step by step | A skill |
 | True of one app or area, for every home | `AGENTS.md` in its folder here |
 | True of one app or area, only in this home (a decision, an address, a person, a habit) | `custom/<id>/AGENTS.md` in the home's repository. For an app that is only the home's: its own folder there |
+| True of an app we write, in its own repository | `AGENTS.md` there |
 | True for one kind of file, in every folder | A path rule in `.claude/rules/` |
 | A hard rule, or a decision that is true everywhere | The root `AGENTS.md`, under 200 lines |
 | Something a person needs to install, use or repair it | `README.md` or `docs/` |
@@ -50,7 +51,13 @@ These headings, in this order, each only if it has something:
 | `https://github.com/<owner>/<repo>/pull/<n> in a release` | a release holds it |
 | `https://github.com/<owner>/<repo>/releases from v<version>` | that version or a later one is out |
 | `<YYYY-MM-DD>` | the day comes |
-| `the operator` | they say so |
+| `the operator` | they answer a question that was put to them |
+
+Prefer the pull request to the issue: an issue closes before the fix is out. A
+beta or release candidate is not a release. For anything else (another site, a
+version in nixpkgs, an advisory) give the date to look again, and the link on the
+line below. Work that nobody has built waits for no answer: it is a card, or a row
+of the list of things held.
 
 More detail goes on indented lines below. Something with no such signal ("when it
 gets slow") is not waiting: it is a decision, with what would change it.

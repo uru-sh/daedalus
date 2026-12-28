@@ -17,6 +17,8 @@ move to a new major is in [README.md](README.md).
   that number; Debian's is 105. With the wrong one `state-paths` gives the files to the
   wrong user at every start, and the database does not open.
 - `claude_ro`, the read-only role, cannot connect to a database declared `private`.
+- Only disk snapshots protect the databases. They copy a bad migration faithfully, and
+  the last good one is gone after a week.
 
 ## Decided
 
@@ -26,9 +28,3 @@ move to a new major is in [README.md](README.md).
   `app-db.nix`.
 - `Requires=`, not `Wants=`, from each app to Postgres. With `Wants` a rebuild could stop
   Postgres first, and Pocket ID and Healthchecks did not survive it.
-
-## Waiting
-
-- A weekly dump of each database, a few kept, with a ping. Waits for: the operator. Since: 2026-07-15.
-  Today only disk snapshots protect it. They copy a bad migration faithfully, and the
-  last good one is gone after a week.

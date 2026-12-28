@@ -123,9 +123,8 @@
 #   matrix-linkedin-link logout
 # On a terminal on the box: what is typed goes to the bridge on the
 # namespace's loopback and is not stored by the command. LinkedIn's terms
-# forbid this kind of client (User Agreement §8.2, accepted by the operator
-# 2026-11-04), and it ends sessions at will: the status file shows a login
-# gone bad, and the fix is linking again.
+# forbid this kind of client (User Agreement §8.2), and it ends sessions at
+# will: the status file shows a login gone bad, and the fix is linking again.
 #
 # ── settings that matter (see the bridge's source) ─────────────────────
 #

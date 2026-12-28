@@ -124,13 +124,10 @@ PGPASSWORD="$(sudo grep '^POSTGRES_PASSWORD=' <machineState>/app-db/cluster/env 
 
 ## Backups
 
-**One whole-cluster dump** (covers every app):
-
-```bash
-as_apps podman exec pg pg_dumpall -U postgres > pg-cluster-$(date +%Y%m%d-%H%M).sql
-```
-
-**Per-app dump** (clean isolation, smaller):
+Dump one database at a time. `pg_dumpall` takes every database, those declared
+`private` too (with the matrix module: every message and the keys of the linked
+accounts). Its one use is a new major, below, and that dump is piped, never
+written to a file.
 
 ```bash
 as_apps podman exec pg pg_dump -U postgres -d foo -Fc > foo-$(date +%Y%m%d-%H%M).dump

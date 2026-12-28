@@ -16,8 +16,8 @@
 #
 # WireGuard key: sops-encrypted (downloads-wg0), bind-mounted over
 # wg0.conf inside the /gluetun mount. ProtonVPN shows the private key
-# ONCE at export — a lost key means a fresh export, not recovery. The
-# current key EXPIRES 2027-04-03 (reminder emails fire 30/7 days ahead).
+# ONCE at export — a lost key means a fresh export, not recovery. A
+# key expires: the host writes the date and its reminders in site/network.json.
 # Renewal: re-export from https://account.protonvpn.com/downloads, then
 #   sops -e --input-type binary --output-type binary wg0.conf \
 #     > site/vault/modules/downloads/wg0.conf.sops

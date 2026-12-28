@@ -40,5 +40,10 @@ the house notices a restart.
   The NixOS module does not, and with an old one blocking is off while names still
   resolve.
 - FTL 6.9.1 is built here when nixpkgs has an older one: it fixes a crash that anybody
-  who reaches the page can cause (GHSA-x9cg-8x46-m9cp). It switches itself off; delete
-  the block once nixpkgs has 6.9.1.
+  who reaches the page can cause (GHSA-x9cg-8x46-m9cp). It switches itself off
+  when nixpkgs catches up.
+
+## Waiting
+
+- Delete the block that builds FTL. Waits for: 2027-02-01. Since: 2026-12-28.
+  Look whether nixpkgs has 6.9.1.

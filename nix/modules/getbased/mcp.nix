@@ -1,38 +1,21 @@
-# getbased-mcp on the LiteLLM MCP gateway (this stack's fourth file; every
-# file reads the one switch declared in getbased.nix).
-#
-# Upstream: github.com/elkimek/getbased-agents packages/mcp (AGPL-3.0),
-# built from the commit agents-source.nix pins. A stdio server, so
-# supergateway fronts it (in a local image) and litellm dials
+# getbased-mcp on the LiteLLM MCP gateway (github.com/elkimek/getbased-agents
+# packages/mcp, AGPL-3.0, from the commit agents-source.nix pins). A stdio
+# server, so supergateway fronts it in a local image, and litellm dials
 # http://mcp-getbased:8080/mcp over the private getbased-mcp bridge.
+# Who may call it: AGENTS.md.
 #
-# ── what a model can do with it ────────────────────────────────────────
-#
-# Read the record: lab context, profile sections, wearable series, the
-# profile list — getbased_lab_context, getbased_section,
-# getbased_wearables_series, getbased_list_profiles — and search the
-# Knowledge Base (knowledge_search, knowledge_list_libraries,
-# knowledge_stats). It writes nothing to the record. The server has two more
-# tools, getbased_lens_config and knowledge_activate_library, which no key
-# is granted (fleet.services.gatewayClients below).
-#
-# ── where the data comes from ──────────────────────────────────────────
-#
-# Only what the browser publishes through Agent Access (getbased Settings ›
-# Agent Access, with Manage → Context choosing which sections): the app
-# encrypts it with the Agent Context key and posts it to the context
-# gateway (relay.nix); this server fetches it with the agent token over the
-# relay's isolated bridge (http://getbased-context:4001, never through
-# traefik) and decrypts it here. The Knowledge Base is getbased-rag, on its
-# own isolated bridge, with the key file it writes (knowledge.nix).
-#
-# ── the two credentials, and why this file is the switch ───────────────
+# It reads the record and searches the Knowledge Base; it writes nothing. Its
+# data is only what the browser publishes through Agent Access (getbased
+# Settings › Agent Access; Manage → Context chooses the sections): the app
+# encrypts it with the Agent Context key and posts it to the context gateway
+# (relay.nix); this server fetches it with the agent token over the relay's
+# isolated bridge, never through traefik, and decrypts it here.
 #
 # GETBASED_TOKEN (the agent token) and GETBASED_AGENT_CONTEXT_KEY are minted
-# by the APP, so they are operator secrets: ./mcp-env.sops (dotenv). Until
-# that file exists and is git-added, nothing here is declared — no
-# container, no gateway registration. Create or rotate it, after pressing
-# Regenerate in the app, without the values touching a terminal's scrollback:
+# by the APP, so they are operator secrets: mcp-env.sops. Until that file
+# exists and is git-added, nothing here is declared — no container, no gateway
+# registration. Create or rotate it, after pressing Regenerate in the app,
+# without the values touching a terminal's scrollback:
 #
 #   cd <config repo> && read -rsp 'token: ' T && echo && read -rsp 'context key: ' K && echo \
 #     && printf 'GETBASED_TOKEN=%s\nGETBASED_AGENT_CONTEXT_KEY=%s\n' "$T" "$K" \
@@ -41,16 +24,6 @@
 #     && unset T K && git add site/vault/modules/getbased/mcp-env.sops
 #
 # then rebuild and `systemctl restart podman-mcp-getbased`.
-#
-# ── who can call it ────────────────────────────────────────────────────
-#
-# Anyone holding a key that lists it reads the decrypted record. Two keys do:
-# Open WebUI's, so chat there can ask about the labs, and `claude`, which
-# every published server grants. Add any other key here, not in that key's
-# own list. Published off the LAN only with `exposeRemotely`: a claude.ai
-# connector then reaches it through the gateway's edge
-# (fleet.modules.litellm.edge), behind a sign-in, and what it returns goes
-# to Anthropic's cloud.
 
 {
   config,
@@ -118,7 +91,7 @@ in
 
     # Private bridge to litellm (the usual stdio-wrapped shape), and the two isolated
     # bridges it reads from: the context gateway's and getbased-rag's
-    # (getbased.nix header, "access").
+    # (getbased.nix header).
     fleet.networkRuns = {
       mcp-getbased.attachments = [
         "getbased-mcp"
@@ -136,7 +109,7 @@ in
       logoUrl = "https://${config.fleet.webApps.getbased.hostname}/icon-192.png";
       inherit (config.fleet.modules.getbased) exposeRemotely;
     };
-    # The header's read tools, and nothing else, for both keys that reach
+    # The read tools, and nothing else, for both keys that reach
     # it. Withheld at the gateway: `getbased_lens_config` answers with the
     # Knowledge Base's key in plain text, and `knowledge_activate_library`
     # changes which library the app searches — both reachable by text in a

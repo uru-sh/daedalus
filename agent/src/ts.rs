@@ -207,12 +207,31 @@ fn constants() -> String {
     out
 }
 
+/// `redact.ts`: the shapes of a credential, from the one list of them.
+fn shapes() -> String {
+    let text = |s: &str| serde_json::to_string(s).expect("a text is JSON");
+    let mut out = String::from(HEADER);
+    out.push_str(&format!(
+        "export const MARK = {}\n\nexport const ESCAPES = {}\n\n\
+         /** Each a pattern and its flags; its two groups are what stays. */\n\
+         export const SHAPES: [string, string][] = [\n",
+        text(daedalus_redact::MARK),
+        text(daedalus_redact::ESCAPES),
+    ));
+    for shape in daedalus_redact::SHAPES {
+        let flags = if shape.any_case { "gi" } else { "g" };
+        out.push_str(&format!("  [{}, '{flags}'],\n", text(&shape.javascript())));
+    }
+    out.push_str("]\n");
+    out
+}
+
 const HEADER: &str =
     "// Generated from agent/src (src/ts.rs). Do not edit: change the Rust type,\n\
                       // then run agent/gate.sh gen.\n\n";
 
-/// The generated tree, in memory: each type's file, `index.ts`, `Methods.ts`
-/// and `constants.ts`.
+/// The generated tree, in memory: each type's file, `index.ts`, `Methods.ts`,
+/// `constants.ts` and `redact.ts`.
 fn generate() -> BTreeMap<String, Vec<u8>> {
     let tmp = std::env::temp_dir().join(format!("daedalus-ts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
@@ -231,6 +250,7 @@ fn generate() -> BTreeMap<String, Vec<u8>> {
     out.insert("index.ts".into(), index.into_bytes());
     out.insert("Methods.ts".into(), methods.into_bytes());
     out.insert("constants.ts".into(), constants().into_bytes());
+    out.insert("redact.ts".into(), shapes().into_bytes());
     out
 }
 

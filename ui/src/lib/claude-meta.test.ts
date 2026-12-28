@@ -210,52 +210,6 @@ describe('promptLine', () => {
     expect(out?.endsWith('…')).toBe(true)
   })
 
-  // ── redaction ───────────────────────────────────────────────────────────
-  //
-  // This is the SECOND layer. The host redacts before the prompt is written
-  // to disk, which is the layer that matters — the file is what an attacker
-  // would read. These cases are here so that a snapshot written by an older
-  // host script, or by a future one that loses a pattern, still cannot put a
-  // recognisable credential on the page.
-
-  it.each([
-    ['github pat', 'push with github_pat_11ABCDEFG0aaaaaaaaaaaa_bbbbbbbbbbbbbbbbbbbbbb now'],
-    ['classic pat', 'use ghp_abcdefghij1234567890ABCDEFGHIJ please'],
-    ['anthropic key', 'key is sk-ant-api03-AbCdEf0123456789_xyz ok'],
-    ['openai key', 'key is sk-proj0123456789abcdefghij ok'],
-    ['aws access key', 'creds AKIAIOSFODNN7EXAMPLE and'],
-    ['slack token', 'bot xoxb-1234567890-abcdefghij here'],
-    ['google key', `maps AIza${'b'.repeat(35)} end`],
-    [
-      'jwt',
-      'bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U done',
-    ],
-    ['url password', 'connect postgres://user:hunter2seekrit@pg:5432/app'],
-    ['auth header', 'send Authorization: Bearer abc123def456ghi789 with it'],
-    [
-      'private key',
-      '-----BEGIN OPENSSH PRIVATE KEY----- b3BlbnNzaC1rZXkt -----END OPENSSH PRIVATE KEY----- done',
-    ],
-  ])('redacts a %s', (_name, prompt) => {
-    const out = promptLine(meta({ lastPrompt: prompt })) ?? ''
-    expect(out).toContain('[redacted]')
-    for (const shape of [
-      'github_pat_',
-      'ghp_',
-      'sk-ant-',
-      'sk-proj',
-      'AKIA',
-      'xoxb-',
-      'AIza',
-      'eyJhbGci',
-      'hunter2seekrit',
-      'abc123def456ghi789',
-      'BEGIN OPENSSH PRIVATE KEY',
-    ]) {
-      expect(out).not.toContain(shape)
-    }
-  })
-
   it('leaves ordinary prose exactly as it is', () => {
     const p = 'i’m getting lot of out of memory alerts, can u check'
     expect(promptLine(meta({ lastPrompt: p }))).toBe(p)

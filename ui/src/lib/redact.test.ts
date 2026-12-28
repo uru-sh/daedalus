@@ -1,15 +1,45 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { errorText, redactSecrets } from './redact'
 
-// `redactSecrets` is exercised in builds.test.ts, where the secret-shaped
-// fixtures live. What is pinned here is the part `errorText` adds, because it
-// is the part that used to be missing: ~21 hand-copied `e instanceof Error ?
-// e.message : String(e)` expressions rendered a caught message straight into
-// the DOM, and only the build scheduler's copy redacted or capped it.
-
 // Assembled at runtime so the source never carries a string a secret scanner
-// would flag, the same way builds.test.ts does it.
+// would flag.
 const TOKEN = `ghs${'_'}${'A1b2C3d4'.repeat(5)}`
+
+describe('redactSecrets', () => {
+  // The same cases the Rust side answers; `¦` is taken out first, as there.
+  const cases: [string, string, string][] = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL('../../../agent/redact/cases.json', import.meta.url)),
+      'utf8',
+    ).replaceAll('¦', ''),
+  )
+  it.each(cases)('%s', (_what, text, want) => {
+    expect(redactSecrets(text)).toBe(want)
+  })
+
+  const MIB = 1 << 20
+  const fill = (unit: string) => unit.repeat(Math.ceil(MIB / unit.length)).slice(0, MIB)
+
+  it.each([
+    ['eyJ repeated', fill('eyJ')],
+    ['a JWT with no second dot', `eyJ${fill('a')}.${fill('b')}`],
+    ['sk- repeated', fill('sk-')],
+    ['an address that never begins', fill('a.')],
+    ['a password with no @', `a://b:${fill('c')}`],
+    ['headers repeated', fill('authorization: ')],
+    ['a header and blank space', `authorization:${fill(' ')}x`],
+    ['an escape with no end', `\u001b]${fill('a')}`],
+    ['a key with no end', `-----BEGIN PRIVATE KEY-----${fill('A')}`],
+    ['keys that never begin', fill('-----BEGIN ')],
+  ])('takes a MiB of %s in under 200 ms', (_what, text) => {
+    redactSecrets('warm up')
+    const start = performance.now()
+    redactSecrets(text)
+    expect(performance.now() - start).toBeLessThan(200)
+  })
+})
 
 describe('errorText', () => {
   it('is the message, for the ordinary case', () => {

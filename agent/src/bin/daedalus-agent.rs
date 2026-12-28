@@ -75,6 +75,12 @@ fn main() {
         // A root verb's unit stating how its run ended (root/outcome.rs):
         // host/lib.sh `outcome` runs it, never a person.
         "outcome" => outcome(rest),
+        // Standard input without the credentials in it: the host's scripts pass
+        // through here what they write (host/build-stages/helpers.sh).
+        "redact" => {
+            daedalus_redact::redact_lines(std::io::stdin().lock(), std::io::stdout().lock())
+                .context("redact")
+        }
         "allow" => allow_cmd(rest),
         "tools" => tools_cmd(rest),
         "containers" => containers_cmd(rest),
@@ -138,6 +144,7 @@ fn print_help() {
          claude-holder …      (Windows) a resumed session's terminal; the tray starts it\n  \
          root-helper --table FILE\n                       (home computer) one connection to the root helper; systemd starts it\n  \
          outcome done|refused WORDS\n                       (home computer) a root verb's unit says how its run ended (host/lib.sh)\n  \
+         redact               standard input, line by line, without the keys and passwords in it\n  \
          check-nodes FILE     (home computer) site/nodes.json against the nodes table on stdin, read-only\n  \
          access setup         (home computer) a one-time code for the first owner's browser sign-in\n  \
          access console       (home computer) a one-time code that restores an owner (recovery)\n  \

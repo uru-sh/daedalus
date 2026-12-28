@@ -134,7 +134,7 @@ let
       pkgs.findutils
       pkgs.gnused
       pkgs.gnugrep
-      pkgs.gawk # the redact filter needs gensub + IGNORECASE
+      pkgs.gawk
       pkgs.util-linux # setpriv, flock
       pkgs.systemd # systemctl, journalctl
       pkgs.git # the registry read, as the operator

@@ -1,241 +1,307 @@
-//! Shared credential-shape filtering for prompts and log projections.
-//! Apply before truncation. Unstructured secrets cannot be recognized by shape.
+//! Credentials cut out of text this program did not write, known by their
+//! shape. [`SHAPES`] is the only list: the browser's is generated from it
+//! (`src/ts.rs` of the agent), and a host's script asks `daedalus-agent
+//! redact`. `cases.json` is what each of them must answer.
+//!
+//! Apply before any cut: half a token has no shape. A secret without one (a
+//! password in a sentence) is not recognised and stays.
 #![forbid(unsafe_code)]
 
-const MARK: &str = "[redacted]";
+use std::io::{self, BufRead, Write};
+use std::sync::LazyLock;
 
-/// A match at a position: where it ends, and how many characters of its
-/// start stay as they are (a URL's scheme and user, a header's name).
-type Rule = fn(&[char], usize) -> Option<(usize, usize)>;
+use regex_automata::meta::Regex;
+use regex_automata::util::captures::Captures;
+use regex_automata::util::syntax;
+use regex_automata::Input;
 
-/// Every credential shape, replaced (module doc).
-pub fn redact(s: &str) -> String {
-    const RULES: &[Rule] = &[
-        pem,
-        github_pat,
-        github_token,
-        jwt,
-        sk_key,
-        aws_key,
-        slack_token,
-        google_key,
-        access_token,
-        url_password,
-        auth_value,
-    ];
-    let mut text = s.to_string();
-    for rule in RULES {
-        text = apply(&text, *rule);
+/// What stands where a credential was.
+pub const MARK: &str = "[redacted]";
+
+/// Terminal escapes, taken out first: a colour code inside a token would end
+/// its shape early. CSI (also in its 8-bit form), OSC, any other of two bytes.
+pub const ESCAPES: &str =
+    r"\x1b\[[0-?]*[ -/]*[@-~]|\x9b[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]";
+
+/// One shape: `head` and `tail` stay as they are, `secret` goes.
+///
+/// Rust and JavaScript both read these, so only what the two write the same
+/// way is used, and no groups that capture. The browser's engine goes back on
+/// its steps: a shape starts with fixed words or refuses the characters it
+/// would read again (`not_after`), and no two repeats in it share a character.
+pub struct Shape {
+    /// The characters that may not stand before it, as in `[...]`.
+    pub not_after: &'static str,
+    pub head: &'static str,
+    pub secret: &'static str,
+    pub tail: &'static str,
+    pub any_case: bool,
+}
+
+const PLAIN: Shape = Shape {
+    not_after: "",
+    head: "",
+    secret: "",
+    tail: "",
+    any_case: false,
+};
+
+/// Applied one after another, each over the whole text.
+pub const SHAPES: &[Shape] = &[
+    // A private key, PEM or PGP: to its END, or to the end of the text.
+    Shape {
+        secret: r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*-----|$)",
+        ..PLAIN
+    },
+    // A key whose BEGIN was cut away with what came before.
+    Shape {
+        secret: r"^[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----",
+        ..PLAIN
+    },
+    // GitHub's.
+    Shape {
+        secret: "github_pat_[A-Za-z0-9_]+",
+        ..PLAIN
+    },
+    Shape {
+        secret: "gh[opusr]_[A-Za-z0-9_]{20,}",
+        ..PLAIN
+    },
+    // A JWT.
+    Shape {
+        not_after: "A-Za-z0-9_-",
+        secret: r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*",
+        ..PLAIN
+    },
+    // OpenAI's and Anthropic's. Not the end of a word: "disk-…" is no key.
+    Shape {
+        not_after: "A-Za-z0-9",
+        secret: "sk-[A-Za-z0-9_-]{16,}",
+        ..PLAIN
+    },
+    // AWS's, Slack's, Google's.
+    Shape {
+        secret: "AKIA[0-9A-Z]{16}",
+        ..PLAIN
+    },
+    Shape {
+        secret: "xox[baprs]-[A-Za-z0-9-]{10,}",
+        ..PLAIN
+    },
+    Shape {
+        secret: "AIza[0-9A-Za-z_-]{35}",
+        ..PLAIN
+    },
+    // An installation token in a git address, also with the address encoded.
+    Shape {
+        head: "x-access-token:",
+        secret: r"[^@\s]+",
+        ..PLAIN
+    },
+    Shape {
+        head: "x-access-token%3A",
+        secret: r"[^@%\s]+",
+        any_case: true,
+        ..PLAIN
+    },
+    // A password in an address: up to the last @ before a slash or a space.
+    Shape {
+        not_after: "A-Za-z0-9+.-",
+        head: r"[a-z][a-z0-9+.-]*://[^\s:@/]*:",
+        secret: r"[^\s/]+",
+        tail: "@",
+        any_case: true,
+    },
+    // A Docker login, as its config.json keeps it.
+    Shape {
+        head: r#""auth"\s*:\s*""#,
+        secret: "[A-Za-z0-9+/=]+",
+        tail: "\"",
+        ..PLAIN
+    },
+    // A header and an .npmrc's token, as curl, git and JSON print them, also
+    // inside a JSON text. The scheme's word stays when a value follows it.
+    Shape {
+        head: r#"(?:authorization|_authToken)\\?["']?\s*[:=]\s*\\?["']?(?:(?:basic|bearer|token)\s+)?"#,
+        secret: r#"[^\s"'\\,;]+"#,
+        any_case: true,
+        ..PLAIN
+    },
+];
+
+impl Shape {
+    /// The shape for JavaScript's `RegExp`: `$1` and `$2` are what stays.
+    pub fn javascript(&self) -> String {
+        let before = match self.not_after {
+            "" => String::new(),
+            chars => format!("(?<![{chars}])"),
+        };
+        let Shape {
+            head, secret, tail, ..
+        } = self;
+        format!("{before}({head}){secret}({tail})")
+    }
+
+    /// This engine cannot look back, so the character before is part of the
+    /// match, outside the groups.
+    fn regex(&self) -> Regex {
+        let before = match self.not_after {
+            "" => String::new(),
+            chars => format!("(?:^|[^{chars}])"),
+        };
+        let Shape {
+            head, secret, tail, ..
+        } = self;
+        Regex::builder()
+            .syntax(syntax::Config::new().case_insensitive(self.any_case))
+            .build(&format!("{before}(({head}){secret}({tail}))"))
+            .expect("a shape is a pattern")
+    }
+}
+
+static RULES: LazyLock<Vec<(bool, Regex)>> = LazyLock::new(|| {
+    SHAPES
+        .iter()
+        .map(|s| (!s.not_after.is_empty(), s.regex()))
+        .collect()
+});
+static ESCAPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(ESCAPES).expect("a pattern"));
+static KEY_BEGINS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----").expect("a pattern")
+});
+static KEY_ENDS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(SHAPES[1].secret).expect("a pattern"));
+
+/// Every credential, replaced; terminal escapes, gone.
+pub fn redact(text: &str) -> String {
+    let mut text = plain(text);
+    for (looks_back, rule) in RULES.iter() {
+        if let Some(clean) = apply(&text, rule, *looks_back) {
+            text = clean;
+        }
     }
     text
 }
 
-fn apply(s: &str, rule: Rule) -> String {
-    let c: Vec<char> = s.chars().collect();
-    let mut out = String::with_capacity(s.len());
-    let mut i = 0;
-    while i < c.len() {
-        match rule(&c, i) {
-            Some((end, keep)) if end > i => {
-                out.extend(&c[i..i + keep]);
-                out.push_str(MARK);
-                i = end;
-            }
-            _ => {
-                out.push(c[i]);
-                i += 1;
-            }
-        }
+fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut kept = 0;
+    for escape in ESCAPE.find_iter(text) {
+        out.push_str(&text[kept..escape.start()]);
+        kept = escape.end();
     }
+    out.push_str(&text[kept..]);
     out
 }
 
-fn at(c: &[char], i: usize, lit: &str) -> bool {
-    (i..).zip(lit.chars()).all(|(j, l)| c.get(j) == Some(&l))
-}
-
-fn at_ci(c: &[char], i: usize, lit: &str) -> bool {
-    (i..)
-        .zip(lit.chars())
-        .all(|(j, l)| c.get(j).is_some_and(|x| x.eq_ignore_ascii_case(&l)))
-}
-
-/// How many characters from `i` satisfy `ok`.
-fn run(c: &[char], i: usize, ok: impl Fn(char) -> bool) -> usize {
-    c[i.min(c.len())..].iter().take_while(|x| ok(**x)).count()
-}
-
-fn word(x: char) -> bool {
-    x.is_ascii_alphanumeric() || x == '_'
-}
-
-fn word_dash(x: char) -> bool {
-    word(x) || x == '-'
-}
-
-/// `-----BEGIN … PRIVATE KEY[ BLOCK]-----` through its `-----END …-----`, or
-/// to the end when there is none.
-fn pem(c: &[char], i: usize) -> Option<(usize, usize)> {
-    if !at(c, i, "-----BEGIN ") {
-        return None;
-    }
-    let j = i + 11;
-    let n = run(c, j, |x| {
-        x.is_ascii_uppercase() || x.is_ascii_digit() || x == ' '
-    });
-    // `[A-Z0-9 ]*` is greedy and backs off to the last place the tail fits.
-    let tail = (0..=n).rev().find_map(|k| {
-        let p = j + k;
-        ["PRIVATE KEY BLOCK-----", "PRIVATE KEY-----"]
-            .iter()
-            .find(|t| at(c, p, t))
-            .map(|t| p + t.chars().count())
-    })?;
-    let mut k = tail;
-    while k < c.len() {
-        if at(c, k, "-----END ") {
-            let m = k + 9;
-            let r = run(c, m, |x| {
-                x.is_ascii_uppercase() || x.is_ascii_digit() || x == ' '
-            });
-            // `[A-Z0-9 ]*-----`: the dashes right after the run, or backed
-            // off into it (never: the run holds no dash).
-            if at(c, m + r, "-----") {
-                return Some((m + r + 5, 0));
-            }
+/// None: nothing in it has this shape.
+fn apply(text: &str, rule: &Regex, looks_back: bool) -> Option<String> {
+    let mut out = String::new();
+    let mut found: Captures = rule.create_captures();
+    let (mut kept, mut from) = (0, 0);
+    loop {
+        rule.search_captures(&Input::new(text).range(from..), &mut found);
+        let (Some(all), Some(head), Some(tail)) =
+            (found.get_group(1), found.get_group(2), found.get_group(3))
+        else {
+            break;
+        };
+        out.push_str(&text[kept..head.end]);
+        out.push_str(MARK);
+        out.push_str(&text[tail.start..tail.end]);
+        kept = all.end;
+        // What ends this one may be the character before the next.
+        from = match text[..kept].char_indices().next_back() {
+            Some((at, _)) if looks_back => at,
+            _ => kept,
+        };
+        if kept == text.len() {
+            break;
         }
-        k += 1;
     }
-    Some((c.len(), 0))
-}
-
-fn prefixed(c: &[char], i: usize, prefix: &str, ok: fn(char) -> bool, min: usize) -> Option<usize> {
-    if !at(c, i, prefix) {
+    if kept == 0 {
         return None;
     }
-    let j = i + prefix.chars().count();
-    let n = run(c, j, ok);
-    (n >= min).then_some(j + n)
+    out.push_str(&text[kept..]);
+    Some(out)
 }
 
-/// `github_pat_[A-Za-z0-9_]+`
-fn github_pat(c: &[char], i: usize) -> Option<(usize, usize)> {
-    prefixed(c, i, "github_pat_", word, 1).map(|e| (e, 0))
+/// A text as it is being written, line by line: each line goes on at once, and
+/// a private key is left out until the line that ends it.
+pub fn redact_lines(mut from: impl BufRead, mut to: impl Write) -> io::Result<()> {
+    let mut line = Vec::new();
+    let mut in_key = false;
+    while from.read_until(b'\n', &mut line)? > 0 {
+        let text = String::from_utf8_lossy(&line);
+        let ended = text.ends_with('\n');
+        let text = plain(text.trim_end_matches('\n')).replace('\r', "");
+        line.clear();
+        if in_key && !KEY_ENDS.is_match(&text) {
+            continue;
+        }
+        let last = |r: &Regex| r.find_iter(&text).last().map(|m| m.end());
+        in_key = last(&KEY_BEGINS).is_some_and(|at| !text[at..].contains("-----END "));
+        to.write_all(redact(&text).as_bytes())?;
+        if ended {
+            to.write_all(b"\n")?;
+        }
+        to.flush()?;
+    }
+    Ok(())
 }
 
-/// `gh[opusr]_[A-Za-z0-9_]{20,}`
-fn github_token(c: &[char], i: usize) -> Option<(usize, usize)> {
-    if !(at(c, i, "gh") && matches!(c.get(i + 2), Some('o' | 'p' | 'u' | 's' | 'r'))) {
-        return None;
-    }
-    prefixed(c, i + 3, "_", word, 20).map(|e| (e, 0))
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*`
-fn jwt(c: &[char], i: usize) -> Option<(usize, usize)> {
-    if i > 0 && word_dash(c[i - 1]) {
-        return None;
-    }
-    let a = prefixed(c, i, "eyJ", word_dash, 8)?;
-    let b = prefixed(c, a, ".", word_dash, 8)?;
-    let e = prefixed(c, b, ".", word_dash, 0)?;
-    Some((e, 0))
-}
-
-/// `sk-(?:ant-)?[A-Za-z0-9_-]{16,}` — the optional part is inside the run's
-/// own class, so it is the run alone.
-fn sk_key(c: &[char], i: usize) -> Option<(usize, usize)> {
-    prefixed(c, i, "sk-", word_dash, 16).map(|e| (e, 0))
-}
-
-/// `AKIA[0-9A-Z]{16}`
-fn aws_key(c: &[char], i: usize) -> Option<(usize, usize)> {
-    if !at(c, i, "AKIA") {
-        return None;
-    }
-    let n = run(c, i + 4, |x| x.is_ascii_digit() || x.is_ascii_uppercase());
-    (n >= 16).then_some((i + 4 + 16, 0))
-}
-
-/// `xox[baprs]-[A-Za-z0-9-]{10,}`
-fn slack_token(c: &[char], i: usize) -> Option<(usize, usize)> {
-    if !(at(c, i, "xox") && matches!(c.get(i + 3), Some('b' | 'a' | 'p' | 'r' | 's'))) {
-        return None;
-    }
-    prefixed(c, i + 4, "-", |x| x.is_ascii_alphanumeric() || x == '-', 10).map(|e| (e, 0))
-}
-
-/// `AIza[0-9A-Za-z_-]{35}`
-fn google_key(c: &[char], i: usize) -> Option<(usize, usize)> {
-    if !at(c, i, "AIza") {
-        return None;
-    }
-    (run(c, i + 4, word_dash) >= 35).then_some((i + 4 + 35, 0))
-}
-
-/// `x-access-token:[^@\s]+` → `x-access-token:[redacted]`
-fn access_token(c: &[char], i: usize) -> Option<(usize, usize)> {
-    let lit = "x-access-token:";
-    let e = prefixed(c, i, lit, |x| x != '@' && !x.is_whitespace(), 1)?;
-    Some((e, lit.len()))
-}
-
-/// `(?<![A-Za-z0-9+.-])[a-z][a-z0-9+.-]*://[^\s:@/]*:[^\s/]+@`, any case:
-/// the scheme and user stay, the password goes, the `@` stays.
-fn url_password(c: &[char], i: usize) -> Option<(usize, usize)> {
-    let scheme = |x: char| x.is_ascii_alphanumeric() || matches!(x, '+' | '.' | '-');
-    if !c[i].is_ascii_alphabetic() || (i > 0 && scheme(c[i - 1])) {
-        return None;
-    }
-    let s = i + 1 + run(c, i + 1, scheme);
-    if !at(c, s, "://") {
-        return None;
-    }
-    let u = s + 3;
-    let user = run(c, u, |x| {
-        !x.is_whitespace() && !matches!(x, ':' | '@' | '/')
-    });
-    let colon = u + user;
-    if c.get(colon) != Some(&':') {
-        return None;
-    }
-    let p = colon + 1;
-    let pass = run(c, p, |x| !x.is_whitespace() && x != '/');
-    // `[^\s/]+@` is greedy: the LAST `@` in the run, with something before it.
-    let at_sign = (1..pass).rev().map(|k| p + k).find(|k| c[*k] == '@')?;
-    Some((at_sign, p - i))
-}
-
-/// `(authorization|_authToken)["']?\s*[:=]\s*["']?(basic |bearer |token )?[^\s"',;]+`,
-/// any case: everything up to the value stays.
-fn auth_value(c: &[char], i: usize) -> Option<(usize, usize)> {
-    let name = ["authorization", "_authtoken"]
-        .iter()
-        .find(|n| at_ci(c, i, n))?;
-    let mut j = i + name.len();
-    if matches!(c.get(j), Some('"' | '\'')) {
-        j += 1;
-    }
-    j += run(c, j, char::is_whitespace);
-    if !matches!(c.get(j), Some(':' | '=')) {
-        return None;
-    }
-    j += 1;
-    j += run(c, j, char::is_whitespace);
-    if matches!(c.get(j), Some('"' | '\'')) {
-        j += 1;
-    }
-    let value = |x: char| !x.is_whitespace() && !matches!(x, '"' | '\'' | ',' | ';');
-    // The scheme word is optional; it is kept only when a value follows it.
-    for scheme in ["basic ", "bearer ", "token "] {
-        if at_ci(c, j, scheme) {
-            let v = j + scheme.len();
-            let n = run(c, v, value);
-            if n > 0 {
-                return Some((v + n, v - i));
+    /// Invented values. `¦` is taken out first, so that no scanner of
+    /// secrets stops at this repository.
+    #[test]
+    fn every_case_is_answered() {
+        let cases: Vec<[String; 3]> = serde_json::from_str(include_str!("../cases.json")).unwrap();
+        for [what, text, want] in cases {
+            let text = text.replace('¦', "");
+            assert_eq!(redact(&text), want.replace('¦', ""), "{what}");
+            // Line by line it is the same, but for a key's inner lines.
+            let mut lines = Vec::new();
+            redact_lines(text.as_bytes(), &mut lines).unwrap();
+            if !text.contains("PRIVATE KEY") {
+                assert_eq!(
+                    String::from_utf8(lines).unwrap(),
+                    want.replace('¦', ""),
+                    "{what}"
+                );
             }
         }
     }
-    let n = run(c, j, value);
-    (n > 0).then_some((j + n, j - i))
+
+    #[test]
+    fn a_key_over_many_lines_is_left_out_as_it_is_written() {
+        let text = "#5 before\n-----BEGIN RSA PRIVATE KEY-----\nMIIE\nabcd\n\
+                    -----END RSA PRIVATE KEY----- after\n#6 next\r\n";
+        let mut out = Vec::new();
+        redact_lines(text.as_bytes(), &mut out).unwrap();
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "#5 before\n[redacted]\n[redacted] after\n#6 next\n"
+        );
+    }
+
+    #[test]
+    fn a_long_hostile_text_takes_no_time() {
+        let long = |unit: &str| unit.repeat((1 << 20) / unit.len());
+        for text in [
+            long("eyJ"),
+            long("a."),
+            long("authorization: "),
+            format!("a://b:{}", long("c")),
+            format!("authorization:{}x", long(" ")),
+            format!("-----BEGIN PRIVATE KEY-----{}", long("A")),
+            long("-----BEGIN "),
+        ] {
+            let start = std::time::Instant::now();
+            redact(&text);
+            assert!(start.elapsed().as_secs() < 5, "{:.20}", text);
+        }
+    }
 }

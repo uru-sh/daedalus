@@ -59,6 +59,8 @@ version in nixpkgs, an advisory) give the date to look again, and the link on th
 line below. Work that nobody has built waits for no answer: it is a card, or a row
 of the list of things held.
 
+`./dev check knowledge` holds the form, and a home asks twice a week whether a wait is over.
+
 More detail goes on indented lines below. Something with no such signal ("when it
 gets slow") is not waiting: it is a decision, with what would change it.
 

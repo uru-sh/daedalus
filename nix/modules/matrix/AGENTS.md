@@ -18,6 +18,8 @@ assistant's MCP servers. No federation, nothing published.
 - **A changed `OPERATOR_PASSWORD` locks `matrix-status` out** of an account that exists.
   The bridges' tokens can be made again: delete the line, restart the stack.
 - **Two readers with one account need two device names**, or each ends the other's token.
+- **Media that a phone must convert cannot be sent**: the image has no ffmpeg, so a GIF, a video or a
+  voice note for WhatsApp fails.
 - WhatsApp drops a linked device when the phone stays offline about 14 days. LinkedIn ends
   sessions when it likes. Both show on the page; the remedy is linking again, on a terminal
   of the server: `matrix-whatsapp-link qr` (or `phone +<number>`), `matrix-linkedin-link
@@ -36,3 +38,11 @@ assistant's MCP servers. No federation, nothing published.
 - The releases are moved by hand, after reading what changed. For Synapse, check the
   signature with `cosign` first (the command is in the header of `matrix.nix`): the
   server accepts any image.
+- The operator's own account is no admin. A second registration covers that one name alone, so what
+  the phone sends arrives as the operator, and no token can act as anybody else.
+
+## Waiting
+
+- Take LinkedIn's bridge from nixpkgs and delete `mautrix-linkedin.nix`. Waits for: 2027-01-31. Since: 2026-12-28.
+  Its recipe is in nixpkgs' 26.11 branch (https://github.com/NixOS/nixpkgs/pull/604426). It must be
+  in the nixpkgs a home locks, still built with `goolm`.

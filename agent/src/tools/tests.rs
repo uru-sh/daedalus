@@ -5,7 +5,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
-use daedalus_tools::file::Print;
+use daedalus_tools::file::{sha256, Print};
 use daedalus_tools::found::Here;
 use daedalus_tools::place::Spot;
 use sha2::Digest;
@@ -56,7 +56,7 @@ impl Net for Reach {
         let mut l = self.0 .0.lock_ok();
         l.downloads += 1;
         let file = l.files.get(url).cloned().ok_or("not reached")?;
-        kept(&file[..], to, print.size, &print.check().unwrap())
+        kept(&file[..], to, print.size, &sha256(print).unwrap())
     }
 }
 
@@ -547,7 +547,8 @@ fn an_address_without_https_is_never_opened() {
     let url = format!("http://{}/x", door.local_addr().unwrap());
     assert!(Web.says(&url).is_err());
     let print = Print {
-        sha256: "ab".repeat(32),
+        digest: format!("sha256:{}", "ab".repeat(32)),
+        unpacked: None,
         size: 1,
     };
     let to = std::env::temp_dir().join("daedalus-keep-never");

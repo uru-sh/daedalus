@@ -30,7 +30,7 @@ fn line(w: Wanted) -> WantedTool {
         builds: (w.release.builds.into_iter())
             .map(|(system, p)| {
                 let print = ToolPrint {
-                    sha256: p.sha256,
+                    sha256: p.hex().to_string(),
                     size: p.size,
                 };
                 (system, print)
@@ -110,15 +110,15 @@ pub fn home_tools(shared: &Shared, nodes: &Registry, file: Option<&Path>) -> Hom
         Err(e) => (List::default(), Some(e)),
     };
     let tools = daedalus_tools::all().iter().map(|t| {
-        let on = list.tools.get(&t.id);
+        let on = list.things.get(&t.id);
         HomeTool {
             id: t.id.clone(),
             name: t.name.clone(),
             command: t.command.clone(),
             notes: t.notes.clone(),
             systems: t.builds.keys().cloned().collect(),
-            version: on.map(|e| e.now.version.clone()),
-            before: on.and_then(|e| e.before.as_ref().map(|b| b.version.clone())),
+            version: on.map(|e| e.thing.now.version.clone()),
+            before: on.and_then(|e| e.thing.before.first().map(|b| b.version.clone())),
             computers: on.map_or_else(BTreeMap::new, |e| {
                 let of = |(c, m): (&String, &Mode)| (c.clone(), *m == Mode::TakeOver);
                 e.computers.iter().map(of).collect()

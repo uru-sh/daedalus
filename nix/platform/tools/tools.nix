@@ -18,10 +18,10 @@ let
       builtins.fromJSON (builtins.readFile cfg.file)
     else
       {
-        schemaVersion = 1;
-        tools = { };
+        format = 1;
+        things = { };
       };
-  here = lib.filterAttrs (_: entry: entry.computers ? home) list.tools;
+  here = lib.filterAttrs (_: entry: entry.computers ? home) list.things;
   file = id: toolLib.files + "/${id}.json";
 in
 {
@@ -43,8 +43,8 @@ in
   config = {
     assertions = [
       {
-        assertion = list.schemaVersion == 1;
-        message = "site/tools.json has format ${toString list.schemaVersion}, which this engine does not read.";
+        assertion = list.format == 1;
+        message = "site/tools.json has format ${toString list.format}, which this engine does not read.";
       }
     ]
     ++ lib.mapAttrsToList (id: _: {

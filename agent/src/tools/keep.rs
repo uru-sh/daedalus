@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use daedalus_tools::file::Print;
+use daedalus_tools::file::{sha256, Print};
 use daedalus_tools::found::{copies, Copy, Here};
 use daedalus_tools::place::{Hands, Spot, Stands, Step};
 use daedalus_tools::{maker, Tool};
@@ -418,10 +418,11 @@ fn put(at: &Setup, tool: &Tool, want: &WantedTool, doing: &Doing) -> Result<(), 
     let system = at.system.ok_or(none)?;
     let named = want.builds.get(system).ok_or(none)?;
     let print = Print {
-        sha256: named.sha256.clone(),
+        digest: format!("sha256:{}", named.sha256),
         size: named.size,
+        unpacked: None,
     };
-    print.check()?;
+    sha256(&print)?;
     let v = &want.version;
     let mut fetch = |to: &Path| {
         let said = at.net.says(&tool.maker.says_url(v))?;

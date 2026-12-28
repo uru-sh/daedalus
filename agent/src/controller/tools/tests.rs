@@ -4,8 +4,8 @@ use std::fs;
 /// A list with one tool at `version` on `computers`.
 pub fn list(version: &str, computers: &[&str]) -> List {
     let on: BTreeMap<&str, &str> = computers.iter().map(|c| (*c, "install")).collect();
-    let print = serde_json::json!({"sha256": "ab".repeat(32), "size": 7});
-    let text = serde_json::json!({"schemaVersion": 1, "tools": {"codex": {
+    let print = serde_json::json!({"digest": format!("sha256:{}", "ab".repeat(32)), "size": 7});
+    let text = serde_json::json!({"format": 1, "things": {"codex": {
         "version": version, "builds": {"linux-x64": print}, "computers": on}}});
     List::read(text.to_string().as_bytes()).unwrap()
 }

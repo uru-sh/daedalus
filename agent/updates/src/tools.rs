@@ -15,7 +15,8 @@
 //! ```
 use crate::policy::{self, Site};
 use crate::{asked_by, Done, Effect, Machine, Next, Outcome, Phase, Reply};
-use daedalus_tools::list::{words, Change, List, Release, HOME};
+use daedalus_pins::Release;
+use daedalus_tools::list::{words, Change, List, HOME};
 use daedalus_tools::{find, maker};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -375,7 +376,14 @@ impl ToolsUpdate {
             )),
             Ok(builds) => {
                 self.wanted.remove(&id);
-                self.found.insert(id, Release { version: v, builds });
+                self.found.insert(
+                    id,
+                    Release {
+                        version: v,
+                        builds,
+                        ..Default::default()
+                    },
+                );
                 self.decide()
             }
         }

@@ -51,6 +51,7 @@ let
         (crate + "/controller-core")
         (crate + "/queries")
         (crate + "/names")
+        (crate + "/pins")
         (crate + "/tools")
         (crate + "/redact")
         (crate + "/store")

@@ -1087,6 +1087,7 @@ dependencies = [
  "daedalus-edge-protocol",
  "daedalus-names",
  "daedalus-people",
+ "daedalus-pins",
  "daedalus-plan",
  "daedalus-queries",
  "daedalus-redact",
@@ -1284,6 +1285,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "daedalus-pins"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "daedalus-plan"
 version = "0.1.0"
 dependencies = [
@@ -1329,10 +1338,10 @@ dependencies = [
 name = "daedalus-tools"
 version = "0.1.0"
 dependencies = [
+ "daedalus-pins",
  "flate2",
  "hex",
  "ruzstd",
- "semver",
  "serde",
  "serde_json",
  "tar",
@@ -1343,6 +1352,7 @@ dependencies = [
 name = "daedalus-updates"
 version = "0.1.0"
 dependencies = [
+ "daedalus-pins",
  "daedalus-tools",
  "serde",
  "serde_json",

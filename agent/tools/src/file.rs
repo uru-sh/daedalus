@@ -3,37 +3,13 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::maker::Maker;
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
 
-/// The systems a build can be for, as a tool's file and the list name them.
-pub const SYSTEMS: [&str; 6] = [
-    "linux-x64",
-    "linux-arm64",
-    "mac-x64",
-    "mac-arm64",
-    "windows-x64",
-    "windows-arm64",
-];
-
-/// This computer's; None for one no tool is built for.
-pub fn here() -> Option<&'static str> {
-    let os = match std::env::consts::OS {
-        "macos" => "mac",
-        os => os,
-    };
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        _ => return None,
-    };
-    SYSTEMS
-        .into_iter()
-        .find(|s| s.strip_prefix(os).and_then(|r| r.strip_prefix('-')) == Some(arch))
-}
+pub use daedalus_pins::{here, SYSTEMS};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -112,26 +88,17 @@ pub enum Installer {
 }
 
 /// A build's fingerprint, as the list and the maker say it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Print {
-    /// SHA-256, in small hex.
-    pub sha256: String,
-    pub size: u64,
-}
+pub use daedalus_pins::Build as Print;
 
-impl Print {
-    pub fn check(&self) -> Result<[u8; 32], String> {
-        let mut out = [0u8; 32];
-        let small = self.sha256.bytes().all(|b| !b.is_ascii_uppercase());
-        if !small || hex::decode_to_slice(&self.sha256, &mut out).is_err() {
-            return Err("a fingerprint is 64 small hex digits".into());
-        }
-        if self.size == 0 || self.size > MAX_SIZE {
-            return Err(format!("a build of {} bytes is not one", self.size));
-        }
-        Ok(out)
+/// The SHA-256 a download is held to.
+pub fn sha256(print: &Print) -> Result<[u8; 32], String> {
+    print.check()?;
+    if print.size > MAX_SIZE {
+        return Err(format!("a build of {} bytes is not one", print.size));
     }
+    let mut out = [0u8; 32];
+    hex::decode_to_slice(print.hex(), &mut out).map_err(|e| e.to_string())?;
+    Ok(out)
 }
 
 /// The largest download taken.
@@ -242,11 +209,14 @@ mod tests {
 
     #[test]
     fn a_fingerprint_is_checked_for_its_shape() {
-        let p = |s: &str, size| Print {
-            sha256: s.into(),
-            size,
+        let p = |s: &str, size| {
+            sha256(&Print {
+                digest: format!("sha256:{s}"),
+                size,
+                unpacked: None,
+            })
         };
-        assert!(p(&"ab".repeat(32), 1).check().is_ok());
+        assert!(p(&"ab".repeat(32), 1).is_ok());
         for bad in [
             p(&"AB".repeat(32), 1),
             p("ab", 1),
@@ -254,7 +224,7 @@ mod tests {
             p(&"ab".repeat(32), 0),
             p(&"ab".repeat(32), MAX_SIZE + 1),
         ] {
-            assert!(bad.check().is_err());
+            assert!(bad.is_err());
         }
     }
 }

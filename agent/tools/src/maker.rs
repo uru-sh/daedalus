@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::file::{filled, Print, Tool};
+use crate::file::{filled, sha256, Print, Tool};
 use crate::version;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -122,7 +122,10 @@ pub fn builds(tool: &Tool, v: &str, answer: &[u8]) -> Result<BTreeMap<String, Pr
                 let p = &said["platforms"][&name];
                 let file = b.url(v);
                 let file = file.rsplit('/').next().unwrap_or_default();
-                (p["binary"].as_str() == Some(file)).then(|| (p["checksum"].clone(), &p["size"]))
+                (p["binary"].as_str() == Some(file)).then(|| {
+                    let sum = p["checksum"].as_str().unwrap_or_default();
+                    (format!("sha256:{sum}"), &p["size"])
+                })
             }
             Maker::Github { tag, .. } => {
                 if said["tag_name"].as_str() != Some(&filled(tag, v)) {
@@ -134,17 +137,22 @@ pub fn builds(tool: &Tool, v: &str, answer: &[u8]) -> Result<BTreeMap<String, Pr
                     .flatten()
                     .find(|a| a["name"].as_str() == Some(&name))
                     .map(|a| {
-                        let digest = a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:"));
-                        (digest.map_or(Value::Null, Value::from), &a["size"])
+                        (
+                            a["digest"].as_str().unwrap_or_default().to_string(),
+                            &a["size"],
+                        )
                     })
             }
         };
-        let Some((sha, size)) = print else { continue };
-        let print = Print {
-            sha256: sha.as_str().unwrap_or_default().to_string(),
-            size: size.as_u64().unwrap_or_default(),
+        let Some((digest, size)) = print else {
+            continue;
         };
-        print.check().map_err(|e| format!("{name}: {e}"))?;
+        let print = Print {
+            digest,
+            size: size.as_u64().unwrap_or_default(),
+            unpacked: None,
+        };
+        sha256(&print).map_err(|e| format!("{name}: {e}"))?;
         out.insert(system.clone(), print);
     }
     if out.is_empty() {

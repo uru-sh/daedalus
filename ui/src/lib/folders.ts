@@ -33,8 +33,9 @@ export const folderOf = (id: string): Folder | undefined => all.get(id)
 export const folderAt = (label: string): Folder | undefined =>
   [...all.values()].find((f) => f.host?.split('.')[0] === label)
 
-/** What this home does not do for an app yet, in the reader's sentences. */
-export const notYet = (id: string): readonly string[] => folderOf(id)?.says ?? []
+/** What this home does not do for an app yet: the reader's sentences, which end without a full stop. */
+export const notYet = (id: string): readonly string[] =>
+  (folderOf(id)?.says ?? []).map((s) => `${s}.`)
 
 /** Where a picture is read from: a folder's (`icons/notes`) at the home, any other is a file of ours. */
 export function pictureAt(src: string): string {

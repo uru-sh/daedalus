@@ -144,7 +144,7 @@ function AppRow({
         )}
         {app.says.map((s) => (
           <p key={s} className="m-0 mt-1 text-note text-muted-foreground">
-            {s}
+            {s}.
           </p>
         ))}
         {problem !== null && !waits && (

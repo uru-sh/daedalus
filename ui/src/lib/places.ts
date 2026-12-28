@@ -36,6 +36,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react'
+import { folderOf } from './folders'
 import { homeComputer } from './home-computer'
 import { type ModuleManifest, nixModulesOf } from './modules/manifest'
 import { MODULE_SERVICES, SERVICES, type Service, serviceKey } from './services'
@@ -521,7 +522,7 @@ export function servicesOf(modules: readonly ModuleManifest[]): (Service & { off
       const made: Service = {
         id,
         name: t.label,
-        line: LINES[page] ?? '',
+        line: LINES[page] ?? folderOf(t.id)?.about ?? '',
         page,
         module: fronts[0] ?? t.id,
         ...(t.logo === undefined ? {} : { logo: `/${t.logo.replace(/^\//, '')}` }),

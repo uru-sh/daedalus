@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { MODULES } from './modules/registry'
-import { allPages, HERE, itemsOf, PLACES, pagesOf, placeOf, SETTINGS } from './places'
+import { keepFolders, notYet } from './folders'
+import { isDrawn, MODULES } from './modules/registry'
+import { allPages, HERE, itemsOf, PLACES, pagesOf, placeOf, SETTINGS, servicesOf } from './places'
 
 const EVERY = [...PLACES, HERE, SETTINGS]
 
@@ -37,6 +38,25 @@ describe('the map of the interface', () => {
     const labels = pagesOf(placeOf('media/music')[1], media).map((p) => p.label)
     expect(labels.slice(0, 2)).toEqual(['Media', 'Jellyfin'])
     expect(labels.at(-1)).toBe('Music')
+  })
+
+  it('gives an app that is only a folder a page, with what its folder says it is', () => {
+    const says = ['Clock says it needs no internet. This home does not hold it back yet']
+    keepFolders([{ id: 'clock', name: 'Clock', about: 'Tells the time', category: 'home', says }])
+    const home = MODULES.filter((m) => m.id === 'home').map((m) => ({
+      ...m,
+      tabs: [{ id: 'clock', label: 'Clock' }],
+    }))
+    expect(servicesOf(home)).toMatchObject([
+      { id: 'clock', name: 'Clock', line: 'Tells the time', module: 'clock' },
+    ])
+    expect(isDrawn('home', 'clock')).toBe(false)
+    expect(notYet('clock')).toEqual([`${says[0]}.`])
+    keepFolders([])
+  })
+
+  it('knows which tabs a page of ours draws', () => {
+    for (const m of MODULES) for (const t of m.tabs) expect(isDrawn(m.id, t.id)).toBe(true)
   })
 
   it('has no two pages of one name in a row of tabs', () => {

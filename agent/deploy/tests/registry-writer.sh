@@ -21,7 +21,7 @@ export DAEDALUS_DEPLOY_BUILD_LOGS="$tmp/logs"
 mkdir "$tmp/logs"
 printf 'prefix\nlast\n' > "$tmp/logs/aa.log"
 touch "$tmp/site.lock"
-echo '{"schemaVersion":2,"apps":{}}' > "$tmp/export/applied.json"
+echo '{"schemaVersion":2,"apps":{}}' | tee "$tmp/export/applied.json" > "$tmp/site/apps.json"
 echo '{"daedalusExport":1,"schemaVersion":1,"data":{"nixManaged":{},"operatorSecretApps":[]}}' > "$tmp/export/apps.json"
 echo '{"daedalusExport":1,"schemaVersion":1,"data":{"takenHostnames":["taken.example.test"],"reservedLabels":{"reserved":"reserved"}}}' > "$tmp/export/publishing.json"
 echo 'DEMO_SEALED=ENC[fixture]' > "$tmp/site/vault/apps/demo-env.sops"
@@ -38,4 +38,4 @@ if [[ ${1-} == --secret ]]; then
   printf 'creation_rules:\n  - path_regex: ^vault/\n    key_groups:\n      - age:\n          - %s\n          - %s\n' "$one" "$two" > "$tmp/.sops.yaml"
   test=secret::fixture::owned_secret_writes
 fi
-cargo test --locked --offline -p daedalus-agent --no-default-features --features controller --lib "service::web::deploy::writes::$test" -- --ignored --exact
+cargo test --locked --offline -p daedalus-agent --features controller --lib "service::web::deploy::writes::$test" -- --ignored --exact

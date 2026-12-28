@@ -47,7 +47,7 @@ fn the_client_config_is_kept_private() {
 /// session host's ports echo, any other port of the box is dropped) or
 /// `gone` (the client was deleted: no handshake).
 #[test]
-#[ignore = "agent/e2e-tunnel.sh runs it, against a wg-easy container"]
+#[ignore = "run by agent/e2e-tunnel.sh, against a wg-easy container"]
 fn e2e_against_wg_easy() {
     let path = std::env::var("E2E_TUNNEL").expect("E2E_TUNNEL names the client config");
     let settings = load_at(Path::new(&path))

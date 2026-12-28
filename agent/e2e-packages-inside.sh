@@ -285,12 +285,14 @@ case_since() {
     add >/dev/null
     cut $when
     echo "── the person asks for some of it, after unzip's $when"
-    # apt asks for this first, and leaves one that is half there as it is.
+    # apt asks for this first.
     dpkg --configure -a >/dev/null 2>&1 || true
-    their --fix-broken --reinstall install unzip passt
+    their --fix-broken install unzip passt
     take_off
     said '^GONE Ok'
-    there unzip passt
+    there passt
+    # The one whose files were gone apt does not bring back, whoever asks.
+    [ $when = postrm ] || there unzip
     off podman aardvark-dns "$NEEDS"
     their --purge autoremove unzip passt
     add >/dev/null

@@ -365,6 +365,10 @@ plan_packages() {
     fix=--fix-broken
     apt check >/dev/null 2>&1 || true
     DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold --configure -a </dev/null >&2 || true
+    # One whose files were going apt takes for installed: off with it, to come anew.
+    half="$(dpkg-query -W -f='${db:Status-Want} ${db:Status-Status} ${binary:Package}\n' | sed -n 's/^deinstall half-installed //p')"
+    # shellcheck disable=SC2086 # names
+    [ -z "$half" ] || dpkg --remove $half </dev/null >&2 || true
   elif ! apt check >&2 || ! dpkg --audit >&2 || [ -n "$(dpkg --audit)" ]; then
     unsupported "This computer cannot add programs now; the reason is above. Daedalus does not repair your programs: put that right, and run this again."
   fi

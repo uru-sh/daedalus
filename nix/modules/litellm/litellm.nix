@@ -1,42 +1,18 @@
-# litellm — LLM gateway. Its database lives on the shared app-db
-# cluster (the app-db module); the container joins app-db-net to dial `pg`
-# and traefik-net so traefik dials `http://litellm:4000` — no host port.
+# litellm — the LLM gateway. Traps and decisions: AGENTS.md beside this file.
+# Its database is on the shared cluster (the app-db module); the container
+# joins app-db-net to dial `pg` and traefik-net so traefik dials
+# `http://litellm:4000` — no host port.
 #
-# LiteLLM proxies LAN/cloud LLM endpoints behind one OpenAI-compatible
-# API. The model servers are the providers daedalus knows: Lemonade on each
-# provider machine is the official install managed by that machine's
-# daedalus agent (version, update, start/stop from AI › Providers), and
-# daedalus syncs a route per offered model into LiteLLM's model table
-# (the host's config.yaml, `configFile`, says how). A name given to computers
-# leads to `daedalus-models`, where daedalus picks one for each request.
+# The model servers are the providers daedalus knows; daedalus syncs a route
+# per offered model into LiteLLM's model table (the host's config.yaml,
+# `configFile`, says how). A name given to computers leads to
+# `daedalus-models`, where daedalus picks one for each request.
 #
-# LITELLM_SALT_KEY (env.sops, since 2026-10-02) is PERMANENT: LiteLLM
-# encrypts every DB-stored secret (the daedalus-synced model routes'
-# litellm_params, MCP/user credentials, credentials table, DB env vars)
-# with it, and without one it falls back to the master key — which is how
-# a July master-key rotation orphaned a route's ciphertext. Never change
-# or drop it: every encrypted row becomes undecryptable. Rotating the
-# MASTER key is now just env.sops + restarts (renders below); virtual keys
-# are stored hashed and vector-store params in plaintext, so neither
-# depends on either key. Introduced by POST /key/regenerate {key: <master>,
-# new_master_key: <salt>} — LiteLLM's re-encrypt path — run against the
-# old container, then a restart with the salt in its env.
-#
-# Admin UI login is Pocket ID SSO (auto-redirect). The break-glass is a
-# DATABASE user, `breakglass` (role proxy_admin), whose password is
-# UI_BREAKGLASS_PASSWORD in env.sops, converged by
-# litellm-breakglass-sync.service below. Sign in at
-# https://<host>/fallback/login (a server-rendered form the SSO
-# auto-redirect does not touch) with username `breakglass`. LiteLLM's
-# env-credential login (UI_USERNAME/UI_PASSWORD, or `admin` + the master
-# key when those are unset) is OFF — `disable_env_credential_login` in
-# the host's config.yaml, which gates only that UI login path: master-key and
-# virtual-key Bearer auth on the API are untouched. Rotate: `sops
-# env.sops`, rebuild, `systemctl restart litellm-breakglass-sync`.
-#
-# Note: `docker.litellm.ai` is sinkholed by
-# pi-hole — use `ghcr.io/berriai/litellm:v1.113.2` instead.
-
+# Admin UI login is Pocket ID SSO. The break-glass is a DATABASE user,
+# `breakglass` (proxy_admin), converged by litellm-breakglass-sync.service
+# below. LiteLLM's env-credential login is OFF (`disable_env_credential_login`
+# in the host's config.yaml), which gates only that UI path: Bearer auth on
+# the API is untouched.
 #
 # The host brings:
 #   fleet.modules.litellm.enable        the switch (default off, as every catalog module)

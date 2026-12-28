@@ -1,47 +1,28 @@
-# The MCP registry — `fleet.services.connectors.<Alias>`.
+# The MCP registry — `fleet.services.connectors.<Alias>`: the one declaration
+# of which servers the gateway fronts. Decisions: AGENTS.md beside this file.
+# Three things derive from it:
 #
-# LiteLLM fronts every MCP server the box offers, so a client presents
-# one gateway virtual key and never holds TickTick's personal token or
-# Grocy's API key. This file is the single declaration of which servers
-# exist; three things derive from it, none maintained by hand:
-#
-#   - the `mcp_servers:` block of litellm's config.yaml — rendered here
-#     as `mcpConfigYaml` and appended by litellm.nix. JSON is valid
-#     YAML, so a flow mapping under a block key keeps the whole thing
-#     pure string templating with no IFD (same trick as the generated
-#     oidc middlewares in the traefik module).
+#   - the `mcp_servers:` block of litellm's config.yaml — rendered here as
+#     `mcpConfigYaml` and appended by litellm.nix. JSON is valid YAML, so a
+#     flow mapping under a block key keeps it pure string templating, no IFD.
 #   - the cfweb traefik router, whose rule carries one PathPrefix per
 #     published server.
-#   - the Cloudflare tunnel CNAME, emitted only when something is
-#     actually published.
+#   - the Cloudflare tunnel CNAME, only when something is published.
 #
-# ── the attr name is the alias is the URL path ─────────────────────────
+# The attr name is the alias is the URL path: LiteLLM serves each server at
+# `/<alias>/mcp`, and the union of what a key may reach at `/mcp/`. Tool names
+# are `<Alias>-<tool>` on BOTH, so a client can move between them without a
+# tool name breaking.
 #
-# LiteLLM serves each server at `/<alias>/mcp`, and the union of
-# whatever a key may reach at `/mcp/`. Tool names are prefixed
-# `<Alias>-<tool>` on BOTH, so the per-server endpoints are a filter,
-# not a second namespace — a client can move between them without
-# anything that references a tool name breaking.
-#
-# ── why publication is per-server and opt-in ───────────────────────────
-#
-# `/mcp/` is deliberately NOT in the generated rule. Publishing the
-# union would mean every server declared here becomes reachable from
-# the internet the moment it is declared — the box's public surface
-# would change with no line of nix saying so. One `exposeRemotely` per
-# server keeps that an explicit act, and the default fails closed.
-#
-# Everything else on the gateway — the admin UI, /login, /v1/* — has no
-# cfweb router at all, so traefik 404s it through the tunnel. That is
-# what makes publishing the MCP paths safe WITHOUT putting a forward-auth
-# gate on the gateway's hostname: LAN behaviour is untouched, and LAN
-# clients keep reaching /v1 on it.
+# Everything else on the gateway — the admin UI, /login, /v1/* — has no cfweb
+# router, so traefik 404s it through the tunnel. That is what makes publishing
+# the MCP paths safe without a gate on the gateway's own hostname.
 #
 # Authentication on the published paths is the edge's
 # (`fleet.modules.litellm.edge`, the host's resource server): an
-# identity-provider sign-in, its token good for that one server. The edge forwards
-# with the `claude` virtual key, scoped by `fleet.services.gatewayClients.<k>.mcpServers`
-# — default-deny, so the key reaches no server it was not granted.
+# identity-provider sign-in, its token good for that one server. The edge
+# forwards with the `claude` virtual key, scoped by
+# `fleet.services.gatewayClients.<k>.mcpServers`.
 
 {
   config,

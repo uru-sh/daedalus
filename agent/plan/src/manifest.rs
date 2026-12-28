@@ -792,10 +792,9 @@ mod tests {
 
     #[test]
     fn setup_steps_are_ordered_records_with_a_completion_check() {
-        let app: Value = serde_json::from_str(include_str!(
-            "../../../nix/lib/manifest/sample/module.json"
-        ))
-        .unwrap();
+        let app: Value =
+            serde_json::from_str(include_str!("../../../nix/lib/manifest/sample/module.json"))
+                .unwrap();
         let facts = read("scribe", app.clone()).unwrap();
         assert!(facts["setup"].is_array());
         for (step, bad) in [
@@ -989,10 +988,9 @@ mod tests {
 
     #[test]
     fn normalized_manifest_and_diagnostics() {
-        let app: Value = serde_json::from_str(include_str!(
-            "../../../nix/lib/manifest/sample/module.json"
-        ))
-        .unwrap();
+        let app: Value =
+            serde_json::from_str(include_str!("../../../nix/lib/manifest/sample/module.json"))
+                .unwrap();
         let facts = read("scribe", app.clone()).unwrap();
         assert_eq!(
             facts["settings"]["authGroups"]["default"],
@@ -1043,9 +1041,8 @@ mod tests {
     fn app_coverage_and_platform_limits() -> Result<()> {
         let header = json!({"version":1,"id":"scribe","kind":"app","name":"Scribe","icon":"icon-chromium.svg"});
         assert!(read("scribe", header).is_err());
-        let app: Value = serde_json::from_str(include_str!(
-            "../../../nix/lib/manifest/sample/module.json"
-        ))?;
+        let app: Value =
+            serde_json::from_str(include_str!("../../../nix/lib/manifest/sample/module.json"))?;
         for path in [
             "/services/web/healthPath",
             "/runs/scribe",

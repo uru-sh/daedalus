@@ -18,7 +18,7 @@
     "server": {"project": "example/scribe", "repository": "docker.io/example/scribe", "pin": "scribe"}
   },
   "runs": {
-    "scribe": {"component": "server", "mounts": ["words"]}
+    "scribe": {"component": "server", "mounts": ["words"], "environment": {}}
   },
   "services": {
     "web": {

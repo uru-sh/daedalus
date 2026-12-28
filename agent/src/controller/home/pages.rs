@@ -71,7 +71,7 @@ fn clear(path: &Path) -> std::io::Result<()> {
 }
 
 /// The next length and that many bytes; None at the end.
-fn part(from: &mut impl Read) -> Result<Option<Vec<u8>>> {
+pub(in crate::controller) fn part(from: &mut impl Read) -> Result<Option<Vec<u8>>> {
     let mut n = [0; 4];
     match from.read_exact(&mut n) {
         Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),

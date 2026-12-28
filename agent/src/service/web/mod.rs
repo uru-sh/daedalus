@@ -257,6 +257,24 @@ fn device_token(headers: &hyper::HeaderMap) -> Option<[u8; 32]> {
     phone::presented(headers).filter(|_| !headers.contains_key(header::COOKIE))
 }
 
+/// The picture of an app or a group, from its folder. Somebody else's may be an
+/// SVG with a program in it, and opened by itself it is a page of this address.
+fn icon(id: &str) -> Response<Body> {
+    let Some((kind, bytes)) = crate::controller::folders::folders().picture(id) else {
+        return refuse(StatusCode::NOT_FOUND);
+    };
+    Response::builder()
+        .header(header::CONTENT_TYPE, kind)
+        .header(header::CACHE_CONTROL, "no-cache")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        )
+        .body(full(bytes.to_vec()))
+        .unwrap_or_else(|_| refuse(StatusCode::INTERNAL_SERVER_ERROR))
+}
+
 impl Web {
     async fn handle(&self, req: Request<Incoming>) -> Result<Response<Body>> {
         let (parts, body) = req.into_parts();
@@ -434,8 +452,11 @@ impl Web {
         if let Some(image) = deploy::served::route(path) {
             return deploy::served::serve(self, headers, reader, image).await;
         }
-        // The pictures a person added to a part (parts.rs).
-        if let Some(id) = parts::route(path) {
+        // An app's picture, from its folder, and those a person added to a part
+        // (parts.rs).
+        let of_app = path.strip_prefix("/api/icons/");
+        let of_part = parts::route(path);
+        if of_app.or(of_part).is_some() {
             if !deploy::served::admitted(self, headers, reader).await? {
                 return Ok(refuse(if reader {
                     StatusCode::FORBIDDEN
@@ -443,7 +464,10 @@ impl Web {
                     StatusCode::UNAUTHORIZED
                 }));
             }
-            return parts::serve(id).await;
+            return match (of_app, of_part) {
+                (Some(id), _) => Ok(icon(id)),
+                (_, id) => parts::serve(id.unwrap_or_default()).await,
+            };
         }
         // The signed-in person's Pocket ID picture: the account the people
         // store links to them (site/profile.rs).

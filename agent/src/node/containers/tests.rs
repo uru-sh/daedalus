@@ -804,7 +804,7 @@ fn the_engine_s_plans_are_carried_or_refused_by_field() {
     f.runner()
         .place("metube", "downloads", Some(given))
         .unwrap();
-    for id in ["metube", "myspeed", "stirling-pdf"] {
+    for id in ["metube", "stirling-pdf"] {
         run(&f, &one(id)).unwrap_or_else(|e| panic!("{id}: {e}"));
     }
     // What is made again is on a shelf of its own.
@@ -2329,7 +2329,7 @@ fn moved() -> Plan {
 /// fingerprint, so a tag that moved since changes nothing.
 #[test]
 fn an_app_is_brought_by_its_fingerprint_and_never_by_its_tag() {
-    let shipped = tested::tested().pin("myspeed").expect("a shipped version");
+    let shipped = tested::tested().pin("metube").expect("a shipped version");
     let mut a = app("a", 'a');
     a["runs"]["web"]["image"] = json!(shipped.reference());
     let p = plan(&[("a", a)]);

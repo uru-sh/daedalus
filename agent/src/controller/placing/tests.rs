@@ -1,5 +1,6 @@
 //! What the apps of the catalog say of themselves, read as they are in the tree.
 use super::*;
+use crate::controller::folders::Folders;
 use serde_json::json;
 use std::path::Path;
 
@@ -9,13 +10,16 @@ const SERVER: &str = "server";
 pub(crate) fn catalog() -> Placing {
     let modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nix/modules");
     let (mut apps, mut images) = (BTreeMap::new(), BTreeMap::new());
+    let mut all = Folders::read(std::iter::empty()).manifests;
     for folder in std::fs::read_dir(modules).unwrap() {
         let folder = folder.unwrap().path();
         let id = folder.file_name().unwrap().to_str().unwrap().to_owned();
-        let Ok(text) = std::fs::read_to_string(folder.join("module.json")) else {
-            continue;
-        };
-        let manifest = daedalus_plan::manifest::parse(&id, &text).unwrap();
+        if let Ok(text) = std::fs::read_to_string(folder.join("module.json")) {
+            let manifest = daedalus_plan::manifest::parse(&id, &text).unwrap();
+            all.insert(id, manifest);
+        }
+    }
+    for (id, manifest) in all {
         if manifest["kind"] != "app" {
             continue;
         }
@@ -73,7 +77,11 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
             why => cannot.extend(why.iter().map(|w| (id.as_str(), w.clone()))),
         }
     }
-    assert_eq!(can, ["memos", "metube", "myspeed", "stirling-pdf"]);
+    // A folder of the contract runs anywhere, and one of before says it itself.
+    let folders = Folders::read(std::iter::empty()).manifests;
+    can.retain(|id| !folders.contains_key(*id));
+    assert_eq!(can, ["memos", "metube", "stirling-pdf"]);
+    assert!(folders.keys().all(|id| all.cannot(id).is_empty()));
     // What an app of NixOS needs of it is said, never an app's or a file's word.
     let why = |id: &str| all.cannot(id).join(" ");
     assert_eq!(

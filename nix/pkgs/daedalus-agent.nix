@@ -25,6 +25,7 @@ let
   integrations = lib.filter (id: builtins.pathExists (catalog + "/${id}/mod.rs")) (
     lib.attrNames (builtins.readDir catalog)
   );
+  folders = import ../lib/manifest/folders-in.nix { inherit lib; } { root = catalog; };
   ofIntegration =
     id:
     lib.fileset.fileFilter (
@@ -41,11 +42,11 @@ let
         (crate + "/src")
         (crate + "/core/src")
         (crate + "/plan/src")
+        (crate + "/folders/src")
         ../lib/manifest/schema.json
-        # The first apps of a home without nix (src/controller/home/apps.rs).
-        (catalog + "/metube/module.json")
-        (catalog + "/myspeed/module.json")
-        (catalog + "/stirling-pdf/module.json")
+        # Every app that is a folder, and of the others the first apps and that
+        # they are there (build.rs `folders`, src/controller/home/apps.rs).
+        folders.fileset
         ../lib/plan/assets
         ../tested/images.json
         (crate + "/controller-core")

@@ -1584,6 +1584,13 @@ in
           # little of one back; 14 were mapped at the 380 MB peaks.
           "MALLOC_ARENA_MAX=2"
         ]
+        # The home's own apps, one directory of folders each (agent/src/controller/folders.rs).
+        ++ (
+          let
+            own = lib.filter (root: root != null) config.fleet.folders.own;
+          in
+          lib.optional (own != [ ]) "DAEDALUS_FOLDERS=${lib.concatStringsSep ":" own}"
+        )
         ++ map (input: "DAEDALUS_${metricInputs.${input}}_SOCKET=${inputSocket input}") selectedMetrics
         ++ lib.optional metricsReader "DAEDALUS_QUERY_UID=${toString metricsUser.host}"
         # The metrics reader itself, for what the controller asks it outside

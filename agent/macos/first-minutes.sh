@@ -8,7 +8,7 @@
 # Run it in the account that installs Daedalus, on a Mac that never had it.
 # With IMAGE.dmg it is installed first, which asks the administrator's password
 # once, here instead of in the window. APP is what is picked: metube (then),
-# stirling-pdf or myspeed. What it makes stays: remove Daedalus from its menu
+# or another of the first apps. What it makes stays: remove Daedalus from its menu
 # to run it again. Prints FIRST_MINUTES_OK.
 set -euo pipefail
 

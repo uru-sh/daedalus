@@ -11,13 +11,13 @@ fn a_pick_is_kept_once_beside_what_was_there() {
     let dir = site();
     let at = dir.as_path();
     assert!(picked(at).unwrap().is_empty());
-    pick(at, "myspeed").unwrap();
+    pick(at, "stirling-pdf").unwrap();
     let first = std::fs::read(at.join("modules.json")).unwrap();
-    pick(at, "myspeed").unwrap();
+    pick(at, "stirling-pdf").unwrap();
     assert_eq!(std::fs::read(at.join("modules.json")).unwrap(), first);
     pick(at, "metube").unwrap();
     let ids: Vec<_> = picked(at).unwrap().into_iter().collect();
-    assert_eq!(ids, ["metube", "myspeed"]);
+    assert_eq!(ids, ["metube", "stirling-pdf"]);
     // Nothing that is not offered, and no path.
     for no in ["grocy", "../x", ""] {
         assert!(pick(at, no).is_err(), "{no}");
@@ -28,21 +28,15 @@ fn a_pick_is_kept_once_beside_what_was_there() {
     std::fs::remove_dir_all(at).unwrap();
 }
 
-fn manifest(id: &str) -> String {
-    let of = |m: &&&str| m.contains(&format!("\"id\": \"{id}\""));
-    MANIFESTS.iter().find(of).unwrap().to_string()
-}
-
 /// A server has Open WebUI for it, and its page is as it was.
 #[test]
 fn a_server_does_not_offer_the_chat() {
-    assert_eq!(ids(), ["stirling-pdf", "metube", "myspeed"]);
+    assert!(!ids().contains(&"chat") && known("chat").is_some());
 }
 
 #[test]
 fn each_app_and_all_of_them_have_a_plan() {
-    let ids: Vec<_> = starters().iter().map(|(s, _)| s.id.clone()).collect();
-    assert_eq!(ids.len(), 4);
+    let ids: Vec<_> = starters().iter().map(|s| s.id.clone()).collect();
     let mut sets: Vec<BTreeSet<String>> = ids.iter().map(|i| [i.clone()].into()).collect();
     sets.push(ids.iter().cloned().collect());
     for set in sets {
@@ -53,7 +47,8 @@ fn each_app_and_all_of_them_have_a_plan() {
             // that is made there, no name.
             assert!(app.sign_in.is_none() && app.clients.is_empty(), "{id}");
             assert_eq!(app.models.is_some(), id == "chat");
-            assert!(daedalus_plan::manifest::parse(id, &manifest(id)).is_ok());
+            let manifest = known(id).unwrap().manifest.clone();
+            assert!(daedalus_plan::manifest::read(id, manifest).is_ok());
             assert_eq!(app.route.as_ref().unwrap().name, format!("{id}.localhost"));
             for run in app.runs.values() {
                 assert!(run.image.contains("@sha256:"), "{id}: {}", run.image);
@@ -65,10 +60,10 @@ fn each_app_and_all_of_them_have_a_plan() {
 
 #[test]
 fn a_size_is_known_for_both_processors() {
-    for (s, _) in starters() {
+    for s in starters() {
         for processor in ["amd64", "arm64"] {
             assert!(
-                s.image().download.get(processor).is_some_and(|mb| *mb > 0),
+                s.download.get(processor).is_some_and(|mb| *mb > 0),
                 "{}",
                 s.id
             );
@@ -95,27 +90,19 @@ fn what_fails_is_tried_later_each_time_and_never_given_up() {
 fn a_server_says_the_same_of_its_apps() {
     let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
     let home = on_server(Server {
-        wanted: set(&["metube", "myspeed"]),
+        wanted: set(&["metube", "stirling-pdf"]),
         runs: set(&["metube"]),
         doing: None,
         problem: Some("It did not work".into()),
     });
     assert!(home.server && home.stops.is_none());
-    let said: Vec<_> = home
-        .apps
-        .iter()
-        .map(|a| (a.id.as_str(), a.stands, a.address.as_deref()))
-        .collect();
-    assert_eq!(
-        said,
-        [
-            ("stirling-pdf", Stands::Offered, None),
-            ("metube", Stands::Runs, Some("http://metube.localhost")),
-            ("myspeed", Stands::Coming, None),
-        ]
-    );
-    assert_eq!(home.apps[2].problem.as_deref(), Some("It did not work"));
-    assert_eq!(home.apps[1].problem, None);
+    let of = |id: &str| home.apps.iter().find(|a| a.id == id).unwrap();
+    let (runs, coming) = (of("metube"), of("stirling-pdf"));
+    assert_eq!(runs.stands, Stands::Runs);
+    assert_eq!(runs.address.as_deref(), Some("http://metube.localhost"));
+    assert_eq!(runs.problem, None);
+    assert_eq!((coming.stands, &coming.address), (Stands::Coming, &None));
+    assert_eq!(coming.problem.as_deref(), Some("It did not work"));
 }
 
 /// Its service cannot ask podman, and its owner could install none there.
@@ -124,11 +111,11 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
     let mut here = Here::plenty();
     here.kind = crate::node::checks::Kind::Linux;
     here.rootless = None;
-    let (s, _) = &starters()[0];
-    assert!(unfit(s, "It", &here, (700, 0), false).is_some());
-    assert_eq!(unfit(s, "It", &here, (700, 0), true), None);
+    let s = &starters()[0];
+    assert!(unfit(s, &here, (700, 0), false).is_some());
+    assert_eq!(unfit(s, &here, (700, 0), true), None);
     here.disk = Some(1);
-    assert!(unfit(s, "It", &here, (700, 0), true).is_some());
+    assert!(unfit(s, &here, (700, 0), true).is_some());
 }
 
 #[test]
@@ -144,4 +131,36 @@ fn each_app_can_go_to_another_computer() {
             assert!(run.limits.as_ref().unwrap().memory_mb.is_some(), "{id}");
         }
     }
+}
+
+/// A folder that nothing here knows by name is one more app of the page: its
+/// words, its picture and its versions are its own.
+#[test]
+fn an_unknown_folder_is_one_more_app() {
+    let of = |at: &str| {
+        let at = format!("{}/../nix/tests/{at}", env!("CARGO_MANIFEST_DIR"));
+        Folders::read(std::iter::once(at.into()))
+    };
+    let all = starters_of(&of("folders"));
+    let notes = all.iter().find(|s| s.id == "notes").unwrap();
+    assert_eq!(notes.cannot, None);
+    assert_eq!(
+        (notes.name.as_str(), notes.memory_mb, notes.on_server),
+        ("Notes", 128, false)
+    );
+    assert!(notes.does.starts_with("Keeps what you write"));
+    let plan = plan_of("Etc/UTC".into(), &[notes]).unwrap();
+    let run = &plan.apps["notes"].runs["notes"];
+    assert!(run
+        .image
+        .starts_with("docker.io/example/notes:1.4.0@sha256:"));
+
+    // Ours stand as they stood, whatever is wrong beside them.
+    let beside = of("folders-wrong");
+    assert!(!beside.index.problems.is_empty());
+    let ours = |all: &[Starter]| {
+        let ours = all.iter().filter(|s| s.id != "notes");
+        ours.map(|s| s.id.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(ours(&starters_of(&beside)), ours(&all));
 }

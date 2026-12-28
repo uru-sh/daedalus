@@ -72,6 +72,8 @@ base64 = "0.22"
 daedalus-core = { path = "core", features = ["line"] }
 # A machine's plan, the resolver that writes it and what carries it out.
 daedalus-plan = { path = "plan" }
+# The folders apps are, and the only reader of them.
+daedalus-folders = { path = "folders" }
 anyhow = "1"
 ed25519-dalek = { version = "2", features = ["std", "rand_core"] }
 rand_core = { version = "0.6", features = ["getrandom"] }

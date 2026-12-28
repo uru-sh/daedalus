@@ -17,29 +17,33 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
+use daedalus_folders::home::{gone, not_here};
+use daedalus_folders::From;
 use daedalus_plan::document::Plan;
+use daedalus_plan::folder;
 use daedalus_plan::resolve::{resolve, Choices, Input};
 use daedalus_plan::rows;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::controller::folders::{folders, Folders};
 use crate::controller::placing::Placing;
 use crate::core::allow::Entry;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
-use crate::node::containers::tested::{tested, Image};
+use crate::node::containers::tested::tested;
 use crate::node::containers::Ask;
 use crate::util::{LockExt, Shutdown};
 
+/// Which apps a new home offers first, and nothing an app's folder says itself.
 const STARTERS: &str = include_str!("starters.json");
-/// Their own files in the catalog, whole. The chat's is beside this one: a
-/// server has Open WebUI in its catalog, which asks LiteLLM.
-const MANIFESTS: [&str; 4] = [
+/// Those that are not a folder of the contract yet (17.10). The chat's is beside
+/// this one: a server has Open WebUI in its catalog, which asks LiteLLM.
+const MANIFESTS: [&str; 3] = [
     include_str!("chat.json"),
     include_str!("../../../../nix/modules/stirling-pdf/module.json"),
     include_str!("../../../../nix/modules/metube/module.json"),
-    include_str!("../../../../nix/modules/myspeed/module.json"),
 ];
 
 /// After something went wrong it is tried again by itself: soon, and each time
@@ -51,28 +55,36 @@ const LOOK: Duration = Duration::from_secs(1);
 const FRESH: Duration = Duration::from_secs(10);
 
 #[derive(Deserialize)]
-struct Starters {
-    apps: Vec<Starter>,
+struct First {
+    apps: Vec<Choice>,
 }
+/// `does` and `memory_mb` are only of an app without a folder.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Starter {
+struct Choice {
     id: String,
-    does: String,
-    memory_mb: u64,
+    does: Option<String>,
+    memory_mb: Option<u64>,
     /// The app of the catalog a server has for it, and offers itself.
     on_server: Option<String>,
 }
-impl Starter {
-    /// Its version and size, which only the tested list says.
-    fn image(&self) -> &'static Image {
-        let image = tested().first(&self.id);
-        image.expect("a first app is in nix/tested/images.json")
-    }
-    fn reference(&self) -> String {
-        let image = self.image();
-        format!("{}@{}", image.repository, image.digest)
-    }
+
+/// An app this home offers.
+struct Starter {
+    id: String,
+    name: String,
+    does: String,
+    memory_mb: u64,
+    /// A server offers it as well: not one it has another for, and not one of a
+    /// home's own folders, which are among its other apps.
+    on_server: bool,
+    manifest: Value,
+    /// By pin, whole.
+    images: BTreeMap<String, String>,
+    /// In MB, by processor. Unknown for one nobody measured.
+    download: BTreeMap<String, u64>,
+    /// Why it runs in no home without NixOS as it is.
+    cannot: Option<String>,
 }
 
 /// The home as its own page draws it.
@@ -102,7 +114,9 @@ pub struct HomeApp {
     pub id: String,
     pub name: String,
     pub does: String,
-    /// In MB, on this computer's processor.
+    /// The address of its picture.
+    pub icon: String,
+    /// In MB, on this computer's processor. 0: nobody measured it.
     #[cfg_attr(test, ts(type = "number"))]
     pub download: u64,
     #[cfg_attr(test, ts(type = "number"))]
@@ -124,32 +138,99 @@ pub enum Stands {
     Runs,
 }
 
-fn starters() -> &'static [(Starter, Value)] {
-    static ALL: OnceLock<Vec<(Starter, Value)>> = OnceLock::new();
-    ALL.get_or_init(|| {
-        let all: Starters = serde_json::from_str(STARTERS).expect("starters.json");
-        let mut manifests: Vec<Value> = MANIFESTS
-            .iter()
-            .map(|m| serde_json::from_str(m).expect("a module.json"))
-            .collect();
-        all.apps
-            .into_iter()
-            .map(|s| {
-                let at = manifests.iter().position(|m| m["id"] == s.id.as_str());
-                let mut m = manifests.swap_remove(at.expect("a starter of the catalog"));
-                // On a computer people also work at, an app has a ceiling. It
-                // is what the checks ask for as well.
-                for run in m["runs"].as_object_mut().into_iter().flatten() {
-                    run.1["limits"]["memoryMb"] = s.memory_mb.into();
-                }
-                (s, m)
-            })
-            .collect()
-    })
+/// Our own first ones, in their order, then every folder the home has itself.
+fn starters_of(folders: &Folders) -> Vec<Starter> {
+    let all: First = serde_json::from_str(STARTERS).expect("starters.json");
+    let manifests: Vec<Value> = MANIFESTS
+        .iter()
+        .map(|m| serde_json::from_str(m).expect("a module.json"))
+        .collect();
+    let first = all.apps.into_iter().filter_map(|c| {
+        let of_folder = || folders.manifests.get(&c.id).cloned();
+        let old = manifests.iter().find(|m| m["id"] == c.id.as_str());
+        let mut manifest = old.cloned().or_else(of_folder)?;
+        // On a computer people also work at, an app has a ceiling. It is what
+        // the checks ask for as well.
+        if let Some(most) = c.memory_mb {
+            for (_, run) in manifest["runs"].as_object_mut().into_iter().flatten() {
+                run["limits"]["memoryMb"] = most.into();
+            }
+        }
+        let image = tested().first(&c.id);
+        let image = image.expect("a first app is in nix/tested/images.json");
+        let reference = format!("{}@{}", image.repository, image.digest);
+        let mut s = Starter::of(manifest, folders, c.on_server.is_none());
+        s.does = c.does.unwrap_or(s.does);
+        s.images = BTreeMap::from([(c.id, reference)]);
+        s.download = image.download.clone();
+        Some(s)
+    });
+    let mut first: Vec<_> = first.collect();
+    let own = folders.index.apps.values().filter(|e| e.from == From::Own);
+    for entry in own {
+        let mut s = Starter::of(folders.manifests[&entry.app.id].clone(), folders, false);
+        s.images = folder::images(entry, platform());
+        s.cannot = s.stops(entry, folders);
+        first.push(s);
+    }
+    first
+}
+
+/// What runs its containers: Linux, on a Mac the small one inside it.
+fn platform() -> &'static str {
+    match cfg!(target_arch = "aarch64") {
+        true => "linux-arm64",
+        false => "linux-x64",
+    }
+}
+
+impl Starter {
+    fn of(manifest: Value, folders: &Folders, on_server: bool) -> Self {
+        let word = |w: &str| manifest[w].as_str().unwrap_or_default().to_owned();
+        let limits = manifest["runs"].as_object().into_iter().flatten();
+        let memory_mb = limits.filter_map(|(_, r)| r["limits"]["memoryMb"].as_u64());
+        let folder = folders.index.apps.get(&word("id"));
+        Self {
+            memory_mb: memory_mb.sum(),
+            id: word("id"),
+            name: word("name"),
+            does: folder.map(|e| e.app.about.clone()).unwrap_or_default(),
+            on_server,
+            images: BTreeMap::new(),
+            download: BTreeMap::new(),
+            cannot: None,
+            manifest,
+        }
+    }
+
+    /// In the reader's own sentences, before anything is downloaded.
+    fn stops(&self, entry: &daedalus_folders::Entry, folders: &Folders) -> Option<String> {
+        // The home asks each visit itself, and passes on what is asked of models.
+        let does = BTreeSet::from(["sign-in", "models"]);
+        let mut why = folders.index.unmet(&self.id, &does);
+        if entry.versions.is_none() {
+            why.push(entry.no_version());
+        } else if self.images.len() < entry.app.things.len() {
+            why.push(not_here(&self.name, platform()));
+        }
+        if why.is_empty() {
+            why.extend(
+                plan_of("Etc/UTC".into(), &[self])
+                    .err()
+                    .map(|e| e.to_string()),
+            );
+        }
+        (!why.is_empty()).then(|| why.join(" "))
+    }
+}
+
+fn starters() -> &'static [Starter] {
+    static ALL: OnceLock<Vec<Starter>> = OnceLock::new();
+    ALL.get_or_init(|| starters_of(folders()))
 }
 
 fn known(id: &str) -> Option<&'static Starter> {
-    starters().iter().map(|(s, _)| s).find(|s| s.id == id)
+    starters().iter().find(|s| s.id == id)
 }
 
 // ── what was picked ───────────────────────────────────────────────────────
@@ -169,20 +250,40 @@ fn modules(site: &Path) -> Result<Value> {
     }
 }
 
-fn picked(site: &Path) -> Result<BTreeSet<String>> {
+/// Everything that is on, whether this home still knows it or not.
+fn on(site: &Path) -> Result<BTreeSet<String>> {
     let modules = modules(site)?;
     let all = modules["modules"].as_object().into_iter().flatten();
-    Ok(all
-        .filter(|(id, m)| m["enabled"] == true && known(id).is_some())
-        .map(|(id, _)| id.clone())
-        .collect())
+    let on = all.filter(|(_, m)| m["enabled"] == true);
+    Ok(on.map(|(id, _)| id.clone()).collect())
+}
+
+fn picked(site: &Path) -> Result<BTreeSet<String>> {
+    let mut on = on(site)?;
+    on.retain(|id| known(id).is_some());
+    Ok(on)
+}
+
+/// Why an app that is on is left as it stands: its folder is there and is
+/// wrong, or asks for what nobody does here any more.
+fn wrong(id: &str) -> Option<String> {
+    if let Some(s) = known(id) {
+        return s.cannot.clone();
+    }
+    let all = folders().index.problems.iter();
+    let its = all.filter(|p| p.folder.rsplit('/').next() == Some(id));
+    let says: Vec<_> = its.map(|p| p.says.as_str()).collect();
+    (!says.is_empty()).then(|| says.join(" "))
 }
 
 /// Kept on the disk when this returns. Picked twice is picked once.
 fn pick(site: &Path, id: &str) -> Result<()> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock_ok();
-    anyhow::ensure!(known(id).is_some(), "there is no such app to start with");
+    let of = known(id).context("there is no such app to start with")?;
+    if let Some(why) = &of.cannot {
+        anyhow::bail!("{why}");
+    }
     let mut all = modules(site)?;
     if all["modules"][id]["enabled"] == true {
         return Ok(());
@@ -209,19 +310,21 @@ fn timezone() -> String {
 const MACHINE: &str = "home";
 
 fn plan(timezone: String, ids: &BTreeSet<String>) -> Result<Plan> {
+    let chosen = starters().iter().filter(|s| ids.contains(&s.id));
+    plan_of(timezone, &chosen.collect::<Vec<_>>())
+}
+
+fn plan_of(timezone: String, chosen: &[&Starter]) -> Result<Plan> {
     let row = || rows::Row {
         home: MACHINE.into(),
         number: 1,
     };
-    let chosen = || starters().iter().filter(|(s, _)| ids.contains(&s.id));
     let home = rows::Home {
         computers: BTreeMap::from([(
             MACHINE.into(),
             rows::Computer {
                 timezone,
-                images: chosen()
-                    .map(|(s, _)| (s.id.clone(), s.reference()))
-                    .collect(),
+                images: chosen.iter().flat_map(|s| s.images.clone()).collect(),
                 front: true,
                 models: true,
             },
@@ -229,7 +332,7 @@ fn plan(timezone: String, ids: &BTreeSet<String>) -> Result<Plan> {
         domains: BTreeMap::new(),
         addresses: BTreeMap::new(),
         homes: std::iter::once("settings".to_owned())
-            .chain(ids.iter().cloned())
+            .chain(chosen.iter().map(|s| s.id.clone()))
             .map(|thing| (thing, row()))
             .collect(),
         mail: None,
@@ -237,10 +340,14 @@ fn plan(timezone: String, ids: &BTreeSet<String>) -> Result<Plan> {
     resolve(&Input {
         machine: MACHINE.into(),
         home,
-        modules: chosen().map(|(s, m)| (s.id.clone(), m.clone())).collect(),
+        modules: chosen
+            .iter()
+            .map(|s| (s.id.clone(), s.manifest.clone()))
+            .collect(),
         roles: BTreeMap::new(),
-        apps: chosen()
-            .map(|(s, _)| (s.id.clone(), Choices::default()))
+        apps: chosen
+            .iter()
+            .map(|s| (s.id.clone(), Choices::default()))
             .collect(),
     })
     .map_err(|why| anyhow!(why.join(" ")))
@@ -325,9 +432,12 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
         b.asked = None;
         b.problem = (!last.ok).then(|| last.said.clone());
     }
-    let wanted = picked(&site())?;
+    let (on, wanted) = (on(&site())?, picked(&site())?);
     let here: BTreeSet<_> = report.apps.iter().map(|a| a.id.clone()).collect();
-    if wanted.is_subset(&here) {
+    let unknown = || here.iter().filter(|id| known(id).is_none());
+    // Its folder was taken away, so it stops. Its data stays.
+    let gone = unknown().any(|id| on.contains(id) && wrong(id).is_none());
+    if wanted.is_subset(&here) && !gone {
         b.problem = None;
         return Ok(false);
     }
@@ -335,8 +445,13 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
         return Ok(false);
     }
     // Apps that somebody put here by hand are not this home's to take away.
-    if let Some(other) = here.iter().find(|id| known(id).is_none()) {
+    if let Some(other) = unknown().find(|id| !on.contains(*id)) {
         anyhow::bail!("{other} was put on this computer by hand, and it would go. Take it away first with sudo daedalus-agent containers undo");
+    }
+    // One with a wrong folder keeps running as it was, and a new plan would
+    // take it away.
+    if let Some(why) = on.iter().find_map(|id| wrong(id)) {
+        anyhow::bail!("{why}");
     }
     let plan = plan(timezone(), &wanted)?;
     b.asked = Some(
@@ -378,21 +493,18 @@ fn architecture(here: &Here) -> &'static str {
 /// Why `s` does not fit here now, in the words of the checks. `kept`: what the
 /// apps that are here were given. `server`: NixOS brings what apps run on, so
 /// that is no question there.
-fn unfit(
-    s: &Starter,
-    name: &str,
-    here: &Here,
-    (download, kept): (u64, u64),
-    server: bool,
-) -> Option<String> {
+fn unfit(s: &Starter, here: &Here, (download, kept): (u64, u64), server: bool) -> Option<String> {
+    if s.cannot.is_some() {
+        return s.cannot.clone();
+    }
     let added = Added {
-        names: vec![name.into()],
+        names: vec![s.name.clone()],
         memory: s.memory_mb * MB,
     };
     let mut all = checks::adding(here, &added, kept);
     all.retain(|c| !server || c.id != "system");
     let image = Layer {
-        digest: s.image().digest.clone(),
+        digest: s.id.clone(),
         size: download * 1_000_000,
     };
     all.push(checks::fits(here, &added, &[image], here.disk));
@@ -401,7 +513,7 @@ fn unfit(
 
 /// The home, for its page.
 pub fn own(shared: &Shared) -> Result<OwnHome> {
-    let wanted = picked(&site())?;
+    let (on, wanted) = (on(&site())?, picked(&site())?);
     let report = shared.containers.get().unwrap_or_default();
     let opens = shared.front.report().apps;
     let problem = BRINGING.lock_ok().problem.clone();
@@ -410,7 +522,7 @@ pub fn own(shared: &Shared) -> Result<OwnHome> {
         .iter()
         .filter(|a| a.runs.iter().all(|r| r.running) && a.addresses.iter().all(|x| x.answers));
     let runs: BTreeSet<_> = runs.map(|a| a.id.clone()).collect();
-    Ok(page(Stand {
+    let mut home = page(Stand {
         wanted,
         runs,
         doing: report.doing,
@@ -421,7 +533,31 @@ pub fn own(shared: &Shared) -> Result<OwnHome> {
             let found = opens.iter().find(|o| o.id == id && o.computer.is_none());
             found.and_then(|o| o.address.clone())
         },
-    }))
+    });
+    home.apps.extend(unread(&on));
+    Ok(home)
+}
+
+/// The folders of this home that are not right, and the apps that are on and
+/// have none any more, each with its sentence.
+fn unread(on: &BTreeSet<String>) -> Vec<HomeApp> {
+    let problems = folders().index.problems.iter();
+    let own = problems.filter(|p| p.from == From::Own);
+    let own = own.filter_map(|p| p.folder.rsplit('/').next().map(str::to_owned));
+    let all: BTreeSet<_> = own.chain(on.iter().cloned()).collect();
+    let all = all.into_iter().filter(|id| known(id).is_none());
+    all.map(|id| HomeApp {
+        problem: wrong(&id).or_else(|| Some(gone(&id, None))),
+        icon: icon_of(&id),
+        name: id.clone(),
+        id,
+        does: String::new(),
+        download: 0,
+        memory: 0,
+        stands: Stands::Offered,
+        address: None,
+    })
+    .collect()
 }
 
 /// How the apps of a server without a domain stand (service/web/own_home/).
@@ -448,17 +584,15 @@ pub fn on_server(of: Server) -> OwnHome {
 /// NixOS has no other, and offers its other computers the same ones.
 pub fn placing() -> Result<Placing> {
     let here = picked(&site())?;
-    let images: BTreeMap<_, _> = starters()
-        .iter()
-        .map(|(s, _)| (&s.id, s.reference()))
-        .collect();
-    let app = |(s, m): &(Starter, Value)| {
+    let can = || starters().iter().filter(|s| s.cannot.is_none());
+    let images: BTreeMap<_, _> = can().flat_map(|s| &s.images).collect();
+    let app = |s: &Starter| {
         let entry = json!({
-            "manifest": m, "enabled": here.contains(&s.id), "folders": [], "settings": {},
+            "manifest": s.manifest, "enabled": here.contains(&s.id), "folders": [], "settings": {},
         });
         (s.id.clone(), entry)
     };
-    let apps: serde_json::Map<_, _> = starters().iter().map(app).collect();
+    let apps: serde_json::Map<_, _> = can().map(app).collect();
     serde_json::from_value(json!({
         "computer": hostname(), "timezone": timezone(), "images": images, "apps": apps,
         "models": true,
@@ -468,9 +602,16 @@ pub fn placing() -> Result<Placing> {
 
 /// Every app a server offers first, by ID.
 pub fn ids() -> Vec<&'static str> {
-    let all = starters().iter().map(|(s, _)| s);
-    let its = all.filter(|s| s.on_server.is_none());
+    let its = starters().iter().filter(|s| s.on_server);
     its.map(|s| s.id.as_str()).collect()
+}
+
+/// A folder brings its own; of the others the pages have one.
+fn icon_of(id: &str) -> String {
+    match folders().picture(id) {
+        Some(_) => format!("/icons/{id}"),
+        None => format!("/icon-{id}.svg"),
+    }
 }
 
 struct Stand<'a> {
@@ -487,16 +628,9 @@ fn page(of: Stand<'_>) -> OwnHome {
     let kept = of.wanted.iter().filter_map(|id| known(id));
     let kept: u64 = kept.map(|s| s.memory_mb * MB).sum();
     let architecture = architecture(&here);
-    let all = starters().iter();
-    let all = all.filter(|(s, _)| !of.server || s.on_server.is_none());
-    let apps = all.map(|(s, m)| {
-        let name = m["name"].as_str().unwrap_or(&s.id).to_owned();
-        let download = s
-            .image()
-            .download
-            .get(architecture)
-            .copied()
-            .unwrap_or_default();
+    let all = starters().iter().filter(|s| !of.server || s.on_server);
+    let apps = all.map(|s| {
+        let download = s.download.get(architecture).copied().unwrap_or_default();
         let stands = match (of.runs.contains(&s.id), of.wanted.contains(&s.id)) {
             (true, _) => Stands::Runs,
             (false, true) => Stands::Coming,
@@ -505,13 +639,14 @@ fn page(of: Stand<'_>) -> OwnHome {
         HomeApp {
             address: (of.address)(&s.id).filter(|_| stands == Stands::Runs),
             problem: match stands {
-                Stands::Offered => unfit(s, &name, &here, (download, kept), of.server),
+                Stands::Offered => unfit(s, &here, (download, kept), of.server),
                 Stands::Coming => of.problem.clone(),
                 Stands::Runs => None,
             },
             id: s.id.clone(),
-            name,
+            name: s.name.clone(),
             does: s.does.clone(),
+            icon: icon_of(&s.id),
             download,
             memory: s.memory_mb,
             stands,

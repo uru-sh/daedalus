@@ -1,30 +1,22 @@
-# factorio — OpenFactorioServerManager (ofsm) wraps the headless
-# Factorio server with a web UI for saves/mods/RCON.
+# factorio: OpenFactorioServerManager (OFSM) around the headless Factorio
+# server, with a web page for saves, mods and the console. The page is on the LAN
+# (`factorio-admin.<baseDomain>` by default); the game port, UDP 34197, is open on
+# the host for players outside. What bites is in AGENTS.md beside this file.
 #
-# The admin UI is LAN-only (bridge-routed via traefik on
-# `factorio-admin.<baseDomain>` by default, no `exposeRemotely`); the game port
-# (UDP 34197) is still published on the host so external players can
-# connect.
+# OFSM's image names no user, so it runs as root inside, which is the operator
+# outside, who owns the data.
 #
-# UID note: ofsm's image has no USER directive, so it runs as
-# container-root → the operator under rootless, which
-# owns the data dirs.
-#
-# FACTORIO_VERSION pins the headless binary ofsm downloads on every
-# container start (yes, every start — harmless but slow). Keep it
-# matched to the clients' game version or they will refuse to join — so it
-# is the host's to say (`fleet.modules.factorio.version`): a default here
-# would be a version somebody else's players are on.
-#
-# daedalus moves it (Gaming › Factorio, and the `version.update` MCP tool)
-# through fleet.versionPins: the agent finds the host's `version = "<v>";`
-# line, rewrites it, rebuilds, and passes only when the downloaded binary
+# At every start OFSM downloads the server that FACTORIO_VERSION names. The host
+# says which (`fleet.modules.factorio.version`), with no default here: that would
+# be a version of somebody else's players. Gaming › Factorio and the
+# `version.update` MCP tool move it: the agent finds the host's `version = "<v>";`
+# line, writes it again, rebuilds, and passes only when the downloaded server
 # reports the new version (assets/verify-version.sh).
 #
 # The host brings:
 #   fleet.modules.factorio.enable       the switch (default off, as every catalog module)
-#   fleet.modules.factorio.version      the headless server version (required), written
-#                                       `version = "<v>";` on a line of its own so daedalus can move it
+#   fleet.modules.factorio.version      the server's version (required), written
+#                                       `version = "<v>";` on a line of its own
 #   site/vault/modules/factorio/env.sops  ADMIN_USER, ADMIN_PASS, RCON_PASS, COOKIE_ENCRYPTION_KEY
 #   fleet.images.factorio               the digest-pinned OFSM image
 

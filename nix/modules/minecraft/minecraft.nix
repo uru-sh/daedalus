@@ -1,62 +1,18 @@
-# minecraft — Paper server, near-vanilla, published straight to the internet.
+# minecraft: a Paper server, near-vanilla, published straight to the internet.
+# Two containers: the server, and mc-monitor beside it, which turns the
+# protocol's status ping into Prometheus metrics. What bites, and why the port is
+# forwarded, is in AGENTS.md beside this file.
 #
-# Two containers: the server itself, and mc-monitor beside it turning the
-# server-list-ping protocol into Prometheus metrics.
+# What runs where:
+#   minecraft          in a network of its own (pasta), port 25565 on the host
+#   minecraft-roster   gives the running server the list of who may enter, after each
+#                      start and each change of the list
+#   minecraft-backup   every night, a quiet archive of the world on another pool
 #
-# ── why the game port is forwarded, and traefik is not involved ────────────
-#
-# Every other HTTP service here reaches the world through the Cloudflare
-# tunnel. Minecraft cannot, and the reason is layer 7 rather than transport,
-# which is worth writing down because "it is TCP, so traefik can do it" is the
-# intuitive and wrong answer:
-#
-#   - Traefik's TCP routers match on SNI. Minecraft is a custom binary
-#     protocol with no TLS, so there is no SNI to match — nothing for a router
-#     to key on. (The pg 5432 TCP route works precisely because that one IS
-#     TLS.)
-#   - cloudflared does carry raw TCP, but only to a client running
-#     `cloudflared access tcp`. A Minecraft launcher does not.
-#   - Cloudflare Spectrum does proxy Minecraft Java at the edge, but it
-#     "supports Cloudflare Tunnel integration only for HTTP/HTTPS
-#     applications" — a TCP Spectrum app cannot originate from the tunnel, so
-#     it would need this address reachable anyway.
-#
-# So the forward is structural, exactly like Factorio's. See
-# fleet.directIngress below. What actually keeps strangers out is online-mode
-# plus an ENFORCED whitelist, both evaluated during login, before a player is
-# admitted — not the obscurity of the port, which crawlers index continuously.
-#
-# ── pasta, deliberately, unlike factorio ──────────────────────────────────
-#
-# networkRuns.minecraft.attachments is `[ ]`, so podman gives this container its own pasta
-# instance and forwards 25565 into it directly. Factorio instead sits on
-# traefik-net (it needs the bridge for its admin UI), which routes its
-# published port through rootlessport — and rootlessport rewrites every
-# client's source address to a 10.89.x.x bridge address.
-#
-# For a server anyone on the internet can reach, the real address is worth
-# keeping: it is what makes a ban stick to more than a name, and what makes an
-# abuse report legible. Nothing here needs to dial this container by name, so
-# there is no bridge to give up. If pasta ever misbehaves the fallback is a
-# private mc-net bridge and Factorio's rewritten addresses.
-#
-# ── the version is pinned twice, on purpose ───────────────────────────────
-#
-# The image ships no server jar; it downloads Paper for $VERSION at build
-# $PAPER_BUILD on every start. So the two strings below ARE the running
-# server, the same way FACTORIO_VERSION is — which is why daedalus reads them
-# from here rather than keeping its own copy. Bump them together and restart.
-#
-# Minecraft moved to calendar versioning: 26.2 is the release that follows
-# 1.21.11, and it requires Java 25, which is why the image tag is a `-java25`
-# release (`<itzg release>-java25`) rather than the more commonly seen java21.
-#
-# ── state: running, whitelist-only ────────────────────────────────────────
-#
-# The server is up, the port is forwarded and everything around it — metrics,
-# alerting, snapshots, replication, nightly archive — is live and verified.
-# Only the accounts in the `roster` below get in; every other login is
-# refused.
+# The image ships no server: at every start it downloads Paper for $VERSION at
+# build $PAPER_BUILD. So the two strings below ARE the running server. They move
+# together, from Gaming › Minecraft. The image's own tag says the Java version,
+# and each Minecraft needs its own.
 
 {
   config,
@@ -220,7 +176,7 @@ in
       config.fleet.site.moduleVault + "/minecraft/env.sops"
     );
 
-    # `[ ]` = pasta. See the header for why this one is not on traefik-net.
+    # `[ ]` = pasta. AGENTS.md says why this one is not on traefik-net.
     fleet.networkRuns.minecraft.attachments = [ ];
     # The exporter, however, is dialled BY prometheus, so it does need the
     # bridge. It reaches the game the same way traefik reaches the *arrs.
@@ -344,7 +300,7 @@ in
         # root and drops to uid 1000, and that switch needs SETUID/SETGID.
         # `--cap-drop=ALL` alone kills the container in under a second with
         # "failed switching to 'minecraft:minecraft': operation not permitted",
-        # and --rm plus Type=oneshot means the unit still reports success.
+        # and the unit goes round and round.
         #
         # These two and no more: the usual advice adds CHOWN as well, for the
         # entrypoint's chown of /data. It is not needed here because

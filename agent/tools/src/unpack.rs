@@ -134,7 +134,7 @@ fn zip(from: io::BufReader<File>, out: &mut Out) -> Result<(), String> {
     let mut a = zip::ZipArchive::new(from).map_err(broken)?;
     for i in 0..a.len() {
         let mut e = a.by_index(i).map_err(broken)?;
-        let name = e.name().to_string();
+        let name = e.name().map_err(broken)?.to_string();
         let mode = e.unix_mode();
         // The type bits, where the file has them: a folder, a file or nothing.
         let kind = mode.map_or(0, |m| m & 0o170_000);

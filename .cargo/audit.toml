@@ -1,0 +1,9 @@
+# What `cargo audit` may find and we accept, each with its reason. Read when it
+# runs from the root of the repository, as CI does.
+[advisories]
+ignore = [
+  # curve25519-dalek 4.1.3, wrong sums with AVX-512: only when built with a
+  # nightly compiler, and ours is stable. boringtun holds it. Goes with our own
+  # tunnel (card 18.4).
+  "RUSTSEC-2026-0620",
+]

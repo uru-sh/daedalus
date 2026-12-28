@@ -194,7 +194,7 @@ webpki-roots = "0.26"
 daedalus-core = { path = "core", features = ["ts", "testing"] }
 ts-rs = { version = "12", default-features = false, features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
 # Another connection holding the store, for the link's test of waiting it out.
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 # Enrollment rows staged for the joining tests; the shipped store cannot.
 daedalus-store = { path = "store", features = ["testing"] }
 

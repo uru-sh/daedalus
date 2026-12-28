@@ -32,7 +32,7 @@ anyhow = "1"
 base64 = "0.22"
 ed25519-dalek = { version = "2", features = ["std", "rand_core"] }
 # CPace (meeting/cpace.rs): the group ed25519-dalek already brings.
-curve25519-dalek = { version = "4", default-features = false, features = ["alloc", "digest", "zeroize"] }
+curve25519-dalek = { version = "5", default-features = false, features = ["alloc", "digest", "zeroize"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 hex = "0.4"
 # The line scan (ipc/jsonl.rs).

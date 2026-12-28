@@ -12,7 +12,8 @@
 #              the host agents' scripts built, which shellchecks them
 #   shell      shellcheck over the shell scripts nix never wraps
 #   workflows  actionlint and zizmor over every file in .github/workflows
-#   advisories cargo audit over the four Cargo.lock files and pnpm audit --prod
+#   advisories cargo audit over the four Cargo.lock files (what we accept, and
+#              why, is in .cargo/audit.toml) and pnpm audit --prod
 #              over ui/ and website/ (weekly and by hand only)
 #   codeql     CodeQL's JavaScript/TypeScript and Actions queries; findings land
 #              in the Security tab rather than failing the run
@@ -46,7 +47,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Not one group for all: the weekly run once stopped the checks of a push.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

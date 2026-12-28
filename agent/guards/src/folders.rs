@@ -3,7 +3,7 @@
 //! taking it out must leave nothing.
 //!
 //! The apps are the folders. An app's names are its id, the name people see
-//! and the containers it runs, all from its module.json, less the words that
+//! and the containers it runs, all from its app.json or module.json, less the words that
 //! are what an app does for others (`database`, `films`). `open-webui` is also
 //! `open_webui`, `openWebui` and `Open WebUI`, whole or as one word of a longer
 //! name. A file's path counts too, once: `icon-seerr.svg` is Seerr's.
@@ -58,13 +58,19 @@ pub struct App {
 pub fn apps(repo: &Repo) -> Vec<App> {
     let mut all = Vec::new();
     for file in &repo.files {
-        let id = file.strip_prefix("nix/modules/");
-        let Some(id) = id.and_then(|f| f.strip_suffix("/module.json")) else {
+        // A folder of today, or one the crate `folders` reads.
+        let of = |name: &str| file.strip_prefix("nix/modules/")?.strip_suffix(name);
+        let Some(id) = of("/app.json").or_else(|| of("/module.json")) else {
             continue;
+        };
+        // One of a group is a folder deeper, and `module.json` knows no groups.
+        let id = match file.ends_with("/app.json") {
+            true => id.rsplit('/').next().unwrap_or(id),
+            false => id,
         };
         if !id.contains('/') {
             let text = repo.text(file);
-            let module: Value = serde_json::from_str(&text).expect("a module.json");
+            let module: Value = serde_json::from_str(&text).expect("an app.json or module.json");
             all.push((id.to_string(), module));
         }
     }
@@ -72,7 +78,8 @@ pub fn apps(repo: &Repo) -> Vec<App> {
         let keys = m[key].as_object().into_iter().flatten();
         keys.map(|(k, _)| k.clone()).collect()
     };
-    let roles: BTreeSet<_> = all.iter().flat_map(|(_, m)| keys(m, "provides")).collect();
+    let jobs = |m: &Value| [keys(m, "provides"), keys(m, "offers")].concat();
+    let roles: BTreeSet<_> = all.iter().flat_map(|(_, m)| jobs(m)).collect();
     let app = |(id, m): &(String, Value)| {
         let mut names = keys(m, "runs");
         names.extend(

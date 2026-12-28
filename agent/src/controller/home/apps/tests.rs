@@ -6,25 +6,33 @@ fn site() -> std::path::PathBuf {
     dir
 }
 
+/// Two of the ones a home offers, whichever they are, in the order of a set.
+fn two() -> [&'static str; 2] {
+    let mut two = [ids()[0], ids()[1]];
+    two.sort();
+    two
+}
+
 #[test]
 fn a_pick_is_kept_once_beside_what_was_there() {
+    let [one, other] = two();
     let dir = site();
     let at = dir.as_path();
     assert!(picked(at).unwrap().is_empty());
-    pick(at, "stirling-pdf").unwrap();
+    pick(at, other).unwrap();
     let first = std::fs::read(at.join("modules.json")).unwrap();
-    pick(at, "stirling-pdf").unwrap();
+    pick(at, other).unwrap();
     assert_eq!(std::fs::read(at.join("modules.json")).unwrap(), first);
-    pick(at, "metube").unwrap();
+    pick(at, one).unwrap();
     let ids: Vec<_> = picked(at).unwrap().into_iter().collect();
-    assert_eq!(ids, ["metube", "stirling-pdf"]);
+    assert_eq!(ids, [one, other]);
     // Nothing that is not offered, and no path.
     for no in ["grocy", "../x", ""] {
         assert!(pick(at, no).is_err(), "{no}");
     }
     // A record cut short is not taken for "nothing was picked".
     std::fs::write(at.join("modules.json"), "{\"modules\": {").unwrap();
-    assert!(picked(at).is_err() && pick(at, "metube").is_err());
+    assert!(picked(at).is_err() && pick(at, one).is_err());
     std::fs::remove_dir_all(at).unwrap();
 }
 
@@ -89,17 +97,19 @@ fn what_fails_is_tried_later_each_time_and_never_given_up() {
 #[test]
 fn a_server_says_the_same_of_its_apps() {
     let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
+    let [one, other] = two();
     let home = on_server(Server {
-        wanted: set(&["metube", "stirling-pdf"]),
-        runs: set(&["metube"]),
+        wanted: set(&[one, other]),
+        runs: set(&[one]),
         doing: None,
         problem: Some("It did not work".into()),
     });
     assert!(home.server && home.stops.is_none());
     let of = |id: &str| home.apps.iter().find(|a| a.id == id).unwrap();
-    let (runs, coming) = (of("metube"), of("stirling-pdf"));
+    let (runs, coming) = (of(one), of(other));
     assert_eq!(runs.stands, Stands::Runs);
-    assert_eq!(runs.address.as_deref(), Some("http://metube.localhost"));
+    let address = format!("http://{one}.localhost");
+    assert_eq!(runs.address.as_ref(), Some(&address));
     assert_eq!(runs.problem, None);
     assert_eq!((coming.stands, &coming.address), (Stands::Coming, &None));
     assert_eq!(coming.problem.as_deref(), Some("It did not work"));

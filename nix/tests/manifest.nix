@@ -6,7 +6,7 @@ let
   parts = import ../lib/manifest/parts.nix { inherit lib; };
   pdf = reader.load ../modules/stirling-pdf;
   game = reader.load ../modules/factorio;
-  memos = reader.load ../modules/memos;
+  sample = reader.load ../lib/manifest/sample;
   check =
     c:
     let
@@ -20,9 +20,9 @@ let
   reject = changes: fails (reader.read pdf.id (builtins.toJSON (pdf // changes)));
 in
 assert fails (
-  reader.read "memos" (
+  reader.read sample.id (
     builtins.toJSON {
-      inherit (memos)
+      inherit (sample)
         version
         id
         kind

@@ -792,11 +792,11 @@ mod tests {
 
     #[test]
     fn setup_steps_are_ordered_records_with_a_completion_check() {
-        let pdf: Value = serde_json::from_str(include_str!(
-            "../../../nix/modules/stirling-pdf/module.json"
+        let app: Value = serde_json::from_str(include_str!(
+            "../../../nix/lib/manifest/sample/module.json"
         ))
         .unwrap();
-        let facts = read("stirling-pdf", pdf.clone()).unwrap();
+        let facts = read("scribe", app.clone()).unwrap();
         assert!(facts["setup"].is_array());
         for (step, bad) in [
             (json!({"id": "a"}), "setup.0.text"),
@@ -838,22 +838,22 @@ mod tests {
                 "setup.0.secret",
             ),
         ] {
-            let mut input = pdf.clone();
+            let mut input = app.clone();
             input["setup"] = json!([step]);
-            names("stirling-pdf", input, bad);
+            names("scribe", input, bad);
         }
-        let mut twice = pdf.clone();
+        let mut twice = app.clone();
         twice["setup"] = json!([
             {"id": "a", "text": "x", "verify": "v"},
             {"id": "a", "text": "y", "verify": "v"}
         ]);
-        names("stirling-pdf", twice, "setup.0.id");
-        let mut good = pdf;
+        names("scribe", twice, "setup.0.id");
+        let mut good = app;
         good["setup"] = json!([
             {"id": "a", "text": "x", "service": "web", "path": "/settings", "verify": "v"},
             {"id": "b", "text": "y", "url": "https://example.com/k", "values": {"name": "box"}, "slot": "env.sops"}
         ]);
-        assert!(read("stirling-pdf", good).is_ok());
+        assert!(read("scribe", good).is_ok());
     }
 
     #[test]
@@ -989,30 +989,30 @@ mod tests {
 
     #[test]
     fn normalized_manifest_and_diagnostics() {
-        let pdf: Value = serde_json::from_str(include_str!(
-            "../../../nix/modules/stirling-pdf/module.json"
+        let app: Value = serde_json::from_str(include_str!(
+            "../../../nix/lib/manifest/sample/module.json"
         ))
         .unwrap();
-        let facts = read("stirling-pdf", pdf.clone()).unwrap();
+        let facts = read("scribe", app.clone()).unwrap();
         assert_eq!(
             facts["settings"]["authGroups"]["default"],
             json!(["admins"])
         );
-        assert_eq!(facts["resources"]["training-data"]["uid"], 0);
+        assert_eq!(facts["resources"]["words"]["uid"], 0);
         assert_eq!(facts["multiple"], false);
         for (path, bad) in [
             ("/version", json!(0)),
             ("/services/web/port", json!(0)),
             ("/settings/authGroups/default", json!(false)),
-            ("/runs/stirling-pdf/mounts", json!(["missing"])),
+            ("/runs/scribe/mounts", json!(["missing"])),
         ] {
-            let mut input = pdf.clone();
+            let mut input = app.clone();
             *input.pointer_mut(path).unwrap() = bad;
-            names("stirling-pdf", input, &path[1..].replace('/', "."));
+            names("scribe", input, &path[1..].replace('/', "."));
         }
-        let mut unknown = pdf;
+        let mut unknown = app;
         unknown["unknown"] = json!(true);
-        names("stirling-pdf", unknown, "unknown");
+        names("scribe", unknown, "unknown");
     }
 
     #[test]
@@ -1041,28 +1041,28 @@ mod tests {
 
     #[test]
     fn app_coverage_and_platform_limits() -> Result<()> {
-        let header = json!({"version":1,"id":"stirling-pdf","kind":"app","name":"Stirling PDF","icon":"icon-chromium.svg"});
-        assert!(read("stirling-pdf", header).is_err());
-        let pdf: Value = serde_json::from_str(include_str!(
-            "../../../nix/modules/stirling-pdf/module.json"
+        let header = json!({"version":1,"id":"scribe","kind":"app","name":"Scribe","icon":"icon-chromium.svg"});
+        assert!(read("scribe", header).is_err());
+        let app: Value = serde_json::from_str(include_str!(
+            "../../../nix/lib/manifest/sample/module.json"
         ))?;
         for path in [
             "/services/web/healthPath",
-            "/runs/stirling-pdf",
-            "/resources/training-data",
+            "/runs/scribe",
+            "/resources/words",
         ] {
-            let mut m = pdf.clone();
+            let mut m = app.clone();
             let (parent, key) = path.rsplit_once('/').unwrap();
             m.pointer_mut(parent)
                 .unwrap()
                 .as_object_mut()
                 .unwrap()
                 .remove(key);
-            assert!(read("stirling-pdf", m).is_err());
+            assert!(read("scribe", m).is_err());
         }
-        let mut exposed = pdf;
+        let mut exposed = app;
         exposed["services"]["web"]["reach"] = json!("public");
-        assert!(read("stirling-pdf", exposed).is_err());
+        assert!(read("scribe", exposed).is_err());
         let mut game: Value =
             serde_json::from_str(include_str!("../../../nix/modules/factorio/module.json"))?;
         game["native"]["requires"]["unknown"] = json!("not supported");

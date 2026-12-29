@@ -44,3 +44,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 
 - `config.toml` is read and written under the names from before 0.48 too (`controller_address`,
   `controller_pin`, `mode`), so that an update to 0.48 could be undone. Nothing else needs them.
+
+## Waiting
+
+- Try BBR3 on the line again: it keeps a small message fast beside a copy, and gets stuck on a fast path. Waits for: https://github.com/n0-computer/noq/issues/882. Since: 2026-12-28.
+  On Windows also https://github.com/n0-computer/noq/issues/939. How: `.claude/skills/iroh/SKILL.md`, the traps.

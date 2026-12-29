@@ -269,7 +269,7 @@ fn copy(what: &'static str, copies: u32) -> Case {
         .env(what, copies)
         .secs(20)
         // CUBIC fills the router's queue: 460, and 900 beside six. Wanted is
-        // 100: core/src/net/line.rs, `bind`.
+        // 100: core/src/net/line/end.rs, `bind`.
         .beside(if copies == 1 { 700 } else { 1500 })
         .mbit(12.0)
         .holds()
@@ -334,6 +334,10 @@ fn older(n: usize) -> Vec<Case> {
         all.push(power(n as u64, "home").older(side));
         if side == "home" {
             all.push(lid(n as u64, 15).older(side));
+            // An older home does not hang up by itself at once.
+            let mut mute = half_dead(Then::Mute(8), 1).older(side).secs(60);
+            mute.want.told = Some(45_000);
+            all.push(mute);
         } else {
             all.push(home_stalls(5000, n % 2 == 1).older(side));
             all.push(home_stalls(7000, n % 2 == 1).older(side));
@@ -396,6 +400,13 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
         "fast" => vec![fast(UP), fast(DOWN)],
         "half" => (0..2)
             .flat_map(|copies| [Then::Mute(8), Then::Deaf(8)].map(|then| half_dead(then, copies)))
+            .collect(),
+        "upload" => (0..20)
+            .map(|n| {
+                let mut upload = weak(UP, 300);
+                upload.name = format!("{} {n}", upload.name);
+                upload
+            })
             .collect(),
         "weak" => vec![
             weak(UP, 300),
@@ -512,6 +523,7 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
                 "power",
                 "stall",
                 "half",
+                "upload",
                 "weak",
                 "talks",
                 "oneway",

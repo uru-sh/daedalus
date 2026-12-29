@@ -10,7 +10,7 @@
 3. **Look at the reports we wait for.** Is one closed? Then remove our way around it, and only then:
    | Report | Our way around it |
    |---|---|
-   | noq #518, a line without a way lives on | the 3 s without a path in `wake.rs` |
+   | noq #518, a line without a way lives on | the three looks without a path in `watch.rs` |
    | noq #882, BBR3 crawls | CUBIC. Closed? Try BBR3 on the set `copy`, 20 times, on a busy computer too |
    | iroh #4642, #4799, a renewed pass | `old_pass` |
    | iroh #4691, UDP one way | relay and near addresses first |

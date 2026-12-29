@@ -12,7 +12,6 @@ use iroh::{
     Watcher,
 };
 use tokio::{
-    net::TcpStream,
     sync::watch,
     time::{sleep, timeout, Instant},
 };
@@ -20,10 +19,13 @@ use tokio::{
 use super::{
     door::{met, peer, prove, Door, ANSWERS, DIALS, PROVE},
     held::{Held, A_TALK, WAITING},
+    relay::answers,
+    story,
     wake::{Clocks, LOOK},
     watch::{ANSWER, BEAT},
     End, Relay, Setup, LINE,
 };
+use crate::identity::node_id_of;
 use crate::util::LockExt;
 
 /// What may wait here unread of a caller that has not proved itself, in bytes.
@@ -95,9 +97,8 @@ impl End {
                     drop(place);
                     match met {
                         Ok(Ok(held)) => {
-                            lines
-                                .story
-                                .tell(held.here.number, "up, called by the other");
+                            let who = node_id_of(&held.peer);
+                            story::tell(held.here.number, format!("up, called by {who}"));
                             tokio::spawn(held.clone().keep_asking(speaks));
                             on_line(held);
                         }
@@ -125,7 +126,7 @@ impl End {
                 return;
             };
             if slept {
-                this.lines.story.tell(0, "this computer slept");
+                story::tell(0, "this computer slept");
                 this.lines.woke.send_replace(());
             }
         }
@@ -161,14 +162,14 @@ impl End {
                 at_one = !at_one;
                 since = Instant::now();
                 if at_one {
-                    this.lines.story.tell(0, "at its relay");
+                    story::tell(0, "at its relay");
                     (away, wait) = (AWAY, START_AGAIN);
                     this.tell_news();
                 } else {
-                    this.lines.story.tell(0, "its relay is gone");
+                    story::tell(0, "its relay is gone");
                 }
             }
-            let relays: Vec<_> = {
+            let relays: Vec<RelayUrl> = {
                 let relays = this.relays.lock_ok();
                 let url = |r: &Relay| r.url.parse::<RelayUrl>().ok();
                 relays.iter().filter_map(url).collect()
@@ -179,12 +180,12 @@ impl End {
                 || Instant::now() < next
                 || this.lines.open.load(Ordering::Acquire) > 0
                 || refused(&endpoint)
-                || !answers(&relays).await
+                || !answers(&relays, &trusted(&this.setup)).await
             {
                 continue;
             }
             drop(endpoint);
-            this.lines.story.tell(0, "its relay answers again");
+            story::tell(0, "its relay answers again");
             this.start_again().await;
             next = Instant::now() + wait;
             wait = (wait * 2).min(START_AGAIN_MAX);
@@ -231,18 +232,10 @@ impl End {
     }
 }
 
-/// Whether anything answers where one of these relays is.
-async fn answers(relays: &[RelayUrl]) -> bool {
-    for url in relays {
-        let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else {
-            continue;
-        };
-        let host = host.trim_matches(['[', ']']);
-        if let Ok(Ok(_)) = timeout(LOOK, TcpStream::connect((host, port))).await {
-            return true;
-        }
-    }
-    false
+/// Whose word is taken for the name of a relay.
+fn trusted(setup: &Setup) -> CaTlsConfig {
+    let roots = setup.roots.iter().cloned().map(Into::into);
+    CaTlsConfig::default().with_extra_roots(roots)
 }
 
 /// The sending speed is iroh's own CUBIC. It fills the queue of a slow router,
@@ -254,7 +247,6 @@ async fn answers(relays: &[RelayUrl]) -> bool {
 pub(super) async fn bind(setup: &Setup, relays: &[Relay], port: Option<u16>) -> Result<Endpoint> {
     let relays = relays.iter().map(Relay::config);
     let relays = relays.collect::<Result<RelayMap>>()?;
-    let roots = setup.roots.iter().cloned().map(Into::into);
     let transport = QuicTransportConfig::builder()
         .keep_alive_interval(BEAT)
         .default_path_keep_alive_interval(BEAT)
@@ -272,7 +264,7 @@ pub(super) async fn bind(setup: &Setup, relays: &[Relay], port: Option<u16>) -> 
         .secret_key(SecretKey::from_bytes(&setup.address_key))
         .alpns(vec![LINE.to_vec()])
         .transport_config(transport)
-        .ca_tls_config(CaTlsConfig::default().with_extra_roots(roots))
+        .ca_tls_config(trusted(setup))
         .relay_mode(RelayMode::Custom(relays))
         // Before it, a relay could use this computer's signature at another
         // relay.

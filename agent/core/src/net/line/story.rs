@@ -3,9 +3,9 @@
 
 use std::collections::VecDeque;
 use std::fmt;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::util::LockExt;
 
@@ -46,7 +46,7 @@ impl fmt::Display for Why {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Event {
     /// Milliseconds since 1970.
     pub at: u64,
@@ -55,46 +55,46 @@ pub struct Event {
     pub what: String,
 }
 
-impl fmt::Display for Event {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {}: {}", self.at, self.line, self.what)
-    }
-}
+/// One story for the process, whichever of its ends a line is of.
+static STORY: Mutex<Kept> = Mutex::new(Kept::new());
 
-#[derive(Clone, Default)]
-pub struct Story(Arc<Mutex<Kept>>);
-
-#[derive(Default)]
 struct Kept {
     lines: u64,
     events: VecDeque<Event>,
 }
 
-impl Story {
-    /// The number of a new line.
-    pub fn line(&self) -> u64 {
-        let mut kept = self.0.lock_ok();
-        kept.lines += 1;
-        kept.lines
-    }
-
-    pub fn tell(&self, line: u64, what: impl Into<String>) {
-        let event = Event {
-            at: crate::time::unix().as_millis() as u64,
-            line,
-            what: what.into(),
-        };
-        tracing::debug!(line, what = event.what, "line");
-        let mut kept = self.0.lock_ok();
-        if kept.events.len() == EVENTS {
-            kept.events.pop_front();
+impl Kept {
+    const fn new() -> Self {
+        Self {
+            lines: 0,
+            events: VecDeque::new(),
         }
-        kept.events.push_back(event);
     }
+    fn tell(&mut self, line: u64, what: String) {
+        if self.events.len() == EVENTS {
+            self.events.pop_front();
+        }
+        let at = crate::time::unix().as_millis() as u64;
+        self.events.push_back(Event { at, line, what });
+    }
+}
 
-    pub fn all(&self) -> Vec<Event> {
-        self.0.lock_ok().events.iter().cloned().collect()
-    }
+/// The number of a new line.
+pub fn line() -> u64 {
+    let mut kept = STORY.lock_ok();
+    kept.lines += 1;
+    kept.lines
+}
+
+pub fn tell(line: u64, what: impl Into<String>) {
+    let what = what.into();
+    tracing::debug!(line, what, "line");
+    STORY.lock_ok().tell(line, what);
+}
+
+/// The last things that happened on this process's lines, oldest first.
+pub fn all() -> Vec<Event> {
+    STORY.lock_ok().events.iter().cloned().collect()
 }
 
 #[cfg(test)]
@@ -103,13 +103,11 @@ mod tests {
 
     #[test]
     fn the_last_events_stay() {
-        let story = Story::default();
-        assert_eq!((story.line(), story.line()), (1, 2));
+        let mut kept = Kept::new();
         for n in 0..EVENTS + 5 {
-            story.tell(1, format!("{n}"));
+            kept.tell(1, format!("{n}"));
         }
-        let all = story.all();
-        assert_eq!(all.len(), EVENTS);
-        assert_eq!(all[0].what, "5");
+        assert_eq!(kept.events.len(), EVENTS);
+        assert_eq!(kept.events[0].what, "5");
     }
 }

@@ -6,15 +6,20 @@ use std::time::Duration;
 use iroh::endpoint::{Connection, ConnectionError, WeakConnectionHandle};
 use tokio::time::{sleep, timeout, Instant};
 
-use super::{wake::LOOK, How, Lines, Why};
+use super::{story, wake::LOOK, How, Lines, Why};
 
 /// Each side asks this often whether the other is there: a talk without a
 /// name. That it arrived is the answer, whether or not anybody listens there.
 pub(super) const BEAT: Duration = Duration::from_secs(3);
-/// How long the other side may confirm nothing while it is asked. QUIC's own
+/// How long nothing may come from the other side while it is asked. QUIC's own
 /// limit is the same, but it is only the shortest: over a slow or lossy way
 /// iroh waits longer, up to a minute.
 pub(super) const ANSWER: Duration = Duration::from_secs(8);
+/// And how long it may confirm nothing it was sent, though something comes. A
+/// confirmation waits behind an upload like everything else, 13 s and more on
+/// 300 kbit/s. Where nothing of ours arrives any more, the other side notices
+/// first: it hears nothing, and hangs up.
+const CONFIRMED: Duration = Duration::from_secs(30);
 /// How many looks a line may be without any way to the other computer.
 const NO_WAY: u32 = 3;
 
@@ -28,7 +33,7 @@ pub(super) struct Watched {
 }
 impl Watched {
     fn tell(&self, what: impl Into<String>) {
-        self.lines.story.tell(self.number, what);
+        story::tell(self.number, what);
     }
 
     fn end(&self, connection: &Connection, why: Why) {
@@ -82,9 +87,7 @@ impl Watched {
 
     /// Asks the other side again and again whether it is there. One question
     /// at a time: beside a large copy over a slow way the answer may take
-    /// long, and until it comes, whatever else the other side confirms says
-    /// that it hears this one. That anything came from it does not: it may
-    /// send and hear nothing.
+    /// long, and until it comes, whatever else comes counts.
     pub(super) async fn beat(self) {
         loop {
             sleep(BEAT).await;
@@ -101,22 +104,27 @@ impl Watched {
                 tx.stopped().await.ok()
             };
             tokio::pin!(asked);
-            let mut last = confirmed(&connection);
-            let mut quiet = Duration::ZERO;
+            let mut last = Heard::now(&connection);
+            let (mut silent, mut unconfirmed) = (Duration::ZERO, Duration::ZERO);
             let over = loop {
                 if let Ok(answer) = timeout(LOOK, &mut asked).await {
                     break answer.is_none();
                 }
-                let now = confirmed(&connection);
+                let now = Heard::now(&connection);
                 // Looks, not the clock: a program that stood still did not
                 // listen meanwhile.
-                quiet = if now == last {
-                    quiet + LOOK
+                silent = if now.came == last.came {
+                    silent + LOOK
+                } else {
+                    Duration::ZERO
+                };
+                unconfirmed = if now.confirmed == last.confirmed {
+                    unconfirmed + LOOK
                 } else {
                     Duration::ZERO
                 };
                 last = now;
-                if quiet >= ANSWER {
+                if silent >= ANSWER || unconfirmed >= CONFIRMED {
                     self.end(&connection, Why::Silent);
                     break true;
                 }
@@ -134,11 +142,22 @@ impl Watched {
     }
 }
 
-/// How often the other side has confirmed something this one sent. It does so
-/// for what is new to it alone, never by itself.
-fn confirmed(connection: &Connection) -> u64 {
-    let heard = connection.stats().frame_rx;
-    heard.acks + heard.path_acks
+/// What came from the other side so far.
+struct Heard {
+    /// Packets of any kind.
+    came: u64,
+    /// Confirmations of what this side sent. The other one gives them for what
+    /// is new to it alone, never by itself.
+    confirmed: u64,
+}
+impl Heard {
+    fn now(connection: &Connection) -> Self {
+        let all = connection.stats();
+        Self {
+            came: all.udp_rx.datagrams,
+            confirmed: all.frame_rx.acks + all.frame_rx.path_acks,
+        }
+    }
 }
 
 /// The ways between the two that are open, and the one used.

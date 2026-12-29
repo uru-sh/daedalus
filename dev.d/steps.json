@@ -12,6 +12,7 @@
   { "name": "lock-phone", "set": "locks", "when": "fast", "needs": "rust", "run": "cd ios/core && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd ios/core && cargo metadata --format-version 1 >/dev/null" },
   { "name": "lock-session-host", "set": "locks", "when": "fast", "needs": "rust", "run": "cd session-host && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd session-host && cargo metadata --format-version 1 >/dev/null" },
   { "name": "lock-interop", "set": "locks", "when": "fast", "needs": "rust", "run": "cd session-host/interop && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd session-host/interop && cargo metadata --format-version 1 >/dev/null" },
+  { "name": "lock-lab", "set": "locks", "when": "fast", "needs": "rust", "run": "cd agent/lab && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd agent/lab && cargo metadata --format-version 1 >/dev/null" },
 
   { "name": "pages-install", "set": "pages", "when": "fast", "needs": "node", "stop": true, "run": "cd ui && pnpm install --frozen-lockfile" },
   { "name": "pages-types", "set": "pages", "when": "fast", "needs": "node", "run": "cd ui && pnpm typecheck" },
@@ -21,6 +22,7 @@
   { "name": "pages-build", "set": "pages", "when": "all", "needs": "node", "run": "cd ui && PRIVATE_MODULES= pnpm pages && pnpm build" },
 
   { "name": "agent-format", "set": "agent", "when": "fast", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo fmt --all --check", "fix": "cd agent && cargo fmt --all" },
+  { "name": "lab-format", "set": "agent", "when": "fast", "needs": "rust", "run": "cd agent/lab && rustfmt --edition 2021 --check src/main.rs", "fix": "cd agent/lab && rustfmt --edition 2021 src/main.rs" },
   { "name": "agent-boundaries", "set": "agent", "when": "fast", "needs": "rust", "run": "cd agent && sh check-boundaries.sh" },
   { "name": "agent-generated", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo test --locked -p daedalus-controller-core --test generated && cargo test --locked --lib --features controller ts::the_generated_types_are_current", "fix": "cd agent && export DAEDALUS_TS_WRITE=1 && cargo test -p daedalus-controller-core --test generated && cargo test --lib --features controller ts::the_generated_types_are_current" },
   { "name": "agent-clippy", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo clippy --locked --workspace --exclude daedalus-app --features controller --all-targets -- -D warnings" },

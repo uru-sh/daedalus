@@ -1,6 +1,6 @@
 # The lab
 
-`agent/lab`: whole networks inside one Linux container. Routers, loss, a relay that dies, a computer that sleeps, moves or loses power. Built on n0's [`patchbay`](https://github.com/n0-computer/patchbay), which iroh tests itself with. It runs our real `line.rs` and our real relay; each computer is a process of its own in its own network. The commands and the sets: [its README](../../../agent/lab/README.md).
+`agent/lab`: whole networks inside one Linux container. Routers, loss, a relay that dies, a computer that sleeps, moves or loses power. Built on n0's [`patchbay`](https://github.com/n0-computer/patchbay), which iroh tests itself with. It runs our real line and our real relay; each computer is a process of its own in its own network. The commands and the sets: [its README](../../../agent/lab/README.md).
 
 ```
 cd agent/lab

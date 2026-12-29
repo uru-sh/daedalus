@@ -20,7 +20,8 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | What | Where |
 |---|---|
 | The line. **The only place that may name iroh** | `agent/core/src/net/line.rs`, `agent/core/src/net/line/` |
-| Is it over, did we sleep / the last 200 events | `agent/core/src/net/line/` `wake.rs`, `story.rs` |
+| Is it over / did we sleep / the last 200 events | in that folder: `watch.rs` / `wake.rs` / `story.rs` |
+| Who may come in / our end, made and made again / one line, how much may wait | there too: `door.rs` / `end.rs`, `relay.rs` / `held.rs` |
 | The virtual networks | `agent/lab/` |
 | The signed address note | `agent/core/src/meeting/address.rs` |
 | A home's pass to its relay | `agent/core/src/meeting/pass.rs` |
@@ -31,13 +32,13 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 
 > **Not all of it is true in the code yet** (2026-12-28). The link still has its own encryption inside a talk (rule 6; its heartbeat stays for the TCP link and for agents of 0.50), and the note still holds one way (rule 9). When you finish one of them, delete it here.
 
-**When a line is over** (`wake.rs`): a look at both clocks once a second, and a look 3 s late means we slept: every line is hung up, our end of iroh starts again (it may trust a dead connection to the relay for 20 s), and the call is made again. No path for 3 s. A beat of our own, one byte, whose receipt does not come back within 8 s; nobody has to listen for it. The talks on it end with an error at that moment.
+**When a line is over.** We slept (`wake.rs`): once a second a look at both clocks, and they differ by 3 s. Then every line is hung up, our end of iroh starts again (it may trust a dead connection to the relay for 20 s), and the call is made again. A program that only stood still, for up to 8 s, did **not** sleep. No path in three looks (`watch.rs`). A beat of our own, one byte, is out unanswered, and nothing comes for 8 s, or things come and nothing of ours is confirmed for 30 s; nobody has to listen for the beat. The talks end with an error at that moment.
 
 ## 2. The rules
 
 1. **Our key is the computer. iroh's key is only an address.** Never keep, compare or show an iroh key as somebody's identity. A new one must never mean joining again.
 2. **Nothing is read before two questions**: did the caller prove our kind of key, on *this* connection? May that key speak here? Ask the second again while the line is open.
-3. **iroh stays in its file.** Outside it nobody knows what a relay, a path or an iroh key is.
+3. **iroh stays in its folder.** Outside it nobody knows what a relay, a path or an iroh key is.
 4. **Never iroh's defaults for servers.** Start from `presets::Minimal`. Its makers' relays and address book are never used.
 5. **One line for two computers, many talks.** Never a second connection to be faster: it fills the same router queue.
 6. **No encryption, heartbeat or numbered requests on top of a talk.** A talk has the first two from the line, and is itself the third.
@@ -61,11 +62,13 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | "Silence ends the line after 8 s" | The wait is the *longer* of ours and 3 × a value from the measured round trip, up to 60 s. After a pause it is 60 s |
 | "The line is up, it says direct" | A line can be dead and not know it. Only an answer to a beat proves it. `how()` is `None` between two paths, **and may stay so** |
 | "iroh notices sleep" | Not where the clock stands still in sleep (Linux, Mac). `wake.rs` does |
+| "A late look at the clock is a sleep" | A home that was too busy to run for 5 s hung up on everybody. Awake, both clocks go on together. On Windows both go on in sleep too, so there only 9 s count |
+| "The beat is late, so the line is dead" | On 300 kbit/s it waits 8 s and more behind an upload that moves. So anything that comes counts. A line dead one way is still seen: the side that hears nothing hangs up, 14 s in all. We tried to count confirmations alone (9 s): they wait behind the upload too, and once in three it was cut |
 | "Tell iroh the network changed" | Harmless, and it did not shorten the silence after waking in another network (8.4 s). Hanging up did (0.4 s), and in 1 of 40 iroh went on with its old connection to the relay (9.6 s). So we hang up **and** start our end again: 81 of 81 under 1.7 s |
 | "More addresses in a call are better" | On a network that lets UDP out one way only, the full list made **every call fail**. First the relay and the near addresses, then the rest |
 | "Give the small message priority" | It orders only what leaves *us*. The wait is in the router's queue, which CUBIC fills: 0.45 s beside a copy on 20 Mbit/s. Not solved |
 | "BBR3 is the better CUBIC" | On 20 Mbit/s, yes: 85 ms. On a fast path it crawled, down to nothing (noq #882), and by relay at 50 KB/s on a busy computer. Only its amount, without its rate, still got stuck in 1 of 20. So: CUBIC, until those reports are closed |
-| "One talk does not hold up another" | Up to 8 MB for the line. What is written and not sent yet counts, 1.25 MB a talk: beside more than six full copies the others wait |
+| "One talk does not hold up another" | Only while the line has room for all of them. What nobody reads stays where it is, for good: with 8 MB for the line and 1.25 MB a talk, seven paused talks stopped everything, and the line still said "direct". So the line's limit is counted from the talks' (`WAITING`). Change one only with the other, and `TALKS` too |
 | "It works without the relay's UDP port" | It works *relayed*. Two home routers never go direct then. UDP 7842 must be open on a real relay |
 | "A new pass is given to the relay" | iroh comes back with the first one it had. `old_pass` says when a new start is needed |
 | "Two of ours in one test" | One runtime for the whole process. Two computers in two networks need two processes |

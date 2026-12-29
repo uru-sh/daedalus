@@ -172,8 +172,9 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
         .into_iter()
         .flatten()
     {
-        if want.holds && lines(said) != 1 {
-            broken.push(format!("{} lines, not one", lines(said)));
+        let over = said.iter().any(|v| v.get("ended").is_some());
+        if want.holds && (over || lines(said) != 1) {
+            broken.push(format!("{} lines, not one that holds", lines(said)));
         }
     }
     is["way"] = json!(way);

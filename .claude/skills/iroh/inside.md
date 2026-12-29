@@ -35,21 +35,22 @@ With IPv6 on both sides even strict with strict was direct.
 | Calling the relay again | up to 16 s apart | the relay actor |
 | Looking at the network | a part every 20 to 26 s, all of it every 5 min | net report |
 
-The last open path is never closed for silence (noq #518). That is how a line could live on without a way; `wake.rs` ends it.
+The last open path is never closed for silence (noq #518). That is how a line could live on without a way; our `watch.rs` ends it.
 
 The wait before the relay is called again cannot be cut short from outside. With no line open we start a new endpoint as soon as the relay answers; with one open, iroh's wait stays.
 
 ## Limits
 | What | Default |
 |---|---|
-| Waiting to be read, one stream | 1.25 MB |
-| Waiting to be read, the whole connection | none. **Ours: 8 MB**, and 16 KB until the caller has proved itself |
-| Waiting to be sent | 10 MB, what is written and not yet confirmed. Full, every talk waits |
+| Waiting to be read, one stream | 1.25 MB. **Ours: 1 MB.** It is also the speed of one copy: 1 MB is 176 Mbit/s over 40 ms, 512 KB 89, 256 KB 46. It cannot be changed on a line that is up |
+| Waiting to be read, the whole connection | none. **Ours: 146 MB**, room for every talk both sides may open, and 16 KB until the caller has proved itself. The other side is told of new room only when an eighth of it is free |
+| Waiting to be sent | 10 MB, what is written and not yet confirmed. Full, every talk waits. **Ours: as much as may wait to be read** |
+| Talks open at once | 100. **Ours: 64** of each side. The place of one that is over comes back by eights |
 | Sending speed | CUBIC, also ours: fills the router's queue. BBR3 is in `noq-proto`, and iroh does not re-export it: name the crate directly, same version. Why not yet: trap in SKILL.md |
 | Through the relay | 64 KB a packet, 512 packets waiting |
 
 ## What it costs to do nothing
-At the relay only: 3,000 packets and 1.4 MB an hour. With a line: 24,000 to 29,000 packets and 3.6 to 4.6 MB, of which our beat is about two fifths. Without our beat (agent 0.50) 14,000 and 2.8 MB. Leaving out iroh's own keep-alive beside our beat saves nothing.
+At the relay only: 3,000 packets and 1.4 MB an hour. With a line: 20,000 to 29,000 packets and 3.6 to 4.6 MB, of which our beat is about two fifths. Without our beat (agent 0.50) 14,000 and 2.8 MB. Leaving out iroh's own keep-alive beside our beat saves nothing.
 
 ## What others can see
 - **The relay**: both iroh keys, both addresses, when, how much.

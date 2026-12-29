@@ -61,6 +61,7 @@
 //! | `home.door`      | —                | `{url}`: the home's page, or the one where its owner is made (the operator) |
 //! | `code`           | `{show}`         | the home's code, or whether it can show one (the operator) |
 //! | `inventory`      | —                | what this computer has (node/inventory/), where its owner switched that on |
+//! | `line.story`     | —                | the last things that happened on the direct lines, oldest first |
 //! | `settings.get`   | —                | the settings, and whether this peer may change them |
 //! | `settings.set`   | `{key, value}`   | `{sent}`, `{unchanged}` or `{confirm_url}` (the operator) |
 //! | `dashboard`      | `{log_after}`    | the window's document (core/dashboard.rs)         |
@@ -148,6 +149,7 @@ methods! {
         "home.door" => HomeDoor,
         "code" => Code(crate::meeting::ShowParams),
         "inventory" => Inventory,
+        "line.story" => LineStory,
         "settings.get" => SettingsGet,
         "settings.set" => SettingsSet(SetParams),
         "dashboard" => Dashboard(crate::core::dashboard::DashboardParams),

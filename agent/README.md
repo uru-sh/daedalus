@@ -946,6 +946,7 @@ daedalus-agent run                  the service's entry point (the SCM, launchd,
 daedalus-agent serve                the same in the foreground, in a terminal
 daedalus-agent session              the Claude session without the app: the Linux user unit
 daedalus-agent status               the running agent's status document, through the local socket
+daedalus-agent line                 what happened on the direct line lately: up or not, which way, why it ended
 daedalus-agent update [--apply]     check the release feed now; --apply installs, with the service stopped
 daedalus-agent allow [on NAME | off NAME]
                                     what the server may use this machine for; without words, the list

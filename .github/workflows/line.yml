@@ -1,5 +1,5 @@
 # The line between two computers, in the virtual networks of agent/lab: the
-# two-minute set when the line, the relay or the lab changes; all of it, and
+# short set when the line, the relay or the lab changes; all of it, and
 # with the line of agent 0.50 on one side, every night and by hand. In the
 # same container as on any computer (agent/lab/lab.sh).
 #
@@ -9,6 +9,7 @@ name: Line
 on:
   pull_request:
     paths:
+      - "agent/core/Cargo.toml"
       - "agent/core/src/net/line*"
       - "agent/core/src/net/line/**"
       - "agent/meet/**"
@@ -17,6 +18,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "agent/core/Cargo.toml"
       - "agent/core/src/net/line*"
       - "agent/core/src/net/line/**"
       - "agent/meet/**"
@@ -36,7 +38,7 @@ concurrency:
 jobs:
   lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
@@ -52,7 +54,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: ./lab.sh build
-      - name: The two-minute set
+      - name: The short set
         if: env.LONG == 'false'
         run: ./lab.sh run short | tee short.jsonl
       - name: The line of agent 0.50

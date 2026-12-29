@@ -129,8 +129,11 @@ pub fn answer(dir: &Path) -> Result<()> {
     }
     std::fs::write(dir.join("note.new"), Address::sign(&id, 1, reach)?)?;
     std::fs::rename(dir.join("note.new"), dir.join("note"))?;
+    // This one is killed: what happened on its side is written all along.
     loop {
-        sleep(Duration::from_secs(60));
+        let story: Vec<String> = story().iter().map(Value::to_string).collect();
+        std::fs::write(dir.join("home.story"), story.join("\n"))?;
+        sleep(Duration::from_secs(1));
     }
 }
 
@@ -252,7 +255,7 @@ pub fn dial(dir: &Path, me: &str) -> Result<()> {
         }
     }
     say("end", json!(last));
-    for event in story(&line) {
+    for event in story() {
         println!("{event}");
     }
     line.close();
@@ -391,8 +394,8 @@ fn why(held: &Held) -> String {
     held.why().map(|why| why.to_string()).unwrap_or_default()
 }
 #[cfg(not(feature = "older"))]
-fn story(line: &Line) -> Vec<Value> {
-    let all = line.story().into_iter();
+fn story() -> Vec<Value> {
+    let all = daedalus_core::net::line::story().into_iter();
     all.map(|e| json!({ "at": e.at, "story": e.what, "of": e.line }))
         .collect()
 }
@@ -406,6 +409,6 @@ fn why(_: &Held) -> String {
     "it did not say why".into()
 }
 #[cfg(feature = "older")]
-fn story(_: &Line) -> Vec<Value> {
+fn story() -> Vec<Value> {
     vec![]
 }

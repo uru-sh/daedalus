@@ -8,12 +8,12 @@ First find out which of these it is. Do not change anything before.
 | Never comes up, only on one network | UDP one way; a sign-in page; a proxy | Call with the relay alone. Does it work now? |
 | Up, always relayed | A strict router, no UDP, or no outside address | Does the note's `direct` hold a public address? If not, UDP 7842 is not answered |
 | Comes and goes every minute | A phone network or router that forgets quickly | The times between `path::abandoned` events |
-| "Connected", and nothing answers for over 15 s | It should not be possible any more | `Line::story()`: were the beats answered? Then it is not the line |
-| Slow only beside a copy | The queue in the router; or more than six copies | Round trip with and without the copy |
+| "Connected", and nothing answers for over 15 s | The program at the other end hangs, or the line's room is full (trap "One talk does not hold up another") | `daedalus-agent line`: is it up? Does a new talk open? Then it is not the line |
+| Slow only beside a copy | The queue in the router | Round trip with and without the copy |
 | Slow always | Loss, or a far relay | Lost packets of the path; relayed or direct |
 
 ## Hear what the line did
-`Line::story()`: the last 200 events of the line, in memory, without addresses: called, up, which way, slept, over and why. The page of a computer says how it stands now: direct, by relay, calling, or away and why.
+`daedalus-agent line`, on either computer: the last 200 events of its lines, in memory, without addresses: called, up and with whom, which way, slept, over and why. The page of a computer says how it stands now: direct, by relay, calling, or away and why.
 
 ## Hear what iroh did
 iroh tells the story of each connection as `tracing` events under `iroh::_events`. This filter gives the story and nothing else:

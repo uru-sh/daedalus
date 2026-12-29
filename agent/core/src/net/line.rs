@@ -27,8 +27,7 @@
 //!
 //! **One line, many talks.** Two computers hold one line. Everything they say
 //! goes over it, each talk in a `Stream` of its own that begins with a short
-//! name of what it is for. A slow one does not hold up the others, up to
-//! `WAITING` for the whole line.
+//! name of what it is for. One that nobody reads does not hold up the others.
 //!
 //! Blocking, like the rest of the agent; iroh's async runtime stays inside,
 //! one for the process, made at the first line and never without one.
@@ -36,6 +35,7 @@
 mod door;
 mod end;
 mod held;
+mod relay;
 mod story;
 mod stream;
 mod wake;
@@ -56,13 +56,13 @@ use tokio::{
 };
 
 use self::end::{bind, refused};
-use crate::identity::Identity;
+use crate::identity::{node_id_of, Identity};
 use crate::meeting::address::{Address, Reach};
 use crate::util::LockExt;
 
 pub use self::{
     held::{Held, Talks},
-    story::{Event, Story, Why},
+    story::{all as story, Event, Why},
     stream::Stream,
 };
 
@@ -156,7 +156,6 @@ struct End {
 
 /// What every line of this computer is told, and tells.
 struct Lines {
-    story: Story,
     open: AtomicUsize,
     /// This computer slept.
     woke: told::Sender<()>,
@@ -187,7 +186,6 @@ impl Line {
             answering: Mutex::default(),
             closed: AtomicBool::new(false),
             lines: Arc::new(Lines {
-                story: Story::default(),
                 open: AtomicUsize::new(0),
                 woke: told::Sender::new(()),
             }),
@@ -279,11 +277,6 @@ impl Line {
         *self.0.news.borrow()
     }
 
-    /// The last things that happened on its lines, oldest first.
-    pub fn story(&self) -> Vec<Event> {
-        self.0.lines.story.all()
-    }
-
     /// Calls the computer at `to`. Who answers is in `Held::peer`, proved: the
     /// one that signed the note, or whoever has its address since.
     pub fn dial(&self, to: &Address, wait: Duration) -> Result<Held> {
@@ -301,7 +294,7 @@ impl Line {
                 first = first.with_ip_addr(ip);
             }
         }
-        let (end, story) = (&self.0, &self.0.lines.story);
+        let end = &self.0;
         let began = Instant::now();
         let called = runtime()?.block_on(async {
             let mut news = end.news.subscribe();
@@ -309,13 +302,13 @@ impl Line {
                 let call = async {
                     let endpoint = end.endpoint().await.context("no line here")?;
                     if !first.is_empty() && first != all {
-                        story.tell(0, "calling, by the relay and near addresses");
+                        story::tell(0, "calling, by the relay and near addresses");
                         let near = end.call(&endpoint, first.clone());
                         if let Ok(Ok(held)) = timeout(NEAR_FIRST, near).await {
                             return Ok(held);
                         }
                     }
-                    story.tell(0, "calling, by every address");
+                    story::tell(0, "calling, by every address");
                     end.call(&endpoint, all.clone()).await
                 };
                 tokio::select! {
@@ -329,11 +322,11 @@ impl Line {
             }
         });
         match &called {
-            Ok(held) => story.tell(
-                held.here.number,
-                format!("up after {} ms", began.elapsed().as_millis()),
-            ),
-            Err(_) => story.tell(0, "no answer"),
+            Ok(held) => {
+                let (who, ms) = (node_id_of(&held.peer), began.elapsed().as_millis());
+                story::tell(held.here.number, format!("up with {who} after {ms} ms"));
+            }
+            Err(_) => story::tell(0, "no answer"),
         }
         called
     }

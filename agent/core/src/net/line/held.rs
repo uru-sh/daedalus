@@ -13,7 +13,7 @@ use tokio::{
 
 use super::{
     door::{asked, PROVE},
-    runtime,
+    runtime, story,
     stream::Stream,
     watch::{how, why, Watched},
     How, Lines, Speaks, Why,
@@ -72,7 +72,7 @@ impl Held {
         connection.set_max_concurrent_bi_streams(TALKS.into());
         let (opened, inbox) = mpsc::channel();
         let here = Arc::new(Here {
-            number: lines.story.line(),
+            number: story::line(),
             cut: watch::Sender::new(false),
             why: Arc::default(),
             inbox: Mutex::new(Some(inbox)),

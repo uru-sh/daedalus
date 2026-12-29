@@ -9,7 +9,7 @@ use super::talks::Talks;
 use super::tls::{Meter, Recv, Tls};
 
 pub enum Conn {
-    /// Over TCP, and as one talk to agent 0.50.
+    /// Over TCP, and as one talk to agents 0.50 and 0.51.
     Tls(Box<Tls>),
     #[cfg(feature = "line")]
     Talks(Box<Talks>),

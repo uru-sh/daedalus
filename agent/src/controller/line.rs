@@ -330,7 +330,7 @@ impl HomeLine {
                 continue;
             }
             // A message of a link goes to the thread that has the link.
-            if asked.about.talk == talk::LINK && !held.old() {
+            if asked.about.talk == talk::LINK && !held.whole_link() {
                 if let Some(new) = links.take(asked, true) {
                     let (keys, stop) = (self.place.keys.clone(), self.stop.clone());
                     let spawned = std::thread::Builder::new()

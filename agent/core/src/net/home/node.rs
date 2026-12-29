@@ -76,8 +76,8 @@ struct Up {
 }
 impl Up {
     fn link(&self) -> Result<Over, NoTalk> {
-        if self.held.old() {
-            return self.held.open(LINK, OPEN).map(Over::Old);
+        if self.held.whole_link() {
+            return self.held.open(LINK, OPEN).map(Over::Whole);
         }
         Ok(Over::Talks(Box::new(self.links.begin(&self.held))))
     }

@@ -11,8 +11,10 @@ license = "MIT"
 publish = false
 
 [features]
-# Built against the line of agent 0.50 (`lab.sh older`), which tells no story.
+# Built against the line of an agent of before (`lab.sh older`).
 older = []
+# That of 0.50, which knows talks by name alone and tells no story.
+v50 = ["older"]
 
 [dependencies]
 daedalus-core = { path = "../core", features = ["line", "testing"] }

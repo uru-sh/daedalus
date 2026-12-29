@@ -64,10 +64,11 @@ to be let in comes as a new field beside `pass`, or as an entry of its own.
 
 ## The protocol of a line
 
-A protocol is a name: `line/2`. The caller offers all it knows, in the ALPN list of
+A protocol is a name: `line/3`. The caller offers all it knows, in the ALPN list of
 the TLS handshake (RFC 7301). The answering side takes the first of *its own* list,
 best first, that was offered. Without one in common there is no line, and the
-caller says that one of the two needs an update.
+caller says that one of the two needs an update. A name that a released agent spoke keeps
+its meaning: what is said differently needs a new one.
 
 Nobody in the middle can choose for them. The offer and the choice are part of the
 handshake, so changing either breaks it. And the two proofs that follow name the
@@ -119,8 +120,8 @@ The other side answers in the same form, two bytes of length and an object:
 | no answer | after the time its caller has, takes it for silence. After a `wait`, for `asleep` |
 
 `unknown` says that the other side did not even look. Every other no is the last word,
-and on `line/2` so is this one: nothing that a talk carries is sent another way instead.
-What a home on a server still asks of agent 0.50 in the clear is said there.
+and so is this one: nothing that a talk carries is sent another way instead.
+The one exception is agent 0.50 (What still goes in the clear).
 
 A caller waits for `ok` before it says anything that not everybody may hear. The
 rest it may send without waiting. More than 8 `wait`s are a no.
@@ -161,13 +162,13 @@ with no encryption and no framing beside the line's:
 ### A phone
 
 A phone of the home calls it as a computer does: the same note, passes and proof. It
-offers `line/2` alone, for no home of before let a phone in. Three things differ:
+offers `line/3` alone, for no home of before let a phone in. Three things differ:
 
 - It may begin a `link`, where it has a phone's rights and no computer's, and a `visit`.
   Everything else is `not_allowed`. The home asks it for nothing but the link's messages.
 - It is quiet (below).
 - It asks for its home's note only where the `hello` was answered with `phone_line`: a
-  home of agent 0.50 ends a phone's link at a message it does not know.
+  home of before ends a phone's link at a message it does not know.
 
 A phone that only waits to be let in has no line. It joins on the home's own network.
 
@@ -193,10 +194,15 @@ Of one talk 1 MB may wait unread, and of the line what all talks that both sides
 open can hold. So a talk nobody reads holds up no other. Before a caller has proved
 itself it may send 16 KB and open one stream.
 
-## Agent 0.50
+## Agents 0.50 and 0.51
 
-The released agents of before 0.51 know one shape of each, and are spoken to in it
-until none is left:
+Both were released. Each is spoken to in its own words until none is left.
+
+**0.51** differs in one thing. It speaks `line/2`: all of this but the link. There `link`
+is one talk that carries the whole link as over TCP, with its TLS, its lines and its
+heartbeats. It lets no phone in.
+
+**0.50** knows one shape of each:
 
 | | 0.50 | how the two meet |
 |---|---|---|
@@ -204,8 +210,8 @@ until none is left:
 | on disk | `note`, `relay`, `pass` | kept beside the new ones, so an agent that goes back to 0.50 still finds its home |
 | card of a meeting | `address/1` with `home/1` | still written, both are read |
 | protocol | `line/1` | offered last and accepted last: two newer agents never speak it |
-| talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone, and `link` there is the whole link in one talk, as over TCP: TLS and lines. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
-| phone | has no line, and its link ends at a message that is new | a home says `phone_line` in its answer to `hello`; a phone asks for the note only then. An app of before never asks, and goes on as it did |
+| talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone, and `link` there is the whole link, as with 0.51. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
+| phone | has no line, and its link ends at a message that is new | a home says `phone_line` in its answer to `hello`; a phone asks for the note only then. An app of before never asks, and goes on as it did. So with 0.51 |
 
 ### What still goes in the clear
 
@@ -214,12 +220,15 @@ server** asks them, the question and the answer, at that computer's address on t
 network, over plain HTTP, as every version before did. Nothing else goes that way, and a
 home that a computer keeps itself never asks so.
 
-It ends for each computer by itself, with its update: a newer agent says `line_talks` in
-the link's `hello`, and speaks `line/2`. The home writes the key of each approved computer
-that did either into `line-talks.json`, and from then on asks it over its line or not at
-all, also when it says otherwise later or its line is down. A file that cannot be read
-counts for all of them. So a computer that goes back to 0.50 answers no models until it is
+It ends for each computer by itself, with its update: 0.51 says `line_beats` in the
+link's `hello`, a newer one `line_talks`, and both have `model` on their line. The home
+writes the key of each approved computer that did either into `line-talks.json`, and from
+then on asks it over its line or not at all, also when it says otherwise later or its line
+is down. A file that cannot be read counts for all of them. So a computer that goes back to 0.50 answers no models until it is
 updated again.
+
+A home that is itself still 0.51 asks every computer so that has no line at that moment,
+also a newer one: it ends with that home's own update.
 
 The server also ran revisions between 0.50 and 0.51, and those had the other talks on
 `line/1`, each with a beginning of its own. No released agent had them, and nothing
@@ -227,13 +236,13 @@ here reads them. So a computer that is updated before such a server has no visit
 questions of its apps and no orders until the server follows.
 
 **When it goes:** in the first release after every computer of the homes we know, and
-the phone's app, runs 0.51 or newer. An old agent still finds its update over HTTPS.
+the phone's app, runs 0.52 or newer. An old agent still finds its update over HTTPS.
 Four files called `before.rs` hold it, and go whole, their tests in them:
 
 | `before.rs` in | is called by |
 |---|---|
 | `core/src/meeting/` | `address.rs` (`open`), `mod.rs`; `net/home.rs` (`Mine`) and `controller/meeting.rs` (the card) |
-| `core/src/net/line/` | `net/line.rs` (`PROTOCOLS`), `about.rs` (`Asked::say`), `held.rs` (`old`, `open`, `hear`) |
+| `core/src/net/line/` | `net/line.rs` (`PROTOCOLS`), `about.rs` (`Asked::say`), `held.rs` (`old`, `whole_link`, `open`, `hear`) |
 | `core/src/net/home/` | `net/home.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node.rs`; the agent's `controller/line.rs` (`tell`) |
 | the agent's `src/line/` | `controller/link/registry.rs` and `service/web/nodes/answers.rs` (`or_in_the_clear`) |
 

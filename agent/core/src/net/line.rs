@@ -80,7 +80,7 @@ pub const KIND: &str = "iroh/1";
 /// What the two may agree to speak, the best first: the one that answers takes
 /// its first that the caller knows too. The name is in both proofs, so whoever
 /// is between them cannot choose for them.
-const PROTOCOLS: &[&[u8]] = &[b"line/2", before::LINE_1];
+const PROTOCOLS: &[&[u8]] = &[b"line/3", before::LINE_2, before::LINE_1];
 /// How long the relay and the near addresses are called before the others are
 /// too. A public address that lets packets out and none in keeps iroh from
 /// using the relay beside it, and on a line that is up the two exchange those
@@ -213,7 +213,13 @@ impl Line {
         Self::speaking(id, setup, protocols)
     }
 
-    fn speaking(id: &Identity, setup: Setup, protocols: &'static [&'static [u8]]) -> Result<Self> {
+    /// `start`, but for tests, where one is of before.
+    #[doc(hidden)]
+    pub fn speaking(
+        id: &Identity,
+        setup: Setup,
+        protocols: &'static [&'static [u8]],
+    ) -> Result<Self> {
         let relays = Relay::readable(&setup.relays);
         let runtime = runtime()?;
         let endpoint = runtime.block_on(async {

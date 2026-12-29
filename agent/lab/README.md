@@ -30,7 +30,7 @@ Every case has a limit. One that breaks it runs once more alone, and the run fai
 | `phone` | A phone leaves its home for mobile data, awake or in a pocket, and opens an app there: no domain, nothing forwarded. Every network is recorded: what was said is in none |
 | `clear` | The same recording of a question between two computers |
 | `phone-idle` | What a phone costs that only has the app open |
-| `older` | This line with that of agent 0.50, both ways. First `git fetch --tags && ./lab.sh older` |
+| `older` | This line with an older one, both ways: first `git fetch --tags`, then `./lab.sh older agent-v0.51.0` or `agent-v0.50.0` |
 | `idle` | What doing nothing costs |
 | `long` | All but `older` |
 

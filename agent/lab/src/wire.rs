@@ -1,6 +1,6 @@
-//! What the line of now and that of agent 0.50 say differently, for the
-//! program that is built with either (`lab.sh older`): the note, the relays,
-//! and how a talk begins.
+//! What the line of now and those of agents 0.50 and 0.51 say differently, for the
+//! program that is built with each (`lab.sh older`): the note, the relays, how a
+//! talk begins, and who is there.
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -81,16 +81,15 @@ fn page(mut visit: impl Read + Write) -> Result<()> {
 }
 
 pub use now::*;
+pub use sides::*;
 
-#[cfg(not(feature = "older"))]
+#[cfg(not(feature = "v50"))]
 mod now {
-    use daedalus_core::link::light::Light;
     use daedalus_core::meeting::{
         address::{Address, Way},
         before,
     };
-    use daedalus_core::net::home::Memory;
-    use daedalus_core::net::line::{story as told, Asked, Who};
+    use daedalus_core::net::line::{story as told, Asked};
     use serde_json::json;
 
     use super::*;
@@ -98,17 +97,6 @@ mod now {
     pub type To = Address;
     const NOTE: &str = "note";
 
-    pub fn setup(address_key: [u8; 32], _: &Path) -> Result<Setup> {
-        Ok(Setup {
-            who: Who::Computer,
-            address_key,
-            port: Some(0),
-            relays: vec![],
-        })
-    }
-    pub fn speaks(known: bool) -> Option<Who> {
-        known.then_some(Who::Computer)
-    }
     pub fn set_relays(line: &Line, relays: Vec<Relay>) -> Result<()> {
         line.set_relays(&relays)
     }
@@ -169,6 +157,73 @@ mod now {
             .map(|e| json!({ "at": e.at, "story": e.what, "of": e.line }))
             .collect()
     }
+}
+
+#[cfg(feature = "v50")]
+mod now {
+    use daedalus_core::meeting::address::Address;
+
+    use super::*;
+
+    pub type To = Address;
+
+    pub fn set_relays(line: &Line, relays: Vec<Relay>) -> Result<()> {
+        // It knows one.
+        line.set_relay(&relays[0])
+    }
+    pub fn write_note(dir: &Path, id: &Identity, line: &Line, keep: Keep, _: bool) -> Result<()> {
+        let mut reach = line.reach();
+        reach.direct.retain(|at| keep(at));
+        put(dir, NOTE_1, Address::sign(id, 1, reach)?)
+    }
+    pub fn read_note(dir: &Path, home: &[u8; 32]) -> Result<Option<To>> {
+        let Ok(old) = std::fs::read_to_string(dir.join(NOTE_1)) else {
+            return Ok(None);
+        };
+        Address::open(&old, home).map(Some)
+    }
+    pub fn open(held: &Held, what: &str, within: Duration) -> Result<Stream> {
+        inside(held.open(INSIDE, within)?, what)
+    }
+    pub fn begun(talk: (String, Stream)) -> Option<(String, Stream)> {
+        Some(talk)
+    }
+    pub fn protocol(_: &Held) -> String {
+        "line/1".into()
+    }
+    pub fn news(_: &Line) -> u64 {
+        0
+    }
+    pub fn why(_: &Held) -> String {
+        "it did not say why".into()
+    }
+    pub fn story() -> Vec<Value> {
+        vec![]
+    }
+}
+
+#[cfg(not(feature = "older"))]
+mod sides {
+    use daedalus_core::link::light::Light;
+    use daedalus_core::net::home::Memory;
+    use daedalus_core::net::line::Who;
+
+    use super::*;
+
+    /// The best it speaks.
+    pub const SPEAKS: &str = "line/3";
+
+    pub fn setup(address_key: [u8; 32], _: &Path) -> Result<Setup> {
+        Ok(Setup {
+            who: Who::Computer,
+            address_key,
+            port: Some(0),
+            relays: vec![],
+        })
+    }
+    pub fn speaks(known: bool) -> Option<Who> {
+        known.then_some(Who::Computer)
+    }
 
     /// The app's core while it runs.
     pub struct Phone {
@@ -206,18 +261,19 @@ mod now {
             let light = self.light.clone();
             move || page(light.visit().map_err(anyhow::Error::msg)?)
         }
-    }
-}
+    }}
 
 #[cfg(feature = "older")]
-mod now {
+mod sides {
     use crate::peer::RELAYS;
     use daedalus_core::link::client::Light;
-    use daedalus_core::meeting::address::Address;
 
     use super::*;
 
-    pub type To = Address;
+    pub const SPEAKS: &str = match cfg!(feature = "v50") {
+        true => "line/1",
+        false => "line/2",
+    };
 
     pub fn setup(address_key: [u8; 32], dir: &Path) -> Result<Setup> {
         let root = |name| std::fs::read(dir.join(format!("{name}.der")));
@@ -231,39 +287,6 @@ mod now {
     }
     pub fn speaks(known: bool) -> bool {
         known
-    }
-    pub fn set_relays(line: &Line, relays: Vec<Relay>) -> Result<()> {
-        // It knows one.
-        line.set_relay(&relays[0])
-    }
-    pub fn write_note(dir: &Path, id: &Identity, line: &Line, keep: Keep, _: bool) -> Result<()> {
-        let mut reach = line.reach();
-        reach.direct.retain(|at| keep(at));
-        put(dir, NOTE_1, Address::sign(id, 1, reach)?)
-    }
-    pub fn read_note(dir: &Path, home: &[u8; 32]) -> Result<Option<To>> {
-        let Ok(old) = std::fs::read_to_string(dir.join(NOTE_1)) else {
-            return Ok(None);
-        };
-        Address::open(&old, home).map(Some)
-    }
-    pub fn open(held: &Held, what: &str, within: Duration) -> Result<Stream> {
-        inside(held.open(INSIDE, within)?, what)
-    }
-    pub fn begun(talk: (String, Stream)) -> Option<(String, Stream)> {
-        Some(talk)
-    }
-    pub fn protocol(_: &Held) -> String {
-        "line/1".into()
-    }
-    pub fn news(_: &Line) -> u64 {
-        0
-    }
-    pub fn why(_: &Held) -> String {
-        "it did not say why".into()
-    }
-    pub fn story() -> Vec<Value> {
-        vec![]
     }
 
     /// The app of before: its link and nothing else, at the home's address.
@@ -298,5 +321,4 @@ mod now {
             let up = self.light.status().connected;
             move || Ok(ensure!(up, "no link"))
         }
-    }
-}
+    }}

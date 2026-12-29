@@ -64,17 +64,23 @@ impl Side {
 
 pub(crate) const NEW: &[&[u8]] = PROTOCOLS;
 /// One of next year, which still knows the one of now.
-const NEXT: &[&[u8]] = &[b"line/3", b"line/2"];
-const NOW: &[u8] = b"line/2";
+const NEXT: &[&[u8]] = &[b"line/4", b"line/3"];
+const NOW: &[u8] = b"line/3";
+/// Agent 0.51, and 0.50.
+const V51: &[&[u8]] = &[b"line/2", b"line/1"];
+const V50: &[&[u8]] = &[b"line/1"];
 const FAR: &[&[u8]] = &[b"line/9"];
 
 #[test]
 fn two_computers_speak_the_best_that_both_know() {
     for (calls, answers, speak) in [
-        (NEW, NEW, "line/2"),
-        (NEXT, NEW, "line/2"),
-        (NEW, NEXT, "line/2"),
-        (NEXT, NEXT, "line/3"),
+        (NEW, NEW, "line/3"),
+        (NEXT, NEW, "line/3"),
+        (NEW, NEXT, "line/3"),
+        (NEXT, NEXT, "line/4"),
+        (NEW, V51, "line/2"),
+        (V51, NEW, "line/2"),
+        (V50, NEW, "line/1"),
     ] {
         let (a, b) = (side(calls), side(answers).answering());
         let held = a.call(&b).unwrap();
@@ -314,7 +320,7 @@ fn nobody_between_the_two_can_choose_for_them() {
     assert!(home.heard().is_none());
 }
 
-/// A caller that proves itself on a `line/2` connection.
+/// A caller that proves itself on a `line/3` connection.
 fn proves(home: &Side, name: &'static [u8], label: &'static [u8]) -> bool {
     let id = Identity::generate();
     let way = home.way();
@@ -322,7 +328,7 @@ fn proves(home: &Side, name: &'static [u8], label: &'static [u8]) -> bool {
         let end = raw(SecretKey::from_bytes(&Identity::generate().seed()), &[]).await;
         let to = EndpointAddr::new(way.address.parse().unwrap());
         let to = to.with_ip_addr(way.direct[0].parse().unwrap());
-        let on = end.connect(to, b"line/2").await.unwrap();
+        let on = end.connect(to, NOW).await.unwrap();
         let mut value = [0; 32];
         on.export_keying_material(&mut value, label, b"")
             .ok()
@@ -343,9 +349,10 @@ fn proves(home: &Side, name: &'static [u8], label: &'static [u8]) -> bool {
 #[test]
 fn a_proof_is_for_the_protocol_that_is_spoken() {
     let home = side(NEW).answering();
-    assert!(proves(&home, b"line/2", b"line/2"));
-    assert!(!proves(&home, b"line/1", b"line/2"));
-    assert!(!proves(&home, b"line/2", b"line/1"));
+    assert!(proves(&home, NOW, NOW));
+    assert!(!proves(&home, b"line/1", NOW));
+    assert!(!proves(&home, NOW, b"line/1"));
+    assert!(!proves(&home, b"line/2", b"line/2"));
     assert!(!proves(&home, b"line/1", b"line/1"));
 }
 
@@ -418,11 +425,13 @@ fn home_that_says(who: &Arc<Mutex<Option<Who>>>) -> Side {
 
 #[test]
 fn a_phone_speaks_the_newest_alone() {
-    let before = side(&[b"line/1"]).answering();
-    let e = phone(&[]).call(&before).err().unwrap();
-    assert!(before.heard().is_none(), "{e:#}");
+    for before in [V50, V51] {
+        let before = side(before).answering();
+        let e = phone(&[]).call(&before).err().unwrap();
+        assert!(before.heard().is_none(), "{e:#}");
+    }
     let now = side(NEW).answering();
-    assert_eq!(phone(&[]).call(&now).unwrap().protocol(), "line/2");
+    assert_eq!(phone(&[]).call(&now).unwrap().protocol(), "line/3");
 }
 
 /// A key that is a phone's no longer, or a computer's from now on, has none of

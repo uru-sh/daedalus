@@ -1,6 +1,6 @@
 # The line between two computers, in the virtual networks of agent/lab: the
 # short set when the line, the relay or the lab changes; all of it, and
-# with the line of agent 0.50 on one side, every night and by hand. In the
+# with the line of each agent of before on one side, every night and by hand. In the
 # same container as on any computer (agent/lab/lab.sh).
 #
 # Convention: third-party actions are pinned to full commit SHAs.
@@ -65,12 +65,16 @@ jobs:
       - name: The short set
         if: env.LONG == 'false'
         run: ./lab.sh run short | tee short.jsonl
-      - name: The line of agent 0.50
-        if: env.LONG == 'true'
-        run: ./lab.sh older
       - name: All of it
         if: env.LONG == 'true'
-        run: ./lab.sh run long older | tee long.jsonl
+        run: ./lab.sh run long | tee long.jsonl
+      - name: With the agents of before
+        if: env.LONG == 'true'
+        run: |
+          for of in agent-v0.50.0 agent-v0.51.0; do
+            ./lab.sh older "$of"
+            ./lab.sh run older | tee "older-$of.jsonl"
+          done
       - name: What came out
         if: always()
         run: ./show.sh ./*.jsonl | tee -a "$GITHUB_STEP_SUMMARY"

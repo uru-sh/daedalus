@@ -37,6 +37,7 @@ fn main() -> anyhow::Result<()> {
         #[cfg(not(feature = "older"))]
         ["keeps", dir] => home::home(dir.as_ref()),
         ["phone", dir] => phone::phone(dir.as_ref()),
+        ["speaks"] => Ok(println!("{}", wire::SPEAKS)),
         ["record", to] => record::record(to.as_ref()),
         _ => anyhow::bail!("lab run <set>..."),
     }

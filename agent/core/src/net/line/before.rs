@@ -1,3 +1,7 @@
+//! The two protocols of before.
+//!
+//! `line/2`, of agent 0.51, has the link whole in one talk, and nothing else differs.
+//!
 //! How talks begin on `line/1`, the protocol of agent 0.50: one byte of length
 //! and a name, and no answer. That agent knows two talks and drops every other
 //! without a word. So no other is said to it: whoever wants one hears `unknown`
@@ -6,8 +10,8 @@
 //! Two newer agents never speak it, and nobody between them can make them
 //! (net/SPEC.md, The protocol of a line).
 //!
-//! **Goes** with the other three `before.rs` when no computer runs 0.50 any more
-//! (net/SPEC.md, Agent 0.50); `LINE_1` leaves `PROTOCOLS` with it.
+//! **Goes** with the other three `before.rs` when no computer runs 0.50 or 0.51
+//! any more (net/SPEC.md, Agents 0.50 and 0.51); both leave `PROTOCOLS` with it.
 
 use std::io;
 
@@ -15,13 +19,26 @@ use iroh::endpoint::{RecvStream, SendStream};
 
 use super::{
     about::{About, First, No, NoTalk},
-    held::gone,
+    held::{gone, Held},
 };
 
+pub(super) const LINE_2: &[u8] = b"line/2";
 pub(super) const LINE_1: &[u8] = b"line/1";
 const TALKS: [&str; 2] = ["link", "sessions"];
 /// The longest name it writes.
 const NAME: usize = 32;
+
+impl Held {
+    /// Whether the other side is agent 0.50.
+    pub fn old(&self) -> bool {
+        self.connection.alpn() == LINE_1
+    }
+
+    /// Whether the link is one talk here, as over TCP, and not a talk for each message.
+    pub fn whole_link(&self) -> bool {
+        self.old() || self.connection.alpn() == LINE_2
+    }
+}
 
 pub(super) async fn first(rx: &mut RecvStream) -> io::Result<First> {
     let mut length = [0];

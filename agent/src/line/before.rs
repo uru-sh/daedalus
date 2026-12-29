@@ -1,8 +1,8 @@
 //! Whom a home may still ask in the clear: agent 0.50 alone, until it was
 //! updated once.
 //!
-//! **Goes** with the other three `before.rs` when no computer runs 0.50 any more
-//! (core/src/net/SPEC.md, Agent 0.50).
+//! **Goes** with the other three `before.rs` when no computer runs 0.50 or 0.51
+//! any more (core/src/net/SPEC.md, Agents 0.50 and 0.51).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use crate::util::{write_atomic, Access, LockExt};
 
 const TALKS: &str = "line-talks.json";
 
-/// The computers that once spoke `line/2`: nothing for them is sent in the
+/// The computers that once had `model` on their line: nothing for them is sent in the
 /// clear again (core/src/net/SPEC.md, What still goes in the clear).
 #[derive(Default)]
 pub struct Talks {

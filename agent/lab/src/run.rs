@@ -4,7 +4,7 @@
 use std::fs::{read_to_string, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, ensure, Context, Result};
@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 use crate::cases::{cases, Case, Then};
 use crate::peer::{prepare, unix_ms, CLEAR, RELAYS, ROOTS, WORD};
+use crate::wire::SPEAKS;
 
 /// Runs the cases, one JSON object a line, then says how many were good.
 pub fn run(sets: &[&str]) -> Result<()> {
@@ -206,7 +207,7 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
     is["way"] = json!(way);
     // The best that both know, on every line of the case.
     let old = !case.older.is_empty() || std::env::var_os("LAB_BEFORE").is_some();
-    let best = if old { "line/1" } else { "line/2" };
+    let best = if old { &*OLDER_SPEAKS } else { SPEAKS };
     if let Some((_, other)) = told.all("speaks").find(|(_, one)| *one != best) {
         broken.push(format!("it speaks {other}, not {best}"));
     }
@@ -256,7 +257,12 @@ async fn router(lab: &Lab, name: &str, kind: &str, v6: bool) -> Result<Router> {
     router.build().await
 }
 
-/// The same program built with the line of agent 0.50 (`lab.sh older`).
+static OLDER_SPEAKS: LazyLock<String> = LazyLock::new(|| {
+    let said = older().and_then(|it| Ok(Command::new(it).arg("speaks").output()?.stdout));
+    String::from_utf8_lossy(&said.unwrap_or_default()).trim().into()
+});
+
+/// The same program built with the line of an older agent (`lab.sh older`).
 fn older() -> Result<PathBuf> {
     let at = std::env::var("LAB_OLDER").context("LAB_OLDER names no program")?;
     Ok(at.into())
@@ -269,7 +275,7 @@ fn child(at: &Device, what: &str, dir: &Path, case: &Case) -> Result<Child> {
         _ => "",
     };
     let before = std::env::var("LAB_BEFORE").is_ok();
-    // No home of 0.50 opens an app for a phone: nix/tests/first-minutes has a real one.
+    // No home of before opens an app for a phone: nix/tests/first-minutes has a real one.
     let before = before && what != "keeps";
     let program = if !side.is_empty() && (before || case.older == side) {
         older()?

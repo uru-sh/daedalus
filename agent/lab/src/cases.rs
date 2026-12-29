@@ -75,7 +75,7 @@ pub struct Case {
     /// Of the caller's own link: one way delay ms, loss %, kbit/s.
     pub link: Option<(u32, f32, Option<u32>)>,
     pub env: Vec<(&'static str, String)>,
-    /// Which side is agent 0.50: "home", "node" or neither.
+    /// Which side is the agent of before: "home", "node" or neither.
     pub older: &'static str,
     pub want: Want,
 }
@@ -372,7 +372,7 @@ fn older(n: usize) -> Vec<Case> {
         for home in ["home", "hotel"] {
             all.push(
                 case(
-                    format!("0.50 is the {side}, behind {home} {n}"),
+                    format!("the older is the {side}, behind {home} {n}"),
                     home,
                     "home",
                 )
@@ -395,8 +395,8 @@ fn older(n: usize) -> Vec<Case> {
         }
     }
     for case in &mut all {
-        if !case.name.starts_with("0.50") {
-            case.name = format!("{}, 0.50 is the {}", case.name, case.older);
+        if !case.name.starts_with("the older") {
+            case.name = format!("{}, the older is the {}", case.name, case.older);
         }
     }
     all
@@ -646,7 +646,7 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
                 all.push(question("home").older(side));
             }
             // The app of before only has its link, and keeps it.
-            let mut before = case("a phone of 0.50 at home", "home", "strict").phone();
+            let mut before = case("a phone of before at home", "home", "strict").phone();
             before = before.older("node").secs(20).way("address");
             all.push(before);
             all

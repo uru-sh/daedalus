@@ -24,7 +24,7 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | Who may come in / our end, made and made again / one line, how much may wait | there too: `door.rs` / `end.rs`, `relay.rs` / `held.rs` |
 | How a talk begins and is answered | there too: `about.rs` |
 | A light node: the conversation of a phone, and what it opens at home / the way home, kept and asked for | `agent/core/src/link/light.rs` / `agent/core/src/net/home/node.rs` (a computer uses this one too) |
-| What agent 0.50 says differently, and nothing else does | the four `before.rs`: beside `address.rs`, in `net/line/`, in `net/home/`, in `agent/src/line/` |
+| What agents 0.50 and 0.51 say differently, and nothing else does | the four `before.rs`: beside `address.rs`, in `net/line/`, in `net/home/`, in `agent/src/line/` |
 | The virtual networks | `agent/lab/` |
 | The signed address note | `agent/core/src/meeting/address.rs` |
 | A home's pass to its relay | `agent/core/src/meeting/pass.rs` |

@@ -384,14 +384,14 @@ impl Drop for Talks {
 /// The link as a line carries it, by what the other side speaks.
 pub enum Over {
     Talks(Box<Talks>),
-    /// Agent 0.50: one talk, with TLS and lines in it.
-    Old(Stream),
+    /// Agents 0.50 and 0.51: one talk, with TLS and lines in it.
+    Whole(Stream),
 }
 impl Over {
     pub fn held(&self) -> &Held {
         match self {
             Self::Talks(talks) => talks.held(),
-            Self::Old(talk) => talk.held(),
+            Self::Whole(talk) => talk.held(),
         }
     }
 
@@ -399,7 +399,7 @@ impl Over {
     /// today it was proved already.
     pub fn prove(self, client: &Client, pin: [u8; 32]) -> Result<Conn, ConnectError> {
         match self {
-            Self::Old(talk) => {
+            Self::Whole(talk) => {
                 let tls = client.connect(Sock::Line(talk), pin, HANDSHAKE_TIMEOUT)?;
                 Ok(tls.into())
             }

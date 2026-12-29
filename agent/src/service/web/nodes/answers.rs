@@ -442,6 +442,9 @@ mod tests {
         ] {
             assert_eq!(ask(kind).err(), Some(not), "{kind}");
         }
+        // The last word, whoever says it.
+        let said = or_in_the_clear(by_line(&held, "not allowed"), true, &host);
+        assert_eq!(said.err(), Some(Not::Refused));
         assert!(server.accept().is_err(), "it went on after a no");
         // Its line is down.
         assert_eq!(or_in_the_clear(None, false, &host).err(), Some(Not::Silent));

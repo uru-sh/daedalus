@@ -25,7 +25,7 @@ impl Held {
         within: Duration,
         heard: impl FnOnce(Result<Vec<u8>, NoTalk>) + Send + 'static,
     ) -> io::Result<()> {
-        if self.old() || !about.fits() {
+        if self.whole_link() || !about.fits() {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         let text = [&framed(about)?, body].concat();

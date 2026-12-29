@@ -239,7 +239,7 @@ fn pre_admission(conn: &mut Conn, deadline: Instant, known: bool) -> Option<(u64
     }
 }
 
-/// The same with agent 0.50, as one talk over its line (controller/line.rs),
+/// The same with agents 0.50 and 0.51, as one talk over its line (controller/line.rs),
 /// under the same limits.
 pub(crate) fn serve_line(
     asked: daedalus_core::net::line::Asked,
@@ -327,8 +327,8 @@ enum Beat {
     Link,
     /// The beat of its line.
     Line,
-    /// That too, but agent 0.50 at the other end drops a link
-    /// without heartbeats.
+    /// That too, but agents 0.50 and 0.51 at the other end drop a link without
+    /// heartbeats.
     Both,
 }
 

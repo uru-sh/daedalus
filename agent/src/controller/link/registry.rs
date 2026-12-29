@@ -640,7 +640,7 @@ impl Registry {
         self.talks = talks;
         self
     }
-    /// This computer spoke `line/2`.
+    /// This computer has `model` on its line.
     pub(in crate::controller) fn talks(&self, key: &[u8; 32]) {
         self.talks.add(key);
     }

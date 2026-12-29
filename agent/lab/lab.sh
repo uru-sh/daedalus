@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds and runs the lab in a container that holds nothing of this computer.
 #   lab.sh build               the lab, against the tree's own line
-#   lab.sh older [commit]      the same program with the line of an older agent,
-#                              0.50.0 as it was released: git fetch --tags
+#   lab.sh older <tag>         the same program with the line of an older agent, as
+#                              it was released: git fetch --tags
 #   lab.sh run <set>...        see src/cases.rs; `short` and `long`
 # LAB_AT_ONCE: how many cases at once. LAB_BEFORE=1: both sides are the older
 # one. LAB_CARGO: another cargo home. RUST_LOG goes to the processes.
@@ -27,13 +27,16 @@ case ${1:-} in
     ;;
   older)
     image
+    of=${2:?the tag of the older agent}
+    is=older
+    case $of in *-v0.50.*) is=v50 ;; esac
     rm -rf "$here/older/agent"
     mkdir -p "$here/older/agent"
-    git -C "$agent" archive "${2:-agent-v0.50.0}" . | tar -x -C "$here/older/agent"
+    git -C "$agent" archive "$of" . | tar -x -C "$here/older/agent"
     mkdir -p "$here/older/agent/lab"
     cp -r "$here"/{Cargo.toml,Cargo.lock,build.rs,src} "$here/older/agent/lab/"
     exec "${box[@]}" -e CARGO_TARGET_DIR=/agent/lab/older/target -w /agent/lab/older/agent/lab \
-      line-lab cargo build --release -j 5 --features older
+      line-lab cargo build --release -j 5 --features "$is"
     ;;
   run)
     shift

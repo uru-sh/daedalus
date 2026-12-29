@@ -23,8 +23,8 @@ pub const FILE: &str = "line.json";
 /// What a talk over the line is for (`About::talk`). To any other the answer
 /// is that it is not known here.
 pub mod talk {
-    /// The link (link/): each of its messages; to agent 0.50 all of it, as over
-    /// TCP.
+    /// The link (link/): each of its messages; to agents 0.50 and
+    /// 0.51 all of it, as over TCP.
     pub use daedalus_core::link::talks::LINK;
     /// To the session host on the home, which checks the key itself.
     pub const SESSIONS: &str = "sessions";

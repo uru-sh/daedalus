@@ -111,11 +111,6 @@ impl Held {
         String::from_utf8_lossy(self.connection.alpn())
     }
 
-    /// Whether the other side is agent 0.50.
-    pub fn old(&self) -> bool {
-        self.connection.alpn() == before::LINE_1
-    }
-
     pub(super) async fn keep_asking(self, speaks: Speaks) {
         let (connection, peer, who) = (self.connection.weak_handle(), self.peer, self.who);
         let here = Arc::downgrade(&self.here);

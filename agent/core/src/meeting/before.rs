@@ -3,7 +3,7 @@
 //! of 0.50 refuses the new one whole.
 //!
 //! **Goes** with the other three `before.rs` when no computer runs 0.50 any more
-//! (net/SPEC.md, Agent 0.50).
+//! (net/SPEC.md, Agents 0.50 and 0.51).
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};

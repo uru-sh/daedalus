@@ -8,7 +8,7 @@
 //!
 //! **Transport.** The direct line (net/line.rs) where one is up: each message a
 //! talk of its own, with no encryption but the line's (talks.rs; net/SPEC.md,
-//! The link). Else, and to agent 0.50, TLS 1.3 on every OS (tls.rs, over the
+//! The link). Else, and to agents 0.50 and 0.51, TLS 1.3 on every OS (tls.rs, over the
 //! pure-Rust primitives in crypto.rs), with mutual authentication by pinned ed25519
 //! keys: each end presents a self-signed certificate made from its
 //! identity key (cert.rs) and signs the handshake with it. No CA, no

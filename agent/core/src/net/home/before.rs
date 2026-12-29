@@ -4,7 +4,7 @@
 //! this computer's place after an update went back, still finds its home.
 //!
 //! **Goes** with the other three `before.rs` when no computer runs 0.50 any more
-//! (net/SPEC.md, Agent 0.50).
+//! (net/SPEC.md, Agents 0.50 and 0.51).
 
 use serde::{Deserialize, Serialize};
 

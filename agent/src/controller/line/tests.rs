@@ -23,6 +23,7 @@ use crate::core::shared::Shared;
 use crate::identity::{digest, format_fingerprint};
 use crate::link::Way;
 
+mod before;
 mod models;
 mod notes;
 mod orders;
@@ -583,6 +584,14 @@ fn shared() -> Arc<Shared> {
         Shutdown::new(),
     ))
 }
+fn facts() -> crate::core::facts::Facts {
+    crate::core::facts::Facts {
+        os: "linux".into(),
+        arch: "x86_64".into(),
+        os_name: "Test OS".into(),
+        ..Default::default()
+    }
+}
 /// One connection of `id`, as its loop makes it; `line`: with a line's file.
 fn attempt(world: &World, id: &Identity, at: SocketAddr, line: bool) -> (Arc<Shared>, Shutdown) {
     use crate::node::link::{connect_once, hello_of, Cadence, Target};
@@ -602,15 +611,9 @@ fn attempt(world: &World, id: &Identity, at: SocketAddr, line: bool) -> (Arc<Sha
         found_via: crate::link::FoundVia::Config,
         pin: pin(&world.home),
     };
-    let facts = crate::core::facts::Facts {
-        os: "linux".into(),
-        arch: "x86_64".into(),
-        os_name: "Test OS".into(),
-        ..Default::default()
-    };
     let (id, linked, ends) = (id.clone(), shared.clone(), stop.clone());
     std::thread::spawn(move || {
-        let hello = hello_of(&Config::default(), &id, &facts);
+        let hello = hello_of(&Config::default(), &id, &facts());
         let client = crate::link::tls::Client::new(&id).unwrap();
         let (config, cadence) = (dir.join("config.toml"), Cadence::default());
         connect_once(&target, &client, hello, &linked, &ends, &config, &cadence)

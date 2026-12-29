@@ -268,3 +268,13 @@ fn a_no_and_the_end_of_the_line_end_the_link() {
     assert!(line(&mut computer).is_none());
     assert!(computer.send(&wire::event("status", &())).is_err());
 }
+
+#[test]
+fn a_link_is_only_to_the_home_that_was_meant() {
+    let two = two();
+    let client = Client::new(&crate::identity::Identity::generate()).unwrap();
+    let link = || Over::Talks(Box::new(two.links.begin(&two.computer)));
+    assert!(link().prove(&client, digest(&two.computer.peer)).is_ok());
+    let another = link().prove(&client, [7; 32]);
+    assert!(matches!(another, Err(ConnectError::KeyMismatch { .. })));
+}

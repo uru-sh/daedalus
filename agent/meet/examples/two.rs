@@ -19,7 +19,7 @@ use daedalus_core::meeting::{
     room::{self, Post},
     talk::{Answer, Me, System, Whose},
 };
-use daedalus_core::net::line::{How, Line, Relay, Setup};
+use daedalus_core::net::line::{How, Line, Relay, Setup, KIND};
 
 const MB: usize = 20;
 
@@ -91,16 +91,16 @@ impl Computer {
     }
     fn online(&self, pass: String) -> Result<()> {
         let started = Instant::now();
-        self.line.set_relay(&Relay {
+        self.line.set_relays(&[Relay {
             url: self.url.clone(),
             pass: Some(pass),
-        })?;
+        }])?;
         ensure!(self.line.online(Duration::from_secs(20)), "no relay");
         println!("at the relay after {:?}", started.elapsed());
         Ok(())
     }
     fn address(&self) -> Result<Option<String>> {
-        Ok(Some(Address::sign(&self.id, 1, self.line.reach())?))
+        Ok(Some(Address::sign(&self.id, 1, vec![self.line.way()])?))
     }
 }
 
@@ -124,7 +124,7 @@ fn invite(dir: &Path, name: &str) -> Result<()> {
         std::fs::rename(new, dir.join("code")).expect("the code");
     })?;
     let theirs = meeting.met.address.as_ref().context("no address")?;
-    let pass = line(theirs.reach.address.clone())?;
+    let pass = line(theirs.way(KIND).context("no way")?.address.clone())?;
     println!("met {:?}", meeting.met.card.name);
     let whose = Whose::Mine;
     let joined = meeting.answer(Answer {
@@ -138,7 +138,7 @@ fn invite(dir: &Path, name: &str) -> Result<()> {
     me.line.answer(speaks, move |held| {
         drop(tx.lock().expect("lines").send(held))
     })?;
-    let (_, mut call) = lines.recv()?.talks()?.recv()?;
+    let mut call = lines.recv()?.talks()?.recv()?.yes()?;
     let mut bytes = 0;
     let mut part = vec![0; 1 << 16];
     loop {

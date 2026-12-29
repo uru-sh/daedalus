@@ -69,7 +69,9 @@ impl Meets {
                 address: None,
             };
             let meeting = room::join(post, code, me)?;
-            let app = meeting.met.address.as_ref().unwrap().reach.address.clone();
+            let home = meeting.met.address.as_ref().unwrap();
+            let way = home.way(daedalus_core::meeting::address::HOME);
+            let app = way.unwrap().address.clone();
             let pin = crate::identity::digest(&meeting.met.card.key.0);
             let secret = meeting.met.secret();
             meeting.answer(Said { whose, pass: None })?;

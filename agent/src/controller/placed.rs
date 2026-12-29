@@ -37,7 +37,7 @@ use crate::link::wire::NodeState;
 use crate::meeting::number;
 use crate::net::Sock;
 use crate::node::front::line;
-use crate::orders::{step, Order, Said, Stand, READY, SAID};
+use crate::orders::{step, Order, Said, Stand, SAID};
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
 pub const FILE: &str = "placed.json";
@@ -467,9 +467,8 @@ impl Places {
         let order = row.order.as_ref().context("no order")?;
         let line_to = registry.line().context("no line here")?;
         let held = line_to.held(&row.on.key.0).context("not on its line")?;
-        let mut sock = Sock::Line(held.open(talk::RUN, OPEN)?);
-        let ready = line(&mut sock, SAID, OPEN).context("it takes no orders")?;
-        anyhow::ensure!(ready == READY, "it takes no orders this home can say");
+        let talk = held.open(talk::RUN, OPEN);
+        let mut sock = Sock::Line(talk.context("it takes no orders")?);
         let number = order.number;
         if !order.sent {
             let sent = self.change(app, number, |row| {

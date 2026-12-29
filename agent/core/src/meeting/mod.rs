@@ -8,6 +8,7 @@
 //! - `talk`: the messages, with no input or output of their own
 //! - `room`: the server's rooms, and both sides' way through a talk
 //! - `address`: a computer's signed word on where it is reached today
+//! - `before`: the same in the shape of agent 0.50
 //! - `pass`: a home's signed word that lets a computer use the server
 //!
 //! Only names, public keys and addresses are said here. Nothing that must
@@ -15,6 +16,7 @@
 //! computer that comes later.
 
 pub mod address;
+pub mod before;
 pub mod code;
 mod cpace;
 pub mod pass;

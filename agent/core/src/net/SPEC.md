@@ -109,7 +109,7 @@ The other side answers in the same form, two bytes of length and an object:
 | a talk it does not know, or an `About` it cannot read | answers `unknown` |
 | a field it does not know in an `About` or an answer | ignores it. So a field that has to be understood never comes to an old talk: that is a new talk, `visit/2` |
 | a `no` it does not know | takes it for a no |
-| an answer with `no` and `ok`, or with neither and no `wait` | takes it for a no |
+| an answer that says more than one of `ok`, `no` and `wait`, or none | takes it for a no |
 | no answer | after the time its caller has, takes it for silence. After a `wait`, for `asleep` |
 
 A caller waits for `ok` before it says anything that not everybody may hear. The

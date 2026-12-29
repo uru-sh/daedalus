@@ -10,7 +10,7 @@ use iroh::endpoint::{Connection, Incoming, IncomingAddr, RecvStream, SendStream}
 use serde::{Deserialize, Serialize};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use super::{held::Held, Lines, Speaks, LINE};
+use super::{held::Held, Lines, Speaks};
 use crate::identity::Identity;
 use crate::meeting::{
     join,
@@ -120,17 +120,18 @@ pub(super) async fn prove(
     tx: &mut SendStream,
 ) -> Result<()> {
     let key = Bytes32(id.public_key().to_bytes());
-    let text = signed::sign(id, LINE, &bound(on, part)?, &Proof { key })?;
+    let text = signed::sign(id, on.alpn(), &bound(on, part)?, &Proof { key })?;
     tx.write_all(&u16::try_from(text.len())?.to_be_bytes())
         .await?;
     tx.write_all(text.as_bytes()).await?;
     Ok(())
 }
 
-/// A value of this connection alone, and the part its signer has in it.
+/// A value of this connection alone, and the part its signer has in it. The
+/// protocol both agreed on is the label, and what the proof is signed for.
 fn bound(on: &Connection, part: &[u8]) -> Result<Vec<u8>> {
     let mut value = [0; 32];
-    on.export_keying_material(&mut value, LINE, b"")
+    on.export_keying_material(&mut value, on.alpn(), b"")
         .ok()
         .context("no value of this connection")?;
     let mut out = vec![];
@@ -146,6 +147,7 @@ pub(super) async fn peer(on: &Connection, part: &[u8], rx: &mut RecvStream) -> R
     let mut text = vec![0; length];
     rx.read_exact(&mut text).await?;
     let text = std::str::from_utf8(&text)?;
-    let proof: Proof = signed::open(text, MAX, LINE, &bound(on, part)?, |p: &Proof| p.key.0)?;
+    let bound = bound(on, part)?;
+    let proof: Proof = signed::open(text, MAX, on.alpn(), &bound, |p: &Proof| p.key.0)?;
     Ok(proof.key.0)
 }

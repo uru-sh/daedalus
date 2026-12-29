@@ -25,9 +25,9 @@ use std::net::TcpStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use daedalus_core::net::line::Stream;
+use daedalus_core::net::line::{Asked, No};
 use daedalus_plan::document::Who;
 use serde::{Deserialize, Serialize};
 
@@ -35,11 +35,10 @@ use super::line::HomeLine;
 use super::link::Registry;
 use crate::core::config::MovedApp;
 use crate::ipc::door::Allowed;
-use crate::line::talk;
 use crate::link::wire::{NodeKind, NodeState};
 use crate::net::Sock;
 use crate::node::asks;
-use crate::node::front::{one_line, App, Ask, Elsewhere, Front, Said, Ways, Why, SOCKET};
+use crate::node::front::{self, one_line, App, Elsewhere, Front, Ways, Why, SOCKET};
 use crate::util::{write_atomic, Access, LockExt};
 
 pub const FILE: &str = "home-apps.json";
@@ -176,7 +175,10 @@ impl Visits {
     }
 
     /// `talk::APPS`: all of them, and again whenever they change.
-    pub fn tell(&self, talk: Stream, registry: &Registry, key: &[u8; 32], asker: &str) {
+    pub fn tell(&self, asked: Asked, registry: &Registry, key: &[u8; 32], asker: &str) {
+        let Ok(talk) = asked.yes() else {
+            return;
+        };
         let mut to = Sock::Line(talk);
         let mut said = None;
         let _ = to.set_write_timeout(Some(Duration::from_secs(10)));
@@ -203,20 +205,10 @@ impl Visits {
         if joins {
             return self.front.joining(visitor);
         }
-        let away = |app: &Elsewhere| {
-            let ask = Ask {
-                app: app.id.clone(),
-                computer: Some(app.computer.clone()),
-            };
-            match self.way(&ask, line, registry, "") {
-                Ok(Some((to, place))) => Ok((to, Box::new(place) as Box<dyn Any>)),
-                Ok(None) | Err(Said::Gone) => Err(Why::NoApp(app.id.clone())),
-                Err(Said::Full) => Err(Why::Full),
-                Err(_) => Err(Why::Asleep {
-                    app: app.name.clone(),
-                    computer: app.computer_name.clone(),
-                }),
-            }
+        let away = |app: &Elsewhere| match self.way(&app.id, &app.computer, line, registry, "") {
+            Ok(Some((to, place))) => Ok((to, Box::new(place) as Box<dyn Any>)),
+            Ok(None) => Err(Why::NoApp(app.id.clone())),
+            Err(no) => Err(front::why(app, no)),
         };
         let mut there = self.all(registry, "");
         there.retain(|a| a.computer != HOME);
@@ -226,37 +218,33 @@ impl Visits {
     /// `talk::VISIT`: to the app, or why not.
     pub fn visit(
         &self,
-        talk: Stream,
+        mut asked: Asked,
         line: &HomeLine,
         registry: &Registry,
         key: &[u8; 32],
         asker: &str,
     ) {
-        let mut from = Sock::Line(talk);
         if !registry.may_speak(key) {
             return;
         }
-        let Some(ask) = Ask::read(&mut from) else {
-            return;
+        let Some(app) = asked.about.to.clone() else {
+            return asked.no(No::NotHere, "");
         };
-        if !Said::Asking.say(&mut from) {
+        let computer = asked.about.at.clone().unwrap_or_else(|| HOME.into());
+        // The home is awake, whoever else is not.
+        if asked.wait().is_err() {
             return;
         }
-        let to = match self.way(&ask, line, registry, asker) {
+        let to = match self.way(&app, &computer, line, registry, asker) {
             Ok(to) => to,
-            Err(said) => {
-                said.say(&mut from);
-                return;
-            }
+            Err(no) => return asked.no(no, ""),
         };
-        if !Said::Go.say(&mut from) {
+        let Ok(from) = asked.yes().map(Sock::Line) else {
             return;
-        }
-        let _ = from.set_write_timeout(None);
+        };
         match to {
-            None => self.front.line(from, &ask.app),
+            None => self.front.line(from, &app),
             Some((to, _place)) => {
-                let _ = to.set_write_timeout(None);
                 let _ = super::line::both(from, to);
             }
         }
@@ -265,67 +253,53 @@ impl Visits {
     /// `talk::ASK`: an app on one of its computers asks the models of a home
     /// that is kept here. That computer looked whether it is the app; here it
     /// is asked whether the app is one of that computer's.
-    pub fn asked(&self, talk: Stream, registry: &Registry, key: &[u8; 32], asker: &str) {
-        let mut from = Sock::Line(talk);
+    pub fn asked(&self, asked: Asked, registry: &Registry, key: &[u8; 32], asker: &str) {
         if !registry.may_speak(key) {
             return;
         }
-        let Some(ask) = Ask::read(&mut from) else {
-            return;
-        };
+        let app = asked.about.from.as_deref();
         let has = self.all(registry, "");
-        let known = has.iter().any(|a| a.computer == asker && a.id == ask.app);
+        let known = has
+            .iter()
+            .any(|a| a.computer == asker && Some(a.id.as_str()) == app);
         // A server's own gateway answers its apps, and nothing answers here.
         if !known || !asks::is_home() {
-            Said::Gone.say(&mut from);
-        } else if Said::Go.say(&mut from) {
-            asks::to_home(from);
+            asked.no(No::NotHere, "");
+        } else if let Ok(from) = asked.yes() {
+            asks::to_home(Sock::Line(from));
         }
     }
 
     /// The way to an app: none where it is the home's own.
-    #[allow(clippy::type_complexity)]
     fn way(
         &self,
-        ask: &Ask,
+        app: &str,
+        computer: &str,
         line: &HomeLine,
         registry: &Registry,
         asker: &str,
-    ) -> Result<Option<(Sock, Place)>, Said> {
-        let until = Instant::now() + WAY;
-        let computer = ask.computer.as_deref().unwrap_or(HOME);
+    ) -> Result<Option<(Sock, Place)>, No> {
         let all = self.all(registry, asker);
-        if !all
-            .iter()
-            .any(|a| a.computer == computer && a.id == ask.app)
-        {
-            return Err(Said::Gone);
+        if !all.iter().any(|a| a.computer == computer && a.id == app) {
+            return Err(No::NotHere);
         }
         if computer == HOME {
             return Ok(None);
         }
-        let found = registry.get(computer, false).map_err(|_| Said::Gone)?;
+        let found = registry.get(computer, false).map_err(|_| No::NotHere)?;
         let key = hex::decode(&found.node.public_key).ok();
-        let key: [u8; 32] = key.and_then(|k| k.try_into().ok()).ok_or(Said::Gone)?;
-        let held = line.held(&key).ok_or(Said::Asleep)?;
+        let key: [u8; 32] = key.and_then(|k| k.try_into().ok()).ok_or(No::NotHere)?;
+        let held = line.held(&key).ok_or(No::Asleep)?;
         let count = self
             .under_way
             .lock_ok()
             .entry(computer.into())
             .or_default()
             .clone();
-        let place = Place::take(count).ok_or(Said::Full)?;
-        let to = held.open(talk::VISIT, WAY).map_err(|_| Said::Asleep)?;
-        let mut to = Sock::Line(to);
-        let ask = Ask {
-            app: ask.app.clone(),
-            computer: None,
-        };
-        match ask.say(&mut to, until) {
-            Some(Said::Go) => Ok(Some((to, place))),
-            Some(other) => Err(other),
-            None => Err(Said::Asleep),
-        }
+        let place = Place::take(count).ok_or(No::Busy)?;
+        let to = held.open(front::visit(app, None), WAY);
+        let to = to.map_err(|e| e.no.unwrap_or(No::Asleep))?;
+        Ok(Some((Sock::Line(to), place)))
     }
 }
 

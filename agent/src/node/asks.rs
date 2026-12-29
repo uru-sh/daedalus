@@ -24,11 +24,12 @@ use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use daedalus_core::net::line::{About, No};
 use daedalus_plan::document::MODELS;
 use serde_json::json;
 
+use super::front::carry;
 use super::front::http::Reader;
-use super::front::{carry, Ask, Said};
 use crate::core::shared::Shared;
 use crate::line::talk;
 use crate::net::Sock;
@@ -230,22 +231,20 @@ fn way(shared: &Shared, app: &App) -> Result<Sock, String> {
          computer has the model. Is it awake?"
             .to_string()
     };
-    let talk = shared.link.line.any(talk::ASK, WAY).ok_or_else(away)?;
-    let mut to = Sock::Line(talk);
-    let ask = Ask {
-        app: app.id.clone(),
-        computer: None,
+    let about = About {
+        from: Some(app.id.clone()),
+        ..talk::ASK.into()
     };
-    match ask.say(&mut to, Instant::now() + WAY) {
-        Some(Said::Go) => Ok(to),
-        Some(Said::Gone) => Err(format!(
+    let talk = shared.link.line.any(about, WAY);
+    talk.map(Sock::Line).map_err(|e| match e.no {
+        None | Some(No::Asleep) => away(),
+        Some(No::Busy) => "Too many requests at once. Ask again.".into(),
+        Some(_) => format!(
             "Your home does not know that {} may ask its models. It hears of an app within a \
              minute after it was put here.",
             app.name
-        )),
-        Some(Said::Full) => Err("Too many requests at once. Ask again.".into()),
-        _ => Err(away()),
-    }
+        ),
+    })
 }
 
 /// The shape every client of these models reads an error in.

@@ -32,7 +32,6 @@ use crate::controller::models::{by_line, Caller, Limits, Outside, Router, Seen, 
 use crate::core::allow::Entry;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
-use crate::line::talk;
 use crate::link::wire::{NodeKind, NodeState};
 use crate::net::Sock;
 use crate::node::models::LEMONADE;
@@ -42,8 +41,6 @@ use crate::node::{asks, permit};
 use crate::util::{write_atomic, Access, LockExt};
 
 const PATH: &str = "/api/v1";
-/// How long a computer has to take a request.
-const WAY: Duration = Duration::from_millis(1500);
 const DIAL: Duration = Duration::from_secs(2);
 /// How often what the computers have is remembered, with nobody asking.
 const LEARN: Duration = Duration::from_secs(20);
@@ -382,9 +379,7 @@ impl World for Arc<Home> {
         // Its line alone: a request is never sent in the clear.
         let key = self.one(&c.machine).and_then(|c| c.key).ok_or(Not::Left)?;
         let held = self.nodes.line().and_then(|l| l.held(&key));
-        let talk = held.and_then(|h| h.open(talk::MODEL, WAY).ok());
-        let said = talk.and_then(|t| by_line(t, &c.kind));
-        said.ok_or(Not::Silent)?.map(way)
+        by_line(&held.ok_or(Not::Silent)?, &c.kind).map(way)
     }
 
     fn wake(&self, _: &str) -> Result<(), String> {

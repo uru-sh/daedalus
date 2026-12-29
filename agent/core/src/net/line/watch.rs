@@ -8,8 +8,8 @@ use tokio::time::{sleep, timeout, Instant};
 
 use super::{story, wake::LOOK, How, Lines, Why};
 
-/// Each side asks this often whether the other is there: a talk without a
-/// name. That it arrived is the answer, whether or not anybody listens there.
+/// Each side asks this often whether the other is there: no talk
+/// at all. That it arrived is the answer, whether or not anybody listens there.
 pub(super) const BEAT: Duration = Duration::from_secs(3);
 /// How long nothing may come from the other side while it is asked. QUIC's own
 /// limit is the same, but it is only the shortest: over a slow or lossy way
@@ -99,7 +99,7 @@ impl Watched {
                 let (mut tx, _) = connection.open_bi().await.ok()?;
                 // Before whatever else waits to go.
                 let _ = tx.set_priority(1);
-                tx.write_all(&[0]).await.ok()?;
+                tx.write_all(&[0, 0]).await.ok()?;
                 let _ = tx.finish();
                 tx.stopped().await.ok()
             };

@@ -6,17 +6,24 @@
 //! way they always went when there is not. Updates never do: they come from
 //! the release feed, and a line has no talk by which one could.
 
+mod before;
+
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use daedalus_core::link::Away;
+use daedalus_core::meeting::address::{Address, Way};
 use daedalus_core::meeting::signed::Bytes32;
-use daedalus_core::net::line::{Held, Why};
+use daedalus_core::net::line::{Held, Relay, Why};
 use serde::{Deserialize, Serialize};
 
+pub use self::before::Before;
+use crate::identity::Identity;
+use crate::meeting::number;
 use crate::util::{write_atomic, Access};
 
-/// What a talk over the line is for. The other side drops any other name.
+/// What a talk over the line is for (`About::talk`). To any other the answer
+/// is that it is not known here.
 pub mod talk {
     /// The link (link/), as over TCP: its own TLS, keys and grants.
     pub const LINK: &str = "link";
@@ -53,9 +60,12 @@ pub fn away(held: &Held) -> Option<Away> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ask {
-    /// Its own signed note, once it has a line; its pass is for that address.
+    /// Its own signed note, once it has a line; its passes are for the address
+    /// there.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
+    pub address: Option<String>,
+    #[serde(flatten)]
+    pub before: Before,
 }
 
 /// The home's answer: nothing while it has no line.
@@ -64,12 +74,38 @@ pub struct Ask {
 pub struct Told {
     /// The home's signed note.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
-    /// Its relay, and the caller's pass there.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub relay: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pass: Option<String>,
+    pub address: Option<String>,
+    /// Its relays, each with the caller's pass there.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub relays: Vec<Relay>,
+    #[serde(flatten)]
+    pub before: Before,
+}
+
+/// This computer's own note, for as long as what it says is true.
+pub struct Mine {
+    way: Way,
+    pub address: String,
+    /// The same for agent 0.50 (`Before::note`).
+    pub before: String,
+}
+impl Mine {
+    /// Signs again when the way changed; `dir` is where the number is kept.
+    pub fn newest(mine: &mut Option<Self>, id: &Identity, dir: &Path, way: Way) -> Result<()> {
+        if mine.as_ref().is_some_and(|mine| mine.way == way) {
+            return Ok(());
+        }
+        let file = dir.join(number::FILE);
+        // The old shape first: the new one has the higher number, and wins.
+        let before = daedalus_core::meeting::before::sign(id, number::next(&file)?, &way)?;
+        let address = Address::sign(id, number::next(&file)?, vec![way.clone()])?;
+        *mine = Some(Self {
+            way,
+            address,
+            before,
+        });
+        Ok(())
+    }
 }
 
 /// What a computer keeps to call its home before any link is up.
@@ -81,9 +117,12 @@ pub struct Known {
     /// address is the same, and the note under the new key comes over the link.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed_by: Option<Bytes32>,
-    pub note: String,
-    pub relay: Option<String>,
-    pub pass: Option<String>,
+    #[serde(default)]
+    pub address: String,
+    #[serde(default)]
+    pub relays: Vec<Relay>,
+    #[serde(flatten)]
+    pub before: Before,
 }
 
 /// Both sides' file, private: the line's address key above all, so that the
@@ -104,7 +143,13 @@ impl Kept {
     /// other side only needs the next note.
     pub fn load(file: &Path) -> Self {
         let kept = std::fs::read(file).ok();
-        let kept = kept.and_then(|text| serde_json::from_slice(&text).ok());
+        let mut kept = kept.and_then(|text| serde_json::from_slice::<Self>(&text).ok());
+        // Written by 0.50.
+        let home = kept.as_mut().and_then(|kept| kept.home.as_mut());
+        if let Some(home) = home.filter(|home| home.address.is_empty()) {
+            home.address = home.before.note.clone().unwrap_or_default();
+            home.relays = home.before.relays();
+        }
         kept.unwrap_or_else(|| Self {
             address_key: Bytes32(*crate::identity::Identity::generate().seed()),
             on: false,

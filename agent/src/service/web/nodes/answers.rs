@@ -3,9 +3,9 @@
 //! models, its wake-up call, and the outside service.
 //!
 //! **The way** is the computer's direct line, whose other end asks its owner's
-//! settings itself (`talk::MODEL`, node/models.rs). An agent that does not know
-//! that talk, or one without a line, is reached at its address on the home's
-//! network, as every model was before.
+//! settings itself (`talk::MODEL`, node/models.rs), and whose no is the last word.
+//! One without a line is reached at its address on the home's network, as every
+//! model was before.
 //!
 //! **What is known** is read again for each request: the file with the names,
 //! whether each computer belongs and is connected, and what it allows. Only
@@ -18,7 +18,6 @@ use crate::controller::decisions::exec::routes;
 use crate::controller::link::Registry;
 use crate::controller::models::{by_line, Limits, Outside, Router, Seen, Way, World};
 use crate::core::allow::Entry;
-use crate::line::talk;
 use crate::link::wire::NodeState;
 use crate::net::Sock;
 use crate::util::{write_atomic, Access, LockExt};
@@ -35,8 +34,6 @@ use std::time::{Duration, Instant};
 const KEY: &str = "models-key";
 /// How long a reading of the computers' lists serves the next requests.
 const FRESH: Duration = Duration::from_secs(2);
-/// How long a computer has to take a request.
-const WAY: Duration = Duration::from_millis(700);
 const DIAL: Duration = Duration::from_secs(3);
 /// How long an outside service may say nothing.
 const OUTSIDE: Duration = Duration::from_secs(600);
@@ -203,10 +200,10 @@ impl Home {
         })
     }
 
-    /// None: it has no line, or an agent that does not know this talk.
+    /// None: it has no line.
     fn by_line(&self, node: &NodeSummary, kind: &str) -> Option<Result<Sock, Not>> {
         let held = self.registry.line()?.held(&key_of(node)?)?;
-        by_line(held.open(talk::MODEL, WAY).ok()?, kind)
+        Some(by_line(&held, kind))
     }
 }
 

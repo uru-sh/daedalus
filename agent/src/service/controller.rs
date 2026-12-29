@@ -179,7 +179,7 @@ fn lines(cfg: &Config, shared: &Shared, listener: Option<&link::Listener>) -> Op
     let opened = line::HomeLine::open(line::Place {
         keys: Arc::clone(&controller.keys),
         registry: Arc::downgrade(controller.nodes.as_ref()?),
-        server: crate::meeting::Server::ours(),
+        relays: vec![crate::meeting::Server::ours()],
         dir: paths::data_dir(),
         port: Some(listener.local_addr.port()),
         visits: Arc::new(crate::controller::visits::Visits::new(

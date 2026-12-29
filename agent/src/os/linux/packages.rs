@@ -93,7 +93,16 @@ pub fn gone() -> Result<(), Why> {
         let own = ["--force-confdef", "--force-confold", "--configure", "-a"];
         let _ = dpkg(&own, &[]);
     }
-    let plan = plan().map_err(Why::Failed)?;
+    let plan = plan().map_err(|why| {
+        // The installer brings what apt misses; this cannot.
+        let adding = data_dir().join(list::ADDING).exists();
+        let how = if adding {
+            ". An install stopped half way: install Daedalus again, then remove it"
+        } else {
+            ""
+        };
+        Why::Failed(format!("{}{how}", why.trim_end_matches('.')))
+    })?;
     let text = serde_json::to_vec(&plan).map_err(|e| Why::Failed(e.to_string()))?;
     write_atomic(&taking(), &text, Access::Mode(0o644)).map_err(|e| Why::Failed(e.to_string()))?;
     if plan.podman.is_some() {
@@ -283,6 +292,10 @@ fn there(name: &str) -> bool {
 }
 
 fn room(names: &[String]) -> u64 {
+    // Asked for none, dpkg says all.
+    if names.is_empty() {
+        return 0;
+    }
     let mut c = program("dpkg-query");
     c.args(["-W", "-f=${Installed-Size}\n"]).args(names);
     let said = stdout_or(c, SHORT, Text::Lossy).unwrap_or_default();

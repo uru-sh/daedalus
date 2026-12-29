@@ -30,6 +30,31 @@ pub fn agent() -> ureq::Agent {
         .clone()
 }
 
+/// Whether nobody answered, or only to say "not now": there is no internet, or
+/// the other side is down or busy. The same can be asked again later.
+pub fn no_answer(e: &ureq::Error) -> bool {
+    match e {
+        ureq::Error::Transport(t) => !matches!(
+            t.kind(),
+            ureq::ErrorKind::InvalidUrl | ureq::ErrorKind::UnknownScheme
+        ),
+        ureq::Error::Status(code, _) => *code == 429 || *code >= 500,
+    }
+}
+
+/// The same of a whole download, which may also have been cut on the way.
+pub fn offline(e: &anyhow::Error) -> bool {
+    use std::io::ErrorKind::{BrokenPipe, ConnectionAborted, ConnectionReset, TimedOut};
+    e.chain().any(|e| {
+        let cut = e.downcast_ref::<std::io::Error>().map(|e| e.kind());
+        e.downcast_ref().is_some_and(no_answer)
+            || matches!(
+                cut,
+                Some(BrokenPipe | ConnectionAborted | ConnectionReset | TimedOut)
+            )
+    })
+}
+
 /// For a long download: without a limit on the whole, but a silence ends it,
 /// so whoever reads can look up and stop.
 pub fn downloads() -> ureq::Agent {

@@ -235,13 +235,21 @@ fn without_the_internet_an_update_touches_nothing() {
     let f = Fake::new();
     run(&f, &runs('a')).unwrap();
     let ran = f.running();
-    let gone = Err("Dns Failed".into());
+    let gone = Err(checks::NO_ANSWER.into());
     f.0.borrow_mut().sizes.insert(image('c'), gone);
-    let why = move_on(&f).unwrap_err();
+    let mut r = with_list(&f);
+    let why = r.update("a").unwrap_err();
     assert_eq!(
         why,
-        "a could not be downloaded from example.org: Dns Failed. Nothing was started."
+        "a could not be downloaded from example.org: it does not answer now. Nothing was started."
     );
+    // It waits, and is not a refusal; a registry that says no is one.
+    assert!(r.offline);
+    f.0.borrow_mut()
+        .sizes
+        .insert(image('c'), Err("it answered 404".into()));
+    let mut r = with_list(&f);
+    assert!(r.update("a").is_err() && !r.offline);
     assert_eq!(f.running(), ran);
     assert!(!f
         .0

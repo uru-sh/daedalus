@@ -30,7 +30,8 @@ pub fn with_apps(dir: &Path, id: &Identity, stop: &Shutdown) -> (Alone, Arc<Orde
 pub fn say_home(placed: &Places, registry: &Registry) {
     let all = placed.all(registry).unwrap();
     let all = all.iter().map(|p| {
-        let why = p.refused.as_deref().unwrap_or_default();
+        let why = p.refused.as_deref().or(p.said.as_deref());
+        let why = why.unwrap_or_default();
         let flags = [(p.data, "data"), (p.gone, "gone"), (p.sent, "sent")];
         let flags = flags.iter().filter(|(is, _)| *is).map(|(_, f)| *f);
         let flags = flags.collect::<Vec<_>>().join("+");
@@ -305,6 +306,25 @@ fn a_computer_that_is_away_does_it_when_it_is_back_and_once() {
     home.wait("placed", "notes Waiting  ;", 10);
     home.tell("off notes");
     home.wait("placed", "", 5);
+}
+
+#[test]
+fn a_computer_without_internet_waits_and_does_it_when_there_is() {
+    let (_world, mut home, a, mut node) = two("run-offline");
+    node.tell("lacks internet");
+    std::thread::sleep(Duration::from_millis(100));
+    home.tell(&format!("put notes {}", on(&a, "studio")));
+    has(&home, "placed", "does not answer now", 30);
+    has(&home, "placed", "notes Waiting", 1);
+    has(&node, "apps", "runs  folders  secrets  ", 5);
+    // A person who does not want to wait has the last word.
+    home.tell("off notes");
+    home.wait("placed", "", 40);
+    home.tell(&format!("put notes {}", on(&a, "studio")));
+    has(&home, "placed", "does not answer now", 30);
+    node.tell("lacks nothing");
+    home.wait("placed", RUNS, 70);
+    node.wait("apps", &up("notes", 1), 5);
 }
 
 #[test]

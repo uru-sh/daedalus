@@ -4,7 +4,6 @@
 use std::collections::VecDeque;
 use std::fmt;
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -80,9 +79,8 @@ impl Story {
     }
 
     pub fn tell(&self, line: u64, what: impl Into<String>) {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let event = Event {
-            at: now.map_or(0, |t| t.as_millis() as u64),
+            at: crate::time::unix().as_millis() as u64,
             line,
             what: what.into(),
         };

@@ -38,7 +38,7 @@ impl Life {
     fn new() -> Self {
         Self {
             start: Instant::now(),
-            wall: SystemTime::now(),
+            wall: crate::time::wall(),
         }
     }
     fn left(&self) -> Duration {

@@ -18,7 +18,7 @@ impl Clocks {
     pub fn now() -> Self {
         Self {
             still: Instant::now(),
-            on: SystemTime::now(),
+            on: crate::time::wall(),
         }
     }
 

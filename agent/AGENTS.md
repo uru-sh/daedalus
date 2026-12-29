@@ -38,7 +38,7 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   controller once and is not stored, logged or answered.
 - **A model request that was sent is never sent again.** A computer that stops half way is an error
   in words, never a whole answer.
-- iroh is async and stays inside `core/src/net/line.rs`; the agent itself is threads.
+- iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Hacks
 

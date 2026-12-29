@@ -395,7 +395,7 @@ protected DACL on Windows — set as it is created.
 ## The direct line
 
 One line between a computer and its home for everything the two say to each
-other, over iroh (`core/src/net/line.rs`, the only file that knows it): straight
+other, over iroh (`core/src/net/line.rs` and `line/` beside it, the only place that knows it): straight
 from one to the other where their networks allow it, else through the home's
 relay, which cannot read it. Its maker's servers are never used.
 

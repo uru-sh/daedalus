@@ -19,7 +19,7 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 
 | What | Where |
 |---|---|
-| The line. **The only file that may name iroh** | `agent/core/src/net/line.rs` |
+| The line. **The only place that may name iroh** | `agent/core/src/net/line.rs`, `agent/core/src/net/line/` |
 | Is it over, did we sleep / the last 200 events | `agent/core/src/net/line/` `wake.rs`, `story.rs` |
 | The virtual networks | `agent/lab/` |
 | The signed address note | `agent/core/src/meeting/address.rs` |

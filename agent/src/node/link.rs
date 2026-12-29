@@ -119,8 +119,6 @@ const MOVED: &str = "going on over the direct line";
 const NO_ADDRESS: &str = "your home has no address on this network, and its line does not answer";
 /// Why a link over the line ends when the line does. It calls again at once.
 const LINE_OVER: &str = "the direct line to your home ended";
-/// How often a link that waits to try again looks whether it need not.
-const NEWS_CHECK: Duration = Duration::from_millis(250);
 /// How long a DNS-found address is used before the record is asked again.
 const REDISCOVER: Duration = Duration::from_secs(10 * 60);
 /// How long the loop waits when there is no controller to try.
@@ -235,28 +233,6 @@ pub fn run_loop(
     )
 }
 
-/// Wait `total`, cut short by a stop (true) or by the link's keys moving
-/// past `seen` (shared/link.rs `LinkHub::set_keys`); other nudges are slept
-/// through. This computer waking up ends the wait too, and its relay coming
-/// back (`NodeLine::news`).
-fn wait_keys(stop: &Shutdown, shared: &Shared, seen: u64, total: Duration) -> bool {
-    let until = Instant::now() + total;
-    let news = shared.link.line.news();
-    loop {
-        let nudges = stop.nudges();
-        if shared.link.keys().1 != seen || shared.link.line.news() != news {
-            return false;
-        }
-        let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return stop.is_stopped();
-        }
-        if stop.wait_nudged(nudges, left.min(NEWS_CHECK)) {
-            return true;
-        }
-    }
-}
-
 /// `run_loop` on the config.toml at `config_path`, where a rotation
 /// re-pins; the keys it follows are the service's (`LinkHub::keys`), set
 /// here from `cfg` and moved by a pairing or a new tunnel.
@@ -336,7 +312,7 @@ pub fn run_loop_at(
                 l.controller_fingerprint = None;
                 l.error = None;
             });
-            if wait_keys(&stop, &shared, keys_at, IDLE_RETRY) {
+            if shared.link.wait(&stop, keys_at, IDLE_RETRY) {
                 return;
             }
             continue;
@@ -375,7 +351,7 @@ pub fn run_loop_at(
                     l.connected = false;
                     l.error = None;
                 });
-                if wait_keys(&stop, &shared, keys_at, IDLE_RETRY) {
+                if shared.link.wait(&stop, keys_at, IDLE_RETRY) {
                     return;
                 }
                 continue;
@@ -387,7 +363,7 @@ pub fn run_loop_at(
                     l.connected = false;
                     l.error = Some(e);
                 });
-                if wait_keys(&stop, &shared, keys_at, IDLE_RETRY) {
+                if shared.link.wait(&stop, keys_at, IDLE_RETRY) {
                     return;
                 }
                 continue;
@@ -532,7 +508,7 @@ pub fn run_loop_at(
                 BACKOFF_MAX
             }
         };
-        if wait_keys(&stop, &shared, keys_at, wait) {
+        if shared.link.wait(&stop, keys_at, wait) {
             return;
         }
     }

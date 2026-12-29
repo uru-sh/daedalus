@@ -89,6 +89,33 @@ fn an_app_is_brought_by_its_fingerprint_and_never_by_its_tag() {
     assert_eq!(pulls(&f).len(), 1);
 }
 
+/// What its maker says is new comes with the version it is of, and not where
+/// that version is only built again.
+#[test]
+fn the_newer_version_says_what_is_new() {
+    let notes = daedalus_pins::Notes {
+        new: vec!["Faster search".into()],
+        ..Default::default()
+    };
+    let told = |version: &str, runs: &Plan| {
+        let f = Fake::new();
+        run(&f, runs).unwrap();
+        let mut r = f.runner();
+        r.tested = list_with(|a| {
+            a.now.version = version.into();
+            a.now.notes = Some(notes.clone());
+        });
+        let now = crate::node::containers::report(&mut r, None);
+        let newer = now.apps[0].newer.clone().unwrap();
+        (newer.version, newer.notes)
+    };
+    assert_eq!(told("3", &runs('a')), ("3".into(), Some(notes.clone())));
+    let again = image('f').replace("app@", "app:3@");
+    let mut a = app("a", 'f');
+    a["runs"]["web"]["image"] = json!(again);
+    assert_eq!(told("3+1", &plan(&[("a", a)])), ("3".into(), None));
+}
+
 #[test]
 fn an_app_says_its_version_and_the_newer_tested_one() {
     let f = Fake::new();

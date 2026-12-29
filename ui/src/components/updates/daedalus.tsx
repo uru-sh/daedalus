@@ -153,10 +153,7 @@ export function DaedalusUpdate({ e }: { e: EngineFacts }) {
         </p>
       )}
       {e.release?.notes != null && (
-        <section className="flex flex-col gap-2">
-          <h3 className="m-0 font-bold text-body">New in {nameOf(e.release)}</h3>
-          <WhatsNew notes={e.release.notes} />
-        </section>
+        <WhatsNew notes={e.release.notes} title={`New in ${nameOf(e.release)}`} />
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button

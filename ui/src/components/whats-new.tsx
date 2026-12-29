@@ -14,7 +14,16 @@ export const pageOf = (n: Notes): string | null => (n.all.startsWith('https://')
  * What is new in a version, of Daedalus or of an app: what to know before the update first and
  * whole, then the first few changes in the words of who made it.
  */
-export function WhatsNew({ notes, className }: { notes: Notes; className?: string }) {
+export function WhatsNew({
+  notes,
+  title,
+  className,
+}: {
+  notes: Notes
+  /** Over what is new, where nothing beside it says of which version. */
+  title?: string
+  className?: string
+}) {
   const count = countOf(notes)
   const page = pageOf(notes)
   if (notes.before.length === 0 && notes.new.length === 0 && page === null) return null
@@ -28,7 +37,9 @@ export function WhatsNew({ notes, className }: { notes: Notes; className?: strin
       )}
       {notes.new.length > 0 && (
         <>
-          {notes.before.length > 0 && <p className="m-0 font-semibold">New</p>}
+          {(title !== undefined || notes.before.length > 0) && (
+            <p className="m-0 font-semibold">{title ?? 'New'}</p>
+          )}
           <Few of={notes.new} className="text-muted-foreground" />
         </>
       )}

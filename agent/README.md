@@ -1201,7 +1201,9 @@ Daedalus itself is too. Updates compare the **build** (`0.47.0`): the
 crate's version and the tag. A release carries both in `about.json`, an
 asset its signed manifest names, so a machine can call a build it does not
 run yet by its name; where nothing says the name, the build is shown. The
-agents from before 0.47.0 leave that asset alone and show builds.
+agents from before 0.47.0 leave that asset alone and show builds. What is new
+is in it too, made short, from the notes that came with each change
+([`notes/README.md`](notes/README.md)).
 
 The version an agent reports names the build exactly. A release is the
 crate's version alone (`0.25.0`), built by CI from the tag. Every other

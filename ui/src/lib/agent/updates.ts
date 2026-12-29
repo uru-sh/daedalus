@@ -30,12 +30,19 @@ export function called(build: string, ...from: Says[]): string {
   return release(build)
 }
 
-/** What is new in the version that comes to a computer, or in the one it runs. */
-export function newsOf(s: StatusDocument): { build: string; notes: Notes } | null {
+/**
+ * What is new in the version that comes to a computer, or else in the one it runs, where nothing is
+ * left to know before the update.
+ */
+export function newsOf(
+  s: Pick<StatusDocument, 'update_ready' | 'update_available' | 'version' | 'notes'>,
+): { build: string; notes: Notes } | null {
+  const runs = s.version.split('+')[0]
   for (const build of [s.update_ready, s.update_available, s.version]) {
     const bare = build?.split('+')[0]
     const notes = bare === undefined ? undefined : s.notes?.[bare]
-    if (bare !== undefined && notes !== undefined) return { build: bare, notes }
+    if (bare === undefined || notes === undefined) continue
+    return { build: bare, notes: bare === runs ? { ...notes, before: [] } : notes }
   }
   return null
 }

@@ -71,10 +71,7 @@ export function Updates({ v: { d, here }, ed }: { v: View; ed: PolicyEditor | nu
         wrong={ed?.wrong('agentPin') ?? wrong}
         below={
           news !== null && (
-            <div className="mt-3 flex flex-col gap-2">
-              <p className="m-0 font-semibold text-ui">New in {name(news.build)}</p>
-              <WhatsNew notes={news.notes} />
-            </div>
+            <WhatsNew notes={news.notes} title={`New in ${name(news.build)}`} className="mt-3" />
           )
         }
       >

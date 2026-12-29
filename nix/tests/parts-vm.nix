@@ -60,6 +60,11 @@ let
     "board-database-ready"
     "podman-network-parts-board-net"
   ];
+  # What every app's containers need first.
+  before = [
+    "podman-rootless-ready"
+    "podman-network-traefik-net"
+  ];
   apps = good.fleet.appsUser;
   appsAccount = {
     inherit (apps) user group home;
@@ -85,13 +90,31 @@ let
     };
   };
 
+  # ── NixOS, an app's folder put in and taken out ──────────────────────────
+  home = host.config;
+  put = import ../lib/manifest/folders-in.nix { inherit lib; } {
+    root = ./folder-run;
+    all = true;
+  };
+  withFolder =
+    (host.extendModules {
+      modules = map (app: import ../lib/manifest/folder.nix app lib) put.apps ++ [
+        {
+          fleet = {
+            folders.own = lib.mkAfter [ put.source ];
+            modules.shelf.enable = true;
+            images.shelf = images.own.reference;
+          };
+        }
+      ];
+    }).config;
+  # All that the folder brings: every unit and data folder the home has not.
+  more = of: lib.subtractLists (lib.attrNames (of home)) (lib.attrNames (of withFolder));
+  itsUnits = map (lib.removeSuffix ".service") (more (c: c.systemd.units));
+  itsFolders = more (c: c.fleet.statePaths);
+
   # ── NixOS, the page opened through the agent's own front ──────────────────
-  movedUnits = [
-    "podman-rootless-ready"
-    "podman-network-traefik-net"
-    "daedalus-front-guard"
-  ]
-  ++ parts;
+  movedUnits = before ++ [ "daedalus-front-guard" ] ++ parts;
 
   # ── the agent ────────────────────────────────────────────────────────────
   run =
@@ -189,11 +212,7 @@ in
         };
         config = {
           systemd.units =
-            unitsOf good [
-              "podman-rootless-ready"
-              "podman-network-traefik-net"
-            ]
-            // lib.optionalAttrs (config.running != null) (unitsOf config.running parts);
+            unitsOf good before // lib.optionalAttrs (config.running != null) (unitsOf config.running parts);
           specialisation = {
             never.configuration.running = lib.mkForce (hostWith { } silent);
             gone.configuration.running = lib.mkForce null;
@@ -205,6 +224,39 @@ in
       ACCOUNT = appsAccount;
       IMAGE = images.plain.reference;
       ROWS = lib.findFirst (lib.hasSuffix "/rows") (throw "no rows") places;
+    };
+  };
+
+  folder = pkgs.testers.runNixOSTest {
+    name = "folder";
+    skipTypeCheck = true;
+    skipLint = true;
+    nodes.machine = {
+      imports = [
+        images.machine
+        hostUser
+      ];
+      systemd = {
+        units = unitsOf home before;
+        # Where a home keeps the secrets it makes.
+        tmpfiles.rules = [ "d ${home.fleet.machineState} 0700 ${apps.user} ${apps.group} -" ];
+      };
+      specialisation.shelf.configuration.systemd = {
+        units = unitsOf withFolder itsUnits;
+        services.its-folders = {
+          wantedBy = [ "multi-user.target" ];
+          before = map (unit: "${unit}.service") itsUnits;
+          serviceConfig.Type = "oneshot";
+          script = "install -d -o ${apps.user} -g ${apps.group} ${lib.escapeShellArgs itsFolders}";
+        };
+      };
+    };
+    testScript = script ./folder-vm.py {
+      ACCOUNT = appsAccount;
+      IMAGE = images.plain.reference;
+      NET = lib.removePrefix "podman-network-" (lib.last before);
+      LIST = "${./remove-vm/list.sh}";
+      ROWS = lib.findFirst (lib.hasSuffix "/rows") (throw "no rows") itsFolders;
     };
   };
 

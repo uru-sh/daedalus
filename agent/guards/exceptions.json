@@ -307,7 +307,7 @@
     "apps: nix/tests/parts-vm.nix": 1,
     "apps: nix/tests/plan.nix": 2,
     "apps: nix/tests/real-life-vm.py": 2,
-    "apps: nix/tests/remove-vm/test.py": 4,
+    "apps: nix/tests/remove-vm/test.py": 2,
     "apps: nix/tests/tested/once-test.sh": 1,
     "apps: ui/src/components/apps/access.tsx": 1,
     "apps: ui/src/components/apps/app-hero.tsx": 1,

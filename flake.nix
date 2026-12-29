@@ -131,6 +131,8 @@
         # An app of three parts, as NixOS runs it and as the agent does.
         vmtest-parts-nixos = partsTest.nixos;
         vmtest-parts-agent = partsTest.agent;
+        # An app's folder put in a home on NixOS, and taken out again.
+        vmtest-folder = partsTest.folder;
         # The same app, opened through the agent's own front.
         vmtest-front = partsTest.front;
         # A version that changes what an app kept, and the way back from it.

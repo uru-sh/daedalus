@@ -23,7 +23,8 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | Is it over / did we sleep / the last 200 events | in that folder: `watch.rs` / `wake.rs` / `story.rs` |
 | Who may come in / our end, made and made again / one line, how much may wait | there too: `door.rs` / `end.rs`, `relay.rs` / `held.rs` |
 | How a talk begins and is answered | there too: `about.rs` |
-| What agent 0.50 says differently, and nothing else does | the three `before.rs`: beside `address.rs`, in `net/line/`, in `agent/src/line/` |
+| A light node: the conversation of a phone, and what it opens at home / the way home, kept and asked for | `agent/core/src/link/light.rs` / `agent/core/src/net/home/node.rs` (a computer uses this one too) |
+| What agent 0.50 says differently, and nothing else does | the four `before.rs`: beside `address.rs`, in `net/line/`, in `net/home/`, in `agent/src/line/` |
 | The virtual networks | `agent/lab/` |
 | The signed address note | `agent/core/src/meeting/address.rs` |
 | A home's pass to its relay | `agent/core/src/meeting/pass.rs` |
@@ -31,8 +32,6 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | A computer's end / the home's end | `agent/src/node/line.rs` / `agent/src/controller/line.rs` |
 | The relay and the meeting server | `agent/meet/`, `nix/modules/meeting/` |
 | The format on the wire. **Change it here first** | `agent/core/src/net/SPEC.md`: the note, the protocol, the talks. `agent/core/src/meeting/SPEC.md`: the code, signed texts, passes |
-
-> **Not all of it is true in the code yet** (2026-12-28). The link still has its own encryption inside a talk (rule 6; its heartbeat stays for the TCP link and for agents of 0.50). When you finish it, delete it here.
 
 **When a line is over.** We slept (`wake.rs`): once a second a look at both clocks, and they differ by 3 s. Then every line is hung up, our end of iroh starts again (it may trust a dead connection to the relay for 20 s), and the call is made again. A program that only stood still, for up to 8 s, did **not** sleep. No path in three looks (`watch.rs`). A beat of our own, one byte, is out unanswered, and nothing comes for 8 s, or things come and nothing of ours is confirmed for 30 s; nobody has to listen for the beat. The talks end with an error at that moment.
 
@@ -66,6 +65,8 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | "iroh notices sleep" | Not where the clock stands still in sleep (Linux, Mac). `wake.rs` does |
 | "A late look at the clock is a sleep" | A home that was too busy to run for 5 s hung up on everybody. Awake, both clocks go on together. On Windows both go on in sleep too, so there only 9 s count |
 | "The beat is late, so the line is dead" | On 300 kbit/s it waits 8 s and more behind an upload that moves. So anything that comes counts. A line dead one way is still seen: the side that hears nothing hangs up, 14 s in all. We tried to count confirmations alone (9 s): they wait behind the upload too, and one of four was cut |
+| "It has a path open, so `how()` says which" | iroh keeps one chosen path for each *computer*, not for each line. After a line died and the next one came, the choice could stay with the dead path, and the new line had none: `watch.rs` hung up a line that worked, every 3 s. So the first open path counts too |
+| "This request got no answer: tell the line" | Never. `failed()` is for a call that did not come up. Told from a visit, it ended a new line and made the next call wait up to 60 s: a phone that left home with an app open never came back |
 | "Tell iroh the network changed" | Harmless, and it did not shorten the silence after waking in another network (8.4 s). Hanging up did (0.4 s), and in 1 of 40 iroh went on with its old connection to the relay (9.6 s). So we hang up **and** start our end again: 81 of 81 under 1.7 s |
 | "More addresses in a call are better" | On a network that lets UDP out one way only, the full list made **every call fail**. First the relay and the near addresses, then the rest |
 | "Give the small message priority" | It orders only what leaves *us*. The wait is in the router's queue, which CUBIC fills: 0.45 s beside a copy on 20 Mbit/s. Not solved |

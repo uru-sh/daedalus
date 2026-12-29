@@ -54,6 +54,8 @@ With several relays each computer is at the nearest that answers, and a call goe
 ## What it costs to do nothing
 At the relay only: 3,000 packets and 1.4 MB an hour. With a line: 20,000 to 29,000 packets and 3.6 to 4.6 MB, of which our beat is about two fifths. Without our beat (agent 0.50) 14,000 and 2.8 MB. Leaving out iroh's own keep-alive beside our beat saves nothing.
 
+A phone with the app open, in both directions: 8,450 packets and 2.1 MB an hour on the direct way, 10,000 and 2.2 MB by relay (the lab: `phone-idle`). It is nearly all iroh looking after its paths, at the slowest it takes. The app of 0.50, through its tunnel: 3,450 and 0.7 MB, without what WireGuard adds. With the app closed nothing is sent.
+
 ## What others can see
 - **The relay**: both iroh keys, both addresses, when, how much.
 - **The network**: UDP packets, or an ordinary HTTPS connection to the relay's name.

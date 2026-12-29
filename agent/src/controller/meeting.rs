@@ -18,7 +18,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, ensure, Context, Result};
 use daedalus_core::meeting::{
-    address::{Address, Reach},
+    address::{self, Way},
+    before,
     code::Code,
     pass::{For, Pass},
     room,
@@ -289,18 +290,18 @@ impl Meetings {
         });
     }
 
+    /// In the shape of agent 0.50, which a newer computer and a newer phone
+    /// read too: a home's own address needs no more than one way. It goes with
+    /// `daedalus_core::meeting::before`.
     fn note(&self) -> Result<String> {
-        let reach = Reach {
-            kind: "home/1".into(),
+        let way = Way {
+            kind: address::HOME.into(),
             address: self.home.origin.clone(),
             relays: vec![],
             direct: (self.home.at)(),
         };
-        Address::sign(
-            &self.home.keys.forward(),
-            number::next(&self.home.number)?,
-            reach,
-        )
+        let number = number::next(&self.home.number)?;
+        before::sign(&self.home.keys.forward(), number, &way)
     }
 
     fn meet(&self, id: &str, linked: bool, stop: &Arc<AtomicBool>) -> Result<()> {

@@ -92,7 +92,7 @@ impl Program {
         .unwrap();
         let pass = For::Line(line.address());
         let pass = Pass::sign(home, &self.name(), pass, now()).unwrap();
-        line.set_relay(&relay(Some(pass))).unwrap();
+        line.set_relays(&[relay(Some(pass))]).unwrap();
         line
     }
 }
@@ -106,6 +106,23 @@ fn callers(line: &Line, known: &[&Identity]) -> mpsc::Receiver<Held> {
     line.answer(speaks, move |held| drop(tx.lock().unwrap().send(held)))
         .unwrap();
     rx
+}
+
+/// One talk on it is given back what it says.
+fn echo(there: Held) {
+    std::thread::spawn(move || {
+        let asked = there.talks().unwrap().recv().unwrap();
+        assert_eq!(asked.about.talk, "hello");
+        let mut one = asked.yes().unwrap();
+        let mut said = String::new();
+        one.read_to_string(&mut said).unwrap();
+        one.write_all(said.as_bytes()).unwrap();
+        one.shutdown(Shutdown::Write).unwrap();
+        // Until the other side has it and leaves.
+        while !there.ended() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
 }
 
 fn me<'a>(id: &'a Identity, name: &'a str) -> Me<'a> {
@@ -193,27 +210,22 @@ fn the_line_goes_to_the_computer_that_was_met_and_no_other() {
     // Only through the relay: what a note says of direct addresses is left
     // out, so this also proves the relay carries.
     let note = |line: &Line, id: &Identity| {
-        let mut reach = line.reach();
-        assert!(!reach.relays.is_empty());
-        reach.direct.clear();
-        let text = Address::sign(id, 1, reach).unwrap();
+        let mut way = line.way();
+        assert!(!way.relays.is_empty());
+        way.direct.clear();
+        let text = Address::sign(id, 1, vec![way]).unwrap();
         Address::open(&text, &id.public_key().to_bytes()).unwrap()
     };
     let to = note(&at_a, home);
     let heard = callers(&at_a, &[b]);
     let line = at_b.dial(&to, wait).unwrap();
     assert_eq!(line.peer, home.public_key().to_bytes());
+    let there = heard.recv_timeout(wait).unwrap();
+    assert_eq!(there.peer, b.public_key().to_bytes());
+    echo(there);
     let mut talk = line.open("hello", wait).unwrap();
     talk.write_all(b"hello").unwrap();
     talk.shutdown(Shutdown::Write).unwrap();
-    let there = heard.recv_timeout(wait).unwrap();
-    assert_eq!(there.peer, b.public_key().to_bytes());
-    let (what, mut one) = there.talks().unwrap().recv_timeout(wait).unwrap();
-    assert_eq!(what, "hello");
-    let mut said = String::new();
-    one.read_to_string(&mut said).unwrap();
-    one.write_all(said.as_bytes()).unwrap();
-    one.shutdown(Shutdown::Write).unwrap();
     let mut back = String::new();
     talk.read_to_string(&mut back).unwrap();
     assert_eq!(back, "hello");
@@ -223,9 +235,9 @@ fn the_line_goes_to_the_computer_that_was_met_and_no_other() {
 
     // `evil` signs a note with b's address: the caller reaches b, and b is
     // not evil.
-    let mut stolen = at_b.reach();
+    let mut stolen = at_b.way();
     stolen.direct.clear();
-    let text = Address::sign(evil, 1, stolen).unwrap();
+    let text = Address::sign(evil, 1, vec![stolen]).unwrap();
     let to = Address::open(&text, &evil.public_key().to_bytes()).unwrap();
     let _b = callers(&at_b, &[home]);
     // The caller is told who it was.
@@ -249,7 +261,7 @@ fn the_relay_serves_only_a_pass_of_a_known_home_for_that_address() {
         let line = Line::start(&stranger, setup(vec![])).unwrap();
         let pass = pass(&line);
         let url = p.url.clone();
-        line.set_relay(&Relay { url, pass }).unwrap();
+        line.set_relays(&[Relay { url, pass }]).unwrap();
         // Without the UDP port a computer gives up on it first, about 3 s.
         !line.online(Duration::from_secs(6))
     };

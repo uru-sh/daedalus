@@ -245,10 +245,12 @@ fn a_computer_away_for_weeks_finds_back() {
     let pass = |file: &Path| {
         let known = Kept::load(file).home.unwrap();
         let server = world.url.split_once("://").unwrap().1;
-        Pass::open_ended(&known.pass.unwrap(), server, unix()).unwrap()
+        Pass::open_ended(known.relays[0].pass.as_ref().unwrap(), server, unix()).unwrap()
     };
     until("a pass", 10, || {
-        Kept::load(&file).home.is_some_and(|h| h.pass.is_some())
+        Kept::load(&file)
+            .home
+            .is_some_and(|h| h.relays.iter().any(|r| r.pass.is_some()))
     });
     let good = pass(&file);
     node.kill();
@@ -257,7 +259,7 @@ fn a_computer_away_for_weeks_finds_back() {
         serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let server = Server::at(&world.url).name;
     let ended = unix() - 30 * 24 * 3600;
-    known["home"]["pass"] = Pass::sign(&world.home, &server, good.used_for, ended)
+    known["home"]["relays"][0]["pass"] = Pass::sign(&world.home, &server, good.used_for, ended)
         .unwrap()
         .into();
     std::fs::write(&file, known.to_string()).unwrap();

@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use anyhow::{bail, ensure, Context, Result};
 use daedalus_core::meeting::{
+    address,
     code::Code,
     room::{self, No},
     talk::{Answer, Me, Met, SaidNo, System, Whose},
@@ -105,10 +106,8 @@ pub fn is_code(text: &str) -> bool {
 
 /// The home's note (`home/1`) says where its computers call it.
 fn home(met: &Met) -> Result<Home> {
-    let reach = met.address.as_ref().map(|a| &a.reach);
-    let all = reach
-        .filter(|r| r.kind == "home/1")
-        .map_or(&[][..], |r| &r.direct);
+    let way = met.address.as_ref().and_then(|a| a.way(address::HOME));
+    let all = way.map_or(&[][..], |way| &way.direct);
     // A home on two networks is called where it answers; nowhere: its first.
     let answers = match all.len() {
         2.. => crate::net::answering(all).into_iter().next(),

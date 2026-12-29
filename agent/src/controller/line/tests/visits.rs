@@ -36,9 +36,9 @@ pub fn with_front(
     let shared = Arc::new(shared);
     let (ordered, all) = (ordered.clone(), Arc::downgrade(&shared));
     let older = std::env::var(format!("{ROLE}_OLDER")).is_ok();
-    crate::node::models::answer(&shared, move |talk| {
+    crate::node::models::answer(&shared, move |asked| {
         if let Some(shared) = all.upgrade().filter(|_| !older) {
-            ordered.talk(talk, shared.link.who.holder());
+            ordered.talk(asked, shared.link.who.holder());
         }
     });
     if let Ok(port) = std::env::var(format!("{ROLE}_FRONT")) {

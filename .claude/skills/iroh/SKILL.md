@@ -22,15 +22,17 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | The line. **The only place that may name iroh** | `agent/core/src/net/line.rs`, `agent/core/src/net/line/` |
 | Is it over / did we sleep / the last 200 events | in that folder: `watch.rs` / `wake.rs` / `story.rs` |
 | Who may come in / our end, made and made again / one line, how much may wait | there too: `door.rs` / `end.rs`, `relay.rs` / `held.rs` |
+| How a talk begins and is answered | there too: `about.rs` |
+| What agent 0.50 says differently, and nothing else does | the three `before.rs`: beside `address.rs`, in `net/line/`, in `agent/src/line/` |
 | The virtual networks | `agent/lab/` |
 | The signed address note | `agent/core/src/meeting/address.rs` |
 | A home's pass to its relay | `agent/core/src/meeting/pass.rs` |
 | The names of the talks, and what is kept | `agent/src/line.rs` |
 | A computer's end / the home's end | `agent/src/node/line.rs` / `agent/src/controller/line.rs` |
 | The relay and the meeting server | `agent/meet/`, `nix/modules/meeting/` |
-| The format on the wire. **Change it here first** | `agent/core/src/meeting/SPEC.md` |
+| The format on the wire. **Change it here first** | `agent/core/src/net/SPEC.md`: the note, the protocol, the talks. `agent/core/src/meeting/SPEC.md`: the code, signed texts, passes |
 
-> **Not all of it is true in the code yet** (2026-12-28). The link still has its own encryption inside a talk (rule 6; its heartbeat stays for the TCP link and for agents of 0.50), and the note still holds one way (rule 9). When you finish one of them, delete it here.
+> **Not all of it is true in the code yet** (2026-12-28). The link still has its own encryption inside a talk (rule 6; its heartbeat stays for the TCP link and for agents of 0.50). When you finish it, delete it here.
 
 **When a line is over.** We slept (`wake.rs`): once a second a look at both clocks, and they differ by 3 s. Then every line is hung up, our end of iroh starts again (it may trust a dead connection to the relay for 20 s), and the call is made again. A program that only stood still, for up to 8 s, did **not** sleep. No path in three looks (`watch.rs`). A beat of our own, one byte, is out unanswered, and nothing comes for 8 s, or things come and nothing of ours is confirmed for 30 s; nobody has to listen for the beat. The talks end with an error at that moment.
 
@@ -44,13 +46,13 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 6. **No encryption, heartbeat or numbered requests on top of a talk.** A talk has the first two from the line, and is itself the third.
 7. **Every wait has an end, and "asleep" is an ordinary answer.** Say which computer did not answer.
 8. **Updates never travel over the line.** They come over HTTPS, so two versions that cannot talk can still both update.
-9. **Anything signed refuses fields it does not know.** So its next shape has to be possible *before* it is needed: lists instead of single things.
+9. **Anything signed refuses fields it does not know.** So its next shape has to be possible *before* it is needed: a list, of which each skips what it does not know. A new way is one more in the note, a new protocol one more name in `PROTOCOLS`, a new thing to say a new talk. What each side does with an unknown one is in the tables of `net/SPEC.md`.
 10. **The relay and the logs say how much, never who with whom.**
 
 ## 3. Before you change it
 
 1. Read the part of `inside.md` that you touch. Do not trust a comment about a timer; read the code of the version we pin.
-2. Does it change bytes on the wire or on a disk? Then SPEC.md first, and answer: what does yesterday's version do with this?
+2. Does it change bytes on the wire or on a disk? Then `net/SPEC.md` first, and answer: what does yesterday's version do with this?
 3. Run the lab scenario nearest to your change **before and after** ([lab.md](lab.md)). If there is none, write one.
 4. A thing that happens now and then needs numbers: run it 20 times. The worst fault we found showed up in one of three tries.
 5. In the unit tests two lines on one computer meet over loopback. That proves the talks and the rules. It says nothing about routers, sleep or moving.
@@ -71,6 +73,7 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | "One talk does not hold up another" | Only while the line has room for all of them. What nobody reads stays where it is, for good: with 8 MB for the line and 1.25 MB a talk, seven paused talks stopped everything, and the line still said "direct". So the line's limit is counted from the talks' (`WAITING`). Change one only with the other, and `TALKS` too |
 | "It works without the relay's UDP port" | It works *relayed*. Two home routers never go direct then. UDP 7842 must be open on a real relay |
 | "A new pass is given to the relay" | iroh comes back with the first one it had. `old_pass` says when a new start is needed |
+| "A talk opened is a talk" | `open` waits for the answer. In a test the other side has to answer on a thread of its own, or both wait |
 | "Two of ours in one test" | One runtime for the whole process. Two computers in two networks need two processes |
 | "A stranger learns nothing" | Who knows a computer's iroh key and relay can learn its network addresses by calling (iroh #4807) |
 

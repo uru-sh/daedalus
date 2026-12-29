@@ -20,12 +20,18 @@ pub fn at() -> ProvidersPolicy {
 /// In the home's process: asks for three pieces of an answer, each of which
 /// the server gives when the test lets it.
 pub fn ask(held: Option<Held>, what: &str) {
-    let Some(talk) = held.and_then(|h| h.open(what, Duration::from_secs(2)).ok()) else {
+    let Some(held) = held else {
         return say("model", "no line");
     };
+    let what = what.to_string();
     std::thread::spawn(move || {
-        let mut to = match by_line(talk, LEMONADE) {
-            None => return say("model", "does not know"),
+        // Of another kind, or another talk.
+        if what != talk::MODEL {
+            let no = held.open(what.as_str(), Duration::from_secs(2)).err();
+            return say("model", &format!("{:?}", no.and_then(|e| e.no)));
+        }
+        let mut to = match by_line(&held, LEMONADE) {
+            None => return say("model", "not known there"),
             Some(Err(not)) => return say("model", &format!("{not:?}")),
             Some(Ok(to)) => to,
         };
@@ -90,11 +96,10 @@ fn the_home_asks_a_computers_models_and_its_owner_has_the_last_word() {
     assert!(server.accept().is_err());
     server.set_nonblocking(false).unwrap();
 
-    // Allowed again, and an agent that does not know what is asked: the home
-    // is told nothing and takes the way of before.
+    // Allowed again, and an agent that does not know what is asked says so.
     with.tell("allow providers");
-    ask(&mut home, "a talk of later");
-    home.wait("model", "does not know", 10);
+    ask(&mut home, "model/9");
+    home.wait("model", "Some(Unknown)", 10);
     ask(&mut home, talk::MODEL);
     drop(asked());
     home.wait("model", "over", 10);

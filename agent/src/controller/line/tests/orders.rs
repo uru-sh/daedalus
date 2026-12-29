@@ -103,9 +103,8 @@ pub fn told(
             let started = Instant::now();
             let ready = || {
                 let held = registry.line().unwrap().held(&on.key.0)?;
-                let mut sock = Sock::Line(held.open(talk::RUN, Duration::from_secs(5)).ok()?);
-                line(&mut sock, SAID, Duration::from_secs(5)).ok()?;
-                Some(sock)
+                let talk = held.open(talk::RUN, Duration::from_secs(5)).ok()?;
+                Some(Sock::Line(talk))
             };
             let mut sock = loop {
                 if let Some(sock) = ready() {

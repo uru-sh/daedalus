@@ -24,6 +24,7 @@ use crate::identity::{digest, format_fingerprint};
 use crate::link::Way;
 
 mod models;
+mod notes;
 mod orders;
 mod visits;
 mod who;
@@ -124,7 +125,7 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
     let open = HomeLine::open(Place {
         keys: keys.clone(),
         registry: Arc::downgrade(&registry),
-        server: Server::at(&relay),
+        relays: vec![Server::at(&relay)],
         dir: dir.into(),
         port: (!only_relay).then_some(address.port()),
         visits: Arc::new(Visits::new(
@@ -710,181 +711,6 @@ fn a_new_agent_stays_linked_to_a_home_from_before_the_line() {
     assert!(asking.try_recv().is_err());
     assert!(!new.link.line.knows(&pin(&world.home)));
     stop.stop();
-}
-
-// ---- what is said about the line ------------------------------------------
-
-fn note(id: &Identity, number: u64, address: &str) -> String {
-    let reach = Reach {
-        kind: KIND.into(),
-        address: address.into(),
-        relays: vec![],
-        direct: vec!["127.0.0.1:9".into()],
-    };
-    Address::sign(id, number, reach).unwrap()
-}
-
-#[test]
-fn a_note_that_is_old_altered_or_somebody_elses_changes_nothing() {
-    let (home, other) = (one(), one());
-    let key = home.public_key().to_bytes();
-    let dir = std::env::temp_dir().join(format!("daedalus-line-notes-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let line = crate::node::line::NodeLine::default();
-    line.open(dir.clone(), one());
-    let kept = || {
-        let home = Kept::load(&dir.join(crate::node::line::FILE)).home;
-        home.map(|home| (home.key.0, home.note))
-    };
-    let told = |note: &str| {
-        line.told(
-            &key,
-            Told {
-                note: Some(note.into()),
-                ..Default::default()
-            },
-        )
-    };
-    let addresses: Vec<_> = (0..3).map(|_| one().public_key_hex()).collect();
-    let (first, second) = (note(&home, 5, &addresses[0]), note(&home, 6, &addresses[1]));
-    told(&first);
-    assert_eq!(kept(), Some((key, first.clone())));
-    told(&second);
-    let good = Some((key, second.clone()));
-    assert_eq!(kept(), good);
-    // Said again by whoever kept the old one.
-    told(&first);
-    assert_eq!(kept(), good);
-    // One character of it changed, anywhere.
-    let newer = note(&home, 7, &addresses[2]);
-    for at in 0..newer.len() {
-        let mut altered = newer.clone().into_bytes();
-        altered[at] ^= 1;
-        if let Ok(altered) = String::from_utf8(altered) {
-            told(&altered);
-            assert_eq!(kept(), good, "{at}");
-        }
-    }
-    // Signed by another key.
-    told(&note(&other, 8, &addresses[2]));
-    assert_eq!(kept(), good);
-    told(&newer);
-    assert_eq!(kept(), Some((key, newer)));
-    // The home has a line no more.
-    line.told(&key, Told::default());
-    assert_eq!(kept(), None);
-    line.close();
-    std::fs::remove_dir_all(&dir).unwrap();
-}
-
-/// The home gives a pass for the address its computer signed, and for no
-/// other; it keeps the newest one.
-#[test]
-fn the_home_believes_only_its_computers_own_note() {
-    let world = World::new("told");
-    let (id, other) = (one(), one());
-    let key = id.public_key().to_bytes();
-    let registry = Arc::new(Registry::new(Arc::default(), Limits::default()));
-    let open = HomeLine::open(Place {
-        keys: Arc::new(Keys::fixed(&world.home).unwrap()),
-        registry: Arc::downgrade(&registry),
-        server: Server::at(&world.url),
-        dir: world.dir.clone(),
-        port: Some(0),
-        visits: Arc::new(Visits::new(
-            &world.dir,
-            crate::controller::visits::moved(vec![]),
-        )),
-    });
-    let open = open.unwrap();
-    until("on", 10, || open.0.now.lock_ok().on.is_some());
-    let ask = |note: &str| {
-        let note = Some(note.to_string());
-        open.0.tell(&key, &Ask { note })
-    };
-    let addresses: Vec<_> = (0..2).map(|_| one().public_key_hex()).collect();
-    let (old, new) = (note(&id, 1, &addresses[0]), note(&id, 2, &addresses[1]));
-    let told = ask(&new).unwrap();
-    assert_eq!(told.relay.as_deref(), Some(world.url.as_str()));
-    let theirs = Address::open(&told.note.unwrap(), &world.home.public_key().to_bytes());
-    assert_eq!(theirs.unwrap().reach.kind, KIND);
-    assert!(told.pass.is_some());
-    ask(&old).unwrap();
-    assert_eq!(open.0.note(&key).unwrap().reach.address, addresses[1]);
-    assert!(ask(&note(&other, 3, &addresses[0])).is_err());
-    assert_eq!(open.0.note(&key).unwrap().reach.address, addresses[1]);
-    // Before the computer has a line it asks without a note: no pass yet.
-    let told = open.0.tell(&key, &Ask::default()).unwrap();
-    assert!(told.note.is_some() && told.pass.is_none());
-}
-
-/// Up for longer than a pass runs: a relay that turns an end away for its old
-/// one lets it in with the new one, the home's and a computer's alike.
-#[test]
-fn a_pass_that_ended_is_followed_by_the_new_one() {
-    let world = World::new("pass");
-    let home = HomeLine {
-        place: Place {
-            keys: Arc::new(Keys::fixed(&world.home).unwrap()),
-            registry: Weak::new(),
-            server: Server::at(&world.url),
-            dir: world.dir.clone(),
-            port: Some(0),
-            visits: Arc::new(Visits::new(
-                &world.dir,
-                crate::controller::visits::moved(vec![]),
-            )),
-        },
-        now: Mutex::default(),
-        stop: Shutdown::new(),
-    };
-    let home = Arc::new(home);
-    let pass = |address: &str, at: i64| {
-        let line = For::Line(address.into());
-        Pass::sign(&world.home, &home.place.server.name, line, at).unwrap()
-    };
-    // One that ended a week ago still lets it knock (`pass::AWAY`).
-    let ended = unix() - LINE_LIFE - daedalus_core::meeting::pass::AWAY - PASS_FRESH;
-    let kept = Kept::load(&world.dir.join("none"));
-    let line = home.start(&kept, world.home.clone()).unwrap();
-    line.set_relay(&Relay {
-        url: world.url.clone(),
-        pass: Some(pass(&line.address(), ended)),
-    })
-    .unwrap();
-    until("the home is turned away", 20, || line.refused());
-    until("the home is at the relay", 30, || {
-        home.keep_up(&kept).unwrap();
-        let line = home.now.lock_ok().on.as_ref().unwrap().line.clone();
-        line.online(Duration::from_secs(1))
-    });
-
-    // A computer that knows the home by its relay alone.
-    let key = world.home.public_key().to_bytes();
-    let mut reach = home.now.lock_ok().on.as_ref().unwrap().line.reach();
-    reach.direct.clear();
-    let told = |pass: Option<String>| Told {
-        note: Some(Address::sign(&world.home, 1, reach.clone()).unwrap()),
-        relay: Some(world.url.clone()),
-        pass,
-    };
-    let node = crate::node::line::NodeLine::default();
-    node.open(world.dir.join("node"), one());
-    std::fs::create_dir_all(world.dir.join("node")).unwrap();
-    node.told(&key, told(None));
-    assert!(node.link(&digest(&key)).is_none(), "called without a pass");
-    let line = node.running().unwrap();
-    let mine = line.address();
-    node.told(&key, told(Some(pass(&mine, ended))));
-    until("the computer is turned away", 20, || line.refused());
-    node.told(&key, told(Some(pass(&mine, unix()))));
-    // Nobody answers it here, the home knows no computer: what counts is that
-    // the call was made with the new pass.
-    assert!(node.link(&digest(&key)).is_none());
-    let line = node.running().unwrap();
-    assert!(line.online(Duration::from_secs(10)) && !line.old_pass());
-    node.close();
-    home.off();
 }
 
 // ---- what must hold -------------------------------------------------------

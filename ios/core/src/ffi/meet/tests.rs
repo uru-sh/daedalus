@@ -1,6 +1,6 @@
 use super::*;
 use daedalus_core::meeting::{
-    address::{Address, Reach},
+    address::{Address, Way, HOME},
     room::{Ask, Refusal, Said, HEAR, JOIN, OPEN, SAY},
 };
 use std::sync::Arc;
@@ -65,8 +65,8 @@ fn town(whose: Whose) -> Town {
     let id = Identity::generate();
     let key = id.public_key().to_bytes();
     let home = std::thread::spawn(move || {
-        let reach = Reach {
-            kind: "home/1".into(),
+        let way = Way {
+            kind: HOME.into(),
             address: "https://home.example.org".into(),
             relays: vec![],
             direct: vec!["home.example.org:7788".into()],
@@ -75,7 +75,7 @@ fn town(whose: Whose) -> Town {
             id: &id,
             name: "The House",
             system: System::Linux,
-            address: Some(Address::sign(&id, 1, reach)?),
+            address: Some(Address::sign(&id, 1, vec![way])?),
         };
         let post = move |path: &str, body: Vec<u8>| Ok(serve(&to, path, &body));
         let meeting = room::invite(post, "pass".into(), me, Code::linked, |code| {

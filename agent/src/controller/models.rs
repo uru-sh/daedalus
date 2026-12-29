@@ -26,15 +26,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use daedalus_controller_core::models::{choose, nobody, Candidate, Not};
-use daedalus_core::net::line::Stream;
+use daedalus_core::net::line::{About, Held, No};
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::line::talk;
 use crate::net::Sock;
 use crate::node::asks::{refuse, said};
-use crate::node::front;
 use crate::node::front::http::{chunk, Body, Head, Reader};
-use crate::node::models::{self as there, Said};
 use crate::util::LockExt;
 
 /// What a name is called at the gateway when it only asks whether it can
@@ -58,6 +57,8 @@ const ASKS: &[&str] = &[
 ];
 /// The largest request, and the largest answer that is held until whole.
 const LARGEST: usize = 100 << 20;
+/// How long a computer has to say whether it lets the home in.
+const WAY: Duration = Duration::from_secs(3);
 /// The largest single event of a stream that is held until whole.
 const EVENT: usize = 1 << 20;
 
@@ -157,19 +158,20 @@ pub struct Other {
 }
 
 /// The way to a computer's models on its own line, where the computer asks
-/// its owner's settings itself. None: its agent does not know this talk.
-pub fn by_line(talk: Stream, kind: &str) -> Option<Result<Sock, Not>> {
-    let limit = Some(Duration::from_secs(3));
-    let mut to = Sock::Line(talk);
-    to.set_write_timeout(limit).ok()?;
-    to.write_all(&front::one_line(&there::Ask { kind: kind.into() }))
-        .ok()?;
-    let said = front::line(&mut to, 64, Duration::from_secs(3)).ok()?;
-    to.set_write_timeout(None).ok()?;
-    Some(match serde_json::from_str(&said).ok()? {
-        Said::Go => Ok(to),
-        Said::Refused => Err(Not::Refused),
-        Said::Silent => Err(Not::Silent),
+/// its owner's settings itself. Its answer is the last word: no other way is
+/// tried after it. None: it does not know this talk, so it said nothing of them.
+pub fn by_line(held: &Held, kind: &str) -> Option<Result<Sock, Not>> {
+    let about = About {
+        to: Some(kind.into()),
+        ..talk::MODEL.into()
+    };
+    Some(match held.open(about, WAY) {
+        Ok(way) => Ok(Sock::Line(way)),
+        Err(e) => Err(match e.no {
+            Some(No::Unknown) => return None,
+            Some(No::NotAllowed) => Not::Refused,
+            _ => Not::Silent,
+        }),
     })
 }
 

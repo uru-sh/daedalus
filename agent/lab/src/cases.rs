@@ -7,6 +7,8 @@ pub enum Then {
     Nothing,
     /// The relay's process is killed after so many seconds, and back after more.
     RelayDies(u64, u64),
+    /// The first of two relays loses power, and stays away.
+    FirstRelayDies(u64),
     /// The caller goes to another network.
     Moves(u64),
     /// The caller's process stops, and goes on.
@@ -62,6 +64,8 @@ pub struct Case {
     pub one_way: bool,
     /// A second computer holds a line to the home too.
     pub second: bool,
+    /// The home has two relays, and the first never answers anybody.
+    pub dead_relay: bool,
     pub then: Then,
     /// Of the caller's own link: one way delay ms, loss %, kbit/s.
     pub link: Option<(u32, f32, Option<u32>)>,
@@ -79,6 +83,7 @@ fn case(name: impl Into<String>, home: &'static str, node: &'static str) -> Case
         v6: false,
         one_way: false,
         second: false,
+        dead_relay: false,
         then: Then::Nothing,
         link: None,
         env: vec![],
@@ -315,6 +320,37 @@ fn relay_gone(name: &str, home: &'static str, secs: u64, back: u64) -> Case {
         .secs(secs + 40)
         .back(back)
 }
+/// A way of a kind that no computer knows stands first in the home's note.
+fn invented(home: &'static str, way: &'static str) -> Case {
+    case(format!("a way nobody knows, {way}"), home, home)
+        .env("LAB_NOTE", "invented")
+        .secs(12)
+        .way(way)
+        .holds()
+}
+/// Behind routers that need a relay, and the first of two is no help.
+fn two_relays(then: Then) -> Case {
+    let dies = then != Then::Nothing;
+    let what = if dies { "dies" } else { "is dead" };
+    let mut case = case(
+        format!("the first of two relays {what}"),
+        "strict",
+        "strict",
+    )
+    .then(then)
+    .env("LAB_RELAYS", 2)
+    .secs(if dies { 45 } else { 15 })
+    .way("relay");
+    case.dead_relay = !dies;
+    if dies {
+        case.back(BY_THE_OTHER)
+    } else {
+        case.holds()
+    }
+}
+/// 17 s here: the line ends 8 s after the last word, and iroh asks a
+/// relay every 15 s whether it is there, so the home may come to the other later.
+const BY_THE_OTHER: u64 = 20_000;
 fn older(n: usize) -> Vec<Case> {
     let mut all = vec![];
     for side in ["home", "node"] {
@@ -366,6 +402,9 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
                 .secs(12)
                 .way("relay")
                 .holds(),
+            invented("home", "direct"),
+            two_relays(Then::Nothing),
+            two_relays(Then::FirstRelayDies(8)),
             one_way("full"),
             lid(0, 12),
             lid(1, 12),
@@ -386,6 +425,12 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
             paused_talks(UNTAKEN, 64),
             copy(UP, 1),
             copy(DOWN, 1),
+        ],
+        "grow" => vec![
+            invented("home", "direct"),
+            invented("strict", "relay"),
+            two_relays(Then::Nothing),
+            two_relays(Then::FirstRelayDies(8)),
         ],
         "stall" => {
             let mut all = vec![];
@@ -530,6 +575,7 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
                 "copy",
                 "fast",
                 "relay",
+                "grow",
                 "moves",
                 "routers",
                 "six",

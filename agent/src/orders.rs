@@ -6,8 +6,8 @@
 //! order, signed for that computer by the key that holds the settings. The
 //! computer says how it stands, a line at a time, until it is done or refused.
 //!
-//! The computer speaks first (`READY`): an older one hangs up instead, and has
-//! heard nothing.
+//! The computer says first that it takes orders (`Asked::yes`): one that does
+//! not has heard nothing.
 //!
 //! **Once.** Every order has a number, and a home's numbers only rise. The
 //! computer keeps the last one it took with what became of it, so the same
@@ -28,8 +28,6 @@ use serde_json::Value;
 use crate::identity::Identity;
 
 const WHAT: &[u8] = b"order/1";
-/// A computer's first line.
-pub const READY: &str = "order/1";
 /// The longest signed order, and the longest answer.
 pub const ORDER: usize = 4 << 20;
 pub const SAID: usize = 16 << 10;

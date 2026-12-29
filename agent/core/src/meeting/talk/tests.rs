@@ -2,7 +2,7 @@
 //! holds back, stands in the middle and guesses.
 
 use super::*;
-use crate::meeting::address::Reach;
+use crate::meeting::address::Way;
 use std::time::Instant;
 
 struct Computer {
@@ -18,7 +18,7 @@ impl Computer {
         self.id.public_key().to_bytes()
     }
     fn me(&self) -> Me<'_> {
-        let reach = Reach {
+        let way = Way {
             kind: "iroh/1".into(),
             address: format!("address of {}", self.name),
             relays: vec![],
@@ -28,7 +28,7 @@ impl Computer {
             id: &self.id,
             name: self.name,
             system: System::Macos,
-            address: Some(Address::sign(&self.id, 1, reach).unwrap()),
+            address: Some(Address::sign(&self.id, 1, vec![way]).unwrap()),
         }
     }
 }
@@ -90,7 +90,10 @@ fn two_computers_meet_and_the_server_learns_nothing() {
         let (at_a, at_b) = (at_a.unwrap(), at_b.unwrap());
         assert_eq!((at_a.card.key.0, at_b.card.key.0), (b.key(), a.key()));
         assert_eq!(at_a.card.name, "Ana's MacBook");
-        assert_eq!(at_b.address.unwrap().reach.address, "address of Studio Mac");
+        assert_eq!(
+            at_b.address.unwrap().way("iroh/1").unwrap().address,
+            "address of Studio Mac"
+        );
         assert_eq!((at_a.pass, at_b.pass.as_deref()), (None, Some("a pass")));
         for said in [
             secret,

@@ -13,83 +13,58 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use daedalus_core::net::line::Stream;
-use serde::{Deserialize, Serialize};
+use daedalus_core::net::line::{Asked, No};
 
-use super::front::{self, one_line};
+use super::front;
 use super::providers::lemonade_port;
 use crate::core::allow::Entry;
 use crate::core::shared::Shared;
 use crate::line::talk;
 use crate::net::Sock;
 
-const FIRST: Duration = Duration::from_secs(5);
 const DIAL: Duration = Duration::from_secs(2);
 /// How often the owner's word is asked again.
 const LOOK: Duration = Duration::from_millis(500);
 /// The one kind an agent has (providers/).
 pub const LEMONADE: &str = "lemonade";
 
-/// The home's first line.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Ask {
-    pub kind: String,
-}
-
-/// The answer to it. After `Go` the request follows, as to the server itself.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Said {
-    Go,
-    /// The owner does not allow it.
-    Refused,
-    /// No model server answers here.
-    Silent,
-}
-
 /// Set before the first call home, so that no line is up without it.
 /// `ordered` takes the orders.
-pub fn answer(shared: &Arc<Shared>, ordered: impl Fn(Stream) + Send + Sync + 'static) {
+pub fn answer(shared: &Arc<Shared>, ordered: impl Fn(Asked) + Send + Sync + 'static) {
     let here = Arc::downgrade(shared);
-    shared.link.line.answer(Arc::new(move |what, talk| {
+    shared.link.line.answer(Arc::new(move |asked| {
         let Some(shared) = here.upgrade() else {
             return;
         };
-        match what.as_str() {
-            talk::VISIT => front::heard(&shared.front, talk),
-            talk::RUN => ordered(talk),
+        match asked.about.talk.as_str() {
+            talk::VISIT => front::heard(&shared.front, asked),
+            talk::RUN => ordered(asked),
             talk::MODEL => {
                 let port = lemonade_port(&shared.settings.policy().providers);
                 let at = SocketAddr::from(([127, 0, 0, 1], port));
-                heard(talk, at, &|| {
+                heard(asked, at, &|| {
                     shared.settings.allow().permits(Entry::Providers)
                 });
             }
-            _ => {}
+            _ => asked.no(No::Unknown, ""),
         }
     }));
 }
 
-fn heard(talk: Stream, at: SocketAddr, allowed: &dyn Fn() -> bool) {
-    let mut home = Sock::Line(talk);
-    let ask = front::line(&mut home, 256, FIRST).ok();
-    let Some(ask) = ask.and_then(|l| serde_json::from_str::<Ask>(&l).ok()) else {
+fn heard(asked: Asked, at: SocketAddr, allowed: &dyn Fn() -> bool) {
+    if !allowed() {
+        return asked.no(No::NotAllowed, "");
+    }
+    let known = asked.about.to.as_deref() == Some(LEMONADE);
+    let models = known.then(|| TcpStream::connect_timeout(&at, DIAL));
+    let Some(Ok(models)) = models else {
+        return asked.no(No::NotHere, "");
+    };
+    let Ok(home) = asked.yes() else {
         return;
     };
-    let models = match ask.kind == LEMONADE {
-        _ if !allowed() => Err(Said::Refused),
-        true => TcpStream::connect_timeout(&at, DIAL).map_err(|_| Said::Silent),
-        false => Err(Said::Silent),
-    };
-    let said = *models.as_ref().err().unwrap_or(&Said::Go);
-    let _ = home.set_write_timeout(Some(FIRST));
-    let told = home.write_all(&one_line(&said)).is_ok();
-    let (Ok(models), true) = (models, told) else {
-        return;
-    };
-    let _ = home.set_write_timeout(None);
     let _ = models.set_nodelay(true);
-    let _ = pass(home, Sock::Tcp(models), allowed);
+    let _ = pass(Sock::Line(home), Sock::Tcp(models), allowed);
 }
 
 /// Both ways until each is done, or the owner says no.

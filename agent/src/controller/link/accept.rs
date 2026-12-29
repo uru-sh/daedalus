@@ -240,14 +240,17 @@ fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, 
 /// The same conversation as a talk over a computer's direct line
 /// (controller/line.rs), under the same limits.
 pub(crate) fn serve_line(
-    talk: daedalus_core::net::line::Stream,
+    asked: daedalus_core::net::line::Asked,
     registry: &Arc<Registry>,
     keys: &Arc<Keys>,
     stop: &Shutdown,
 ) {
-    let held = talk.held().clone();
+    let held = asked.held().clone();
     let from = From::Line(held.peer);
     let Some(slot) = registry.preauth_slot(from.bucket()) else {
+        return asked.no(daedalus_core::net::line::No::Busy, "");
+    };
+    let Ok(talk) = asked.yes() else {
         return;
     };
     let stopped = || stop.is_stopped();

@@ -15,11 +15,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
+use daedalus_core::link::talks::{Links, Over};
 use daedalus_core::link::Away;
 use daedalus_core::meeting::address::Address;
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_core::net::line::{
-    About, Asked, Held, How, Line, NoTalk, Relay, Setup, Stream, Why, KIND,
+    About, Asked, Held, How, Line, No, NoTalk, Relay, Setup, Stream, Why, KIND,
 };
 
 use crate::identity::{digest, Identity};
@@ -54,9 +55,9 @@ struct Now {
     open: Option<Open>,
     line: Option<Arc<Line>>,
     /// The line, and since when it is up.
-    held: Option<(Held, Instant)>,
+    held: Option<(Up, Instant)>,
     /// Who answered there with another key than the trusted one.
-    other: Option<Held>,
+    other: Option<Up>,
     mine: Option<Mine>,
     /// When the home was asked last on this link, and with which note.
     asked: Option<(Instant, Option<String>)>,
@@ -68,6 +69,21 @@ struct Now {
     news: u64,
     /// Why no line is up, once one was or was called.
     away: Option<Away>,
+}
+
+/// A line, and the links on it.
+#[derive(Clone)]
+struct Up {
+    held: Held,
+    links: Links,
+}
+impl Up {
+    fn link(&self) -> Result<Over, NoTalk> {
+        if self.held.old() {
+            return self.held.open(talk::LINK, OPEN).map(Over::Old);
+        }
+        Ok(Over::Talks(self.links.begin(&self.held)))
+    }
 }
 
 /// What the link's loop brings when it starts.
@@ -232,29 +248,28 @@ impl NodeLine {
         home.is_some_and(|home| digest(&home.key.0) == *pin)
     }
 
-    /// The link's own talk to that home, calling it first where no line is
-    /// up; None where the line does not reach it.
-    pub fn link(&self, pin: &[u8; 32]) -> Option<Stream> {
-        let held = self.call(pin)?;
-        let talk = held.open(talk::LINK, OPEN);
-        talk.map_err(|e| {
-            tracing::info!(error = %e, "line: no talk");
-            self.failed();
-        })
-        .ok()
+    /// The link to that home, calling it first where no line is up; None
+    /// where the line does not reach it.
+    pub fn link(&self, pin: &[u8; 32]) -> Option<Over> {
+        let up = self.call(pin)?;
+        up.link()
+            .map_err(|e| {
+                tracing::info!(error = %e, "line: no talk");
+                self.failed();
+            })
+            .ok()
     }
 
-    /// The link's talk to whoever answers the home's line with another key,
+    /// The link to whoever answers the home's line with another key,
     /// and that key; once for each answer.
-    pub fn other(&self) -> Option<(Stream, [u8; 32])> {
-        let held = self.now.lock_ok().other.take()?;
-        let talk = held.open(talk::LINK, OPEN).ok()?;
-        Some((talk, held.peer))
+    pub fn other(&self) -> Option<(Over, [u8; 32])> {
+        let other = self.now.lock_ok().other.take()?;
+        Some((other.link().ok()?, other.held.peer))
     }
 
     /// Another talk to that home over the line that is up, if one is.
     pub fn talk(&self, pin: &[u8; 32], what: &str) -> Option<Stream> {
-        let held = self.now.lock_ok().up()?;
+        let held = self.now.lock_ok().up()?.held;
         if digest(&held.peer) != *pin {
             return None;
         }
@@ -263,11 +278,11 @@ impl NodeLine {
 
     /// Another talk over the line that is up: to the home, whose line it is.
     pub fn any(&self, about: impl Into<About>, within: Duration) -> Result<Stream, NoTalk> {
-        let held = self.now.lock_ok().up().ok_or_else(|| NoTalk {
+        let up = self.now.lock_ok().up().ok_or_else(|| NoTalk {
             no: None,
             why: "no line is up".into(),
         })?;
-        held.open(about, within)
+        up.held.open(about, within)
     }
 
     /// What takes the talks the home opens, for every line from now on.
@@ -282,11 +297,10 @@ impl NodeLine {
     }
 
     /// Hears what the home opens on a line, until it ends.
-    fn hear(&self, held: &Held) {
-        let Some(answers) = self.answers.get().cloned() else {
-            return;
-        };
-        let talks = match held.talks() {
+    fn hear(&self, up: &Up) {
+        let answers = self.answers.get().cloned();
+        let links = up.links.clone();
+        let talks = match up.held.talks() {
             Ok(talks) => talks,
             Err(e) => {
                 tracing::warn!(error = format!("{e:#}"), "line: the home is not heard");
@@ -295,7 +309,15 @@ impl NodeLine {
         };
         let run = move || {
             while let Ok(asked) = talks.recv() {
-                let answers = answers.clone();
+                if asked.about.talk == talk::LINK {
+                    // Only this computer begins one.
+                    links.take(asked, false);
+                    continue;
+                }
+                let Some(answers) = answers.clone() else {
+                    asked.no(No::Unknown, "");
+                    continue;
+                };
                 let thread = std::thread::Builder::new().name("line-talk".into());
                 if let Err(e) = thread.spawn(move || answers(asked)) {
                     tracing::warn!(error = %e, "line: no thread for a talk");
@@ -316,12 +338,12 @@ impl NodeLine {
     }
 
     /// The line that is up, or a new one if it is time to call.
-    fn call(&self, pin: &[u8; 32]) -> Option<Held> {
+    fn call(&self, pin: &[u8; 32]) -> Option<Up> {
         let _one = self.calling.lock_ok();
         let (line, to) = {
             let mut now = self.now.lock_ok();
-            if let Some(held) = now.up() {
-                return (digest(&held.peer) == *pin).then_some(held);
+            if let Some(up) = now.up() {
+                return (digest(&up.held.peer) == *pin).then_some(up);
             }
             if now.waits() {
                 return None;
@@ -351,21 +373,25 @@ impl NodeLine {
             (line, to)
         };
         // Outside the lock: the link asks about the line meanwhile.
-        let called = line.dial(&to, CALL);
+        let called = line.dial(&to, CALL).map(|held| Up {
+            held,
+            links: Links::default(),
+        });
         let mut now = self.now.lock_ok();
         match called {
-            Ok(held) if digest(&held.peer) != *pin => {
+            Ok(up) if digest(&up.held.peer) != *pin => {
                 tracing::info!("line: another key answers");
-                now.other = Some(held);
+                self.hear(&up);
+                now.other = Some(up);
                 now.later();
                 None
             }
-            Ok(held) => {
+            Ok(up) => {
                 tracing::info!("line: up");
-                self.hear(&held);
-                now.held = Some((held.clone(), Instant::now()));
+                self.hear(&up);
+                now.held = Some((up.clone(), Instant::now()));
                 now.away = None;
-                Some(held)
+                Some(up)
             }
             Err(e) => {
                 tracing::info!(error = format!("{e:#}"), "line: the home does not answer");
@@ -389,7 +415,7 @@ impl NodeLine {
     /// Whether a line is up, for a link that goes the way of before.
     pub fn better(&self, pin: &[u8; 32]) -> bool {
         let held = self.now.lock_ok().up();
-        held.is_some_and(|held| digest(&held.peer) == *pin)
+        held.is_some_and(|up| digest(&up.held.peer) == *pin)
     }
 
     /// Calls the home in the background while `wanted` says the link goes
@@ -444,10 +470,11 @@ impl Known {
 }
 
 impl Now {
-    fn up(&mut self) -> Option<Held> {
-        let (held, since) = self.held.as_ref()?;
+    fn up(&mut self) -> Option<Up> {
+        let (up, since) = self.held.as_ref()?;
+        let held = &up.held;
         if !held.ended() {
-            return Some(held.clone());
+            return Some(up.clone());
         }
         tracing::info!("line: down");
         self.away = away(held);
@@ -463,11 +490,11 @@ impl Now {
     }
 
     fn end(&mut self) {
-        if let Some(held) = self.other.take() {
-            held.end();
+        if let Some(up) = self.other.take() {
+            up.held.end();
         }
-        if let Some((held, _)) = self.held.take() {
-            held.end();
+        if let Some((up, _)) = self.held.take() {
+            up.held.end();
         }
     }
 

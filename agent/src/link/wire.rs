@@ -104,7 +104,6 @@ pub(crate) mod tests {
             pairing: None,
             app_url: None,
             jobs: vec![],
-            line_beats: false,
         };
         assert_eq!(
             wire(&Response::ok(1, &welcome)),

@@ -177,7 +177,7 @@ pub(super) enum First {
     Unreadable,
 }
 
-fn framed(what: &impl Serialize) -> io::Result<Vec<u8>> {
+pub(super) fn framed(what: &impl Serialize) -> io::Result<Vec<u8>> {
     let text = serde_json::to_vec(what)?;
     let length = u16::try_from(text.len()).ok().filter(|_| text.len() <= MAX);
     let length = length.ok_or(io::ErrorKind::InvalidInput)?;
@@ -219,6 +219,11 @@ pub(super) async fn ask(
 ) -> Result<(), NoTalk> {
     let text = framed(about).map_err(NoTalk::silent)?;
     tx.write_all(&text).await.map_err(NoTalk::silent)?;
+    answered(rx, waited).await
+}
+
+/// The answer, once whoever knows was asked.
+pub(super) async fn answered(rx: &mut RecvStream, waited: &mut bool) -> Result<(), NoTalk> {
     for _ in 0..=WAITS {
         let length = length(rx).await.map_err(NoTalk::silent)?;
         let answer = read(length, rx).await.map_err(NoTalk::silent)?;

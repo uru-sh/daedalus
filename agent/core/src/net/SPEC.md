@@ -129,13 +129,34 @@ A stream that begins with the length 0 is a beat: no talk, and it has no answer.
 
 | `talk` | from | `to`, `from`, `at` | after `ok` |
 |---|---|---|---|
-| `link` | computer | | the link, as over TCP |
+| `link` | computer, home | `to` the link and the number of the message in it | one message of the link (below) |
 | `sessions` | computer | | the session host's own connection |
 | `apps` | computer | | from the home: a line with the apps elsewhere, and again when it changes |
 | `visit` | computer, home | `to` the app; `at` its computer, none when that one is asked | the visitor's request |
 | `ask` | computer | `from` the app | a request to the home's models |
 | `model` | home | `to` the kind of model server | a request to it |
 | `run` | home | | a signed order, and how it stands |
+
+### The link
+
+What a computer and its home tell each other all day. Each message is a talk of its own,
+with no encryption and no framing beside the line's:
+
+    About    {"talk": "link", "to": "9f3c…/7"}
+    after it {"m": "hello", "p": {…}}   or   {"e": "status", "p": {…}}, and the end
+    answer   `ok`, then to an `m`: {"ok": …} or {"err": {"code", "msg"}}, and the end
+
+- `to` is the link, 16 hexadecimal digits the computer drew, a `/`, and the number of the
+  message, counted from 0 by each side for what it says itself. Messages are read in that
+  order, whatever order they come in. The message follows the `About` without waiting.
+- Only the computer begins a link, with its message 0: `hello` or `who`. It says the next
+  one after the answer to that. A line carries 4 links at most; one more is `busy`.
+- A message of a link that is not there, or no longer, is answered `not_here`. Whoever hears
+  any no takes the link for over.
+- `{"e": "bye"}` ends it: nothing comes after it. So does the end of the line.
+- There are no heartbeats: the line's beat says that the other side is there.
+- What is neither an `m` nor an `e` is skipped. A message is at most 1 MB, and one number
+  twice ends the link.
 
 ## Who may speak, and when it is over
 
@@ -166,7 +187,7 @@ until none is left:
 | on disk | `note`, `relay`, `pass` | kept beside the new ones, so an agent that goes back to 0.50 still finds its home |
 | card of a meeting | `address/1` with `home/1` | still written, both are read |
 | protocol | `line/1` | offered last and accepted last: two newer agents never speak it |
-| talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
+| talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone, and `link` there is the whole link in one talk, as over TCP: TLS and lines. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
 
 ### What still goes in the clear
 

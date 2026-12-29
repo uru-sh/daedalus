@@ -1713,7 +1713,6 @@ fn a_rotation_the_trusted_key_did_not_sign_is_refused() {
             pairing: None,
             app_url: None,
             jobs: vec![],
-            line_beats: false,
         };
         t.send(&serde_json::to_string(&Response::ok(1, &welcome)).unwrap())
             .unwrap();

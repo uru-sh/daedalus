@@ -1523,7 +1523,6 @@ impl Registry {
                 pairing: None,
                 app_url: None,
                 jobs: vec![],
-                line_beats: true,
             }),
             id,
             conn_id,

@@ -31,7 +31,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::tls::{self, Recv, Tls};
+use super::conn::Conn;
+use super::tls::{self, Recv};
 use super::wire::{
     self, name, Accepted, ControllerId, Hello, Incoming, NodeState, RotateParams, StateEvent,
     Welcome,
@@ -40,7 +41,7 @@ use super::{LinkState, BACKOFF_MAX, BACKOFF_MIN, DEAD_AFTER, HANDSHAKE_TIMEOUT, 
 use crate::identity::{digest, format_fingerprint, Identity};
 use crate::ipc::rpc::{ApiError, ErrorCode, Request, Response};
 use crate::ipc::MAX_LINE;
-use crate::net::{Dialer, Sock};
+use crate::net::Dialer;
 use crate::util::{LockExt, Shutdown};
 
 /// The id of `leave`, the one request a light node sends after `hello` (1).
@@ -77,7 +78,7 @@ pub enum Ended {
 
 /// A connection the controller answered `hello` on.
 pub struct Opened {
-    pub tls: Tls,
+    pub conn: Conn,
     pub welcome: Welcome,
     /// The key the handshake proved: the pinned one.
     pub controller_key: [u8; 32],
@@ -115,7 +116,8 @@ pub fn open(
     let sock = dialer
         .connect(address, HANDSHAKE_TIMEOUT)
         .map_err(Ended::Failed)?;
-    open_on(sock, client, pin, hello)
+    let conn = client.connect(sock, pin, HANDSHAKE_TIMEOUT);
+    open_on(conn.map(Conn::from), hello)
 }
 
 /// A connection to the front of the home (controller/visits.rs): what is
@@ -153,15 +155,11 @@ pub fn visit(
     Err("your home did not answer".into())
 }
 
-/// The same over a connection that is there already.
-pub fn open_on(
-    sock: Sock,
-    client: &tls::Client,
-    pin: [u8; 32],
-    hello: &Hello,
-) -> Result<Opened, Ended> {
-    let mut tls = match client.connect(sock, pin, HANDSHAKE_TIMEOUT) {
-        Ok(t) => t,
+/// The same over a connection that is there already, once the other side proved
+/// its key on it or failed to.
+pub fn open_on(conn: Result<Conn, tls::ConnectError>, hello: &Hello) -> Result<Opened, Ended> {
+    let mut conn = match conn {
+        Ok(conn) => conn,
         Err(tls::ConnectError::KeyMismatch {
             presented_unproven,
             pinned,
@@ -173,15 +171,15 @@ pub fn open_on(
         }
         Err(tls::ConnectError::Io(e)) => return Err(Ended::Failed(format!("TLS: {e}"))),
     };
-    let Some(controller_key) = tls.peer_key() else {
+    let Some(controller_key) = conn.peer_key() else {
         return Err(Ended::Failed("the controller presented no key".into()));
     };
-    if let Err(e) = tls.send(&wire::request(1, name::HELLO, hello)) {
+    if let Err(e) = conn.send(&wire::request(1, name::HELLO, hello)) {
         return Err(Ended::Failed(format!("hello: {e}")));
     }
     let until = Instant::now() + HANDSHAKE_TIMEOUT;
     let welcome: Welcome = loop {
-        match tls.recv() {
+        match conn.recv() {
             Ok(Recv::Line(l)) => match Incoming::parse(&l) {
                 Ok(Incoming::Answer {
                     id: Some(1),
@@ -191,7 +189,7 @@ pub fn open_on(
                     Err(e) => return Err(Ended::Failed(format!("the controller's answer: {e}"))),
                 },
                 Ok(Incoming::Answer { result: Err(e), .. }) => {
-                    tls.close();
+                    conn.close();
                     return Err(match e.code {
                         ErrorCode::Version => Ended::Version(e.msg),
                         ErrorCode::Revoked => Ended::Revoked,
@@ -207,7 +205,7 @@ pub fn open_on(
         }
     };
     Ok(Opened {
-        tls,
+        conn,
         welcome,
         controller_key,
     })
@@ -499,7 +497,7 @@ impl Light {
 
     fn connect_once(&self, pin: [u8; 32], stop: &Shutdown) -> Ended {
         let Opened {
-            mut tls,
+            mut conn,
             welcome,
             controller_key,
         } = match open(&self.dialer, &self.client, &self.address, pin, &self.hello) {
@@ -518,9 +516,9 @@ impl Light {
             l.controller = Some(welcome.controller.clone());
             l.error = None;
         });
-        let ended = self.converse(&mut tls, welcome.state, &controller_key, stop);
+        let ended = self.converse(&mut conn, welcome.state, &controller_key, stop);
         if !matches!(ended, Ended::Stopped | Ended::Revoked) {
-            tls.close();
+            conn.close();
         }
         self.set(|l| l.connected = false);
         ended
@@ -528,7 +526,7 @@ impl Light {
 
     fn converse(
         &self,
-        tls: &mut Tls,
+        conn: &mut Conn,
         mut state: NodeState,
         controller_key: &[u8; 32],
         stop: &Shutdown,
@@ -542,11 +540,11 @@ impl Light {
         let mut said = Instant::now();
         loop {
             if stop.is_stopped() {
-                tls.close_gracefully(Duration::from_millis(500));
+                conn.close_gracefully(Duration::from_millis(500));
                 return Ended::Stopped;
             }
             if state == NodeState::Approved && !status_sent {
-                if let Err(e) = tls.send(&self.status_line()) {
+                if let Err(e) = conn.send(&self.status_line()) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 status_sent = true;
@@ -555,7 +553,7 @@ impl Light {
             if state == NodeState::Approved && leaving.is_none() {
                 if let Some(tx) = self.state.lock_ok().leave.take() {
                     let line = wire::request(LEAVE_ID, name::LEAVE, &serde_json::json!({}));
-                    if let Err(e) = tls.send(&line) {
+                    if let Err(e) = conn.send(&line) {
                         return Ended::Dropped(format!("a write failed: {e}"));
                     }
                     said = Instant::now();
@@ -568,7 +566,7 @@ impl Light {
                     if pushed.is_none_or(|(g, at)| {
                         g != generation || at.elapsed() >= self.cadence.push_every
                     }) {
-                        if let Err(e) = tls.send(&line) {
+                        if let Err(e) = conn.send(&line) {
                             return Ended::Dropped(format!("a write failed: {e}"));
                         }
                         pushed = Some((generation, Instant::now()));
@@ -577,12 +575,12 @@ impl Light {
                 }
             }
             if said.elapsed() >= self.cadence.heartbeat {
-                if let Err(e) = tls.send(wire::HB_LINE) {
+                if let Err(e) = conn.send(wire::HB_LINE) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
             }
-            let line = match tls.recv() {
+            let line = match conn.recv() {
                 Ok(Recv::Line(l)) => l,
                 Ok(Recv::Idle) => {
                     if heard.elapsed() > self.cadence.dead_after {
@@ -614,7 +612,7 @@ impl Light {
                             status_sent = false;
                         }
                         NodeState::Revoked => {
-                            tls.close();
+                            conn.close();
                             return Ended::Revoked;
                         }
                         _ => {}
@@ -642,12 +640,12 @@ impl Light {
                         ),
                     };
                     let line = serde_json::to_string(&answer).unwrap_or_default();
-                    if let Err(e) = tls.send(&line) {
+                    if let Err(e) = conn.send(&line) {
                         return Ended::Dropped(format!("a write failed: {e}"));
                     }
                     said = Instant::now();
                     if let Some((from, new)) = rotated {
-                        tls.close();
+                        conn.close();
                         return Ended::Rotated { from, new };
                     }
                 }
@@ -660,7 +658,7 @@ impl Light {
                             Ok(_) => {
                                 self.state.lock_ok().left = true;
                                 let _ = tx.try_send(Ok(()));
-                                tls.close();
+                                conn.close();
                                 return Ended::Dropped("unpaired: the controller heard it".into());
                             }
                             Err(e) => {
@@ -679,7 +677,7 @@ impl Light {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::link::tls::server_config;
+    use crate::link::tls::{server_config, Tls};
     use std::net::TcpListener;
     use std::sync::mpsc;
 
@@ -747,7 +745,6 @@ mod tests {
                                     pairing: None,
                                     app_url: None,
                                     jobs: vec![],
-                                    line_beats: false,
                                 };
                                 t.send(&serde_json::to_string(&Response::ok(r.id, &w)).unwrap())
                                     .unwrap();

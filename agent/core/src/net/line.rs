@@ -40,6 +40,7 @@ mod before;
 mod door;
 mod end;
 mod held;
+mod message;
 mod relay;
 mod story;
 mod stream;
@@ -429,4 +430,4 @@ fn near(ip: IpAddr) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -25,8 +25,9 @@ use crate::util::{write_atomic, Access};
 /// What a talk over the line is for (`About::talk`). To any other the answer
 /// is that it is not known here.
 pub mod talk {
-    /// The link (link/), as over TCP: its own TLS, keys and grants.
-    pub const LINK: &str = "link";
+    /// The link (link/): each of its messages; to agent 0.50 all of it, as over
+    /// TCP.
+    pub use daedalus_core::link::talks::LINK;
     /// To the session host on the home, which checks the key itself.
     pub const SESSIONS: &str = "sessions";
     /// To the home: which apps of its other computers open here

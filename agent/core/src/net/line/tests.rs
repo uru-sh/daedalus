@@ -10,7 +10,7 @@ use crate::meeting::signed::{self, Bytes32};
 
 const WAIT: Duration = Duration::from_secs(10);
 
-pub(super) struct Side {
+pub(crate) struct Side {
     id: Identity,
     line: Line,
     up: Option<Receiver<Held>>,
@@ -25,14 +25,14 @@ fn setup() -> Setup {
     }
 }
 
-pub(super) fn side(protocols: &'static [&'static [u8]]) -> Side {
+pub(crate) fn side(protocols: &'static [&'static [u8]]) -> Side {
     let id = Identity::generate();
     let line = Line::speaking(&id, setup(), protocols).unwrap();
     Side { id, line, up: None }
 }
 
 impl Side {
-    pub(super) fn answering(mut self) -> Self {
+    pub(crate) fn answering(mut self) -> Self {
         let (tx, rx) = channel();
         let speaks: Speaks = Arc::new(|_| true);
         let hear = move |held| drop(tx.send(held));
@@ -54,15 +54,15 @@ impl Side {
         let text = Address::sign(&self.id, 1, ways).unwrap();
         Address::open(&text, &self.key()).unwrap()
     }
-    pub(super) fn call(&self, to: &Side) -> Result<Held> {
+    pub(crate) fn call(&self, to: &Side) -> Result<Held> {
         self.line.dial(&to.note(vec![to.way()]), WAIT)
     }
-    pub(super) fn heard(&self) -> Option<Held> {
+    pub(crate) fn heard(&self) -> Option<Held> {
         self.up.as_ref()?.recv_timeout(Duration::from_secs(2)).ok()
     }
 }
 
-pub(super) const NEW: &[&[u8]] = PROTOCOLS;
+pub(crate) const NEW: &[&[u8]] = PROTOCOLS;
 /// One of next year, which still knows the one of now.
 const NEXT: &[&[u8]] = &[b"line/3", b"line/2"];
 const NOW: &[u8] = b"line/2";

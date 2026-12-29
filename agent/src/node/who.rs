@@ -20,7 +20,8 @@ use anyhow::{ensure, Context, Result};
 use serde_json::Value;
 
 use crate::identity::digest;
-use crate::link::tls::{Recv, Tls};
+use crate::link::conn::Conn;
+use crate::link::tls::Recv;
 use crate::link::wire::{name, Incoming};
 use crate::util::LockExt;
 use crate::who::{self, Ask, Told, Who};
@@ -129,18 +130,18 @@ impl NodeWho {
         Ok(true)
     }
 
-    /// Asks whoever is at the other end of `tls`, which is not the key this
+    /// Asks whoever is at the other end of `conn`, which is not the key this
     /// computer trusts, for the home's words; says its own, so that a home
     /// which was overruled hears it too. True when something new is held.
-    pub fn exchange(&self, pin: &[u8; 32], tls: &mut Tls) -> Result<bool> {
-        tls.set_max_line(crate::ipc::door::MAX_LINE);
+    pub fn exchange(&self, pin: &[u8; 32], conn: &mut Conn) -> Result<bool> {
+        conn.set_max_line(crate::ipc::door::MAX_LINE);
         let ask = Ask {
             who: self.now.lock_ok().held.as_ref().map(Who::text),
         };
-        tls.send(&crate::link::wire::request(1, name::WHO, &ask))?;
+        conn.send(&crate::link::wire::request(1, name::WHO, &ask))?;
         let until = std::time::Instant::now() + SAY;
         loop {
-            match tls.recv()? {
+            match conn.recv()? {
                 Recv::Line(line) => {
                     let Ok(Incoming::Answer { result, .. }) = Incoming::parse(&line) else {
                         anyhow::bail!("not an answer");

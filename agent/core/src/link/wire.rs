@@ -601,9 +601,6 @@ pub struct Welcome {
     /// one reads, and goes with the next release.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<crate::jobs::JobHome>,
-    /// `Hello::line_beats`, of the home.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub line_beats: bool,
 }
 
 /// What the box wants of a machine: the app's decision, sent by the

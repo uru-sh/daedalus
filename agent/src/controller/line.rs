@@ -17,7 +17,7 @@
 //! **Who may speak** is one question, `Registry::may_speak`. It is asked
 //! before anything a caller says is read, and again while its line is open.
 //!
-//! **What a line carries** is one of `talk`'s names: the link, which then
+//! **What a line carries** is one of `talk`'s names: the messages of the link, which
 //! goes through the same admission as over TCP, the session host's own
 //! connection, which the home only passes on, and visits to the apps of its
 //! other computers (visits.rs).
@@ -30,6 +30,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
+use daedalus_core::link::talks::Links;
 use daedalus_core::meeting::address::Address;
 use daedalus_core::meeting::pass::{For, Pass, LINE_LIFE};
 use daedalus_core::net::line::{Asked, Held, Line, No, Relay, Setup, KIND};
@@ -307,10 +308,24 @@ impl HomeLine {
         if let Some(old) = self.now.lock_ok().held.insert(peer, held.clone()) {
             old.end();
         }
+        let links = Links::default();
         while let Ok(asked) = talks.recv() {
             let Some(registry) = self.place.registry.upgrade() else {
                 break;
             };
+            // A message of a link goes to the thread that has the link.
+            if asked.about.talk == talk::LINK && !held.old() {
+                if let Some(new) = links.take(asked, true) {
+                    let (keys, stop) = (self.place.keys.clone(), self.stop.clone());
+                    let spawned = std::thread::Builder::new()
+                        .name("link-conn".into())
+                        .spawn(move || super::link::serve_talks(new, &registry, &keys, &stop));
+                    if let Err(e) = spawned {
+                        tracing::warn!(error = %e, "line: no thread for a link");
+                    }
+                }
+                continue;
+            }
             let (keys, stop) = (self.place.keys.clone(), self.stop.clone());
             let (node, this) = (node.clone(), self.clone());
             let spawned = std::thread::Builder::new()

@@ -533,9 +533,9 @@ let
           lib.optional (exposed && !egressEnabled && !isolatedAuth) "traefik"
           ++ lib.optional (postgresEnabled && !egressEnabled) "app-db"
           ++ lib.optional (objectStorageEnabled && !egressEnabled) "garage";
-        asks = lib.optional (
-          app.litellm.enable && !egressEnabled && config.fleet.offers ? ai-gateway
-        ) config.fleet.offers.ai-gateway.run;
+        asks = lib.optionals (app.litellm.enable && !egressEnabled && config.fleet.litellmBaseUrl != null) (
+          builtins.match "https?://([^:/]+).*" config.fleet.litellmBaseUrl
+        );
       };
 
       # Web exposure — hardcoded internal port 3000. Bridge-routed by default

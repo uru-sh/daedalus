@@ -253,6 +253,10 @@
           inherit (self.lib) checkAppWorkloads;
           host = mkTestHost ./nix/tests/all-modules;
         };
+        own-networks = import ./nix/tests/own-networks {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+        };
         front = import ./nix/tests/front.nix {
           inherit pkgs discover;
           host = mkTestHost ./nix/tests/all-modules;

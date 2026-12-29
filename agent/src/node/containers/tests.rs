@@ -21,6 +21,8 @@ mod back;
 mod copies;
 mod goes;
 mod kept;
+#[cfg(target_os = "linux")]
+mod networks;
 mod room;
 mod versions;
 
@@ -51,6 +53,8 @@ struct World {
     /// Of the apps' own network, which is gone once none runs.
     rules: BTreeSet<String>,
     no_ip: bool,
+    /// A real podman instead of these maps (tests/networks.rs).
+    real: Option<PathBuf>,
     images: BTreeSet<String>,
     folders: BTreeMap<String, String>,
     files: BTreeMap<String, String>,
@@ -439,6 +443,9 @@ impl Machine for Fake {
         Instant::now() + Duration::from_secs(self.0.borrow().later)
     }
     fn alive(&self, pid: u32) -> bool {
+        if self.0.borrow().real.is_some() {
+            return Path::new(&format!("/proc/{pid}")).exists();
+        }
         !self.0.borrow().dead.contains(&(pid as usize))
     }
     fn layers(&mut self, image: &str, _: &str) -> Result<Vec<Layer>, String> {
@@ -460,6 +467,9 @@ impl Machine for Fake {
         env: Option<&str>,
         _: Duration,
     ) -> Result<String, String> {
+        if let Some(real) = &self.0.borrow().real {
+            return networks::podman(real, args);
+        }
         let made = args.iter().filter(|_| args[0] == "run");
         let made = made.filter_map(|a| a.strip_prefix("--name=")).next();
         self.0.borrow_mut().making = made.map(String::from);
@@ -581,6 +591,9 @@ impl Machine for Fake {
     }
     fn answers(&mut self, at: &str, _: &str) -> bool {
         let w = self.0.borrow();
+        if w.real.is_some() {
+            return true;
+        }
         w.boxes.iter().any(|(name, b)| {
             let own = match w.published {
                 true => {

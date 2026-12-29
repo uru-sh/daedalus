@@ -22,7 +22,9 @@ let
     })
     computer
     ;
-  base = pkgs.runCommand "base.tar" { nativeBuildInputs = [ pkgs.skopeo ]; } "skopeo copy --insecure-policy --tmpdir $TMPDIR dir:${database.dir} docker-archive:$out:base:1";
+  base = pkgs.runCommand "base.tar" {
+    nativeBuildInputs = [ pkgs.skopeo ];
+  } "skopeo copy --insecure-policy --tmpdir $TMPDIR dir:${database.dir} docker-archive:$out:base:1";
   version =
     number:
     let

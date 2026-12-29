@@ -24,6 +24,7 @@ struct Folders {
 }
 
 /// What the reader says of them.
+#[derive(Clone)]
 struct Read {
     apps: Map<String, Value>,
     groups: Map<String, Value>,
@@ -163,8 +164,11 @@ fn plan(folders: &Folders, read: &Read, on: &Ids) -> Result<Value, Vec<String>> 
         let choices = json!({"entered": entered, "files": files});
         apps.insert(id.clone(), from_value(choices).unwrap());
     }
+    // Without a gateway the computer passes the models on itself.
+    let models = !roles.contains_key("ai-gateway");
+    let row = json!({"timezone": "Etc/UTC", "images": images, "models": models});
     let home = json!({
-        "computers": {"box": {"timezone": "Etc/UTC", "images": images}},
+        "computers": {"box": row},
         "domains": {"example.org": "cloudflare"},
         "addresses": addresses,
         "homes": homes,
@@ -213,9 +217,16 @@ fn a_folder_goes_and_nothing_else_changes() {
         .filter(|id| plan(&folders, &read, &one(id)).is_ok())
         .cloned()
         .collect();
-    for id in read.apps.keys() {
+    for id in read.apps.keys().filter(|id| !on.contains(*id)) {
+        // It may refuse a home where one of the others does something.
+        let runs = |other: &String| {
+            let mut less = read.clone();
+            less.modules.remove(other);
+            other != id && plan(&folders, &less, &one(id)).is_ok()
+        };
         let why = plan(&folders, &read, &one(id));
-        assert!(on.contains(id), "{id} is a folder and cannot run: {why:?}");
+        let runs = read.modules.keys().any(runs);
+        assert!(runs, "{id} is a folder and cannot run: {why:?}");
     }
     let whole = plan(&folders, &read, &on).unwrap();
     let whole = whole.as_object().unwrap();
@@ -231,12 +242,15 @@ fn a_folder_goes_and_nothing_else_changes() {
             .collect();
         assert!(!gone.is_empty(), "{folder} has no app");
         same(&folder, &now.apps, &less(&read.apps, &gone));
-        // A group that stays has one app less in its row.
+        // A group that stays has one app less in its lists.
         let group = Ids::from([folder.trim_end_matches('/').to_string()]);
         let mut groups = less(&read.groups, &group);
         for g in groups.values_mut() {
-            let order = g["group"]["order"].as_array_mut().unwrap();
-            order.retain(|id| !gone.contains(id.as_str().unwrap()));
+            for list in ["order", "suggest"] {
+                if let Some(ids) = g["group"][list].as_array_mut() {
+                    ids.retain(|id| !gone.contains(id.as_str().unwrap()));
+                }
+            }
         }
         same(&folder, &now.groups, &groups);
 
@@ -268,7 +282,8 @@ fn a_folder_goes_and_nothing_else_changes() {
                     .collect(),
                 Err(why) => why,
             };
-            if says.is_empty() {
+            // The computer passes the models on then: nothing is gone.
+            if says.is_empty() && !jobs.contains("ai-gateway") {
                 wrong.push(format!(
                     "{id} asked for what {folder} did, and does not say that it is gone"
                 ));

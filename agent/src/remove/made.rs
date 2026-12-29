@@ -73,7 +73,7 @@ const MADE: &[(&str, usize, &str)] = &[
     ("src/meeting/number.rs", 1, "data"),
     (
         "src/node/containers/mod.rs",
-        11,
+        12,
         "apps-switch apps-record apps-secrets",
     ),
     ("src/node/front/hosts.rs", 1, "app-names"),

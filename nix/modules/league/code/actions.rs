@@ -1,5 +1,4 @@
-//! Its actions: compiled into controller-core by its line in
-//! controller-core/src/operations.rs.
+//! Its actions, compiled into controller-core.
 use super::{may, need, read, Access::Owner, Action, Arg};
 
 const LIMIT: Arg = may(

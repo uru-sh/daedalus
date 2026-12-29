@@ -1,0 +1,13 @@
+{
+  "version": 5,
+  "id": "league",
+  "name": "League of Legends",
+  "about": "Your games as you play them, for you and for an assistant.",
+  "category": "games",
+  "needs": {
+    "assistants": {
+      "optional": "An assistant cannot follow the game.",
+      "about": "League of Legends: the live game, the shop's sums, champion select and past games, read from the player's own client"
+    }
+  }
+}

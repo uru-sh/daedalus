@@ -3,7 +3,7 @@
 //! whole: `{version, totals, items, champions}`, each purchasable Summoner's Rift
 //! item's full cost and what its recipe is made of, and `[[id, name], …]`
 //! for every champion (the client lists only the ones the player owns).
-//! Compiled into the edge by its line in agent/edge/src/feed/datasets.rs.
+//! Compiled into the edge.
 use super::{Ask, Datasets, Get, Read, RETRY};
 use serde_json::{json, Map, Value};
 

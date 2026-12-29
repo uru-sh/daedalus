@@ -15,6 +15,7 @@ rustPlatform.buildRustPackage {
         # The queries tests check every catalog manifest's declared reads.
         (lib.fileset.fileFilter (file: file.name == "module.json") ../modules)
         ../../agent/edge
+        ../../agent/found.rs
         ../../agent/edge-protocol
         ../../agent/folders
         ../../agent/pins/src

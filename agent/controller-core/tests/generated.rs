@@ -58,15 +58,17 @@ fn browser() -> BTreeMap<String, String> {
     let file = |(module, (types, body)): (&str, (BTreeSet<&str>, String))| {
         let types: Vec<_> = types.into_iter().collect();
         // An integration's functions live with its page, and take their types there.
-        let folder = format!("nix/modules/{module}");
-        let own = root().join(&folder).join("actions.rs").exists();
+        let at = ["/code", ""].map(|code| format!("nix/modules/{module}{code}"));
+        let own = at
+            .into_iter()
+            .find(|f| root().join(f).join("actions.rs").exists());
         let (path, lib, from) = match own {
-            true => (
+            Some(folder) => (
                 format!("{folder}/page/server.ts"),
                 "@daedalus/ui/lib",
                 "./read",
             ),
-            false => (
+            None => (
                 format!("{SERVER}/{module}.ts"),
                 "../lib",
                 "../lib/operation-types",

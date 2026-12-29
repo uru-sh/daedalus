@@ -24,6 +24,7 @@ rustPlatform.buildRustPackage {
       (crate + "/Cargo.toml")
       (crate + "/src")
       ../../agent/controller-core
+      ../../agent/found.rs
       ../../agent/names
       ../../agent/pins
       ../../agent/src/controller/home/starters.json

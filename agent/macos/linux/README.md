@@ -48,7 +48,8 @@ places. `uninstall` does what `off` does.
 ## A new image
 
 When Debian has security updates move `snapshot` and `SOURCE_DATE_EPOCH` in
-`image.sh`; when `calls.rs`'s `PROTOCOL` changes a new image is needed as well.
+`image.sh`; when `calls.rs`'s `PROTOCOL` changes, or the agent needs a program
+that is not in it, a new image is needed as well.
 
 1. Merge, then push a tag `mac-linux-v<n>`: `.github/workflows/mac-linux.yml`
    builds it twice, compares, and publishes a release that is not the latest.

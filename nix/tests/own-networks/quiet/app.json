@@ -8,7 +8,7 @@
     "quiet": { "from": { "kind": "image", "at": "docker.io/example/quiet" }, "source": { "kind": "github", "at": "example/quiet" } }
   },
   "runs": {
-    "quiet": { "internet": false, "memoryMb": 128 }
+    "quiet": { "arguments": ["page"], "internet": false, "memoryMb": 128 }
   },
   "addresses": {
     "web": { "run": "quiet", "port": 8080, "health": "/", "signIn": "home" }

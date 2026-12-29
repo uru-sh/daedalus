@@ -26,6 +26,8 @@
   { "name": "wg-dns", "days": 30, "release": false, "what": "The WireGuard server on a fresh install, and that its clients find names through it." },
   { "name": "observe", "days": 30, "release": false, "what": "The count of routed IPv4 traffic, traffic outside the list, what stays on one bridge, and gaps in the samples." },
   { "name": "meet", "days": 30, "release": false, "run": "agent/e2e-meet.sh", "what": "Two computers join by a code and talk, each behind its own router, with the meeting server between them: easy routers, hard ones, ones that drop UDP, and ones that change their mind. Needs podman." },
+  { "name": "own-networks", "days": 14, "release": false, "what": "Every app on a network of its own, with the units of the test host: the door joins an app that comes and is not started again, is at every app when it does start again and after a power cut, and an app that says it needs no internet has its door and the sign-in and nothing else: no other app by name or address, nothing outside." },
+  { "name": "networks", "days": 14, "release": true, "run": "agent/e2e-networks.sh", "what": "What an app reaches on a real podman without root, by name, address and datagram: the agent's own runner, then the scripts of `nix/platform/own-networks/`. The podman has a store and a network of its own. Needs podman, ip, jq, cargo and the network; under a minute once built." },
   { "name": "tunnel", "days": 30, "release": false, "run": "agent/e2e-tunnel.sh", "what": "The agent's tunnel against a real wg-easy: only the allowed ports answer, and a deleted client gets no handshake. Needs podman." },
 
   { "name": "mac", "days": 30, "release": false, "what": "A real Mac as the first computer.", "byHand": [

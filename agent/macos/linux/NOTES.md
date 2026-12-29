@@ -43,6 +43,21 @@ Apple's vmnet, the right `com.apple.security.hypervisor`, a released 2.0, and a
 trial of shared folders, sleep and a hard kill, which were not tried on it. The image
 and the agent inside ran on it unchanged.
 
+## The disk of the apps stays ext4
+
+An update that may change what an app keeps copies that first
+(`node/containers/copies.rs`). On ext4 the copy takes its whole room and its time: 0.7 GB in
+0.6 seconds here. File systems that copy at once were tried on 2026-12-29, on Linux (kernel
+6.12, 4 processors, 2 GB, a sparse disk), and neither holds:
+
+- **btrfs**: half the speed for Postgres (804 changes a second, ext4 1845) and for SQLite,
+  with `nodatacow` too.
+- **XFS**: near ext4 for speed, but a power cut can empty files an app just saved. Of 200 files
+  replaced in the usual way, a new one renamed over the old with no flush, all 200 were empty
+  afterwards, the old content gone too. On ext4 all 200 were whole.
+
+Before another one is tried: the same power cut first, then the speed.
+
 ## The whole of it (`e2e.sh`)
 
 | | |

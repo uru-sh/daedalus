@@ -36,6 +36,15 @@ pub fn own_name(name: &str) -> &str {
     name.split_once('/').map_or(name, |(own, _)| own)
 }
 
+/// Where all of an app is in the Daedalus folder: what it keeps, or its cache.
+pub fn home(root: &str, app: &str, kind: Kind) -> String {
+    let shelf = match kind {
+        Kind::Cache => "cache",
+        Kind::State | Kind::Library => "apps",
+    };
+    format!("{root}/{shelf}/{app}")
+}
+
 /// The place of the folder `name` of `app`, or why nobody knows it.
 pub fn find(
     root: &str,
@@ -62,17 +71,11 @@ pub fn find(
             recorded: true,
             disk: p.disk.clone(),
         },
-        None => {
-            let shelf = match f.kind {
-                Kind::Cache => "cache",
-                Kind::State | Kind::Library => "apps",
-            };
-            Found {
-                path: format!("{root}/{shelf}/{}/{name}", f.owner),
-                recorded: false,
-                disk: None,
-            }
-        }
+        None => Found {
+            path: format!("{}/{name}", home(root, &f.owner, f.kind)),
+            recorded: false,
+            disk: None,
+        },
     })
 }
 

@@ -43,7 +43,7 @@
 //!
 //! A plan comes from the home, an order of one app at a time
 //! (node/orders.rs, `Ask::Carry`), or is given whole at the machine by root:
-//! `daedalus-agent containers check|apply FILE` and `undo`, each one `ask`.
+//! `daedalus-agent containers check|apply FILE` and `undo APP`, each one `ask`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -51,7 +51,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use daedalus_plan::document::{Plan, Runner};
-use daedalus_plan::places::Places;
 use serde::{Deserialize, Serialize};
 
 use crate::core::allow::Entry;
@@ -59,16 +58,20 @@ use crate::core::shared::Shared;
 use crate::node::checks;
 use crate::node::{asks, front};
 use crate::os::containers as os;
-use crate::util::{mint_id, write_atomic, Access, LockExt, Shutdown};
+use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
 #[cfg(unix)]
 pub mod calls;
+mod change;
+mod copies;
+mod files;
 mod goes;
 mod render;
 mod runner;
 mod state;
 pub mod tested;
 
+pub use files::*;
 pub use render::PORTS;
 pub use runner::{carries, Containers, Look, Machine, Ready};
 pub use state::{ContainersLast, State};
@@ -151,159 +154,6 @@ pub fn forget() {
     }
 }
 
-// ── the files ─────────────────────────────────────────────────────────────
-
-pub fn load(dir: &Path) -> Result<State, String> {
-    match std::fs::read(dir.join("state.json")) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|e| {
-            format!("the record of what runs here cannot be read, so nothing is touched: {e}")
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
-        Err(e) => Err(format!("the record of what runs here: {e}")),
-    }
-}
-
-pub fn save(state: &State) -> Result<(), String> {
-    save_at(&dir(), state)
-}
-
-fn save_at(dir: &Path, state: &State) -> Result<(), String> {
-    let text = serde_json::to_vec_pretty(state).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(dir)
-        .and_then(|()| write_atomic(&dir.join("state.json"), &text, Access::Private))
-        .map_err(|e| e.to_string())
-}
-
-/// Where the folders that are not in the Daedalus folder are.
-pub fn places() -> Result<Places, String> {
-    places_at(&dir())
-}
-
-pub fn places_at(dir: &Path) -> Result<Places, String> {
-    match std::fs::read(dir.join("places.json")) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|e| {
-            format!("the record of where folders are cannot be read, so nothing is touched: {e}")
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Places::default()),
-        Err(e) => Err(format!("the record of where folders are: {e}")),
-    }
-}
-
-pub fn save_places(places: &Places) -> Result<(), String> {
-    save_places_at(&dir(), places)
-}
-
-fn save_places_at(dir: &Path, places: &Places) -> Result<(), String> {
-    let text = serde_json::to_vec_pretty(places).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(dir)
-        .and_then(|()| write_atomic(&dir.join("places.json"), &text, Access::Private))
-        .map_err(|e| e.to_string())
-}
-
-fn secret_file(dir: &Path, app: &str, name: &str) -> PathBuf {
-    dir.join("secrets").join(app).join(format!("{name}.env"))
-}
-
-/// A secret's lines; None when it is not here. `app` and `name` are IDs of a
-/// plan that was checked (render.rs `refusals`).
-pub fn secret(app: &str, name: &str) -> Result<Option<String>, String> {
-    match std::fs::read_to_string(secret_file(&dir(), app, name)) {
-        Ok(t) => Ok(Some(t)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("apps.{app}.secrets.{name}: {e}")),
-    }
-}
-
-/// Keep a secret's lines, `NAME=value`.
-pub fn put_secret(app: &str, name: &str, lines: &str) -> Result<(), String> {
-    put_secret_at(&dir(), app, name, lines)
-}
-
-fn put_secret_at(dir: &Path, app: &str, name: &str, lines: &str) -> Result<(), String> {
-    let file = secret_file(dir, app, name);
-    std::fs::create_dir_all(file.parent().unwrap_or(&file))
-        .and_then(|()| write_atomic(&file, lines.as_bytes(), Access::Private))
-        .map_err(|e| format!("apps.{app}.secrets.{name} was not kept: {e}"))?;
-    // `write_atomic` flushed the app's folder; those above it may be new too.
-    for above in file.ancestors().skip(2).take(3) {
-        if let Ok(d) = std::fs::File::open(above) {
-            let _ = d.sync_all();
-        }
-    }
-    Ok(())
-}
-
-/// One value that was brought here for nothing.
-pub fn drop_secret(app: &str, name: &str) {
-    let _ = std::fs::remove_file(secret_file(&dir(), app, name));
-}
-
-/// Where a secret's value is, for the words that ask for it back.
-pub fn secret_path(app: &str, name: &str) -> String {
-    secret_file(&dir(), app, name).display().to_string()
-}
-
-/// When this machine made a secret, as its note says; None only when there is
-/// no note. One that cannot be read is still a note.
-pub fn made(app: &str, name: &str) -> Option<String> {
-    made_at(&dir(), app, name)
-}
-
-fn made_at(dir: &Path, app: &str, name: &str) -> Option<String> {
-    match std::fs::read_to_string(secret_file(dir, app, name).with_extension("made")) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        note => Some(note.unwrap_or_default().trim().into()),
-    }
-}
-
-/// Note that a secret's value was made here, at the time its file has.
-pub fn note_made(app: &str, name: &str) -> Result<(), String> {
-    note_made_at(&dir(), app, name)
-}
-
-fn note_made_at(dir: &Path, app: &str, name: &str) -> Result<(), String> {
-    let file = secret_file(dir, app, name);
-    let when = std::fs::metadata(&file)
-        .and_then(|m| m.modified())
-        .map_err(|e| e.to_string())?;
-    let when = when.duration_since(SystemTime::UNIX_EPOCH);
-    let when = crate::time::rfc3339_of(when.map_or(0, |d| d.as_secs()));
-    let note = file.with_extension("made");
-    write_atomic(&note, format!("{when}\n").as_bytes(), Access::Private).map_err(|e| e.to_string())
-}
-
-/// The apps that have secrets here.
-pub fn with_secrets() -> Vec<String> {
-    let all = std::fs::read_dir(dir().join("secrets"));
-    let names = all.into_iter().flatten().flatten();
-    names
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect()
-}
-
-/// All of an app's secrets and their notes gone. `app` was checked (goes.rs).
-pub fn forget_secrets(app: &str) -> Result<(), String> {
-    forget_secrets_at(&dir(), app)
-}
-
-fn forget_secrets_at(dir: &Path, app: &str) -> Result<(), String> {
-    let all = dir.join("secrets");
-    match std::fs::remove_dir_all(all.join(app)) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        gone => gone.map_err(|e| e.to_string())?,
-    }
-    if let Ok(d) = std::fs::File::open(all) {
-        let _ = d.sync_all();
-    }
-    Ok(())
-}
-
-/// Make a secret's value and keep it.
-pub fn mint_secret(app: &str, name: &str, variable: &str) -> Result<(), String> {
-    let value: String = (0..4).map(|_| mint_id()).collect();
-    put_secret(app, name, &format!("{variable}={value}\n"))
-}
-
 /// A GET of `path` came back under 500, from where `os::connect` leads.
 pub fn answers(at: &str, path: &str) -> bool {
     os::connect(at).is_ok_and(|app| crate::node::front::answers(app, path))
@@ -319,7 +169,12 @@ pub enum Ask {
     Apply(Plan),
     /// What the home orders of this computer.
     Carry(Carry),
-    Undo,
+    /// One app as it ran before its last change, or with `copy` as it was when
+    /// its copy was made: what was saved in it since then is lost.
+    Undo {
+        app: String,
+        copy: bool,
+    },
     /// One app on the newer version a server has proven.
     Update(String),
     /// A folder of an app is at this path, or in the Daedalus folder again.
@@ -401,6 +256,9 @@ pub struct ContainerApp {
     /// A newer one that is tested.
     #[serde(default)]
     pub newer: Option<ContainerNewer>,
+    /// What it kept before an update, while that is here.
+    #[serde(default)]
+    pub copy: Option<ContainerCopy>,
     /// What it waits for before it starts, in a person's words.
     pub waiting: Option<String>,
     /// What it runs without here, one sentence for each.
@@ -415,11 +273,26 @@ pub struct ContainerApp {
 pub struct ContainerNewer {
     pub version: String,
     /// It may change what the app keeps, so that the version before cannot
-    /// read it any more.
+    /// read it any more: a copy is made first.
     pub changes_data: bool,
+    /// The bytes of that copy, once it is known.
+    #[cfg_attr(test, ts(type = "number | null"))]
+    #[serde(default)]
+    pub copy: Option<u64>,
     /// Why it cannot come now, a sentence; none where one press brings it.
     #[serde(default)]
     pub waits: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ContainerCopy {
+    /// The version it is of, which comes back with it.
+    pub version: Option<String>,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub bytes: u64,
+    /// When it goes by itself (RFC 3339).
+    pub until: String,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -559,6 +432,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         last: r.state.last.clone(),
         ..Default::default()
     };
+    out.notes.extend(r.state.unread.clone());
     if let Some(why) = full(r) {
         out.problem = Some(why);
     }
@@ -570,12 +444,18 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
             return out;
         }
     };
-    for (id, a) in r.state.current.iter().flat_map(|p| &p.apps) {
+    let apps = r.state.current.as_ref().map(|p| p.apps.clone());
+    for (id, a) in &apps.unwrap_or_default() {
         out.apps.push(ContainerApp {
             id: id.clone(),
             name: a.name.clone(),
             version: tested.version(id, a),
-            newer: tested.newer(id, a, r.m.architecture()),
+            newer: r.newer(id, a),
+            copy: r.copy_of(id).map(|c| ContainerCopy {
+                version: r.version_of(c),
+                bytes: c.bytes,
+                until: copies::until(c),
+            }),
             waiting: r.waiting.get(id).cloned(),
             without: a.goes_without(),
             runs: a
@@ -669,6 +549,12 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
     };
     hub.0.lock_ok().asked = state.last.as_ref().map_or(0, |l| l.id);
     let mut r = Containers::new(os::Podman::new(stop.clone()), state);
+    let front = shared.clone();
+    r.close = Some(Box::new(move |apps| {
+        front
+            .front
+            .close(apps, "It is being updated. It opens again by itself.");
+    }));
     // None: nothing is known yet, so either way something is to be done.
     let mut was_on = None;
     let mut due = Instant::now();
@@ -738,6 +624,9 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
 
 /// The machine able, an interrupted plan taken back, the current one up.
 fn up(r: &mut Containers<os::Podman>) -> Result<(), String> {
+    if r.state.unread.is_some() {
+        r.state = files::beside(&dir(), std::mem::take(&mut r.state));
+    }
     let here = r.m.here();
     if r.idle() {
         let rests = r.m.resting()?;
@@ -761,7 +650,10 @@ fn able(r: &mut Containers<os::Podman>) -> Result<(), String> {
     if r.recover()? {
         tracing::warn!("containers: a plan was interrupted; what ran before runs again");
         let was = r.state.last.take();
-        let said = "It was interrupted. What ran before runs again.".into();
+        let said = match r.waiting.is_empty() {
+            true => "It was interrupted. What ran before runs again.".into(),
+            false => "It was interrupted. What ran before is not all back yet.".into(),
+        };
         remember(
             r,
             ContainersLast {
@@ -823,7 +715,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         Ask::Apply(_) => ("Starting", "It runs."),
         Ask::Carry(c) if c.put.apps.is_empty() => ("Taking it off", "It is off this computer."),
         Ask::Carry(_) => ("Starting", "It runs."),
-        Ask::Undo => ("Going back", "What ran before runs again."),
+        Ask::Undo { .. } => ("Going back", "It runs as it did before."),
         Ask::Update(_) => (updating.as_str(), "It runs the newer version."),
         Ask::Place(_) => ("Looking at the folder", "Recorded. Nothing was moved."),
         Ask::Remove(a) if a.data.is_none() => ("Looking at the app", ""),
@@ -852,9 +744,10 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             let plan = r.merged(c);
             r.may_add(&plan)
         }
-        Ask::Undo | Ask::Place(_) | Ask::Remove(_) => Ok(()),
+        Ask::Undo { .. } | Ask::Place(_) | Ask::Remove(_) => Ok(()),
         Ask::Update(app) => r.updated(app).and_then(|p| r.may_add(&p)),
     };
+    let starts = !matches!(ask, Ask::Check(_) | Ask::Place(_));
     // What to say in place of `done`.
     let mut own = None;
     let did = may.and_then(|()| able(r)).and_then(|()| match ask {
@@ -868,8 +761,19 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             let waiting = r.waiting.iter().filter(of);
             waiting.map(|(a, w)| (a.clone(), w.clone())).collect()
         }),
-        Ask::Undo => r.undo().map(|()| r.waiting.clone()),
-        Ask::Update(app) => r.update(&app).map(|()| r.waiting.clone()),
+        Ask::Undo { app, copy } => r.go_back(&app, copy).map(|()| {
+            let waiting = r.waiting.get_key_value(&app);
+            waiting
+                .map(|(a, w)| (a.clone(), w.clone()))
+                .into_iter()
+                .collect()
+        }),
+        Ask::Update(app) => r.update(&app).map(|()| {
+            own = r
+                .copy_of(&app)
+                .map(|c| format!("{done}{}", copies::said(c)));
+            r.waiting.clone()
+        }),
         Ask::Place(p) => r
             .place(&p.app, &p.folder, p.at.as_deref())
             .map(|()| r.waiting.clone()),
@@ -888,10 +792,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         ok: did.is_ok(),
         said: match did {
             Err(why) => why,
-            Ok(waiting) => (waiting.into_iter())
-                .fold(own.unwrap_or(done.into()), |said, (app, why)| {
-                    format!("{said} {app}: {why}")
-                }),
+            Ok(waiting) => change::done_or_waits(own.unwrap_or(done.into()), starts, &waiting),
         },
         app,
     };

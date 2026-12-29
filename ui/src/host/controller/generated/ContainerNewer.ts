@@ -3,9 +3,13 @@
 export type ContainerNewer = { version: string, 
 /**
  * It may change what the app keeps, so that the version before cannot
- * read it any more.
+ * read it any more: a copy is made first.
  */
 changes_data: boolean, 
+/**
+ * The bytes of that copy, once it is known.
+ */
+copy: number | null, 
 /**
  * Why it cannot come now, a sentence; none where one press brings it.
  */

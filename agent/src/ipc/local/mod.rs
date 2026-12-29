@@ -43,7 +43,7 @@
 //! | `allow.set`      | `{entry, on}`    | null; one switch of what the server may have here (node/permit.rs, the operator; on Windows only off) |
 //! | `containers.switch` | `{on}`       | null; `allow.set` of `apps`                  |
 //! | `containers.plan` | `{plan, apply}` | its ID in the report's `last`; the plan checked, or run (root) |
-//! | `containers.undo` | —               | its ID; the plan before it runs again (root)   |
+//! | `containers.undo` | an app          | its ID; it runs as it did before (root)        |
 //! | `containers.update` | `{app}`       | its ID; an app on its newer tested version (the operator) |
 //! | `containers.remove` | —             | null; apps off and all they kept gone (root) |
 //! | `containers.app` | `{app, data}`  | its ID; an app gone, `data` whether what it kept too; null only says what would go |
@@ -131,7 +131,7 @@ methods! {
         "allow.set" => AllowSet(AllowParams),
         "containers.switch" => ContainersSwitch(SwitchParams),
         "containers.plan" => ContainersPlan(Box<PlanParams>),
-        "containers.undo" => ContainersUndo,
+        "containers.undo" => ContainersUndo(UndoParams),
         "containers.update" => ContainersUpdate(AppParams),
         "containers.remove" => ContainersRemove,
         "containers.app" => ContainersApp(crate::node::containers::RemoveAsk),
@@ -164,6 +164,15 @@ methods! {
 pub struct SetParams {
     pub key: crate::node::settings::Key,
     pub value: bool,
+}
+
+/// `containers.undo`'s parameters: the app, and whether it may lose what it
+/// saved since its copy was made.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UndoParams {
+    pub app: String,
+    pub copy: bool,
 }
 
 /// `update.apply`'s parameters: the release to install, as the page showed it.

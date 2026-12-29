@@ -204,7 +204,7 @@ a containers place files another "$work/Another" >/dev/null
 curl -fsS "$(address files)/" | grep -q "picked by a person" || fail "another folder took this one away"
 seen=$(call "{\"podman\":{\"args\":[\"unshare\",\"sh\",\"-c\",\"find $HOME -maxdepth 2 | sort\"],\"env\":null,\"limit\":{\"secs\":20,\"nanos\":0}}}")
 [ "$seen" = "{\"Ok\":\"$HOME\\n$work\\n$work/Another\\n$work/Picked\\n\"}" ] || fail "the Linux sees more of the home: $seen"
-a containers undo >/dev/null
+a containers apply "$here/e2e/two-apps.json" >/dev/null
 say "a picked folder is served, and the Linux sees nothing around it"
 
 # ── killed while it writes ────────────────────────────────────────────────
@@ -258,8 +258,6 @@ say "killed while they start: back in order; rows $rows"
 
 # ── a copy first ──────────────────────────────────────────────────────────
 # A version that destroys the database and stops: the one before has it all back.
-inside unshare sh -c 'cd && head -c 1000000 /dev/zero >one && cp --reflink=always one two && rm one two' ||
-  fail "the disk of the apps does not copy at once"
 perl -MJSON::PP -0777 -ne 'my $plan = decode_json($_);
   my $db = $plan->{apps}{notes}{runs}{db};
   $db->{image} = $plan->{apps}{web}{runs}{web}{image};
@@ -310,7 +308,7 @@ t=$(now)
 until_ 100 "the Linux runs for nobody" off
 say "no app left: the Linux stopped after $(since "$t")"
 t=$(now)
-a containers undo >/dev/null
+a containers apply "$here/e2e/two-apps.json" >/dev/null
 opens notes
 rows=$(kept) || fail "a row that was answered is gone"
 say "and is back with both in $(since "$t"); rows $rows"

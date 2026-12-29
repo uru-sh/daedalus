@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[lib]
+path = "src/lib.rs"
+
 [dependencies]
 # The engine the log filter already brings (../Cargo.toml).
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "hybrid", "perf-literal", "unicode-case", "unicode-perl"] }

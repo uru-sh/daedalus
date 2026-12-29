@@ -8,6 +8,9 @@ description = "Reads the folders of apps: each one whole, or the sentences that 
 license = "MIT"
 publish = false
 
+[lib]
+path = "src/lib.rs"
+
 # Nix builds this with daedalus-plan while it evaluates: every dependency added
 # here is compiled then.
 [dependencies]

@@ -35,7 +35,9 @@ lib.setDefaultModuleLocation
       m = entry.manifest;
       settings = lib.mapAttrs (name: s: cfg.settings.${name} or s.default) m.settings;
       unknown = lib.attrNames (removeAttrs cfg.settings (lib.attrNames m.settings));
-      pins = map (c: c.pin) (lib.attrValues m.components);
+      # A part that waits for a need waits for a version too.
+      always = lib.filterAttrs (_: r: !(r ? when)) m.runs;
+      pins = map (r: m.components.${r.component}.pin) (lib.attrValues always);
       unmet = removeAttrs entry.unmet fleet.done;
       # Why it does not run here, though its folder is right.
       stops =
@@ -81,6 +83,9 @@ lib.setDefaultModuleLocation
               warnings = map (
                 name: "${m.name} has no setting \"${name}\", so what the site says of it does nothing"
               ) unknown;
+            })
+            (lib.mkIf (cfg.enable && !fleet.folders.alone && stops == [ ] && m ? calls) {
+              fleet.daedalus.calls.${id} = m.calls;
             })
             (lib.mkIf (cfg.enable && !fleet.folders.alone && stops == [ ]) (
               import ./planned.nix { inherit config lib; } {

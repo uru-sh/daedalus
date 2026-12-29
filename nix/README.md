@@ -66,7 +66,6 @@ its switch is `fleet.modules.<id>.enable`, with `settings` beside it.
 | `pihole` | LAN DNS and DHCP (native), every published hostname's local record. | `dhcp-hosts.sops` (optional); the search domain is `fleet.lanDomain` |
 | `pocket-id` | The identity provider and the convergence of every declared client. | `env.sops`, `exposeRemotely`, `fleet.images.pocket-id`; `fleet.sso.logoDir` for the host's own stacks' logos |
 | `registry` | zot, the box's own OCI registry: builds push, deploys pull. | `env.sops`, `retireRepositories`, `fleet.images.zot` |
-| `grocy` | Household ERP: groceries, chores, recipes. | `authGroups`, `exposeRemotely`, `fleet.images.grocy` |
 | `intel-gpu-exporter` | Prometheus exporter for an Intel iGPU. | `fleet.images.intel-gpu-exporter` |
 | `meeting` | Where two computers join by a short code, and the relay between two that cannot reach each other. | `homes` (whose computers it serves; none by default), `exposeRemotely` |
 | `metube` | yt-dlp web UI. | `authGroups`, `fleet.images.metube` |
@@ -99,7 +98,7 @@ its switch is `fleet.modules.<id>.enable`, with `settings` beside it.
 | `verdaccio` | A private npm mirror; the box's app builds install through it. | `fleet.images.{verdaccio-openid,verdaccio-openid-builder}` — the two bases its image is built on |
 | `wg-easy` | A WireGuard server and its admin UI; the tunnel port is forwarded by the router, and a peer reaches the forwarded ports and `tunnelHostPorts` at the LAN address. | `env.sops`, `fleet.images.wg-easy` (15.5.0 beside the control plane: its device patch, `stacks/daedalus/assets/device-keys.mjs`, checks the release and wg-easy does not start on another); `tunnelHostPorts` (optional) |
 
-The spine — everything above but the leaves (factorio, garage, grocy,
+The spine — everything above but the leaves (factorio, garage,
 intel-gpu-exporter, memos, metube, stirling-pdf, verdaccio, wg-easy) — is
 switched on in `example-host/`, with `stirling-pdf` as the one example
 leaf, so a host made from it is a box with a control plane to log

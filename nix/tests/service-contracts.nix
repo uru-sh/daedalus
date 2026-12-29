@@ -42,6 +42,23 @@ assert
     "other"
   ];
 assert !both.connectors.other.exposeRemotely;
+# From outside by its name alone, where nobody else says anything of it.
+assert
+  let
+    named = eval [
+      (one "first")
+      (one "other")
+      {
+        fleet.services.remoteConnectors = [
+          "first"
+          "gone"
+        ];
+      }
+    ];
+  in
+  named.connectors.first.exposeRemotely
+  && !named.connectors.other.exposeRemotely
+  && !(named.connectors ? gone);
 assert both.gatewayClients.first.models == [ ];
 assert both.gatewayClients.other.mcpServers == [ "other" ];
 assert both.gatewayClients.first.allowedRoutes == [ ];

@@ -1,0 +1,5 @@
+[
+  { "product_id": 1, "amount": 2, "best_before_date": "2026-12-30", "product": { "id": 1, "name": "Milk" } },
+  { "product_id": 2, "amount": 6, "best_before_date": "2027-01-20", "product": { "id": 2, "name": "Eggs" } },
+  { "product_id": 3, "amount": 1, "best_before_date": "2026-12-20", "product": { "id": 3, "name": "Rice" } }
+]

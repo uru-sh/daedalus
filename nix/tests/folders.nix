@@ -211,6 +211,10 @@ assert notes.fleet.planned.notes.settings.language == "es";
 assert lib.any (
   w: w == "Notes has no setting \"langauge\", so what the site says of it does nothing"
 ) notes.warnings;
+# Its page asks it alone, and gets no more than it takes.
+assert notes.fleet.daedalus.callsTable.services."notes.s0".address == "notes:8080";
+assert notes.fleet.daedalus.callsTable.calls.notes.all.take.late.count == "notes";
+assert !(none.fleet.daedalus.callsTable.calls ? notes);
 # The control plane is told of it as of any other.
 assert notes.fleet.export.domains.catalog.data != none.fleet.export.domains.catalog.data;
 # A wrong one says why. Notes runs as if it were not there.

@@ -10,13 +10,13 @@ const gathered = join(app, 'src/module-pages')
 
 describe('a module page', () => {
   it('is named by its file: module, category and tab; anything else is a helper', () => {
-    expect(pageFile('../../module-pages/grocy/health.pantry.page.tsx')).toEqual({
-      module: 'grocy',
+    expect(pageFile('../../module-pages/notes/health.shelf.page.tsx')).toEqual({
+      module: 'notes',
       category: 'health',
-      tab: 'pantry',
+      tab: 'shelf',
     })
-    expect(pageFile('../../module-pages/grocy/shared.tsx')).toBeNull()
-    expect(pageFile('../../module-pages/grocy/lib/health.pantry.page.tsx')).toBeNull()
+    expect(pageFile('../../module-pages/notes/shared.tsx')).toBeNull()
+    expect(pageFile('../../module-pages/notes/lib/health.shelf.page.tsx')).toBeNull()
   })
 
   it('lists every module that draws a tab, in the order the tab lists its nix modules', () => {

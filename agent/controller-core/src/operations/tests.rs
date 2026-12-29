@@ -47,7 +47,7 @@ fn every_action_is_declared_once_and_well() {
     }
     assert_eq!(
         (all().count(), functions.len(), routes.len()),
-        (214, 192, 1)
+        (215, 193, 1)
     );
 }
 
@@ -84,7 +84,7 @@ fn what_asks_first() {
         ]
     );
     let of = |m| all().filter(|a| a.mode == m).count();
-    assert_eq!((of(Mode::Read), of(Mode::Write)), (120, 74));
+    assert_eq!((of(Mode::Read), of(Mode::Write)), (121, 74));
 }
 
 #[test]

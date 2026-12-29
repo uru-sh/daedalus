@@ -135,7 +135,6 @@ export const SERVICES: readonly Service[] = [
   }),
   s('t3code', 'T3 Code', 'Coding agents in the browser', 'system/t3code'),
   s('getbased', 'getbased', 'Your blood tests', 'health/record', 'getbased', { words: 'labs' }),
-  s('grocy', 'Grocy', 'Food at home and shopping', 'health/pantry', 'grocy', { words: 'pantry' }),
   s('minecraft', 'Minecraft', 'Your Paper server', 'gaming/minecraft'),
   s('factorio', 'Factorio', 'Your factory server', 'gaming/factorio'),
   s(

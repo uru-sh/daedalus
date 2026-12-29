@@ -157,6 +157,7 @@ let
       # The need whose provider must answer first. Another app is said only by
       # a need, never by its container.
       && require "${p}.waitsFor" (!(r ? waitsFor) || hasRole r.waitsFor)
+      && require "${p}.when" (!(r ? when) || (m.needs.${r.when} or { }).missing or null == "degrade")
       && require "${p}.dependsOn" (lib.all (d: m.runs ? ${d} || hasRole d) (r.dependsOn or [ ]))
       && require "${p}.limits" (
         !(r ? limits)
@@ -311,6 +312,15 @@ let
         && builtins.match "[1-9][0-9]*s" (m.scrape.interval or "1s") != null
       )
     );
+    assert require "root.assistants" (
+      !(m ? assistants)
+      ||
+        m.runs ? ${m.assistants.run}
+        && m.assistants.port > 0
+        && m.assistants.port <= 65535
+        && pathOK m.assistants.path
+        && needsRole "assistants"
+    );
     assert require "root.native" (
       !(m ? native)
       || (
@@ -429,7 +439,6 @@ let
       && require "${p}.healthKey" (
         !(s ? healthKey) || headerOK s.healthKey.header && variableOK s.healthKey.variable
       )
-      && require "${p}.remote" (!(s ? remote) || (m.settings.${s.remote}.type or null) == "boolean")
       && require p (
         s.reach == "home"
         && builtins.elem s.signIn [
@@ -440,17 +449,19 @@ let
       )
     );
     # What the control plane may GET from the app, with whose key, and the
-    # fields that cross. The reader checks each word again before it starts
+    # fields that cross, or the values taken of them (agent/folders/src/take.rs). The reader checks each word again before it starts
     # (stacks/daedalus/modules-reader.nix).
     assert require "root.calls" (
       !(m ? calls)
-      || lib.all (
-        c:
-        m.calls.services ? ${c.service}
-        && lib.hasPrefix "/" c.path
-        && c.fields != [ ]
-        && lib.all (lib.hasPrefix "/") c.fields
-      ) (lib.attrValues m.calls.calls)
+      ||
+        lib.all (
+          c:
+          m.calls.services ? ${c.service}
+          && lib.hasPrefix "/" c.path
+          && ((c.fields or [ ]) == [ ]) == ((c.take or { }) != { })
+          && lib.all (lib.hasPrefix "/") (c.fields or [ ])
+        ) (lib.attrValues m.calls.calls)
+        && lib.all (s: !(s ? secret) || m.secrets ? ${s.secret}) (lib.attrValues m.calls.services)
     );
     # The app's own clients at the box's sign-in. Paths on its web service.
     assert each "clients" (

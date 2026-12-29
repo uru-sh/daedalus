@@ -4,6 +4,8 @@ import { entriesOf, GROUPS, groupsOf } from './app-groups'
 import type { ModuleSwitch } from './module-switch'
 import { MODULES } from './modules/registry'
 
+const CHAT = 'open-webui'
+
 const sw = (id: string, running: boolean, names: string[] = [id]) =>
   ({
     id,
@@ -21,7 +23,7 @@ const verdict = {
 describe('the groups of the Apps page', () => {
   const all = entriesOf(
     MODULES,
-    [sw('immich', true), sw('tv', true, ['jellyfin', 'radarr']), sw('grocy', false)],
+    [sw('immich', true), sw('tv', true, ['jellyfin', 'radarr']), sw(CHAT, false)],
     verdict,
     ['Ryot'],
   )
@@ -29,7 +31,7 @@ describe('the groups of the Apps page', () => {
 
   it('puts every service in a group that has a chip', () => {
     for (const e of all) expect(GROUPS.map((g) => g.id)).toContain(e.group)
-    expect(of('open-webui')?.group).toBe('ai')
+    expect(of(CHAT)?.group).toBe('ai')
     expect(groupsOf(MODULES).map((g) => g.id)).toContain('media')
   })
 
@@ -37,6 +39,6 @@ describe('the groups of the Apps page', () => {
     expect(of('immich')?.state).toEqual({ dot: 'bad', says: 'Down' })
     expect(of('radarr')).toMatchObject({ state: null, href: 'https://radarr.example.org' })
     expect(of('ryot')?.state?.says).toBe('Update ready')
-    expect(of('grocy')).toMatchObject({ state: { says: 'Off' }, href: null })
+    expect(of(CHAT)).toMatchObject({ state: { says: 'Off' }, href: null })
   })
 })

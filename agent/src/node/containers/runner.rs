@@ -1504,6 +1504,7 @@ pub fn carries(need: Need) -> bool {
         | Need::OpenGet
         | Need::Open
         | Need::Dashboards
+        | Need::Assistants
         | Need::HomeNetwork
         | Need::Models
         | Need::MayBePublic => true,

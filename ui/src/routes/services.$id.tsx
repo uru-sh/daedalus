@@ -6,6 +6,7 @@ import { BoardsPlaceholder } from '../components/category-nav'
 import { GuardedAwait } from '../components/error'
 import { useVerdict } from '../components/home/reads'
 import { ServiceLogs } from '../components/logs'
+import { AppBoards } from '../components/modules/app-boards'
 import { ModuleBoards, type ModulePayload } from '../components/modules/boards'
 import { Inside, ThingHead } from '../components/place-head'
 import { Brief } from '../components/service/brief'
@@ -156,6 +157,7 @@ function Shown({ service: s, sw, boards, updates }: Data) {
         <Inside at={at} />
         <Together key={key} fallback={waits}>
           {own}
+          <AppBoards id={s.module} />
           <Brief
             key={s.id}
             s={s}

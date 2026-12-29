@@ -42,8 +42,7 @@ pub struct Choices {
     /// `person:` and a name.
     #[serde(default)]
     pub owners: BTreeMap<String, String>,
-    /// Who can open it. Absent: what the manifest's own setting for it says
-    /// (`services.web.remote`), else only my devices.
+    /// Who can open it. Absent: only my devices.
     #[serde(default)]
     pub who: Option<Who>,
     /// Also on my home network, for what cannot run Daedalus.
@@ -227,11 +226,18 @@ impl Resolver<'_> {
             .filter(|(_, r)| r.get("kind").is_some())
             .map(|(name, r)| (folder_name(name, r).to_string(), self.folder(name, r)))
             .collect();
-        let without = self.without();
+        let mut without = self.without();
         self.secrets = records(&m["secrets"])
             .filter_map(|(name, s)| Some((name.clone(), self.secret(name, s)?)))
             .collect();
+        let away = self.waiting(&mut without);
+        let read = |name: &String| {
+            let mut runs = records(&m["runs"]);
+            away.is_empty()
+                || runs.any(|(run, r)| !away.contains(run) && texts(&r["mounts"]).contains(name))
+        };
         let files: BTreeMap<_, _> = records(&m["resources"])
+            .filter(|(name, _)| read(name))
             .filter(|(_, r)| {
                 ["text", "asset", "repository"]
                     .iter()
@@ -239,9 +245,13 @@ impl Resolver<'_> {
             })
             .map(|(name, r)| (name.clone(), self.file(name, r)))
             .collect();
-        let runs: BTreeMap<_, _> = records(&m["runs"])
+        let mut runs: BTreeMap<_, _> = records(&m["runs"])
+            .filter(|(name, _)| !away.contains(name))
             .map(|(name, r)| (name.clone(), self.run(name, r, &folders, &files)))
             .collect();
+        for run in runs.values_mut() {
+            run.depends_on.retain(|other| !away.contains(other));
+        }
         self.outside(web, &runs, &files);
         App {
             name: text(&m["name"]).unwrap_or_default(),
@@ -274,6 +284,7 @@ impl Resolver<'_> {
             folders,
             files,
             secrets: std::mem::take(&mut self.secrets),
+            assistants: self.assistants(&away),
             without,
             models: self.models.take(),
         }
@@ -328,17 +339,9 @@ impl Resolver<'_> {
         self.refuse(why)
     }
 
-    /// Who can open it: what was chosen, else what the manifest's own setting
-    /// says, else only my devices.
+    /// Who can open it: what was chosen, else only my devices.
     fn who(&mut self, web: &Value) -> Who {
-        let public = web["remote"]
-            .as_str()
-            .is_some_and(|s| self.setting(s) == true);
-        let who = self.choices.who.unwrap_or(match public {
-            false => Who::Devices,
-            true if web["signIn"] == "box" => Who::Invited,
-            true => Who::Everyone,
-        });
+        let who = self.choices.who.unwrap_or(Who::Devices);
         let name = self.name();
         if who != Who::Devices && self.address().is_none() {
             let why = format!(
@@ -479,6 +482,9 @@ impl Resolver<'_> {
         for (name, _) in records(&m["secrets"]) {
             let mut runs = records(&m["runs"]);
             let handed = runs.any(|(_, r)| texts(&r["secrets"]).contains(name));
+            // Its page asks the app with it, and no container is handed it.
+            let mut asked = records(&m["calls"]["services"]);
+            let handed = handed || asked.any(|(_, s)| s["secret"] == name.as_str());
             if !handed && !self.named.contains(&Name::Secret(name)) {
                 self.refuse::<()>(format!("nothing uses the secret {name}"));
             }
@@ -1012,16 +1018,17 @@ impl Resolver<'_> {
     }
 }
 
+mod waiting;
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
-    /// The last is in its folder's own words (folder.rs), and not of the catalog.
+    /// The last two are in their folders' own words (folder.rs), and not of the catalog.
     const APPS: [&str; 12] = [
         "calibre-web",
         "cleanuparr",
-        "grocy",
         "healthchecks",
         "janitorr",
         "metube",
@@ -1030,6 +1037,7 @@ mod tests {
         "ryot",
         "seerr",
         "stirling-pdf",
+        "badge",
         "notes",
     ];
 
@@ -1042,6 +1050,7 @@ mod tests {
         for id in APPS {
             let m = match id {
                 "notes" => crate::folder::tests::notes(),
+                "badge" => crate::folder::tests::badge(),
                 _ => {
                     let source = std::fs::read_to_string(catalog.join(id).join("module.json"));
                     manifest::parse(id, &source.unwrap()).unwrap()
@@ -1119,7 +1128,7 @@ mod tests {
         })
     }
 
-    fn answer(site: Value) -> Result<Plan, Vec<String>> {
+    pub(super) fn answer(site: Value) -> Result<Plan, Vec<String>> {
         resolve(&serde_json::from_value(site).unwrap())
     }
 
@@ -1171,8 +1180,9 @@ mod tests {
     fn what_the_site_chose_wins_over_the_manifest() {
         let mut s = site();
         moved(&mut s, "ryot", Some("log.example.org"));
-        s["apps"]["grocy"]["settings"] = json!({"authGroups": ["family"], "exposeRemotely": true});
-        s["apps"]["ryot"]["entered"] = json!([]);
+        s["apps"]["badge"]["settings"] = json!({"authGroups": ["family"]});
+        s["apps"]["badge"]["who"] = json!("invited");
+        enter(&mut s, "ryot", &[]);
         let plan = answer(s).unwrap();
         let ryot = &plan.apps["ryot"];
         assert_eq!(
@@ -1186,9 +1196,9 @@ mod tests {
         // `required: false`: it runs without the secret, and reads the others.
         assert!(!ryot.secrets.contains_key("env"));
         assert_eq!(ryot.runs["ryot"].secrets, ["database", "admin", "mail"]);
-        let grocy = &plan.apps["grocy"];
-        assert_eq!(grocy.sign_in.as_ref().unwrap().groups, ["family"]);
-        assert_eq!(grocy.route.as_ref().unwrap().who, Who::Invited);
+        let badge = &plan.apps["badge"];
+        assert_eq!(badge.sign_in.as_ref().unwrap().groups, ["family"]);
+        assert_eq!(badge.route.as_ref().unwrap().who, Who::Invited);
     }
 
     #[test]
@@ -1255,19 +1265,19 @@ mod tests {
                 "seerr: no image is pinned for runs.seerr. Pin ghcr.io/seerr-team/seerr:<tag>@sha256:<digest> as seerr in images.lock.json",
             ),
             (
-                "/home/homes/grocy",
+                "/home/homes/badge",
                 json!({"home": "attic", "number": 1}),
-                "grocy: its home attic is not a computer of this home",
+                "badge: its home attic is not a computer of this home",
             ),
             (
-                "/home/homes/grocy",
+                "/home/homes/badge",
                 Value::Null,
-                "grocy.example.org: grocy has no home here",
+                "badge.example.org: badge has no home here",
             ),
             (
-                "/home/homes/grocy/number",
+                "/home/homes/badge/number",
                 json!(0),
-                "grocy: the number of its home starts at 1",
+                "badge: the number of its home starts at 1",
             ),
             (
                 "/home/homes/recyclarr",
@@ -1275,9 +1285,9 @@ mod tests {
                 "recyclarr: Recyclarr has no home yet. Say which computer it lives on",
             ),
             (
-                "/home/addresses/food.example.org",
-                json!({"app": "grocy", "door": "box"}),
-                "grocy: it has two addresses, food.example.org and grocy.example.org. Keep one",
+                "/home/addresses/hall.example.org",
+                json!({"app": "badge", "door": "box"}),
+                "badge: it has two addresses, badge.example.org and hall.example.org. Keep one",
             ),
             (
                 "/home/addresses/x.example.org",
@@ -1330,8 +1340,13 @@ mod tests {
         );
     }
 
+    /// The secrets of an app that somebody gave.
+    pub(super) fn enter(site: &mut Value, id: &str, secrets: &[&str]) {
+        site["apps"][id]["entered"] = json!(secrets);
+    }
+
     /// A site with only this app of the catalog.
-    fn alone(id: &str) -> Value {
+    pub(super) fn alone(id: &str) -> Value {
         let mut s = site();
         let app = s["apps"][id].clone();
         s["apps"] = json!({ id: app });
@@ -1402,15 +1417,11 @@ mod tests {
             who(&s).unwrap_err(),
             ["stirling-pdf: Stirling-PDF has no address on the internet, so only your devices can open it. Give it a name under a domain of yours first"]
         );
-        // The choice wins over the manifest's own setting.
-        let mut s = alone("grocy");
-        s["apps"]["grocy"]["settings"] = json!({"exposeRemotely": true});
-        s["apps"]["grocy"]["who"] = json!("devices");
-        assert_eq!(who(&s), Ok((Who::Devices, true)));
-        s["apps"]["grocy"]["who"] = json!("everyone");
+        let mut s = alone("badge");
+        s["apps"]["badge"]["who"] = json!("everyone");
         assert_eq!(
             who(&s).unwrap_err(),
-            ["grocy: Grocy is told who opens it by the home's sign-in, so it cannot be open to everyone. Choose the people you invite"]
+            ["badge: Badge is told who opens it by the home's sign-in, so it cannot be open to everyone. Choose the people you invite"]
         );
     }
 
@@ -1618,7 +1629,7 @@ mod tests {
             env.contains_key("A")
         };
         assert!(has(&s));
-        s["apps"]["ryot"]["entered"] = json!([]);
+        enter(&mut s, "ryot", &[]);
         assert!(!has(&s));
         // One without a client of its own asks for the sign-in all the same.
         let needs = "/modules/ryot/needs/single-sign-on/missing";

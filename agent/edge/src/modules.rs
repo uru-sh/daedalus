@@ -73,6 +73,8 @@ struct Binding {
     /// host instance's are `on_host`) with their keys, by id.
     calls: Table,
     called: BTreeMap<String, Bound>,
+    /// Where the keys are.
+    keys: std::path::PathBuf,
 }
 
 /// A container's name on a bridge: a DNS label.
@@ -211,6 +213,7 @@ fn binding(host: bool) -> io::Result<Binding> {
     Ok(Binding {
         peer,
         host,
+        keys: dir.to_owned(),
         services,
         calls,
         called,
@@ -345,7 +348,9 @@ async fn call(request: &CallRequest, binding: &Binding) -> Option<serde_json::Va
         value.set_sensitive(true);
         Some((HeaderName::from_bytes(name.as_bytes()).ok()?, value))
     };
-    let key = || bound.key.as_deref();
+    // An app may make its own at its first start, after this reader's.
+    let held = bound.key.clone().or_else(|| key(&binding.keys, id));
+    let key = || held.as_deref();
     match &service.auth {
         calls::Auth::None => {}
         calls::Auth::Bearer => headers.push(secret("authorization", format!("Bearer {}", key()?))?),
@@ -370,9 +375,11 @@ async fn call(request: &CallRequest, binding: &Binding) -> Option<serde_json::Va
         .await
         .ok()
         .flatten()?;
-    match declared.text {
-        Some(n) => Some(calls::text(&body, n)),
-        None => calls::cut(&body, &declared.fields),
+    match (declared.text, &request.today) {
+        (Some(n), _) => Some(calls::text(&body, n)),
+        (None, Some(today)) => calls::taken(&body, &declared.take, today)
+            .filter(|values| !key().is_some_and(|k| calls::says(values, k))),
+        (None, None) => calls::cut(&body, &declared.fields),
     }
 }
 
@@ -853,6 +860,7 @@ mod tests {
                 .iter()
                 .map(|(a, b)| ((*a).into(), (*b).into()))
                 .collect(),
+            today: None,
         };
         core.write_all(&request.encode()).await.unwrap();
         serve(reader, binding).await.unwrap();
@@ -918,6 +926,60 @@ mod tests {
         );
         assert!(rx.try_recv().is_err());
         server.abort();
+    }
+
+    /// What an app's page takes: values, and never the key it was asked with.
+    /// The app may have made that key after this reader's start.
+    #[tokio::test]
+    async fn a_page_takes_values_and_never_its_key() {
+        let keys = std::env::temp_dir().join(format!("modules-page-{}", std::process::id()));
+        std::fs::create_dir_all(&keys).unwrap();
+        let _ = std::fs::remove_file(keys.join("notes.s0"));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let body = br#"{"title":"A","says":"your key is topsecret","more":1}"#;
+        let server = tokio::spawn(upstream(listener, body, tx));
+        let table = format!(
+            r#"{{"services":{{"notes.s0":{{"address":"{address}","auth":{{"kind":"header","name":"x-api-key"}}}}}},
+              "calls":{{"notes":{{
+                "plain":{{"service":"notes.s0","path":"/a","take":{{"title":"title"}}}},
+                "echo":{{"service":"notes.s0","path":"/a","take":{{"title":"title","says":"says"}}}}}}}}}}"#
+        );
+        let mut binding = declared(&address, r#"{"kind":"none"}"#, false);
+        binding.calls = Table::parse(table.as_bytes()).unwrap();
+        binding.called = [(
+            "notes.s0".into(),
+            Bound {
+                address,
+                host: None,
+                key: None,
+            },
+        )]
+        .into();
+        binding.keys = keys.clone();
+        let page = |call: &str| {
+            let request = CallRequest {
+                module: "notes".into(),
+                call: call.into(),
+                inputs: BTreeMap::new(),
+                today: Some("2026-12-28".into()),
+            };
+            let binding = &binding;
+            async move { super::call(&request, binding).await }
+        };
+        assert_eq!(page("plain").await, None);
+        assert!(rx.try_recv().is_err());
+        std::fs::write(keys.join("notes.s0"), "topsecret\n").unwrap();
+        assert_eq!(page("plain").await, Some(serde_json::json!({"title": "A"})));
+        assert!(rx
+            .recv()
+            .await
+            .unwrap()
+            .contains("x-api-key: topsecret\r\n"));
+        assert_eq!(page("echo").await, None);
+        server.abort();
+        std::fs::remove_dir_all(&keys).unwrap();
     }
 
     /// A form login: one POST of the user and password the key encodes, the
@@ -1002,8 +1064,8 @@ mod tests {
 
     /// Whatever the read, each GET carries the request line, `host`,
     /// `connection` and its service's credential: never a header an auth
-    /// proxy sets, which grocy, Calibre-Web and the knowledge base (each
-    /// trusting one on its bridges) would take as a signed-in user.
+    /// proxy sets, which Calibre-Web and the knowledge base (each trusting
+    /// one on its bridges) would take as a signed-in user.
     #[tokio::test]
     async fn every_get_sends_its_credential_and_no_auth_proxy_header() {
         const PROXY: [&str; 9] = [
@@ -1084,13 +1146,12 @@ mod tests {
         assert!(jellyfin
             .iter()
             .all(|h| h.contains("authorization: MediaBrowser Token=\"jellyfin-key\"\r\n")));
-        exchange(&binding, Read::Pantry).await;
-        for _ in 0..5 {
-            assert!(rx
-                .recv()
-                .await
-                .unwrap()
-                .contains("grocy-api-key: grocy-key\r\n"));
+        exchange(&binding, Read::Photos).await;
+        for _ in 0..2 {
+            assert!(rx.recv().await.unwrap().contains(&format!(
+                "x-api-key: {}-key\r\n",
+                Read::Photos.gets()[0].service.id()
+            )));
         }
         server.abort();
     }
@@ -1132,8 +1193,12 @@ mod tests {
         assert_eq!(credential(Auth::Header("x-api-key"), None), None);
         assert_eq!(credential(Auth::None, None), Some(vec![]));
         let reply: serde_json::Value =
-            serde_json::from_slice(&exchange(&keyless, Read::Pantry).await).unwrap();
-        assert_eq!(reply["unavailable"].as_array().unwrap().len(), 5);
+            serde_json::from_slice(&exchange(&keyless, Read::Photos).await).unwrap();
+        assert_eq!(reply["unavailable"].as_array().unwrap().len(), 2);
+        let ask = |read| {
+            let (now, offset) = (1_709_251_200_000, 0);
+            Request { read, now, offset }.encode()
+        };
         // Another uid, an unknown request: refused unread.
         for (binding, line) in [
             (
@@ -1141,35 +1206,17 @@ mod tests {
                     peer: own_uid().wrapping_add(1),
                     ..bound("127.0.0.1:9")
                 },
-                Request {
-                    read: Read::Tools,
-                    now: 1_709_251_200_000,
-                    offset: 0,
-                }
-                .encode(),
+                ask(Read::Tools),
             ),
             (bound("127.0.0.1:9"), b"{\"read\":\"grafana\"}\n".to_vec()),
             // A host read at the container, a container read at the host.
-            (
-                bound("127.0.0.1:9"),
-                Request {
-                    read: Read::House,
-                    now: 1_709_251_200_000,
-                    offset: 0,
-                }
-                .encode(),
-            ),
+            (bound("127.0.0.1:9"), ask(Read::House)),
             (
                 Binding {
                     host: true,
                     ..bound("127.0.0.1:9")
                 },
-                Request {
-                    read: Read::Tools,
-                    now: 1_709_251_200_000,
-                    offset: 0,
-                }
-                .encode(),
+                ask(Read::Tools),
             ),
             (bound("127.0.0.1:9"), vec![b'x'; 4096]),
         ] {
@@ -1184,30 +1231,30 @@ mod tests {
 
     #[test]
     fn the_binding_is_known_services_at_container_names() {
-        let s = services(
-            "grocy=grocy:80,nextcloud=nextcloud-app:80@cloud.example.org",
-            false,
-        )
-        .unwrap();
-        assert_eq!(s["grocy"], ("grocy:80".into(), None));
+        let id = SERVICES[0].id();
+        let two = format!("{id}=app:80,nextcloud=nextcloud-app:80@cloud.example.org");
+        let s = services(&two, false).unwrap();
+        assert_eq!(s[id], ("app:80".into(), None));
         assert_eq!(
             s["nextcloud"],
             ("nextcloud-app:80".into(), Some("cloud.example.org".into()))
         );
         assert_eq!(services("", false), Some(BTreeMap::new()));
+        assert_eq!(services("grafana=grafana:3000", false), None);
         for bad in [
-            "grafana=grafana:3000",
-            "grocy=grocy",
-            "grocy=grocy:0",
-            "grocy=grocy:080",
-            "grocy=Grocy:80",
-            "grocy=a.b:80",
-            "grocy=grocy:80,grocy=grocy:81",
-            "grocy=grocy:80@bad host",
-            "grocy=user@grocy:80",
+            "app",
+            "app:0",
+            "app:080",
+            "App:80",
+            "a.b:80",
+            "app:80@bad host",
+            "user@app:80",
         ] {
-            assert_eq!(services(bad, false), None, "{bad}");
+            let bad = format!("{id}={bad}");
+            assert_eq!(services(&bad, false), None, "{bad}");
         }
+        let twice = format!("{id}=app:80,{id}=app:81");
+        assert_eq!(services(&twice, false), None);
         // A VPN tenant, at its exit's end of the private link.
         assert_eq!(
             services("bazarr=10.89.239.2:6767", false).unwrap()["bazarr"],

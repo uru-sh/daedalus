@@ -82,6 +82,12 @@ pub fn apps(repo: &Repo) -> Vec<App> {
     let roles: BTreeSet<_> = all.iter().flat_map(|(_, m)| jobs(m)).collect();
     let app = |(id, m): &(String, Value)| {
         let mut names = keys(m, "runs");
+        // A folder's part is a word inside it, and `<app>-<part>` outside.
+        if m.get("things").is_some() {
+            for part in names.iter_mut().filter(|part| *part != id) {
+                *part = format!("{id}-{part}");
+            }
+        }
         names.extend(
             m["name"]
                 .as_str()

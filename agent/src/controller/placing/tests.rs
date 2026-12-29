@@ -108,7 +108,16 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
     let folders = Folders::read(std::iter::empty()).manifests;
     can.retain(|id| !folders.contains_key(*id));
     assert_eq!(can, ["memos", "metube", "stirling-pdf"]);
-    assert!(folders.keys().all(|id| all.cannot(id).is_empty()));
+    // One that is told who opens it runs only where the sign-in can tell it.
+    for (id, app) in &folders {
+        let told = !app["services"]["web"]["signedInAs"].is_null();
+        let why = "It has to be told who opens it, and only server can tell it yet.";
+        assert_eq!(
+            all.cannot(id),
+            if told { vec![why] } else { vec![] },
+            "{id}"
+        );
+    }
     // What an app of NixOS needs of it is said, never an app's or a file's word.
     let why = |id: &str| all.cannot(id).join(" ");
     assert_eq!(
@@ -122,10 +131,6 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
     assert_eq!(
         why("recyclarr"),
         "It works with other apps, and those are on server."
-    );
-    assert_eq!(
-        why("grocy"),
-        "It has to be told who opens it, and only server can tell it yet."
     );
     for (id, why) in &cannot {
         assert!(!why.starts_with("It has no plan"), "{id}: {why}");

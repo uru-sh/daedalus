@@ -15,7 +15,6 @@ pub(super) async fn populate(data: &mut Value, path: PathBuf, time: Daily) -> Re
     ensure!(
         data["tab"] == "general"
             && data["historyState"] == "pending"
-            && data["line"].is_object()
             && data["wire"].is_object()
             && data["proxy"].is_object()
             && data["hops"].as_array().is_some_and(|h| h.len() == 2
@@ -24,17 +23,14 @@ pub(super) async fn populate(data: &mut Value, path: PathBuf, time: Daily) -> Re
         "unexpected chart input"
     );
     // Bound per-tab parallelism. Failure of one window leaves the others usable.
-    let (line, wire) = tokio::join!(
-        chart(&path, time, Chart::Line),
-        chart(&path, time, Chart::Wire)
-    );
-    let (proxy, hops) = tokio::join!(
+    let (wire, proxy, hops) = tokio::join!(
+        chart(&path, time, Chart::Wire),
         chart(&path, time, Chart::Proxy),
         chart(&path, time, Chart::Hops)
     );
     data["historyAsOf"] = json!(time.as_of());
-    data["historyState"] = json!({"line":line.0,"wire":wire.0,"proxy":proxy.0,"hops":hops.0});
-    for (section, lines) in [("line", line.1), ("wire", wire.1), ("proxy", proxy.1)] {
+    data["historyState"] = json!({"wire":wire.0,"proxy":proxy.0,"hops":hops.0});
+    for (section, lines) in [("wire", wire.1), ("proxy", proxy.1)] {
         for (key, values) in lines {
             ensure!(
                 data[section][&key] == json!([]),
@@ -60,11 +56,11 @@ mod tests {
     use super::*;
     #[tokio::test]
     async fn only_pending_general_accepts_history_and_disabled_preserves_live_inputs() {
-        let mut data = json!({"tab":"general","historyState":"pending","line":{"down":7},"wire":{},"proxy":{},"hops":[{"id":"gateway","history":[]},{"id":"internet","history":[]}]});
+        let mut data = json!({"tab":"general","historyState":"pending","wire":{"inMbps":7},"proxy":{},"hops":[{"id":"gateway","history":[]},{"id":"internet","history":[]}]});
         let time = Daily::now(1800000000).unwrap();
         populate(&mut data, "disabled".into(), time).await.unwrap();
-        assert_eq!(data["historyState"]["line"], "disabled");
-        assert_eq!(data["line"]["down"], 7);
+        assert_eq!(data["historyState"]["wire"], "disabled");
+        assert_eq!(data["wire"]["inMbps"], 7);
         assert!(populate(&mut data, "disabled".into(), time).await.is_err());
     }
 }

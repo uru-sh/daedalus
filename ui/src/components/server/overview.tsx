@@ -311,9 +311,9 @@ function HowItIs() {
           what={
             net === null
               ? unread(noNet)
-              : net.line.down === null
-                ? 'The line was not measured'
-                : `${num(net.line.down)} Mbps down, ${num(net.line.up)} up`
+              : net.wire.inDay === null
+                ? 'The cable was not read lately'
+                : `${bytes(net.wire.inDay)} received in a day`
           }
           value={
             net === null ? undefined : (

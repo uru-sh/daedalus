@@ -85,10 +85,7 @@ const INSTANT: [(&str, &str); 10] = [
     ("rttMs", "avg(quic_client_smoothed_rtt)"),
 ];
 const CURRENT: &[u8; 8] = b"BOARD01\n";
-const GENERAL: [(&str, &str); 13] = [
-    ("ping", "myspeed_ping"),
-    ("down", "myspeed_download"),
-    ("up", "myspeed_upload"),
+const GENERAL: [(&str, &str); 10] = [
     (
         "inMbps",
         r#"sum(rate(node_network_receive_bytes_total{device!="lo"}[5m])) * 8 / 1e6"#,

@@ -23,14 +23,5 @@ export const manifest = {
       boardSpans: [12, 12, 12, 12],
       nix: 'getbased',
     },
-    // Grocy and the MCP server that puts it on the gateway: one subject, so
-    // one tab, shown while either half is.
-    {
-      id: 'pantry',
-      label: 'Pantry',
-      probe: 'grocy',
-      boardSpans: [8, 4, 12, 12],
-      nix: 'grocy',
-    },
   ],
 } as const satisfies ModuleManifest

@@ -330,7 +330,7 @@ mod tests {
     /// The modules this test box declares, and the switch each runs with.
     fn switches() -> BTreeMap<String, bool> {
         [
-            ("grocy", true),
+            ("notes", true),
             ("minecraft", true),
             ("n8n", true),
             ("stirling-pdf", true),
@@ -414,14 +414,14 @@ mod tests {
             "{\n    \"hiddenProjects\": {\n      \"t3code\": [\n        \"/p/a\"\n      ]\n    },\n",
             "    \"players\": {\n      \"minecraft\": [\n        {\n          \"name\": \"alice\",\n",
             "          \"uuid\": \"u\",\n          \"op\": true\n        }\n      ]\n    },\n",
-            "    \"web\": {\n      \"grocy\": {\n        \"label\": \"food\",\n        \"public\": null\n",
+            "    \"web\": {\n      \"notes\": {\n        \"label\": \"food\",\n        \"public\": null\n",
             "      }\n    }\n  }"
         ));
         let m = run(&s, &[]).unwrap().unwrap();
         assert_eq!(
             m.moved,
             [
-                "modules.web.grocy.label",
+                "modules.web.notes.label",
                 "modules.players.minecraft",
                 "modules.hiddenProjects.t3code"
             ]
@@ -437,7 +437,7 @@ mod tests {
             modules["modules"]["t3code"],
             serde_json::json!({"enabled": false, "parts": {}, "settings": {"hiddenProjects": ["/p/a"]}})
         );
-        assert_eq!(modules["modules"]["grocy"]["settings"]["label"], "food");
+        assert_eq!(modules["modules"]["notes"]["settings"]["label"], "food");
         assert!(m.network.is_none());
         assert!(!m.site.contains("\"modules\""));
     }
@@ -454,18 +454,18 @@ mod tests {
 
     #[test]
     fn reach_moves_into_network_json_for_an_app_that_takes_it() {
-        let s = site("{\n    \"web\": {\n      \"grocy\": {\n        \"label\": null,\n        \"public\": false\n      }\n    }\n  }");
-        let m = run(&s, &["grocy"]).unwrap().unwrap();
+        let s = site("{\n    \"web\": {\n      \"notes\": {\n        \"label\": null,\n        \"public\": false\n      }\n    }\n  }");
+        let m = run(&s, &["notes"]).unwrap().unwrap();
         let net: Value = serde_json::from_str(m.network.as_deref().unwrap()).unwrap();
         assert_eq!(
-            net["overrides"]["http"]["grocy"],
+            net["overrides"]["http"]["notes"],
             serde_json::json!({"reach": "home"})
         );
         assert_eq!(
             net["exits"]["b"]["vault"], "x",
             "the rest of the file is kept"
         );
-        assert_eq!(m.moved, ["modules.web.grocy.public"]);
+        assert_eq!(m.moved, ["modules.web.notes.public"]);
     }
 
     #[test]
@@ -483,11 +483,11 @@ mod tests {
             Err(Refusal::NoDestination("modules.web.grafana.label".into()))
         );
         let reach = site(
-            "{\n    \"web\": {\n      \"grocy\": {\n        \"public\": true\n      }\n    }\n  }",
+            "{\n    \"web\": {\n      \"notes\": {\n        \"public\": true\n      }\n    }\n  }",
         );
         assert_eq!(
             run(&reach, &[]),
-            Err(Refusal::NoDestination("modules.web.grocy.public".into()))
+            Err(Refusal::NoDestination("modules.web.notes.public".into()))
         );
         let unknown = site("{\n    \"colours\": {}\n  }");
         assert_eq!(

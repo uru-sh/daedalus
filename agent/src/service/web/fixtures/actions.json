@@ -67,6 +67,7 @@
   "modules.set_module_enabled": {"browser":["owner"],"device":["owner, act"],"level":"changes","who":"owner"},
   "modules.set_module_web": {"browser":["owner"],"device":["owner, act"],"level":"changes","who":"owner"},
   "modules.tabs": {"browser":["owner","reader"],"device":["owner, look","owner, act"],"level":"reads","who":"owner"},
+  "modules.values": {"browser":["owner","reader"],"device":["owner, look","owner, act"],"level":"reads","who":"owner"},
   "network.draft": {"browser":["owner","reader"],"device":["owner, look","owner, act"],"level":"reads","who":"owner"},
   "network.effective": {"browser":["owner","reader"],"device":["owner, look","owner, act"],"level":"reads","who":"owner"},
   "network.save_network_edit": {"browser":["owner"],"device":["owner, act"],"level":"changes","who":"owner"},

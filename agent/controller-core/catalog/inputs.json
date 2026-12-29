@@ -45,8 +45,6 @@
   "gaming.minecraft.metrics": "MINECRAFT_METRICS",
   "gaming.minecraft.profiles": "MINECRAFT_PROFILES",
   "health.nutrition.feeds": "NUTRITION_FEEDS",
-  "health.pantry.feeds": "PANTRY_FEEDS",
-  "health.pantry.grocy": "PANTRY_GROCY",
   "health.record.feeds": "RECORD_FEEDS",
   "health.record.rag": "RECORD_RAG",
   "health.training.feeds": "TRAINING_FEEDS",

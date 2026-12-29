@@ -101,7 +101,6 @@ with a secret in it is filled in when the app starts, in memory.
 | `isolated`, `subnet` | Only the proxy reaches it, on a network of its own with this range. |
 | `open` | What passes the gate without a sign-in, because the app checks it: `prefixes`, `paths`, `headers`. |
 | `signedInAs` | The `header` that tells the app who passed: always one `user`, the account a `setting` names, or the person's `claim` (`email`). Needs `isolated`. |
-| `remote` | The boolean setting that opens it to the internet, where the site does not say. |
 | `host` | The name the app asks for, when that is not its ID. The site can choose another. |
 | `healthKey` | The probe's own key: `header`, `scheme`, and the `variable` the prober holds. |
 

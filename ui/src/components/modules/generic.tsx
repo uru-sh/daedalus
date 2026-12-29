@@ -18,6 +18,7 @@ import { PageState, PartRows } from '../parts'
 import { compareOf, Open, ServiceHead, verdictOf } from '../service-head'
 import { ServiceSettingsButton } from '../service-settings'
 import { Dot, Facts, Section } from '../viz'
+import { AppBoards } from './app-boards'
 import { NamedActionControl } from './named-action'
 
 // The generic module page (Daedalus 1.0, wave 6.6.2): reviewed release code
@@ -114,6 +115,7 @@ export function GenericModulePage({ page }: { page: GenericPage }) {
       ))}
 
       <div className="flex flex-col gap-11">
+        <AppBoards id={page.module} />
         {page.actions.length > 0 && (
           <Section title="What you can do">
             <div className="flex flex-col items-start gap-3">

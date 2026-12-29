@@ -10,6 +10,7 @@ import {
 import { Level, THREE, TWO } from '../../../components/figure'
 import { Face, Row, Rows } from '../../../components/home/rows'
 import { LogBoard, type LogNeighbour } from '../../../components/logs'
+import { FrontBoards } from '../../../components/modules/app-boards'
 import { OutIcon } from '../../../components/out-icon'
 import { PageState } from '../../../components/parts'
 import { MONO } from '../../../components/tokens'
@@ -31,11 +32,10 @@ const rtt = (v: number | null) => (v === null ? DASH : `${num(v, v < 10 ? 1 : 0)
 const mbps = (v: number | null) => (v === null ? DASH : `${num(v, v < 10 ? 1 : 0)} Mbps`)
 
 /**
- * The network at home: who can come in, what crosses the cable and what the line can carry. What is
- * used and what the line can carry stand apart: a film to the TV fills the cable and never leaves home.
+ * The network at home: who can come in, what crosses the cable, and what the apps of the network show here.
  */
 export function GeneralView({ data }: { data: General }) {
-  const { wire, line, hops, services } = data
+  const { wire, hops, services } = data
   const gateway = hops.find((h) => h.id === 'gateway')
   const internet = hops.find((h) => h.id === 'internet')
   const off = gateway?.up === false ? 'router' : internet?.up === false ? 'internet' : null
@@ -50,7 +50,7 @@ export function GeneralView({ data }: { data: General }) {
               ? 'No internet, the router answers'
               : internet?.up == null
                 ? 'The connection was not read lately'
-                : `Connected${line.down === null ? '' : `, ${mbps(line.down)}`}`}
+                : 'Connected'}
         </span>
       </PageState>
 
@@ -58,23 +58,7 @@ export function GeneralView({ data }: { data: General }) {
 
       <Places data={data} />
 
-      {line.url !== null && (
-        <Section
-          title="What the line can carry"
-          aside={
-            <a href={line.url} target="_blank" rel="noreferrer" className={OUT}>
-              Measured every hour in MySpeed <OutIcon />
-            </a>
-          }
-          className="mt-11"
-        >
-          <div className={THREE}>
-            <Level title="Down" values={line.downHistory} hours={168} show={mbps} />
-            <Level title="Up" values={line.upHistory} hours={168} show={mbps} />
-            <Level title="Delay" values={line.pingHistory} hours={168} show={rtt} />
-          </div>
-        </Section>
-      )}
+      <FrontBoards place="network" />
 
       <Section
         title="What crosses the cable"
@@ -112,13 +96,11 @@ export function GeneralView({ data }: { data: General }) {
 
       <TheRouter data={data} />
 
-      {line.url !== null && (
-        <LogBoard
-          source={{ container: 'myspeed' }}
-          title="What the hourly speed test wrote"
-          neighbours={READERS}
-        />
-      )}
+      <LogBoard
+        source={{ unit: 'host-liveness-exporter.service' }}
+        title="What the connection check wrote"
+        neighbours={READERS}
+      />
     </>
   )
 }
@@ -261,12 +243,6 @@ function TheRouter({ data }: { data: General }) {
 
 /** What measures this page: a figure that stopped moving looks like a quiet network, and only these say. */
 const READERS: readonly LogNeighbour[] = [
-  {
-    source: { unit: 'host-liveness-exporter.service' },
-    label: 'Connection check',
-    role: 'asks the router and the internet every minute',
-    note: 'It also counts what every app sends and receives.',
-  },
   {
     source: { container: 'node-exporter' },
     label: 'Cable counter',

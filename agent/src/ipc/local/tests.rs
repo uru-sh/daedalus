@@ -51,6 +51,7 @@ fn the_lines_on_the_wire() {
         crate::ipc::door::busy(16),
         "{\"id\":null,\"err\":{\"code\":\"busy\",\"msg\":\"at most 16 connections at once\"}}\n"
     );
+    assert!(a(r#"{"id":4,"m":"line.story"}"#).starts_with("{\"id\":4,\"ok\":["));
     // A unit method sent with an empty object is still that method.
     assert!(a(r#"{"id":3,"m":"status","p":{}}"#).contains("bad_request"));
 }

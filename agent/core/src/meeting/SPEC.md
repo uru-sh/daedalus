@@ -145,10 +145,15 @@ to no it reads nothing more and closes.
 
 Every 3 seconds each side opens a stream that holds one zero byte, a talk without
 a name. The other side drops it; that the byte was received is the answer, whether
-or not anybody listens there. Without one within 8 seconds, after 3 seconds
-without any path, or when this computer slept (one of its clocks ran 3 seconds
-more than it waited), the line is over whatever the transport says, and whoever
-called calls again.
+or not anybody listens there. While it is missing, the line is over once nothing
+came from the other side for 8 seconds, or things came and none of them confirmed
+anything for 30. It is over too after 3 seconds without any path, and when this
+computer slept: the clock that runs on in sleep went 3 seconds further than the
+one that stands still, or both went 9 seconds without a look. All this whatever
+the transport says; whoever called calls again.
+
+Of one talk 1 MB may wait unread, and of the line what all talks that both sides
+may open can hold. So a talk nobody reads holds up no other.
 
 ## The server
 

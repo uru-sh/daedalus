@@ -343,7 +343,7 @@
           assert
             host.config.fleet.daedalus.callsTable.services."calibre-web.calibre-web".address
             == "calibre-web:8083"
-            && host.config.fleet.daedalus.callsTable.calls.metube ? history
+            && host.config.fleet.daedalus.callsTable.calls.memos ? history
             || throw "the declared calls are not in the modules reader's table";
           # The controller checks the shotter's reader token itself.
           assert builtins.any (nixpkgs.lib.hasPrefix "DAEDALUS_READER_TOKEN_FILE=")

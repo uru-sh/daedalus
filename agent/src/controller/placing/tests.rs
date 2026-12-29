@@ -10,7 +10,7 @@ const SERVER: &str = "server";
 pub(crate) fn catalog() -> Placing {
     let modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nix/modules");
     let (mut apps, mut images) = (BTreeMap::new(), BTreeMap::new());
-    let mut all = Folders::read(std::iter::empty()).manifests;
+    let mut all = Folders::read(std::iter::empty(), &Default::default()).manifests;
     for folder in std::fs::read_dir(modules).unwrap() {
         let folder = folder.unwrap().path();
         let id = folder.file_name().unwrap().to_str().unwrap().to_owned();
@@ -73,7 +73,7 @@ impl Placing {
 #[test]
 fn an_app_of_the_home_gets_the_build_of_that_computer() {
     let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/tests/folders");
-    let folders = Folders::read(std::iter::once(at.into()));
+    let folders = Folders::read(std::iter::once(at.into()), &Default::default());
     let mut all = catalog();
     let notes = &folders.index.apps["notes"];
     let images = daedalus_plan::folder::images(notes, "linux-x64");
@@ -105,11 +105,17 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
         }
     }
     // A folder of the contract runs anywhere, and one of before says it itself.
-    let folders = Folders::read(std::iter::empty()).manifests;
+    let folders = Folders::read(std::iter::empty(), &Default::default()).manifests;
     can.retain(|id| !folders.contains_key(*id));
-    assert_eq!(can, ["memos", "metube", "stirling-pdf"]);
+    assert_eq!(can, ["memos"]);
     // One that is told who opens it runs only where the sign-in can tell it.
     for (id, app) in &folders {
+        // The server asks its models itself.
+        let mut needs = app["needs"].as_object().into_iter().flatten();
+        if needs.any(|(_, need)| need["role"] == "ai-gateway") {
+            assert_ne!(all.cannot(id), Vec::<String>::new(), "{id}");
+            continue;
+        }
         let told = !app["services"]["web"]["signedInAs"].is_null();
         let why = "It has to be told who opens it, and only server can tell it yet.";
         assert_eq!(

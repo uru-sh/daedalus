@@ -1025,7 +1025,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// The last two are in their folders' own words (folder.rs), and not of the catalog.
+    /// The last two are not of the catalog.
     const APPS: [&str; 12] = [
         "calibre-web",
         "cleanuparr",
@@ -1044,6 +1044,8 @@ mod tests {
     /// A site with every app of the catalog that is only data.
     fn site() -> Value {
         let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/modules");
+        let ours = daedalus_folders::Root::on_disk(daedalus_folders::From::Daedalus, &catalog);
+        let folders = crate::folder::manifests(&mut ours.walk());
         let mut modules = Map::new();
         let mut images = Map::new();
         let mut apps = Map::new();
@@ -1051,6 +1053,7 @@ mod tests {
             let m = match id {
                 "notes" => crate::folder::tests::notes(),
                 "badge" => crate::folder::tests::badge(),
+                _ if folders.contains_key(id) => folders[id].clone(),
                 _ => {
                     let source = std::fs::read_to_string(catalog.join(id).join("module.json"));
                     manifest::parse(id, &source.unwrap()).unwrap()

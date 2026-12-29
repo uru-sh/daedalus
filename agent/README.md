@@ -159,11 +159,15 @@ server's (`src/controller/home.rs`, which has the table of its folders).
 - **The owner** is whoever opens the window: it alone gets the one-time code
   (`home.door`), and the page asks for a name and a passkey, or a password where
   the browser makes no passkey.
-- **The first apps** are those of `src/controller/home/starters.json`, carried
-  by the runner of every computer (`src/controller/home/apps.rs`). Their versions
-  and sizes are the tested ones, in `nix/tested/list.json` and nowhere else. An
-  app that is a folder with an `app.json` is there by itself with the name, the
-  words and the picture its folder has, and `starters.json` only puts some first.
+- **The first apps** are every folder with an `app.json` that a computer without
+  NixOS can run (`src/controller/home/apps.rs`), with the name, the words and the
+  picture of the folder. The versions and sizes of ours are the tested ones, in
+  `nix/tested/list.json` and nowhere else.
+- **Whose an app is** the home writes down once, as `from` beside `enabled` in its
+  `site/modules.json`, when it first sees it. Another folder with that name waits,
+  ours too, so an update never puts our app over a home's data. A home of 0.51.0
+  gets the word at its first start (`apps.rs` `older`). To change it, take the line
+  out or write the other word, with Daedalus stopped.
   The home's own folders are in `apps/` of its settings
   (`src/controller/folders.rs`); both are read by the crate `folders`, which
   `daedalus-plan index` prints for NixOS.

@@ -39,10 +39,6 @@
     "repo": "nzbgetcom/nzbget",
     "format": "short"
   },
-  "metube": {
-    "repo": "alexta69/metube",
-    "format": "date"
-  },
   "shelfmark": {
     "repo": "calibrain/shelfmark",
     "notesWhenUnknown": true

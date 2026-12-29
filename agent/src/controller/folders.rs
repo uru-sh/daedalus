@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context, Result};
 use daedalus_folders::page::Board;
-use daedalus_folders::{walk, From, Index, Root, Tree};
+use daedalus_folders::{home_of, Entry, From, Index, Root, Tree};
 use daedalus_pins::{List, FORMAT};
 use daedalus_plan::folder;
 use serde::Serialize;
@@ -52,7 +52,15 @@ pub fn folders() -> &'static Folders {
     static ALL: OnceLock<Folders> = OnceLock::new();
     ALL.get_or_init(|| {
         let own = std::env::var_os(OWN).unwrap_or_default();
-        let all = Folders::read(std::env::split_paths(&own));
+        let site = std::env::var_os("DAEDALUS_CONTROLLER_SITE").unwrap_or_default();
+        let written = match super::home::apps::modules(site.as_ref()) {
+            Ok(all) => whose(&all),
+            Err(why) => {
+                tracing::warn!(error = format!("{why:#}"), "whose the apps are");
+                Written::new()
+            }
+        };
+        let all = Folders::read(std::env::split_paths(&own), &written);
         for p in &all.index.problems {
             tracing::warn!(folder = p.folder, "{}", p.says);
         }
@@ -60,14 +68,27 @@ pub fn folders() -> &'static Folders {
     })
 }
 
+/// Whose each app is, as this home wrote it down (contract, 9).
+pub(crate) type Written = BTreeMap<String, From>;
+
+/// A word it does not know keeps ours away as well.
+fn whose(site: &Value) -> Written {
+    let all = site["modules"].as_object().into_iter().flatten();
+    let whose = |(id, m): (&String, &Value)| match &m["from"] {
+        Value::Null => None,
+        from if *from == "daedalus" => Some((id.clone(), From::Daedalus)),
+        _ => Some((id.clone(), From::Own)),
+    };
+    all.filter_map(whose).collect()
+}
+
 impl Folders {
-    pub(crate) fn read(own: impl Iterator<Item = PathBuf>) -> Self {
+    pub(crate) fn read(own: impl Iterator<Item = PathBuf>, written: &Written) -> Self {
         let ours = packed(OURS).expect("the folders this program carries");
         let own = own.filter(|at| at.is_absolute());
-        let roots: Vec<_> = std::iter::once(Root::packed(From::Daedalus, ours))
-            .chain(own.map(|at| Root::on_disk(From::Own, &at)))
-            .collect();
-        let mut index = walk(&roots);
+        let own = own.map(|at| Root::on_disk(From::Own, &at)).collect();
+        let ours = Root::packed(From::Daedalus, ours);
+        let mut index = home_of(Root::others(&BTreeMap::new()), ours, own, written);
         let manifests = folder::manifests(&mut index);
         let own = index.apps.values().filter(|e| e.from == From::Own);
         let versions = List {
@@ -84,16 +105,25 @@ impl Folders {
     }
 
     pub fn named(&self) -> Vec<Named> {
-        let named = |e: &daedalus_folders::Entry| Named {
+        let named = |e: &Entry| Named {
             id: e.app.id.clone(),
             name: e.app.name.clone(),
             about: e.app.about.clone(),
             category: e.app.category.rail().into(),
             host: None,
-            says: e.not_yet(),
+            says: self.says(e),
             boards: e.page.iter().flat_map(|p| p.boards.clone()).collect(),
         };
         self.index.apps.values().map(named).collect()
+    }
+
+    /// What this home does not do for an app of it, and that ours with the same
+    /// name waits behind it.
+    pub(crate) fn says(&self, e: &Entry) -> Vec<String> {
+        let ours = self.index.problems.iter();
+        let ours = ours.filter(|p| p.from == From::Daedalus && p.folder == e.app.id);
+        let waits = ours.map(|p| p.says.clone());
+        e.not_yet().into_iter().chain(waits).collect()
     }
 
     /// An app's or a group's picture, and what kind it is.
@@ -126,14 +156,25 @@ mod tests {
     /// Beside ours, a folder that nothing in this repository knows by name.
     pub(crate) fn unknown() -> Folders {
         let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/tests/folders");
-        Folders::read(std::iter::once(at.into()))
+        Folders::read(std::iter::once(at.into()), &Written::new())
+    }
+
+    /// The word of a newer Daedalus is not taken for ours: its data may be theirs.
+    #[test]
+    fn a_word_it_does_not_know_keeps_ours_away() {
+        let all = whose(&serde_json::json!({"modules": {
+            "a": {"from": "daedalus"}, "b": {"from": "own"}, "c": {"from": "shop"}, "d": {},
+        }}));
+        let of = |id: &str| all.get(id).copied();
+        assert_eq!([of("a"), of("b")], [Some(From::Daedalus), Some(From::Own)]);
+        assert_eq!([of("c"), of("d")], [Some(From::Own), None]);
     }
 
     #[test]
     fn ours_are_carried_whole() {
         let carried = packed(OURS).unwrap();
         assert!(carried.keys().all(|name| !name.ends_with("AGENTS.md")));
-        let all = Folders::read(std::iter::empty());
+        let all = Folders::read(std::iter::empty(), &Written::new());
         assert_eq!(all.index.problems, []);
         assert_eq!(all.manifests.len(), all.index.apps.len());
         for id in all.index.apps.keys() {

@@ -42,10 +42,9 @@ done | jq -s '[.[] | .id as $id
   | add // {}' >"$work/public"
 podman ps --format '{{.Image}} {{.StartedAt}} {{.Status}}' >"$work/running"
 # An entry whose module or folder left the catalog goes.
-jq --slurpfile p "$work/public" --slurpfile s "$engine/agent/src/controller/home/starters.json" '
-  [$s[0].apps[] | select(.onServer).id] as $others
-  | .things |= with_entries(select(.key as $k
-      | (.value.from | startswith("https://")) or ($others | index($k))
+jq --slurpfile p "$work/public" '
+  .things |= with_entries(select(.key as $k
+      | (.value.from | startswith("https://"))
         or (.value.from | sub(":[^:/]*$"; "")) == $p[0][$k]))' \
   "$list" >"$work/list"
 

@@ -121,6 +121,7 @@ pub fn prepare() -> Result<()> {
         folder(&at.join(name), mode)?;
     }
     pages::unpack(&at).context("the pages could not be written")?;
+    apps::write_down()?;
     super::first_start::here().context("the home could not be made")
 }
 

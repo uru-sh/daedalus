@@ -2,6 +2,7 @@
 //! table of the contract, word for word.
 
 mod kit;
+mod whose;
 
 use daedalus_folders::says::{self, Sentence};
 use daedalus_folders::{home, From, Index, Root, Tree};
@@ -9,6 +10,7 @@ use kit::{app, notes, own, read, said, with, NOTES};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
+use whose::home_with;
 
 fn file(name: &str, bytes: &[u8]) -> Tree {
     let mut tree = notes();
@@ -123,6 +125,10 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             assert_eq!(index.apps["notes"].from, From::Daedalus);
             said(index)
         }, "There is already an app called notes. Give this folder and its id another name, for example notes-2"),
+        (says::WAITS, {
+            let notes = || ("notes", notes());
+            said(home_with(notes(), &[notes()], &[("notes", From::Own)]))
+        }, "Daedalus has an app called notes too, and in this home the name notes was yours first. Yours stays as it is, and ours waits"),
         (says::UNMET, database(true),
             "Notes needs a database, and no app here offers one. Add Postgres, or another app that offers \"database\""),
         (says::UNMET, database(false),

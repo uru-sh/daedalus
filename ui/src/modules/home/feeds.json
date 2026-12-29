@@ -8,9 +8,6 @@
   "memos": {
     "repo": "usememos/memos"
   },
-  "stirling-pdf": {
-    "repo": "Stirling-Tools/Stirling-PDF"
-  },
   "pocket-id": {
     "repo": "pocket-id/pocket-id"
   }

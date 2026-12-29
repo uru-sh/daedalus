@@ -32,6 +32,16 @@ lib.setDefaultModuleLocation
       another = fleet.folders.others ? ${id};
       wrong = map (p: p.says) (lib.filter (p: baseNameOf p.folder == id) index.problems);
       entry = index.apps.${id};
+      # Ours and one of theirs have the name, and nobody said which it is.
+      which =
+        whole
+        && !(fleet.folders.written ? ${id})
+        && entry.from == "daedalus"
+        && lib.any (p: p.from == "own" && baseNameOf p.folder == id) index.problems;
+      # This module may be ours, and the app theirs.
+      its = lib.findFirst (at: at != null && builtins.pathExists "${at}/${entry.folder}/app.json") root (
+        lib.optionals (entry.from == "own") fleet.folders.own
+      );
       m = entry.manifest;
       settings = lib.mapAttrs (name: s: cfg.settings.${name} or s.default) m.settings;
       unknown = lib.attrNames (removeAttrs cfg.settings (lib.attrNames m.settings));
@@ -67,6 +77,10 @@ lib.setDefaultModuleLocation
               assertion = another || !cfg.enable || stops == [ ];
               message = "${id} is on and cannot run, so nothing was changed. ${lib.concatStringsSep ". " stops}. Mend it, or switch the app off.";
             }
+            {
+              assertion = another || !cfg.enable || !which;
+              message = "${id} is on, and both Daedalus and your home have an app called that. Nothing was changed. In site/modules.json, beside \"enabled\" of ${id}, write \"from\": \"own\" to keep yours, or \"from\": \"daedalus\" for ours.";
+            }
           ];
         }
         (lib.mkIf whole (
@@ -92,7 +106,7 @@ lib.setDefaultModuleLocation
                 inherit id settings;
                 inherit (m) secrets;
                 files = { };
-                logo = "${root}/${entry.folder}/${entry.icon}";
+                logo = "${its}/${entry.folder}/${entry.icon}";
                 asset = file: throw "${id}: ${file} is not in its app.json";
               }
             ))

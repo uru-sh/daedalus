@@ -3,7 +3,7 @@ set -euo pipefail
 export HOME=$PWD GIT_CONFIG_GLOBAL=$PWD/gitconfig WEB=$PWD/web
 git config --global user.name t && git config --global user.email t@t
 git config --global init.defaultBranch main
-mkdir -p bin web config/site engine/nix/tested engine/nix/modules/{notes,films,old} engine/agent/src/controller/home
+mkdir -p bin web config/site engine/nix/tested engine/nix/modules/{notes,films,old,chat}
 for c in curl podman; do printf '#!%s\n' "$BASH" >bin/$c && chmod +x bin/$c; done
 cat "$CURL" >>bin/curl
 echo 'cat "$WEB/running"' >>bin/podman
@@ -42,7 +42,7 @@ chat='{"builds":{},"from":"ghcr.io/c/chat:v5","version":"5"}'
 linux='{"builds":{},"from":"https://example.org/linux.tar.xz","version":"3"}'
 echo "{\"format\":1,\"made\":\"2020-01-01T00:00:00Z\",\"until\":\"2020-03-31\",\"things\":{
   \"chat\":$chat,\"mac-linux\":$linux,\"gone\":{\"builds\":{},\"from\":\"ghcr.io/c/gone:1\",\"version\":\"1\"}}}" >$list
-jq -n '{apps: [{id: "notes"}, {id: "chat", onServer: "talk"}]}' >engine/agent/src/controller/home/starters.json
+echo '{"id":"chat","things":{"chat":{"from":{"kind":"image","at":"ghcr.io/c/chat"}}}}' >engine/nix/modules/chat/app.json
 echo '{"id":"notes","components":{"web":{"pin":"notes","repository":"docker.io/a/notes"},"db":{"build":"x"}}}' >engine/nix/modules/notes/module.json
 echo '{"id":"films","components":{"web":{"pin":"films","repository":"ghcr.io/b/films"},"side":{"pin":"side"}}}' >engine/nix/modules/films/module.json
 echo '{"id":"old"}' >engine/nix/modules/old/module.json

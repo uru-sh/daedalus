@@ -2,8 +2,9 @@
 # computer, so the proxy can neither prove who it is nor sign anybody in for an
 # app. Until it has a domain:
 #
-#   - the apps a new home offers first are opened through Daedalus
-#     (front/front.nix), under a name that each computer and phone of the home has;
+#   - every app that is a folder and leaves the sign-in to the home is opened
+#     through Daedalus (front/front.nix), under a name that each computer and
+#     phone of the home has. Not one that is told who came: that takes the proxy;
 #   - the home's own pages have such a name as well, and the controller is told
 #     so (`DAEDALUS_NO_DOMAIN`, stacks/daedalus/controller.nix);
 #   - this computer itself finds the name behind the proxy.
@@ -16,12 +17,21 @@
 }:
 let
   inherit (config) fleet;
-  starters = (lib.importJSON ../../agent/src/controller/home/starters.json).apps;
-  # Its place in the list, so its port stays when another app comes or goes.
-  first = lib.imap0 (n: app: app // { port = 18100 + n; }) starters;
-  # Not one a server has an app of its own for.
-  on = lib.filter (app: !(app ? onServer) && (fleet.modules.${app.id}.enable or false)) first;
-  each = value: lib.listToAttrs (map (app: lib.nameValuePair app.id (value app)) on);
+  opens =
+    id: app:
+    let
+      web = app.manifest.services.web or { };
+    in
+    fleet.modules.${id}.enable
+    && (web.allowPublic or false)
+    && (web.signedInAs or null) == null
+    && removeAttrs app.unmet fleet.done == { };
+  on = lib.attrNames (lib.filterAttrs opens fleet.folders.index.apps);
+  # From its name, so its port stays when another app comes or goes, but for the
+  # rare one whose number is taken.
+  number = id: lib.mod (lib.fromHexString (lib.substring 0 6 (builtins.hashString "sha256" id))) 900;
+  free = taken: n: if lib.elem n taken then free taken (lib.mod (n + 1) 900) else n;
+  ports = lib.foldl' (all: id: all // { ${id} = free (lib.attrValues all) (number id); }) { } on;
 in
 {
   options.fleet.noDomain = lib.mkOption {
@@ -33,11 +43,7 @@ in
   };
 
   config = lib.mkIf fleet.noDomain {
-    fleet.front.apps = each (app: lib.mkDefault app.port);
-    # What the page says before the app is picked. A folder has its own.
-    virtualisation.oci-containers.containers = each (app: {
-      extraOptions = lib.optional (app ? memoryMb) "--memory=${toString app.memoryMb}m";
-    });
+    fleet.front.apps = lib.mapAttrs (_: n: lib.mkDefault (18100 + n)) ports;
     networking.hosts.${fleet.lanIp} = [ fleet.webApps.daedalus.hostname ];
   };
 }

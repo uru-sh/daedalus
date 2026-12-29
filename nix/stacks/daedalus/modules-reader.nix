@@ -1,6 +1,6 @@
 # The modules reader (agent/edge/src/modules.rs): the tabs of the leaf
-# modules (waves 6.1.4 and 6.1.5: Pantry, Record, Photos, Files, Tools,
-# MeTube, Jellyfin, Calibre, Open WebUI, Seerr, n8n, Home Assistant, the
+# modules (waves 6.1.4 and 6.1.5: Pantry, Record, Photos, Files,
+# Jellyfin, Calibre, Open WebUI, Seerr, n8n, Home Assistant, the
 # VPN group, the gateway's ledger, Sonarr, Radarr, Prowlarr, and the
 # registries' catalog and package counts; 6.1.2: the gateway's routing table
 # and Subgen's status), read from each service's own API, by the registered
@@ -60,8 +60,6 @@ let
   # read under a second id (one key per input) names the web app it is
   # (`app`).
   serviceTable = {
-    stirling-pdf.module = "stirling-pdf";
-    metube.module = "metube";
     getbased-rag = {
       module = "getbased";
       pin = "10.89.245.0/24";
@@ -205,14 +203,6 @@ let
   # Each input: its tag, the service it reads, and the modules besides the
   # service's own that it is a tab of (`modules`).
   reads = {
-    "home.tools.stirling" = {
-      tag = "TOOLS_STIRLING";
-      service = "stirling-pdf";
-    };
-    "media.downloaders.metube" = {
-      tag = "DOWNLOADS_METUBE";
-      service = "metube";
-    };
     "health.record.rag" = {
       tag = "RECORD_RAG";
       service = "getbased-rag";

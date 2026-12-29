@@ -11,17 +11,6 @@ let
   read = import ../../platform/lib/tested-images.nix { inherit lib; };
   list = lib.importJSON ../../tested/list.json;
   shipped = read "linux-x64" list;
-  # The rest is what no server proves: the first apps that one has another for,
-  # by their own manifests, and the Linux of the Mac.
-  others = lib.mapAttrs (_: t: t.from) (
-    lib.filterAttrs (id: _: !(shipped ? ${id}) && id != "mac-linux") list.things
-  );
-  home = ../../../agent/src/controller/home;
-  # One whose folder was taken out is offered no more.
-  offered = lib.filter (id: public ? ${id} || builtins.pathExists (home + "/${id}.json")) (
-    map (app: app.id) (lib.importJSON (home + "/starters.json")).apps
-  );
-  own = pin: (lib.importJSON (home + "/${pin}.json")).components;
   digest = "sha256:" + lib.concatStrings (lib.replicate 64 "e");
   # One of them, in a version made up here.
   pin = lib.head (lib.attrNames shipped);
@@ -73,15 +62,10 @@ assert !(builtins.tryEval (one pin (thing // { builds.linux-x64.digest = "sha256
 assert !(builtins.tryEval (read "linux-x64" (list // { format = 2; }))).success;
 # Each is an image the public catalog names.
 assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attrNames shipped);
-assert lib.all (
-  pin:
-  lib.elem pin offered
-  && lib.any (c: c.pin or "" == pin && lib.hasPrefix "${c.repository}:" others.${pin}) (
-    lib.attrValues (own pin)
-  )
-) (lib.attrNames others);
-# Each first app has one version.
-assert lib.all (id: (shipped ? ${id}) != (others ? ${id})) offered;
+# Nothing else is in the list but the Linux of the Mac, and every folder of ours
+# has a version there. A part of one that has none is left out.
+assert lib.all (id: shipped ? ${id} || id == "mac-linux") (lib.attrNames list.things);
+assert lib.all (app: shipped ? ${app.id}) folders.apps;
 # A host's own choice stands; where it made none, the proven one.
 assert lib.all (pin: images.${pin} == locked.${pin} or shipped.${pin}) (lib.attrNames shipped);
 assert lib.all (pin: images.${pin} == locked.${pin}) (lib.attrNames locked);

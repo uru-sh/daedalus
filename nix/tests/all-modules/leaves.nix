@@ -46,10 +46,10 @@ in
     daedalus.deployReader.enable = true;
     # A module's declared calls (D19), beside the ones the catalog declares.
     daedalus.calls = {
-      metube = {
-        services.metube = { };
+      memos = {
+        services.memos = { };
         calls.history = {
-          service = "metube";
+          service = "memos";
           path = "/history?days={days}";
           inputs.days.kind = "int";
           fields = [ "/done/*/status" ];

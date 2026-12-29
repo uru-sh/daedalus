@@ -13,11 +13,12 @@ export const FOLDERS: { id: string; name: string; icon: string }[] = Object.entr
 });
 
 const listed = SERVICES.filter((x) => !x.hidden);
+const hidden = new Set(SERVICES.filter((x) => x.hidden).map((x) => x.id));
 const ours = (x: Service) => x.group === "catalog";
 
 /** What the field shows. */
 export const SHOWN: Service[] = [
   ...listed.filter(ours),
-  ...FOLDERS.map(({ id, name }): Service => ({ id, name, src: "app", group: "catalog" })),
+  ...FOLDERS.filter(({ id }) => !hidden.has(id)).map(({ id, name }): Service => ({ id, name, src: "app", group: "catalog" })),
   ...listed.filter((x) => !ours(x)),
 ];

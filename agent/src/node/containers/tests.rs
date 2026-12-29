@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 /// the line alone, and built where those are.
 #[cfg(all(feature = "controller", not(windows)))]
 pub(crate) mod alone;
+mod secrets;
 mod versions;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

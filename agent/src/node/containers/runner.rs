@@ -1479,7 +1479,10 @@ impl<M: Machine> Containers<M> {
         self.recover()?;
         let runs = self.state.current.iter().flat_map(|p| p.apps.keys());
         let runs: BTreeSet<_> = runs.cloned().collect();
-        for id in c.fresh.difference(&runs) {
+        // One that ran here has a key that opens what a person's own disk keeps.
+        let fresh = c.fresh.iter().filter(|id| self.had(id).is_none());
+        let fresh: BTreeSet<_> = fresh.cloned().collect();
+        for id in fresh.difference(&runs) {
             self.empty(id)?;
         }
         if self.state.current.is_some() || !plan.apps.is_empty() {
@@ -1487,7 +1490,7 @@ impl<M: Machine> Containers<M> {
             if did.is_err() && !self.m.stopping() {
                 let runs = self.state.current.iter().flat_map(|p| p.apps.keys());
                 let runs: BTreeSet<_> = runs.cloned().collect();
-                for id in c.fresh.difference(&runs) {
+                for id in fresh.difference(&runs) {
                     let gone = self.empty(id).and_then(|()| self.m.forget_secrets(id));
                     if let Err(e) = gone {
                         tracing::warn!(app = %id, error = %e, "containers: a start that failed left something");

@@ -2,6 +2,7 @@
 //! was: no old version ever starts on what a newer one left (copies.rs).
 
 use super::copies::*;
+use super::goes::order;
 use super::versions::{list_with, move_on, moved, runs, with_list};
 use super::*;
 use crate::node::containers::state::Stage;
@@ -474,4 +475,60 @@ fn a_copy_in_its_place_is_known_there_when_that_could_not_be_written_down() {
     look(&f);
     assert_eq!((a_runs(&f), by(&f, &at("a"))), (Some('a'), "a".into()));
     sound(&f, "known");
+}
+
+// ── data on a disk its owner picked ───────────────────────────────────────
+
+fn mine(f: &Fake) {
+    f.0.borrow_mut()
+        .folders
+        .insert("/mnt/mine".into(), "1:1".into());
+    f.runner().place("a", "data", Some("/mnt/mine")).unwrap();
+}
+
+/// Taken off, and ordered again in a version that cannot go back: refused,
+/// since no copy can be put back in a folder that is a person's.
+fn comes_back_no_newer(f: &Fake) {
+    f.runner().remove_app("a", false).unwrap();
+    let was = by(f, "/mnt/mine");
+    let said = with_list(f).carry(&order(moved(), &[], &[])).unwrap_err();
+    assert!(said.contains("That folder is yours"), "{said}");
+    assert_eq!((a_runs(f), by(f, "/mnt/mine")), (None, was));
+    unspoiled(f);
+}
+
+#[test]
+fn an_app_placed_before_its_first_start_comes_back_no_newer() {
+    let f = Fake::new();
+    mine(&f);
+    run(&f, &runs('a')).unwrap();
+    comes_back_no_newer(&f);
+}
+
+#[test]
+fn an_app_placed_later_comes_back_no_newer() {
+    let f = runs_a();
+    mine(&f);
+    f.0.borrow_mut()
+        .data
+        .by
+        .insert("/mnt/mine".into(), "a".into());
+    f.runner().keep().unwrap();
+    comes_back_no_newer(&f);
+}
+
+/// What a person's own disk keeps is opened with that key: it stays, though
+/// no folder made here tells that the app ever ran.
+#[test]
+fn a_start_that_fails_leaves_the_key_of_an_app_that_ran_before() {
+    let f = Fake::new();
+    mine(&f);
+    run(&f, &plan(&[("a", locked("a", 'a'))])).unwrap();
+    f.runner().remove_app("a", false).unwrap();
+    let mut c = order(plan(&[("a", locked("a", 'a'))]), &[], &[]);
+    c.fresh.insert("a".into());
+    let before = f.0.borrow().secrets.clone();
+    f.0.borrow_mut().broken.insert(image('a'));
+    f.runner().carry(&c).unwrap_err();
+    assert!(f.0.borrow().secrets == before, "its key is gone");
 }

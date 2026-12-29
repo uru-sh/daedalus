@@ -162,7 +162,7 @@ impl<M: Machine> Containers<M> {
             let state = f.kind == Kind::State || before.is_some_and(|f| f.kind == Kind::State);
             let at = places::find(&root, &places, id, name, f)?;
             if at.recorded {
-                if state && before.is_some() {
+                if state && self.had(id).is_some() {
                     return Err(format!(
                         "The new version may change what {} keeps in {}. That folder is yours, so Daedalus cannot put a copy back there if the new version does not start. {} stays on the version it has.",
                         app.name, at.path, app.name

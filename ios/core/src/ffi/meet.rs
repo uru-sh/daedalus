@@ -10,6 +10,7 @@ use super::*;
 use anyhow::{ensure, Context, Result};
 use daedalus_core::joining::{device_name, link, over_the_link, talk::Talk, Ticket};
 use daedalus_core::meeting::{
+    address,
     code::Code,
     room::{self, No, LEAVE},
     talk::{Answer, Me, SaidNo, System, Whose},
@@ -81,9 +82,9 @@ fn talk(
         address: None,
     };
     let meeting = room::join(post, code, me)?;
-    let home = meeting.met.address.as_ref().map(|a| &a.reach);
+    let home = meeting.met.address.as_ref();
     let home = home
-        .filter(|r| r.kind == "home/1")
+        .and_then(|a| a.way(address::HOME))
         .context("that is not a home, or it needs an update")?;
     let pin: [u8; 32] = daedalus_core::identity::digest(&meeting.met.card.key.0);
     let ticket = Ticket::shared(&home.address, pin, meeting.met.secret())?;

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
-use daedalus_core::net::line::Stream;
+use daedalus_core::net::line::Asked;
 use daedalus_plan::document::Plan;
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +29,7 @@ use crate::core::shared::Shared;
 use crate::net::Sock;
 use crate::node::containers::{self, Ask, Carry};
 use crate::node::front::{line, one_line};
-use crate::orders::{step, Order, Said, Stand, ORDER, READY};
+use crate::orders::{step, Order, Said, Stand, ORDER};
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
 pub const FILE: &str = "orders.json";
@@ -390,12 +390,12 @@ impl Orders {
     }
 
     /// The home opened a talk: its order, and how it stands until it is done.
-    pub fn talk(&self, talk: Stream, holder: Option<[u8; 32]>) {
+    pub fn talk(&self, asked: Asked, holder: Option<[u8; 32]>) {
+        let Ok(talk) = asked.yes() else {
+            return;
+        };
         let mut sock = Sock::Line(talk);
         let _ = sock.set_write_timeout(Some(SAY));
-        if writeln!(sock, "{READY}").is_err() {
-            return;
-        }
         let Ok(text) = line(&mut sock, ORDER, SAY) else {
             return;
         };

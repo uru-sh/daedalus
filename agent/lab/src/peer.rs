@@ -10,15 +10,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use daedalus_core::identity::Identity;
-use daedalus_core::meeting::{
-    address::Address,
-    pass::{For, Pass},
-};
+use daedalus_core::meeting::pass::{For, Pass};
 use daedalus_core::net::line::{Held, How, Line, Relay, Setup, Stream};
 use serde_json::{json, Value};
 
-/// The relay's name.
-pub const NAME: &str = "relay.test";
+use crate::wire::{self, news, open, story, why, Keep};
+
+/// The relays by name. The second is there in some cases (`LAB_RELAYS`).
+pub const RELAYS: [&str; 2] = ["relay.test", "relay2.test"];
 /// The agent's own patience with a call (node/line.rs).
 const CALL: Duration = Duration::from_secs(8);
 const OPEN: Duration = Duration::from_secs(5);
@@ -55,10 +54,14 @@ fn key(dir: &Path, file: &str) -> Result<Identity> {
 pub fn prepare(dir: &Path) -> Result<()> {
     // Never one that is there: its files would be taken for this run's.
     std::fs::create_dir(dir)?;
-    let made = rcgen::generate_simple_self_signed(vec![NAME.into()])?;
-    std::fs::write(dir.join("ca.der"), made.cert.der())?;
-    std::fs::write(dir.join("cert.pem"), made.cert.pem())?;
-    std::fs::write(dir.join("key.pem"), made.signing_key.serialize_pem())?;
+    for name in RELAYS {
+        let made = rcgen::generate_simple_self_signed(vec![name.into()])?;
+        let put =
+            |what: &str, bytes: &[u8]| std::fs::write(dir.join(format!("{name}.{what}")), bytes);
+        put("der", made.cert.der())?;
+        put("cert", made.cert.pem().as_bytes())?;
+        put("key", made.signing_key.serialize_pem().as_bytes())?;
+    }
     for who in ["home"].into_iter().chain(CALLERS) {
         std::fs::write(dir.join(who), *Identity::generate().seed())?;
         let address = dir.join(format!("{who}.address"));
@@ -67,13 +70,17 @@ pub fn prepare(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn relay(dir: &Path) -> Result<()> {
+pub fn relay(dir: &Path, name: &str) -> Result<()> {
     let home = key(dir, "home")?;
     let config = serde_json::from_value(json!({
         "listen": "[::]:443",
-        "url": format!("https://{NAME}"),
+        "url": format!("https://{name}"),
         "homes": [home.public_key_hex()],
-        "tls": { "cert": dir.join("cert.pem"), "key": dir.join("key.pem"), "udp": "[::]:7842" },
+        "tls": {
+            "cert": dir.join(format!("{name}.cert")),
+            "key": dir.join(format!("{name}.key")),
+            "udp": "[::]:7842",
+        },
     }))?;
     tokio::runtime::Runtime::new()?.block_on(async {
         meet::start(config).await?.wait().await;
@@ -82,26 +89,36 @@ pub fn relay(dir: &Path) -> Result<()> {
 }
 
 fn at_relay(dir: &Path, id: &Identity, address: &str) -> Result<Line> {
+    let names = &RELAYS[..var("LAB_RELAYS", 1)];
+    let roots: std::io::Result<_> = names
+        .iter()
+        .map(|name| std::fs::read(dir.join(format!("{name}.der"))))
+        .collect();
     let line = Line::start(
         id,
         Setup {
             address_key: *key(dir, address)?.seed(),
             port: Some(0),
             relays: vec![],
-            roots: vec![std::fs::read(dir.join("ca.der"))?],
+            roots: roots?,
         },
     )?;
     let now = (unix_ms() / 1000) as i64;
-    let pass = Pass::sign(&key(dir, "home")?, NAME, For::Line(line.address()), now)?;
-    line.set_relay(&Relay {
-        url: format!("https://{NAME}"),
-        pass: Some(pass),
-    })?;
+    let home = key(dir, "home")?;
+    let relay = |name: &&str| {
+        let pass = Pass::sign(&home, name, For::Line(line.address()), now)?;
+        anyhow::Ok(Relay {
+            url: format!("https://{name}"),
+            pass: Some(pass),
+        })
+    };
+    let relays = names.iter().map(relay).collect::<Result<_>>()?;
+    wire::set_relays(&line, relays)?;
     Ok(line)
 }
 
 /// The home. Its note is written once it is at the relay and knows its own
-/// addresses, in one of the three forms a caller could be given.
+/// addresses, in one of the forms a caller could be given.
 pub fn answer(dir: &Path) -> Result<()> {
     let id = key(dir, "home")?;
     let mut callers = vec![];
@@ -111,24 +128,22 @@ pub fn answer(dir: &Path) -> Result<()> {
     let line = at_relay(dir, &id, "home.address")?;
     line.answer(Arc::new(move |key| callers.contains(key)), |held: Held| {
         spawn(move || {
-            let Ok(talks) = held.talks() else { return };
-            while let Ok((name, talk)) = talks.recv() {
+            wire::each(&held, |name, talk| {
                 spawn(move || serve(&name, talk));
-            }
+            })
         });
     })?;
     line.online(Duration::from_secs(20));
     // The address its router gives it comes with the first report of the
     // network, about when it is online.
     sleep(Duration::from_millis(1500));
-    let mut reach = line.reach();
-    match var("LAB_NOTE", "full".to_string()).as_str() {
-        "relay" => reach.direct.clear(),
-        "near" => reach.direct.retain(|at| !public(at)),
-        _ => {}
-    }
-    std::fs::write(dir.join("note.new"), Address::sign(&id, 1, reach)?)?;
-    std::fs::rename(dir.join("note.new"), dir.join("note"))?;
+    let note = var("LAB_NOTE", "full".to_string());
+    let keep: Keep = match note.as_str() {
+        "relay" => |_| false,
+        "near" => |at| !public(at),
+        _ => |_| true,
+    };
+    wire::write_note(dir, &id, &line, keep, note == "invented")?;
     // This one is killed: what happened on its side is written all along.
     loop {
         let story: Vec<String> = story().iter().map(Value::to_string).collect();
@@ -140,6 +155,11 @@ pub fn answer(dir: &Path) -> Result<()> {
 fn serve(name: &str, mut talk: Stream) {
     let mut buf = vec![0; 1 << 16];
     match name {
+        wire::INSIDE => {
+            if let Ok(name) = wire::said_inside(&mut talk) {
+                serve(&name, talk);
+            }
+        }
         "echo" => {
             while let Ok(n @ 1..) = talk.read(&mut buf) {
                 if talk.write_all(&buf[..n]).is_err() {
@@ -200,34 +220,34 @@ fn counted() -> (u64, u64) {
 pub fn dial(dir: &Path, me: &str) -> Result<()> {
     let line = at_relay(dir, &key(dir, me)?, &format!("{me}.address"))?;
     line.online(Duration::from_secs(10));
-    let note = loop {
-        match std::fs::read_to_string(dir.join("note")) {
-            Ok(note) => break note,
-            Err(_) => sleep(Duration::from_millis(20)),
+    let home = key(dir, "home")?.public_key().to_bytes();
+    let to = loop {
+        match wire::read_note(dir, &home)? {
+            Some(to) => break to,
+            None => sleep(Duration::from_millis(20)),
         }
     };
-    let home = key(dir, "home")?.public_key().to_bytes();
-    let to = Address::open(&note, &home)?;
     let mut pings = std::fs::File::create(dir.join(format!("{me}.pings")))?;
     let until = Instant::now() + Duration::from_secs(var("LAB_SECS", 20));
     let idle: u64 = var("LAB_IDLE", 0);
     std::fs::write(dir.join(format!("{me}.calling")), unix_ms().to_string())?;
     let mut last = "none";
     while Instant::now() < until {
-        let news = news(&line);
+        let before = news(&line);
         let held = match line.dial(&to, CALL) {
             Ok(held) => held,
             Err(e) => {
                 say("failed", json!(format!("{e:#}")));
                 // As the agent waits: not when there is news.
                 let again = Instant::now() + Duration::from_secs(1);
-                while Instant::now() < again && news == self::news(&line) {
+                while Instant::now() < again && before == news(&line) {
                     sleep(PING);
                 }
                 continue;
             }
         };
         say("line", json!(how(&held)));
+        say("speaks", json!(wire::protocol(&held)));
         if idle > 0 {
             // Let the paths settle, then count what an idle line costs.
             sleep(Duration::from_secs(10));
@@ -265,7 +285,7 @@ pub fn dial(dir: &Path, me: &str) -> Result<()> {
 /// A talk that waits for its next word, and says when it was told that none
 /// comes.
 fn waits(held: &Held) {
-    let Ok(mut talk) = held.open("slow", OPEN) else {
+    let Ok(mut talk) = open(held, "slow", OPEN) else {
         return;
     };
     spawn(move || {
@@ -285,7 +305,7 @@ fn talk(
     pings: &mut std::fs::File,
     last: &mut &'static str,
 ) -> Result<()> {
-    let Ok(mut talk) = held.open("echo", OPEN) else {
+    let Ok(mut talk) = open(held, "echo", OPEN) else {
         return Ok(());
     };
     let (sent, answers) = mpsc::channel::<u64>();
@@ -321,7 +341,7 @@ fn talk(
             // As many as the line permits.
             let all = std::iter::repeat_n("source", unread);
             for name in all.chain(std::iter::repeat_n("paused", untaken)) {
-                let Ok(mut talk) = held.open(name, Duration::from_secs(1)) else {
+                let Ok(mut talk) = open(held, name, Duration::from_secs(1)) else {
                     break;
                 };
                 paused.push(talk.clone());
@@ -367,7 +387,7 @@ fn talk(
 
 fn copy(held: Held, name: &'static str, stop: Arc<AtomicBool>, moved: Arc<AtomicU64>) {
     spawn(move || {
-        let Ok(mut talk) = held.open(name, OPEN) else {
+        let Ok(mut talk) = open(&held, name, OPEN) else {
             return;
         };
         let mut part = vec![7; 1 << 16];
@@ -383,32 +403,4 @@ fn copy(held: Held, name: &'static str, stop: Arc<AtomicBool>, moved: Arc<Atomic
             };
         }
     });
-}
-
-#[cfg(not(feature = "older"))]
-fn news(line: &Line) -> u64 {
-    line.news()
-}
-#[cfg(not(feature = "older"))]
-fn why(held: &Held) -> String {
-    held.why().map(|why| why.to_string()).unwrap_or_default()
-}
-#[cfg(not(feature = "older"))]
-fn story() -> Vec<Value> {
-    let all = daedalus_core::net::line::story().into_iter();
-    all.map(|e| json!({ "at": e.at, "story": e.what, "of": e.line }))
-        .collect()
-}
-
-#[cfg(feature = "older")]
-fn news(_: &Line) -> u64 {
-    0
-}
-#[cfg(feature = "older")]
-fn why(_: &Held) -> String {
-    "it did not say why".into()
-}
-#[cfg(feature = "older")]
-fn story() -> Vec<Value> {
-    vec![]
 }

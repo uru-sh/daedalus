@@ -25,7 +25,7 @@ version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/agent/Cargo.toml" | head -
 from="${E2E_FROM:-$({ git -C "$root" tag --list 'agent-v*'; echo "agent-v$version"; } | sort -Vu | grep -xB1 "agent-v$version" | head -n 1)}"
 [ "$from" != "agent-v$version" ] || { echo "no agent-v* tag in this clone is before $version: git fetch --tags" >&2; exit 1; }
 cargo="${E2E_CARGO:-/tmp/agent-cargo}"
-target="${E2E_TARGET:-/tmp/e2e-update-target}"
+target="${E2E_TARGET:-${DEV_BUILD:-/tmp}/e2e-update-target}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$cargo" "$target" "$work"/{old,new}

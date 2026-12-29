@@ -1,12 +1,12 @@
 //! This computer's line to its home (crate::line).
 //!
 //! **What it needs.** The home says over the link, however that came up, how
-//! it is called: its signed note, its relay and a pass (`told`). That is kept,
+//! it is called: its signed note, its relays and a pass to each (`told`). That is kept,
 //! so the next start calls by the line at once. The note is believed only
 //! when the key this computer trusts signed it and nothing newer is known.
 //!
 //! **In which order.** The line first: straight to the home where the
-//! networks allow it, else through its relay. Where neither answers, the way
+//! networks allow it, else through a relay of its. Where neither answers, the way
 //! the link always went, and the line is tried again in the background; once
 //! it answers the link moves over (`better`).
 
@@ -16,14 +16,15 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use daedalus_core::link::Away;
-use daedalus_core::meeting::address::{Address, Reach};
+use daedalus_core::meeting::address::Address;
 use daedalus_core::meeting::signed::Bytes32;
-use daedalus_core::net::line::{Held, How, Line, Relay, Setup, Stream, Why, KIND};
+use daedalus_core::net::line::{
+    About, Asked, Held, How, Line, NoTalk, Relay, Setup, Stream, Why, KIND,
+};
 
 use crate::identity::{digest, Identity};
-use crate::line::{away, talk, Ask, Kept, Known, Told};
+use crate::line::{away, talk, Ask, Before, Kept, Known, Mine, Told};
 use crate::link::Way;
-use crate::meeting::number;
 use crate::util::{LockExt, Shutdown};
 
 pub const FILE: &str = "line.json";
@@ -56,8 +57,7 @@ struct Now {
     held: Option<(Held, Instant)>,
     /// Who answered there with another key than the trusted one.
     other: Option<Held>,
-    /// This computer's own note, and what it says.
-    mine: Option<(Reach, String)>,
+    mine: Option<Mine>,
     /// When the home was asked last on this link, and with which note.
     asked: Option<(Instant, Option<String>)>,
     looked: Option<Instant>,
@@ -77,8 +77,8 @@ struct Open {
     kept: Kept,
 }
 
-/// Told what a talk is for, on a thread of its own.
-pub type Answers = Arc<dyn Fn(String, Stream) + Send + Sync>;
+/// Answers a talk, on a thread of its own.
+pub type Answers = Arc<dyn Fn(Asked) + Send + Sync>;
 
 #[derive(Default)]
 pub struct NodeLine {
@@ -137,27 +137,29 @@ impl NodeLine {
             return None;
         }
         now.looked = Some(Instant::now());
-        let note = match now.note() {
-            Ok(note) => note,
-            Err(e) => {
-                tracing::warn!(
-                    error = format!("{e:#}"),
-                    "line: this computer's note was not made"
-                );
-                return None;
-            }
-        };
+        if let Err(e) = now.note() {
+            tracing::warn!(
+                error = format!("{e:#}"),
+                "line: this computer's note was not made"
+            );
+            return None;
+        }
+        let ask = now.mine.as_ref().map(|mine| Ask {
+            address: Some(mine.address.clone()),
+            before: Before::new(mine.before.clone(), &[]),
+        });
+        let ask = ask.unwrap_or_default();
         let known = now.open.as_ref().is_some_and(|o| o.kept.home.is_some());
         let every = if known { ASK_EVERY } else { ASK_FIRST };
         let due = match &now.asked {
             None => true,
-            Some((at, with)) => at.elapsed() >= every || *with != note,
+            Some((at, with)) => at.elapsed() >= every || *with != ask.address,
         };
         if !due {
             return None;
         }
-        now.asked = Some((Instant::now(), note.clone()));
-        Some(Ask { note })
+        now.asked = Some((Instant::now(), ask.address.clone()));
+        Some(ask)
     }
 
     /// The home's answer, over a link that proved `key`.
@@ -170,39 +172,45 @@ impl NodeLine {
         let mut locked = self.now.lock_ok();
         let now = &mut *locked;
         let open = now.open.as_mut().context("not started")?;
-        let Some(note) = told.note else {
+        let relays = match told.relays.is_empty() {
+            true => told.before.relays(),
+            false => told.relays,
+        };
+        let Some(address) = told.address.or(told.before.note.clone()) else {
             // The home has no line, or no longer.
             if open.kept.home.take().is_some() {
                 open.keep();
             }
             return Ok(());
         };
-        let new = Address::open(&note, key)?;
+        let new = Address::open(&address, key)?;
         // A note the key of before signed says nothing beside one of today's.
         let today = |h: &Known| h.key.0 == *key && h.signed_by.is_none();
         let before = open.kept.home.clone().filter(today);
         let mut known = Known {
             key: Bytes32(*key),
             signed_by: None,
-            note,
-            relay: told.relay,
-            pass: told.pass,
+            address,
+            relays,
+            before: told.before,
         };
         if let Some(before) = &before {
-            let held = Address::open(&before.note, key)?;
             // An older note says nothing: the one known stays.
-            if held != new && new.newer(&held).is_none() {
-                known.note = before.note.clone();
+            let held = Address::open(&before.address, key);
+            if held.is_ok_and(|held| held != new && new.newer(&held).is_none()) {
+                known.address = before.address.clone();
+                known.before.note = before.before.note.clone();
             }
-            if known.pass.is_none() && known.relay == before.relay {
-                known.pass = before.pass.clone();
+            for relay in known.relays.iter_mut().filter(|r| r.pass.is_none()) {
+                let had = before.relays.iter().find(|had| had.url == relay.url);
+                relay.pass = had.and_then(|had| had.pass.clone());
             }
         }
         if open.kept.home.as_ref() == Some(&known) {
             return Ok(());
         }
-        let moved = before.is_none_or(|b| b.note != known.note || b.pass.is_none());
-        let relay = known.relay();
+        let moved = before.is_none_or(|b| b.address != known.address || b.open().is_empty());
+        let relays = known.open();
         open.kept.home = Some(known);
         open.keep();
         if moved {
@@ -210,10 +218,9 @@ impl NodeLine {
             now.not_before = None;
             now.wait = AGAIN;
         }
-        match (&now.line, relay) {
-            (Some(line), Some(relay)) => line.set_relay(&relay),
-            (Some(_), None) => Ok(()),
-            (None, _) => now.start().map(|_| ()),
+        match &now.line {
+            Some(line) => line.set_relays(&relays),
+            None => now.start().map(|_| ()),
         }
     }
 
@@ -254,11 +261,13 @@ impl NodeLine {
         held.open(what, OPEN).ok()
     }
 
-    /// Another talk over the line that is up, if one is: to the home, whose
-    /// line it is.
-    pub fn any(&self, what: &str, within: Duration) -> Option<Stream> {
-        let held = self.now.lock_ok().up()?;
-        held.open(what, within).ok()
+    /// Another talk over the line that is up: to the home, whose line it is.
+    pub fn any(&self, about: impl Into<About>, within: Duration) -> Result<Stream, NoTalk> {
+        let held = self.now.lock_ok().up().ok_or_else(|| NoTalk {
+            no: None,
+            why: "no line is up".into(),
+        })?;
+        held.open(about, within)
     }
 
     /// What takes the talks the home opens, for every line from now on.
@@ -285,10 +294,10 @@ impl NodeLine {
             }
         };
         let run = move || {
-            while let Ok((what, talk)) = talks.recv() {
+            while let Ok(asked) = talks.recv() {
                 let answers = answers.clone();
                 let thread = std::thread::Builder::new().name("line-talk".into());
-                if let Err(e) = thread.spawn(move || answers(what, talk)) {
+                if let Err(e) = thread.spawn(move || answers(asked)) {
                     tracing::warn!(error = %e, "line: no thread for a talk");
                 }
             }
@@ -322,13 +331,11 @@ impl NodeLine {
                 return None;
             }
             let signer = home.signed_by.unwrap_or(home.key);
-            let mut to = Address::open(&home.note, &signer.0).ok()?;
-            if home.relay().is_none() {
-                // The relay lets nobody in without a pass.
-                to.reach.relays.clear();
-                if to.reach.direct.is_empty() {
-                    return None;
-                }
+            let to = Address::open(&home.address, &signer.0).ok()?;
+            // No relay lets anybody in without a pass.
+            let direct = to.way(KIND).is_some_and(|way| !way.direct.is_empty());
+            if home.open().is_empty() && !direct {
+                return None;
             }
             let line = match &now.line {
                 Some(line) if !line.old_pass() => line.clone(),
@@ -429,13 +436,10 @@ impl Open {
 }
 
 impl Known {
-    fn relay(&self) -> Option<Relay> {
-        let url = self.relay.clone()?;
-        let pass = self.pass.clone()?;
-        Some(Relay {
-            url,
-            pass: Some(pass),
-        })
+    /// The relays that let this computer in.
+    fn open(&self) -> Vec<Relay> {
+        let open = self.relays.iter().filter(|r| r.pass.is_some());
+        open.cloned().collect()
     }
 }
 
@@ -487,13 +491,13 @@ impl Now {
             old.close();
         }
         let open = self.open.as_ref().context("not started")?;
-        let relay = open.kept.home.as_ref().and_then(Known::relay);
+        let home = open.kept.home.as_ref();
         let line = Arc::new(Line::start(
             &open.id,
             Setup {
                 address_key: open.kept.address_key.0,
                 port: Some(0),
-                relays: relay.into_iter().collect(),
+                relays: home.map(Known::open).unwrap_or_default(),
                 roots: vec![],
             },
         )?);
@@ -503,19 +507,14 @@ impl Now {
         Ok(line)
     }
 
-    /// This computer's note, signed again when what it says changed.
-    fn note(&mut self) -> Result<Option<String>> {
-        let (Some(line), Some(open)) = (&self.line, &self.open) else {
-            return Ok(None);
-        };
-        let reach = line.reach();
-        debug_assert_eq!(reach.kind, KIND);
-        if self.mine.as_ref().is_none_or(|(said, _)| *said != reach) {
-            let number = number::next(&open.dir.join(number::FILE))?;
-            let note = Address::sign(&open.id, number, reach.clone())?;
-            self.mine = Some((reach, note));
+    /// Its own note, as true as now; none without a line.
+    fn note(&mut self) -> Result<()> {
+        match (&self.line, &self.open) {
+            (Some(line), Some(open)) => {
+                Mine::newest(&mut self.mine, &open.id, &open.dir, line.way())
+            }
+            _ => Ok(()),
         }
-        Ok(self.mine.as_ref().map(|(_, note)| note.clone()))
     }
 }
 

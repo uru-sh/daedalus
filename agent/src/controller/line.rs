@@ -7,8 +7,12 @@
 //! computers forget it with their next question.
 //!
 //! **The meeting server knows the home by its key.** After a rotation the home
-//! says its words there (`who::Words`), and again whenever its relay turns it
-//! away, since that server keeps them in memory alone.
+//! says its words there (`who::Words`), and again whenever a relay turns it away,
+//! since that server keeps them in memory alone.
+//!
+//! **Several relays** are in the note, in this order, and every computer gets a
+//! pass to each. A computer is at the one that answers it first, and goes to
+//! another when that one is gone.
 //!
 //! **Who may speak** is one question, `Registry::may_speak`. It is asked
 //! before anything a caller says is read, and again while its line is open.
@@ -26,16 +30,16 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
-use daedalus_core::meeting::address::{Address, Reach};
+use daedalus_core::meeting::address::Address;
 use daedalus_core::meeting::pass::{For, Pass, LINE_LIFE};
-use daedalus_core::net::line::{Held, Line, Relay, Setup, Stream, KIND};
+use daedalus_core::net::line::{Asked, Held, Line, No, Relay, Setup, KIND};
 
 use super::link::Registry;
 use super::rotation::Keys;
 use super::visits::Visits;
 use crate::identity::{node_id_of, Identity};
-use crate::line::{talk, Ask, Kept, Told};
-use crate::meeting::{number, Server};
+use crate::line::{talk, Ask, Before, Kept, Mine, Told};
+use crate::meeting::Server;
 use crate::net::{Dialer, Sock};
 use crate::node::front::{self, FrontReport};
 use crate::util::{LockExt, Shutdown};
@@ -54,7 +58,8 @@ const SESSION_DIAL: Duration = Duration::from_secs(10);
 pub struct Place {
     pub keys: Arc<Keys>,
     pub registry: Weak<Registry>,
-    pub server: Server,
+    /// The meeting servers whose relays it uses, the first one first.
+    pub relays: Vec<Server>,
     /// Where its files are.
     pub dir: PathBuf,
     /// The UDP port computers on the same network call: the link's own
@@ -80,11 +85,12 @@ struct On {
     id: Identity,
     /// The time of the pass it showed first (`Line::old_pass`).
     since: i64,
-    note: Option<(Reach, String)>,
-    passes: HashMap<String, (String, i64)>,
+    mine: Option<Mine>,
+    /// By the relay's name and the address it lets in.
+    passes: HashMap<(String, String), (String, i64)>,
 }
 
-/// What the meeting server was told of who holds the settings, and when.
+/// What one meeting server was told of who holds the settings, and when.
 #[derive(Default)]
 struct Said {
     words: Option<String>,
@@ -136,11 +142,11 @@ impl HomeLine {
         let file = self.place.dir.join(FILE);
         let mut kept = Kept::load(&file);
         let mut asked: Option<Instant> = None;
-        let mut said = Said::default();
+        let mut said: Vec<_> = self.place.relays.iter().map(|_| Said::default()).collect();
         while !self.stop.is_stopped() {
             if !kept.on && asked.is_none_or(|at| at.elapsed() >= HEALTH) {
                 asked = Some(Instant::now());
-                if self.place.server.on() {
+                if self.place.relays.iter().any(Server::on) {
                     kept.on = true;
                     if let Err(e) = kept.keep(&file) {
                         tracing::warn!(error = format!("{e:#}"), "line: not kept");
@@ -152,7 +158,9 @@ impl HomeLine {
                     tracing::warn!(error = format!("{e:#}"), "line: the home's end");
                 }
             }
-            self.say_who(&mut said);
+            for (server, said) in self.place.relays.iter().zip(&mut said) {
+                self.say_who(server, said);
+            }
             self.now.lock_ok().held.retain(|_, held| !held.ended());
             if self.stop.wait(Duration::from_secs(5)) {
                 return;
@@ -160,7 +168,7 @@ impl HomeLine {
         }
     }
 
-    fn say_who(&self, said: &mut Said) {
+    fn say_who(&self, server: &Server, said: &mut Said) {
         let registry = self.place.registry.upgrade();
         let words = registry.and_then(|r| r.who()?.words());
         let Some(words) = words else {
@@ -175,10 +183,11 @@ impl HomeLine {
             return;
         }
         said.at = Some(Instant::now());
-        match self.place.server.say_who(&words) {
+        match server.say_who(&words) {
             Ok(()) => said.words = Some(words),
             Err(e) => {
                 tracing::warn!(
+                    server = server.name,
                     error = format!("{e:#}"),
                     "line: the meeting server does not know this home's new key"
                 );
@@ -216,20 +225,12 @@ impl HomeLine {
             }
         };
         let mine = line.address();
-        let pass = {
+        let relays = {
             let mut now = self.now.lock_ok();
             let on = now.on.as_mut().context("just stopped")?;
-            let known = on.passes.get(&mine).map(|(pass, _)| pass.clone());
-            let pass = on.pass(&self.place.server, &mine)?;
-            (known.as_ref() != Some(&pass)).then_some(pass)
+            on.relays(&self.place.relays, Some(&mine))?
         };
-        if let Some(pass) = pass {
-            line.set_relay(&Relay {
-                url: self.place.server.url().into(),
-                pass: Some(pass),
-            })?;
-        }
-        Ok(())
+        line.set_relays(&relays)
     }
 
     fn start(self: &Arc<Self>, kept: &Kept, id: Identity) -> Result<Arc<Line>> {
@@ -266,7 +267,7 @@ impl HomeLine {
             line: line.clone(),
             id,
             since: unix(),
-            note: None,
+            mine: None,
             passes: HashMap::new(),
         });
         Ok(line)
@@ -301,7 +302,7 @@ impl HomeLine {
         if let Some(old) = self.now.lock_ok().held.insert(peer, held.clone()) {
             old.end();
         }
-        while let Ok((what, talk)) = talks.recv() {
+        while let Ok(asked) = talks.recv() {
             let Some(registry) = self.place.registry.upgrade() else {
                 break;
             };
@@ -309,20 +310,23 @@ impl HomeLine {
             let (node, this) = (node.clone(), self.clone());
             let spawned = std::thread::Builder::new()
                 .name("line-talk".into())
-                .spawn(move || match what.as_str() {
-                    talk::LINK => super::link::serve_line(talk, &registry, &keys, &stop),
-                    talk::APPS => this.place.visits.tell(talk, &registry, &peer, &node),
+                .spawn(move || match asked.about.talk.clone().as_str() {
+                    talk::LINK => super::link::serve_line(asked, &registry, &keys, &stop),
+                    talk::APPS => this.place.visits.tell(asked, &registry, &peer, &node),
                     talk::VISIT => {
-                        this.place.visits.visit(talk, &this, &registry, &peer, &node);
+                        this.place.visits.visit(asked, &this, &registry, &peer, &node);
                     }
-                    talk::ASK => this.place.visits.asked(talk, &registry, &peer, &node),
+                    talk::ASK => this.place.visits.asked(asked, &registry, &peer, &node),
                     talk::SESSIONS => {
                         let address = registry.sessions_for(&peer);
-                        if let Err(e) = sessions(talk, address) {
+                        if let Err(e) = sessions(asked, address) {
                             tracing::info!(%node, error = format!("{e:#}"), "line: the session host");
                         }
                     }
-                    _ => tracing::info!(%node, "line: a talk this home does not know"),
+                    _ => {
+                        tracing::info!(%node, "line: a talk this home does not know");
+                        asked.no(No::Unknown, "");
+                    }
                 });
             if let Err(e) = spawned {
                 tracing::warn!(error = %e, "line: no thread for a talk");
@@ -338,21 +342,26 @@ impl HomeLine {
     pub fn tell(&self, key: &[u8; 32], ask: &Ask) -> Result<Told> {
         let mut now = self.now.lock_ok();
         let on = now.on.as_mut().context("no line yet")?;
-        let reach = on.line.reach();
-        if on.note.as_ref().is_none_or(|(said, _)| *said != reach) {
-            let number = number::next(&self.place.dir.join(number::FILE))?;
-            let note = Address::sign(&on.id, number, reach.clone())?;
-            on.note = Some((reach, note));
-        }
-        let mut told = Told {
-            note: on.note.as_ref().map(|(_, note)| note.clone()),
-            relay: Some(self.place.server.url().into()),
-            pass: None,
+        Mine::newest(&mut on.mine, &on.id, &self.place.dir, on.line.way())?;
+        let theirs = ask.address.as_ref().or(ask.before.note.as_ref());
+        // One this home cannot read, of a newer kind perhaps, is as none.
+        let theirs = theirs.and_then(|note| {
+            let read = Address::open(note, key);
+            let node = node_id_of(key);
+            read.inspect_err(
+                |e| tracing::warn!(%node, error = format!("{e:#}"), "line: a computer's note"),
+            )
+            .ok()
+        });
+        let at = theirs.as_ref().and_then(|theirs| theirs.way(KIND));
+        let relays = on.relays(&self.place.relays, at.map(|way| way.address.as_str()))?;
+        let mine = on.mine.as_ref().context("no note")?;
+        let told = Told {
+            address: Some(mine.address.clone()),
+            before: Before::new(mine.before.clone(), &relays),
+            relays,
         };
-        if let Some(note) = &ask.note {
-            let theirs = Address::open(note, key)?;
-            anyhow::ensure!(theirs.reach.kind == KIND, "an address of another kind");
-            told.pass = Some(on.pass(&self.place.server, &theirs.reach.address)?);
+        if let Some(theirs) = theirs {
             let newest = match now.notes.get(key) {
                 Some(known) => theirs.newer(known),
                 None => Some(theirs),
@@ -393,29 +402,51 @@ impl HomeLine {
 }
 
 impl On {
-    /// The home's word to the relay for this address, a day old at most.
+    /// The home's relays, each with its pass for this address, if there is one.
+    fn relays(&mut self, all: &[Server], address: Option<&str>) -> Result<Vec<Relay>> {
+        let relay = |server: &Server| {
+            let pass = address.map(|address| self.pass(server, address));
+            Ok(Relay {
+                url: server.url().into(),
+                pass: pass.transpose()?,
+            })
+        };
+        all.iter().map(relay).collect()
+    }
+
+    /// The home's word to a relay for this address, a day old at most.
     fn pass(&mut self, server: &Server, address: &str) -> Result<String> {
         let now = unix();
         self.passes
             .retain(|_, (_, at)| (0..PASS_FRESH).contains(&(now - *at)));
-        if let Some((pass, _)) = self.passes.get(address) {
+        let at = (server.name.clone(), address.to_string());
+        if let Some((pass, _)) = self.passes.get(&at) {
             return Ok(pass.clone());
         }
         let line = For::Line(address.into());
         let pass = Pass::sign(&self.id, &server.name, line, now)?;
-        self.passes.insert(address.into(), (pass.clone(), now));
+        self.passes.insert(at, (pass.clone(), now));
         Ok(pass)
     }
 }
 
 /// Passes a talk on to the session host, which proves itself to the caller
 /// and checks the caller's key: nothing here is read.
-fn sessions(talk: Stream, address: Option<String>) -> Result<()> {
-    let address = address.context("not for this computer, or none runs here")?;
-    let host = Dialer::Direct.connect(&address, SESSION_DIAL);
-    let host = host.map_err(anyhow::Error::msg)?;
+fn sessions(mut asked: Asked, address: Option<String>) -> Result<()> {
+    let Some(address) = address else {
+        asked.no(No::NotHere, "");
+        anyhow::bail!("not for this computer, or none runs here");
+    };
+    asked.wait()?;
+    let host = match Dialer::Direct.connect(&address, SESSION_DIAL) {
+        Ok(host) => host,
+        Err(e) => {
+            asked.no(No::NotHere, "");
+            anyhow::bail!(e);
+        }
+    };
     host.set_nodelay()?;
-    both(Sock::Line(talk), host)?;
+    both(Sock::Line(asked.yes()?), host)?;
     Ok(())
 }
 

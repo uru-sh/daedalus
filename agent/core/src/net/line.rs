@@ -26,12 +26,17 @@
 //! `Held::why`, `story`.
 //!
 //! **One line, many talks.** Two computers hold one line. Everything they say
-//! goes over it, each talk in a `Stream` of its own that begins with a short
-//! name of what it is for. One that nobody reads does not hold up the others.
+//! goes over it, each talk in a `Stream` of its own that begins with what it is
+//! for (line/about.rs). One that nobody reads does not hold up the others.
+//!
+//! **Which words.** `PROTOCOLS`: the two take the best that both know. What a
+//! computer finds that it does not know: net/SPEC.md, and change that first.
 //!
 //! Blocking, like the rest of the agent; iroh's async runtime stays inside,
 //! one for the process, made at the first line and never without one.
 
+mod about;
+mod before;
 mod door;
 mod end;
 mod held;
@@ -48,6 +53,7 @@ use std::time::Duration;
 
 use anyhow::{ensure, Context, Result};
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayUrl, SecretKey, TransportAddr};
+use serde::{Deserialize, Deserializer, Serialize};
 use tokio::{
     runtime::Runtime,
     sync::watch as told,
@@ -57,21 +63,22 @@ use tokio::{
 
 use self::end::{bind, refused};
 use crate::identity::{node_id_of, Identity};
-use crate::meeting::address::{Address, Reach};
+use crate::meeting::address::{self, Address, Way};
 use crate::util::LockExt;
 
 pub use self::{
+    about::{About, Asked, No, NoTalk},
     held::{Held, Talks},
     story::{all as story, Event, Why},
     stream::Stream,
 };
 
-/// The kind of address this transport writes (`Reach::kind`).
+/// The kind of address this transport writes (`Way::kind`).
 pub const KIND: &str = "iroh/1";
-/// What the two agree to speak.
-const LINE: &[u8] = b"line/1";
-/// The most addresses of its own a computer writes in its note.
-const DIRECT: usize = 16;
+/// What the two may agree to speak, the best first: the one that answers takes
+/// its first that the caller knows too. The name is in both proofs, so whoever
+/// is between them cannot choose for them.
+const PROTOCOLS: &[&[u8]] = &[b"line/2", before::LINE_1];
 /// How long the relay and the near addresses are called before the others are
 /// too. A public address that lets packets out and none in keeps iroh from
 /// using the relay beside it, and on a line that is up the two exchange those
@@ -106,16 +113,40 @@ pub enum How {
 }
 
 /// One of the home's relays, and this computer's pass to it.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Relay {
     pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pass: Option<String>,
+}
+/// A list of them, one by one: an entry this version cannot read is skipped.
+pub fn relays<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Relay>, D::Error> {
+    let all = Vec::<serde_json::Value>::deserialize(from)?;
+    let read = all.into_iter().map(serde_json::from_value);
+    Ok(read.filter_map(Result::ok).collect())
 }
 impl Relay {
     fn config(&self) -> Result<RelayConfig> {
         let mut config = RelayConfig::from(self.url.parse::<RelayUrl>()?);
         config.auth_token = self.pass.clone();
         Ok(config)
+    }
+    /// The first ones that can be read, each once and with its name written as
+    /// iroh does.
+    fn readable(all: &[Self]) -> Vec<Self> {
+        let mut out: Vec<Self> = vec![];
+        for relay in all {
+            let Ok(url) = relay.url.parse::<RelayUrl>() else {
+                tracing::warn!("line: a relay whose address cannot be read");
+                continue;
+            };
+            let url = url.to_string();
+            if out.len() < address::RELAYS && out.iter().all(|r| r.url != url) {
+                let pass = relay.pass.clone();
+                out.push(Self { url, pass });
+            }
+        }
+        out
     }
 }
 
@@ -125,6 +156,7 @@ pub struct Setup {
     /// The UDP port to be called at without a relay; any free one for 0, or
     /// when this one is taken. `None` is by the relay alone.
     pub port: Option<u16>,
+    /// Each has an answer to the others' failing.
     pub relays: Vec<Relay>,
     /// Certificates (DER) to trust besides the public ones, for a relay on a
     /// private name.
@@ -139,6 +171,8 @@ pub struct Line(Arc<End>);
 struct End {
     id: Identity,
     setup: Setup,
+    /// `PROTOCOLS`, but in tests.
+    protocols: &'static [&'static [u8]],
     /// None while it starts again (`End::start_again`).
     endpoint: told::Sender<Option<Endpoint>>,
     /// The relays it was given, with the pass of now, whether it is at them
@@ -163,16 +197,21 @@ struct Lines {
 
 impl Line {
     pub fn start(id: &Identity, setup: Setup) -> Result<Self> {
+        Self::speaking(id, setup, PROTOCOLS)
+    }
+
+    fn speaking(id: &Identity, setup: Setup, protocols: &'static [&'static [u8]]) -> Result<Self> {
+        let relays = Relay::readable(&setup.relays);
         let runtime = runtime()?;
         let endpoint = runtime.block_on(async {
-            match bind(&setup, &setup.relays, setup.port).await {
+            match bind(&setup, protocols, &relays, setup.port).await {
                 Err(e) if setup.port.is_some_and(|port| port != 0) => {
                     tracing::warn!(
                         port = setup.port,
                         error = format!("{e:#}"),
                         "line: its port is not free, so it takes another"
                     );
-                    bind(&setup, &setup.relays, Some(0)).await
+                    bind(&setup, protocols, &relays, Some(0)).await
                 }
                 bound => bound,
             }
@@ -180,7 +219,7 @@ impl Line {
         let end = Arc::new(End {
             id: id.clone(),
             endpoint: told::Sender::new(Some(endpoint)),
-            relays: Mutex::default(),
+            relays: Mutex::new(relays),
             old_pass: AtomicBool::new(false),
             answers: Mutex::default(),
             answering: Mutex::default(),
@@ -191,10 +230,8 @@ impl Line {
             }),
             news: told::Sender::new(0),
             setup,
+            protocols,
         });
-        for relay in &end.setup.relays {
-            end.keep(relay.url.parse()?, &relay.pass);
-        }
         runtime.spawn(End::watch_the_clocks(Arc::downgrade(&end)));
         let woke = end.lines.woke.subscribe();
         runtime.spawn(End::watch_the_relay(Arc::downgrade(&end), woke));
@@ -221,7 +258,7 @@ impl Line {
 
     /// Where it is reached, for `Address::sign`: its relays, and its own
     /// addresses of now.
-    pub fn reach(&self) -> Reach {
+    pub fn way(&self) -> Way {
         let at = runtime().ok().and_then(|r| {
             let endpoint = async { timeout(watch::ANSWER, self.0.endpoint()).await };
             Some(r.block_on(endpoint).ok()??.addr())
@@ -233,30 +270,41 @@ impl Line {
                 TransportAddr::Ip(ip) => Some(ip.to_string()),
                 _ => None,
             });
-        Reach {
+        let relays = self.0.relays.lock_ok();
+        Way {
             kind: KIND.into(),
             address: self.address(),
-            relays: self
-                .0
-                .relays
-                .lock_ok()
-                .iter()
-                .map(|r| r.url.clone())
-                .collect(),
-            direct: direct.take(DIRECT).collect(),
+            relays: relays.iter().map(|r| r.url.clone()).collect(),
+            direct: direct.take(address::DIRECT).collect(),
         }
     }
 
-    /// Adds a relay, or a newer pass to one (`old_pass`).
-    pub fn set_relay(&self, relay: &Relay) -> Result<()> {
-        let config = Arc::new(relay.config()?);
-        self.0.keep(config.url.clone(), &relay.pass);
+    /// Its relays from now on, each with its newest pass (`old_pass`).
+    pub fn set_relays(&self, relays: &[Relay]) -> Result<()> {
+        let new = Relay::readable(relays);
+        let old = std::mem::replace(&mut *self.0.relays.lock_ok(), new.clone());
+        let was = |url: &str| old.iter().find(|r| r.url == url);
+        if new
+            .iter()
+            .any(|r| was(&r.url).is_some_and(|o| o.pass != r.pass))
+        {
+            self.0.old_pass.store(true, Ordering::Relaxed);
+        }
         // One that starts again takes them all.
         let now = self.0.endpoint.borrow().clone();
-        if let Some(endpoint) = now {
-            runtime()?.block_on(endpoint.insert_relay(config.url.clone(), config));
-        }
-        Ok(())
+        let Some(endpoint) = now else {
+            return Ok(());
+        };
+        runtime()?.block_on(async {
+            for relay in new.iter().filter(|r| was(&r.url) != Some(r)) {
+                let config = Arc::new(relay.config()?);
+                endpoint.insert_relay(config.url.clone(), config).await;
+            }
+            for gone in old.iter().filter(|o| new.iter().all(|r| r.url != o.url)) {
+                endpoint.remove_relay(&gone.url.parse()?).await;
+            }
+            Ok(())
+        })
     }
 
     /// Whether a pass it was given later may not be the one it shows: iroh
@@ -280,20 +328,31 @@ impl Line {
     /// Calls the computer at `to`. Who answers is in `Held::peer`, proved: the
     /// one that signed the note, or whoever has its address since.
     pub fn dial(&self, to: &Address, wait: Duration) -> Result<Held> {
-        ensure!(to.reach.kind == KIND, "a line this version cannot make");
-        let id: EndpointId = to.reach.address.parse()?;
+        let way = to.way(KIND);
+        let way = way.context("no way there that both know: one of the two needs an update")?;
+        let id: EndpointId = way.address.parse()?;
         let mut first = EndpointAddr::new(id);
-        for url in &to.reach.relays {
-            first = first.with_relay_url(url.parse()?);
+        // Only the home's own relays: a note does not name others.
+        let ours = self.0.relays.lock_ok().clone();
+        let there = way
+            .relays
+            .iter()
+            .filter_map(|url| url.parse::<RelayUrl>().ok());
+        for url in there.filter(|url| ours.iter().any(|r| r.url == url.as_str())) {
+            first = first.with_relay_url(url);
         }
         let mut all = first.clone();
-        for ip in &to.reach.direct {
-            let ip: SocketAddr = ip.parse()?;
+        for ip in way
+            .direct
+            .iter()
+            .filter_map(|ip| ip.parse::<SocketAddr>().ok())
+        {
             all = all.with_ip_addr(ip);
             if near(ip.ip()) {
                 first = first.with_ip_addr(ip);
             }
         }
+        ensure!(!all.is_empty(), "no address to call");
         let end = &self.0;
         let began = Instant::now();
         let called = runtime()?.block_on(async {
@@ -324,7 +383,8 @@ impl Line {
         match &called {
             Ok(held) => {
                 let (who, ms) = (node_id_of(&held.peer), began.elapsed().as_millis());
-                story::tell(held.here.number, format!("up with {who} after {ms} ms"));
+                let said = format!("up with {who} after {ms} ms, {}", held.protocol());
+                story::tell(held.here.number, said);
             }
             Err(_) => story::tell(0, "no answer"),
         }
@@ -367,3 +427,6 @@ fn near(ip: IpAddr) -> bool {
         IpAddr::V6(ip) => ip.is_unique_local() || ip.is_unicast_link_local() || ip.is_loopback(),
     }
 }
+
+#[cfg(test)]
+mod tests;

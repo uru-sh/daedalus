@@ -1,0 +1,188 @@
+# The line
+
+How two computers of a home reach each other and begin to talk: the bytes on the
+wire, and the note on their disks. Other programs depend on it. The meeting by a
+code, signed texts, `lv` and the pass to a relay are in
+[meeting/SPEC.md](../meeting/SPEC.md). Change this file before the code.
+
+Three things here grow without all computers changing on one day: the **ways** in
+a note, the **protocols** of a line, and the **talks** on it. The rule is the same
+for all three: *what a computer does not know, it skips or refuses as a whole. It
+never uses half of it, and never takes it for a yes.*
+
+## The address note
+
+Our key says where its computer is today. A signed text for `address/2`, bound to
+nothing. This version writes at most 4096 bytes and reads up to 16384, so that a way
+with a longer key has room beside the one of today. In the card of a meeting the
+meeting's own limit counts:
+
+    {"v": 2, "key": …, "number": 7, "ways": [
+      {"kind": "iroh/1", "address": …, "relays": ["https://…", …], "direct": ["ip:port", …]},
+      {"kind": …}]}
+
+- `number` rises with every note a computer signs. Of two notes by one key the
+  higher counts, and a note that is not higher changes nothing.
+- `ways` holds each way to that computer once, the one it likes best first. A way
+  is an object with a `kind`; what else is in it, the kind says.
+- `iroh/1`: `address` is iroh's key, 64 hexadecimal digits; `relays` are the relays
+  it listens at; `direct` are addresses that may work without one.
+- `home/1`, in the card of a meeting: a home on its own network. `address` is its
+  web address, `direct` the `host:port`s of its computers' link. No `relays`.
+
+| The reader finds | It does |
+|---|---|
+| a way of a kind it does not know | skips that way |
+| a field it does not know in a way whose kind it knows | skips that way: the field may say when *not* to use it |
+| a second way of one kind | skips the second |
+| more than 8 ways, 4 relays or 16 `direct` | uses the first ones |
+| a relay or an address it cannot read | skips that one |
+| no way it knows | says that one of the two computers needs an update |
+| another `v`, or a field it does not know beside `ways` | refuses the note |
+
+So a new kind of way is one more way in the list, beside the old one, and `v` need
+not change for it. A way only says where to call. On every way the computer that
+answers has to prove its key, so none is a weaker door than the others, and who
+forces a caller from one to the other by blocking it has won nothing.
+
+A caller goes only to those relays of a note for which its own home gave it a pass.
+
+## The home says how it is called
+
+A computer asks over its link (`line`), the home answers; both keep it on disk:
+
+    ask     {"address": <the asker's note>}
+    answer  {"address": <the home's note>, "relays": [{"url": "https://…", "pass": <pass>}, …]}
+
+Each pass is for that relay and the asker's `iroh/1` address. Without that way in
+the note, or where the home cannot read the note, there are no passes. An answer
+without a note: the home has no line.
+
+Fields that are not known are ignored. An entry of `relays` that cannot be read is
+skipped, on the wire and on disk, and of the others the first 4 count. So another way
+to be let in comes as a new field beside `pass`, or as an entry of its own.
+
+## The protocol of a line
+
+A protocol is a name: `line/2`. The caller offers all it knows, in the ALPN list of
+the TLS handshake (RFC 7301). The answering side takes the first of *its own* list,
+best first, that was offered. Without one in common there is no line, and the
+caller says that one of the two needs an update.
+
+Nobody in the middle can choose for them. The offer and the choice are part of the
+handshake, so changing either breaks it. And the two proofs that follow name the
+protocol and are bound to a value of that very connection, which both offers went
+into. A caller never tries again with a shorter list.
+
+## The proof
+
+The transport's handshake proves the transport's key, which is only an address. Then
+each side, the caller first, opens the line's first stream with two bytes of length
+(big endian) and a signed text `{"key": …}`, at most 1024 bytes, for the name of the
+protocol, bound to `lv(part, value)`: `part` is `dials` or `answers`, `value` is 32
+bytes exported from that TLS connection (RFC 8446 7.5; the label is the name of the
+protocol, no context). The answering side says nothing until it knows the caller. A
+proof with another field is refused: a new shape of proof is a new protocol.
+
+## Every talk begins the same
+
+After the proofs either side opens streams, each a talk of its own. Its first bytes
+are two of length (big endian) and that much JSON, 1 to 4096 bytes, an `About`:
+
+    {"talk": "visit", "to": "app/photos", "from": "app/notes", "at": "3f…"}
+
+- `talk`: what the talk is, 1 to 32 of `a-z 0-9 - /`.
+- `to`: the thing it is for. `from`: the thing that asks, in the word of the computer
+  it runs on. `at`: the computer `to` is on, where that is not the one asked. Each may
+  be missing, and is at most 256 bytes. What they name, the talk says.
+
+The other side answers in the same form, two bytes of length and an object:
+
+    {"ok": true}                         go on: what follows is the talk's own
+    {"no": "not_here", "why": "…"}       it is over; `why` is a sentence for a person, or missing
+    {"wait": true}                       heard; whoever knows is being asked. Another answer follows
+
+| `no` | |
+|---|---|
+| `unknown` | I do not know this talk |
+| `not_here` | what `to` names is not here, or not for you |
+| `not_allowed` | its owner does not allow it |
+| `asleep` | the computer it is on does not answer |
+| `busy` | too many at once |
+
+| Who meets | does |
+|---|---|
+| a talk it does not know, or an `About` it cannot read | answers `unknown` |
+| a field it does not know in an `About` or an answer | ignores it. So a field that has to be understood never comes to an old talk: that is a new talk, `visit/2` |
+| a `no` it does not know | takes it for a no |
+| an answer that says more than one of `ok`, `no` and `wait`, or none | takes it for a no |
+| no answer | after the time its caller has, takes it for silence. After a `wait`, for `asleep` |
+
+`unknown` says that the other side did not even look. For it alone a caller may go a
+way it had before there was this talk: a home on a server then asks for the models at
+the computer's address on its own network. Every other no is the last word.
+
+A caller waits for `ok` before it says anything that not everybody may hear. The
+rest it may send without waiting. More than 8 `wait`s are a no.
+
+A stream that begins with the length 0 is a beat: no talk, and it has no answer.
+
+| `talk` | from | `to`, `from`, `at` | after `ok` |
+|---|---|---|---|
+| `link` | computer | | the link, as over TCP |
+| `sessions` | computer | | the session host's own connection |
+| `apps` | computer | | from the home: a line with the apps elsewhere, and again when it changes |
+| `visit` | computer, home | `to` the app; `at` its computer, none when that one is asked | the visitor's request |
+| `ask` | computer | `from` the app | a request to the home's models |
+| `model` | home | `to` the kind of model server | a request to it |
+| `run` | home | | a signed order, and how it stands |
+
+## Who may speak, and when it is over
+
+The answering side asks whether the caller may speak before it reads a stream, and
+again while the line is open; when the answer turns to no it reads nothing more and
+closes.
+
+Every 3 seconds each side opens a stream with a beat. The other side drops it; that
+the bytes were received is the answer, whether or not anybody listens there. While
+it is missing, the line is over once nothing came from the other side for 8 seconds,
+or things came and none of them confirmed anything for 30. It is over too after 3
+seconds without any path, and when this computer slept: the clock that runs on in
+sleep went 3 seconds further than the one that stands still, or both went 9 seconds
+without a look. All this whatever the transport says; whoever called calls again.
+
+Of one talk 1 MB may wait unread, and of the line what all talks that both sides may
+open can hold. So a talk nobody reads holds up no other. Before a caller has proved
+itself it may send 16 KB and open one stream.
+
+## Agent 0.50
+
+The released agents of before 0.51 know one shape of each, and are spoken to in it
+until none is left:
+
+| | 0.50 | how the two meet |
+|---|---|---|
+| note | `address/1`: `{"v": 1, "key", "number", "reach": <one way>}`, a second relay not said | both notes are said, the old one in `note`, with `relay` and `pass`; a reader takes the new one. The old one is signed first, so the new one is always the higher |
+| on disk | `note`, `relay`, `pass` | kept beside the new ones, so an agent that goes back to 0.50 still finds its home |
+| card of a meeting | `address/1` with `home/1` | still written, both are read |
+| protocol | `line/1` | offered last and accepted last: two newer agents never speak it |
+| talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
+
+The server also ran revisions between 0.50 and 0.51, and those had the other talks on
+`line/1`, each with a beginning of its own. No released agent had them, and nothing
+here reads them. So a computer that is updated before such a server has no visits, no
+questions of its apps and no orders until the server follows.
+
+**When it goes:** in the first release after every computer of the homes we know, and
+the phone's app, runs 0.51 or newer. An old agent still finds its update over HTTPS.
+Three files called `before.rs` hold it, and go whole, their tests in them:
+
+| `before.rs` in | is called by |
+|---|---|
+| `core/src/meeting/` | `address.rs` (`open`), `mod.rs`; the agent's `line.rs` (`Mine`) and `controller/meeting.rs` (the card) |
+| `core/src/net/line/` | `net/line.rs` (`PROTOCOLS`), `about.rs` (`Asked::say`), `held.rs` (`old`, `open`, `hear`) |
+| the agent's `src/line/` | `line.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node/line.rs`, `controller/line.rs` (`tell`) |
+
+With them go the two tests of 0.50 in `src/controller/line/tests/notes.rs`, and what
+the lab has for it: `older` in `lab.sh` and `src/`, and its step in
+`.github/workflows/line.yml`.

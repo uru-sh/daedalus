@@ -18,7 +18,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cargo="${E2E_CARGO:-/tmp/agent-cargo}"
-target="${E2E_TARGET:-/tmp/e2e-join-target}"
+target="${E2E_TARGET:-${DEV_BUILD:-/tmp}/e2e-join-target}"
 mkdir -p "$cargo" "$target"
 
 podman run --rm --memory=8g --cpus=4 \

@@ -106,17 +106,8 @@ newcomer's pass to the home's relay.
 by the key the JSON names, over `lv(what, bound, body)`. A reader checks the
 bytes it got and never writes the JSON again itself.
 
-**Address note**, for `address/1`, bound to nothing, at most 4096 bytes. Our key
-says where its computer is today:
-
-    {"v": 1, "key": …, "number": 7,
-     "reach": {"kind": "iroh/1", "address": …, "relays": […], "direct": […]}}
-
-Of two notes by one key the higher `number` counts. The computer is `key` and
-stays it; `reach` is whatever carries the line this year. `kind` says how to
-read the rest, so another transport is a new kind and not a new computer. `home/1` is a
-home on its own network: `address` is its web address, `https://<host>`, and
-`direct` holds the `host:port`s of its computers' link.
+**Address note**: where a computer is reached today, in [net/SPEC.md](../net/SPEC.md).
+A home on its own network is the way `home/1`.
 
 **Pass**, for `pass/1`, bound to nothing, at most 1024 bytes. A home lets a
 computer use one server:
@@ -130,30 +121,7 @@ computer that left its home is refused when its pass runs out. At the relay a
 a computer that was away asks its home for a new one, and the home answers only
 who belongs. At most 8 such lines a home, 2 a computer.
 
-**The line.** The transport's handshake proves the transport's key, which is only
-an address. Then each side, the caller first, sends two bytes of length (big
-endian) and a signed text `{"key": …}`, for `line/1`, bound to `lv(part, value)`:
-`part` is `dials` or `answers`, `value` is 32 bytes exported from that very TLS
-connection (RFC 8446 7.5, label `line/1`, no context). The answering side sends
-nothing until it knows the caller. ALPN: `line/1`.
-
-After the proofs either side opens streams, each a talk of its own: one byte of
-length, then the talk's name (`link`, `sessions`), then its bytes. A side drops a
-name it does not know. The answering side asks whether the caller may speak
-before it reads a stream, and again while the line is open; when the answer turns
-to no it reads nothing more and closes.
-
-Every 3 seconds each side opens a stream that holds one zero byte, a talk without
-a name. The other side drops it; that the byte was received is the answer, whether
-or not anybody listens there. While it is missing, the line is over once nothing
-came from the other side for 8 seconds, or things came and none of them confirmed
-anything for 30. It is over too after 3 seconds without any path, and when this
-computer slept: the clock that runs on in sleep went 3 seconds further than the
-one that stands still, or both went 9 seconds without a look. All this whatever
-the transport says; whoever called calls again.
-
-Of one talk 1 MB may wait unread, and of the line what all talks that both sides
-may open can hold. So a talk nobody reads holds up no other.
+**The line** the two go on with is in [net/SPEC.md](../net/SPEC.md).
 
 ## The server
 
@@ -221,4 +189,4 @@ is exact because every new one goes through the line's lab first (agent/lab). Th
 relay need not wait for the computers: both ends speak version 3 of its protocol,
 so a relay with a newer 1.x serves older computers. Version 2.0 is
 announced, not released, and will change what an iroh address is. Nothing above
-depends on that: it would be `iroh/2`, in a newer address note.
+depends on that: it would be `iroh/2`, one more way in the address note.

@@ -53,6 +53,7 @@ pub fn run(flags: &Flags) -> Done {
     step("Making this machine's keys");
     let recovery = Path::new(STATE).join("recovery.txt");
     let machine = nixos::Machine {
+        system: daedalus_pins::here().ok_or("Daedalus is not made for this processor yet.")?,
         uid: begun.uid,
         engine: begun.engine.clone(),
         machine_key: key(Path::new(nixos::KEY))?,

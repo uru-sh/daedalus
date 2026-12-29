@@ -12,7 +12,7 @@ use patchbay::{Device, IpSupport, Lab, LinkCondition, LinkDirection, Nat, Router
 use serde_json::{json, Value};
 
 use crate::cases::{cases, Case, Then};
-use crate::peer::{prepare, unix_ms, NAME};
+use crate::peer::{prepare, unix_ms, RELAYS};
 
 /// Runs the cases, one JSON object a line, then says how many were good.
 pub fn run(sets: &[&str]) -> Result<()> {
@@ -178,6 +178,12 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
         }
     }
     is["way"] = json!(way);
+    // The best that both know, on every line of the case.
+    let old = !case.older.is_empty() || std::env::var_os("LAB_BEFORE").is_some();
+    let best = if old { "line/1" } else { "line/2" };
+    if let Some((_, other)) = told.all("speaks").find(|(_, one)| *one != best) {
+        broken.push(format!("it speaks {other}, not {best}"));
+    }
     is["ended"] = json!(told.all("ended").map(|(_, why)| why).collect::<Vec<_>>());
     if let Some((_, mbit)) = told.all("mbit").next() {
         is["mbit"] = mbit.clone();
@@ -283,12 +289,22 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
         .ip_support(IpSupport::DualStack)
         .build()
         .await?;
-    let at_relay = lab.add_device("relay").uplink(cloud.id()).build().await?;
     let dns = lab.dns_server()?;
-    dns.set_host(NAME, at_relay.ip().context("the relay's address")?.into())?;
-    if case.v6 {
-        dns.set_host(NAME, at_relay.ip6().context("its v6")?.into())?;
+    let two = case.env.iter().any(|(k, _)| *k == "LAB_RELAYS");
+    let mut relays = vec![];
+    for (what, name) in ["relay", "relay2"]
+        .into_iter()
+        .zip(RELAYS)
+        .take(1 + usize::from(two))
+    {
+        let at = lab.add_device(what).uplink(cloud.id()).build().await?;
+        dns.set_host(name, at.ip().context("the relay's address")?.into())?;
+        if case.v6 {
+            dns.set_host(name, at.ip6().context("its v6")?.into())?;
+        }
+        relays.push((what, at));
     }
+    let at_relay = &relays[0].1;
     let homes = router(&lab, "homes", case.home, case.v6).await?;
     let nodes = router(&lab, "nodes", case.node, case.v6).await?;
     let home = lab.add_device("home").uplink(homes.id()).build().await?;
@@ -312,7 +328,20 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
         let packets = format!("ip saddr {from} udp dport 1-65535");
         dropped(&node, "input", &packets)?;
     }
-    let mut relay = child(&at_relay, "relay", &dir, case)?;
+    if let Some((_, second)) = relays.get(1) {
+        // Further away, so everybody is at the first while it lives.
+        let iface = second.default_iface().context("a link")?;
+        iface.set_condition(link(60, 0.0, None), both).await?;
+    }
+    let mut relay = child(at_relay, "relay", &dir, case)?;
+    let mut others = vec![];
+    for (what, at) in &relays[1..] {
+        others.push(child(at, what, &dir, case)?);
+    }
+    if case.dead_relay {
+        relay.kill()?;
+        dropped(at_relay, "input", "")?;
+    }
     tokio::time::sleep(Duration::from_millis(500)).await;
     let mut answers = child(&home, "answer", &dir, case)?;
     let mut dials = child(&node, "dial", &dir, case)?;
@@ -342,7 +371,13 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
             relay.wait()?;
             event = Some(unix_ms());
             secs(again).await;
-            relay = child(&at_relay, "relay", &dir, case)?;
+            relay = child(at_relay, "relay", &dir, case)?;
+        }
+        Then::FirstRelayDies(at) => {
+            secs(at).await;
+            event = Some(unix_ms());
+            dropped(at_relay, "input", "")?;
+            relay.kill()?;
         }
         Then::Moves(at) => {
             let cafe = router(&lab, "cafe", "home", case.v6).await?;
@@ -410,7 +445,7 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
     if let Some(second) = &mut second {
         second.wait()?;
     }
-    for one in [&mut relay, &mut answers] {
+    for one in [&mut relay, &mut answers].into_iter().chain(&mut others) {
         let _ = one.kill();
         let _ = one.wait();
     }

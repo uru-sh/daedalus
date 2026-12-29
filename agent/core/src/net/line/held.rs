@@ -12,6 +12,8 @@ use tokio::{
 };
 
 use super::{
+    about::{self, About, Asked, First, No, NoTalk, Said},
+    before,
     door::{asked, PROVE},
     runtime, story,
     stream::Stream,
@@ -20,8 +22,6 @@ use super::{
 };
 use crate::util::LockExt;
 
-/// The longest name of a talk.
-const NAME: usize = 32;
 /// How often a held line's computer is asked about again.
 const RECHECK: Duration = Duration::from_millis(500);
 /// What this side may still say to a computer that may no longer speak: that
@@ -63,7 +63,7 @@ pub(super) struct Here {
     /// What the other side opened, until `talks` takes it.
     inbox: Mutex<Option<mpsc::Receiver<Opened>>>,
 }
-type Opened = (String, SendStream, RecvStream);
+type Opened = (About, SendStream, RecvStream);
 
 impl Held {
     /// The two proved who they are: from here on there is room for talks.
@@ -86,12 +86,23 @@ impl Held {
         lines.open.fetch_add(1, Ordering::AcqRel);
         tokio::spawn(watched.clone().watch());
         tokio::spawn(watched.beat());
-        tokio::spawn(hear(connection.clone(), here.cut.subscribe(), opened));
-        Self {
+        let new = Self {
             connection,
             peer,
             here,
-        }
+        };
+        let (on, cut) = (new.connection.clone(), new.here.cut.subscribe());
+        tokio::spawn(hear(on, new.old(), cut, opened));
+        new
+    }
+
+    /// What the two agreed to speak.
+    pub fn protocol(&self) -> std::borrow::Cow<'_, str> {
+        String::from_utf8_lossy(self.connection.alpn())
+    }
+
+    pub(super) fn old(&self) -> bool {
+        self.connection.alpn() == before::LINE_1
     }
 
     pub(super) async fn keep_asking(self, speaks: Speaks) {
@@ -141,25 +152,37 @@ impl Held {
         self.connection.close(0u32.into(), b"");
     }
 
-    /// A new talk, for `what`. The other side hears of it with its first
-    /// bytes.
-    pub fn open(&self, what: &str, within: Duration) -> io::Result<Stream> {
-        let name = u8::try_from(what.len()).ok().filter(|n| *n > 0);
-        let name = name.filter(|n| usize::from(*n) <= NAME);
-        let name = name.ok_or(io::ErrorKind::InvalidInput)?;
+    /// A new talk, once the other side said yes to what it is `about`.
+    pub fn open(&self, about: impl Into<About>, within: Duration) -> Result<Stream, NoTalk> {
+        let about = about.into();
+        if !about.fits() {
+            return Err(NoTalk::silent("not what a talk can be about"));
+        }
+        let mut waited = false;
+        let mut cut = self.here.cut.subscribe();
         let open = async {
-            let (mut tx, rx) = self.connection.open_bi().await.map_err(gone)?;
-            let mut head = vec![name];
-            head.extend_from_slice(what.as_bytes());
-            tx.write_all(&head).await.map_err(gone)?;
+            let (mut tx, mut rx) = self.connection.open_bi().await.map_err(NoTalk::silent)?;
+            if self.old() {
+                before::ask(&about, &mut tx).await?;
+            } else {
+                about::ask(&about, (&mut tx, &mut rx), &mut waited).await?;
+            }
             Ok(Stream::new(self.clone(), tx, rx))
         };
-        let runtime = runtime().map_err(io::Error::other)?;
-        runtime.block_on(async {
-            match timeout(within, open).await {
-                Ok(opened) => opened,
-                Err(_) => Err(io::ErrorKind::TimedOut.into()),
+        let runtime = runtime().map_err(NoTalk::silent)?;
+        let opened = runtime.block_on(async {
+            tokio::select! {
+                // What a computer that may not speak answers is not read.
+                biased;
+                _ = cut.wait_for(|cut| *cut) => Some(Err(NoTalk::silent("removed"))),
+                opened = timeout(within, open) => opened.ok(),
             }
+        });
+        opened.unwrap_or_else(|| {
+            Err(match waited {
+                true => NoTalk::said(No::Asleep, ""),
+                false => NoTalk::silent("nothing was said in time"),
+            })
         })
     }
 
@@ -173,32 +196,42 @@ impl Held {
     }
 }
 
-/// What the other side opens on a line, each with its name.
+/// What the other side opens on a line, each to be answered.
 pub struct Talks {
     held: Held,
     inbox: mpsc::Receiver<Opened>,
 }
 impl Talks {
-    fn talk(&self, (name, tx, rx): Opened) -> (String, Stream) {
-        (name, Stream::new(self.held.clone(), tx, rx))
+    fn asked(&self, (about, tx, rx): Opened) -> Asked {
+        Asked {
+            about,
+            held: self.held.clone(),
+            tx,
+            rx,
+        }
     }
-    pub fn recv(&self) -> Result<(String, Stream), mpsc::RecvError> {
-        Ok(self.talk(self.inbox.recv()?))
+    pub fn recv(&self) -> Result<Asked, mpsc::RecvError> {
+        Ok(self.asked(self.inbox.recv()?))
     }
-    pub fn recv_timeout(&self, wait: Duration) -> Result<(String, Stream), mpsc::RecvTimeoutError> {
-        Ok(self.talk(self.inbox.recv_timeout(wait)?))
+    pub fn recv_timeout(&self, wait: Duration) -> Result<Asked, mpsc::RecvTimeoutError> {
+        Ok(self.asked(self.inbox.recv_timeout(wait)?))
     }
 }
 
-/// Takes what the other side opens. A talk that does not say what it is for is
-/// dropped, as a beat is.
-async fn hear(connection: Connection, cut: watch::Receiver<bool>, opened: mpsc::Sender<Opened>) {
+/// Takes what the other side opens. A stream that says nothing in time is
+/// dropped, as a beat is; one that cannot be read is told so.
+async fn hear(
+    connection: Connection,
+    old: bool,
+    cut: watch::Receiver<bool>,
+    opened: mpsc::Sender<Opened>,
+) {
     // Nobody holds the line any more.
     let mut left = cut.clone();
     let left = left.wait_for(|_| false);
     tokio::pin!(left);
     loop {
-        let (tx, mut rx) = tokio::select! {
+        let (mut tx, mut rx) = tokio::select! {
             _ = &mut left => return,
             talk = connection.accept_bi() => match talk {
                 Ok(talk) => talk,
@@ -207,24 +240,29 @@ async fn hear(connection: Connection, cut: watch::Receiver<bool>, opened: mpsc::
         };
         let (cut, opened) = (cut.clone(), opened.clone());
         tokio::spawn(async move {
-            let named = timeout(PROVE, name(&mut rx)).await;
-            if let (Ok(Some(name)), false) = (named, *cut.borrow()) {
-                let _ = opened.send((name, tx, rx));
+            let first = async {
+                match old {
+                    true => before::first(&mut rx).await,
+                    false => about::first(&mut rx).await,
+                }
+            };
+            let Ok(Ok(first)) = timeout(PROVE, first).await else {
+                return;
+            };
+            if *cut.borrow() {
+                return;
+            }
+            match first {
+                First::Beat => {}
+                First::About(about) => drop(opened.send((about, tx, rx))),
+                First::Unreadable if old => {}
+                First::Unreadable => {
+                    let no = Said::No(NoTalk::said(No::Unknown, ""));
+                    let _ = timeout(PROVE, about::answer(&mut tx, &no)).await;
+                }
             }
         });
     }
-}
-
-async fn name(rx: &mut RecvStream) -> Option<String> {
-    let mut length = [0];
-    rx.read_exact(&mut length).await.ok()?;
-    let length = usize::from(length[0]);
-    if length == 0 || length > NAME {
-        return None;
-    }
-    let mut name = vec![0; length];
-    rx.read_exact(&mut name).await.ok()?;
-    String::from_utf8(name).ok()
 }
 
 /// Every end of a line is the connection's, never a wait that ran out:

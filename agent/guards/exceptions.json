@@ -2496,7 +2496,7 @@
     "agent/src/controller/apply_run.rs": 16,
     "agent/src/controller/decisions.rs": 10,
     "agent/src/controller/enrollment/tests.rs": 9,
-    "agent/src/controller/line/tests.rs": 11,
+    "agent/src/controller/line/tests.rs": 9,
     "agent/src/controller/link/accept.rs": 9,
     "agent/src/controller/link/registry.rs": 26,
     "agent/src/controller/link/tests.rs": 29,

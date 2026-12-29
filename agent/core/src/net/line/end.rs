@@ -4,9 +4,12 @@
 use std::sync::{atomic::Ordering, Weak};
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use iroh::{
-    endpoint::{presets, QuicTransportConfig},
+    endpoint::{
+        presets, ConnectOptions, ConnectingError, Connection, ConnectionError, QuicTransportConfig,
+        TransportErrorCode,
+    },
     tls::CaTlsConfig,
     Endpoint, EndpointAddr, RelayMap, RelayMode, RelayProtocolVersion, RelayUrl, SecretKey,
     Watcher,
@@ -23,7 +26,7 @@ use super::{
     story,
     wake::{Clocks, LOOK},
     watch::{ANSWER, BEAT},
-    End, Relay, Setup, LINE,
+    End, Relay, Setup,
 };
 use crate::identity::node_id_of;
 use crate::util::LockExt;
@@ -46,22 +49,6 @@ pub(super) fn refused(endpoint: &Endpoint) -> bool {
 }
 
 impl End {
-    pub(super) fn keep(&self, url: RelayUrl, pass: &Option<String>) {
-        let new = Relay {
-            url: url.to_string(),
-            pass: pass.clone(),
-        };
-        let mut relays = self.relays.lock_ok();
-        match relays.iter_mut().find(|known| known.url == new.url) {
-            Some(known) if known.pass != new.pass => {
-                *known = new;
-                self.old_pass.store(true, Ordering::Relaxed);
-            }
-            Some(_) => {}
-            None => relays.push(new),
-        }
-    }
-
     /// The endpoint, once it is there.
     pub(super) async fn endpoint(&self) -> Option<Endpoint> {
         let mut endpoint = self.endpoint.subscribe();
@@ -70,11 +57,26 @@ impl End {
     }
 
     pub(super) async fn call(&self, endpoint: &Endpoint, at: EndpointAddr) -> Result<Held> {
-        let connection = endpoint.connect(at, LINE).await?;
+        let connection = self.connect(endpoint, at).await?;
         let (mut tx, mut rx) = connection.open_bi().await?;
         prove(&self.id, &connection, DIALS, &mut tx).await?;
         let key = peer(&connection, ANSWERS, &mut rx).await?;
         Ok(Held::new(connection, key, &self.lines))
+    }
+
+    /// Offers every protocol at once, and never again a part of them: a caller
+    /// that did could be led to an old one by whoever breaks its first calls.
+    async fn connect(&self, endpoint: &Endpoint, at: EndpointAddr) -> Result<Connection> {
+        let (best, others) = self.protocols.split_first().context("no protocol")?;
+        let others = others.iter().map(|p| p.to_vec()).collect();
+        let options = ConnectOptions::new().with_additional_alpns(others);
+        let connecting = endpoint.connect_with_opts(at, best, options).await?;
+        connecting.await.map_err(|e| {
+            if none_in_common(&e) {
+                return anyhow::anyhow!("the two speak no protocol in common: one needs an update");
+            }
+            e.into()
+        })
     }
 
     /// The loop that answers at this endpoint, in place of the last one.
@@ -214,7 +216,7 @@ impl End {
                 Some(_) if began.elapsed() > ANSWER => Some(0),
                 port => port,
             };
-            match bind(&self.setup, &relays, port).await {
+            match bind(&self.setup, self.protocols, &relays, port).await {
                 Ok(new) => break new,
                 Err(e) => tracing::warn!(error = format!("{e:#}"), "line: not started again"),
             }
@@ -232,6 +234,20 @@ impl End {
     }
 }
 
+/// TLS's own word for it (RFC 7301).
+fn none_in_common(e: &ConnectingError) -> bool {
+    const NO_APPLICATION_PROTOCOL: u8 = 120;
+    let ConnectingError::ConnectionError { source, .. } = e else {
+        return false;
+    };
+    let code = match source {
+        ConnectionError::ConnectionClosed(close) => close.error_code,
+        ConnectionError::TransportError(e) => e.code,
+        _ => return false,
+    };
+    code == TransportErrorCode::crypto(NO_APPLICATION_PROTOCOL)
+}
+
 /// Whose word is taken for the name of a relay.
 fn trusted(setup: &Setup) -> CaTlsConfig {
     let roots = setup.roots.iter().cloned().map(Into::into);
@@ -244,7 +260,12 @@ fn trusted(setup: &Setup) -> CaTlsConfig {
 /// less: https://github.com/n0-computer/noq/issues/882, and on Windows
 /// https://github.com/n0-computer/noq/issues/939. Try it again when both are
 /// closed: agent/lab, set `copy`, on a busy computer, 20 times.
-pub(super) async fn bind(setup: &Setup, relays: &[Relay], port: Option<u16>) -> Result<Endpoint> {
+pub(super) async fn bind(
+    setup: &Setup,
+    protocols: &[&[u8]],
+    relays: &[Relay],
+    port: Option<u16>,
+) -> Result<Endpoint> {
     let relays = relays.iter().map(Relay::config);
     let relays = relays.collect::<Result<RelayMap>>()?;
     let transport = QuicTransportConfig::builder()
@@ -262,7 +283,7 @@ pub(super) async fn bind(setup: &Setup, relays: &[Relay], port: Option<u16>) -> 
         .build();
     let builder = Endpoint::builder(presets::Minimal)
         .secret_key(SecretKey::from_bytes(&setup.address_key))
-        .alpns(vec![LINE.to_vec()])
+        .alpns(protocols.iter().map(|p| p.to_vec()).collect())
         .transport_config(transport)
         .ca_tls_config(trusted(setup))
         .relay_mode(RelayMode::Custom(relays))

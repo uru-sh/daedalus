@@ -8,7 +8,7 @@ Real routers, sleep, loss and a relay that dies, in one Linux container. Each co
 ./show.sh short.jsonl                # one line a case, the broken ones first
 ```
 
-Every case has a limit. One that breaks it runs once more alone, and the run fails when it breaks it again. The cases and limits: `src/cases.rs`. What a computer does: `src/peer.rs`.
+Every case has a limit. One that breaks it runs once more alone, and the run fails when it breaks it again. The cases and limits: `src/cases.rs`. What a computer does: `src/peer.rs`; what the older line says differently: `src/wire.rs`.
 
 | Set | Shows |
 |---|---|
@@ -25,8 +25,9 @@ Every case has a limit. One that breaks it runs once more alone, and the run fai
 | `oneway` | A network that lets UDP out one way only |
 | `copy` | A small message beside copies: slow, lossy, by relay |
 | `relay` | The relay is gone, or starts again |
+| `grow` | A note with a way nobody knows; two relays, the first dead, or dying on the way |
 | `routers`, `six` | Every pair of routers; IPv6 |
-| `older` | This line with that of agent 0.50, both ways. First `./lab.sh older` |
+| `older` | This line with that of agent 0.50, both ways. First `git fetch --tags && ./lab.sh older` |
 | `idle` | What doing nothing costs |
 | `long` | All but `older` |
 

@@ -3,9 +3,9 @@
 //! models, its wake-up call, and the outside service.
 //!
 //! **The way** is the computer's direct line, whose other end asks its owner's
-//! settings itself (`talk::MODEL`, node/models.rs). An agent that does not know
-//! that talk, or one without a line, is reached at its address on the home's
-//! network, as every model was before.
+//! settings itself (`talk::MODEL`, node/models.rs), and whose no is the last word.
+//! One without a line, or that does not know this talk (agent 0.50), is reached at
+//! its address on the home's network, as every model was before.
 //!
 //! **What is known** is read again for each request: the file with the names,
 //! whether each computer belongs and is connected, and what it allows. Only
@@ -18,7 +18,6 @@ use crate::controller::decisions::exec::routes;
 use crate::controller::link::Registry;
 use crate::controller::models::{by_line, Limits, Outside, Router, Seen, Way, World};
 use crate::core::allow::Entry;
-use crate::line::talk;
 use crate::link::wire::NodeState;
 use crate::net::Sock;
 use crate::util::{write_atomic, Access, LockExt};
@@ -35,8 +34,6 @@ use std::time::{Duration, Instant};
 const KEY: &str = "models-key";
 /// How long a reading of the computers' lists serves the next requests.
 const FRESH: Duration = Duration::from_secs(2);
-/// How long a computer has to take a request.
-const WAY: Duration = Duration::from_millis(700);
 const DIAL: Duration = Duration::from_secs(3);
 /// How long an outside service may say nothing.
 const OUTSIDE: Duration = Duration::from_secs(600);
@@ -203,11 +200,23 @@ impl Home {
         })
     }
 
-    /// None: it has no line, or an agent that does not know this talk.
+    /// None: it has no line, or does not know this talk.
     fn by_line(&self, node: &NodeSummary, kind: &str) -> Option<Result<Sock, Not>> {
         let held = self.registry.line()?.held(&key_of(node)?)?;
-        by_line(held.open(talk::MODEL, WAY).ok()?, kind)
+        by_line(&held, kind)
     }
+}
+
+/// The way the line gave, or the one over the home's network where it said nothing.
+fn or_network(line: Option<Result<Sock, Not>>, host: &str) -> Result<Sock, Not> {
+    if let Some(said) = line {
+        return said;
+    }
+    let mut all = host.to_socket_addrs().map_err(|_| Not::Silent)?;
+    let dial = |at| TcpStream::connect_timeout(&at, DIAL).ok();
+    let sock = all.find_map(dial).ok_or(Not::Silent)?;
+    let _ = sock.set_nodelay(true);
+    Ok(Sock::Tcp(sock))
 }
 
 fn key_of(node: &NodeSummary) -> Option<[u8; 32]> {
@@ -257,21 +266,13 @@ impl World for Home {
         let mine = |r: &&Read| r.provider.machine == c.machine && r.provider.kind == c.kind;
         let base = read.reads.iter().find(mine).ok_or(Not::Left)?;
         let host = address(&base.provider.base).ok_or(Not::Silent)?;
-        let way = |sock| Way {
-            sock,
+        let (_, node) = self.live(&c.machine);
+        let line = node.and_then(|node| self.by_line(&node, &c.kind));
+        Ok(Way {
+            sock: or_network(line, host)?,
             host: host.into(),
             path,
-        };
-        if let (_, Some(node)) = self.live(&c.machine) {
-            if let Some(line) = self.by_line(&node, &c.kind) {
-                return line.map(way);
-            }
-        }
-        let mut all = host.to_socket_addrs().map_err(|_| Not::Silent)?;
-        let dial = |at| TcpStream::connect_timeout(&at, DIAL).ok();
-        let sock = all.find_map(dial).ok_or(Not::Silent)?;
-        let _ = sock.set_nodelay(true);
-        Ok(way(Sock::Tcp(sock)))
+        })
     }
 
     fn wake(&self, machine: &str) -> Result<(), String> {
@@ -349,6 +350,66 @@ mod tests {
             address("http://studio.lan:13305/"),
             Some("studio.lan:13305")
         );
+    }
+
+    /// A computer that says why, by the kind of models it is asked for.
+    #[test]
+    fn only_one_that_does_not_know_the_talk_is_asked_over_the_network() {
+        use crate::identity::Identity;
+        use daedalus_core::meeting::address::Address;
+        use daedalus_core::net::line::{Line, No, Setup};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        server.set_nonblocking(true).unwrap();
+        let host = server.local_addr().unwrap().to_string();
+        let start = |id: &Identity| {
+            let setup = Setup {
+                address_key: *Identity::generate().seed(),
+                port: Some(0),
+                relays: vec![],
+                roots: vec![],
+            };
+            Line::start(id, setup).unwrap()
+        };
+        let id = Identity::generate();
+        let (computer, home) = (start(&id), start(&Identity::generate()));
+        let answers = |held: daedalus_core::net::line::Held| {
+            std::thread::spawn(move || {
+                let talks = held.talks().unwrap();
+                while let Ok(asked) = talks.recv() {
+                    match asked.about.to.as_deref() {
+                        Some("known") => drop(asked.yes()),
+                        Some("not known") => asked.no(No::Unknown, ""),
+                        Some("not allowed") => asked.no(No::NotAllowed, ""),
+                        Some("not here") => asked.no(No::NotHere, ""),
+                        Some("busy") => asked.no(No::Busy, ""),
+                        _ => drop(asked),
+                    }
+                }
+            });
+        };
+        computer.answer(Arc::new(|_| true), answers).unwrap();
+        let mut way = computer.way();
+        let port = way.direct[0].rsplit_once(':').unwrap().1.to_string();
+        way.direct = vec![format!("127.0.0.1:{port}")];
+        let note = Address::sign(&id, 1, vec![way]).unwrap();
+        let note = Address::open(&note, &id.public_key().to_bytes()).unwrap();
+        let held = home.dial(&note, Duration::from_secs(10)).unwrap();
+        let ask = |kind: &str| or_network(by_line(&held, kind), &host);
+
+        assert!(matches!(ask("known"), Ok(Sock::Line(_))));
+        for (kind, not) in [
+            ("not allowed", Not::Refused),
+            ("not here", Not::Silent),
+            ("busy", Not::Silent),
+            ("says nothing", Not::Silent),
+        ] {
+            assert_eq!(ask(kind).err(), Some(not), "{kind}");
+        }
+        assert!(server.accept().is_err(), "it went on after a no");
+        assert!(matches!(ask("not known"), Ok(Sock::Tcp(_))));
+        assert!(server.accept().is_ok());
+        // Without a line there is the network alone.
+        assert!(matches!(or_network(None, &host), Ok(Sock::Tcp(_))));
     }
 
     #[test]

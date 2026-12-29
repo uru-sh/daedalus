@@ -48,9 +48,9 @@ pub fn start_node(
     // Before the first call home, so that no line is up without it.
     let orders = Orders::here(shared, *id.public_key().as_bytes());
     let (taking, all) = (Arc::clone(&orders), Arc::downgrade(shared));
-    crate::node::models::answer(shared, move |talk| {
+    crate::node::models::answer(shared, move |asked| {
         if let Some(shared) = all.upgrade() {
-            taking.talk(talk, shared.link.who.holder());
+            taking.talk(asked, shared.link.who.holder());
         }
     });
     if crate::os::containers::SUPPORTED {

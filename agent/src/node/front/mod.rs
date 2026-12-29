@@ -55,7 +55,7 @@ use std::time::Duration;
 use daedalus_plan::document::Who;
 use serde::{Deserialize, Serialize};
 
-pub use away::{heard, one_line, Ask, Said};
+pub use away::{heard, one_line, visit, why};
 use carry::Last;
 pub use carry::{answers, carry, line};
 use decide::{From, Named, No};

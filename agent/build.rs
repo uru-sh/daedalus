@@ -5,7 +5,11 @@
 //! "Versions"). And on Windows, the daedalus icon and the version block in
 //! both executables, so Explorer, Task Manager and the file's Properties
 //! dialog show what they are. With the `controller` feature, the home's pages
-//! too (`pages`), and the folders of the apps it comes with (`folders`).
+//! too (`pages`), and the folders of the apps it comes with (`folders`). And the
+//! integrations, found in those folders (found.rs).
+
+#[path = "found.rs"]
+mod found;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -30,6 +34,14 @@ fn main() {
         panic!("DAEDALUS_BUILD_ID is {id:?}: dot-separated letters, digits and '-' only");
     };
     println!("cargo:rustc-env=DAEDALUS_VERSION={version}");
+
+    found::write(
+        "../nix/modules",
+        "mod.rs",
+        "pub const ALL: &[&Integration]",
+        "&{}::INTEGRATION",
+        "#[cfg(test)] &sample::INTEGRATION",
+    );
 
     if std::env::var_os("CARGO_FEATURE_CONTROLLER").is_some() {
         pages().expect("the pages of a home");
@@ -75,8 +87,8 @@ fn pages() -> std::io::Result<()> {
 }
 
 /// Every app's folder (nix/modules/*/ with an app.json, or a group of them),
-/// which the home reads as it starts (src/controller/folders.rs). Of `code/` only
-/// the names, and of a folder that the reader before this one still reads, that
+/// which the home reads as it starts (src/controller/folders.rs). Of `code/` the
+/// names and code.json, and of a folder that the reader before this one still reads, that
 /// it is there (17.10).
 fn folders() -> std::io::Result<()> {
     let root = Path::new("../nix/modules");
@@ -96,7 +108,8 @@ fn folders() -> std::io::Result<()> {
     files.sort();
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("folders.bin");
     let read = |(name, path): (String, PathBuf)| {
-        let named = name.contains("/code/") || name.ends_with("/module.json");
+        let code = name.contains("/code/") && !name.ends_with("/code/code.json");
+        let named = code || name.ends_with("/module.json");
         let bytes = if named {
             Vec::new()
         } else {

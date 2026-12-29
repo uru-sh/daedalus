@@ -41,9 +41,22 @@ let
   known = map (dir: lib.fileset.maybeMissing (dir + "/AGENTS.md")) (
     map (name: root + "/${name}") mine ++ map (app: app.dir) found
   );
+  # Nor does the code of ours that is compiled in: whoever builds with it takes it.
+  compiled = map (
+    app:
+    let
+      code = file: lib.fileset.maybeMissing (app.dir + "/code/${file}");
+    in
+    lib.fileset.difference (code "") (
+      lib.fileset.unions [
+        (code "code.json")
+        (code "nix")
+      ]
+    )
+  ) (lib.optionals (!all) found);
   fileset = lib.fileset.difference (lib.fileset.unions (
     map (name: root + "/${name}") (mine ++ links)
-  )) (lib.fileset.unions known);
+  )) (lib.fileset.unions (known ++ compiled));
 in
 {
   apps = found;

@@ -6,6 +6,7 @@
 
 use crate::manifest;
 use daedalus_folders::app::{part_name, Address, App, News, SignIn};
+use daedalus_folders::code::Code;
 use daedalus_folders::home::not_drawn;
 use daedalus_folders::names::{self, parts, Part};
 use daedalus_folders::page::Page;
@@ -181,8 +182,13 @@ impl Bridge<'_> {
         if web.is_some_and(|w| w.direct.is_some()) {
             self.not_yet("addresses.web.direct");
         }
-        if app.runs.is_empty() {
+        let code = self.entry.brings.as_ref();
+        if app.runs.is_empty() && code.is_none() {
             self.not_yet("an app that runs nothing");
+        }
+        let beside = [app.runs.len(), app.settings.len(), app.addresses.len()];
+        if code.is_some() && beside != [0; 3] {
+            self.not_yet("code/ beside runs, settings or addresses");
         }
         json!({
             "version": 4,
@@ -218,6 +224,9 @@ impl Bridge<'_> {
             if let Some(scrape) = self.scrape() {
                 m.insert("scrape".into(), scrape);
             }
+            if let Some(code) = code {
+                m.extend(self.brings(code));
+            }
             if let Some(tools) = self.assistants() {
                 m.insert("assistants".into(), tools);
             }
@@ -227,6 +236,42 @@ impl Bridge<'_> {
             m.into()
         })
         .unwrap_or_default()
+    }
+
+    /// The words of an app whose code is in the program each computer runs: no
+    /// container, a switch for each computer, tables, tools and a page drawn by
+    /// that code.
+    fn brings(&self, code: &Code) -> Map<String, Value> {
+        let app = self.app;
+        let mut all = said([
+            ("kind", "feature".into()),
+            (
+                "agent",
+                json!({
+                    "capability": app.id, "protocol": code.reader.protocol,
+                    "systems": code.reader.systems, "scope": "machine",
+                }),
+            ),
+            (
+                "settings",
+                json!({"machines": {
+                    "type": "boolean", "scope": "machine", "default": true,
+                    "label": "Read on this machine",
+                }}),
+            ),
+            (
+                "faces",
+                json!({"pages": {app.id.clone(): {
+                    "category": app.category.rail(), "order": code.order, "label": app.name,
+                }}}),
+            ),
+            ("keeps", json!(code.keeps)),
+        ]);
+        if let Some((connector, n)) = code.connector.as_ref().zip(app.needs.get("assistants")) {
+            let about = n.about.as_ref().unwrap_or(&app.about);
+            all["tools"] = json!({"connector": connector, "description": about});
+        }
+        all.as_object().cloned().unwrap_or_default()
     }
 
     fn settings(&self, web: Option<&Address>) -> Value {

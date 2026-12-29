@@ -123,6 +123,40 @@ pub fn arrows(repo: &Repo) -> Files {
     found
 }
 
+/// The apps that bring code, one for each folder: under `code/`, or anywhere in
+/// one that is not a folder with an app.json yet. Everything else says all of it
+/// in data.
+pub fn code_folders(repo: &Repo) -> Files {
+    let below = |f: &String| Some(f.strip_prefix("nix/modules/")?.to_string());
+    let folder = |f: String| Some(f.strip_suffix("/app.json")?.to_string());
+    let apps: BTreeSet<_> = repo
+        .files
+        .iter()
+        .filter_map(below)
+        .filter_map(folder)
+        .collect();
+    let mut found = Files::new();
+    for file in repo.files.iter().filter_map(below) {
+        let code = [
+            ".rs", ".nix", ".ts", ".tsx", ".js", ".mjs", ".sh", ".py", ".go",
+        ];
+        if !code.iter().any(|end| file.ends_with(end)) {
+            continue;
+        }
+        // One of a group is a folder deeper.
+        let ends = file.match_indices('/').map(|(at, _)| &file[..at]);
+        let first = ends.clone().next();
+        let Some(app) = ends.into_iter().find(|f| apps.contains(*f)).or(first) else {
+            continue;
+        };
+        let one = found.entry(format!("nix/modules/{app}")).or_default();
+        if one.count == 0 {
+            one.add(0, &file);
+        }
+    }
+    found
+}
+
 /// Cause 6: how long a file may be. What is over is counted in hundreds of
 /// lines, begun ones too, so that a long file cannot grow.
 fn long(repo: &Repo, most: usize, of: &dyn Fn(&str) -> bool) -> Files {

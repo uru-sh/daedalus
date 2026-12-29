@@ -676,8 +676,34 @@ fn a_wrong_page_costs_the_page() {
         )
     };
     let list = |first: u32| json!({"list": "notes", "fields": {"title": "title"}, "first": first});
+    let named = |what: Value, n: usize| -> Value {
+        (0..n).map(|i| (format!("n{i}"), what.clone())).collect()
+    };
+    let lines = many(line("title", "title")["lines"][0].clone(), 5);
     for (tree, wanted) in [
         (file("page.json", b"{"), "this is not JSON"),
+        (
+            page("/reads/all/take", named(json!("a"), 17)),
+            "reads.all.take: this must be 16 at most",
+        ),
+        (
+            page(
+                "/reads/all/take/last",
+                json!({"list": "notes", "fields": named(json!("a"), 9)}),
+            ),
+            "8 fields at most",
+        ),
+        (
+            page(
+                "/reads/all/take/last",
+                json!({"count": "notes", "where": named(json!({"is": 1}), 5)}),
+            ),
+            "4 tests at most",
+        ),
+        (
+            board(json!({"title": "A", "lines": lines})),
+            "4 lines at most",
+        ),
         (
             page("/colour", json!("red")),
             "\"colour\" is not a word here",

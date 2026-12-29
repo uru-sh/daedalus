@@ -14,7 +14,9 @@ on:
     paths:
       - "session-host/**"
       - "agent/**"
-      - "nix/modules/*/**.rs"
+      - "nix/modules/**/*.rs"
+      - "nix/modules/**/code/code.json"
+      - "nix/modules/**/app.json"
       - "dev"
       - "dev.d/**"
       - ".github/workflows/session-host.yml"
@@ -23,7 +25,9 @@ on:
     paths:
       - "session-host/**"
       - "agent/**"
-      - "nix/modules/*/**.rs"
+      - "nix/modules/**/*.rs"
+      - "nix/modules/**/code/code.json"
+      - "nix/modules/**/app.json"
       - "dev"
       - "dev.d/**"
       - ".github/workflows/session-host.yml"

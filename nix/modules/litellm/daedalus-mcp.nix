@@ -40,7 +40,18 @@ let
   on = config.fleet.modules.litellm.enable && config.fleet.modules.daedalus.enable;
   door = path: "https://${config.fleet.webApps.daedalus.hostname}${path}";
 
-  # The tools an integration declares (`tools` in its module.json), while it is
+  # A folder has its own picture; the others' are the pages'.
+  pictureOf =
+    id: m:
+    let
+      inherit (config.fleet.folders.index) apps;
+    in
+    if apps ? ${id} then
+      "nix/modules/${apps.${id}.folder}/${apps.${id}.icon}"
+    else
+      "ui/public/${m.icon}";
+
+  # The tools an integration declares (`tools` in its manifest), while it is
   # on: read-only but for what its own folder writes, and nothing of the box.
   declared = lib.filterAttrs (
     id: m: m ? tools && config.fleet.modules.${id}.enable
@@ -52,7 +63,7 @@ let
       authType = "bearer_token";
       authValue = "os.environ/${groupVar id}";
       inherit (m.tools) description;
-      logoUrl = "https://cdn.jsdelivr.net/gh/${names.repo}@main/ui/public/${m.icon}";
+      logoUrl = "https://cdn.jsdelivr.net/gh/${names.repo}@main/${pictureOf id m}";
       exposeRemotely = true;
     }
   ) declared;

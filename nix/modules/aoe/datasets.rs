@@ -1,6 +1,6 @@
 //! The public names of the game's ids: SiegeEngineers' reference data, tech
 //! tree and its English strings, as the tables the reads look ids up in.
-//! Compiled into the edge by its line in agent/edge/src/feed/datasets.rs.
+//! Compiled into the edge.
 use super::{Ask, Datasets, Get, Read, RETRY};
 use serde_json::{json, Map, Value};
 

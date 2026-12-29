@@ -138,6 +138,70 @@ fn what_it_offers_to_assistants() {
     );
 }
 
+/// One of ours whose code is in the program each computer runs.
+fn sky() -> (Value, Value) {
+    let app = json!({
+        "version": 5, "id": "sky", "name": "Night Sky", "about": "What is up there.",
+        "category": "games",
+        "needs": {"assistants": {"optional": "No assistant sees it.", "about": "The sky."}},
+    });
+    let code = json!({
+        "reader": {"protocol": 2, "systems": ["macos"]}, "connector": "Sky", "order": 30,
+        "keeps": {
+            "sky_nights": {"key": ["night"]},
+            "sky_stars": {"key": ["night", "n"], "detailOf": "sky_nights", "by": "night", "days": 9},
+        },
+    });
+    (app, code)
+}
+
+fn brought(from: From, (app, code): (Value, Value)) -> Index {
+    let files = [("app.json", app), ("code/code.json", code)];
+    let files = files.map(|(name, v)| (format!("sky/{name}"), v.to_string().into_bytes()));
+    let icon = ("sky/icon.svg".into(), b"<svg/>".to_vec());
+    Root::packed(from, files.into_iter().chain([icon]).collect()).walk()
+}
+
+#[test]
+fn code_of_ours_is_a_switch_a_page_tables_and_tools() {
+    let index = brought(From::Daedalus, sky());
+    assert_eq!(index.problems, []);
+    assert_eq!(index.apps["sky"].not_yet(), [""; 0]);
+    let m = manifest_of(&index.apps["sky"]).unwrap();
+    assert_eq!(m["kind"], "feature");
+    assert_eq!(m["agent"]["protocol"], 2);
+    assert_eq!(m["settings"]["machines"]["default"], true);
+    assert_eq!(m["needs"]["assistants"]["role"], "assistants");
+    assert_eq!(m["needs"]["assistants"]["missing"], "degrade");
+    let page = json!({"category": "gaming", "order": 30, "label": "Night Sky"});
+    assert_eq!(m["faces"]["pages"]["sky"], page);
+    assert_eq!(m["keeps"]["sky_stars"]["days"], 9);
+    let tools = json!({"connector": "Sky", "description": "The sky."});
+    assert_eq!(m["tools"], tools);
+}
+
+#[test]
+fn code_is_ours_alone_and_says_what_it_is() {
+    // A home's own never gets as far as its code.json.
+    let own = brought(From::Own, sky());
+    assert!(own.apps.is_empty());
+    let only = "sky: \"code/\" is only for folders that come with Daedalus";
+    assert!(own.problems.iter().any(|p| p.says == only));
+    // A word nobody reads.
+    let (app, mut code) = sky();
+    code["readers"] = json!(1);
+    assert_eq!(brought(From::Daedalus, (app, code)).problems.len(), 1);
+    // What it would drop, it says.
+    let (mut app, code) = sky();
+    app["settings"] = json!({"loud": {"label": "Loud", "default": true}});
+    let index = brought(From::Daedalus, (app, code));
+    let why = manifest_of(&index.apps["sky"]).unwrap_err();
+    assert_eq!(
+        why,
+        ["sky: code/ beside runs, settings or addresses is not carried out yet"]
+    );
+}
+
 #[test]
 fn an_unknown_app_is_one_the_resolver_reads() {
     let m = notes();

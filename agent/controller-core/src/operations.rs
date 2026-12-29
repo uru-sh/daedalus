@@ -52,11 +52,8 @@ mod site;
 mod sources;
 mod tools;
 mod updates;
-// The integrations' own, each in its folder of the catalog.
-#[path = "../../../nix/modules/aoe/actions.rs"]
-mod aoe;
-#[path = "../../../nix/modules/league/actions.rs"]
-mod league;
+// Those the apps bring, each in its folder (build.rs): `FOUND`.
+include!(concat!(env!("OUT_DIR"), "/found.rs"));
 
 const DOMAINS: &[&[Action]] = &[
     apps::ACTIONS,
@@ -76,8 +73,6 @@ const DOMAINS: &[&[Action]] = &[
     sources::ACTIONS,
     tools::ACTIONS,
     updates::ACTIONS,
-    aoe::ACTIONS,
-    league::ACTIONS,
 ];
 
 /// The three levels, on the action itself.
@@ -323,6 +318,7 @@ const fn may(name: &'static str, schema: &'static str) -> Arg {
 static ALL: LazyLock<BTreeMap<&'static str, &'static Action>> = LazyLock::new(|| {
     DOMAINS
         .iter()
+        .chain(FOUND)
         .flat_map(|d| d.iter())
         .map(|a| (a.id, a))
         .collect()

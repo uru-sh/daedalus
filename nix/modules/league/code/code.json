@@ -1,0 +1,16 @@
+{
+  "reader": { "protocol": 1, "systems": ["windows", "macos"] },
+  "connector": "League",
+  "order": 30,
+  "keeps": {
+    "league_latest": { "key": ["node_id", "kind", "key"] },
+    "league_games": { "key": ["game_id"] },
+    "league_frames": {
+      "key": ["game_id", "n"],
+      "detailOf": "league_games",
+      "by": "game_id",
+      "count": "frames",
+      "days": 90
+    }
+  }
+}

@@ -17,7 +17,7 @@ import { fetchLeagueGamesFn, fetchLeagueLiveFn } from './server'
 
 /**
  * League of Legends, as the machines' agents read it on loopback — the
- * client's API and, during a game, the game's own (../machine/).
+ * client's API and, during a game, the game's own (../reader/).
  * The page follows the moment: in a game, the picture of the game and the
  * live scoreboard come first; in champion select, the picks; in the
  * client, the account and the games. It reads the live half every second
@@ -93,7 +93,7 @@ function Head({ m, patch }: { m: LeagueMachine | null; patch: string | null }) {
           : { label: PHASE[c.phase ?? ''] ?? 'running', tone: 'ok' }
   return (
     <ServiceHead
-      logo="/icon-league-of-legends.svg"
+      logo="icons/league"
       name="League of Legends"
       version={patch === null ? null : `patch ${patch}`}
       versionNote={m === null ? undefined : `on ${m.name}`}

@@ -1,8 +1,8 @@
 //! The integrations: each is one folder of the catalog (`nix/modules/<id>/`)
-//! compiled in here. The folder holds its manifest (`module.json`), the body
-//! of its messages, the reader a machine runs and what the box keeps, reads
-//! and answers. Registering one is its line in `ALL` and its `mod`; nothing
-//! else in this crate names it.
+//! compiled in here. The folder holds what it is (`app.json` and `code/`, or the
+//! older `module.json`), the body of its messages, the reader a machine runs
+//! and what the box keeps, reads and answers. The build finds it by its files
+//! (agent/found.rs); nothing in this crate names it.
 //!
 //! What the integrations share is here and beside: the reader's thread, its
 //! queue (machine.rs) and its pictures (screen/) on the machine, and on the box who
@@ -13,6 +13,7 @@
 use std::sync::LazyLock;
 
 use serde::Deserialize;
+use serde_json::{json, Value};
 
 #[cfg(feature = "controller")]
 pub mod accept;
@@ -21,25 +22,38 @@ pub mod machine;
 pub mod sample;
 pub mod screen;
 
-#[path = "../../../nix/modules/aoe/mod.rs"]
-pub mod aoe;
-#[path = "../../../nix/modules/league/mod.rs"]
-pub mod league;
+// `ALL`: every integration in this build, and its module.
+include!(concat!(env!("OUT_DIR"), "/found.rs"));
 
-/// Every integration in this build.
-pub const ALL: &[&Integration] = &[
-    &aoe::INTEGRATION,
-    &league::INTEGRATION,
-    #[cfg(test)]
-    &sample::INTEGRATION,
-];
+/// The files that say what an integration is.
+pub enum Manifest {
+    Folder {
+        app: &'static str,
+        code: &'static str,
+    },
+    /// A `module.json`, until the folder is one with an app.json.
+    Module(&'static str),
+}
+
+impl Manifest {
+    fn read(&self) -> serde_json::Result<Declared> {
+        let (app, code): (Value, Value) = match self {
+            Self::Module(all) => return serde_json::from_str(all),
+            Self::Folder { app, code } => (serde_json::from_str(app)?, serde_json::from_str(code)?),
+        };
+        // Read on every computer that has it, until its own page says no.
+        serde_json::from_value(json!({
+            "id": app["id"], "name": app["name"], "agent": code["reader"],
+            "settings": {"machines": {"default": true}}, "keeps": code["keeps"],
+        }))
+    }
+}
 
 /// One integration, as its folder declares it.
 pub struct Integration {
     /// Its module id: on the link, in config.toml's `allow`, in `/mcp/<id>`.
     pub id: &'static str,
-    /// Its `module.json`.
-    pub manifest: &'static str,
+    pub manifest: Manifest,
     /// What a machine runs.
     pub reader: machine::Reader,
     /// What the box does with it.
@@ -65,8 +79,6 @@ pub struct Declared {
     pub name: String,
     pub agent: Agent,
     pub settings: Settings,
-    #[serde(default)]
-    pub tools: Option<serde::de::IgnoredAny>,
     /// What the box keeps, by table.
     #[serde(default)]
     pub keeps: std::collections::BTreeMap<String, Keeps>,
@@ -107,10 +119,7 @@ pub struct Keeps {
 
 static DECLARED: LazyLock<Vec<(&'static str, Declared)>> = LazyLock::new(|| {
     ALL.iter()
-        .map(|i| {
-            let d = serde_json::from_str(i.manifest).expect("an integration's manifest");
-            (i.id, d)
-        })
+        .map(|i| (i.id, i.manifest.read().expect("an integration's manifest")))
         .collect()
 });
 

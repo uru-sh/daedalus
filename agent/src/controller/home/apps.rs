@@ -122,9 +122,11 @@ pub enum Stands {
     Runs,
 }
 
-/// Every folder: ours, then the home's own.
+/// Every folder: ours, then the home's own. Not one that is only code of ours:
+/// it runs in the program each computer has, so there is nothing to bring.
 fn starters_of(folders: &Folders) -> Vec<Starter> {
-    let of = |from| folders.index.apps.values().filter(move |e| e.from == from);
+    let all = || folders.index.apps.values().filter(|e| e.brings.is_none());
+    let of = |from| all().filter(move |e| e.from == from);
     of(From::Daedalus)
         .chain(of(From::Own))
         .map(|entry| Starter::of(entry, folders))

@@ -35,12 +35,13 @@ let
   };
   catalog = import ../../lib/manifest/catalog.nix { inherit lib; } [ ../../modules ];
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
+  thingsOf = app: (lib.importJSON (app.dir + "/app.json")).things or { };
   # A folder's images are held under its ID, and under both for a part of it.
   ofFolder =
     app:
     lib.mapAttrsToList (
       thing: t: lib.nameValuePair (if thing == app.id then thing else "${app.id}-${thing}") t.from.at
-    ) (lib.importJSON (app.dir + "/app.json")).things;
+    ) (thingsOf app);
   public = lib.listToAttrs (
     lib.concatMap ofFolder folders.apps
     ++ lib.concatMap (
@@ -65,7 +66,7 @@ assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attr
 # Nothing else is in the list but the Linux of the Mac, and every folder of ours
 # has a version there. A part of one that has none is left out.
 assert lib.all (id: shipped ? ${id} || id == "mac-linux") (lib.attrNames list.things);
-assert lib.all (app: shipped ? ${app.id}) folders.apps;
+assert lib.all (app: thingsOf app == { } || shipped ? ${app.id}) folders.apps;
 # A host's own choice stands; where it made none, the proven one.
 assert lib.all (pin: images.${pin} == locked.${pin} or shipped.${pin}) (lib.attrNames shipped);
 assert lib.all (pin: images.${pin} == locked.${pin}) (lib.attrNames locked);

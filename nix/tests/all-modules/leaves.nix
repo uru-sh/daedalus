@@ -24,14 +24,16 @@ let
     ]
   );
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
+  # NixOS gives no folder the home's models yet, so one that needs them stays off.
+  models = app: (lib.importJSON (app.dir + "/app.json")).needs or { } ? models;
 in
 {
   # An app that is a folder needs nothing said here.
   imports = [
     {
-      fleet.modules = lib.genAttrs (map (app: app.id) folders.apps) (_: {
-        enable = lib.mkDefault true;
-      });
+      fleet.modules = lib.listToAttrs (
+        map (app: lib.nameValuePair app.id { enable = lib.mkDefault (!models app); }) folders.apps
+      );
     }
   ];
   fleet = {
@@ -87,7 +89,6 @@ in
       aoe.enable = true;
       cleanuparr.enable = true;
       downloads.enable = true;
-      league.enable = true;
       factorio = {
         enable = true;
         version = "0.0.0";

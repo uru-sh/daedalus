@@ -18,7 +18,7 @@ use crate::wire::{self, news, open, story, why, Keep};
 
 /// The relays by name. The second is there in some cases (`LAB_RELAYS`).
 pub const RELAYS: [&str; 2] = ["relay.test", "relay2.test"];
-/// The agent's own patience with a call (node/line.rs).
+/// The agent's own patience with a call (net/home/node.rs).
 const CALL: Duration = Duration::from_secs(8);
 const OPEN: Duration = Duration::from_secs(5);
 const PING: Duration = Duration::from_millis(50);

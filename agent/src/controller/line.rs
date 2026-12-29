@@ -39,7 +39,7 @@ use super::link::Registry;
 use super::rotation::Keys;
 use super::visits::Visits;
 use crate::identity::{node_id_of, Identity};
-use crate::line::{talk, Ask, Before, Kept, Mine, Told};
+use crate::line::{talk, Ask, Before, Files, Kept, Mine, Told};
 use crate::meeting::Server;
 use crate::net::{Dialer, Sock};
 use crate::node::front::{self, FrontReport};
@@ -139,9 +139,13 @@ impl HomeLine {
         Ok(Open(this, Some(thread)))
     }
 
+    fn files(&self) -> Files {
+        Files(self.place.dir.join(FILE))
+    }
+
     fn run(self: Arc<Self>) {
-        let file = self.place.dir.join(FILE);
-        let mut kept = Kept::load(&file);
+        let files = self.files();
+        let mut kept = Kept::load(&files);
         let mut asked: Option<Instant> = None;
         let mut said: Vec<_> = self.place.relays.iter().map(|_| Said::default()).collect();
         while !self.stop.is_stopped() {
@@ -149,7 +153,7 @@ impl HomeLine {
                 asked = Some(Instant::now());
                 if self.place.relays.iter().any(Server::on) {
                     kept.on = true;
-                    if let Err(e) = kept.keep(&file) {
+                    if let Err(e) = kept.keep(&files) {
                         tracing::warn!(error = format!("{e:#}"), "line: not kept");
                     }
                 }
@@ -362,7 +366,7 @@ impl HomeLine {
     pub fn tell(&self, key: &[u8; 32], ask: &Ask) -> Result<Told> {
         let mut now = self.now.lock_ok();
         let on = now.on.as_mut().context("no line yet")?;
-        Mine::newest(&mut on.mine, &on.id, &self.place.dir, on.line.way())?;
+        Mine::newest(&mut on.mine, &on.id, &self.files(), on.line.way())?;
         let theirs = ask.address.as_ref().or(ask.before.note.as_ref());
         // One this home cannot read, of a newer kind perhaps, is as none.
         let theirs = theirs.and_then(|note| {

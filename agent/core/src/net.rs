@@ -15,6 +15,8 @@
 //! pinned key or nobody.
 
 #[cfg(feature = "line")]
+pub mod home;
+#[cfg(feature = "line")]
 pub mod line;
 
 use std::io::{self, Read, Write};

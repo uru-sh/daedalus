@@ -67,7 +67,7 @@
 //! REVOKED: the machine says so and leaves; it tries again at the slowest
 //! step, in case the box changes its mind.
 //!
-//! **The direct line** (node/line.rs) comes first where the home has one:
+//! **The direct line** (core/src/net/home/node.rs) comes first where the home has one:
 //! the same conversation, under the same keys, as a talk over it. Otherwise
 //! the link goes to the address, and moves over once the line is up.
 
@@ -108,7 +108,7 @@ const LEAVE_ID: u64 = 2;
 const TUNNEL_ID: u64 = 3;
 /// The `meeting` request's, one at a time (ipc/local, `code`).
 const MEETING_ID: u64 = 4;
-/// The `line` request's, one at a time (node/line.rs).
+/// The `line` request's, one at a time (core/src/net/home/node.rs).
 const LINE_ID: u64 = 5;
 /// The `who` request's, one at a time (node/who.rs).
 const WHO_ID: u64 = 6;
@@ -414,7 +414,7 @@ pub fn run_loop_at(
                 });
                 Duration::ZERO
             }
-            // A line that ends again and again waits by itself (node/line.rs).
+            // A line that ends again and again waits by itself (core/src/net/home/node.rs).
             Ended::Dropped(why) if why == MOVED || why == LINE_OVER => {
                 tracing::info!(why, "link: starting over");
                 backoff = BACKOFF_MIN;
@@ -525,7 +525,8 @@ struct LineUp<'a> {
 impl<'a> LineUp<'a> {
     fn start(shared: &'a Arc<Shared>, id: &Identity, config: &Path, stop: &Shutdown) -> Self {
         let dir = config.parent().unwrap_or(Path::new("."));
-        shared.link.line.open(dir.to_path_buf(), id.clone());
+        let files = crate::line::Files(dir.join(crate::line::FILE));
+        shared.link.line.open(Arc::new(files), id.clone());
         shared.link.who.open(dir);
         let (calling, ends) = (Arc::clone(shared), stop.clone());
         let calls = std::thread::Builder::new()
@@ -693,7 +694,7 @@ pub fn connect_once(
         }
     };
     let way = |held: &Option<Held>| match held {
-        Some(held) => crate::node::line::way(held),
+        Some(held) => daedalus_core::net::home::way(held),
         None => Some(Way::Address),
     };
     let code = opened.pairing_code(client.key());
@@ -1414,11 +1415,11 @@ fn converse(
                 meeting = Some(tx);
             }
         }
-        // The line (node/line.rs): how it goes now, what the home says of
+        // The line (core/src/net/home/node.rs): how it goes now, what the home says of
         // it, and a link the way of before moves over to it.
         match over {
             Some(held) => {
-                let now = crate::node::line::way(held);
+                let now = daedalus_core::net::home::way(held);
                 if now.is_some() && now != way {
                     way = now;
                     shared.link.set_status(|l| l.way = way);

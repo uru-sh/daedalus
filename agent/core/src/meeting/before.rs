@@ -2,7 +2,7 @@
 //! read as a list of one, and written beside the new one, because a computer
 //! of 0.50 refuses the new one whole.
 //!
-//! **Goes** with the other two `before.rs` when no computer runs 0.50 any more
+//! **Goes** with the other three `before.rs` when no computer runs 0.50 any more
 //! (net/SPEC.md, Agent 0.50).
 
 use anyhow::Result;

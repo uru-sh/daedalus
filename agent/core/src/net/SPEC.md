@@ -210,13 +210,14 @@ questions of its apps and no orders until the server follows.
 
 **When it goes:** in the first release after every computer of the homes we know, and
 the phone's app, runs 0.51 or newer. An old agent still finds its update over HTTPS.
-Three files called `before.rs` hold it, and go whole, their tests in them:
+Four files called `before.rs` hold it, and go whole, their tests in them:
 
 | `before.rs` in | is called by |
 |---|---|
-| `core/src/meeting/` | `address.rs` (`open`), `mod.rs`; the agent's `line.rs` (`Mine`) and `controller/meeting.rs` (the card) |
+| `core/src/meeting/` | `address.rs` (`open`), `mod.rs`; `net/home.rs` (`Mine`) and `controller/meeting.rs` (the card) |
 | `core/src/net/line/` | `net/line.rs` (`PROTOCOLS`), `about.rs` (`Asked::say`), `held.rs` (`old`, `open`, `hear`) |
-| the agent's `src/line/` | `line.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node/line.rs`, `controller/line.rs` (`tell`); of `Talks`, `controller/link/registry.rs` and `service/web/nodes/answers.rs` (`or_in_the_clear`) |
+| `core/src/net/home/` | `net/home.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node.rs`; the agent's `controller/line.rs` (`tell`) |
+| the agent's `src/line/` | `controller/link/registry.rs` and `service/web/nodes/answers.rs` (`or_in_the_clear`) |
 
 With them go the two tests of 0.50 in `src/controller/line/tests/notes.rs`, and what
 the lab has for it: `older` in `lab.sh` and `src/`, and its step in

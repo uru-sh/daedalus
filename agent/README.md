@@ -416,7 +416,7 @@ address, its relay and a pass; it keeps them in `line.json`, so its next start
 calls by the line first, from anywhere. `[controller] line = false` in the
 home's `config.toml` keeps it off, and computers forget it when they next ask.
 
-**In which order** (`src/node/line.rs`). Direct, then the relay, then the way
+**In which order** (`src/core/src/net/home/node.rs`). Direct, then the relay, then the way
 without a line: the address, or the tunnel. On that last way the computer calls
 again in the background, after 5 seconds and up to a minute apart, and the link
 moves over when the line is up. An agent or a home from before the line goes on

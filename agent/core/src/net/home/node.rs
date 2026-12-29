@@ -1,4 +1,4 @@
-//! This computer's line to its home (crate::line).
+//! This side's line to its home.
 //!
 //! **What it needs.** The home says over the link, however that came up, how
 //! it is called: its signed note, its relays and a pass to each (`told`). That is kept,
@@ -10,25 +10,22 @@
 //! the link always went, and the line is tried again in the background; once
 //! it answers the link moves over (`better`).
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use daedalus_core::link::talks::{Links, Over};
-use daedalus_core::link::Away;
-use daedalus_core::meeting::address::Address;
-use daedalus_core::meeting::signed::Bytes32;
-use daedalus_core::net::line::{
+
+use super::super::line::{
     About, Asked, Held, How, Line, No, NoTalk, Relay, Setup, Stream, Why, KIND,
 };
-
+use super::{away, Ask, Before, Kept, Known, Mine, Store, Told};
 use crate::identity::{digest, Identity};
-use crate::line::{away, talk, Ask, Before, Kept, Known, Mine, Told};
-use crate::link::Way;
+use crate::link::talks::{Links, Over, LINK};
+use crate::link::{Away, Way};
+use crate::meeting::address::Address;
+use crate::meeting::signed::Bytes32;
 use crate::util::{LockExt, Shutdown};
 
-pub const FILE: &str = "line.json";
 /// How long the home has to answer a call. Through a relay without UDP the
 /// first one takes about four seconds.
 const CALL: Duration = Duration::from_secs(8);
@@ -80,7 +77,7 @@ struct Up {
 impl Up {
     fn link(&self) -> Result<Over, NoTalk> {
         if self.held.old() {
-            return self.held.open(talk::LINK, OPEN).map(Over::Old);
+            return self.held.open(LINK, OPEN).map(Over::Old);
         }
         Ok(Over::Talks(self.links.begin(&self.held)))
     }
@@ -88,7 +85,7 @@ impl Up {
 
 /// What the link's loop brings when it starts.
 struct Open {
-    dir: PathBuf,
+    store: Arc<dyn Store>,
     id: Identity,
     kept: Kept,
 }
@@ -106,10 +103,10 @@ pub struct NodeLine {
 }
 
 impl NodeLine {
-    /// The link's loop starts: `dir` is where the file is.
-    pub fn open(&self, dir: PathBuf, id: Identity) {
-        let kept = Kept::load(&dir.join(FILE));
-        self.now.lock_ok().open = Some(Open { dir, id, kept });
+    /// The link's loop starts: `store` is where it is kept.
+    pub fn open(&self, store: Arc<dyn Store>, id: Identity) {
+        let kept = Kept::load(&*store);
+        self.now.lock_ok().open = Some(Open { store, id, kept });
     }
 
     /// The home this computer trusts is another, or none: nothing said by the
@@ -309,7 +306,7 @@ impl NodeLine {
         };
         let run = move || {
             while let Ok(asked) = talks.recv() {
-                if asked.about.talk == talk::LINK {
+                if asked.about.talk == LINK {
                     // Only this computer begins one.
                     links.take(asked, false);
                     continue;
@@ -428,7 +425,7 @@ impl NodeLine {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub fn running(&self) -> Option<Arc<Line>> {
         self.now.lock_ok().line.clone()
     }
@@ -455,7 +452,7 @@ pub fn way(held: &Held) -> Option<Way> {
 
 impl Open {
     fn keep(&self) {
-        if let Err(e) = self.kept.keep(&self.dir.join(FILE)) {
+        if let Err(e) = self.kept.keep(&*self.store) {
             tracing::warn!(error = format!("{e:#}"), "line: not kept");
         }
     }
@@ -538,7 +535,7 @@ impl Now {
     fn note(&mut self) -> Result<()> {
         match (&self.line, &self.open) {
             (Some(line), Some(open)) => {
-                Mine::newest(&mut self.mine, &open.id, &open.dir, line.way())
+                Mine::newest(&mut self.mine, &open.id, &*open.store, line.way())
             }
             _ => Ok(()),
         }

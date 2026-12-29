@@ -24,10 +24,10 @@ fn a_note_that_is_old_altered_or_somebody_elses_changes_nothing() {
     let key = home.public_key().to_bytes();
     let dir = std::env::temp_dir().join(format!("daedalus-line-notes-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let line = crate::node::line::NodeLine::default();
-    line.open(dir.clone(), one());
+    let line = daedalus_core::net::home::NodeLine::default();
+    line.open(Arc::new(Files(dir.join(crate::line::FILE))), one());
     let kept = || {
-        let home = Kept::load(&dir.join(crate::node::line::FILE)).home;
+        let home = Kept::load(&Files(dir.join(crate::line::FILE))).home;
         home.map(|home| (home.key.0, home.address))
     };
     let told = |note: &str| {
@@ -78,7 +78,7 @@ fn a_home_that_was_known_before_the_update_is_still_known() {
     let key = home.public_key().to_bytes();
     let dir = std::env::temp_dir().join(format!("daedalus-line-known-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(crate::node::line::FILE);
+    let file = dir.join(crate::line::FILE);
     let address = one().public_key_hex();
     let old = |number| daedalus_core::meeting::before::sign(&home, number, &at(&address)).unwrap();
     let kept = serde_json::json!({
@@ -87,10 +87,10 @@ fn a_home_that_was_known_before_the_update_is_still_known() {
         "home": {"key": Bytes32(key), "note": old(5), "relay": "https://one.example", "pass": "p"},
     });
     std::fs::write(&file, kept.to_string()).unwrap();
-    let line = crate::node::line::NodeLine::default();
-    line.open(dir.clone(), me);
+    let line = daedalus_core::net::home::NodeLine::default();
+    line.open(Arc::new(Files(dir.join(crate::line::FILE))), me);
     assert!(line.knows(&digest(&key)));
-    let known = Kept::load(&file).home.unwrap();
+    let known = Kept::load(&Files(file.clone())).home.unwrap();
     assert_eq!(known.address, old(5));
     let one = |url: &str, pass: &str| Relay {
         url: url.into(),
@@ -114,7 +114,10 @@ fn a_home_that_was_known_before_the_update_is_still_known() {
         (&says["note"], &says["relay"], &says["pass"]),
         (&old(6).into(), &"https://one.example".into(), &"q".into())
     );
-    assert_eq!(Kept::load(&file).home.unwrap().relays, relays);
+    assert_eq!(
+        Kept::load(&Files(file.clone())).home.unwrap().relays,
+        relays
+    );
     line.close();
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -128,7 +131,7 @@ fn a_relay_of_another_shape_costs_neither_the_answer_nor_the_address() {
     let key = home.public_key().to_bytes();
     let dir = std::env::temp_dir().join(format!("daedalus-line-shape-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(crate::node::line::FILE);
+    let file = dir.join(crate::line::FILE);
     let relays = serde_json::json!([
         {"url": "https://two.example", "pass": {"kind": "token/1"}},
         {"kind": "relay/2"},
@@ -149,7 +152,7 @@ fn a_relay_of_another_shape_costs_neither_the_answer_nor_the_address() {
         let kept =
             serde_json::json!({"address_key": Bytes32(*me.seed()), "on": true, "home": home});
         std::fs::write(&file, kept.to_string()).unwrap();
-        let kept = Kept::load(&file);
+        let kept = Kept::load(&Files(file.clone()));
         assert_eq!((kept.address_key.0, kept.on), (*me.seed(), true));
         kept.home
     };
@@ -285,7 +288,7 @@ fn a_pass_that_ended_is_followed_by_the_new_one() {
     };
     // One that ended a week ago still lets it knock (`pass::AWAY`).
     let ended = unix() - LINE_LIFE - daedalus_core::meeting::pass::AWAY - PASS_FRESH;
-    let kept = Kept::load(&world.dir.join("none"));
+    let kept = Kept::load(&Files(world.dir.join("none")));
     let line = home.start(&kept, world.home.clone()).unwrap();
     line.set_relays(&[Relay {
         url: world.url.clone(),
@@ -311,8 +314,11 @@ fn a_pass_that_ended_is_followed_by_the_new_one() {
         }],
         ..Told::default()
     };
-    let node = crate::node::line::NodeLine::default();
-    node.open(world.dir.join("node"), one());
+    let node = daedalus_core::net::home::NodeLine::default();
+    node.open(
+        Arc::new(Files(world.dir.join("node").join(crate::line::FILE))),
+        one(),
+    );
     std::fs::create_dir_all(world.dir.join("node")).unwrap();
     node.told(&key, told(None));
     assert!(node.link(&digest(&key)).is_none(), "called without a pass");

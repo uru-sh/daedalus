@@ -1,9 +1,7 @@
-//! What agent 0.50 says and keeps of the line, beside the newer fields: one
-//! relay, and a note with room for one way. Read where the newer are missing,
-//! and written so that an agent of 0.50 at the other end, or one that takes
-//! this computer's place after an update went back, still finds its home.
+//! Whom a home may still ask in the clear: agent 0.50 alone, until it was
+//! updated once.
 //!
-//! **Goes** with the other two `before.rs` when no computer runs 0.50 any more
+//! **Goes** with the other three `before.rs` when no computer runs 0.50 any more
 //! (core/src/net/SPEC.md, Agent 0.50).
 
 use std::collections::HashSet;
@@ -11,45 +9,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use daedalus_core::meeting::signed::Bytes32;
-use daedalus_core::net::line::Relay;
-use serde::{Deserialize, Serialize};
 
 use crate::util::{write_atomic, Access, LockExt};
 
 const TALKS: &str = "line-talks.json";
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Before {
-    /// `address/1`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub relay: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pass: Option<String>,
-}
-
-impl Before {
-    pub fn new(note: String, relays: &[Relay]) -> Self {
-        let first = relays.first();
-        Self {
-            note: Some(note),
-            relay: first.map(|r| r.url.clone()),
-            pass: first.and_then(|r| r.pass.clone()),
-        }
-    }
-
-    pub fn relays(&self) -> Vec<Relay> {
-        let url = self.relay.clone().into_iter();
-        let pass = &self.pass;
-        url.map(|url| Relay {
-            url,
-            pass: pass.clone(),
-        })
-        .collect()
-    }
-}
 
 /// The computers that once spoke `line/2`: nothing for them is sent in the
 /// clear again (core/src/net/SPEC.md, What still goes in the clear).

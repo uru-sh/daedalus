@@ -590,7 +590,8 @@ fn attempt(world: &World, id: &Identity, at: SocketAddr, line: bool) -> (Arc<Sha
     let dir = world.dir.join("attempt");
     std::fs::create_dir_all(&dir).unwrap();
     if line {
-        shared.link.line.open(dir.clone(), id.clone());
+        let files = Files(dir.join(crate::line::FILE));
+        shared.link.line.open(Arc::new(files), id.clone());
         shared.link.who.open(&dir);
     }
     let target = Target {
@@ -756,12 +757,12 @@ fn only_a_computer_of_the_home_has_a_line_and_only_while_it_is_one() {
     node.wait("way", "direct", 20);
 
     // A stranger that learned how the home is called.
-    let known = std::fs::read(world.dir.join("node").join(crate::node::line::FILE)).unwrap();
+    let known = std::fs::read(world.dir.join("node").join(crate::line::FILE)).unwrap();
     let mut known: serde_json::Value = serde_json::from_slice(&known).unwrap();
     known["address_key"] = hex::encode(*Identity::generate().seed()).into();
     let theirs = world.dir.join("stranger");
     std::fs::create_dir_all(&theirs).unwrap();
-    std::fs::write(theirs.join(crate::node::line::FILE), known.to_string()).unwrap();
+    std::fs::write(theirs.join(crate::line::FILE), known.to_string()).unwrap();
     let evil = world.node("stranger", &stranger, NOWHERE);
     std::thread::sleep(Duration::from_secs(4));
     assert_eq!(evil.all("way"), ["none"]);

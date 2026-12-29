@@ -6,7 +6,7 @@
 //! Two newer agents never speak it, and nobody between them can make them
 //! (net/SPEC.md, The protocol of a line).
 //!
-//! **Goes** with the other two `before.rs` when no computer runs 0.50 any more
+//! **Goes** with the other three `before.rs` when no computer runs 0.50 any more
 //! (net/SPEC.md, Agent 0.50); `LINE_1` leaves `PROTOCOLS` with it.
 
 use std::io;

@@ -41,6 +41,10 @@ sentences! {
         "{name} has no build for this computer ({platform})";
     NOT_HELD: "Says it needs no internet",
         "{name} says it needs no internet. This home does not hold it back yet";
+    NOT_DRAWN: "A page nobody draws yet",
+        "{name} brings a page.json. This home does not draw it yet, and shows the page every app has";
+    NOT_GIVEN: "A need nobody can meet yet",
+        "{name} asks for {need}. This home cannot give it yet. {lost}";
     NOTHING: "A name that is nothing",
         "{at}: @{name}@ is used, but {place} has no \"{id}\"";
     SAMPLE: "Sample does not match",
@@ -48,7 +52,7 @@ sentences! {
     CODE: "Program code",
         "{folder}: \"code/\" is only for folders that come with Daedalus";
     GONE: "The folder is gone",
-        "The folder of {name} is gone, so it was stopped. Its data is still here{size}. Put the folder back, or delete the data";
+        "The folder of {name} is gone, so it was stopped. Its data is still here. Put the folder back, or delete the data";
 
     // The folder.
     NO_APP: "Nothing says what it is",

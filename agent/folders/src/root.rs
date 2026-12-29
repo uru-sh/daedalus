@@ -50,7 +50,7 @@ impl Root {
             }
             if !link && is_old(|file| dir.join(file).exists()) {
                 let file = std::fs::read(dir.join("module.json"));
-                let names = old_names(&name, &file.unwrap_or_default());
+                let names = old_names(&name, &old_file(&file.unwrap_or_default()));
                 old.insert(name, names);
             } else {
                 folders.insert(name.clone(), Found::on_disk(&name, &dir));
@@ -88,7 +88,19 @@ impl Root {
             folders: new.into_iter().map(|(n, t)| (n, Found::whole(t))).collect(),
             old: old
                 .into_iter()
-                .map(|(id, t)| (id.clone(), old_names(&id, &t["module.json"])))
+                .map(|(id, t)| (id.clone(), old_names(&id, &old_file(&t["module.json"]))))
+                .collect(),
+        }
+    }
+
+    /// The apps of a home that are no folder: `all` is what each is, by its ID.
+    pub fn others(all: &BTreeMap<String, Value>) -> Self {
+        Self {
+            from: From::Own,
+            folders: BTreeMap::new(),
+            old: all
+                .iter()
+                .map(|(id, m)| (id.clone(), old_names(id, m)))
                 .collect(),
         }
     }
@@ -104,66 +116,49 @@ fn is_old(has: impl Fn(&str) -> bool) -> bool {
     has("module.json") && !has("app.json")
 }
 
-/// What such a folder calls its containers and its versions. One with code of
-/// its own names its containers itself.
-fn old_names(id: &str, file: &[u8]) -> BTreeSet<String> {
-    let m: Value = serde_json::from_slice(file).unwrap_or_default();
+fn old_file(file: &[u8]) -> Value {
+    serde_json::from_slice(file).unwrap_or_default()
+}
+
+/// What such a folder calls its containers, its versions, its pages and the
+/// notes of a release. One with code of its own names its containers itself.
+fn old_names(id: &str, m: &Value) -> BTreeSet<String> {
     let all = |of: &str| m[of].as_object().into_iter().flatten();
     let runs = all("runs").map(|(run, _)| match m.get("native") {
         None => part_name(id, run),
         Some(_) => run.clone(),
     });
     let pins = all("components").filter_map(|(_, c)| c["pin"].as_str().map(Into::into));
-    runs.chain(pins).chain([id.into()]).collect()
+    let notes = m["updates"]["releases"].as_object().into_iter().flatten();
+    let notes = notes.map(|(name, _)| name.clone());
+    let pages = m["faces"]["pages"].as_object().into_iter().flatten();
+    let pages = pages.map(|(key, p)| page_name(p["category"].as_str().unwrap_or_default(), key));
+    let names = runs.chain(pins).chain(notes).chain(pages);
+    names.chain([id.into()]).collect()
 }
 
-/// What an app's versions, containers and secrets are called.
+/// What an app's versions, containers, secrets and page are called.
 fn names_of(app: &App) -> BTreeSet<String> {
     let parts = app.things.keys().chain(app.runs.keys());
     let parts = parts.map(|own| part_name(&app.id, own));
     // A sealed secret is a file of this name, and of no container.
     let secrets = app.secrets.keys().map(|s| secret_name(&app.id, s));
-    parts.chain(secrets).chain([app.id.clone()]).collect()
+    let page = page_name(app.category.rail(), &app.id);
+    parts.chain(secrets).chain([page, app.id.clone()]).collect()
 }
 fn secret_name(app: &str, own: &str) -> String {
     format!("{SECRET}{app}-{own}")
 }
-const SECRET: &str = "the secret ";
-
-/// What Daedalus itself calls something on a computer: a container, a service,
-/// a folder of the state, a name of the home.
-fn core(name: &str) -> bool {
-    const NAMES: [&str; 24] = [
-        "ai",
-        "books",
-        "builder",
-        "builds",
-        "controller",
-        "daedalus",
-        "database",
-        "door",
-        "id",
-        "image-prune",
-        "pg",
-        "rootless-ready",
-        "settings",
-        "sign-in",
-        "tv",
-        "zot",
-        "the secret claude-mcp-json",
-        "the secret cloudflare-api-token",
-        "the secret github-app-pem",
-        "the secret github-app-webhook-secret",
-        "the secret github-ssh-key",
-        "the secret hc-ping-key",
-        "the secret mail-relay-password",
-        "the secret vercel-api-token",
-    ];
-    let begins = ["daedalus-", "network-"]
-        .iter()
-        .any(|b| name.starts_with(b));
-    begins || NAMES.contains(&name)
+/// A page is one of its place in the menu, and of no container.
+fn page_name(rail: &str, key: &str) -> String {
+    format!("{PAGE}{rail}/{key}")
 }
+const SECRET: &str = "the secret ";
+const PAGE: &str = "the page ";
+
+/// What the home itself does stands beside the apps in its plan, by name. What
+/// else runs in a home is compared where it is known (nix/lib/manifest/others.nix).
+const JOBS: [&str; 3] = ["builds", "settings", "sign-in"];
 
 /// By name, without the ones that begin with a dot.
 fn listed(dir: &Path) -> Vec<(String, std::path::PathBuf)> {
@@ -342,7 +337,7 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
     }
     if !index.ids.insert(name.into()) {
         r.said.push(says::TAKEN.with(&[("id", &name)]));
-    } else if core(name) {
+    } else if JOBS.contains(&name) {
         r.said
             .push(says::CORE.with(&[("folder", &folder), ("id", &name)]));
     } else if let Some(app) = r.app.as_ref().filter(|_| r.said.is_empty()) {
@@ -398,12 +393,13 @@ impl Index {
         names.iter().find_map(|name| {
             let whose = match self.names.get(name) {
                 Some(id) if id == name => format!("the app {id}"),
+                Some(id) if name.starts_with(PAGE) => format!("a page of {id}"),
                 Some(id) if name.starts_with(SECRET) => format!("a secret of {id}"),
                 Some(id) => format!("a part of {id}"),
-                None if core(name) => "Daedalus itself".into(),
                 None => return None,
             };
-            let name = name.strip_prefix(SECRET).unwrap_or(name);
+            let page = name.strip_prefix(PAGE).and_then(|p| p.rsplit('/').next());
+            let name = page.or(name.strip_prefix(SECRET)).unwrap_or(name);
             let gaps: [(&str, &dyn std::fmt::Display); 3] =
                 [("folder", &folder), ("name", &name), ("what", &whose)];
             Some(says::MEETS.with(&gaps))

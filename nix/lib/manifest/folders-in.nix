@@ -37,13 +37,12 @@ let
         dir = root + "/${name}";
       }
   ) mine;
-  old = lib.filter (name: !(lib.elem name mine) && has (root + "/${name}") "module.json") folders;
   # What we know of an app is for whoever works on it, and makes nothing build again.
   known = map (dir: lib.fileset.maybeMissing (dir + "/AGENTS.md")) (
     map (name: root + "/${name}") mine ++ map (app: app.dir) found
   );
   fileset = lib.fileset.difference (lib.fileset.unions (
-    map (name: root + "/${name}") (mine ++ links) ++ map (name: root + "/${name}/module.json") old
+    map (name: root + "/${name}") (mine ++ links)
   )) (lib.fileset.unions known);
 in
 {
@@ -52,9 +51,7 @@ in
   # for a program: a module among an app's own code, which only ours can have.
   # A check holds it against the index (tests/folders.nix).
   code = lib.filter builtins.pathExists (map (app: app.dir + "/code/nix/module.nix") found);
-  # What the reader walks: these, and of the older ones the file that takes a
-  # name (17.10). Nothing else here makes it read again.
+  # What the reader walks. Nothing else here makes it read again.
   inherit fileset;
-  source =
-    if mine ++ links ++ old == [ ] then null else lib.fileset.toSource { inherit root fileset; };
+  source = if mine ++ links == [ ] then null else lib.fileset.toSource { inherit root fileset; };
 }

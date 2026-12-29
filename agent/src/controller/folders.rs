@@ -84,7 +84,7 @@ impl Folders {
             id: e.app.id.clone(),
             name: e.app.name.clone(),
             about: e.app.about.clone(),
-            category: folder::rail(e.app.category).into(),
+            category: e.app.category.rail().into(),
             host: None,
             says: e.not_yet(),
         };

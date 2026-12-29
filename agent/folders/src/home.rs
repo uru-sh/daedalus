@@ -37,7 +37,7 @@ impl Index {
 
 impl Entry {
     /// What it is told of, and no home does yet: a part that needs no internet
-    /// has it all the same (17.12).
+    /// has it all the same (17.12), its own page (17.2), and some jobs.
     pub fn not_yet(&self) -> Vec<String> {
         let runs = &self.app.runs;
         let without = runs.iter().filter(|(_, r)| !r.internet);
@@ -46,7 +46,16 @@ impl Entry {
             who = vec![self.app.name.clone()];
         }
         let say = |name: &String| says::NOT_HELD.with(&[("name", name)]);
-        who.iter().map(say).collect()
+        let page = self.page.iter().map(|_| not_drawn(&self.app.name));
+        let later = needs::LATER.iter().filter_map(|offer| {
+            let lost = self.app.needs.get(*offer)?.optional.as_ref()?;
+            Some(says::NOT_GIVEN.with(&[
+                ("name", &self.app.name),
+                ("need", &needs::known(offer)?.a),
+                ("lost", &lost.trim_end_matches('.')),
+            ]))
+        });
+        who.iter().map(say).chain(page).chain(later).collect()
     }
 
     /// Nobody said which version works.
@@ -55,17 +64,23 @@ impl Entry {
     }
 }
 
+/// `page.json` of an app or a group.
+pub fn not_drawn(name: &str) -> String {
+    says::NOT_DRAWN.with(&[("name", &name)])
+}
+
+/// What is said where the name is taken by somebody who is no folder: `{folder}`
+/// asks for `{name}`, which `{what}` has. Whoever compares fills them in.
+pub fn meets() -> &'static str {
+    says::MEETS.text
+}
+
 /// The makers have no build for this kind of computer.
 pub fn not_here(name: &str, platform: &str) -> String {
     says::NOT_HERE.with(&[("name", &name), ("platform", &platform)])
 }
 
-/// The folder of an app that is on is not there any more. `bytes`: its data,
-/// where somebody counted.
-pub fn gone(name: &str, bytes: Option<u64>) -> String {
-    let size = bytes.map_or(String::new(), |b| match b {
-        0..1_000_000_000 => format!(" ({} MB)", b.div_ceil(1_000_000)),
-        _ => format!(" ({:.1} GB)", b as f64 / 1e9),
-    });
-    says::GONE.with(&[("name", &name), ("size", &size)])
+/// The folder of an app that is on is not there any more.
+pub fn gone(name: &str) -> String {
+    says::GONE.with(&[("name", &name)])
 }

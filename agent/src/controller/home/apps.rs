@@ -654,7 +654,7 @@ fn unread(
     all.map(|id| {
         let runs = runs.contains(&id) && wrong(&id).is_some();
         HomeApp {
-            problem: wrong(&id).or_else(|| Some(gone(&id, None))),
+            problem: wrong(&id).or_else(|| Some(gone(&id))),
             icon: icon_of(&id),
             name: id.clone(),
             does: String::new(),

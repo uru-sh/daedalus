@@ -79,6 +79,73 @@ let
     ];
   };
   met = meeting.config;
+  # What a home has already, whoever put it there: an app's module its own
+  # configuration imports (`board`), and a container, an address, a database, a
+  # data folder, a network, a sign-in and a secret that each belong to somebody
+  # else. The folders beside it have the same names.
+  board = import ../lib/manifest/discover.nix { inherit lib; } [ ./parts/modules ];
+  settled =
+    extra:
+    (engine.lib.mkHost {
+      hostName = "box";
+      site = ../../example-host/site;
+      modules = ./folders-taken;
+      custom = ../../example-host/custom;
+      hardware = ../../example-host/hardware-configuration.nix;
+      extraModules = [
+        ../../example-host/configuration.nix
+        {
+          inherit (board) imports;
+          fleet = {
+            moduleDefinitions.board = board.catalog.board.manifest;
+            modules.board.enable = true;
+            images = lib.genAttrs [
+              "board"
+              "board-rows"
+              "board-quick"
+              "badge"
+              "lamp"
+            ] (name: "docker.io/example/${name}:1:${lib.concatStrings (lib.replicate 64 "1")}");
+          };
+        }
+      ]
+      ++ extra;
+    }).config;
+  still = settled [ ];
+  lampOn = {
+    fleet.modules.lamp.enable = true;
+  };
+  lampOf =
+    { config, ... }:
+    {
+      systemd.services.podman-lamp.script = "true";
+      sops.secrets.lamp-key.sopsFile = ./folders.nix;
+      fleet = {
+        dnsHosts = [ "192.0.2.7 lamp.${config.fleet.baseDomain}" ];
+        appDatabases.lamp = { };
+        statePaths."${config.fleet.stateRoot}/apps/lamp/data/old".uid = 0;
+        bridgeSubnets.iso-lamp = "10.9.9.0/24";
+        ssoClients.lamp.callbackURLs = [ "https://lamp.example.org/" ];
+      };
+    };
+  # Switched on where nobody has any of it, it runs.
+  alone = settled [ lampOn ];
+  taken = settled [
+    lampOn
+    lampOf
+  ];
+  # An app that is told who came has a network of its own, and nobody gave it one.
+  told = settled [ { fleet.modules.badge.enable = true; } ];
+  toldBeside = settled [
+    lampOn
+    { fleet.modules.badge.enable = true; }
+  ];
+  toldTwice = settled [
+    {
+      fleet.modules.badge.enable = true;
+      fleet.bridgeSubnets.other = "10.128.0.0/10";
+    }
+  ];
   # Whatever a word is by the time it gets here, it is one word.
   hostile = home [
     {
@@ -155,10 +222,44 @@ assert met.fleet.folders.index.apps.notes.folder == "desk/notes";
 assert lib.all (lib.hasInfix "/desk/notes/")
   meeting.options.fleet.modules.notes.enable.declarations;
 assert lib.hasSuffix "/desk/notes/icon.svg" met.fleet.ssoClients.notes.logo;
-assert !(met.fleet.folders.index.apps ? notes-db || met.fleet.folders.index.apps ? id);
+assert !(met.fleet.folders.index.apps ? notes-db || met.fleet.folders.index.apps ? settings);
 assert lib.any (lib.hasInfix "already an app called notes") met.warnings;
 assert lib.any (lib.hasInfix "the name notes-db is already taken by a part of notes") met.warnings;
-assert lib.any (lib.hasInfix "Daedalus itself uses the name id") met.warnings;
+assert lib.any (lib.hasInfix "Daedalus itself uses the name settings") met.warnings;
+# A folder that is off never stops the build, whatever its name is: also not one
+# with the name of a module that is on, which goes on as it was.
+assert refused still == [ ] && whole still;
+assert still.virtualisation.oci-containers.containers ? board-database;
+assert lib.any (lib.hasInfix "There is already an app called board.") still.warnings;
+assert lib.any (lib.hasInfix "the name board-cache is already taken by a part of board")
+  still.warnings;
+# On, it takes nothing from anybody: Nix would make one of the two and say nothing.
+assert refused alone == [ ] && alone.virtualisation.oci-containers.containers ? lamp;
+assert !(taken.virtualisation.oci-containers.containers ? lamp);
+assert lib.length (refused taken) == 1;
+assert lib.assertMsg (lib.all
+  (what: lib.hasInfix " is already taken by ${what}. " (lib.head (refused taken)))
+  [
+    "another container"
+    "another address"
+    "another database"
+    "another app's data"
+    "another network"
+    "another app's sign-in"
+    "another secret"
+  ]
+) (lib.head (refused taken));
+# One that is told who came needs no line anywhere else. Its network is the same
+# whatever else is here, and never somebody else's.
+assert refused told == [ ];
+assert lib.elem "iso-badge" (
+  map (s: lib.head (lib.splitString ":" s)) told.fleet.networkPlan.badge.attachments
+);
+assert told.fleet.bridgeSubnets.iso-badge == toldBeside.fleet.bridgeSubnets.iso-badge;
+assert !(still.fleet.bridgeSubnets ? iso-badge);
+assert lib.any (
+  says: lib.hasPrefix "The network between badge and the proxy, " says && lib.hasInfix " (other)" says
+) (refused toldTwice);
 # One word stays one word, in a script, a unit and a rule.
 assert lib.hasPrefix "'docker.io/example/notes:1; touch /x@"
   hostile.virtualisation.oci-containers.containers.notes.image;

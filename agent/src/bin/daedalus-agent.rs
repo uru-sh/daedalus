@@ -162,10 +162,8 @@ fn check_cmd(args: &[String]) -> Result<()> {
     let [folder] = args else {
         bail!("usage: check FOLDER");
     };
-    let (says, code) = match daedalus_plan::folder::check(folder.as_ref()) {
-        Ok(says) => (says, 0),
-        Err(why) => (why, 1),
-    };
+    let said = daedalus_plan::folder::check(folder.as_ref());
+    let (says, code) = said.map_or_else(|why| (why, 1), |says| (says, 0));
     for line in says {
         println!("{line}");
     }

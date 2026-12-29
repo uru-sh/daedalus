@@ -7,7 +7,7 @@
 //! manifest the resolver takes for each, with what a home that evaluates needs
 //! to say the rest: `images` of its versions.json for that platform, `unmet` by
 //! role and `noVersion`, and `gone` for an app without a folder.
-use daedalus_folders::home::gone;
+use daedalus_folders::home::{gone, meets};
 use daedalus_folders::{walk, From, Root};
 use daedalus_plan::folder;
 use daedalus_plan::resolve::{resolve, Input};
@@ -35,12 +35,15 @@ fn plan() -> Value {
 }
 
 fn index(words: &[String]) -> Value {
-    let (platform, roots) = words.split_first().expect("a platform, then folders");
+    let [platform, others, roots @ ..] = words else {
+        panic!("a platform, the apps that are no folder, then folders");
+    };
+    let others = std::fs::read(others).expect("the apps that are no folder");
+    let others = serde_json::from_slice(&others).expect("the apps that are no folder");
     let from = |i| if i == 0 { From::Daedalus } else { From::Own };
-    let roots = roots.iter().enumerate();
-    let roots: Vec<_> = roots
-        .map(|(i, at)| Root::on_disk(from(i), Path::new(at)))
-        .collect();
+    let folders = roots.iter().enumerate();
+    let folders = folders.map(|(i, at)| Root::on_disk(from(i), Path::new(at)));
+    let roots: Vec<_> = [Root::others(&others)].into_iter().chain(folders).collect();
     let mut index = walk(&roots);
     let manifests = folder::manifests(&mut index);
     let mut answer = json!(index);
@@ -52,6 +55,7 @@ fn index(words: &[String]) -> Value {
         app["unmet"] = json!(folder::unmet(&index, entry));
         app["noVersion"] = entry.no_version().into();
     }
-    answer["gone"] = gone("{name}", None).into();
+    answer["gone"] = gone("{name}").into();
+    answer["meets"] = meets().into();
     answer
 }

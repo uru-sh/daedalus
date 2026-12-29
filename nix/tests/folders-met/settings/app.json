@@ -1,11 +1,11 @@
 {
   "version": 5,
-  "id": "id",
+  "id": "settings",
   "name": "Notes",
   "about": "Keeps what you write.",
   "category": "household",
   "things": {
-    "id": {
+    "settings": {
       "from": {
         "kind": "image",
         "at": "docker.io/example/notes"
@@ -17,7 +17,7 @@
     }
   },
   "runs": {
-    "id": {
+    "settings": {
       "internet": true
     }
   }

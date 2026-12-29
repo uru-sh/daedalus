@@ -94,6 +94,17 @@ pub fn header(x: &str) -> bool {
     letter_first(x) && only(x, b"-")
 }
 
+/// One that opens a door: it carries a secret the app checks, and says so. What
+/// browsers send by themselves does not, but for `Sec-…`, which is theirs alone.
+pub fn key_header(x: &str) -> bool {
+    let x = x.to_ascii_lowercase();
+    let secret = |word: &str| {
+        let ends = ["key", "token", "secret", "authorization"];
+        ends.iter().any(|end| word.ends_with(end))
+    };
+    header(&x) && !x.starts_with("sec-") && x.split('-').any(secret)
+}
+
 /// Who somebody is, in a header: no words of the proxy's own language.
 pub fn person(x: &str) -> bool {
     only(x, b"._@-")

@@ -84,6 +84,12 @@ fn group() -> Tree {
     tree
 }
 
+/// What a home does not do yet of an app without a page of its own.
+fn plain(mut tree: Tree) -> Vec<String> {
+    tree.retain(|f, _| f != "page.json" && !f.starts_with("samples/"));
+    read(From::Own, &[("notes", tree)]).apps["notes"].not_yet()
+}
+
 /// The table: what is wrong, the folder that is, and all that is said of it.
 fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
     let none = BTreeSet::new();
@@ -131,9 +137,7 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "notes/page.json, all.late: the sample gives 1, expect.json says 2"),
         (says::CODE, own(file("code/nix/module.nix", b"{ }")),
             "notes: \"code/\" is only for folders that come with Daedalus"),
-        (says::GONE, vec![home::gone("Notes", Some(1_200_000_000))],
-            "The folder of Notes is gone, so it was stopped. Its data is still here (1.2 GB). Put the folder back, or delete the data"),
-        (says::GONE, vec![home::gone("Notes", None)],
+        (says::GONE, vec![home::gone("Notes")],
             "The folder of Notes is gone, so it was stopped. Its data is still here. Put the folder back, or delete the data"),
         // ── a version that works ──
         (says::NOT_A, own(version("/version", json!("v1.4.0"))),
@@ -205,12 +209,17 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             said(read(From::Own, &[("notes", with_part("db")), ("notes-db", db)]))
         }, "notes-db: the name notes-db is already taken by a part of notes. Give one of the two another name"),
         (says::CORE, {
-            let id = with(notes(), "app.json", "/id", json!("id"));
-            said(read(From::Own, &[("id", id)]))
-        }, "id: Daedalus itself uses the name id. Give this folder and its id another name, for example id-2"),
-        (says::NOT_HELD, read(From::Own, &[("notes", app("/runs/notes/internet", json!(false)))])
-            .apps["notes"].not_yet(),
+            let id = with(notes(), "app.json", "/id", json!("settings"));
+            said(read(From::Own, &[("settings", id)]))
+        }, "settings: Daedalus itself uses the name settings. Give this folder and its id another name, for example settings-2"),
+        (says::NOT_DRAWN, whole.apps["notes"].not_yet(),
+            "Notes brings a page.json. This home does not draw it yet, and shows the page every app has"),
+        (says::NOT_GIVEN, plain(app("/needs/graphics", json!({"runs": ["notes"], "optional": "Pictures take longer."}))),
+            "Notes asks for a graphics chip. This home cannot give it yet. Pictures take longer"),
+        (says::NOT_HELD, plain(app("/runs/notes/internet", json!(false))),
             "Notes says it needs no internet. This home does not hold it back yet"),
+        (says::NOT_A, own(app("/addresses/web/open", json!({"headers": ["Accept"]}))),
+            "notes/app.json, addresses.web.open.headers: this must be headers that carry a key and say so, like X-Api-Key or Authorization"),
         (says::TOO_MANY, disk("many", |dir| {
             for n in notes().len()..501 {
                 std::fs::write(dir.join(format!("files/{n}")), "").unwrap();
@@ -393,7 +402,7 @@ fn a_wrong_folder_keeps_its_name() {
 }
 
 /// Two folders never share the name of a container, a version or a secret, and
-/// none takes one of Daedalus itself.
+/// none is called like a job of the home itself.
 #[test]
 fn names_that_meet_are_told_before_anything_is_built() {
     let named = |id: &str| with(notes(), "app.json", "/id", json!(id));
@@ -409,13 +418,61 @@ fn names_that_meet_are_told_before_anything_is_built() {
         ("notes-db", named("notes-db"))
     )
     .is_empty());
-    for id in ["daedalus-notes", "pg", "database", "door", "settings"] {
+    for id in ["builds", "settings", "sign-in"] {
         let got = said(read(From::Own, &[(id, named(id))]));
         assert!(
             got.iter()
                 .any(|s| s.contains("Daedalus itself uses the name")),
             "{id}: {got:?}"
         );
+    }
+}
+
+/// What browsers send by themselves opens no door: everybody has it.
+#[test]
+fn only_a_header_with_a_key_opens() {
+    let opens = |name: &str| {
+        let open = app("/addresses/web/open", json!({"headers": [name]}));
+        own(open).is_empty()
+    };
+    for name in [
+        "X-Api-Key",
+        "NOTES-API-KEY",
+        "Authorization",
+        "X-Gotify-Key",
+        "X-Auth-Token",
+        "X-ApiKey",
+    ] {
+        assert!(opens(name), "{name}");
+    }
+    for name in [
+        "Accept",
+        "Accept-Encoding",
+        "Accept-Language",
+        "Cache-Control",
+        "Connection",
+        "Cookie",
+        "DNT",
+        "Host",
+        "If-None-Match",
+        "Origin",
+        "Pragma",
+        "Priority",
+        "Range",
+        "Referer",
+        "TE",
+        "Upgrade",
+        "Upgrade-Insecure-Requests",
+        "User-Agent",
+        "Sec-Fetch-Mode",
+        "Sec-CH-UA",
+        "Sec-WebSocket-Key",
+        "X-Forwarded-For",
+        "X-Real-Ip",
+        "X-Requested-With",
+        "Key: x",
+    ] {
+        assert!(!opens(name), "{name}");
     }
 }
 
@@ -432,9 +489,14 @@ fn five_hundred_files_are_still_a_folder() {
 /// What the reader before this one reads has its names too (17.10).
 #[test]
 fn a_folder_with_the_old_file_keeps_its_names() {
-    let old = json!({"runs": {"cellar": {}, "db": {}}, "components": {"x": {"pin": "cork"}}});
+    let old = json!({
+        "runs": {"cellar": {}, "db": {}}, "components": {"x": {"pin": "cork"}},
+        "faces": {"pages": {"wine": {"category": "home"}, "beer": {"category": "ai"}}},
+        "updates": {"releases": {"corks-mcp": {"repo": "example/corks"}}},
+    });
     let mut files = Tree::from([("cellar/module.json".into(), old.to_string().into())]);
-    for id in ["cellar-db", "cork"] {
+    // `beer` is a page too, and of another place in the menu.
+    for id in ["beer", "cellar-db", "cork", "corks-mcp", "wine"] {
         for (name, bytes) in with(notes(), "app.json", "/id", json!(id)) {
             files.insert(format!("{id}/{name}"), bytes);
         }
@@ -444,6 +506,8 @@ fn a_folder_with_the_old_file_keeps_its_names() {
         [
             "cellar-db: the name cellar-db is already taken by a part of cellar. Give one of the two another name",
             "cork: the name cork is already taken by a part of cellar. Give one of the two another name",
+            "corks-mcp: the name corks-mcp is already taken by a part of cellar. Give one of the two another name",
+            "wine: the name wine is already taken by a page of cellar. Give one of the two another name",
         ]
     );
 }

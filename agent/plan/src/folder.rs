@@ -5,7 +5,8 @@
 //! carry out yet is said, never dropped.
 
 use crate::manifest;
-use daedalus_folders::app::{part_name, Address, App, Category, News, SignIn};
+use daedalus_folders::app::{part_name, Address, App, News, SignIn};
+use daedalus_folders::home::not_drawn;
 use daedalus_folders::names::{self, parts, Part};
 use daedalus_folders::versions::Thing;
 use daedalus_folders::{needs, Entry, From, Index, Root};
@@ -17,7 +18,7 @@ use std::collections::BTreeMap;
 pub const WHO: &str = "authGroups";
 
 /// Who does what a need asks for, as the manifests of today call it. A job of
-/// `needs::OFFERS` that is not here is done for no folder yet.
+/// `needs::OFFERS` that is not here is one of `needs::LATER`.
 const ROLES: [(&str, &str); 5] = [
     ("database", "database"),
     ("mail", "mail"),
@@ -26,9 +27,8 @@ const ROLES: [(&str, &str); 5] = [
     ("metrics", "monitoring"),
 ];
 
-/// A job of the contract that nothing here does yet, whatever the home has.
 fn is_later(offer: &str) -> bool {
-    needs::known(offer).is_some() && !ROLES.iter().any(|(name, _)| *name == offer)
+    needs::LATER.contains(&offer)
 }
 
 /// The manifests of the apps that are whole, by ID. One that cannot run yet
@@ -78,6 +78,8 @@ fn told(mut index: Index) -> Result<Vec<String>, Vec<String>> {
     let groups = index.groups.values();
     says.extend(groups.map(|g| format!("{} is right", g.group.name)));
     says.extend(apps.clone().flat_map(Entry::not_yet));
+    let pages = index.groups.values().filter(|g| g.page.is_some());
+    says.extend(pages.map(|g| not_drawn(&g.group.name)));
     let none = apps.filter(|e| e.versions.is_none());
     says.extend(none.map(Entry::no_version));
     Ok(says)
@@ -188,7 +190,7 @@ impl Bridge<'_> {
             "services": web.map(|w| json!({"web": self.web(w)})).unwrap_or(json!({})),
             "clients": self.clients(),
             "faces": {"pages": {app.id.clone(): {
-                "category": rail(app.category), "order": 500, "view": "generic",
+                "category": app.category.rail(), "order": 500, "view": "generic",
             }}},
             "updates": {"releases": self.releases()},
         })
@@ -465,20 +467,6 @@ impl Bridge<'_> {
     }
 }
 
-/// Where the pages of today are, by the category of the contract.
-pub fn rail(category: Category) -> &'static str {
-    match category {
-        Category::Media => "media",
-        Category::Household | Category::Work => "home",
-        Category::Health => "health",
-        Category::Games => "gaming",
-        Category::Ai => "ai",
-        Category::Messages => "communications",
-        Category::Network => "network",
-        Category::System => "system",
-    }
-}
-
 /// The database of an app and who owns it are called like the app, and the
 /// cluster takes no `-` and has names of its own.
 fn is_a_database(id: &str) -> bool {
@@ -621,6 +609,7 @@ pub(crate) mod tests {
         };
         for needs::Offer { name, .. } in needs::OFFERS {
             let carried = ROLES.iter().find(|(offer, _)| offer == name);
+            assert_eq!(carried.is_none(), needs::LATER.contains(name), "{name}");
             let stops = Err(vec![format!("notes: needs.{name} is not carried out yet")]);
             match carried {
                 Some((_, role)) => {
@@ -660,12 +649,22 @@ pub(crate) mod tests {
                 .join("../../nix/tests")
                 .join(f)
         };
-        assert_eq!(check(&at("folders/notes")).unwrap(), ["Notes is right"]);
+        let page = "Notes brings a page.json. This home does not draw it yet, and shows the page every app has";
         assert_eq!(
-            told(with(|app| app["runs"]["notes"]["internet"] = false.into())).unwrap(),
+            check(&at("folders/notes")).unwrap(),
+            ["Notes is right", page]
+        );
+        assert_eq!(
+            told(with(|app| {
+                app["runs"]["notes"]["internet"] = false.into();
+                app["needs"]["graphics"] =
+                    json!({"runs": ["notes"], "optional": "Pictures take longer."});
+            }))
+            .unwrap(),
             [
                 "Notes is right",
                 "Notes says it needs no internet. This home does not hold it back yet",
+                "Notes asks for a graphics chip. This home cannot give it yet. Pictures take longer",
                 "notes: nobody said which version works. Add versions.json, or choose one on its page",
             ]
         );
@@ -673,5 +672,29 @@ pub(crate) mod tests {
         assert_eq!(check(&at("folders-wrong/sealed")).unwrap_err().len(), 1);
         assert!(!check(&at("folders-wrong/torn")).unwrap_err().is_empty());
         assert!(check(&at("folders/nobody")).is_err());
+    }
+
+    #[test]
+    fn a_page_of_a_group_is_said_too() {
+        let desk = json!({"version": 5, "id": "desk", "name": "Desk", "about": "What is on it.", "category": "work"});
+        let page = json!({"boards": [{"title": "Desk", "facts": [{"name": "Late", "value": "notes:all.late"}]}]});
+        let mut files = Tree::from([
+            ("desk/group.json".into(), desk.to_string().into_bytes()),
+            ("desk/page.json".into(), page.to_string().into_bytes()),
+            ("desk/icon.svg".into(), b"<svg/>".to_vec()),
+        ]);
+        let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/tests/folders/notes");
+        for name in ["app.json", "icon.svg", "versions.json", "files/rules.txt"] {
+            let bytes = std::fs::read(at.join(name)).unwrap();
+            files.insert(format!("desk/notes/{name}"), bytes);
+        }
+        assert_eq!(
+            told(Root::packed(From::Own, files).walk()).unwrap(),
+            [
+                "Notes is right",
+                "Desk is right",
+                "Desk brings a page.json. This home does not draw it yet, and shows the page every app has",
+            ]
+        );
     }
 }

@@ -28,6 +28,8 @@ lib.setDefaultModuleLocation
       cfg = fleet.modules.${id};
       inherit (fleet.folders) index;
       whole = index.apps ? ${id};
+      # The name is an app's that is no folder: the switch and all else is its.
+      another = fleet.folders.others ? ${id};
       wrong = map (p: p.says) (lib.filter (p: baseNameOf p.folder == id) index.problems);
       entry = index.apps.${id};
       m = entry.manifest;
@@ -38,13 +40,16 @@ lib.setDefaultModuleLocation
       # Why it does not run here, though its folder is right.
       stops =
         if whole then
-          lib.optional (!lib.all (pin: fleet.images ? ${pin}) pins) entry.noVersion ++ lib.attrValues unmet
+          lib.optional (!lib.all (pin: fleet.images ? ${pin}) pins) entry.noVersion
+          ++ lib.attrValues unmet
+          ++ fleet.folders.taken id m
         else
           wrong;
     in
     {
       options.fleet.modules.${id} = {
-        enable = lib.mkEnableOption id;
+        # Bare, so that another app of this name can say more of the same switch.
+        enable = lib.mkOption { type = lib.types.bool; };
         settings = lib.mkOption {
           type = lib.types.attrsOf lib.types.raw;
           default = { };
@@ -53,9 +58,11 @@ lib.setDefaultModuleLocation
       };
       config = lib.mkMerge [
         {
+          # Below what such an app says of its own.
+          fleet.modules.${id}.enable = lib.mkOverride 1600 false;
           assertions = [
             {
-              assertion = !cfg.enable || stops == [ ];
+              assertion = another || !cfg.enable || stops == [ ];
               message = "${id} is on and cannot run, so nothing was changed. ${lib.concatStringsSep ". " stops}. Mend it, or switch the app off.";
             }
           ];
@@ -75,7 +82,7 @@ lib.setDefaultModuleLocation
                 name: "${m.name} has no setting \"${name}\", so what the site says of it does nothing"
               ) unknown;
             })
-            (lib.mkIf (cfg.enable && stops == [ ]) (
+            (lib.mkIf (cfg.enable && !fleet.folders.alone && stops == [ ]) (
               import ./planned.nix { inherit config lib; } {
                 inherit id settings;
                 inherit (m) secrets;

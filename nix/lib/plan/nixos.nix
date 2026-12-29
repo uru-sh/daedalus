@@ -5,6 +5,7 @@
 let
   values = import ./values.nix { inherit lib; };
   inherit (import ../manifest/parts.nix { inherit lib; }) partName;
+  usual = import ../../platform/lib/usual-subnet.nix { inherit lib; };
   ruleWord = import ../../platform/lib/rule-word.nix { inherit lib; };
   # Quoted always: escapeShellArg leaves a plain word bare, and `NAME=admin`
   # is a mistake to shellcheck.
@@ -463,8 +464,8 @@ in
         )
       ) (lib.filterAttrs (_: f: f.owner == id) app.folders);
       # The subnet the bridge was made with: an existing one keeps its address.
-      fleet.bridgeSubnets = lib.optionalAttrs (web ? subnet) {
-        "iso-${id}" = lib.mkDefault (subnet "iso-${id}" web.subnet);
+      fleet.bridgeSubnets = lib.optionalAttrs isolated {
+        "iso-${id}" = lib.mkDefault (subnet "iso-${id}" (web.subnet or (usual.of "iso-${id}")));
       };
       fleet.webApps = lib.optionalAttrs routed {
         ${id} = {

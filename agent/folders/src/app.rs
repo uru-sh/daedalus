@@ -59,6 +59,21 @@ pub enum Category {
     Network,
     System,
 }
+impl Category {
+    /// Where the pages of today are.
+    pub fn rail(self) -> &'static str {
+        match self {
+            Self::Media => "media",
+            Self::Household | Self::Work => "home",
+            Self::Health => "health",
+            Self::Games => "gaming",
+            Self::Ai => "ai",
+            Self::Messages => "communications",
+            Self::Network => "network",
+            Self::System => "system",
+        }
+    }
+}
 
 /// One program with one version.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -224,6 +239,7 @@ pub struct Open {
     pub paths: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prefixes: Vec<String>,
+    /// Each carries a secret the app checks: every visit has the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub headers: Vec<String>,
 }
@@ -601,11 +617,11 @@ impl Check<'_, '_> {
             let mut all = open.paths.iter().chain(&open.prefixes);
             let all = all.all(|p| chars::open(p));
             self.must(all, &place("open"), "paths like /api, not / itself");
-            let all = open.headers.iter().all(|h| chars::header(h));
+            let all = open.headers.iter().all(|h| chars::key_header(h));
             self.must(
                 all,
                 &["addresses", name, "open", "headers"],
-                "names of headers",
+                "headers that carry a key and say so, like X-Api-Key or Authorization",
             );
         }
         if let Some(who) = &w.signed_in_as {

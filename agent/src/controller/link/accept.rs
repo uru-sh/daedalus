@@ -245,12 +245,16 @@ pub(crate) fn serve_line(
     keys: &Arc<Keys>,
     stop: &Shutdown,
 ) {
-    let from = From::Line(talk.held().peer);
+    let held = talk.held().clone();
+    let from = From::Line(held.peer);
     let Some(slot) = registry.preauth_slot(from.bucket()) else {
         return;
     };
     let stopped = || stop.is_stopped();
     serve_connection(Sock::Line(talk), from, slot, registry, keys, &stopped);
+    if let Some(why) = crate::line::away(&held) {
+        registry.line_over(&held.peer, Some(why));
+    }
 }
 
 /// Where a connection comes from: an address, or the line of the computer
@@ -283,6 +287,18 @@ impl std::fmt::Display for From {
             Self::Line(_) => f.write_str("its line"),
         }
     }
+}
+
+/// What says that a computer is still there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Beat {
+    /// The link's own heartbeats.
+    Link,
+    /// The beat of its line.
+    Line,
+    /// That too, but the agent of before 0.51 at the other end drops a link
+    /// without heartbeats.
+    Both,
 }
 
 /// One machine's connection (module doc), holding the pre-auth `slot` taken
@@ -368,6 +384,11 @@ fn serve_connection(
         );
     };
     let current = || registry.grants.current(&key, grant);
+    let beat = match (peer, hello.line_beats) {
+        (From::Tcp(_), _) => Beat::Link,
+        (From::Line(_), true) => Beat::Line,
+        (From::Line(_), false) => Beat::Both,
+    };
     let admission = registry.admit(key, hello, bucket, grant);
     drop(slot);
     let (id, conn_id, rx, queued) = match admission {
@@ -429,6 +450,7 @@ fn serve_connection(
 
     let why = converse(
         &mut tls, registry, &id, conn_id, &rx, queued, keys, &served, stop, current, &key, grant,
+        beat,
     );
     // Cut by the controller (a revocation, a key decided for another): the
     // machine must read why before the connection goes (`close_gracefully`).
@@ -496,6 +518,7 @@ fn converse(
     current: impl Fn() -> bool,
     key: &[u8; 32],
     grant: super::grants::Binding,
+    beat: Beat,
 ) -> &'static str {
     const EXPIRED: &str = "machine enrollment no longer current";
     let waits = grant.waits();
@@ -579,11 +602,16 @@ fn converse(
             rotation_sent = Some(rid);
             said = Instant::now();
         }
-        if said.elapsed() >= limits.heartbeat {
+        if beat != Beat::Line && said.elapsed() >= limits.heartbeat {
             if tls.send(wire::HB_LINE).is_err() {
                 return "a write failed";
             }
             said = Instant::now();
+        }
+        if beat != Beat::Link && heard.elapsed() >= limits.heartbeat {
+            // Its line is up, so the computer is there.
+            registry.record(id, conn_id, name::HB, Value::Null);
+            heard = Instant::now();
         }
         match tls.recv() {
             Ok(Recv::Line(line)) => {
@@ -814,7 +842,7 @@ fn converse(
             Ok(Recv::Closed) => return "closed by the computer",
             Err(_) => return "the connection failed",
         }
-        if heard.elapsed() > limits.dead_after {
+        if beat == Beat::Link && heard.elapsed() > limits.dead_after {
             return "silent past the dead line";
         }
     }

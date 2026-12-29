@@ -142,6 +142,7 @@ pub(super) fn handle(
         R::JoinBegin(_) | R::JoinAnswer(_) | R::JoinEnd => join(shared, peer, req),
         R::Code(p) => value(&code(shared, peer, p)?),
         R::Inventory => value(&inventory(shared)),
+        R::LineStory => value(&daedalus_core::net::line::story()),
         R::SettingsGet => value(&crate::core::status::settings_view(
             shared,
             Some(may_change(peer)),

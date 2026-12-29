@@ -37,6 +37,7 @@ pub(crate) mod tests {
             capabilities: vec![Capability::ClaudeRemoteControl, Capability::TelemetryFull],
             telemetry: TelemetryLevel::Full,
             kind: None,
+            line_beats: false,
         }
     }
 
@@ -103,6 +104,7 @@ pub(crate) mod tests {
             pairing: None,
             app_url: None,
             jobs: vec![],
+            line_beats: false,
         };
         assert_eq!(
             wire(&Response::ok(1, &welcome)),

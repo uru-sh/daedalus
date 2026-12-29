@@ -15,12 +15,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
+use daedalus_core::link::Away;
 use daedalus_core::meeting::address::{Address, Reach};
 use daedalus_core::meeting::signed::Bytes32;
-use daedalus_core::net::line::{Held, How, Line, Relay, Setup, Stream, KIND};
+use daedalus_core::net::line::{Held, How, Line, Relay, Setup, Stream, Why, KIND};
 
 use crate::identity::{digest, Identity};
-use crate::line::{talk, Ask, Kept, Known, Told};
+use crate::line::{away, talk, Ask, Kept, Known, Told};
 use crate::link::Way;
 use crate::meeting::number;
 use crate::util::{LockExt, Shutdown};
@@ -63,6 +64,10 @@ struct Now {
     /// No call before this, and the wait after the next one that fails.
     not_before: Option<Instant>,
     wait: Duration,
+    /// `Line::news` when that wait began: it is over with newer ones.
+    news: u64,
+    /// Why no line is up, once one was or was called.
+    away: Option<Away>,
 }
 
 /// What the link's loop brings when it starts.
@@ -309,7 +314,7 @@ impl NodeLine {
             if let Some(held) = now.up() {
                 return (digest(&held.peer) == *pin).then_some(held);
             }
-            if now.not_before.is_some_and(|at| Instant::now() < at) {
+            if now.waits() {
                 return None;
             }
             let home = now.open.as_ref()?.kept.home.as_ref()?;
@@ -352,14 +357,26 @@ impl NodeLine {
                 tracing::info!("line: up");
                 self.hear(&held);
                 now.held = Some((held.clone(), Instant::now()));
+                now.away = None;
                 Some(held)
             }
             Err(e) => {
                 tracing::info!(error = format!("{e:#}"), "line: the home does not answer");
+                now.away = Some(Away::NoAnswer);
                 now.later();
                 None
             }
         }
+    }
+
+    /// `Line::news`: whoever waits to call need not when it moves.
+    pub fn news(&self) -> u64 {
+        self.now.lock_ok().news()
+    }
+
+    /// Why no line is up.
+    pub fn away(&self) -> Option<Away> {
+        self.now.lock_ok().away
     }
 
     /// Whether a line is up, for a link that goes the way of before.
@@ -429,7 +446,9 @@ impl Now {
             return Some(held.clone());
         }
         tracing::info!("line: down");
-        if since.elapsed() < STEADY {
+        self.away = away(held);
+        // It ended for the sleep, not for its network.
+        if since.elapsed() < STEADY && held.why() != Some(Why::Slept) {
             self.later();
         } else {
             self.not_before = None;
@@ -448,7 +467,16 @@ impl Now {
         }
     }
 
+    fn news(&self) -> u64 {
+        self.line.as_ref().map_or(0, |line| line.news())
+    }
+
+    fn waits(&self) -> bool {
+        self.news == self.news() && self.not_before.is_some_and(|at| Instant::now() < at)
+    }
+
     fn later(&mut self) {
+        self.news = self.news();
         let wait = self.wait.clamp(AGAIN, AGAIN_MAX);
         self.not_before = Some(Instant::now() + wait);
         self.wait = wait * 2;

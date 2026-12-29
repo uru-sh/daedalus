@@ -31,8 +31,8 @@
 //! answer and any commands queued for it. A second connection with the same
 //! key replaces the first. From then on the thread interleaves the
 //! machine's lines with its outgoing queue every `TICK`, sends a heartbeat
-//! every `HEARTBEAT`, gives up after `DEAD_AFTER` of silence, and closes a
-//! connection pending past `PENDING_TTL`.
+//! every `HEARTBEAT` and gives up after `DEAD_AFTER` of silence (over TCP: a
+//! line has its own beat), and closes a connection pending past `PENDING_TTL`.
 //!
 //! **Why the pools.** Anyone on the LAN can open a TCP connection, so what
 //! a connection can hold before it has proved an approved key is bounded

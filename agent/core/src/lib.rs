@@ -26,6 +26,7 @@ pub mod meeting;
 pub mod net;
 pub mod note;
 pub mod pairing_code;
+pub mod time;
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "ios"))]
 pub mod tunnel;
 pub mod util;

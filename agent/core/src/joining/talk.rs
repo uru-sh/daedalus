@@ -16,7 +16,6 @@ use rand_core::{OsRng, RngCore};
 use serde::{de::DeserializeOwned, Serialize};
 use sha2::{Digest, Sha256};
 use std::net::SocketAddrV4;
-use std::time::{SystemTime, UNIX_EPOCH};
 use zeroize::Zeroizing;
 
 /// What to post, and where at the box.
@@ -66,8 +65,7 @@ enum Step {
 }
 
 fn now() -> Result<i64> {
-    let at = SystemTime::now().duration_since(UNIX_EPOCH)?;
-    Ok(at.as_secs().try_into()?)
+    Ok(crate::time::unix().as_secs().try_into()?)
 }
 fn send(path: &'static str, body: &impl Serialize) -> Result<Send> {
     let body = serde_json::to_string(body)?;

@@ -10,7 +10,8 @@
 if git symbolic-ref -q HEAD >/dev/null || [ -n "$(git status --porcelain)" ]; then
   die "this changes the files here: ./dev prove without makes a tree for it"
 fi
-at=nix/modules new=foundling
+# In two halves: this file must not name it either.
+at=nix/modules new="found""ling"
 builds="guards knowledge agent-generated agent-test
   pages-install pages-types pages-test pages-build website-install website-types website-build nix-check"
 
@@ -18,11 +19,14 @@ take() { git rm -rq -- "$at/$1"; }
 # The folder of the tests, with a name that no line of the repository has.
 put() {
   cp -R nix/tests/folders/notes "$at/$1"
-  find "$at/$1" -type f -exec sed -i "s/notes/$1/g; s/Notes/Foundling/g" {} +
+  find "$at/$1" -type f -exec sed -i "s/notes/$1/g; s/Notes/${1^}/g" {} +
+  echo "# ${1^}" >"$at/$1/README.md"
   git add -- "$at/$1"
 }
 built() { # what was changed
   echo "== $1"
+  # As whoever takes one out does: what the list says of it goes too.
+  ./dev fix guards knowledge >/dev/null || true
   # shellcheck disable=SC2086
   if ./dev check $builds; then echo "ok       $1"; else
     echo "FAILED   $1"
@@ -32,7 +36,7 @@ built() { # what was changed
 
 folders="$(for f in "$at"/*/app.json "$at"/*/group.json; do [ ! -e "$f" ] || basename "$(dirname "$f")"; done)"
 [ -n "$folders" ] || die "no app has a folder: nothing was tried"
-! git grep -qi "$new" -- ':!dev.d/without.sh' || die "$new is a word here: another name for the new one"
+! git grep -qi "$new" || die "$new is a word here: another name for the new one"
 
 for f in $folders; do take "$f"; done
 put "$new"

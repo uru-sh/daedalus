@@ -89,7 +89,6 @@ impl Home {
                 address_key: *Identity::generate().seed(),
                 port: Some(0),
                 relays: vec![],
-                roots: vec![],
             },
         )?;
         let held = line.dial(&note, Duration::from_secs(10))?;

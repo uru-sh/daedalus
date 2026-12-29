@@ -22,7 +22,6 @@ fn setup() -> Setup {
         address_key: *Identity::generate().seed(),
         port: Some(0),
         relays: vec![],
-        roots: vec![],
     }
 }
 

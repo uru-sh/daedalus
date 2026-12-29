@@ -540,7 +540,6 @@ impl Now {
                 address_key: open.kept.address_key.0,
                 port: Some(0),
                 relays: home.map(Known::open).unwrap_or_default(),
-                roots: vec![],
             },
         )?);
         // The address key is new where there was no file.

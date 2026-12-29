@@ -7,7 +7,7 @@
     "agent/src/core/dashboard.rs": 13,
     "agent/src/core/facts.rs": 1,
     "agent/src/core/paths.rs": 5,
-    "agent/src/core/shared/link.rs": 4,
+    "agent/src/core/shared/link.rs": 3,
     "agent/src/core/shared/machine.rs": 4,
     "agent/src/core/shared/mod.rs": 9,
     "agent/src/core/shared/settings.rs": 5,
@@ -2470,7 +2470,6 @@
   "knowledge_waiting": {},
   "long_rust": {
     "agent/controller-core/src/litellm.rs": 11,
-    "agent/core/src/link/client.rs": 10,
     "agent/core/src/link/crypto.rs": 9,
     "agent/core/src/link/tls.rs": 10,
     "agent/core/src/link/wire.rs": 10,

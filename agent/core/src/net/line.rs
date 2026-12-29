@@ -169,9 +169,6 @@ pub struct Setup {
     pub port: Option<u16>,
     /// Each has an answer to the others' failing.
     pub relays: Vec<Relay>,
-    /// Certificates (DER) to trust besides the public ones, for a relay on a
-    /// private name.
-    pub roots: Vec<Vec<u8>>,
 }
 
 type OnLine = Arc<dyn Fn(Held) + Send + Sync>;

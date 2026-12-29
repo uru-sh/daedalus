@@ -195,14 +195,9 @@ impl Light {
         if !self.line.better(&pin) {
             return visit(&self.dialer, &self.client, &self.address, pin).map(Sock::Tls);
         }
+        // One without an answer says nothing of the line, which has a beat of its own.
         let came = self.line.any(name::VISIT, VISIT);
-        came.map(Sock::Line).map_err(|e| {
-            if e.no.is_none() {
-                // Silence: the line is dead, and the link looks for another way.
-                self.line.failed();
-            }
-            e.to_string()
-        })
+        came.map(Sock::Line).map_err(|e| e.to_string())
     }
 
     pub fn status(&self) -> LightStatus {

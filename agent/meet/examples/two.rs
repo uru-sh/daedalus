@@ -78,13 +78,12 @@ struct Computer {
     url: String,
 }
 impl Computer {
-    fn new(dir: &Path, name: &str, id: Identity) -> Result<Self> {
+    fn new(name: &str, id: Identity) -> Result<Self> {
         let setup = Setup {
             who: Who::Computer,
             address_key: *Identity::generate().seed(),
             port: Some(0),
             relays: vec![],
-            roots: vec![std::fs::read(dir.join("ca.der"))?],
         };
         let line = Line::start(&id, setup)?;
         let url = format!("https://{name}");
@@ -108,7 +107,7 @@ impl Computer {
 fn invite(dir: &Path, name: &str) -> Result<()> {
     let seed = std::fs::read(dir.join("home"))?;
     let home = Identity::from_seed(seed.try_into().ok().context("the home's key")?);
-    let me = Computer::new(dir, name, home.clone())?;
+    let me = Computer::new(name, home.clone())?;
     let line = |address: String| Pass::sign(&home, name, For::Line(address), now());
     me.online(line(me.line.address())?)?;
     let card = Me {
@@ -160,7 +159,7 @@ fn invite(dir: &Path, name: &str) -> Result<()> {
 }
 
 fn join(dir: &Path, name: &str, path: &str) -> Result<()> {
-    let me = Computer::new(dir, name, Identity::generate())?;
+    let me = Computer::new(name, Identity::generate())?;
     let code = loop {
         match std::fs::read_to_string(dir.join("code")) {
             Ok(code) => break code,
@@ -245,6 +244,9 @@ fn join(dir: &Path, name: &str, path: &str) -> Result<()> {
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let args: Vec<_> = args.iter().map(String::as_str).collect();
+    if let Some(dir) = args.get(1) {
+        std::env::set_var("DAEDALUS_RELAY_ROOTS", Path::new(dir).join("cert.pem"));
+    }
     match args[..] {
         ["prepare", dir, name] => prepare(dir.as_ref(), name),
         ["invite", dir, name] => invite(dir.as_ref(), name),

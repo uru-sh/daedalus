@@ -254,7 +254,6 @@ impl HomeLine {
                 address_key: kept.address_key.0,
                 port: self.place.port,
                 relays: vec![],
-                roots: vec![],
             },
         )?);
         let registry = self.place.registry.clone();

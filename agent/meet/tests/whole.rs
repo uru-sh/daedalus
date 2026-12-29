@@ -87,7 +87,6 @@ impl Program {
                 address_key,
                 port: Some(0),
                 relays: vec![relay(None)],
-                roots: vec![],
             },
         )
         .unwrap();
@@ -258,7 +257,6 @@ fn the_relay_serves_only_a_pass_of_a_known_home_for_that_address() {
             address_key: *Identity::generate().seed(),
             port: Some(0),
             relays,
-            roots: vec![],
         };
         let line = Line::start(&stranger, setup(vec![])).unwrap();
         let pass = pass(&line);

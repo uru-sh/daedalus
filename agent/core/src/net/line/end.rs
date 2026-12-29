@@ -14,6 +14,7 @@ use iroh::{
     Endpoint, EndpointAddr, RelayMap, RelayMode, RelayProtocolVersion, RelayUrl, SecretKey,
     Watcher,
 };
+use rustls::pki_types::{pem::PemObject, CertificateDer};
 use tokio::{
     sync::watch,
     time::{sleep, timeout, Instant},
@@ -189,7 +190,7 @@ impl End {
                 || Instant::now() < next
                 || this.lines.open.load(Ordering::Acquire) > 0
                 || refused(&endpoint)
-                || !answers(&relays, &trusted(&this.setup)).await
+                || !answers(&relays, &trusted()).await
             {
                 continue;
             }
@@ -255,10 +256,20 @@ fn none_in_common(e: &ConnectingError) -> bool {
     code == TransportErrorCode::crypto(NO_APPLICATION_PROTOCOL)
 }
 
-/// Whose word is taken for the name of a relay.
-fn trusted(setup: &Setup) -> CaTlsConfig {
-    let roots = setup.roots.iter().cloned().map(Into::into);
-    CaTlsConfig::default().with_extra_roots(roots)
+/// A file of certificates (PEM) to trust besides the public ones: for a relay on a
+/// private name, as in the lab.
+const ROOTS: &str = "DAEDALUS_RELAY_ROOTS";
+
+/// Whose word is taken for the name of a relay. Never for who a computer is: each
+/// proves that itself.
+fn trusted() -> CaTlsConfig {
+    let read = |file| CertificateDer::pem_file_iter(file)?.collect::<Result<Vec<_>, _>>();
+    let extra = std::env::var_os(ROOTS).map(read);
+    let extra = extra.unwrap_or(Ok(vec![])).unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "line: {ROOTS} cannot be read");
+        vec![]
+    });
+    CaTlsConfig::default().with_extra_roots(extra)
 }
 
 /// How often a path is used that says nothing, how long one may be silent,
@@ -314,7 +325,7 @@ pub(super) async fn bind(
         .secret_key(SecretKey::from_bytes(&setup.address_key))
         .alpns(protocols.iter().map(|p| p.to_vec()).collect())
         .transport_config(transport)
-        .ca_tls_config(trusted(setup))
+        .ca_tls_config(trusted())
         .relay_mode(RelayMode::Custom(relays))
         // Before it, a relay could use this computer's signature at another
         // relay.

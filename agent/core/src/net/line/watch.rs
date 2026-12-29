@@ -193,9 +193,13 @@ fn ways(connection: &Connection) -> Ways {
         relay,
     }
 }
+/// iroh chooses one path for all connections to a computer, and keeps a dead one that a
+/// connection of before had: then none of this line's is the chosen one, for good, and it
+/// goes by what is open.
 pub(super) fn how(connection: &Connection) -> Option<How> {
     let paths = connection.paths();
-    let used = paths.iter().find(|p| p.is_selected())?;
+    let chosen = paths.iter().find(|p| p.is_selected());
+    let used = chosen.or_else(|| paths.iter().next())?;
     Some(if used.is_relay() {
         How::Relay
     } else {

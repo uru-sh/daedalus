@@ -1,5 +1,5 @@
 # Every app on a network of its own, on a whole computer: the units of the test
-# host word for word, a door in Traefik's place (its unit's own podman, and what
+# host word for word, a door in the proxy's place (its unit's own podman, and what
 # it asks after its start), and a second computer that is outside. An app that
 # says it needs no internet, and one that says nothing and comes later.
 #
@@ -69,13 +69,16 @@ let
       "podman-rootless-ready.service" = {
         inherit (c.systemd.units."podman-rootless-ready.service") text wantedBy;
       };
-      "podman-network-traefik-net.service" = {
-        inherit (c.systemd.units."podman-network-traefik-net.service") text wantedBy;
+      ${home} = {
+        inherit (c.systemd.units.${home}) text wantedBy;
       };
     };
     environment.etc."daedalus/own-networks".text = c.environment.etc."daedalus/own-networks".text;
   };
-  inherit (quiet.systemd.services) podman-traefik;
+  door = quiet.fleet.offers.ingress.run;
+  # The network the home's own containers share with it.
+  home = "podman-network-${door}-net.service";
+  itsUnit = quiet.systemd.services."podman-${door}";
   folders = map (v: lib.head (lib.splitString ":" v)) (
     lib.concatMap (n: both.virtualisation.oci-containers.containers.${n}.volumes) parts
   );
@@ -110,26 +113,26 @@ pkgs.testers.runNixOSTest {
                 ExecStart = "${pkgs.coreutils}/bin/install -d -o ${apps.user} -g ${apps.group} ${lib.escapeShellArgs folders}";
               };
             };
-            podman-traefik = {
+            door = {
               wantedBy = [ "multi-user.target" ];
               after = [
                 "images-are-here.service"
-                "podman-network-traefik-net.service"
+                home
               ];
-              wants = [ "podman-network-traefik-net.service" ];
+              wants = [ home ];
               environment = {
                 HOME = apps.home;
                 XDG_RUNTIME_DIR = apps.runtimeDir;
               };
-              path = lib.mkForce (podman-traefik.path ++ [ "/run/wrappers" ]);
-              script = "exec podman run --rm --replace --name traefik --network traefik-net ${images.plain.reference} page";
+              path = lib.mkForce (itsUnit.path ++ [ "/run/wrappers" ]);
+              script = "exec podman run --rm --replace --name ${door} --network ${door}-net ${images.plain.reference} page";
               serviceConfig = {
                 User = apps.user;
                 Group = apps.group;
                 ExecStartPost = [
                   "${pkgs.coreutils}/bin/sleep 3"
                 ]
-                ++ podman-traefik.serviceConfig.ExecStartPost;
+                ++ itsUnit.serviceConfig.ExecStartPost;
               };
             };
           };
@@ -148,7 +151,7 @@ pkgs.testers.runNixOSTest {
         inherit (apps) user group home;
         run = apps.runtimeDir;
       }
-    }\nIMAGE = ${builtins.toJSON images.plain.reference}\nSIGN_IN = ${builtins.toJSON (lib.last (lib.splitString "/" quiet.fleet.sso.issuerUrl))}\nDOOR = ${builtins.toJSON "${lib.removeSuffix "0/24" quiet.fleet.bridgeSubnets.own-quiet}254"}\n"
+    }\nIMAGE = ${builtins.toJSON images.plain.reference}\nSIGN_IN = ${builtins.toJSON (lib.last (lib.splitString "/" quiet.fleet.sso.issuerUrl))}\nDOOR = ${builtins.toJSON door}\nDOOR_AT = ${builtins.toJSON "${lib.removeSuffix "0/24" quiet.fleet.bridgeSubnets.own-quiet}254"}\n"
     + builtins.readFile ../as-apps.py
     + builtins.readFile ./vm.py;
 }

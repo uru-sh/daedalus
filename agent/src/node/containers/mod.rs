@@ -63,6 +63,7 @@ use crate::util::{write_atomic, Access, LockExt, Shutdown};
 #[cfg(unix)]
 pub mod calls;
 mod change;
+mod closed;
 mod copies;
 mod files;
 mod goes;

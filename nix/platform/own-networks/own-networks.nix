@@ -66,7 +66,11 @@ let
   on = cfg.ownNetworks;
   own = lib.mapAttrs' (_: a: lib.nameValuePair a.network a) plan.apps;
   shut = lib.filterAttrs (_: a: a.closed) plan.apps;
-  door = cfg.offers.ingress.run or "traefik";
+  door = cfg.offers.ingress.run or "";
+  # Where the home's own containers meet it.
+  front = lib.findFirst (b: lib.elem door cfg.sharedBridges.${b}) door (
+    lib.attrNames cfg.sharedBridges
+  );
   # The last address is the door's: podman gives out the first ones.
   at =
     subnet: n: lib.concatStringsSep "." (lib.take 3 (lib.splitString "." subnet) ++ [ (toString n) ]);
@@ -201,7 +205,7 @@ in
       type = lib.types.attrsOf (lib.types.listOf lib.types.str);
       default = { };
       example = {
-        app-db = [ "pg" ];
+        numbers = [ "collector" ];
       };
       description = ''
         The networks many apps attach to, and the containers they go there for.
@@ -250,7 +254,7 @@ in
         if on && plan.joins ? ${"own-${r.app}"}.${door} then
           cfg.bridgeSubnets."own-${r.app}"
         else
-          cfg.bridgeSubnets.traefik
+          cfg.bridgeSubnets.${front}
       ) runs;
     };
     fromClosed = lib.mkOption {
@@ -258,7 +262,7 @@ in
       readOnly = true;
       description = ''
         For a rule of the door: the visit is from an app that says it needs no
-        internet. Null where there is none.
+        internet. Null where there is none. The door's own module refuses it.
       '';
       # What comes in by a port of this computer has the door's own address or
       # the network's first one, on whichever network podman takes.
@@ -286,37 +290,6 @@ in
       fleet.bridgeSubnets = lib.mapAttrs (
         n: _: lib.mkDefault (cfg.allocations.subnet n (usual.of n))
       ) own;
-
-      # A closed app is on the door's network and could ask the door for any
-      # page of the home. It gets the sign-in and no other.
-      fleet.traefikRawRules."own-networks.yml" = lib.mkIf (cfg.fromClosed != null) (
-        let
-          router = {
-            rule = "(${cfg.fromClosed})${lib.optionalString (signIn != "") " && !Host(`${signIn}`)"}";
-            priority = 1000000;
-            service = "noop@internal";
-            middlewares = [ "own-networks-nobody" ];
-          };
-        in
-        builtins.toJSON {
-          http = {
-            routers = {
-              own-networks = router // {
-                entryPoints = [
-                  "web"
-                  "cfweb"
-                  "traefik"
-                ];
-              };
-              own-networks-tls = router // {
-                entryPoints = [ "websecure" ];
-                tls.options = "tls-opts@file";
-              };
-            };
-            middlewares.own-networks-nobody.ipAllowList.sourceRange = [ "255.255.255.255/32" ];
-          };
-        }
-      );
 
       environment.etc.${listAt}.text = list;
 

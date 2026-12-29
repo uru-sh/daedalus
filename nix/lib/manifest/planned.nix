@@ -71,7 +71,7 @@ lib.mkMerge [
       bridge:
       let
         own = "own-${id}";
-        comes = fleet.ownNetworkPlan.joins ? ${own}.${fleet.offers.ingress.run or "traefik"};
+        comes = fleet.ownNetworkPlan.joins ? ${own}.${fleet.offers.ingress.run or ""};
       in
       fleet.bridgeSubnets.${if comes then own else bridge}
         or (throw "${id} asks for home.proxy, and its network ${bridge} has no subnet of its own. Say one (`subnet`).");

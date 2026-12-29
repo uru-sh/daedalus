@@ -26,7 +26,7 @@ let
       {
         fleet.networkRuns.caller = {
           inherit asks;
-          attachments = [ "traefik" ];
+          attachments = [ door ];
         };
         virtualisation.oci-containers.containers.caller = mkRootlessContainer {
           image = pin "caller";
@@ -48,12 +48,17 @@ let
   hosts = map (id: "podman-${id}") (
     lib.filter (id: before.systemd.units ? "podman-${id}.service") before.fleet.homeRuns
   );
-  waysIn = lib.filter (u: before.systemd.units ? "${u}.service") [
-    "podman-cloudflared"
-    "podman-pihole"
-    "podman-pocket-id"
-    "podman-wg-easy"
-  ];
+  # Those who come to no app: the ways in and the sign-in among them.
+  stays = lib.filter (
+    id:
+    !lib.any (hosts: hosts ? ${id}) (lib.attrValues (joins after))
+    && !lib.elem id (lib.concatLists (lib.attrValues after.fleet.sharedBridges))
+  ) (lib.filter (id: before.systemd.units ? "podman-${id}.service") after.fleet.homeRuns);
+  changed = a: b: lib.filter (u: text a u != text b u) hosts;
+  # Who lists the apps: what watches them.
+  lists = changed (with' [ { fleet.ownNetworks = false; } ]) off;
+  door = before.fleet.offers.ingress.run;
+  database = before.fleet.offers.database.run;
 in
 assert lib.assertMsg (failures after == [ ]) (toString (failures after));
 # No app is on a network that others share.
@@ -63,18 +68,21 @@ assert lib.all (id: !lib.any (b: lib.elem b (shared after)) (on after id)) (
 # On its own alone, which has no way out; the door comes to it, at its place.
 assert on after "quiet" == [ "own-quiet" ];
 assert lib.hasInfix " --internal " (makes after "own-quiet");
-assert lib.attrNames (joins after).own-quiet == [ "traefik" ];
+assert lib.attrNames (joins after).own-quiet == [ door ];
 assert lib.hasInfix
-  "join own-quiet-net traefik ${lib.removeSuffix "0/24" after.fleet.bridgeSubnets.own-quiet}254 "
+  "join own-quiet-net ${door} ${lib.removeSuffix "0/24" after.fleet.bridgeSubnets.own-quiet}254 "
   after.environment.etc."daedalus/own-networks".text;
 # One that says nothing has a network with a way out, where it is alone.
 assert
-  on after "metube" == [
-    "out-metube"
-    "own-metube"
+  on (with' (caller [ ])) "caller" == [
+    "out-caller"
+    "own-caller"
   ];
-assert lib.hasInfix " --opt=isolate=true " (makes after "out-metube");
-assert !lib.hasInfix " --internal " (makes after "out-metube");
+assert
+  let
+    made = makes (with' (caller [ ])) "out-caller";
+  in
+  lib.hasInfix " --opt=isolate=true " made && !lib.hasInfix " --internal " made;
 # It is held back before it runs.
 assert lib.all
   (
@@ -88,24 +96,29 @@ assert lib.all
   ];
 # The door gives it the sign-in and nothing else of the home.
 assert lib.hasInfix after.fleet.bridgeSubnets.own-quiet after.fleet.fromClosed;
-assert before.fleet.fromClosed == null && !(before.fleet.traefikRawRules ? "own-networks.yml");
-# An app that comes, or goes, restarts nobody for its network: only what lists the
-# apps (what watches them) is made anew, as it is without this.
-assert hosts != [ ] && lib.elem "podman-traefik" hosts && lib.elem "podman-pg" hosts;
+assert before.fleet.fromClosed == null;
+# An app that comes, or goes, restarts nobody for its network, but who lists the
+# apps, as it does without this.
+assert lib.elem "podman-${door}" hosts && lib.elem "podman-${database}" hosts;
 assert
   let
-    changed = a: b: lib.filter (u: text a u != text b u) hosts;
-    moved = lib.subtractLists (changed (with' [ { fleet.ownNetworks = false; } ]) off) (
-      changed before after
-    );
+    moved = lib.subtractLists lists (changed before after);
   in
   lib.assertMsg (moved == [ ]) "An app that comes restarts ${toString moved}.";
-assert lib.all (u: text before u == text after u) [
-  "podman-traefik"
-  "podman-pg"
+assert lib.all (id: text before "podman-${id}" == text after "podman-${id}") [
+  door
+  database
 ];
 # Nor does the change itself touch a way in.
-assert waysIn != [ ] && lib.all (u: text off u == text after u) waysIn;
+assert
+  let
+    moved = lib.intersectLists (map (id: "podman-${id}") stays) (
+      lib.subtractLists lists (changed off after)
+    );
+  in
+  lib.assertMsg (
+    lib.length stays >= 4 && moved == [ ]
+  ) "Of ${toString stays}, it restarts ${toString moved}.";
 # Off, it is what each app declares, and the promise is said not to be kept.
 assert
   off.fleet.ownNetworkPlan.attachments == lib.mapAttrs (_: r: r.attachments) off.fleet.networkPlan;

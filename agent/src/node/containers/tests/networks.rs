@@ -70,8 +70,11 @@ impl Real {
         self.python(who, &code).ok()
     }
     fn knows(&self, who: &str, name: &str) -> bool {
-        self.python(who, &format!("import socket; socket.gethostbyname('{name}')"))
-            .is_ok()
+        self.python(
+            who,
+            &format!("import socket; socket.gethostbyname('{name}')"),
+        )
+        .is_ok()
     }
     fn outside(&self, who: &str) -> bool {
         let at = std::env::var("E2E_OUTSIDE").unwrap();
@@ -103,8 +106,8 @@ fn a_closed_app_is_alone_on_a_real_podman() {
         ("w1712-c", of("w1712-c", &[("web", true), ("fetch", false)])),
     ]);
     run(&f, &all).unwrap();
-    let [a, b, side, c, fetch] = ["a.web", "b.web", "b.side", "c.web", "c.fetch"]
-        .map(|n| format!("daedalus-w1712-{n}"));
+    let [a, b, side, c, fetch] =
+        ["a.web", "b.web", "b.side", "c.web", "c.fetch"].map(|n| format!("daedalus-w1712-{n}"));
     for who in [&a, &b, &side, &c, &fetch] {
         let up = (0..50).any(|_| {
             std::thread::sleep(Duration::from_millis(200));
@@ -131,7 +134,10 @@ fn a_closed_app_is_alone_on_a_real_podman() {
         (&fetch, &a, &at_a),
         (&fetch, &b, &at_b),
     ] {
-        assert!(real.visit(who, at).is_none(), "{who} reaches {name} at {at}");
+        assert!(
+            real.visit(who, at).is_none(),
+            "{who} reaches {name} at {at}"
+        );
         assert!(!real.knows(who, name), "{who} finds {name}");
     }
 

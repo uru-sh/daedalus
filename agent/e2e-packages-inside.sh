@@ -269,7 +269,7 @@ case_cut() {
   take_off
   said '^PLAN Some'
   # All of it, or it says why not: never that nothing came.
-  if grep -q '^GONE Ok' /tmp/said; then whole; else said '^GONE Err\(Failed'; fi
+  if grep -q '^GONE Ok' /tmp/said; then whole; else said '^GONE Err\(Failed.*install Daedalus again'; fi
   add | tee /tmp/said
   said 'finishing what Daedalus left half done'
   there podman "$NEEDS"

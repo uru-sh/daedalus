@@ -378,7 +378,7 @@ nix run .#prove-images -- /etc/nixos .     # on the server, from a checkout of t
 ```
 
 and a commit of the file. `tested/prove.sh` says what counts as proven; it takes
-only images a public module names in its `module.json` with a `repository`, and
+only images the public catalog names (`module.json` with a `repository`, or `app.json`), and
 says which it left and why. Whether a version opens the data of the one before,
 and from which one it may be reached, is written by hand (`data`, `comesFrom`).
 The first apps of a new home get their version and size from this file too: the

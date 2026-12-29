@@ -3,6 +3,7 @@
 //! agent's controller/line.rs, the other one is node.rs.
 
 mod before;
+mod memory;
 mod node;
 
 use anyhow::Result;
@@ -15,6 +16,7 @@ use crate::meeting::address::{Address, Way};
 use crate::meeting::signed::Bytes32;
 
 pub use self::before::Before;
+pub use self::memory::Memory;
 pub use self::node::{way, Answers, NodeLine};
 
 /// Where a side keeps what outlives a restart.

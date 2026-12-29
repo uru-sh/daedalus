@@ -102,6 +102,7 @@ char *daedalus_meet_cancel(const char *handle);
  *    "proxy_port":443,
  *    "node":null | {"seed":"<64 hex>",
  *                   "controller":{"pin":"<fingerprint>","address":"a.b.c.d:7788"},
+ *                   "line":"<daedalus_line_kept's last answer>"|null,
  *                   "hello":{"hostname":"…","os":"ios"|"ipados","arch":"arm64",
  *                            "agent_version":"1.0.0","model":"iPhone17,1",
  *                            "os_name":"iOS" (optional),"os_version":"27.0" (optional)}}}
@@ -165,12 +166,17 @@ char *daedalus_report(const char *telemetry_json);
  *            "connected":bool,
  *            "controller":null | {"version":"…","hostname":"…"},
  *            "pin":"<fingerprint>"|null,
+ *            "way":"direct"|"relay"|"address"|null,
+ *            "line":bool,
  *            "error":"…"|null},
  *    "connections":<n>}
  * running turns false when iOS took the proxy's socket (the app was
  * suspended): start again. link.pin is the controller key trusted now: when
  * it differs from the config's, the controller rotated its key — keep the
- * new one and pass it from then on.
+ * new one and pass it from then on. link.way is how a connected link goes: the
+ * direct line, straight or by a relay, or the home's own address (on its
+ * network, or through the tunnel). link.line says whether the home can be called
+ * from anywhere: it told this phone how, on their first link.
  */
 char *daedalus_status(void);
 
@@ -184,6 +190,15 @@ char *daedalus_status(void);
  * The app deletes its keys afterwards either way.
  */
 char *daedalus_leave(void);
+
+/*
+ * What the direct line to the home needs at the next start, for node.line:
+ *   {"ok":"<text>"|null}     null when nothing runs, or before pairing
+ * With it the phone reaches its home from anywhere. Read it with every status
+ * and before daedalus_stop, keep it in the Keychain when it changed, and delete it
+ * with the pairing. It holds a key: never log it.
+ */
+char *daedalus_line_kept(void);
 
 /* Stop everything and wait for its threads. Idempotent. */
 void daedalus_stop(void);

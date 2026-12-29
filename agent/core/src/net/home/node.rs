@@ -416,6 +416,11 @@ impl NodeLine {
         self.now.lock_ok().away
     }
 
+    /// How the line that is up goes.
+    pub fn way(&self) -> Option<Way> {
+        way(&self.now.lock_ok().up()?.held)
+    }
+
     /// Whether a line is up, for a link that goes the way of before.
     pub fn better(&self, pin: &[u8; 32]) -> bool {
         let held = self.now.lock_ok().up();
@@ -440,9 +445,11 @@ impl NodeLine {
         self.now.lock_ok().line.clone()
     }
 
+    /// For good, until `open`: nobody calls any more.
     pub fn close(&self) {
         let line = {
             let mut now = self.now.lock_ok();
+            now.open = None;
             now.end();
             now.line.take()
         };

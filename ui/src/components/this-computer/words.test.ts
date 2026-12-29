@@ -39,6 +39,7 @@ describe('what this phone says about itself', () => {
   const p = {
     box: 'box.example',
     link: 'approved',
+    way: null,
     handshake: 20,
     endpoint: '192.0.2.1:51820',
     address: '10.0.0.7',
@@ -62,11 +63,16 @@ describe('what this phone says about itself', () => {
     expect(new Set(why).size).toBe(3)
   })
   it('the way home, a row each', () => {
-    const tunnel = (q: Partial<ThisPhone>, l: Link = at({})) => wayHome({ ...p, ...q }, l)[0]?.v
+    const row = (k: string, q: Partial<ThisPhone>, l: Link = at({})) =>
+      wayHome({ ...p, ...q }, l).find((r) => r.k === k)?.v
+    const tunnel = (q: Partial<ThisPhone>, l: Link = at({})) => row('VPN', q, l)
     expect(tunnel({})).toBe('Up')
     expect(tunnel({ handshake: 400 })).toBe('Silent')
     expect(tunnel({ handshake: null })).toBe('Not up yet')
     expect(tunnel({}, at({ trouble: 'offline' }))).toBe('No network')
+    expect(tunnel({ endpoint: null })).toBeUndefined()
+    expect(row('How it goes', {})).toBeUndefined()
+    expect(row('How it goes', { way: 'relay' })).toContain('relay')
     expect(wayHome({ ...p, error: 'x' }, at({})).at(-1)).toEqual({ k: 'Last error', v: 'x' })
   })
 })

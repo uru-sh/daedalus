@@ -22,6 +22,11 @@
 //!
 //! It is on the link only while its app runs, so the controller treats its
 //! absence as ordinary (agent/src/controller/link/).
+//!
+//! **The way home** is the direct line (net/home/node.rs) once the home said how it
+//! is called: from anywhere, with no tunnel. The home's address, on its own network or
+//! through the tunnel, is tried beside it, a moment later. Whichever answers first
+//! has the link, and a link by the address moves over when the line is up.
 
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -29,19 +34,33 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::client::{open, take_rotate, visit, Ended, Opened};
+use super::client::{open_on, take_rotate, visit, Ended, Opened};
 use super::conn::Conn;
-use super::tls::{self, Recv};
-use super::wire::{self, name, Accepted, ControllerId, Hello, Incoming, NodeState, StateEvent};
-use super::{LinkState, BACKOFF_MAX, BACKOFF_MIN, DEAD_AFTER, HEARTBEAT};
+use super::tls::{self, ConnectError, Recv};
+use super::wire::{
+    self, name, Accepted, ControllerId, Hello, Incoming, NodeState, StateEvent, Welcome,
+};
+use super::{LinkState, Way, BACKOFF_MAX, BACKOFF_MIN, DEAD_AFTER, HANDSHAKE_TIMEOUT, HEARTBEAT};
 use crate::identity::{digest, format_fingerprint, Identity};
 use crate::ipc::rpc::{ApiError, ErrorCode, Request, Response};
 use crate::ipc::MAX_LINE;
-use crate::net::Dialer;
+use crate::net::home::{NodeLine, Store, Told};
+use crate::net::line::Who;
+use crate::net::{Dialer, Sock};
 use crate::util::{LockExt, Shutdown};
 
-/// The id of `leave`, the one request a light node sends after `hello` (1).
+/// The ids of the requests a light node sends after `hello` (1).
 const LEAVE_ID: u64 = 2;
+const LINE_ID: u64 = 3;
+/// What the line has for itself before the home's address is tried too. Straight
+/// to a home on the same network it takes a tenth of this.
+const LINE_FIRST: Duration = Duration::from_millis(1500);
+/// And how long both have. Through a relay a call takes up to four seconds.
+const BOTH: Duration = Duration::from_secs(10);
+/// How often both are looked at.
+const LOOK: Duration = Duration::from_millis(50);
+/// How long a visit over the line waits for the home's yes.
+const VISIT: Duration = Duration::from_secs(5);
 
 /// The slowest a push waits when nothing changed.
 pub const PUSH_EVERY: Duration = Duration::from_secs(60);
@@ -84,12 +103,18 @@ pub struct LightStatus {
     /// gave, until a signed rotation moves it — the host keeps what it
     /// reads here.
     pub pin: String,
+    /// How the link goes, while one is open.
+    pub way: Option<Way>,
+    /// Whether the home said how it is called from anywhere.
+    pub line: bool,
     /// What went wrong last.
     pub error: Option<String>,
 }
 
 struct State {
     status: LightStatus,
+    /// The link goes over the line.
+    by_line: bool,
     pin: [u8; 32],
     /// The document to push, and its generation: bumped by every `report`.
     telemetry: Option<(Arc<str>, u64)>,
@@ -102,7 +127,8 @@ struct State {
 /// A light node's link (module doc): made once, run on a thread of the
 /// host's, fed and read from any other.
 pub struct Light {
-    client: tls::Client,
+    client: Arc<tls::Client>,
+    line: NodeLine,
     dialer: Dialer,
     address: String,
     hello: Hello,
@@ -113,20 +139,24 @@ pub struct Light {
 impl Light {
     /// The link of `id` to the controller at `address` (`host:port`), which
     /// must prove the key `pin` names. `hello` is sent as given, with this
-    /// key's node id.
+    /// key's node id. `store` is where the line is kept for the next start.
     pub fn new(
         id: &Identity,
         dialer: Dialer,
         address: String,
         pin: [u8; 32],
         mut hello: Hello,
+        store: Arc<dyn Store>,
     ) -> anyhow::Result<Arc<Self>> {
         hello.proto = wire::PROTO;
         hello.node_id = id.node_id();
         hello.kind = Some(wire::NodeKind::Light);
         hello.check().map_err(|e| anyhow::anyhow!("hello: {e}"))?;
+        let line = NodeLine::default();
+        line.open(store, id.clone(), Who::Phone);
         Ok(Arc::new(Self {
-            client: tls::Client::new(id)?,
+            client: Arc::new(tls::Client::new(id)?),
+            line,
             dialer,
             address,
             hello,
@@ -137,6 +167,7 @@ impl Light {
                     pin: format_fingerprint(&pin),
                     ..LightStatus::default()
                 },
+                by_line: false,
                 pin,
                 telemetry: None,
                 leave: None,
@@ -153,7 +184,7 @@ impl Light {
     }
 
     /// A request to an app of the home, as this phone (`visit`).
-    pub fn visit(&self) -> Result<super::stream::Stream, String> {
+    pub fn visit(&self) -> Result<Sock, String> {
         let pin = {
             let state = self.state.lock_ok();
             if state.status.state != Some(LinkState::Approved) {
@@ -161,11 +192,29 @@ impl Light {
             }
             state.pin
         };
-        visit(&self.dialer, &self.client, &self.address, pin)
+        if !self.line.better(&pin) {
+            return visit(&self.dialer, &self.client, &self.address, pin).map(Sock::Tls);
+        }
+        let came = self.line.any(name::VISIT, VISIT);
+        came.map(Sock::Line).map_err(|e| {
+            if e.no.is_none() {
+                // Silence: the line is dead, and the link looks for another way.
+                self.line.failed();
+            }
+            e.to_string()
+        })
     }
 
     pub fn status(&self) -> LightStatus {
-        self.state.lock_ok().status.clone()
+        let state = self.state.lock_ok();
+        let mut status = state.status.clone();
+        let way = || match state.by_line {
+            true => self.line.way(),
+            false => Some(Way::Address),
+        };
+        status.way = status.connected.then(way).flatten();
+        status.line = self.line.knows(&state.pin);
+        status
     }
 
     /// A new telemetry document: pushed now if the link is up and approved,
@@ -227,8 +276,32 @@ impl Light {
         f(&mut self.state.lock_ok().status);
     }
 
-    /// The link's thread: one connection after another until `stop`.
+    /// The link's thread: one connection after another until `stop`, and the
+    /// line called beside it.
     pub fn run(&self, stop: &Shutdown) {
+        let over = Shutdown::new();
+        std::thread::scope(|s| {
+            let calls = std::thread::Builder::new().name("line-calls".into());
+            let calls = calls.spawn_scoped(s, || self.line.keep_trying(&over, || self.calls()));
+            if let Err(e) = calls {
+                tracing::warn!(error = %e, "line: no thread to call the home");
+            }
+            self.connections(stop);
+            over.stop();
+            // A call under way ends with it.
+            self.line.close();
+        });
+    }
+
+    /// Whom the line calls: the home, while the link has none. A home that
+    /// removed this device is asked at its address alone.
+    fn calls(&self) -> Option<[u8; 32]> {
+        let state = self.state.lock_ok();
+        let not = state.by_line || state.left || state.status.state == Some(LinkState::Revoked);
+        (!not).then_some(state.pin)
+    }
+
+    fn connections(&self, stop: &Shutdown) {
         let mut backoff = self.cadence.backoff_min;
         loop {
             if stop.is_stopped() || self.state.lock_ok().left {
@@ -306,23 +379,117 @@ impl Light {
                     self.cadence.backoff_max
                 }
             };
-            if stop.wait(wait) {
-                return;
+            // No waiting for a home that just answered the line.
+            let (from, pin) = (Instant::now(), self.state.lock_ok().pin);
+            while from.elapsed() < wait && !self.line.better(&pin) {
+                if stop.wait(LOOK.min(wait.saturating_sub(from.elapsed()))) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// The home at its address, on a thread of its own: nobody waits for it once the
+    /// line answered.
+    fn at_address(
+        &self,
+        pin: [u8; 32],
+    ) -> mpsc::Receiver<Result<Result<Conn, ConnectError>, Ended>> {
+        let (tx, rx) = mpsc::sync_channel(1);
+        let (dialer, client, address) = (
+            self.dialer.clone(),
+            self.client.clone(),
+            self.address.clone(),
+        );
+        let dial = move || {
+            let conn = dialer
+                .connect(&address, HANDSHAKE_TIMEOUT)
+                .map_err(Ended::Failed)
+                .map(|sock| client.connect(sock, pin, HANDSHAKE_TIMEOUT));
+            let _ = tx.send(conn.map(|conn| conn.map(Conn::from)));
+        };
+        if let Err(e) = std::thread::Builder::new()
+            .name("link-dial".into())
+            .spawn(dial)
+        {
+            tracing::warn!(error = %e, "link: no thread for a call");
+        }
+        rx
+    }
+
+    /// The way home that answers first, and whether it is the line. The hello
+    /// goes to that one alone: a home keeps one link of a device.
+    fn reach(&self, pin: [u8; 32], stop: &Shutdown) -> Result<(Opened, bool), Ended> {
+        let began = Instant::now();
+        let known = self.line.knows(&pin);
+        let mut address = None;
+        let mut failed = None;
+        loop {
+            if stop.is_stopped() {
+                return Err(Ended::Stopped);
+            }
+            // Whoever answers there with another key is not this device's home.
+            if let Some((other, _)) = self.line.other() {
+                other.held().end();
+            }
+            if let Some(link) = self
+                .line
+                .better(&pin)
+                .then(|| self.line.link(&pin))
+                .flatten()
+            {
+                match open_on(link.prove(&self.client, pin), &self.hello) {
+                    Err(Ended::Failed(why)) => {
+                        self.line.failed();
+                        failed = Some(Ended::Failed(why));
+                    }
+                    came => return came.map(|opened| (opened, true)),
+                }
+            }
+            if address.is_none() && (!known || began.elapsed() >= LINE_FIRST) {
+                address = Some(self.at_address(pin));
+            }
+            let came = match &address {
+                Some(address) => address.recv_timeout(LOOK),
+                None if stop.wait(LOOK) => return Err(Ended::Stopped),
+                None => continue,
+            };
+            match came {
+                Ok(Ok(Ok(conn))) => {
+                    return open_on(Ok(conn), &self.hello).map(|opened| (opened, false))
+                }
+                Ok(Ok(no)) => failed = open_on(no, &self.hello).err(),
+                Ok(Err(e)) => failed = Some(e),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                // It said why already.
+                Err(mpsc::RecvTimeoutError::Disconnected) if stop.wait(LOOK) => {
+                    return Err(Ended::Stopped)
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {}
+            }
+            if (!known && failed.is_some()) || began.elapsed() >= BOTH {
+                let nobody = || Ended::Failed("your home does not answer".into());
+                return Err(failed.unwrap_or_else(nobody));
             }
         }
     }
 
     fn connect_once(&self, pin: [u8; 32], stop: &Shutdown) -> Ended {
-        let Opened {
-            mut conn,
-            welcome,
-            controller_key,
-        } = match open(&self.dialer, &self.client, &self.address, pin, &self.hello) {
-            Ok(o) => o,
+        let (
+            Opened {
+                mut conn,
+                welcome,
+                controller_key,
+            },
+            by_line,
+        ) = match self.reach(pin, stop) {
+            Ok(came) => came,
             Err(e) => return e,
         };
+        self.state.lock_ok().by_line = by_line;
         tracing::info!(
             address = %self.address,
+            by_line,
             state = welcome.state.as_str(),
             controller = %welcome.controller.hostname,
             "link: connected to the controller"
@@ -333,21 +500,27 @@ impl Light {
             l.controller = Some(welcome.controller.clone());
             l.error = None;
         });
-        let ended = self.converse(&mut conn, welcome.state, &controller_key, stop);
+        let ended = self.converse(&mut conn, &welcome, &controller_key, stop);
         if !matches!(ended, Ended::Stopped | Ended::Revoked) {
             conn.close();
         }
         self.set(|l| l.connected = false);
+        self.state.lock_ok().by_line = false;
         ended
     }
 
     fn converse(
         &self,
         conn: &mut Conn,
-        mut state: NodeState,
+        welcome: &Welcome,
         controller_key: &[u8; 32],
         stop: &Shutdown,
     ) -> Ended {
+        let mut state = welcome.state;
+        // The line has a beat of its own.
+        let quiet = matches!(conn, Conn::Talks(_));
+        let pin = digest(controller_key);
+        let mut fresh = true;
         // The generation pushed last, and when.
         let mut pushed: Option<(u64, Instant)> = None;
         let mut status_sent = false;
@@ -391,7 +564,19 @@ impl Light {
                     }
                 }
             }
-            if said.elapsed() >= self.cadence.heartbeat {
+            // A home of before ends the link at a question it does not know.
+            if state == NodeState::Approved && welcome.phone_line {
+                if let Some(ask) = self.line.ask(std::mem::take(&mut fresh)) {
+                    if let Err(e) = conn.send(&wire::request(LINE_ID, name::LINE, &ask)) {
+                        return Ended::Dropped(format!("a write failed: {e}"));
+                    }
+                    said = Instant::now();
+                }
+            }
+            if !quiet && leaving.is_none() && self.line.better(&pin) {
+                return Ended::Dropped("the line to the home is up".into());
+            }
+            if !quiet && said.elapsed() >= self.cadence.heartbeat {
                 if let Err(e) = conn.send(wire::HB_LINE) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
@@ -400,7 +585,7 @@ impl Light {
             let line = match conn.recv() {
                 Ok(Recv::Line(l)) => l,
                 Ok(Recv::Idle) => {
-                    if heard.elapsed() > self.cadence.dead_after {
+                    if !quiet && heard.elapsed() > self.cadence.dead_after {
                         return Ended::Dropped(format!(
                             "no word from the controller for {} s",
                             self.cadence.dead_after.as_secs()
@@ -440,7 +625,7 @@ impl Light {
                     let answer = match m.as_str() {
                         name::ROTATE => match take_rotate(controller_key, p) {
                             Ok(new) => {
-                                rotated = Some((digest(controller_key), digest(&new)));
+                                rotated = Some((pin, new));
                                 Response::ok(id, &Accepted { accepted: true })
                             }
                             Err(e) => {
@@ -462,8 +647,12 @@ impl Light {
                     }
                     said = Instant::now();
                     if let Some((from, new)) = rotated {
-                        conn.close();
-                        return Ended::Rotated { from, new };
+                        conn.close_gracefully(Duration::from_millis(500));
+                        self.line.follow(&new);
+                        return Ended::Rotated {
+                            from,
+                            new: digest(&new),
+                        };
                     }
                 }
                 Ok(Incoming::Answer {
@@ -484,6 +673,13 @@ impl Light {
                         }
                     }
                 }
+                Ok(Incoming::Answer {
+                    id: Some(LINE_ID),
+                    result: Ok(told),
+                }) => match serde_json::from_value::<Told>(told) {
+                    Ok(told) => self.line.told(controller_key, told),
+                    Err(e) => tracing::warn!(error = %e, "line: the home's answer"),
+                },
                 Ok(_) => {}
                 Err(e) => tracing::debug!(error = %e, "link: a line that is not a message"),
             }
@@ -495,7 +691,7 @@ impl Light {
 mod tests {
     use super::*;
     use crate::link::tls::{server_config, Tls};
-    use crate::link::wire::{RotateParams, Welcome};
+    use crate::link::wire::RotateParams;
     use std::net::TcpListener;
     use std::sync::mpsc;
 
@@ -523,6 +719,10 @@ mod tests {
             backoff_min: Duration::from_millis(50),
             backoff_max: Duration::from_millis(200),
         }
+    }
+
+    fn store() -> Arc<dyn Store> {
+        Arc::new(crate::net::home::Memory::default())
     }
 
     /// A controller that admits one connection at `state`, sends `after`
@@ -591,6 +791,8 @@ mod tests {
             let line = rx
                 .recv_timeout(until.saturating_duration_since(Instant::now()))
                 .unwrap_or_else(|_| panic!("no {what}"));
+            // These homes are of before: they end the link at that question.
+            assert!(!line.contains("\"m\":\"line\""), "{line}");
             if line.contains(what) {
                 return line;
             }
@@ -625,7 +827,7 @@ mod tests {
             &serde_json::json!({"command": "check_update"}),
         );
         let (addr, rx) = controller(&ctl, NodeState::Approved, vec![command]);
-        let link = Light::new(&me, Dialer::Direct, addr, pin, hello())
+        let link = Light::new(&me, Dialer::Direct, addr, pin, hello(), store())
             .unwrap()
             .with_cadence(fast());
         // Handed before the link is up: pushed once it is.
@@ -688,7 +890,7 @@ mod tests {
         );
         // Pending first: nothing but heartbeats.
         let (addr, rx) = controller(&ctl, NodeState::Pending, vec![]);
-        let link = Light::new(&me, Dialer::Direct, addr, pin, hello())
+        let link = Light::new(&me, Dialer::Direct, addr, pin, hello(), store())
             .unwrap()
             .with_cadence(fast());
         link.report(&serde_json::json!({"sampled_at": "t0"}))
@@ -706,7 +908,7 @@ mod tests {
 
         // Approved on the open connection: the document goes up.
         let (addr, rx) = controller(&ctl, NodeState::Pending, vec![approve]);
-        let link = Light::new(&me, Dialer::Direct, addr, pin, hello())
+        let link = Light::new(&me, Dialer::Direct, addr, pin, hello(), store())
             .unwrap()
             .with_cadence(fast());
         link.report(&serde_json::json!({"sampled_at": "t0"}))
@@ -724,7 +926,7 @@ mod tests {
         let pin = digest(ctl.public_key().as_bytes());
         // The controller proves another key than the pin.
         let (addr, _rx) = controller(&other, NodeState::Approved, vec![]);
-        let link = Light::new(&me, Dialer::Direct, addr, pin, hello())
+        let link = Light::new(&me, Dialer::Direct, addr, pin, hello(), store())
             .unwrap()
             .with_cadence(fast());
         let (stop, thread) = start(&link);
@@ -747,7 +949,7 @@ mod tests {
             },
         );
         let (addr, _rx) = controller(&ctl, NodeState::Approved, vec![revoke]);
-        let link = Light::new(&me, Dialer::Direct, addr, pin, hello())
+        let link = Light::new(&me, Dialer::Direct, addr, pin, hello(), store())
             .unwrap()
             .with_cadence(fast());
         let (stop, thread) = start(&link);
@@ -771,7 +973,7 @@ mod tests {
             )
         };
         let (addr, rx) = controller(&ctl, NodeState::Approved, vec![rotate(&me, 8)]);
-        let link = Light::new(&me, Dialer::Direct, addr, pin, hello())
+        let link = Light::new(&me, Dialer::Direct, addr, pin, hello(), store())
             .unwrap()
             .with_cadence(fast());
         let (stop, thread) = start(&link);
@@ -781,7 +983,7 @@ mod tests {
         thread.join().unwrap();
 
         let (addr, rx) = controller(&ctl, NodeState::Approved, vec![rotate(&ctl, 9)]);
-        let link = Light::new(&me, Dialer::Direct, addr, pin, hello())
+        let link = Light::new(&me, Dialer::Direct, addr, pin, hello(), store())
             .unwrap()
             .with_cadence(fast());
         let (stop, thread) = start(&link);
@@ -797,6 +999,14 @@ mod tests {
     fn a_hello_out_of_bounds_makes_no_link() {
         let mut h = hello();
         h.os = "i os".into();
-        assert!(Light::new(&id(4), Dialer::Direct, "127.0.0.1:1".into(), [0; 32], h).is_err());
+        assert!(Light::new(
+            &id(4),
+            Dialer::Direct,
+            "127.0.0.1:1".into(),
+            [0; 32],
+            h,
+            store()
+        )
+        .is_err());
     }
 }

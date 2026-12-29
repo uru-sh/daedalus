@@ -2302,6 +2302,7 @@ fn spawn_light(
         ctl.listener.local_addr.to_string(),
         pin_of(&ctl.id),
         phone_hello(),
+        Arc::new(daedalus_core::net::home::Memory::default()),
     )
     .unwrap()
     .with_cadence(LightCadence {

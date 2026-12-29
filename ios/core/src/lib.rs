@@ -30,9 +30,13 @@
 //! (`Light::visit`), and that front reads the request, knows the app by its
 //! name and answers.
 //!
-//! **A home without a domain** has no tunnel and no HTTPS of its own. Its link
-//! answers at its address on the home network, and everything goes over it: its
-//! pages are one more app of its front, so both proxies lead there.
+//! **From anywhere** the link goes over the direct line (agent/core/src/net/SPEC.md)
+//! once the home said how it is called, and the apps with it: straight to the home
+//! where the networks allow it, else by a relay, which cannot read it. What the line
+//! needs for the next start the app keeps (`Node::line_kept`).
+//!
+//! **A home without a domain** has no tunnel and no HTTPS of its own. Everything goes
+//! over the link: its pages are one more app of its front, so both proxies lead there.
 //!
 //! **One copy of the protocol.** The key, the tunnel, the link's TLS, wire
 //! and a light node's conversation are the shared crate's (agent/core),
@@ -57,7 +61,8 @@ use serde_json::Value;
 
 use daedalus_core::link::light::Light;
 use daedalus_core::link::wire::ControllerId;
-use daedalus_core::link::{LinkState, TunnelStatus};
+use daedalus_core::link::{LinkState, TunnelStatus, Way};
+use daedalus_core::net::home::Memory;
 use daedalus_core::net::Dialer;
 use daedalus_core::tunnel::Tunnel;
 use daedalus_core::util::Shutdown;
@@ -81,6 +86,7 @@ pub struct Node {
 
 struct Link {
     light: Arc<Light>,
+    line: Arc<Memory>,
     stop: Shutdown,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -107,19 +113,31 @@ impl From<&Proxy> for ProxyInfo {
 /// `http://photos.localhost` has no port in it, and that is this one.
 const APPS_PORT: u16 = 80;
 
+/// How often the apps look for a link that is not there yet. A line that died under a
+/// visit has ended the link by then.
+const LINK_LOOK: Duration = Duration::from_millis(300);
+
 /// To the home's front, whichever app is asked for.
 struct Apps(Arc<Light>);
 impl proxy::Dial for Apps {
     fn dial(&self, _: u16, within: Duration) -> Result<Box<dyn proxy::Remote>, String> {
         let until = Instant::now() + within;
+        let mut why = "your home does not answer".to_string();
         loop {
-            // The page asks as soon as the app is there, the link a moment later.
-            let connecting = self.0.status().state == Some(LinkState::Connecting);
-            match self.0.visit() {
-                Err(_) if connecting && Instant::now() < until => {
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                came => return Ok(Box::new(came?)),
+            let link = self.0.status();
+            match link.state {
+                Some(LinkState::Approved) if link.connected => match self.0.visit() {
+                    Ok(came) => return Ok(Box::new(came)),
+                    Err(no) => why = no,
+                },
+                // The page asks as soon as the app is there, the link a moment later.
+                Some(LinkState::Connecting | LinkState::Approved) => {}
+                _ => return Err(link.error.unwrap_or(why)),
+            }
+            std::thread::sleep(LINK_LOOK);
+            // The home said no itself: asking again changes nothing.
+            if Instant::now() >= until || (link.connected && self.0.status().connected) {
+                return Err(why);
             }
         }
     }
@@ -153,6 +171,11 @@ pub struct LinkView {
     /// trusted key signed): the app keeps what it reads here and passes it
     /// as `controller.pin` from then on. Null while off.
     pub pin: Option<String>,
+    /// How the link goes while it is connected: `direct` and `relay` are the line,
+    /// `address` the home's own address, on its network or through the tunnel.
+    pub way: Option<Way>,
+    /// Whether the home said how it is called from anywhere.
+    pub line: bool,
     pub error: Option<String>,
 }
 
@@ -178,6 +201,8 @@ impl LinkView {
             connected: false,
             controller: None,
             pin: None,
+            way: None,
+            line: false,
             error: None,
         }
     }
@@ -256,6 +281,12 @@ impl Node {
         self.link.as_ref().map(|l| Arc::clone(&l.light))
     }
 
+    /// What the next start's `node.line` must be. It holds a key: the Keychain's, and
+    /// never a log's.
+    pub fn line_kept(&self) -> Option<String> {
+        self.link.as_ref().map(|l| l.line.text())
+    }
+
     pub fn status(&self) -> Status {
         let link = self.link.as_ref().map_or_else(LinkView::off, Link::view);
         Status {
@@ -300,8 +331,17 @@ impl Drop for Node {
 
 impl Link {
     fn start(node: config::CheckedNode, dialer: Dialer) -> Result<Self, String> {
-        let light = Light::new(&node.identity, dialer, node.address, node.pin, node.hello)
-            .map_err(|e| format!("the link: {e:#}"))?;
+        let line = Arc::new(Memory::new(&node.line));
+        let kept = Arc::clone(&line) as Arc<_>;
+        let light = Light::new(
+            &node.identity,
+            dialer,
+            node.address,
+            node.pin,
+            node.hello,
+            kept,
+        )
+        .map_err(|e| format!("the link: {e:#}"))?;
         let stop = Shutdown::new();
         let thread = {
             let (light, stop) = (Arc::clone(&light), stop.clone());
@@ -312,6 +352,7 @@ impl Link {
         };
         Ok(Self {
             light,
+            line,
             stop,
             thread: Some(thread),
         })
@@ -324,6 +365,8 @@ impl Link {
             connected: s.connected,
             controller: s.controller.map(Into::into),
             pin: Some(s.pin),
+            way: s.way,
+            line: s.line,
             error: s.error,
         }
     }

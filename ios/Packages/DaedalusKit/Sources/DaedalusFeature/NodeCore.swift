@@ -49,6 +49,10 @@ nonisolated struct CoreStatus: Decodable, Hashable, Sendable {
         var connected: Bool?
         /// The controller key trusted now: it moves when the controller rotates its key.
         var pin: String?
+        /// How it goes while connected: direct | relay | address.
+        var way: String?
+        /// Whether the home can be called from anywhere.
+        var line: Bool?
         var error: String?
     }
 }
@@ -63,6 +67,8 @@ nonisolated struct CoreConfig: Encodable, Sendable {
     struct Node: Encodable, Sendable {
         var seed: String
         var controller: API.Controller
+        /// What `lineKept` said last.
+        var line: String?
         var hello: Hello
     }
 
@@ -134,6 +140,12 @@ nonisolated enum NodeCore {
     @concurrent
     static func leave() async -> Bool {
         (try? unwrap(daedalus_leave(), as: Sent.self, doing: "leave"))?.sent ?? false
+    }
+
+    /// What the next start needs for the direct line home. It holds a key: the Keychain's alone.
+    @concurrent
+    static func lineKept() async -> String? {
+        try? JSONDecoder().decode(Answer<String>.self, from: take(daedalus_line_kept())).ok
     }
 
     @concurrent

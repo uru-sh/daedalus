@@ -14,18 +14,51 @@ use daedalus_plan::places;
 #[serde(default)]
 pub(super) struct Data {
     /// By folder: who wrote in it, the first one first.
-    by: BTreeMap<String, String>,
+    pub(super) by: BTreeMap<String, String>,
     /// What an older version did to what a newer one kept.
-    spoiled: Vec<String>,
+    pub(super) spoiled: Vec<String>,
     /// The copy the step now begun makes.
     pub(super) copying: Option<String>,
     /// The disk is full, or it copies at once.
-    no_copy: bool,
+    pub(super) no_copy: bool,
     at_once: bool,
     /// A folder that cannot be moved to.
-    stuck: Option<String>,
+    pub(super) stuck: Option<String>,
+    /// The record cannot be written while half a copy is there.
+    pub(super) jam: bool,
+    /// A disk that goes while a copy is made.
+    pub(super) leaves: Option<String>,
+    /// Every record that was written.
+    pub(super) saves: Vec<State>,
     /// How long the apps that say nothing still take.
     wakes: Option<Duration>,
+}
+
+/// The record as its files have it. A copy is said to be back only once that is
+/// on the disk.
+pub(super) fn save(w: &mut World, state: &State) -> Result<(), String> {
+    if w.data.jam && w.data.by.values().any(|by| by == "half") {
+        return Err(NO.into());
+    }
+    let was = |id: &str| w.disk.copies.iter().find(|c| c.id == id).map(|c| c.stage);
+    let mut all = state.copies.iter();
+    if all.any(|c| c.stage == Stage::Gone && was(&c.id) == Some(Stage::Back)) {
+        let last = |what: &str| w.did.iter().rposition(|c| c.starts_with(what));
+        assert!(last("written") > last("unshare mv"), "not on the disk yet");
+    }
+    let (record, kept) = state.apart();
+    w.disk = record.with(kept);
+    w.data.saves.push(state.clone());
+    Ok(())
+}
+
+pub(super) fn back(f: &Fake) {
+    f.runner().go_back("a", true).unwrap();
+}
+
+pub(super) fn undo() -> Ask {
+    let app = "a".into();
+    Ask::Undo { app, copy: false }
 }
 
 const NO: &str = "exit 1: no space left on device";
@@ -114,6 +147,9 @@ pub(super) fn podman(w: &mut World, a: &[&str]) -> Result<String, String> {
                 "{from} is written while it is copied"
             );
             assert!(!w.folders.contains_key(*to), "a copy into another one");
+            if let Some(disk) = w.data.leaves.take() {
+                w.disks.remove(&disk);
+            }
             if w.data.no_copy {
                 w.data.copying = Some(to.to_string());
                 cut(w);
@@ -141,46 +177,46 @@ pub(super) fn podman(w: &mut World, a: &[&str]) -> Result<String, String> {
 // ── what the tests ask ────────────────────────────────────────────────────
 
 /// Where the folder `data` of an app is.
-fn at(app: &str) -> String {
+pub(super) fn at(app: &str) -> String {
     format!("{}/data", kept(app))
 }
 
-fn kept(app: &str) -> String {
+pub(super) fn kept(app: &str) -> String {
     places::home("/d", app, Kind::State)
 }
 
-fn by(f: &Fake, path: &str) -> String {
+pub(super) fn by(f: &Fake, path: &str) -> String {
     let w = f.0.borrow();
     assert!(w.folders.contains_key(path), "{path} is gone");
     w.data.by.get(path).cloned().unwrap_or_default()
 }
 
 /// The copies on the disk, each with who wrote it.
-fn copies(f: &Fake) -> Vec<String> {
+pub(super) fn copies(f: &Fake) -> Vec<String> {
     let w = f.0.borrow();
     let all = w.folders.keys().filter(|p| p.contains("/.before/"));
     let all = all.filter_map(|p| w.data.by.get(p).cloned());
     all.collect()
 }
 
-fn stages(f: &Fake) -> Vec<Stage> {
+pub(super) fn stages(f: &Fake) -> Vec<Stage> {
     let w = f.0.borrow();
     w.disk.copies.iter().map(|c| c.stage).collect()
 }
 
-fn runs_a() -> Fake {
+pub(super) fn runs_a() -> Fake {
     let f = Fake::new();
     run(&f, &runs('a')).unwrap();
     assert_eq!((by(&f, &at("a")), copies(&f)), ("a".into(), vec![]));
     f
 }
 
-fn fails(f: &Fake) {
+pub(super) fn fails(f: &Fake) {
     f.0.borrow_mut().broken.insert(image('c'));
 }
 
 /// Whichever version runs has what it can open, and nothing half made is left.
-fn sound(f: &Fake, step: &str) {
+pub(super) fn sound(f: &Fake, step: &str) {
     let w = f.0.borrow();
     assert!(w.data.spoiled.is_empty(), "{step}: {:?}", w.data.spoiled);
     let done = |c: &&crate::node::containers::state::Copied| c.stage != Stage::Kept;
@@ -308,7 +344,6 @@ fn a_cut_at_any_step_leaves_a_version_and_what_it_can_open() {
         move_on(&f).unwrap();
         f
     };
-    let back = |f: &Fake| f.runner().go_back(true).unwrap();
     cut_everywhere(&there, &back, &whole);
     // Switched off in the middle of it: what is kept is the old version's.
     let off = |f: &Fake| f.runner().off().unwrap();
@@ -494,13 +529,13 @@ fn what_people_saved_after_it_came_up_is_never_thrown_away_by_itself() {
     }
     assert!(by(&f, &at("a")).starts_with("ac+NEW"));
     // Going back is a person's, who is told the price first.
-    let said = f.runner().undo().unwrap_err();
+    let said = f.runner().go_back("a", false).unwrap_err();
     assert!(
         said.contains("what was saved in it since then is lost"),
         "{said}"
     );
     assert!(by(&f, &at("a")).starts_with("ac+NEW"));
-    f.runner().go_back(true).unwrap();
+    f.runner().go_back("a", true).unwrap();
     assert_eq!((by(&f, &at("a")), copies(&f)), ("a".into(), vec![]));
     assert_eq!(f.0.borrow().disk.current, Some(runs('a')));
     sound(&f, "back");
@@ -522,8 +557,8 @@ fn without_a_copy_nothing_goes_back_to_a_version_that_cannot_open_it() {
     days(&f, 8);
     assert!(copies(&f).is_empty() && stages(&f).is_empty());
     for copy in [false, true] {
-        let why = f.runner().go_back(copy).unwrap_err();
-        assert!(why.contains("There is no copy from before"), "{why}");
+        let why = f.runner().go_back("a", copy).unwrap_err();
+        assert!(why.contains("There is no copy"), "{why}");
     }
     assert_eq!((f.running(), by(&f, &at("a"))), (ran, "ac".into()));
 }

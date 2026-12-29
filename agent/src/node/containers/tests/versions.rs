@@ -171,7 +171,7 @@ fn an_update_that_starts_stays_and_one_that_does_not_goes_back() {
     assert_eq!(f.running()["daedalus-a.web"].0, image('c'));
     // The other app did not notice any of it.
     assert_eq!(f.born("daedalus-b.web"), born);
-    f.runner().go_back(true).unwrap();
+    f.runner().go_back("a", true).unwrap();
     assert_eq!(f.0.borrow().disk.current, Some(both));
 }
 
@@ -210,7 +210,7 @@ fn an_order_of_the_home_takes_no_app_back_to_an_older_version() {
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
     // Its owner went back: so it stays.
     move_on(&f).unwrap();
-    f.runner().go_back(true).unwrap();
+    f.runner().go_back("a", true).unwrap();
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
     ordered(&f, &plan(&[]), &[]);
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));

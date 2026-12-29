@@ -97,7 +97,7 @@ const versionOf = (r: ContainerApp | undefined): LineRow[] => [
           sub: (
             <>
               To go back to it, in a terminal on that computer:{' '}
-              <Code copy>sudo daedalus-agent containers undo with-copy</Code> What was saved since
+              <Code copy>sudo daedalus-agent containers undo {r.id} with-copy</Code> What was saved since
               then is lost.
             </>
           ),
@@ -117,7 +117,7 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
     newer?.changes_data === true
       ? setAsking({
           title: `Update ${name} to ${newer.version}?`,
-          detail: `The new version may change what ${name} has kept, so a copy is made first${newer.copy === null ? '' : ` (${bytes(newer.copy)})`}. It is closed for a few minutes. If the new version does not start, the one before comes back with everything as it was.${of.copy === null ? '' : ' The copy from the update before is deleted once it runs.'}`,
+          detail: `The new version may change what ${name} has kept, so a copy is made first. It may take ${newer.copy === null ? 'as much as it keeps' : bytes(newer.copy)} of free disk, and the larger it is the longer. ${name} is closed until the new version answers. If the new version does not start, the one before comes back with everything as it was.${of.copy === null ? '' : ' The copy from the update before is deleted once it runs.'}`,
           yes: 'Update',
           go,
         })

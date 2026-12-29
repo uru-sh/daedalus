@@ -850,14 +850,17 @@ what it was tried on.
   by itself within seconds of the disk's return.
 - **An apply is a difference**: a run whose revision is the same is not
   touched. One that does not start puts back what ran, as does an agent
-  killed on the way, at its next start. `undo` goes back one plan.
+  killed on the way, at its next start. `undo APP` takes one app
+  back over its last change, and touches no other.
 - **A copy first.** Before a version that may change what an app keeps
   (`data` in `agent/pins/README.md`; every image that is not on the list), the app
   stops and its folders of the kind `state` are copied, at once where the file
-  system can. The new version then has half an hour to answer; if it stops or does
-  not, the one before comes back *with* the copy. Once it answers, the copy is kept
-  for a week and only a person goes back to it (`undo with-copy`): what was saved
-  since is lost. No room for the copy, no update. `copies.rs` holds the rules.
+  system can. The new version then has half an hour to answer, and no other app is
+  looked after meanwhile; if it stops or does not, the one before comes back *with*
+  the copy. An app that says nowhere when it is ready has answered once it ran for
+  some seconds. Then the copy is kept for a week and only a person goes back to it
+  (`undo APP with-copy`): what was saved since is lost. No room for the copy, or an
+  app that waits for a disk: no update. `copies.rs` holds the rules.
 - **An app may have several parts**, on a network of its own. They start in the
   order `dependsOn` says, each once the ones before it are ready, and one that
   dies comes back alone. A part that is not ready within three minutes fails an
@@ -965,8 +968,10 @@ daedalus-agent allow [on NAME | off NAME]
 daedalus-agent containers on|off|status
                                     (Linux, macOS) whether this machine runs apps for the box, and which run
 daedalus-agent check FOLDER         is this folder an app? What is wrong in it, in words
-daedalus-agent containers check FILE | apply FILE | undo [with-copy]
-                                    (Linux, macOS, root) a machine's plan: could it run, run it, go back
+daedalus-agent containers check FILE | apply FILE
+                                    (Linux, macOS, root) a machine's plan: could it run, run it
+daedalus-agent containers undo APP [with-copy]
+                                    (Linux, macOS, root) an app as it ran before its last change, or with its copy
 daedalus-agent containers update APP
                                     (Linux, macOS) an app on its newer tested version, or back if it does not start
 daedalus-agent containers place APP FOLDER [PATH]

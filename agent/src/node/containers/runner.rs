@@ -28,7 +28,6 @@
 //! made, never handed over, never removed. While the disk recorded for it is
 //! not the one there, its app waits, stopped, and the other apps run.
 
-use super::copies::NO_COPY;
 use super::render::{self, Here, Rendered, MACHINE, REVISION};
 use super::state::{nothing, Made, State};
 use super::tested::{self, Tested};
@@ -204,7 +203,7 @@ pub struct Containers<M> {
     pub state: State,
     /// As it is on disk.
     saved: State,
-    checked: Option<Plan>,
+    pub(super) checked: Option<Plan>,
     /// Apps whose copy is not back in its place yet, and why (copies.rs).
     pub(super) held: BTreeMap<String, String>,
     /// The size of what an app keeps, and when it was looked at.
@@ -285,11 +284,6 @@ struct Have {
     /// Podman says it runs, and its process is gone.
     lost: bool,
 }
-
-/// How an answer ends when a plan did not start and the one before does; with
-/// a copy, what it kept is back too.
-const AGAIN: &str = " What ran before runs again.";
-const AS_IT_WAS: &str = " What ran before runs again, with everything as it was.";
 
 /// The image of each of an app's runs.
 pub(super) fn images(app: &App) -> BTreeMap<String, String> {
@@ -390,20 +384,9 @@ impl<M: Machine> Containers<M> {
         let plan = self.updated(id)?;
         self.check(&plan)
             .map_err(|e| in_words(id, &plan.apps[id], e))?;
-        self.apply().map_err(|e| {
-            let app = &plan.apps[id];
-            let (why, end) = match (e.strip_suffix(AGAIN), e.strip_suffix(AS_IT_WAS)) {
-                (Some(why), _) => (why, ""),
-                (_, Some(why)) => (why, ", with everything as it was"),
-                _ => return in_words(id, app, e),
-            };
-            if why.starts_with(NO_COPY) {
-                return e;
-            }
-            let said =
-                format!("The new version did not start, so the one before runs again{end}: {why}");
-            in_words(id, app, said)
-        })
+        let app = &plan.apps[id];
+        self.change()
+            .map_err(|e| in_words(id, app, e.said(Some(&app.name))))
     }
 
     /// Whether a part that ran at the last look has ended since.
@@ -824,7 +807,7 @@ impl<M: Machine> Containers<M> {
     /// The apps of `plan` that are new here, or have another image or more
     /// memory than they had, with the memory they say they need more; and what
     /// was given before and stays.
-    fn added(&self, plan: &Plan) -> (Added, u64) {
+    pub(super) fn added(&self, plan: &Plan) -> (Added, u64) {
         let memory = |a: &App| -> u64 {
             let limits = a.runs.values().filter_map(|r| r.limits.as_ref());
             limits.filter_map(|l| l.memory_mb).sum::<u64>() * MB
@@ -887,7 +870,7 @@ impl<M: Machine> Containers<M> {
         self.room_for(plan, &bring.into_iter().collect::<Vec<_>>())
     }
 
-    fn room_for(&mut self, plan: &Plan, bring: &[Layer]) -> Result<(), String> {
+    pub(super) fn room_for(&mut self, plan: &Plan, bring: &[Layer]) -> Result<(), String> {
         let (added, _) = self.added(plan);
         let (here, free) = (self.m.here(), self.m.room());
         let c = checks::fits(&here, &added, bring, free);
@@ -1223,12 +1206,23 @@ impl<M: Machine> Containers<M> {
                 self.podman(&["network", "rm", &name])?;
             }
         }
-        let plans: Vec<Plan> = [&self.state.previous, &self.state.current, &self.state.next]
+        let mut plans: Vec<Plan> = [&self.state.previous, &self.state.current, &self.state.next]
             .into_iter()
             .flatten()
             .chain([keep])
             .cloned()
             .collect();
+        for c in self
+            .state
+            .copies
+            .iter()
+            .filter(|c| keep.apps.contains_key(&c.app))
+        {
+            let mut of = nothing(&keep.machine);
+            of.apps
+                .extend(c.was.clone().map(|was| (c.app.clone(), was)));
+            plans.push(of);
+        }
         let (dir, private) = (self.m.files(), self.m.private());
         let (mut files, mut images, mut ports) =
             (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
@@ -1708,48 +1702,7 @@ impl<M: Machine> Runner for Containers<M> {
     }
 
     fn apply(&mut self) -> Result<(), String> {
-        let next = self.checked.take().ok_or("no plan was checked")?;
-        if self.state.current.as_ref() == Some(&next) {
-            return self.keep();
-        }
-        if !self.added(&next).0.names.is_empty() {
-            self.room_for(&next, &[])?;
-        }
-        let copies = self.copies_for(&next)?;
-        self.state.next = Some(next.clone());
-        self.save()?;
-        let up = self
-            .copy(&copies)
-            .and_then(|()| self.up(&next, true))
-            .and_then(|touched| self.settle(&next, &touched))
-            // An image makes its files at its first start and may not see them
-            // onto the disk: half of them after a power cut is broken for good.
-            .and_then(|()| self.m.written());
-        if let Err(why) = up {
-            if self.m.stopping() {
-                return Err(why);
-            }
-            let back = self.back(true).and_then(|touched| {
-                let plan = self.state.current.clone();
-                plan.map_or(Ok(()), |p| self.settle(&p, &touched))
-            });
-            return Err(match back {
-                Ok(()) if copies.is_empty() => format!("{why}.{AGAIN}"),
-                Ok(()) => format!("{why}.{AS_IT_WAS}"),
-                Err(e) => {
-                    format!("{why}. What ran before is not all back: {e}. It is tried again.")
-                }
-            });
-        }
-        let was = self.state.current.clone();
-        self.state.previous = Some(was.unwrap_or_else(|| nothing(&next.machine)));
-        self.now_runs(next.clone());
-        self.state.next = None;
-        self.proven();
-        self.save()?;
-        self.tidy();
-        self.prune(&next)
-            .map_err(|e| format!("it runs, but what it replaced is not all removed: {e}"))
+        self.change().map_err(|e| e.said(None))
     }
 
     fn observe(
@@ -1789,6 +1742,6 @@ impl<M: Machine> Runner for Containers<M> {
     }
 
     fn undo(&mut self) -> Result<(), String> {
-        self.go_back(false)
+        Err("each app goes back by itself: containers undo APP".into())
     }
 }

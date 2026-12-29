@@ -1,7 +1,7 @@
 //! What this machine was asked to run and what the runner made for it, on
 //! disk before any of it is done: a power cut finds here what was meant.
 
-use daedalus_plan::document::{Plan, VERSION};
+use daedalus_plan::document::{App, Plan, VERSION};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,7 +25,8 @@ pub struct State {
     /// here: no order brings it back on an older one, which may not read that.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub moved: BTreeMap<String, BTreeMap<String, String>>,
-    /// What apps kept before they moved to a newer version (copies.rs).
+    /// What apps kept before they moved to a newer version (copies.rs): here
+    /// while a copy is made or put back, and else in a file of its own (`apart`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<Copied>,
     /// An app being taken away: a cut leaves it here, and it is finished.
@@ -33,6 +34,35 @@ pub struct State {
     pub removing: Option<Removing>,
     /// What became of the last thing asked.
     pub last: Option<ContainersLast>,
+}
+
+impl State {
+    /// The record as its two files have it. A copy a person may go back to is in
+    /// the second alone: an older agent does not know of copies, cannot read a
+    /// record that speaks of one, and looks after the apps with one that does
+    /// not. While a copy is made or put back it is in the first, so that agent
+    /// starts nothing: it would start an old version on new data.
+    ///
+    /// The second is written first. What it says of a copy counts only when the
+    /// first says nothing (`with`), so a cut between the two is one before both.
+    pub fn apart(&self) -> (State, Vec<Copied>) {
+        let (mut record, mut kept) = (self.clone(), self.copies.clone());
+        record.copies.retain(|c| c.stage != Stage::Kept);
+        kept.retain(|c| !matches!(c.stage, Stage::Making | Stage::Trial));
+        for c in &mut kept {
+            c.stage = Stage::Kept;
+        }
+        (record, kept)
+    }
+
+    pub fn with(mut self, kept: Vec<Copied>) -> State {
+        for c in kept {
+            if !self.copies.iter().any(|one| one.id == c.id) {
+                self.copies.push(c);
+            }
+        }
+        self
+    }
 }
 
 /// An app that leaves, and whether what it kept goes too.
@@ -67,8 +97,8 @@ pub struct Copied {
     /// The name of its folder.
     pub id: String,
     pub stage: Stage,
-    /// The images that open it, by run.
-    pub images: BTreeMap<String, String>,
+    /// The app as it was, which opens it. None: no longer known.
+    pub was: Option<App>,
     /// The folders it is of, whole paths.
     pub folders: Vec<String>,
     /// The folders the new version is the first to have.

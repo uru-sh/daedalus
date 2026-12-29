@@ -22,13 +22,13 @@
 //!
 //! **Kept a week** once the new version runs, or until the next such update.
 //! What goes wrong after that start never brings the copy back by itself: by
-//! then people wrote in the new one. A person can (`go_back`).
+//! then people wrote in the new one. A person can (`go_back`), app by app.
 
 use super::render;
 use super::runner::{nothing_started, words, Containers, Look, Machine, SETTLE};
-use super::state::{Copied, Stage};
+use super::state::{nothing, Copied, Stage};
 use super::tested::Tested;
-use super::ContainerNewer;
+use super::{ContainerNewer, ContainersReport};
 use crate::node::checks::KEEP_FREE;
 use crate::remove::room;
 use crate::time::{day, epoch_ms, now_rfc3339, rfc3339_of};
@@ -49,8 +49,6 @@ pub(super) const TURNS_OVER: Duration = Duration::from_secs(30 * 60);
 const WEIGH: Duration = Duration::from_secs(20);
 const WEIGH_AGAIN: Duration = Duration::from_secs(24 * 60 * 60);
 const KEPT_DAYS: u64 = 7;
-/// How the answer begins when no copy could be made.
-pub(super) const NO_COPY: &str = "No copy of its data could be made, so it was not updated";
 
 /// Until when a copy is kept.
 pub fn until(c: &Copied) -> String {
@@ -72,6 +70,25 @@ impl<M: Machine> Containers<M> {
     pub fn copy_of(&self, app: &str) -> Option<&Copied> {
         let mut all = self.state.copies.iter();
         all.find(|c| c.app == app && c.stage == Stage::Kept)
+    }
+
+    /// What to run to go back to the copy `c`: this app at the version it is of.
+    fn back_of(&mut self, c: &Copied, name: &str) -> Result<App, String> {
+        for path in &c.folders {
+            let at = self.copy_at(c, path);
+            if self.m.look(&at) != Look::Folder {
+                return Err(format!(
+                    "The copy of {} is not there any more ({at}). {name} stays as it is.",
+                    on(&c.at)
+                ));
+            }
+        }
+        let was = c.was.clone();
+        was.ok_or_else(|| {
+            format!(
+                "It is not known which version of {name} opens that copy. {name} stays as it is."
+            )
+        })
     }
 
     /// Whether the version `app` may leave its data so that what it had here
@@ -100,6 +117,12 @@ impl<M: Machine> Containers<M> {
                     ));
                 }
                 continue;
+            }
+            if let Some(disk) = self.m.mounted_in(&at.path).filter(|_| state) {
+                return Err(format!(
+                    "Another disk is connected at {disk}, in what {} keeps, so no copy can be made. Disconnect it, and try again.",
+                    app.name
+                ));
             }
             let there =
                 self.state.folders.contains_key(&at.path) && self.m.look(&at.path) == Look::Folder;
@@ -138,14 +161,17 @@ impl<M: Machine> Containers<M> {
             }
             let mut bytes = 0;
             for path in &folders {
-                bytes += self.weigh(path, COPY)?;
+                bytes += self.weigh(path, COPY).map_err(|e| {
+                    let why = "could not all be read, so no copy can be made";
+                    nothing_started(&format!("What {} keeps {why}: {e}.", app.name))
+                })?;
             }
             names.push(app.name.as_str());
             all.push(Copied {
                 app: id.clone(),
                 id: mint_id(),
                 stage: Stage::Making,
-                images: self.had(id).unwrap_or_default(),
+                was: self.was(id, app),
                 folders,
                 new,
                 bytes,
@@ -168,6 +194,19 @@ impl<M: Machine> Containers<M> {
             )));
         }
         Ok(all)
+    }
+
+    /// The app as it was here before `app`. One that left is known by its
+    /// images alone.
+    fn was(&self, id: &str, app: &App) -> Option<App> {
+        let now = self.state.current.as_ref().and_then(|p| p.apps.get(id));
+        now.cloned().or_else(|| {
+            let (mut was, had) = (app.clone(), self.had(id)?);
+            for (run, r) in &mut was.runs {
+                r.image = had.get(run)?.clone();
+            }
+            Some(was)
+        })
     }
 
     /// Whether the disk makes a copy that takes no room: asked of the disk
@@ -247,8 +286,7 @@ impl<M: Machine> Containers<M> {
             Ok(())
         });
         // On the disk before the new version changes a byte.
-        made.and_then(|()| self.m.written())
-            .map_err(|e: String| format!("{NO_COPY}: {e}"))?;
+        made.and_then(|()| self.m.written())?;
         self.turn(Stage::Making, Stage::Trial);
         self.save()
     }
@@ -295,6 +333,8 @@ impl<M: Machine> Containers<M> {
         self.held.clear();
         self.turn(Stage::Making, Stage::Gone);
         self.turn(Stage::Trial, Stage::Back);
+        // First: what half a copy took may be the room the record needs.
+        self.tidy();
         self.save()?;
         for c in self.state.copies.clone() {
             if c.stage != Stage::Back {
@@ -315,7 +355,7 @@ impl<M: Machine> Containers<M> {
             self.save()?;
         }
         self.tidy();
-        Ok(())
+        self.save()
     }
 
     /// One copy in the place of what the new version left. Done again from
@@ -335,10 +375,6 @@ impl<M: Machine> Containers<M> {
                 (Look::Nothing, Look::Folder) => {}
                 _ => return Err(format!("neither {path} nor its copy {copy} can be used")),
             }
-            // The new version may have wanted another owner.
-            if let Some(made) = self.state.folders.get_mut(path) {
-                made.owner = None;
-            }
         }
         // What the new version began, and what is made again: neither is of the
         // version that comes back.
@@ -354,7 +390,7 @@ impl<M: Machine> Containers<M> {
     }
 
     /// Copies nobody needs any more, gone: here, so that a disk that is full
-    /// has room before anything starts.
+    /// has room before anything starts. The caller saves.
     pub(super) fn tidy(&mut self) {
         let now = epoch_ms(&now_rfc3339());
         for c in &mut self.state.copies {
@@ -374,59 +410,92 @@ impl<M: Machine> Containers<M> {
                 }
             }
         }
-        if let Err(e) = self.save() {
-            tracing::warn!(error = %e, "containers: a copy that is gone is still on the record");
+    }
+
+    /// `undo`: one app as it was before the last change here, on what it keeps
+    /// now, or with `copy` as it was when its copy was made, *with* the copy. No
+    /// other app is touched. An old version is never started on what a newer one
+    /// left.
+    pub fn go_back(&mut self, id: &str, copy: bool) -> Result<(), String> {
+        self.recover()?;
+        let mut plan = self.state.current.clone().unwrap_or_else(|| nothing(""));
+        let now = plan.apps.get(id).cloned();
+        let was = self.state.previous.as_ref();
+        let was = was.and_then(|p| p.apps.get(id)).cloned();
+        let name = now.as_ref().or(was.as_ref());
+        let name = name.map_or(id.to_string(), |a| a.name.clone());
+        let kept = self.copy_of(id).cloned();
+        let to = if copy {
+            let c = kept.as_ref().filter(|_| now.is_some());
+            let c = c.ok_or(format!("There is no copy of what {name} kept."))?;
+            self.back_of(c, &name)?
+        } else {
+            self.on_what_is_there(id, &name, now.as_ref(), was, kept.as_ref())?
+        };
+        plan.apps.insert(id.into(), to.clone());
+        if let Some(before) = &mut self.state.previous {
+            if let Some(number) = before.homes.get(id) {
+                plan.homes.entry(id.into()).or_insert(*number);
+            }
+            if plan.machine.is_empty() {
+                plan.machine = before.machine.clone();
+            }
+            // Each other app of that change can still go back.
+            before.apps.insert(id.into(), to);
+        }
+        let no = render::refusals(&plan, &self.m.root(), &self.m.places()?);
+        if !no.is_empty() {
+            return Err(nothing_started(&format!("{}.", no.join("; "))));
+        }
+        for c in &mut self.state.copies {
+            if copy && c.app == id && c.stage == Stage::Kept {
+                c.stage = Stage::Back;
+            }
+        }
+        let same = |p: &Plan| p.apps == plan.apps;
+        self.state.previous = self.state.previous.take().filter(|p| !same(p));
+        self.now_runs(plan.clone());
+        self.save()?;
+        let touched = self.back(true)?;
+        self.settle(&plan, &touched)?;
+        match self.held.get(id) {
+            Some(why) => Err(format!("{name} is not back yet. {why}")),
+            None => Ok(()),
         }
     }
 
-    /// `undo`, with the copies of the apps that need theirs when a person said
-    /// `copy`. An old version is never started on what a newer one left.
-    pub fn go_back(&mut self, copy: bool) -> Result<(), String> {
-        self.recover()?;
-        let back = self.state.previous.clone();
-        let back = back.ok_or("there is nothing to go back to")?;
-        let mut bring = BTreeSet::new();
-        for (id, app) in &back.apps {
-            let images = super::runner::images(app);
-            if self.had(id).is_some_and(|had| had == images)
-                || !self.turns_over(id, app)
-                || self
-                    .folders_of(id, app)
-                    .is_ok_and(|(state, _)| state.is_empty())
-            {
-                continue;
-            }
-            let name = &app.name;
-            match self.copy_of(id).filter(|c| c.images == images) {
-                Some(c) if copy => {
-                    bring.insert(c.id.clone());
-                }
-                Some(c) => {
-                    return Err(format!(
-                        "{name} may have changed what it keeps, and the version before cannot open that. It can go back to the copy of {}; what was saved in it since then is lost. If that is meant: daedalus-agent containers undo with-copy",
-                        on(&c.at)
-                    ))
-                }
-                None => {
-                    return Err(format!(
-                        "{name} may have changed what it keeps, and the version before cannot open that. There is no copy from before, so it stays as it is"
-                    ))
-                }
-            }
+    /// The app `was` as it ran before, when it opens what `now` left.
+    fn on_what_is_there(
+        &mut self,
+        id: &str,
+        name: &str,
+        now: Option<&App>,
+        was: Option<App>,
+        kept: Option<&Copied>,
+    ) -> Result<App, String> {
+        let price = |c: &Copied| {
+            format!(
+                "It can go back to the copy of {}; what was saved in it since then is lost. If that is meant: daedalus-agent containers undo {id} with-copy",
+                on(&c.at)
+            )
+        };
+        let Some(was) = was.filter(|was| now != Some(was)) else {
+            let what = kept.map_or("Its last change was not the last one here.".into(), price);
+            return Err(format!("{name} has nothing to go back to. {what}"));
+        };
+        let images = super::runner::images(&was);
+        let opens = match now {
+            Some(now) => Tested(&self.tested).opens_again(id, &images, now),
+            None => self.had(id).is_none_or(|had| had == images),
+        };
+        if opens || matches!(self.folders_of(id, &was), Ok((state, _)) if state.is_empty()) {
+            return Ok(was);
         }
-        for c in self
-            .state
-            .copies
-            .iter_mut()
-            .filter(|c| bring.contains(&c.id))
-        {
-            c.stage = Stage::Back;
-        }
-        self.state.previous = None;
-        self.now_runs(back.clone());
-        self.save()?;
-        let touched = self.back(true)?;
-        self.settle(&back, &touched)
+        let what = kept.map_or(
+            "There is no copy from before, so it stays as it is".into(),
+            price,
+        );
+        Err(format!("{name} may have changed what it keeps, and the version before cannot open that. {what}"))
     }
 
     /// The newer tested version of an app, with what is done before it comes.
@@ -456,4 +525,17 @@ impl<M: Machine> Containers<M> {
 /// What to add to the answer of an update that left a copy.
 pub fn said(c: &Copied) -> String {
     format!(" A copy from before is kept until {}.", on(&until(c)))
+}
+
+impl ContainersReport {
+    /// What to know before the app `id` is updated, when a copy is made first.
+    pub fn copy_first(&self, id: &str) -> Option<String> {
+        let app = self.apps.iter().find(|a| a.id == id)?;
+        let (name, newer) = (&app.name, app.newer.as_ref()?);
+        if !newer.changes_data || newer.waits.is_some() {
+            return None;
+        }
+        let size = newer.copy.map_or("as much as it keeps".into(), room);
+        Some(format!("The new version may change what {name} has kept, so a copy is made first. It may take {size} of free disk, and the larger it is the longer. {name} is closed until the new version answers."))
+    }
 }

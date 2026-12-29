@@ -89,38 +89,38 @@ for m in [atonce, slowly]:
         assert "runs again, with everything as it was" in said and "it cannot start here" in said, said
         first(m)
 
-    with subtest(f"{m.name}: the power goes while it is copied"):
-        later(m, V3)
-        at_once(m, f"find {BEFORE} -name rows | grep -q .")
-        cut(m)
-        settled(m)
-        first(m)
-
-    with subtest(f"{m.name}: the agent is killed while it is copied, and what it asked for goes too"):
-        later(m, V3)
-        at_once(m, f"find {BEFORE} -name rows | grep -q .")
-        m.succeed("systemctl kill --signal=KILL --kill-whom=main agent")
-        m.wait_until_succeeds("systemctl is-active agent", timeout=60)
-        settled(m)
-        first(m)
-
-    with subtest(f"{m.name}: the power goes while the new version changes it"):
-        later(m, V2)
-        m.wait_until_succeeds(sql("select count(body) from notes"), timeout=120)
-        m.succeed(f"test $(stat -c %a:%u {BEFORE}) = 700:$(id -u {WHO})")
-        m.fail(f"setpriv --reuid=nobody --clear-groups ls {BEFORE}")
-        cut(m)
-        settled(m)
-        first(m)
-
-    with subtest(f"{m.name}: the power goes while the copy goes back"):
-        later(m, V3)
-        at_once(m, "grep -rqs '\"stage\": *\"back\"' /var/lib/daedalus-agent --include=state.json")
-        cut(m)
-        settled(m)
-        first(m)
-
     if m is slowly:
+        with subtest(f"{m.name}: the power goes while it is copied"):
+            later(m, V3)
+            at_once(m, f"find {BEFORE} -name rows | grep -q .")
+            cut(m)
+            settled(m)
+            first(m)
+
+        with subtest(f"{m.name}: the agent is killed while it is copied, and what it asked for goes too"):
+            later(m, V3)
+            at_once(m, f"find {BEFORE} -name rows | grep -q .")
+            m.succeed("systemctl kill --signal=KILL --kill-whom=main agent")
+            m.wait_until_succeeds("systemctl is-active agent", timeout=60)
+            settled(m)
+            first(m)
+
+        with subtest(f"{m.name}: the power goes while the new version changes it"):
+            later(m, V2)
+            m.wait_until_succeeds(sql("select count(body) from notes"), timeout=120)
+            m.succeed(f"test $(stat -c %a:%u {BEFORE}) = 700:$(id -u {WHO})")
+            m.fail(f"setpriv --reuid=nobody --clear-groups ls {BEFORE}")
+            cut(m)
+            settled(m)
+            first(m)
+
+        with subtest(f"{m.name}: the power goes while the copy goes back"):
+            later(m, V3)
+            at_once(m, "grep -rqs '\"stage\": *\"back\"' /var/lib/daedalus-agent --include=state.json")
+            cut(m)
+            settled(m)
+            first(m)
+
         with subtest("no room for a copy: it says so and touches nothing"):
             free = int(m.succeed(f"df -B1 --output=avail {BASE} | tail -1"))
             m.succeed(f"fallocate -l {free - 2_800_000_000} {BASE}/full")
@@ -145,10 +145,10 @@ for m in [atonce, slowly]:
         settled(m)
         m.wait_until_succeeds(sql("select 1"), timeout=60)
         assert m.succeed(sql("select count(*) from notes")).strip() == "4"
-        said = m.fail(contain("undo 2>&1"))
+        said = m.fail(contain("undo notes 2>&1"))
         assert "what was saved in it since then is lost" in said, said
         assert m.succeed(sql("select count(*) from notes")).strip() == "4"
-        m.succeed(contain("undo with-copy"))
+        m.succeed(contain("undo notes with-copy"))
         first(m)
 
     m.shutdown()

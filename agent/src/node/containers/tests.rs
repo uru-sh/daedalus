@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 /// the line alone, and built where those are.
 #[cfg(all(feature = "controller", not(windows)))]
 pub(crate) mod alone;
+mod back;
 mod copies;
 mod versions;
 
@@ -481,8 +482,7 @@ impl Machine for Fake {
         self.step(|w| w.files.retain(|p, _| paths.contains(p)));
     }
     fn save(&mut self, state: &State) -> Result<(), String> {
-        self.step(|w| w.disk = state.clone());
-        Ok(())
+        self.step(|w| copies::save(w, state))
     }
     fn written(&mut self) -> Result<(), String> {
         self.step(|w| {
@@ -670,12 +670,11 @@ fn only_what_changed_is_started_again() {
     assert_eq!(f.0.borrow().starts, starts);
 
     let mut r = f.runner();
-    r.go_back(true).unwrap();
+    r.go_back("a", true).unwrap();
     assert_eq!(f.running()["daedalus-a.web"].0, image('a'));
     assert_eq!(f.born("daedalus-b.web"), was_b);
     assert!(!f.0.borrow().images.contains(&image('c')));
-    let why = r.go_back(true).unwrap_err();
-    assert!(why.contains("nothing to go back to"));
+    assert!(r.go_back("a", false).is_err());
 }
 
 #[test]
@@ -1470,9 +1469,10 @@ fn a_power_cut_at_any_step_leaves_a_whole_plan() {
         run(&f, &new).unwrap();
         f
     };
-    cut_everywhere(&both, &|f| f.runner().go_back(true).unwrap(), &|f, at| {
+    cut_everywhere(&both, &copies::back, &|f, at| {
         let current = f.0.borrow().disk.current.clone().unwrap();
-        assert!(current == old || current == new, "{at}");
+        let a = |p: &Plan| p.apps["a"] == current.apps["a"];
+        assert!(a(&old) || a(&new), "{at}");
         holds_only(f, &current, at);
     });
     // So does a failed start on its way back.
@@ -1524,21 +1524,21 @@ fn the_switch_and_the_record_are_files() {
 #[test]
 fn one_thing_is_asked_at_a_time_and_only_while_it_is_on() {
     let hub = ContainersHub::default();
-    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("off"));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("off"));
     hub.publish(ContainersReport::default());
-    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("off"));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("off"));
     let on = ContainersReport {
         on: true,
         ..Default::default()
     };
     hub.publish(on.clone());
-    assert_eq!(hub.ask(Ask::Undo(false)), Ok(1));
-    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("busy"));
-    assert_eq!(hub.take(), Some((1, Ask::Undo(false))));
+    assert_eq!(hub.ask(copies::undo()), Ok(1));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("busy"));
+    assert_eq!(hub.take(), Some((1, copies::undo())));
     hub.doing(Some("Going back"));
-    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("busy"));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("busy"));
     hub.publish(on);
-    assert_eq!(hub.ask(Ask::Undo(false)), Ok(2));
+    assert_eq!(hub.ask(copies::undo()), Ok(2));
 }
 
 #[test]
@@ -1997,7 +1997,7 @@ fn a_computer_with_no_room_left_still_takes_an_app_away() {
     assert_eq!(f.runner().may_add(&one), Ok(()));
     run(&f, &one).unwrap();
     assert_eq!(f.running().len(), 1);
-    f.runner().go_back(true).unwrap();
+    f.runner().go_back("b", false).unwrap();
     assert_eq!(f.running().len(), 2);
 }
 
@@ -2232,7 +2232,7 @@ fn an_app_goes_and_its_data_stays_unless_it_is_said_too() {
     assert_eq!(r.kept(), ["a"]);
     assert!(r.remove_app("a", false).unwrap_err().contains("was kept"));
     // It comes back on what it had.
-    r.go_back(true).unwrap();
+    r.go_back("a", false).unwrap();
     assert_eq!(f.0.borrow().secrets, was);
     assert_eq!((f.running().len(), f.0.borrow().minted), (2, 1));
     // Gone, then its data at a later word.
@@ -2241,7 +2241,7 @@ fn an_app_goes_and_its_data_stays_unless_it_is_said_too() {
     assert!(said.contains("/mnt/films is yours and was not touched"));
     only_b(&f, "later");
     assert!(r.kept().is_empty() && r.goes("a").is_err());
-    assert!(r.go_back(true).is_err(), "there is nothing to go back to");
+    assert!(r.go_back("a", true).is_err());
 }
 
 #[test]

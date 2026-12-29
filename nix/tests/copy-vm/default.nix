@@ -2,8 +2,8 @@
 # the agent's own podman: versions of one small app that change its table so
 # that the one before cannot read it. One of them does not start. The power
 # goes and the agent is killed on the way, the disk is too full, and a person
-# goes back. Each on two computers: one whose file system copies at once and
-# one whose does not.
+# goes back. On ext4; and what needs no power cut also on a file system that
+# copies at once, as a home on ZFS or btrfs has.
 #
 # Not a flake check (no VM builds in CI). Run it by hand:
 # `nix build --no-link .#vmtest-copy -L`.

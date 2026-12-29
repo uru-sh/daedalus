@@ -63,6 +63,7 @@ use crate::util::{mint_id, write_atomic, Access, LockExt, Shutdown};
 
 #[cfg(unix)]
 pub mod calls;
+mod copies;
 mod goes;
 mod render;
 mod runner;
@@ -319,7 +320,9 @@ pub enum Ask {
     Apply(Plan),
     /// What the home orders of this computer.
     Carry(Carry),
-    Undo,
+    /// What ran before this, and with true also the copies it opens: what was
+    /// saved since they were made is lost.
+    Undo(bool),
     /// One app on the newer version a server has proven.
     Update(String),
     /// A folder of an app is at this path, or in the Daedalus folder again.
@@ -401,6 +404,9 @@ pub struct ContainerApp {
     /// A newer one that is tested.
     #[serde(default)]
     pub newer: Option<ContainerNewer>,
+    /// What it kept before its last update, while that is here.
+    #[serde(default)]
+    pub copy: Option<ContainerCopy>,
     /// What it waits for before it starts, in a person's words.
     pub waiting: Option<String>,
     /// What it runs without here, one sentence for each.
@@ -415,11 +421,24 @@ pub struct ContainerApp {
 pub struct ContainerNewer {
     pub version: String,
     /// It may change what the app keeps, so that the version before cannot
-    /// read it any more.
+    /// read it any more: a copy is made first.
     pub changes_data: bool,
+    /// The bytes of that copy, once it is known.
+    #[cfg_attr(test, ts(type = "number | null"))]
+    #[serde(default)]
+    pub copy: Option<u64>,
     /// Why it cannot come now, a sentence; none where one press brings it.
     #[serde(default)]
     pub waits: Option<String>,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ContainerCopy {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub bytes: u64,
+    /// When it goes by itself (RFC 3339).
+    pub until: String,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -570,12 +589,17 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
             return out;
         }
     };
-    for (id, a) in r.state.current.iter().flat_map(|p| &p.apps) {
+    let apps = r.state.current.as_ref().map(|p| p.apps.clone());
+    for (id, a) in &apps.unwrap_or_default() {
         out.apps.push(ContainerApp {
             id: id.clone(),
             name: a.name.clone(),
             version: tested.version(id, a),
-            newer: tested.newer(id, a, r.m.architecture()),
+            newer: r.newer(id, a),
+            copy: r.copy_of(id).map(|c| ContainerCopy {
+                bytes: c.bytes,
+                until: copies::until(c),
+            }),
             waiting: r.waiting.get(id).cloned(),
             without: a.goes_without(),
             runs: a
@@ -669,6 +693,12 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
     };
     hub.0.lock_ok().asked = state.last.as_ref().map_or(0, |l| l.id);
     let mut r = Containers::new(os::Podman::new(stop.clone()), state);
+    let front = shared.clone();
+    r.close = Some(Box::new(move |apps| {
+        front
+            .front
+            .close(apps, "It is being updated. It opens again by itself.");
+    }));
     // None: nothing is known yet, so either way something is to be done.
     let mut was_on = None;
     let mut due = Instant::now();
@@ -823,7 +853,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         Ask::Apply(_) => ("Starting", "It runs."),
         Ask::Carry(c) if c.put.apps.is_empty() => ("Taking it off", "It is off this computer."),
         Ask::Carry(_) => ("Starting", "It runs."),
-        Ask::Undo => ("Going back", "What ran before runs again."),
+        Ask::Undo(_) => ("Going back", "What ran before runs again."),
         Ask::Update(_) => (updating.as_str(), "It runs the newer version."),
         Ask::Place(_) => ("Looking at the folder", "Recorded. Nothing was moved."),
         Ask::Remove(a) if a.data.is_none() => ("Looking at the app", ""),
@@ -852,7 +882,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             let plan = r.merged(c);
             r.may_add(&plan)
         }
-        Ask::Undo | Ask::Place(_) | Ask::Remove(_) => Ok(()),
+        Ask::Undo(_) | Ask::Place(_) | Ask::Remove(_) => Ok(()),
         Ask::Update(app) => r.updated(app).and_then(|p| r.may_add(&p)),
     };
     // What to say in place of `done`.
@@ -868,8 +898,13 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             let waiting = r.waiting.iter().filter(of);
             waiting.map(|(a, w)| (a.clone(), w.clone())).collect()
         }),
-        Ask::Undo => r.undo().map(|()| r.waiting.clone()),
-        Ask::Update(app) => r.update(&app).map(|()| r.waiting.clone()),
+        Ask::Undo(copy) => r.go_back(copy).map(|()| r.waiting.clone()),
+        Ask::Update(app) => r.update(&app).map(|()| {
+            own = r
+                .copy_of(&app)
+                .map(|c| format!("{done}{}", copies::said(c)));
+            r.waiting.clone()
+        }),
         Ask::Place(p) => r
             .place(&p.app, &p.folder, p.at.as_deref())
             .map(|()| r.waiting.clone()),

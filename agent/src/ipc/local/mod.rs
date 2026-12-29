@@ -131,7 +131,7 @@ methods! {
         "allow.set" => AllowSet(AllowParams),
         "containers.switch" => ContainersSwitch(SwitchParams),
         "containers.plan" => ContainersPlan(Box<PlanParams>),
-        "containers.undo" => ContainersUndo,
+        "containers.undo" => ContainersUndo(UndoParams),
         "containers.update" => ContainersUpdate(AppParams),
         "containers.remove" => ContainersRemove,
         "containers.app" => ContainersApp(crate::node::containers::RemoveAsk),
@@ -164,6 +164,14 @@ methods! {
 pub struct SetParams {
     pub key: crate::node::settings::Key,
     pub value: bool,
+}
+
+/// `containers.undo`'s parameters: whether an app may lose what it saved since
+/// its copy was made.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UndoParams {
+    pub copy: bool,
 }
 
 /// `update.apply`'s parameters: the release to install, as the page showed it.

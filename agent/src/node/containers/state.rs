@@ -21,11 +21,13 @@ pub struct State {
     pub ports: BTreeMap<String, u16>,
     /// Images pulled here.
     pub images: BTreeSet<String>,
-    /// The images of an app its owner moved to a newer version here, by run,
-    /// for as long as what it kept is here: no order takes it back to the one
-    /// before, which may not read that any more.
+    /// The images an app that left had, by run, for as long as what it kept is
+    /// here: no order brings it back on an older one, which may not read that.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub moved: BTreeMap<String, BTreeMap<String, String>>,
+    /// What apps kept before they moved to a newer version (copies.rs).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<Copied>,
     /// An app being taken away: a cut leaves it here, and it is finished.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub removing: Option<Removing>,
@@ -39,6 +41,41 @@ pub struct State {
 pub struct Removing {
     pub app: String,
     pub data: bool,
+}
+
+/// How far a copy is. A cut finds it here, and `put_back` goes on from it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stage {
+    /// Not whole. The app's own data is as it was.
+    Making,
+    /// Whole, and the new version may have changed the app's data.
+    Trial,
+    /// It is to take its place back, or is on its way.
+    Back,
+    /// The new version runs. A person may still go back to it.
+    Kept,
+    /// Nobody needs it: it is removed.
+    Gone,
+}
+
+/// What an app kept before it moved to a newer version.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Copied {
+    pub app: String,
+    /// The name of its folder.
+    pub id: String,
+    pub stage: Stage,
+    /// The images that open it, by run.
+    pub images: BTreeMap<String, String>,
+    /// The folders it is of, whole paths.
+    pub folders: Vec<String>,
+    /// The folders the new version is the first to have.
+    pub new: Vec<String>,
+    pub bytes: u64,
+    /// When it was made (RFC 3339).
+    pub at: String,
 }
 
 /// A folder the runner made.

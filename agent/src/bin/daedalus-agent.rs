@@ -865,7 +865,9 @@ fn allow_cmd(args: &[String]) -> Result<()> {
 /// machine (node/containers/). The service does the work; this waits for it.
 fn containers_cmd(args: &[String]) -> Result<()> {
     use daedalus_agent::core::status::StatusDocument;
-    use daedalus_agent::ipc::local::{call, AppParams, NetworkParams, PlanParams, SwitchParams};
+    use daedalus_agent::ipc::local::{
+        call, AppParams, NetworkParams, PlanParams, SwitchParams, UndoParams,
+    };
     use daedalus_agent::node::containers::{ContainersReport, PlaceAsk, RemoveAsk};
     config::load_for_user()?;
     let look = || -> Result<ContainersReport> {
@@ -944,7 +946,10 @@ fn containers_cmd(args: &[String]) -> Result<()> {
                 apply,
             })))?
         }
-        ["undo"] => call(&LocalRequest::ContainersUndo)?,
+        ["undo"] | ["undo", "with-copy"] => {
+            let copy = words.len() > 1;
+            call(&LocalRequest::ContainersUndo(UndoParams { copy }))?
+        }
         ["update", app] => call(&LocalRequest::ContainersUpdate(AppParams { app: app.into() }))?,
         ["place", app, folder] | ["place", app, folder, _] => {
             call(&LocalRequest::ContainersPlace(PlaceAsk {
@@ -954,7 +959,7 @@ fn containers_cmd(args: &[String]) -> Result<()> {
             }))?
         }
         _ => bail!(
-            "usage: daedalus-agent containers on|off|status|check FILE|apply FILE|undo|update APP|remove APP [keep-data|everything]|remove-all --sure|place APP FOLDER [PATH]|network APP on|off"
+            "usage: daedalus-agent containers on|off|status|check FILE|apply FILE|undo [with-copy]|update APP|remove APP [keep-data|everything]|remove-all --sure|place APP FOLDER [PATH]|network APP on|off"
         ),
     };
     let last = |r: &ContainersReport| r.last.clone().filter(|l| l.id == id);

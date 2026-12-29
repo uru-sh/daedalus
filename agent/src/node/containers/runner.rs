@@ -13,6 +13,9 @@
 //! A container, network or folder that is there and was not made here is a
 //! refusal, never something to take over.
 //!
+//! **A copy first**, where the new version may change what an app keeps
+//! (copies.rs): going back is to what ran *and* to what it kept.
+//!
 //! **There is room for it, or nothing is brought** (node/checks/): `may_add`
 //! before anything is asked of podman, `prepare` with the size of its images,
 //! and `apply` once more, since a disk may fill in between.
@@ -25,6 +28,7 @@
 //! made, never handed over, never removed. While the disk recorded for it is
 //! not the one there, its app waits, stopped, and the other apps run.
 
+use super::copies::NO_COPY;
 use super::render::{self, Here, Rendered, MACHINE, REVISION};
 use super::state::{nothing, Made, State};
 use super::tested::{self, Tested};
@@ -46,7 +50,7 @@ const QUICK: Duration = Duration::from_secs(120);
 const STOP: Duration = Duration::from_secs(180);
 /// One image over a slow line.
 const PULL: Duration = Duration::from_secs(45 * 60);
-/// How long what just started has to answer.
+/// How long what just started has to answer, but for `patience`.
 pub const SETTLE: Duration = Duration::from_secs(180);
 const LOOK: Duration = Duration::from_secs(3);
 /// Shared with NixOS, so a part is ready by the same rule there.
@@ -201,6 +205,13 @@ pub struct Containers<M> {
     /// As it is on disk.
     saved: State,
     checked: Option<Plan>,
+    /// Apps whose copy is not back in its place yet, and why (copies.rs).
+    pub(super) held: BTreeMap<String, String>,
+    /// The size of what an app keeps, and when it was looked at.
+    pub(super) weighed: BTreeMap<String, (Instant, Option<u64>)>,
+    /// Closes apps to people, by ID, until the next look opens them.
+    #[allow(clippy::type_complexity)]
+    pub close: Option<Box<dyn Fn(&BTreeSet<String>)>>,
     /// Apps that wait for a folder or a secret, and the words for a person.
     pub waiting: BTreeMap<String, String>,
     /// The versions a server has proven, as of the last look.
@@ -275,22 +286,24 @@ struct Have {
     lost: bool,
 }
 
-/// How an answer ends when a plan did not start and the one before does.
+/// How an answer ends when a plan did not start and the one before does; with
+/// a copy, what it kept is back too.
 const AGAIN: &str = " What ran before runs again.";
+const AS_IT_WAS: &str = " What ran before runs again, with everything as it was.";
 
 /// The image of each of an app's runs.
-fn images(app: &App) -> BTreeMap<String, String> {
+pub(super) fn images(app: &App) -> BTreeMap<String, String> {
     let runs = app.runs.iter();
     runs.map(|(run, r)| (run.clone(), r.image.clone()))
         .collect()
 }
 
 /// A refusal of the checks, in their own words.
-fn nothing_started(why: &str) -> String {
+pub(super) fn nothing_started(why: &str) -> String {
     format!("{why} Nothing was started.")
 }
 
-fn words(args: &[&str]) -> Vec<String> {
+pub(super) fn words(args: &[&str]) -> Vec<String> {
     args.iter().map(|a| a.to_string()).collect()
 }
 
@@ -349,6 +362,9 @@ impl<M: Machine> Containers<M> {
             saved: state.clone(),
             state,
             checked: None,
+            held: BTreeMap::new(),
+            weighed: BTreeMap::new(),
+            close: None,
             waiting: BTreeMap::new(),
             tested: crate::node::tested::list(),
             pids: Vec::new(),
@@ -376,13 +392,18 @@ impl<M: Machine> Containers<M> {
             .map_err(|e| in_words(id, &plan.apps[id], e))?;
         self.apply().map_err(|e| {
             let app = &plan.apps[id];
-            let why = e.strip_suffix(AGAIN).map_or(e.clone(), |why| {
-                format!("The new version did not start, so the one before runs again: {why}")
-            });
-            in_words(id, app, why)
-        })?;
-        self.state.moved.insert(id.into(), images(&plan.apps[id]));
-        self.save()
+            let (why, end) = match (e.strip_suffix(AGAIN), e.strip_suffix(AS_IT_WAS)) {
+                (Some(why), _) => (why, ""),
+                (_, Some(why)) => (why, ", with everything as it was"),
+                _ => return in_words(id, app, e),
+            };
+            if why.starts_with(NO_COPY) {
+                return e;
+            }
+            let said =
+                format!("The new version did not start, so the one before runs again{end}: {why}");
+            in_words(id, app, said)
+        })
     }
 
     /// Whether a part that ran at the last look has ended since.
@@ -390,7 +411,7 @@ impl<M: Machine> Containers<M> {
         self.pids.iter().any(|pid| !self.m.alive(*pid))
     }
 
-    fn podman(&mut self, args: &[&str]) -> Result<String, String> {
+    pub(super) fn podman(&mut self, args: &[&str]) -> Result<String, String> {
         self.m.podman(&words(args), None, QUICK)
     }
 
@@ -449,6 +470,15 @@ impl<M: Machine> Containers<M> {
                 Some((name, have))
             })
             .collect())
+    }
+
+    /// The names of the containers made here.
+    pub(super) fn ours(&mut self) -> Result<Vec<String>, String> {
+        let Some(machine) = self.machine().map(String::from) else {
+            return Ok(Vec::new());
+        };
+        let all = self.containers(&machine)?.into_iter();
+        Ok(all.filter(|(_, c)| c.ours).map(|(name, _)| name).collect())
     }
 
     fn listed_networks(&mut self) -> Result<Vec<ListedNetwork>, String> {
@@ -656,8 +686,12 @@ impl<M: Machine> Containers<M> {
     /// is gone, and why.
     pub fn waits(&mut self, plan: &Plan) -> Result<BTreeMap<String, String>, String> {
         let (root, places) = (self.m.root(), self.m.places()?);
-        let mut waiting = BTreeMap::new();
+        let mut waiting = self.held.clone();
+        waiting.retain(|id, _| plan.apps.contains_key(id));
         for (id, app) in &plan.apps {
+            if waiting.contains_key(id) {
+                continue;
+            }
             for (name, f) in &app.folders {
                 let why = match places::find(&root, &places, id, name, f) {
                     Ok(at) if at.recorded => self.elsewhere(app, name, f, &at).map(|(_, why)| why),
@@ -1026,6 +1060,10 @@ impl<M: Machine> Containers<M> {
         self.waiting = self.waits(plan)?;
         // Every folder before any app: one app's may be lent to another.
         for (id, app) in &plan.apps {
+            if self.held.contains_key(id) {
+                // An empty one would be taken for what the app kept.
+                continue;
+            }
             for (name, f) in app.folders.iter().filter(|(_, f)| f.owner == *id) {
                 let at = |e| format!("apps.{id}.folders.{name}: {e}");
                 let found = places::find(&root, &places, id, name, f).map_err(at)?;
@@ -1134,8 +1172,9 @@ impl<M: Machine> Containers<M> {
             if self.m.stopping() {
                 return Err("stopped while it was starting".into());
             }
-            if waited >= SETTLE {
-                return Err(format!("apps.{id}: {held}, and did not in three minutes"));
+            let (limit, words) = self.patience();
+            if waited >= limit {
+                return Err(format!("apps.{id}: {held}, and did not in {words}"));
             }
             self.m.sleep(LOOK);
             waited += LOOK;
@@ -1157,7 +1196,7 @@ impl<M: Machine> Containers<M> {
     }
 
     /// Stopped in the time it asked for, and gone.
-    fn remove(&mut self, container: &str) -> Result<(), String> {
+    pub(super) fn remove(&mut self, container: &str) -> Result<(), String> {
         let args = words(&["rm", "--force", "--volumes", container]);
         if let Some(all) = self.crashes.get_mut(container) {
             all.seen = Some(0);
@@ -1216,7 +1255,11 @@ impl<M: Machine> Containers<M> {
     }
 
     /// Wait until every run in `touched` is up and its addresses answer.
-    fn settle(&mut self, plan: &Plan, touched: &BTreeSet<(String, String)>) -> Result<(), String> {
+    pub(super) fn settle(
+        &mut self,
+        plan: &Plan,
+        touched: &BTreeSet<(String, String)>,
+    ) -> Result<(), String> {
         let mut steady = 0;
         let mut waited = Duration::ZERO;
         loop {
@@ -1246,7 +1289,7 @@ impl<M: Machine> Containers<M> {
             if steady >= 2 {
                 return Ok(());
             }
-            if waited >= SETTLE {
+            if waited >= self.patience().0 {
                 return Err(waiting.unwrap_or_else(|| "it does not stay up".into()));
             }
             self.m.sleep(LOOK);
@@ -1312,8 +1355,10 @@ impl<M: Machine> Containers<M> {
         self.probes(plan).into_iter().map(|(_, _, p)| p).collect()
     }
 
-    /// The current plan running and nothing else, `next` forgotten.
-    fn back(&mut self, wait: bool) -> Result<BTreeSet<(String, String)>, String> {
+    /// The current plan running and nothing else, on what it kept, and `next`
+    /// forgotten.
+    pub(super) fn back(&mut self, wait: bool) -> Result<BTreeSet<(String, String)>, String> {
+        self.put_back()?;
         let Some(machine) = self.machine().map(String::from) else {
             return Ok(BTreeSet::new());
         };
@@ -1335,6 +1380,8 @@ impl<M: Machine> Containers<M> {
         let interrupted = self.state.next.is_some();
         if interrupted {
             self.back(false)?;
+        } else {
+            self.put_back()?;
         }
         Ok(interrupted)
     }
@@ -1367,9 +1414,7 @@ impl<M: Machine> Containers<M> {
     pub fn merged(&self, c: &Carry) -> Plan {
         let mut plan = c.put.clone();
         for (id, app) in &mut plan.apps {
-            let now = self.state.current.as_ref().and_then(|p| p.apps.get(id));
-            let had = now.map(images);
-            if let Some(had) = had.or_else(|| self.state.moved.get(id).cloned()) {
+            if let Some(had) = self.had(id) {
                 Tested(&self.tested).not_back(id, app, &had);
             }
         }
@@ -1470,6 +1515,7 @@ impl<M: Machine> Containers<M> {
     /// the secrets.
     pub fn off(&mut self) -> Result<(), String> {
         self.finish_removing()?;
+        self.put_back()?;
         let machine = match self.machine() {
             Some(m) => m.to_string(),
             // Checked and never applied: its images alone.
@@ -1478,7 +1524,7 @@ impl<M: Machine> Containers<M> {
         };
         let none = nothing(&machine);
         // Saved with a plan that names nothing: interrupted, it goes on.
-        self.state.current = Some(none.clone());
+        self.now_runs(none.clone());
         self.state.previous = None;
         self.state.next = None;
         self.save()?;
@@ -1559,6 +1605,8 @@ impl<M: Machine> Runner for Containers<M> {
         }
         let ready = self.m.ready()?;
         self.recover()?;
+        // Before a long download: `apply` asks again.
+        self.copies_for(plan)?;
 
         let containers = self.containers(&plan.machine)?;
         let networks = self.networks(&plan.machine)?;
@@ -1667,10 +1715,12 @@ impl<M: Machine> Runner for Containers<M> {
         if !self.added(&next).0.names.is_empty() {
             self.room_for(&next, &[])?;
         }
+        let copies = self.copies_for(&next)?;
         self.state.next = Some(next.clone());
         self.save()?;
         let up = self
-            .up(&next, true)
+            .copy(&copies)
+            .and_then(|()| self.up(&next, true))
             .and_then(|touched| self.settle(&next, &touched))
             // An image makes its files at its first start and may not see them
             // onto the disk: half of them after a power cut is broken for good.
@@ -1684,17 +1734,20 @@ impl<M: Machine> Runner for Containers<M> {
                 plan.map_or(Ok(()), |p| self.settle(&p, &touched))
             });
             return Err(match back {
-                Ok(()) => format!("{why}.{AGAIN}"),
+                Ok(()) if copies.is_empty() => format!("{why}.{AGAIN}"),
+                Ok(()) => format!("{why}.{AS_IT_WAS}"),
                 Err(e) => {
                     format!("{why}. What ran before is not all back: {e}. It is tried again.")
                 }
             });
         }
-        let was = self.state.current.take();
+        let was = self.state.current.clone();
         self.state.previous = Some(was.unwrap_or_else(|| nothing(&next.machine)));
-        self.state.current = Some(next.clone());
+        self.now_runs(next.clone());
         self.state.next = None;
+        self.proven();
         self.save()?;
+        self.tidy();
         self.prune(&next)
             .map_err(|e| format!("it runs, but what it replaced is not all removed: {e}"))
     }
@@ -1736,19 +1789,6 @@ impl<M: Machine> Runner for Containers<M> {
     }
 
     fn undo(&mut self) -> Result<(), String> {
-        self.recover()?;
-        let back = self
-            .state
-            .previous
-            .take()
-            .ok_or("there is nothing to go back to")?;
-        // Who goes back from a version is not brought to it again by an order.
-        self.state
-            .moved
-            .retain(|id, had| back.apps.get(id).is_none_or(|a| images(a) == *had));
-        self.state.current = Some(back.clone());
-        self.save()?;
-        let touched = self.back(true)?;
-        self.settle(&back, &touched)
+        self.go_back(false)
     }
 }

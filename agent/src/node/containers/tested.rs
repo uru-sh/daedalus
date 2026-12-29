@@ -5,6 +5,7 @@
 //! choice, another kind of the same image) is left as it is: nothing newer is
 //! offered for it, and nothing is ever put back.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use daedalus_pins::version::{compare, of_tag};
@@ -132,12 +133,13 @@ impl<'a> Tested<'a> {
             Err((not, running)) => return why_not(&app.name, not, &running, architecture),
         };
         let one_way = to.iter().flatten().any(|r| r.data == Data::OneWay);
-        let keeps = app.folders.values().any(|f| f.kind != Kind::Cache);
+        let keeps = app.folders.values().any(|f| f.kind == Kind::State);
         let mut next = app.clone();
         put(&mut next, &to, system);
         Some(ContainerNewer {
             version: self.version(id, &next).unwrap_or_default(),
             changes_data: one_way && keeps,
+            copy: None,
             waits: None,
         })
     }
@@ -159,6 +161,32 @@ impl<'a> Tested<'a> {
         Ok(plan)
     }
 
+    /// Whether what `had` kept is still open to it once `app` ran: `app` is the
+    /// same version, or a later one whose list says so. What no list says
+    /// may have changed everything.
+    pub fn opens_again(&self, id: &str, had: &BTreeMap<String, String>, app: &App) -> bool {
+        had.len() == app.runs.len()
+            && app.runs.iter().all(|(run, r)| {
+                let Some(had) = had.get(run) else {
+                    return false;
+                };
+                if *had == r.image {
+                    return true;
+                }
+                let (from, to) = (self.version_of(id, had), self.version_of(id, &r.image));
+                let listed = self.release(id, &r.image);
+                match from.zip(to).and_then(|(from, to)| compare(to, from)) {
+                    Some(Ordering::Equal) => listed.or_else(|| self.release(id, had)).is_some(),
+                    Some(Ordering::Greater) => listed.is_some_and(|r| {
+                        let far = r.comes_from.as_deref().zip(from);
+                        let far = far.and_then(|(least, from)| compare(from, least));
+                        r.data != Data::OneWay && far != Some(Ordering::Less)
+                    }),
+                    _ => false,
+                }
+            })
+    }
+
     /// Leave `app`, as a home orders it, on the versions it `had` here where
     /// those are the newer ones. What the list does not know is the home's to say.
     pub fn not_back(&self, id: &str, app: &mut App, had: &BTreeMap<String, String>) {
@@ -170,8 +198,8 @@ impl<'a> Tested<'a> {
                 compare(self.version_of(id, had)?, self.version_of(id, &r.image)?)
             });
             match order {
-                Some(std::cmp::Ordering::Greater) => newer = true,
-                Some(std::cmp::Ordering::Equal) => {}
+                Some(Ordering::Greater) => newer = true,
+                Some(Ordering::Equal) => {}
                 _ => return,
             }
         }
@@ -254,6 +282,7 @@ fn why_not(name: &str, not: Next<'_>, running: &str, architecture: &str) -> Opti
     Some(ContainerNewer {
         version: called(version).to_owned(),
         changes_data: false,
+        copy: None,
         waits: Some(why),
     })
 }

@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 /// the line alone, and built where those are.
 #[cfg(all(feature = "controller", not(windows)))]
 pub(crate) mod alone;
+mod copies;
 mod versions;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -88,6 +89,8 @@ struct World {
     sizes: BTreeMap<String, Result<u64, String>>,
     /// Bytes the disk has left at the next pull, and whether that one fails.
     fills: Option<(u64, bool)>,
+    /// What the apps wrote, and how the disk copies.
+    data: copies::Data,
     /// The container the step now begun makes.
     making: Option<String>,
     /// The step the power goes at, and whether that step is done first.
@@ -145,6 +148,7 @@ impl Fake {
             let mut w = self.0.borrow_mut();
             let making = std::mem::take(&mut w.making);
             w.half_made.extend(making);
+            copies::cut(&mut w);
             drop(w);
             std::panic::resume_unwind(Box::new(Cut));
         }
@@ -305,6 +309,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             let inside = format!("{path}/");
             w.folders
                 .retain(|f, _| f != path && !f.starts_with(&inside));
+            copies::gone(w);
             Ok(String::new())
         }
         ["stop", name] => {
@@ -322,6 +327,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 }
             }
             (b.running, b.born) = (true, born);
+            copies::wrote(w, name);
             Ok(String::new())
         }
         ["rm", "--force", ..] => {
@@ -375,10 +381,11 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 running: true,
                 born: w.starts,
             };
-            w.boxes.insert(name, new);
+            w.boxes.insert(name.clone(), new);
+            copies::wrote(w, &name);
             Ok(String::new())
         }
-        _ => panic!("no such podman: {a:?}"),
+        _ => copies::podman(w, &a),
     }
 }
 
@@ -424,6 +431,7 @@ impl Machine for Fake {
         let made = args.iter().filter(|_| args[0] == "run");
         let made = made.filter_map(|a| a.strip_prefix("--name=")).next();
         self.0.borrow_mut().making = made.map(String::from);
+        self.0.borrow_mut().data.copying = copies::copying(args);
         let out = self.step(|w| podman(w, args, env));
         self.0.borrow_mut().making = None;
         out
@@ -555,7 +563,9 @@ impl Machine for Fake {
             b.running && !w.broken.contains(&b.image) && !mute && own
         })
     }
-    fn sleep(&mut self, _: Duration) {}
+    fn sleep(&mut self, time: Duration) {
+        copies::slept(&mut self.0.borrow_mut(), time);
+    }
     fn stopping(&self) -> bool {
         false
     }
@@ -605,7 +615,8 @@ fn it_runs_once_what_the_apps_wrote_is_on_the_disk() {
     };
     assert!(last(&f, "written") > last(&f, "run "));
     f.0.borrow_mut().full = true;
-    let why = run(&f, &plan(&[("a", app("a", 'b'))])).unwrap_err();
+    let more = plan(&[("a", app("a", 'a')), ("b", app("b", 'b'))]);
+    let why = run(&f, &more).unwrap_err();
     assert_eq!(why, "the disk is full. What ran before runs again.");
     assert_eq!(f.0.borrow().disk.current.as_ref(), Some(&old));
 }
@@ -662,11 +673,14 @@ fn only_what_changed_is_started_again() {
     assert_eq!(f.0.borrow().starts, starts);
 
     let mut r = f.runner();
-    r.undo().unwrap();
+    r.go_back(true).unwrap();
     assert_eq!(f.running()["daedalus-a.web"].0, image('a'));
     assert_eq!(f.born("daedalus-b.web"), was_b);
     assert!(!f.0.borrow().images.contains(&image('c')));
-    assert!(r.undo().unwrap_err().contains("nothing to go back to"));
+    assert!(r
+        .go_back(true)
+        .unwrap_err()
+        .contains("nothing to go back to"));
 }
 
 #[test]
@@ -1455,7 +1469,7 @@ fn a_power_cut_at_any_step_leaves_a_whole_plan() {
         run(&f, &new).unwrap();
         f
     };
-    cut_everywhere(&both, &|f| f.runner().undo().unwrap(), &|f, at| {
+    cut_everywhere(&both, &|f| f.runner().go_back(true).unwrap(), &|f, at| {
         let current = f.0.borrow().disk.current.clone().unwrap();
         assert!(current == old || current == new, "{at}");
         holds_only(f, &current, at);
@@ -1509,21 +1523,21 @@ fn the_switch_and_the_record_are_files() {
 #[test]
 fn one_thing_is_asked_at_a_time_and_only_while_it_is_on() {
     let hub = ContainersHub::default();
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("off"));
+    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("off"));
     hub.publish(ContainersReport::default());
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("off"));
+    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("off"));
     let on = ContainersReport {
         on: true,
         ..Default::default()
     };
     hub.publish(on.clone());
-    assert_eq!(hub.ask(Ask::Undo), Ok(1));
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("busy"));
-    assert_eq!(hub.take(), Some((1, Ask::Undo)));
+    assert_eq!(hub.ask(Ask::Undo(false)), Ok(1));
+    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("busy"));
+    assert_eq!(hub.take(), Some((1, Ask::Undo(false))));
     hub.doing(Some("Going back"));
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("busy"));
+    assert!(hub.ask(Ask::Undo(false)).unwrap_err().contains("busy"));
     hub.publish(on);
-    assert_eq!(hub.ask(Ask::Undo), Ok(2));
+    assert_eq!(hub.ask(Ask::Undo(false)), Ok(2));
 }
 
 #[test]
@@ -1716,7 +1730,7 @@ fn a_part_that_is_never_ready_starts_nothing_after_it_and_goes_back_whole() {
     for (bad, says) in [
         (
             parts('1', '2', 'd'),
-            "apps.a.runs.cache does not answer at /ready on port 6379",
+            "waits for \"cache\", which does not answer at /ready on port 6379",
         ),
         (
             parts('3', 'c', '4'),
@@ -1733,7 +1747,7 @@ fn a_part_that_is_never_ready_starts_nothing_after_it_and_goes_back_whole() {
     ] {
         let why = run(&f, &parts_plan(&[("a", bad), ("b", app("b", 'b'))])).unwrap_err();
         assert!(
-            why.contains(says) && why.ends_with("What ran before runs again."),
+            why.contains(says) && why.ends_with("runs again, with everything as it was."),
             "{why}"
         );
         assert_eq!(f.running(), ran);
@@ -1982,7 +1996,7 @@ fn a_computer_with_no_room_left_still_takes_an_app_away() {
     assert_eq!(f.runner().may_add(&one), Ok(()));
     run(&f, &one).unwrap();
     assert_eq!(f.running().len(), 1);
-    f.runner().undo().unwrap();
+    f.runner().go_back(true).unwrap();
     assert_eq!(f.running().len(), 2);
 }
 
@@ -2217,7 +2231,7 @@ fn an_app_goes_and_its_data_stays_unless_it_is_said_too() {
     assert_eq!(r.kept(), ["a"]);
     assert!(r.remove_app("a", false).unwrap_err().contains("was kept"));
     // It comes back on what it had.
-    r.undo().unwrap();
+    r.go_back(true).unwrap();
     assert_eq!(f.0.borrow().secrets, was);
     assert_eq!((f.running().len(), f.0.borrow().minted), (2, 1));
     // Gone, then its data at a later word.
@@ -2226,7 +2240,7 @@ fn an_app_goes_and_its_data_stays_unless_it_is_said_too() {
     assert!(said.contains("/mnt/films is yours and was not touched"));
     only_b(&f, "later");
     assert!(r.kept().is_empty() && r.goes("a").is_err());
-    assert!(r.undo().is_err(), "there is nothing to go back to");
+    assert!(r.go_back(true).is_err(), "there is nothing to go back to");
 }
 
 #[test]

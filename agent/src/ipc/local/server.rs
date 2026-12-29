@@ -113,7 +113,9 @@ pub(super) fn handle(
             allow_set(shared, peer, p, &crate::core::paths::config_path())
         }
         R::ContainersPlan(p) => containers_plan(shared, peer, &p),
-        R::ContainersUndo => containers_ask(shared, peer, crate::node::containers::Ask::Undo),
+        R::ContainersUndo(p) => {
+            containers_ask(shared, peer, crate::node::containers::Ask::Undo(p.copy))
+        }
         // The person's own press: the version is the list's to say, not theirs.
         R::ContainersUpdate(p) => {
             containers_here(shared)?;

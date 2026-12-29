@@ -27,28 +27,28 @@ fn list() -> Arc<List> {
 }
 
 /// `list` with something else said of the newest version of `a`.
-fn list_with(change: impl FnOnce(&mut daedalus_pins::Thing)) -> Arc<List> {
+pub(super) fn list_with(change: impl FnOnce(&mut daedalus_pins::Thing)) -> Arc<List> {
     let mut list = List::clone(&list());
     change(list.things.get_mut("a").unwrap());
     Arc::new(list)
 }
 
-fn with_list(f: &Fake) -> Containers<Fake> {
+pub(super) fn with_list(f: &Fake) -> Containers<Fake> {
     let mut r = f.runner();
     r.tested = list();
     r
 }
 
-fn move_on(f: &Fake) -> Result<(), String> {
+pub(super) fn move_on(f: &Fake) -> Result<(), String> {
     with_list(f).update("a")
 }
 
-fn runs(c: char) -> Plan {
+pub(super) fn runs(c: char) -> Plan {
     plan(&[("a", app("a", c))])
 }
 
 /// `runs`, as a computer that moved on has it: with the list's own tag.
-fn moved() -> Plan {
+pub(super) fn moved() -> Plan {
     let mut a = app("a", 'c');
     a["runs"]["web"]["image"] = json!(image('c').replace("app@", "app:3@"));
     plan(&[("a", a)])
@@ -153,7 +153,7 @@ fn an_update_that_starts_stays_and_one_that_does_not_goes_back() {
     let (ran, born) = (f.running(), f.born("daedalus-b.web"));
     f.0.borrow_mut().broken.insert(image('c'));
     let why = move_on(&f).unwrap_err();
-    let start = "The new version did not start, so the one before runs again: a stops as soon";
+    let start = "The new version did not start, so the one before runs again, with everything as it was: a stops";
     assert!(why.starts_with(start), "{why}");
     assert_eq!(f.running(), ran);
     assert_eq!(f.0.borrow().disk.current, Some(both.clone()));
@@ -171,7 +171,7 @@ fn an_update_that_starts_stays_and_one_that_does_not_goes_back() {
     assert_eq!(f.running()["daedalus-a.web"].0, image('c'));
     // The other app did not notice any of it.
     assert_eq!(f.born("daedalus-b.web"), born);
-    f.runner().undo().unwrap();
+    f.runner().go_back(true).unwrap();
     assert_eq!(f.0.borrow().disk.current, Some(both));
 }
 
@@ -210,7 +210,7 @@ fn an_order_of_the_home_takes_no_app_back_to_an_older_version() {
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
     // Its owner went back: so it stays.
     move_on(&f).unwrap();
-    f.runner().undo().unwrap();
+    f.runner().go_back(true).unwrap();
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
     ordered(&f, &plan(&[]), &[]);
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));

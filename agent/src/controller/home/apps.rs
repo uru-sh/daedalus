@@ -21,7 +21,6 @@ use daedalus_folders::home::{gone, not_here};
 use daedalus_folders::From;
 use daedalus_pins::{Build, List};
 use daedalus_plan::document::Plan;
-use daedalus_plan::folder;
 use daedalus_plan::resolve::{resolve, Choices, Input};
 use daedalus_plan::rows;
 use serde::{Deserialize, Serialize};

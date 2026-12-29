@@ -1,7 +1,7 @@
 //! What the list of tested versions does with the apps that run.
 
 use super::*;
-use crate::node::containers::tested::{self, Tested};
+use crate::node::containers::tested::Tested;
 use daedalus_pins::List;
 use std::sync::Arc;
 

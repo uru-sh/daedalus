@@ -58,7 +58,9 @@ export function GeneralView({ data }: { data: General }) {
 
       <Places data={data} />
 
-      <FrontBoards place="network" />
+      <div className="mt-11 flex flex-col gap-11 empty:hidden">
+        <FrontBoards place="network" />
+      </div>
 
       <Section
         title="What crosses the cable"

@@ -34,11 +34,17 @@ const ROLE: &str = "DAEDALUS_LINE_TEST";
 /// A closed port: the way of before leads nowhere.
 const NOWHERE: &str = "127.0.0.1:1";
 
+/// Held while a port is tried and while a side is started. macOS marks a socket as
+/// private only after making it, so a process started in between would inherit
+/// it and keep the port taken.
+static STARTS: Mutex<()> = Mutex::new(());
+
 /// A port of this test alone. The system hands out higher ones by itself, so
 /// nobody else gets it while who has it starts again.
 fn free() -> u16 {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let from = std::process::id() * 512;
+    let _alone = STARTS.lock_ok();
     loop {
         let n = from.wrapping_add(NEXT.fetch_add(1, Ordering::Relaxed));
         let at = ("127.0.0.1", 12_000 + (n % 20_000) as u16);
@@ -496,7 +502,9 @@ struct Side {
 impl Side {
     fn start(mut command: Command) -> Self {
         let command = command.stdin(Stdio::piped()).stdout(Stdio::piped());
+        let started = STARTS.lock_ok();
         let mut child = command.spawn().unwrap();
+        drop(started);
         let said = Arc::<Mutex<HashMap<String, Vec<String>>>>::default();
         let (out, saying) = (child.stdout.take().unwrap(), said.clone());
         std::thread::spawn(move || {

@@ -2,13 +2,13 @@
 // then run ./dev fix agent-generated.
 
 /** The agent release this engine builds (Cargo.toml); the box's controller runs it, with the build's `+<id>`, once the engine is applied. */
-export const AGENT_VERSION = '0.50.0'
+export const AGENT_VERSION = '0.51.0'
 
 /** The port a lemonade answers on unless its policy names another (providers/lemonade.rs). */
 export const LEMONADE_DEFAULT_PORT = 13305
 
 /** The release people see (agent/names/names.json); `AGENT_VERSION` is the build updates compare. */
-export const RELEASE = '0.5.3'
+export const RELEASE = '0.5.4'
 
 /** The engine's repository, `owner/name` on GitHub. */
 export const REPO = 'uru-sh/daedalus'

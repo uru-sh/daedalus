@@ -38,7 +38,7 @@ target=x86_64-unknown-linux-musl
 
 if [ -z "${E2E_AGENT:-}" ]; then
   cargo="${E2E_CARGO:-/tmp/agent-cargo}"
-  built="${E2E_TARGET:-/tmp/e2e-install-target}"
+  built="${E2E_TARGET:-${DEV_BUILD:-/tmp}/e2e-install-target}"
   mkdir -p "$cargo" "$built"
   podman run --rm --memory=10g --cpus=5 -v "$root":/w:ro -v "$cargo":/cargo -v "$built":/t \
     -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/t -w /w/agent docker.io/library/rust:1.95.0-bookworm sh -c "

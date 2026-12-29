@@ -34,6 +34,8 @@ cache="${DEV_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/daedalus-dev}"
 build="$cache/build/$(printf %s "$PWD" | cksum | cut -d' ' -f1)"
 mkdir -p "$build/bin"
 echo "$PWD" >"$build/checkout"
+# The end-to-end scripts build there too: a folder two trees share can hold the other one's code.
+export DEV_BUILD="$build"
 
 # The output of a checkout that is gone goes too.
 for of in "$cache"/build/*/checkout; do

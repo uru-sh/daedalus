@@ -167,6 +167,11 @@ pub fn unrun(repo: &Repo) -> Files {
     for file in repo.files.iter().filter(|f| f.starts_with(".github/")) {
         commands.extend(split(file, &repo.text(file)).map(|s| s.code));
     }
+    // A proof is run by name, `./dev prove`.
+    let proofs: Value =
+        serde_json::from_str(&repo.text("nix/tests/proofs.json")).expect("the proofs");
+    let proofs = proofs.as_array().into_iter().flatten();
+    commands.extend(proofs.filter_map(|p| Some(format!("bash {}", p["run"].as_str()?))));
     let mut started = BTreeSet::new();
     for text in &commands {
         for c in run.captures_iter(text) {

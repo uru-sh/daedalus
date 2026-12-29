@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::list::{linux, macos, windows, Is, Thing, Where, MADE, MARKER, WINDOW_OPEN};
 use super::wipe::{self, Why};
-use super::{go, look, marker, note_made_at, Choice, Outcome, System};
+use super::{go, look, marker, note_made_at, Choice, Goes, Outcome, System};
 
 thread_local! {
     /// The line of the list before which the power goes.
@@ -38,6 +38,14 @@ impl System for Fake {
             true => Err(Why::Failed("no".into())),
             false => Ok(()),
         }
+    }
+
+    fn goes(&self, id: &str) -> Option<Goes> {
+        (id == "packages").then(|| Goes {
+            names: vec!["podman".into(), "passt".into()],
+            bytes: 1,
+            stays: vec!["/etc/a.conf, which was changed".into()],
+        })
     }
 }
 
@@ -349,16 +357,65 @@ fn keep_my_data_leaves_only_what_the_apps_keep() {
     }
 }
 
-/// With no app that keeps anything there is nothing to keep.
+/// With no app that keeps anything, what is left is the models and the home,
+/// and it was said so; with none of those there is nothing to keep.
 #[test]
-fn keep_my_data_with_no_data_leaves_nothing() {
+fn what_is_kept_is_what_was_said() {
+    for (gone, kept) in [
+        (&[][..], &[super::list::MODEL_FILES, super::list::HOME][..]),
+        (
+            &["var/lib/daedalus-agent/home"],
+            &[super::list::MODEL_FILES],
+        ),
+        (
+            &[
+                "var/lib/daedalus-agent/home",
+                "var/lib/private/lemonade",
+                "var/lib/lemonade",
+            ],
+            &[],
+        ),
+    ] {
+        let d = disk("linux");
+        for path in ["var/lib/daedalus-agent/containers/secrets"]
+            .iter()
+            .chain(gone)
+        {
+            wipe::all(&d.w.root.join(path))
+                .or_else(|_| wipe::file(&d.w.root.join(path)))
+                .unwrap();
+        }
+        write(&d.w.data.join("containers/state.json"), "{}");
+        let mut system = Fake::default();
+        let said = look(&d.w, &d.things(), &system, None).data;
+        let what: Vec<&str> = said.iter().map(|l| l.what.as_str()).collect();
+        assert_eq!(what, kept);
+        d.go(Choice::KeepData, &mut system).unwrap();
+        let at: Vec<PathBuf> = said.iter().flat_map(|l| &l.at).map(PathBuf::from).collect();
+        for p in d.left() {
+            let p = d.w.root.join(p);
+            assert!(
+                at.iter().any(|a| p.starts_with(a) || a.starts_with(&p)),
+                "{p:?}"
+            );
+        }
+        assert!(at.iter().all(|a| wipe::there(a)));
+        // The apps' account goes: they keep nothing.
+        assert!(system.asked.contains(&"apps-running".to_string()));
+        assert!(system.asked.contains(&"apps-account".to_string()));
+    }
+}
+
+/// The system's own packages, by their names, and what of them stays.
+#[test]
+fn packages_are_named_before_they_go() {
     let d = disk("linux");
-    std::fs::remove_dir_all(d.w.data.join("containers/secrets")).unwrap();
-    write(&d.w.data.join("containers/state.json"), "{}");
-    let mut system = Fake::default();
-    d.go(Choice::KeepData, &mut system).unwrap();
-    assert_eq!(d.left(), Vec::<String>::new());
-    assert!(system.asked.contains(&"apps-running".to_string()));
+    let p = look(&d.w, &d.things(), &Fake::default(), None);
+    let packages = p.goes.iter().find(|l| l.what == super::list::PACKAGES);
+    assert_eq!(packages.unwrap().at, ["podman passt"]);
+    assert!(p
+        .stays
+        .contains(&"/etc/a.conf, which was changed.".to_string()));
 }
 
 /// A record that cannot be read is no reason to think there is no data.
@@ -414,7 +471,10 @@ fn a_power_cut(which: &str) {
                 }
                 // Until its own word goes, it is known what was chosen.
                 if d.w.config.join(MARKER).exists() {
-                    assert_eq!(look(&d.w, &d.things(), None).began, Some(choice));
+                    assert_eq!(
+                        look(&d.w, &d.things(), &Fake::default(), None).began,
+                        Some(choice)
+                    );
                 }
                 let mut never = || "told twice".to_string();
                 let marked = marker(&d.w.config).is_some();
@@ -470,21 +530,24 @@ fn what_cannot_be_stopped_is_not_removed() {
 #[test]
 fn what_failed_can_be_asked_again() {
     let d = disk("linux");
+    let taking = d.w.data.join(super::list::TAKING);
+    write(&taking, "{}");
+    let adding = d.w.data.join(super::list::ADDING);
+    write(&adding, "");
     let mut system = Fake {
-        refuses: Some("apps-running"),
+        refuses: Some("packages"),
         ..Default::default()
     };
     let out = d.go(Choice::Everything, &mut system).unwrap();
-    assert_eq!(
-        out.failed,
-        [("The programs your apps ran with".into(), "no".into())]
-    );
+    assert_eq!(out.failed, [(super::list::PACKAGES.into(), "no".into())]);
     assert!(!system.asked.contains(&WINDOW_OPEN.to_string()));
     assert!(d
         .w
         .root
         .join("opt/daedalus-agent/bin/daedalus-agent")
         .exists());
+    assert!(taking.exists(), "what was to go is forgotten");
+    assert!(adding.exists(), "that an install was cut is forgotten");
     assert!(marker(&d.w.config).is_some());
     let said = super::ended(Choice::Everything, &Default::default(), &out);
     assert!(said.unwrap_err().to_string().contains("run this again"));
@@ -539,7 +602,9 @@ fn a_file_of_a_person_stays_and_is_said() {
     let cli = d.w.root.join("usr/local/bin/daedalus-agent");
     std::fs::remove_file(&cli).unwrap();
     std::os::unix::fs::symlink("/somewhere/else", &cli).unwrap();
-    let said = look(&d.w, &d.things(), None).stays.join("\n");
+    let said = look(&d.w, &d.things(), &Fake::default(), None)
+        .stays
+        .join("\n");
     assert!(said.contains("my notes.txt"), "{said}");
     let out = d.go(Choice::Everything, &mut Fake::default()).unwrap();
     assert!(out.failed.is_empty());
@@ -556,7 +621,7 @@ fn before_it_begins_it_says_what_goes_and_what_stays() {
         &d.w.data.join("containers/places.json"),
         r#"{"films":{"library":{"at":"/mnt/films","disk":null}}}"#,
     );
-    let p = look(&d.w, &d.things(), None);
+    let p = look(&d.w, &d.things(), &Fake::default(), None);
     assert_eq!(p.began, None);
     let what: Vec<&str> = p.goes.iter().map(|l| l.what.as_str()).collect();
     assert!(what.contains(&super::list::PROGRAM) && what.contains(&super::list::LOGS));

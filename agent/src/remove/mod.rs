@@ -74,11 +74,23 @@ pub trait System {
     /// A line of the list that is the system's own (`Is::System`), by its ID:
     /// gone. `keep`: what the apps keep stays.
     fn gone(&mut self, id: &str, keep: bool) -> Result<(), Why>;
+    /// What such a line takes away, where the list cannot say it. Nothing is changed.
+    fn goes(&self, _id: &str) -> Option<Goes> {
+        None
+    }
     /// This file, where it cannot be removed as any other: the program that
     /// runs this, on Windows.
     fn program(&mut self, _file: &Path) -> Option<Result<(), String>> {
         None
     }
+}
+
+/// What goes of the system's own, and a sentence's part for each that stays.
+#[derive(Debug, Default)]
+pub struct Goes {
+    pub names: Vec<String>,
+    pub bytes: u64,
+    pub stays: Vec<String>,
 }
 
 /// `removing.json`: what was chosen, and what became of telling the home.
@@ -246,6 +258,7 @@ pub fn begin_install(home: Option<&Path>) -> Result<()> {
     if marker.exists() {
         std::fs::remove_file(&marker).context("ending the removal that began")?;
     }
+    let _ = std::fs::remove_file(paths::data_dir().join(list::TAKING));
     note_made_at(OS, &paths::data_dir(), Path::new("/"), home)
 }
 
@@ -278,17 +291,30 @@ fn made(data: &Path) -> Vec<PathBuf> {
 pub fn preview(limit: Option<Duration>) -> Preview {
     let w = here();
     let until = limit.map(|l| Instant::now() + l);
-    let mut p = look(&w, &list::here(&w), until);
+    let mut p = look(&w, &list::here(&w), &crate::os::svc::Leaving, until);
     p.first = first(&w);
     p
 }
 
-fn look(w: &Where, things: &[Thing], until: Option<Instant>) -> Preview {
+fn look(w: &Where, things: &[Thing], system: &dyn System, until: Option<Instant>) -> Preview {
+    let things = &settled(w, things);
+    let mut theirs = vec![];
     let mut p = Preview {
         began: marker(&w.config).map(|m| m.choice),
         ..Default::default()
     };
     for t in things {
+        if let Some(g) = system.goes(t.id) {
+            if !g.names.is_empty() {
+                p.goes.push(Part {
+                    what: t.what.into(),
+                    bytes: g.bytes,
+                    more: false,
+                    at: vec![g.names.join(" ")],
+                });
+            }
+            theirs.extend(g.stays.into_iter().map(|s| format!("{s}.")));
+        }
         // A shared folder is only named once it is known to be empty.
         let all: Vec<PathBuf> = match &t.is {
             Is::System | Is::Shared(_) => continue,
@@ -322,13 +348,8 @@ fn look(w: &Where, things: &[Thing], until: Option<Instant>) -> Preview {
             }),
         }
     }
-    // An empty record is no data.
-    if !w.home && kept_folders(w).is_ok_and(|n| n == 0) && !wipe::there(&secrets(w)) {
-        for l in std::mem::take(&mut p.data) {
-            p.goes.push(l);
-        }
-    }
     p.stays = stays(w);
+    p.stays.extend(theirs);
     for t in things {
         let Is::Files(dir, _) = &t.is else {
             continue;
@@ -451,15 +472,23 @@ fn stays(w: &Where) -> Vec<String> {
 
 // ── the removal ───────────────────────────────────────────────────────────
 
-/// Whether anything is kept. With nothing to keep the account and the record
-/// go as well.
-fn keeps(w: &Where, choice: Choice) -> bool {
-    choice == Choice::KeepData && (w.home || kept_folders(w) != Ok(0) || wipe::there(&secrets(w)))
+/// The list, with what is a person's data here said once, for the words before
+/// and for the deed: what the apps keep is data only where one keeps something.
+/// With nothing to keep the account and the record go as well.
+fn settled(w: &Where, things: &[Thing]) -> Vec<Thing> {
+    let apps = w.home || kept_folders(w) != Ok(0) || wipe::there(&secrets(w));
+    let mut things = things.to_vec();
+    for t in &mut things {
+        t.data &= apps || t.what != list::DATA;
+    }
+    things
 }
 
 /// The list, line by line; or the rest of one that was interrupted.
 fn remove(things: &[Thing], keep: bool, system: &mut dyn System) -> Result<Outcome> {
     let mut out = Outcome::default();
+    // Whether the apps' account and what they made stay with it.
+    let apps = keep && things.iter().any(|t| t.data && t.what == list::DATA);
     for t in things {
         // From here on goes what a second try needs.
         if [list::WINDOW_OPEN, "marker"].contains(&t.id) && !out.failed.is_empty() {
@@ -471,7 +500,7 @@ fn remove(things: &[Thing], keep: bool, system: &mut dyn System) -> Result<Outco
         #[cfg(all(test, unix))]
         tests::cut();
         let Some(at) = list::path(&t.is) else {
-            match system.gone(t.id, keep) {
+            match system.gone(t.id, apps) {
                 Err(e) if t.id == list::JOBS => {
                     bail!(
                         "Daedalus could not be stopped, so nothing of it was removed: {}",
@@ -649,7 +678,7 @@ fn go(
     if !told.is_empty() {
         say(&told);
     }
-    remove(things, keeps(w, choice), system)
+    remove(&settled(w, things), choice == Choice::KeepData, system)
 }
 
 /// A line to whoever asked, who may be gone by now: the window is.

@@ -56,7 +56,7 @@ const MADE: &[(&str, usize, &str)] = &[
         "= a person saves it among their downloads",
     ),
     ("install.ps1", 2, "program"),
-    ("install.sh", 5, "program shared packages data"),
+    ("install.sh", 6, "program shared packages data"),
     ("macos/linux/helper.swift", 3, "apps-data"),
     ("src/bin/daedalus-agent.rs", 1, "config"),
     ("src/claude/gcroot.rs", 1, "user"),
@@ -92,6 +92,7 @@ const MADE: &[(&str, usize, &str)] = &[
         "apps-running apps-made-again apps-data apps-account shared",
     ),
     ("src/os/linux/inside.rs", 1, "apps-data"),
+    ("src/os/linux/packages.rs", 1, "data"),
     (
         "src/os/linux/lemonade.rs",
         3,

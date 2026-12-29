@@ -27,7 +27,7 @@ Every case has a limit. One that breaks it runs once more alone, and the run fai
 | `relay` | The relay is gone, or starts again |
 | `grow` | A note with a way nobody knows; two relays, the first dead, or dying on the way |
 | `routers`, `six` | Every pair of routers; IPv6 |
-| `older` | This line with that of agent 0.50, both ways. First `./lab.sh older` |
+| `older` | This line with that of agent 0.50, both ways. First `git fetch --tags && ./lab.sh older` |
 | `idle` | What doing nothing costs |
 | `long` | All but `older` |
 

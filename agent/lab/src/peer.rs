@@ -155,6 +155,11 @@ pub fn answer(dir: &Path) -> Result<()> {
 fn serve(name: &str, mut talk: Stream) {
     let mut buf = vec![0; 1 << 16];
     match name {
+        wire::INSIDE => {
+            if let Ok(name) = wire::said_inside(&mut talk) {
+                serve(&name, talk);
+            }
+        }
         "echo" => {
             while let Ok(n @ 1..) = talk.read(&mut buf) {
                 if talk.write_all(&buf[..n]).is_err() {

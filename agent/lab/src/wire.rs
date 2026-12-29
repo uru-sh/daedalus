@@ -2,6 +2,7 @@
 //! program that is built with either (`lab.sh older`): the note, the relays,
 //! and how a talk begins.
 
+use std::io::{Read, Write};
 use std::path::Path;
 use std::time::Duration;
 
@@ -12,6 +13,9 @@ use serde_json::Value;
 
 /// The note as agent 0.50 reads it, written last.
 const NOTE_1: &str = "note.1";
+/// A talk 0.50 has. On its line the lab's own are said in there: one byte of
+/// length, and the name.
+pub const INSIDE: &str = "sessions";
 /// Which of the home's own addresses its note says.
 pub type Keep = fn(&str) -> bool;
 
@@ -30,6 +34,18 @@ pub fn each(held: &Held, serve: impl Fn(String, Stream)) {
             serve(what, talk);
         }
     }
+}
+
+fn inside(mut talk: Stream, what: &str) -> Result<Stream> {
+    talk.write_all(&[&[what.len() as u8], what.as_bytes()].concat())?;
+    Ok(talk)
+}
+pub fn said_inside(talk: &mut Stream) -> Result<String> {
+    let mut length = [0];
+    talk.read_exact(&mut length)?;
+    let mut name = vec![0; length[0].into()];
+    talk.read_exact(&mut name)?;
+    Ok(String::from_utf8(name)?)
 }
 
 pub use now::*;
@@ -84,6 +100,9 @@ mod now {
         Address::open(&new.unwrap_or(old), home).map(Some)
     }
     pub fn open(held: &Held, what: &str, within: Duration) -> Result<Stream> {
+        if protocol(held) == "line/1" {
+            return inside(held.open(INSIDE, within)?, what);
+        }
         Ok(held.open(what, within)?)
     }
     pub fn begun(asked: Asked) -> Option<(String, Stream)> {
@@ -131,7 +150,7 @@ mod now {
         Address::open(&old, home).map(Some)
     }
     pub fn open(held: &Held, what: &str, within: Duration) -> Result<Stream> {
-        Ok(held.open(what, within)?)
+        inside(held.open(INSIDE, within)?, what)
     }
     pub fn begun(talk: (String, Stream)) -> Option<(String, Stream)> {
         Some(talk)

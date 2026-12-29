@@ -39,8 +39,6 @@ sentences! {
         "{folder}: nobody said which version works. Add versions.json, or choose one on its page";
     NOT_HERE: "Not for this computer",
         "{name} has no build for this computer ({platform})";
-    NOT_HELD: "Says it needs no internet",
-        "{name} says it needs no internet. This home does not hold it back yet";
     NOT_DRAWN: "A page nobody draws yet",
         "{name} brings a page.json. This home does not draw it yet, and shows the page every app has";
     NOT_GIVEN: "A need nobody can meet yet",

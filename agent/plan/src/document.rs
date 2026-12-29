@@ -17,7 +17,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ops::Not;
 
-pub const VERSION: u32 = 3;
+/// 4 (17.12): `runs.<name>.withoutInternet`.
+pub const VERSION: u32 = 4;
+/// The first Daedalus on a computer that reads version 4.
+const READS_4: (u64, u64) = (0, 52);
 
 /// Where an app that may ask the models of the home finds them: this port of
 /// 127.0.0.1 in its own network, which nothing else gets to.
@@ -212,6 +215,10 @@ pub struct Run {
     /// So must the box's sign-in.
     #[serde(default, skip_serializing_if = "Not::not")]
     pub waits_for_sign_in: bool,
+    /// It has no way to the internet: the app's other parts and who visits it
+    /// are all it reaches.
+    #[serde(default, skip_serializing_if = "Not::not")]
+    pub without_internet: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -489,6 +496,7 @@ pub enum Need<'a> {
     Limits,
     WaitsFor,
     WaitsForSignIn,
+    WithoutInternet,
     /// Where another app of the machine answers.
     OthersAddress,
     HealthKey,
@@ -658,6 +666,31 @@ impl Plan {
         Ok(plan)
     }
 
+    /// The document as a computer with this Daedalus reads it, or why there is
+    /// none. One whose version is not known is taken for an old one, which every
+    /// newer one reads too. All that is translated for old computers is here.
+    pub fn for_daedalus(&self, theirs: Option<&str>) -> Result<serde_json::Value, String> {
+        let mut parts = theirs.unwrap_or_default().split('.').map(str::parse);
+        let reads_4 = match (parts.next(), parts.next()) {
+            (Some(Ok(major)), Some(Ok(minor))) => (major, minor) >= READS_4,
+            _ => false,
+        };
+        let mut plan = self.clone();
+        plan.version = VERSION;
+        if !reads_4 {
+            // It would run the app and leave it the internet.
+            let held = |a: &&App| a.runs.values().any(|r| r.without_internet);
+            if let Some(app) = self.apps.values().find(held) {
+                return Err(format!(
+                    "{} says it needs no internet, and the Daedalus on {} cannot hold it back yet. It starts there once Daedalus is updated",
+                    app.name, self.machine
+                ));
+            }
+            plan.version = 3;
+        }
+        serde_json::to_value(plan).map_err(|e| e.to_string())
+    }
+
     /// What in this plan is an older copy than what the computer already had.
     pub fn older_than(&self, had: &Self) -> Vec<String> {
         let older = |(thing, had): (&String, &u32)| {
@@ -706,6 +739,11 @@ impl Plan {
                     r.waits_for_sign_in,
                     format!("runs.{name}.waitsForSignIn"),
                     Need::WaitsForSignIn,
+                );
+                need(
+                    r.without_internet,
+                    format!("runs.{name}.withoutInternet"),
+                    Need::WithoutInternet,
                 );
                 for (variable, v) in &r.environment {
                     need(
@@ -901,6 +939,31 @@ mod tests {
         }
     }
 
+    /// Computers of 0.50 and 0.51 read version 3.
+    #[test]
+    fn an_old_computer_gets_the_old_form_and_never_an_app_it_cannot_hold() {
+        let mut doc = document();
+        doc["version"] = json!(3);
+        let plan = Plan::read(&doc).unwrap();
+        for old in [None, Some("0.50.0"), Some("0.51.7"), Some("dev")] {
+            assert_eq!(plan.for_daedalus(old).unwrap(), doc, "{old:?}");
+        }
+        for new in ["0.52.0", "1.0.0"] {
+            assert_eq!(plan.for_daedalus(Some(new)).unwrap()["version"], 4);
+        }
+        doc["version"] = json!(4);
+        doc["apps"]["metube"]["runs"]["metube"]["withoutInternet"] = json!(true);
+        let plan = Plan::read(&doc).unwrap();
+        assert_eq!(plan.for_daedalus(Some("0.52.0")).unwrap(), doc);
+        let why = plan.for_daedalus(Some("0.51.0")).unwrap_err();
+        assert!(why.starts_with("MeTube says it needs no internet"), "{why}");
+        let needs = plan.needs();
+        assert!(needs.contains(&(
+            "apps.metube.runs.metube.withoutInternet".into(),
+            Need::WithoutInternet
+        )));
+    }
+
     #[test]
     fn what_the_resolver_writes_is_read_whole() {
         let plan = Plan::read(&document()).unwrap();
@@ -1019,8 +1082,8 @@ mod tests {
         );
         assert!(refused("/extra", json!(1)).contains("unknown field `extra`"));
         assert_eq!(
-            refused("/version", json!(4)),
-            "the plan is version 4, and this Daedalus reads 3. Update Daedalus on this computer first. Nothing was changed"
+            refused("/version", json!(5)),
+            "the plan is version 5, and this Daedalus reads 4. Update Daedalus on this computer first. Nothing was changed"
         );
         assert_eq!(refused("/version", json!(0)), "the plan is version 0");
         for text in [

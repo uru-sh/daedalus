@@ -46,6 +46,11 @@ struct World {
     /// Containers podman was making when the power went: a taken name.
     half_made: BTreeSet<String>,
     networks: BTreeMap<String, BTreeMap<String, String>>,
+    /// The third number of each one's range: the first that is free.
+    ranges: BTreeMap<String, u8>,
+    /// Of the apps' own network, which is gone once none runs.
+    rules: BTreeSet<String>,
+    no_ip: bool,
     images: BTreeSet<String>,
     folders: BTreeMap<String, String>,
     files: BTreeMap<String, String>,
@@ -215,16 +220,19 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 .networks
                 .iter()
                 .map(|(n, l)| {
-                    let subnets = json!([{"subnet": "10.89.0.0/24", "gateway": "10.89.0.1"}]);
+                    let at = w.ranges.get(n).copied().unwrap_or(99);
+                    let subnets = json!([{"subnet": format!("10.89.{at}.0/24"), "gateway": format!("10.89.{at}.1")}]);
                     json!({"name": n, "labels": l, "driver": "bridge", "subnets": subnets})
                 })
                 .collect();
             Ok(Value::from(all).to_string())
         }
         ["network", "create", ..] => {
-            if w.networks.insert(last, labels(args)).is_some() {
+            if w.networks.insert(last.clone(), labels(args)).is_some() {
                 return no("the network is there");
             }
+            let free = (0..).find(|n| !w.ranges.values().any(|r| r == n)).unwrap();
+            w.ranges.insert(last, free);
             Ok(String::new())
         }
         ["network", "rm", net] => {
@@ -233,6 +241,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 return no("the network is used");
             }
             w.networks.remove(net);
+            w.ranges.remove(net);
             Ok(String::new())
         }
         ["image", "exists", image] if w.images.contains(image) => Ok(String::new()),
@@ -260,6 +269,26 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 }
             }
             w.images.insert(last);
+            Ok(String::new())
+        }
+        ["unshare", "--rootless-netns", "ip", "rule", ref rule @ ..] => {
+            if w.no_ip {
+                return no("ip: not found");
+            }
+            if !w.boxes.values().any(|b| b.running) {
+                w.rules.clear();
+            }
+            let line = |rule: &[&str]| format!("{}:\t{}", rule[1], rule[2..].join(" "));
+            match rule {
+                ["list"] => {
+                    let first = std::iter::once("0:\tfrom all lookup local".to_string());
+                    let all = first.chain(w.rules.iter().cloned());
+                    return Ok(all.collect::<Vec<_>>().join("\n"));
+                }
+                ["add", rest @ ..] => assert!(w.rules.insert(line(rest))),
+                ["del", rest @ ..] => assert!(w.rules.remove(&line(rest))),
+                _ => panic!("ip rule {rule:?}"),
+            }
             Ok(String::new())
         }
         ["unshare", "mkdir", "-p", "--", path] => {
@@ -362,7 +391,8 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             if w.boxes.contains_key(&name) || !w.images.contains(&image) {
                 return no("the name is taken, or there is no image");
             }
-            if !w.networks.contains_key(of("--network=").unwrap()) {
+            let mut joins = args.iter().filter_map(|a| a.strip_prefix("--network="));
+            if !joins.all(|n| w.networks.contains_key(n)) {
                 return no("no network");
             }
             for m in args.iter().filter_map(|a| a.strip_prefix("--mount=")) {
@@ -1401,7 +1431,9 @@ fn holds_only(f: &Fake, p: &Plan, at: &str) {
     let w = f.0.borrow();
     assert_eq!(w.boxes.len(), want.len(), "{at}");
     assert!(w.half_made.is_empty(), "{at}: {:?}", w.half_made);
-    let networks: Vec<String> = p.apps.keys().map(|id| render::network(id)).collect();
+    let networks = p.apps.iter().flat_map(|(id, a)| render::networks(id, a));
+    let mut networks: Vec<String> = networks.map(|(name, _)| name).collect();
+    networks.sort();
     let there: Vec<String> = w.networks.keys().cloned().collect();
     assert_eq!(there, networks, "{at}");
 }
@@ -1829,4 +1861,86 @@ fn a_boot_starts_the_parts_in_order_again() {
     holds_only(&f, &p, "after a boot");
     let [page, cache, database] = PARTS.map(|n| f.born(n));
     assert!(page > cache && page > database);
+}
+
+/// The networks a container joins, in order.
+fn joined(f: &Fake, name: &str) -> Vec<String> {
+    let w = f.0.borrow();
+    let all = w.boxes[name].args.iter();
+    all.filter_map(|a| a.strip_prefix("--network=").map(String::from))
+        .collect()
+}
+
+#[test]
+fn an_app_without_the_internet_is_on_a_closed_network() {
+    let f = Fake::new();
+    let made = |f: &Fake, name: &str| {
+        let w = f.0.borrow();
+        let made = w
+            .did
+            .iter()
+            .rfind(|c| c.starts_with("network create") && c.ends_with(&format!(" {name}")));
+        made.unwrap().clone()
+    };
+    let rules = |f: &Fake| f.0.borrow().rules.iter().cloned().collect::<Vec<_>>();
+    // One that says nothing is as it was before there were two kinds.
+    let open = plan(&[("a", app("a", 'a'))]);
+    run(&f, &open).unwrap();
+    assert_eq!(joined(&f, "daedalus-a.web"), ["daedalus-a"]);
+    assert!(made(&f, "daedalus-a").contains(" --opt=isolate=true "));
+    let born = f.born("daedalus-a.web");
+    assert!(rules(&f).is_empty());
+
+    // Alone, it has no open network at all.
+    let mut shut = app("b", 'b');
+    shut["runs"]["web"]["withoutInternet"] = json!(true);
+    let both = plan(&[("a", app("a", 'a')), ("b", shut.clone())]);
+    run(&f, &both).unwrap();
+    assert_eq!(joined(&f, "daedalus-b.web"), ["daedalus-b.closed"]);
+    assert!(made(&f, "daedalus-b.closed").contains(" --internal "));
+    assert!(!f.0.borrow().networks.contains_key("daedalus-b"));
+    assert_eq!(
+        f.born("daedalus-a.web"),
+        born,
+        "the other app was left alone"
+    );
+    let said = "1712:\tfrom all iif lo lookup main".to_string();
+    let shuts = |n: u8| format!("1713:\tfrom all to 10.89.{n}.0/24 unreachable");
+    assert_eq!(rules(&f), [said.clone(), shuts(1)]);
+
+    // Every container ended and podman started them again: the rules are back
+    // at the next look.
+    f.0.borrow_mut().rules.clear();
+    f.runner().keep().unwrap();
+    assert_eq!(rules(&f), [said.clone(), shuts(1)]);
+
+    // A part that needs the internet is on both, and its visits come first.
+    let mut two = shut.clone();
+    two["runs"]["fetch"] = json!({"image": image('c'), "environment": {}, "mounts": []});
+    run(&f, &plan(&[("a", app("a", 'a')), ("b", two)])).unwrap();
+    assert_eq!(joined(&f, "daedalus-b.web"), ["daedalus-b.closed"]);
+    assert_eq!(
+        joined(&f, "daedalus-b.fetch"),
+        ["daedalus-b", "daedalus-b.closed"]
+    );
+
+    // Its range is another network's after it: that one is not shut.
+    run(&f, &plan(&[("a", app("a", 'a')), ("b", app("b", 'b'))])).unwrap();
+    assert!(rules(&f).is_empty(), "{:?}", rules(&f));
+    assert_eq!(joined(&f, "daedalus-b.web"), ["daedalus-b"]);
+}
+
+#[test]
+fn a_computer_that_cannot_hold_an_app_back_does_not_start_it() {
+    let f = Fake::new();
+    f.0.borrow_mut().no_ip = true;
+    run(&f, &plan(&[("a", app("a", 'a'))])).unwrap();
+    let mut shut = app("b", 'b');
+    shut["runs"]["web"]["withoutInternet"] = json!(true);
+    let why = run(&f, &plan(&[("a", app("a", 'a')), ("b", shut)])).unwrap_err();
+    assert!(why.contains("cannot be held back here"), "{why}");
+    assert_eq!(
+        f.running().into_keys().collect::<Vec<_>>(),
+        ["daedalus-a.web"]
+    );
 }

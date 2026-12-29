@@ -153,7 +153,7 @@ let
     name: apps:
     pkgs.writeText "${name}.json" (
       builtins.toJSON {
-        version = 3;
+        version = 4;
         machine = "desk";
         timezone = "Europe/Lisbon";
         homes = lib.mapAttrs (_: _: 1) apps;

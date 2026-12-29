@@ -43,6 +43,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+/// The order of the two rules of `shut`: before every other, which begin at
+/// 32766.
+const SAID: u32 = 1712;
+const SHUT: u32 = 1713;
 /// A `podman` that only reads or starts something.
 const QUICK: Duration = Duration::from_secs(120);
 /// More than the most a run may take to stop (two minutes).
@@ -492,11 +496,52 @@ impl<M: Machine> Containers<M> {
         Ok(all.unwrap_or_default())
     }
 
-    /// The range of an app's network, which podman chose.
-    fn range(&mut self, app: &str) -> Result<Option<String>, String> {
-        let mut all = self.listed_networks()?.into_iter();
-        let own = all.find(|n| n.name == render::network(app));
-        Ok(own.and_then(|n| Some(n.subnets.into_iter().next()?.subnet)))
+    /// The range of each network, which podman chose.
+    fn ranges(&mut self) -> Result<BTreeMap<String, String>, String> {
+        let all = self.listed_networks()?.into_iter();
+        let range = |n: ListedNetwork| Some((n.name, n.subnets.into_iter().next()?.subnet));
+        Ok(all.filter_map(range).collect())
+    }
+
+    /// Nothing from outside a closed network gets into it. Podman gives it no
+    /// way out, and still carries a datagram of another network in: these two
+    /// rules drop it, in the apps' own network and nowhere else of the
+    /// computer. They are gone when the last app stops, so each look asks.
+    fn shut(&mut self, plan: &Plan) -> Result<(), String> {
+        let ranges = self.ranges()?;
+        let networks = plan.apps.iter().flat_map(|(id, a)| render::networks(id, a));
+        let closed = networks.filter(|(_, closed)| *closed);
+        let mut want: BTreeSet<String> = closed
+            .filter_map(|(name, _)| ranges.get(&name))
+            .map(|range| format!("{SHUT}: from all to {range} unreachable"))
+            .collect();
+        if !want.is_empty() {
+            // What this side says itself: a visit, and the names.
+            want.insert(format!("{SAID}: from all iif lo lookup main"));
+        }
+        let have: BTreeSet<String> = self
+            .rules(&["list"])?
+            .lines()
+            .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|l| [SAID, SHUT].iter().any(|p| l.starts_with(&format!("{p}:"))))
+            .collect();
+        // A range that another network has by now would be shut with it.
+        let gone = have.difference(&want).map(|rule| ("del", rule));
+        for (what, rule) in gone.chain(want.difference(&have).map(|rule| ("add", rule))) {
+            let rule = rule.replacen(':', "", 1);
+            let mut args = vec![what, "pref"];
+            args.extend(rule.split(' '));
+            self.rules(&args)?;
+        }
+        Ok(())
+    }
+
+    fn rules(&mut self, args: &[&str]) -> Result<String, String> {
+        let mut all = vec!["unshare", "--rootless-netns", "ip", "rule"];
+        all.extend(args);
+        self.podman(&all).map_err(|e| {
+            format!("an app that says it needs no internet cannot be held back here. Daedalus needs the program ip for it (iproute2): {e}")
+        })
     }
 
     /// Every network by name, and whether it is ours.
@@ -521,17 +566,20 @@ impl<M: Machine> Containers<M> {
         places: &Places,
     ) -> Result<Vec<(String, Rendered)>, String> {
         let secrets = self.held(id, app)?;
-        let proxy = match app.asks_for_proxy() {
-            true => self.range(id)?,
-            false => None,
+        let ranges = match app.asks_for_proxy() {
+            true => self.ranges()?,
+            false => BTreeMap::new(),
         };
         let (files, private, root) = (self.m.files(), self.m.private(), self.m.root());
-        let here = Here {
+        let here = |r: &Run| Here {
             machine: &plan.machine,
             timezone: plan.timezone.as_deref(),
             files: &files,
             private: &private,
-            proxy: proxy.as_deref(),
+            proxy: render::joins(id, app, r)
+                .first()
+                .and_then(|n| ranges.get(n))
+                .map(String::as_str),
             state: &self.state,
             root: &root,
             places,
@@ -539,7 +587,7 @@ impl<M: Machine> Containers<M> {
         };
         in_order(app)
             .into_iter()
-            .map(|(name, r)| Ok((name.clone(), render::run(id, app, name, r, &here)?)))
+            .map(|(name, r)| Ok((name.clone(), render::run(id, app, name, r, &here(r))?)))
             .collect()
     }
 
@@ -1092,14 +1140,20 @@ impl<M: Machine> Containers<M> {
                 }
                 continue;
             }
-            let net = render::network(id);
-            match networks.get(&net) {
-                Some(true) => {}
-                Some(false) => return Err(format!("the network {net} was not made here")),
-                None => {
-                    let label = format!("--label={MACHINE}={}", plan.machine);
-                    // No way from one app's network to another's.
-                    self.podman(&["network", "create", "--opt=isolate=true", &label, &net])?;
+            for (net, closed) in render::networks(id, app) {
+                match networks.get(&net) {
+                    Some(true) => {}
+                    Some(false) => return Err(format!("the network {net} was not made here")),
+                    None => {
+                        let label = format!("--label={MACHINE}={}", plan.machine);
+                        // No way from one app's network to another's, or none at all.
+                        let way = if closed {
+                            "--internal"
+                        } else {
+                            "--opt=isolate=true"
+                        };
+                        self.podman(&["network", "create", way, &label, &net])?;
+                    }
                 }
             }
             let (files, private) = (self.m.files(), self.m.private());
@@ -1137,6 +1191,10 @@ impl<M: Machine> Containers<M> {
                 todo.push((id.clone(), name, r));
             }
         }
+        if (plan.apps.iter()).any(|(id, a)| render::closes(id, a)) {
+            // Those that run: podman starts them again by itself.
+            self.shut(plan)?;
+        }
         let mut waited = Duration::ZERO;
         let mut failed = None;
         loop {
@@ -1152,7 +1210,17 @@ impl<M: Machine> Containers<M> {
                     left.push((id, name, r));
                     continue;
                 }
-                if let Err(e) = self.start(&r, have.get(&r.name)) {
+                let begun = self.start(&r, have.get(&r.name)).and_then(|()| {
+                    if !render::closes(&id, &plan.apps[&id]) {
+                        return Ok(());
+                    }
+                    let shut = self.shut(plan);
+                    if shut.is_err() {
+                        self.remove(&r.name)?;
+                    }
+                    shut
+                });
+                if let Err(e) = begun {
                     let e = format!("apps.{id}.runs.{name} did not start: {e}");
                     // Nor for this.
                     if wait || self.m.stopping() {
@@ -1229,8 +1297,18 @@ impl<M: Machine> Containers<M> {
                 self.remove(&name)?;
             }
         }
+        let used: BTreeSet<String> = keep
+            .apps
+            .iter()
+            .flat_map(|(id, a)| render::networks(id, a))
+            .map(|(name, _)| name)
+            .collect();
         for (name, ours) in self.networks(&keep.machine)? {
-            if ours && !keep.apps.keys().any(|id| render::network(id) == name) {
+            if ours && !used.contains(&name) {
+                if render::is_closed(&name) {
+                    // First: its range is given out again.
+                    self.shut(keep)?;
+                }
                 self.podman(&["network", "rm", &name])?;
             }
         }
@@ -1575,6 +1653,7 @@ pub fn carries(need: Need) -> bool {
         | Need::Dashboards
         | Need::HomeNetwork
         | Need::Models
+        | Need::WithoutInternet
         | Need::MayBePublic => true,
         // The front opens nothing to people who are not known (10.8), nor
         // one app to another.
@@ -1634,9 +1713,10 @@ impl<M: Machine> Runner for Containers<M> {
         let containers = self.containers(&plan.machine)?;
         let networks = self.networks(&plan.machine)?;
         for (id, app) in &plan.apps {
-            if networks.get(&render::network(id)) == Some(&false) {
-                let net = render::network(id);
-                no.push(format!("the network {net} is there, and was not made here"));
+            for (net, _) in render::networks(id, app) {
+                if networks.get(&net) == Some(&false) {
+                    no.push(format!("the network {net} is there, and was not made here"));
+                }
             }
             for (name, f) in &app.folders {
                 let found = places::find(&root, &places, id, name, f)?;
@@ -1700,6 +1780,9 @@ impl<M: Machine> Runner for Containers<M> {
         }
         if !no.is_empty() {
             return Err(refuse(no));
+        }
+        if (plan.apps.iter()).any(|(id, a)| render::closes(id, a)) {
+            self.rules(&["list"]).map_err(|e| refuse(vec![e]))?;
         }
         self.fits(plan, &ready.architecture)?;
         self.make_secrets(plan)?;

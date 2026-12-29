@@ -4,7 +4,7 @@
 { lib }:
 runner: document:
 let
-  version = 3;
+  version = 4;
   # The fields that hold records, by record.
   records = {
     document.apps = "map:app";

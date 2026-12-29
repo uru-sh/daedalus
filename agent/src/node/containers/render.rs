@@ -22,8 +22,45 @@ pub fn container(app: &str, run: &str) -> String {
     format!("daedalus-{app}.{run}")
 }
 
+/// The network with a way out.
 pub fn network(app: &str) -> String {
     format!("daedalus-{app}")
+}
+
+/// The one without, for an app with a run that says it needs none. A `.` is in
+/// no ID.
+pub fn closed(app: &str) -> String {
+    format!("daedalus-{app}.closed")
+}
+
+/// The networks of an app, and whether each is closed. An app that says
+/// nothing has the one it always had, so nothing of it starts again.
+pub fn networks(id: &str, app: &App) -> Vec<(String, bool)> {
+    let shut = |r: &Run| r.without_internet;
+    let mut all = Vec::new();
+    if !app.runs.values().all(shut) {
+        all.push((network(id), false));
+    }
+    if app.runs.values().any(shut) {
+        all.push((closed(id), true));
+    }
+    all
+}
+
+pub fn closes(id: &str, app: &App) -> bool {
+    networks(id, app).iter().any(|(_, closed)| *closed)
+}
+
+pub fn is_closed(network: &str) -> bool {
+    network.ends_with(".closed")
+}
+
+/// Those a run joins, the one a visit comes over first: every part is on the
+/// closed one, or they would not reach each other.
+pub fn joins(id: &str, app: &App, r: &Run) -> Vec<String> {
+    let all = networks(id, app).into_iter();
+    let all = all.filter(|(_, closed)| *closed || !r.without_internet);
+    all.map(|(name, _)| name).collect()
 }
 
 pub fn port_key(app: &str, run: &str, port: u16) -> String {
@@ -292,7 +329,7 @@ pub struct Here<'a> {
     pub timezone: Option<&'a str>,
     pub files: &'a str,
     pub private: &'a str,
-    /// Where a visit comes from: the range of the app's own network.
+    /// Where a visit comes from: the range of the first network of this run.
     pub proxy: Option<&'a str>,
     pub state: &'a State,
     pub root: &'a str,
@@ -344,7 +381,9 @@ pub fn run(app: &str, a: &App, name: &str, r: &Run, here: &Here) -> Result<Rende
     let mut restart = "always";
     let mut put = |k: &str, v: String| args.push(format!("--{k}={v}"));
     put("name", own.clone());
-    put("network", network(app));
+    for network in joins(app, a, r) {
+        put("network", network);
+    }
     // What the app's other parts call it, here as on NixOS.
     put("network-alias", part_name(app, name));
     put("stop-timeout", r.stops_in().to_string());

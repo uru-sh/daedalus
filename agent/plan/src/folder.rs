@@ -362,6 +362,7 @@ impl Bridge<'_> {
                 ("arguments", json!(r.arguments)),
                 ("stopSeconds", json!(r.stop_seconds)),
                 ("limits", said([("memoryMb", json!(r.memory_mb))])),
+                ("withoutInternet", (!r.internet).then_some(true).into()),
             ]);
             run["component"] = app.thing_of(name).into();
             run["mounts"] = mounts.filter_map(|(own, to)| mount(own, to)).collect();
@@ -656,14 +657,12 @@ pub(crate) mod tests {
         );
         assert_eq!(
             told(with(|app| {
-                app["runs"]["notes"]["internet"] = false.into();
                 app["needs"]["graphics"] =
                     json!({"runs": ["notes"], "optional": "Pictures take longer."});
             }))
             .unwrap(),
             [
                 "Notes is right",
-                "Notes says it needs no internet. This home does not hold it back yet",
                 "Notes asks for a graphics chip. This home cannot give it yet. Pictures take longer",
                 "notes: nobody said which version works. Add versions.json, or choose one on its page",
             ]

@@ -77,6 +77,7 @@ in
       "stopSeconds"
       "waitsFor"
       "waitsForSignIn"
+      "withoutInternet"
     ];
     ready = [
       "port"

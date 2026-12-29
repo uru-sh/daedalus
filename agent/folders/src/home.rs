@@ -36,16 +36,9 @@ impl Index {
 }
 
 impl Entry {
-    /// What it is told of, and no home does yet: a part that needs no internet
-    /// has it all the same (17.12), its own page (17.2), and some jobs.
+    /// What it is told of, and no home does yet: its own page (17.2), and some
+    /// jobs.
     pub fn not_yet(&self) -> Vec<String> {
-        let runs = &self.app.runs;
-        let without = runs.iter().filter(|(_, r)| !r.internet);
-        let mut who: Vec<_> = without.map(|(run, _)| format!("The part {run}")).collect();
-        if !who.is_empty() && who.len() == runs.len() {
-            who = vec![self.app.name.clone()];
-        }
-        let say = |name: &String| says::NOT_HELD.with(&[("name", name)]);
         let page = self.page.iter().map(|_| not_drawn(&self.app.name));
         let later = needs::LATER.iter().filter_map(|offer| {
             let lost = self.app.needs.get(*offer)?.optional.as_ref()?;
@@ -55,7 +48,7 @@ impl Entry {
                 ("lost", &lost.trim_end_matches('.')),
             ]))
         });
-        who.iter().map(say).chain(page).chain(later).collect()
+        page.into_iter().chain(later).collect()
     }
 
     /// Nobody said which version works.

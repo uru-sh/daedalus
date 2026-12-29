@@ -60,7 +60,7 @@ def first(m):
     """The first version runs, on all it had, and no copy is left."""
     m.wait_until_succeeds(sql("select 1"), timeout=120)
     image = m.succeed(podman(f"container inspect --format '{{{{.ImageName}}}}' {NAME}"))
-    assert "notes:1@" in image, image
+    assert image.strip().split("@")[1] in open(V1).read(), image
     said = m.succeed(sql("select count(*), string_agg(note, ',' order by id) from notes")).strip()
     assert said == FIRST, said
     now = modes(m)

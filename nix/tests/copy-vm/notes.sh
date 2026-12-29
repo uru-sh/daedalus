@@ -8,7 +8,7 @@ ask() { psql -h /tmp -qAt -v ON_ERROR_STOP=1 -f "/notes/$1.sql" postgres; }
 # Nobody else has these files: a lock on them is of a start that was killed.
 rm -f /data/postmaster.pid
 [ -s /data/PG_VERSION ] || initdb -D /data --no-locale -E UTF8 -A trust >/dev/null || exit 1
-pg_ctl -D /data -s -w -o "-k /tmp -c listen_addresses=" start || exit 1
+pg_ctl -D /data -s -w -l /tmp/log -o "-k /tmp -c listen_addresses=" start || exit 1
 case $version in
 1) ask first || { echo "these notes are of a newer version" && exit 1; } ;;
 *) ask change || exit 1 ;;

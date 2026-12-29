@@ -120,7 +120,7 @@ pkgs.testers.runNixOSTest {
   skipTypeCheck = true;
   skipLint = true;
   nodes = {
-    atonce = on "btrfs";
+    atonce = on "xfs";
     slowly = on "ext4";
   };
   testScript =

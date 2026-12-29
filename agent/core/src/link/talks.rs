@@ -64,7 +64,7 @@ pub struct Links(Arc<Mutex<HashMap<String, mpsc::Sender<Came>>>>);
 
 enum Came {
     /// The other side's message of this number.
-    Asked(u64, Asked),
+    Asked(u64, Box<Asked>),
     /// The answer to a request of ours, or to what needed none.
     Answered(Option<u64>, Result<Vec<u8>, NoTalk>),
 }
@@ -96,8 +96,8 @@ impl Links {
         };
         let mut links = self.0.lock_ok();
         let (no, asked) = if let Some(tell) = links.get(link) {
-            match tell.send(Came::Asked(number, asked)) {
-                Err(mpsc::SendError(Came::Asked(_, asked))) => (No::NotHere, asked),
+            match tell.send(Came::Asked(number, Box::new(asked))) {
+                Err(mpsc::SendError(Came::Asked(_, asked))) => (No::NotHere, *asked),
                 _ => return None,
             }
         } else if !begin || number != 0 {
@@ -106,7 +106,7 @@ impl Links {
             (No::Busy, asked)
         } else {
             let (held, (tell, inbox)) = (asked.held().clone(), mpsc::channel());
-            let _ = tell.send(Came::Asked(0, asked));
+            let _ = tell.send(Came::Asked(0, Box::new(asked)));
             links.insert(link.into(), tell.clone());
             drop(links);
             let both = (tell, inbox);
@@ -273,7 +273,7 @@ impl Talks {
             let left = until.saturating_duration_since(Instant::now());
             match self.inbox.recv_timeout(left) {
                 Ok(Came::Asked(number, asked)) => {
-                    if number < self.next || self.came.insert(number, asked).is_some() {
+                    if number < self.next || self.came.insert(number, *asked).is_some() {
                         return Err(invalid("one number twice"));
                     }
                 }
@@ -383,7 +383,7 @@ impl Drop for Talks {
 
 /// The link as a line carries it, by what the other side speaks.
 pub enum Over {
-    Talks(Talks),
+    Talks(Box<Talks>),
     /// Agent 0.50: one talk, with TLS and lines in it.
     Old(Stream),
 }

@@ -10,20 +10,20 @@ use super::tls::{Meter, Recv, Tls};
 
 pub enum Conn {
     /// Over TCP, and as one talk to agent 0.50.
-    Tls(Tls),
+    Tls(Box<Tls>),
     #[cfg(feature = "line")]
     Talks(Box<Talks>),
 }
 
 impl From<Tls> for Conn {
     fn from(tls: Tls) -> Self {
-        Self::Tls(tls)
+        Self::Tls(Box::new(tls))
     }
 }
 #[cfg(feature = "line")]
-impl From<Talks> for Conn {
-    fn from(talks: Talks) -> Self {
-        Self::Talks(Box::new(talks))
+impl From<Box<Talks>> for Conn {
+    fn from(talks: Box<Talks>) -> Self {
+        Self::Talks(talks)
     }
 }
 

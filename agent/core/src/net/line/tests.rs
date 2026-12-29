@@ -18,6 +18,7 @@ pub(crate) struct Side {
 
 fn setup() -> Setup {
     Setup {
+        who: Who::Computer,
         address_key: *Identity::generate().seed(),
         port: Some(0),
         relays: vec![],
@@ -34,7 +35,7 @@ pub(crate) fn side(protocols: &'static [&'static [u8]]) -> Side {
 impl Side {
     pub(crate) fn answering(mut self) -> Self {
         let (tx, rx) = channel();
-        let speaks: Speaks = Arc::new(|_| true);
+        let speaks: Speaks = Arc::new(|_| Some(Who::Computer));
         let hear = move |held| drop(tx.send(held));
         self.line.answer(speaks, hear).unwrap();
         self.up = Some(rx);
@@ -188,7 +189,7 @@ fn a_removed_computer_has_no_talk_in_its_last_second() {
     let speaks = Arc::new(AtomicBool::new(true));
     let (tx, up) = channel();
     let may = speaks.clone();
-    let answer = Arc::new(move |_: &[u8; 32]| may.load(Ordering::Relaxed));
+    let answer = Arc::new(move |_: &[u8; 32]| may.load(Ordering::Relaxed).then_some(Who::Computer));
     home.line
         .answer(answer, move |held| drop(tx.send(held)))
         .unwrap();
@@ -385,4 +386,98 @@ fn a_relay_that_cannot_be_read_is_skipped_and_a_gone_one_goes() {
     line.set_relays(&[relay("https://two.example", "2")])
         .unwrap();
     assert!(line.old_pass());
+}
+
+fn phone(protocols: &'static [&'static [u8]]) -> Side {
+    let id = Identity::generate();
+    let setup = Setup {
+        who: Who::Phone,
+        ..setup()
+    };
+    let line = match protocols {
+        [] => Line::start(&id, setup),
+        some => Line::speaking(&id, setup, some),
+    };
+    Side {
+        id,
+        line: line.unwrap(),
+        up: None,
+    }
+}
+
+/// `who` says what the caller is, as long as the test wants.
+fn home_that_says(who: &Arc<Mutex<Option<Who>>>) -> Side {
+    let (tx, rx) = channel();
+    let mut home = side(NEW);
+    let says = who.clone();
+    let speaks: Speaks = Arc::new(move |_| *says.lock_ok());
+    let hear = move |held| drop(tx.send(held));
+    home.line.answer(speaks, hear).unwrap();
+    home.up = Some(rx);
+    home
+}
+
+#[test]
+fn a_phone_speaks_the_newest_alone() {
+    let before = side(&[b"line/1"]).answering();
+    let e = phone(&[]).call(&before).err().unwrap();
+    assert!(before.heard().is_none(), "{e:#}");
+    let now = side(NEW).answering();
+    assert_eq!(phone(&[]).call(&now).unwrap().protocol(), "line/2");
+}
+
+/// A key that is a phone's no longer, or a computer's from now on, has none of
+/// the rights its line came with.
+#[test]
+fn a_line_ends_when_its_caller_is_something_else() {
+    for then in [None, Some(Who::Computer)] {
+        let who = Arc::new(Mutex::new(Some(Who::Phone)));
+        let home = home_that_says(&who);
+        let phone = phone(&[]);
+        let there = phone.call(&home).unwrap();
+        let here = home.heard().unwrap();
+        assert_eq!(here.who, Who::Phone);
+        std::thread::sleep(Duration::from_millis(1200));
+        assert!(!here.ended());
+        *who.lock_ok() = then;
+        let began = std::time::Instant::now();
+        while !there.ended() {
+            assert!(began.elapsed() < Duration::from_secs(5), "{then:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(there.why(), Some(Why::Refused));
+    }
+}
+
+/// What a line says while nobody uses it, in packets of both sides: a phone's
+/// battery pays for each. A computer's shows that the count sees them.
+#[test]
+fn a_quiet_line_leaves_a_phone_alone() {
+    let packets = |who: Who| {
+        let home = home_that_says(&Arc::new(Mutex::new(Some(who))));
+        let caller = match who {
+            Who::Phone => phone(&[]),
+            Who::Computer => side(NEW),
+        };
+        let held = caller.call(&home).unwrap();
+        let _here = home.heard().unwrap();
+        // Until both know every way there is.
+        std::thread::sleep(Duration::from_secs(6));
+        let count = || {
+            let all = held.connection.stats();
+            all.udp_tx.datagrams + all.udp_rx.datagrams
+        };
+        let before = count();
+        std::thread::sleep(Duration::from_secs(12));
+        count() - before
+    };
+    let (phone, computer): (u64, u64) = std::thread::scope(|s| {
+        let both = [Who::Phone, Who::Computer].map(|who| s.spawn(move || packets(who)));
+        both.map(|one| one.join().unwrap()).into()
+    });
+    println!("in 12 s: a phone {phone}, a computer {computer}");
+    assert!(phone * 2 <= computer, "{phone}, {computer}");
+    // It alone says something, and as seldom as holds the path.
+    let [phone, computer] = [Who::Phone, Who::Computer].map(|who| end::quiet(who).0);
+    assert!(computer < phone && phone < end::ANSWERING.0);
 }

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use daedalus_core::identity::Identity;
-use daedalus_core::net::line::{Held, Line, Relay, Stream};
+use daedalus_core::net::line::{Held, Line, Relay, Setup, Stream};
 use serde_json::Value;
 
 /// The note as agent 0.50 reads it, written last.
@@ -56,7 +56,7 @@ mod now {
         address::{Address, Way},
         before,
     };
-    use daedalus_core::net::line::{story as told, Asked};
+    use daedalus_core::net::line::{story as told, Asked, Who};
     use serde_json::json;
 
     use super::*;
@@ -64,6 +64,18 @@ mod now {
     pub type To = Address;
     const NOTE: &str = "note";
 
+    pub fn setup(address_key: [u8; 32], roots: Vec<Vec<u8>>) -> Setup {
+        Setup {
+            who: Who::Computer,
+            address_key,
+            port: Some(0),
+            relays: vec![],
+            roots,
+        }
+    }
+    pub fn speaks(known: bool) -> Option<Who> {
+        known.then_some(Who::Computer)
+    }
     pub fn set_relays(line: &Line, relays: Vec<Relay>) -> Result<()> {
         line.set_relays(&relays)
     }
@@ -134,6 +146,17 @@ mod now {
 
     pub type To = Address;
 
+    pub fn setup(address_key: [u8; 32], roots: Vec<Vec<u8>>) -> Setup {
+        Setup {
+            address_key,
+            port: Some(0),
+            relays: vec![],
+            roots,
+        }
+    }
+    pub fn speaks(known: bool) -> bool {
+        known
+    }
     pub fn set_relays(line: &Line, relays: Vec<Relay>) -> Result<()> {
         // It knows one.
         line.set_relay(&relays[0])

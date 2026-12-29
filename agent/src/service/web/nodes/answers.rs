@@ -391,12 +391,13 @@ mod tests {
     fn no_computer_but_agent_0_50_is_asked_in_the_clear() {
         use crate::identity::Identity;
         use daedalus_core::meeting::address::Address;
-        use daedalus_core::net::line::{Line, No, Setup};
+        use daedalus_core::net::line::{Line, No, Setup, Who};
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         server.set_nonblocking(true).unwrap();
         let host = server.local_addr().unwrap().to_string();
         let start = |id: &Identity| {
             let setup = Setup {
+                who: Who::Computer,
                 address_key: *Identity::generate().seed(),
                 port: Some(0),
                 relays: vec![],
@@ -421,7 +422,9 @@ mod tests {
                 }
             });
         };
-        computer.answer(Arc::new(|_| true), answers).unwrap();
+        computer
+            .answer(Arc::new(|_| Some(Who::Computer)), answers)
+            .unwrap();
         let mut way = computer.way();
         let port = way.direct[0].rsplit_once(':').unwrap().1.to_string();
         way.direct = vec![format!("127.0.0.1:{port}")];

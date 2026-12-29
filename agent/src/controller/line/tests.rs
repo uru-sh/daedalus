@@ -591,7 +591,10 @@ fn attempt(world: &World, id: &Identity, at: SocketAddr, line: bool) -> (Arc<Sha
     std::fs::create_dir_all(&dir).unwrap();
     if line {
         let files = Files(dir.join(crate::line::FILE));
-        shared.link.line.open(Arc::new(files), id.clone());
+        shared
+            .link
+            .line
+            .open(Arc::new(files), id.clone(), Who::Computer);
         shared.link.who.open(&dir);
     }
     let target = Target {
@@ -673,6 +676,7 @@ fn a_new_agent_stays_linked_to_a_home_from_before_the_line() {
         policy: None,
         pairing: None,
         app_url: None,
+        phone_line: false,
         jobs: vec![],
     };
     let (asked, asking) = std::sync::mpsc::channel();

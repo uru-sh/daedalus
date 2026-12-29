@@ -103,6 +103,7 @@ pub(crate) mod tests {
             }),
             pairing: None,
             app_url: None,
+            phone_line: false,
             jobs: vec![],
         };
         assert_eq!(
@@ -122,6 +123,7 @@ pub(crate) mod tests {
         let waiting = Welcome {
             pairing: Some("00ff".into()),
             app_url: None,
+            phone_line: false,
             jobs: vec![],
             ..pending
         };

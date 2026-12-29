@@ -281,7 +281,7 @@ pub(crate) fn serve_talks(
         statement: None,
     };
     let stopped = || stop.is_stopped();
-    let met = (talks.into(), held.peer, served);
+    let met = (Box::new(talks).into(), held.peer, served);
     serve_met(met, from, slot, deadline, registry, keys, &stopped);
     if let Some(why) = crate::line::away(&held) {
         registry.line_over(&held.peer, Some(why));
@@ -429,6 +429,7 @@ fn serve_met(
         );
     };
     let current = || registry.grants.current(&key, grant);
+    let phone = hello.kind == Some(wire::NodeKind::Light);
     let beat = match (peer, &conn) {
         (From::Tcp(_), _) => Beat::Link,
         (_, Conn::Talks(_)) => Beat::Line,
@@ -450,6 +451,7 @@ fn serve_met(
         } => {
             tracing::info!(%peer, node = %id, state = welcome.state.as_str(), "link: machine connected");
             welcome.controller.fingerprint = served.fingerprint.clone();
+            welcome.phone_line = phone;
             if welcome.state == NodeState::Approved {
                 welcome.jobs = registry.jobs_at(&served.fingerprint);
             }
@@ -530,7 +532,7 @@ fn visit(mut conn: Conn, id: u64, slot: PreauthSlot, registry: &Arc<Registry>, k
     };
     drop(slot);
     let yes = serde_json::to_string(&Response::ok(id, &())).unwrap_or_default();
-    let Ok(stream) = tls.send(&yes).and_then(|()| Stream::new(tls)) else {
+    let Ok(stream) = tls.send(&yes).and_then(|()| Stream::new(*tls)) else {
         return;
     };
     let over = AtomicBool::new(false);
@@ -692,8 +694,8 @@ fn converse(
                     continue;
                 }
                 if let super::grants::Binding::Device { key, exchange } = grant {
-                    // The iOS light client reports its own documents and can
-                    // leave. Never forward device traffic to machine handlers.
+                    // The iOS light client reports its own documents, asks how
+                    // its home is called, and can leave. Never forward device traffic to machine handlers.
                     match incoming {
                         Ok(Incoming::Event { e, p })
                             if matches!(e.as_str(), name::STATUS | name::TELEMETRY | name::HB) =>
@@ -725,6 +727,19 @@ fn converse(
                                 return "a write failed";
                             }
                             return CLOSED_BY_CONTROLLER;
+                        }
+                        Ok(Incoming::Request(Request { id: rid, m, p })) if m == name::LINE => {
+                            let line = match registry.tell_line(id, &key, p) {
+                                Ok(told) => Response::ok(rid, &told),
+                                Err(e) => Response::err(Some(rid), e),
+                            };
+                            if conn
+                                .send(&serde_json::to_string(&line).unwrap_or_default())
+                                .is_err()
+                            {
+                                return "a write failed";
+                            }
+                            said = Instant::now();
                         }
                         Ok(Incoming::Answer { id: Some(req), .. })
                             if rotation_sent == Some(req) => {}

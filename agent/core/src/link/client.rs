@@ -744,6 +744,7 @@ mod tests {
                                     policy: None,
                                     pairing: None,
                                     app_url: None,
+                                    phone_line: false,
                                     jobs: vec![],
                                 };
                                 t.send(&serde_json::to_string(&Response::ok(r.id, &w)).unwrap())

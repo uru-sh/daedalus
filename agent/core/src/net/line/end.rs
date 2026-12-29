@@ -25,8 +25,8 @@ use super::{
     relay::answers,
     story,
     wake::{Clocks, LOOK},
-    watch::{ANSWER, BEAT},
-    End, Relay, Setup,
+    watch::{ANSWER, BEAT, BEAT_PHONE},
+    End, Relay, Setup, Who,
 };
 use crate::identity::node_id_of;
 use crate::util::LockExt;
@@ -61,7 +61,12 @@ impl End {
         let (mut tx, mut rx) = connection.open_bi().await?;
         prove(&self.id, &connection, DIALS, &mut tx).await?;
         let key = peer(&connection, ANSWERS, &mut rx).await?;
-        Ok(Held::new(connection, key, &self.lines))
+        let beat = match self.setup.who {
+            Who::Computer => BEAT,
+            Who::Phone => BEAT_PHONE,
+        };
+        let there = (key, Who::Computer);
+        Ok(Held::new(connection, there, Some(beat), &self.lines))
     }
 
     /// Offers every protocol at once, and never again a part of them: a caller
@@ -69,7 +74,9 @@ impl End {
     async fn connect(&self, endpoint: &Endpoint, at: EndpointAddr) -> Result<Connection> {
         let (best, others) = self.protocols.split_first().context("no protocol")?;
         let others = others.iter().map(|p| p.to_vec()).collect();
-        let options = ConnectOptions::new().with_additional_alpns(others);
+        let options = ConnectOptions::new()
+            .with_additional_alpns(others)
+            .with_transport_config(transport(quiet(self.setup.who))?);
         let connecting = endpoint.connect_with_opts(at, best, options).await?;
         connecting.await.map_err(|e| {
             if none_in_common(&e) {
@@ -254,12 +261,46 @@ fn trusted(setup: &Setup) -> CaTlsConfig {
     CaTlsConfig::default().with_extra_roots(roots)
 }
 
+/// How often a path is used that says nothing, how long one may be silent,
+/// and how long the whole connection.
+type Quiet = (Duration, Duration, Duration);
+/// Whoever calls keeps the paths open, so its battery decides. The other side
+/// waits a little longer, and a word that arrives puts off its own: it never
+/// comes to that. These are iroh's own numbers, and the most it takes.
+pub(super) const ANSWERING: Quiet = (
+    Duration::from_secs(5),
+    Duration::from_secs(15),
+    Duration::from_secs(30),
+);
+pub(super) fn quiet(calls: Who) -> Quiet {
+    match calls {
+        Who::Computer => (BEAT, ANSWER, ANSWER),
+        Who::Phone => (Duration::from_secs(4), ANSWERING.1, ANSWERING.2),
+    }
+}
+
 /// The sending speed is iroh's own CUBIC. It fills the queue of a slow router,
 /// and a small message beside a copy waits there, 0.45 s on 20 Mbit/s. BBR3 of
 /// this noq does not, and at times it gets stuck at a tenth of the speed and
 /// less: https://github.com/n0-computer/noq/issues/882, and on Windows
 /// https://github.com/n0-computer/noq/issues/939. Try it again when both are
 /// closed: agent/lab, set `copy`, on a busy computer, 20 times.
+fn transport((every, path, all): Quiet) -> Result<QuicTransportConfig> {
+    Ok(QuicTransportConfig::builder()
+        .keep_alive_interval(every)
+        .default_path_keep_alive_interval(every)
+        .default_path_max_idle_timeout(path)
+        .max_idle_timeout(Some(all.try_into()?))
+        .stream_receive_window(A_TALK.into())
+        .send_window(WAITING.into())
+        // For the proof alone: more once that is in (`Held::new`).
+        .receive_window(WAITING_STRANGER.into())
+        .max_concurrent_bidi_streams(1u32.into())
+        .max_concurrent_uni_streams(0u32.into())
+        .datagram_receive_buffer_size(None)
+        .build())
+}
+
 pub(super) async fn bind(
     setup: &Setup,
     protocols: &[&[u8]],
@@ -268,19 +309,7 @@ pub(super) async fn bind(
 ) -> Result<Endpoint> {
     let relays = relays.iter().map(Relay::config);
     let relays = relays.collect::<Result<RelayMap>>()?;
-    let transport = QuicTransportConfig::builder()
-        .keep_alive_interval(BEAT)
-        .default_path_keep_alive_interval(BEAT)
-        .default_path_max_idle_timeout(ANSWER)
-        .max_idle_timeout(Some(ANSWER.try_into()?))
-        .stream_receive_window(A_TALK.into())
-        .send_window(WAITING.into())
-        // For the proof alone: more once that is in (`Held::new`).
-        .receive_window(WAITING_STRANGER.into())
-        .max_concurrent_bidi_streams(1u32.into())
-        .max_concurrent_uni_streams(0u32.into())
-        .datagram_receive_buffer_size(None)
-        .build();
+    let transport = transport(ANSWERING)?;
     let builder = Endpoint::builder(presets::Minimal)
         .secret_key(SecretKey::from_bytes(&setup.address_key))
         .alpns(protocols.iter().map(|p| p.to_vec()).collect())

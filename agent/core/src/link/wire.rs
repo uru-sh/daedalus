@@ -596,6 +596,10 @@ pub struct Welcome {
     /// Daedalus" opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_url: Option<String>,
+    /// Said to a phone: it may ask for its home's note (`line`). A home of agent
+    /// 0.50 ends a phone's link at that (net/SPEC.md).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub phone_line: bool,
     /// Where each job of the home lives, told to an approved computer, which
     /// keeps it (node/link.rs). Since 0.48; `controller` above is what an older
     /// one reads, and goes with the next release.

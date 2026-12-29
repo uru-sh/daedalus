@@ -10,7 +10,7 @@ use iroh::endpoint::{Connection, Incoming, IncomingAddr, RecvStream, SendStream}
 use serde::{Deserialize, Serialize};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use super::{held::Held, Lines, Speaks};
+use super::{held::Held, watch::BEAT, Lines, Speaks, Who};
 use crate::identity::Identity;
 use crate::meeting::{
     join,
@@ -98,19 +98,21 @@ pub(super) async fn met(
     let connection = calling.await?;
     let (mut tx, mut rx) = connection.accept_bi().await?;
     let key = peer(&connection, DIALS, &mut rx).await?;
-    if !asked(speaks, key).await {
+    let Some(who) = asked(speaks, key).await else {
         connection.close(1u32.into(), b"");
         anyhow::bail!("a computer that may not speak here");
-    }
+    };
     prove(id, &connection, ANSWERS, &mut tx).await?;
-    Ok(Held::new(connection, key, lines))
+    // A phone says itself that it is there.
+    let beat = Some(BEAT).filter(|_| who == Who::Computer);
+    Ok(Held::new(connection, (key, who), beat, lines))
 }
 
 /// The question, off the runtime's own threads. No answer is a no.
-pub(super) async fn asked(speaks: &Speaks, key: [u8; 32]) -> bool {
+pub(super) async fn asked(speaks: &Speaks, key: [u8; 32]) -> Option<Who> {
     let speaks = speaks.clone();
     let asked = tokio::task::spawn_blocking(move || speaks(&key)).await;
-    asked.unwrap_or(false)
+    asked.ok().flatten()
 }
 
 pub(super) async fn prove(

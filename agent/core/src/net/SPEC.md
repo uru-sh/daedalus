@@ -129,10 +129,10 @@ A stream that begins with the length 0 is a beat: no talk, and it has no answer.
 
 | `talk` | from | `to`, `from`, `at` | after `ok` |
 |---|---|---|---|
-| `link` | computer, home | `to` the link and the number of the message in it | one message of the link (below) |
+| `link` | computer, phone, home | `to` the link and the number of the message in it | one message of the link (below) |
 | `sessions` | computer | | the session host's own connection |
 | `apps` | computer | | from the home: a line with the apps elsewhere, and again when it changes |
-| `visit` | computer, home | `to` the app; `at` its computer, none when that one is asked | the visitor's request |
+| `visit` | computer, phone, home | `to` the app; `at` its computer, none when that one is asked. From a phone neither: its request names the app | the visitor's request |
 | `ask` | computer | `from` the app | a request to the home's models |
 | `model` | home | `to` the kind of model server | a request to it |
 | `run` | home | | a signed order, and how it stands |
@@ -149,7 +149,7 @@ with no encryption and no framing beside the line's:
 - `to` is the link, 16 hexadecimal digits the computer drew, a `/`, and the number of the
   message, counted from 0 by each side for what it says itself. Messages are read in that
   order, whatever order they come in. The message follows the `About` without waiting.
-- Only the computer begins a link, with its message 0: `hello` or `who`. It says the next
+- Only the computer or the phone begins a link, with its message 0: `hello` or `who`. It says the next
   one after the answer to that. A line carries 4 links at most; one more is `busy`.
 - A message of a link that is not there, or no longer, is answered `not_here`. Whoever hears
   any no takes the link for over.
@@ -158,11 +158,24 @@ with no encryption and no framing beside the line's:
 - What is neither an `m` nor an `e` is skipped. A message is at most 1 MB, and one number
   twice ends the link.
 
+### A phone
+
+A phone of the home calls it as a computer does: the same note, passes and proof. It
+offers `line/2` alone, for no home of before let a phone in. Three things differ:
+
+- It may begin a `link`, where it has a phone's rights and no computer's, and a `visit`.
+  Everything else is `not_allowed`. The home asks it for nothing but the link's messages.
+- It is quiet (below).
+- It asks for its home's note only where the `hello` was answered with `phone_line`: a
+  home of agent 0.50 ends a phone's link at a message it does not know.
+
+A phone that only waits to be let in has no line. It joins on the home's own network.
+
 ## Who may speak, and when it is over
 
-The answering side asks whether the caller may speak before it reads a stream, and
-again while the line is open; when the answer turns to no it reads nothing more and
-closes.
+The answering side asks whether the caller may speak, and as what, a computer or a
+phone, before it reads a stream, and again twice a second while the line is open. When
+the answer is another one than at first it reads nothing more and closes.
 
 Every 3 seconds each side opens a stream with a beat. The other side drops it; that
 the bytes were received is the answer, whether or not anybody listens there. While
@@ -171,6 +184,10 @@ or things came and none of them confirmed anything for 30. It is over too after 
 seconds without any path, and when this computer slept: the clock that runs on in
 sleep went 3 seconds further than the one that stands still, or both went 9 seconds
 without a look. All this whatever the transport says; whoever called calls again.
+
+A phone beats every 15 seconds, and its home does not beat to it: that a phone is gone
+it learns after 30 seconds of silence. Each path is kept open by the caller alone, a
+computer every 3 seconds and a phone every 4; the answering side would after 5.
 
 Of one talk 1 MB may wait unread, and of the line what all talks that both sides may
 open can hold. So a talk nobody reads holds up no other. Before a caller has proved
@@ -188,6 +205,7 @@ until none is left:
 | card of a meeting | `address/1` with `home/1` | still written, both are read |
 | protocol | `line/1` | offered last and accepted last: two newer agents never speak it |
 | talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone, and `link` there is the whole link in one talk, as over TCP: TLS and lines. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
+| phone | has no line, and its link ends at a message that is new | a home says `phone_line` in its answer to `hello`; a phone asks for the note only then. An app of before never asks, and goes on as it did |
 
 ### What still goes in the clear
 

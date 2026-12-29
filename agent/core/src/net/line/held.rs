@@ -18,7 +18,7 @@ use super::{
     runtime, story,
     stream::Stream,
     watch::{how, why, Watched},
-    How, Lines, Speaks, Why,
+    How, Lines, Speaks, Who, Why,
 };
 use crate::util::LockExt;
 
@@ -46,8 +46,9 @@ pub(super) const WAITING: u32 = 2 * TALKS * A_TALK / 7 * 8;
 #[derive(Clone)]
 pub struct Held {
     pub(super) connection: Connection,
-    /// The key of the computer at the other end, proved.
+    /// The key of the other end, proved.
     pub peer: [u8; 32],
+    pub who: Who,
     pub(super) here: Arc<Here>,
 }
 
@@ -67,7 +68,13 @@ type Opened = (About, SendStream, RecvStream);
 
 impl Held {
     /// The two proved who they are: from here on there is room for talks.
-    pub(super) fn new(connection: Connection, peer: [u8; 32], lines: &Arc<Lines>) -> Self {
+    /// `beat`: how often this side asks whether the other is there.
+    pub(super) fn new(
+        connection: Connection,
+        (peer, who): ([u8; 32], Who),
+        beat: Option<Duration>,
+        lines: &Arc<Lines>,
+    ) -> Self {
         connection.set_receive_window(WAITING.into());
         connection.set_max_concurrent_bi_streams(TALKS.into());
         let (opened, inbox) = mpsc::channel();
@@ -85,10 +92,13 @@ impl Held {
         };
         lines.open.fetch_add(1, Ordering::AcqRel);
         tokio::spawn(watched.clone().watch());
-        tokio::spawn(watched.beat());
+        if let Some(every) = beat {
+            tokio::spawn(watched.beat(every));
+        }
         let new = Self {
             connection,
             peer,
+            who,
             here,
         };
         let (on, cut) = (new.connection.clone(), new.here.cut.subscribe());
@@ -107,7 +117,7 @@ impl Held {
     }
 
     pub(super) async fn keep_asking(self, speaks: Speaks) {
-        let (connection, peer) = (self.connection.weak_handle(), self.peer);
+        let (connection, peer, who) = (self.connection.weak_handle(), self.peer, self.who);
         let here = Arc::downgrade(&self.here);
         drop(self);
         loop {
@@ -116,7 +126,7 @@ impl Held {
                 Some(c) if c.close_reason().is_none() => {}
                 _ => return,
             }
-            if !asked(&speaks, peer).await {
+            if asked(&speaks, peer).await != Some(who) {
                 break;
             }
         }

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 
 use super::super::line::{
-    About, Asked, Held, How, Line, No, NoTalk, Relay, Setup, Stream, Why, KIND,
+    About, Asked, Held, How, Line, No, NoTalk, Relay, Setup, Stream, Who, Why, KIND,
 };
 use super::{away, Ask, Before, Kept, Known, Mine, Store, Told};
 use crate::identity::{digest, Identity};
@@ -79,7 +79,7 @@ impl Up {
         if self.held.old() {
             return self.held.open(LINK, OPEN).map(Over::Old);
         }
-        Ok(Over::Talks(self.links.begin(&self.held)))
+        Ok(Over::Talks(Box::new(self.links.begin(&self.held))))
     }
 }
 
@@ -87,6 +87,7 @@ impl Up {
 struct Open {
     store: Arc<dyn Store>,
     id: Identity,
+    who: Who,
     kept: Kept,
 }
 
@@ -103,10 +104,16 @@ pub struct NodeLine {
 }
 
 impl NodeLine {
-    /// The link's loop starts: `store` is where it is kept.
-    pub fn open(&self, store: Arc<dyn Store>, id: Identity) {
+    /// The link's loop starts: `store` is where it is kept, `who`
+    /// is this side.
+    pub fn open(&self, store: Arc<dyn Store>, id: Identity, who: Who) {
         let kept = Kept::load(&*store);
-        self.now.lock_ok().open = Some(Open { store, id, kept });
+        self.now.lock_ok().open = Some(Open {
+            store,
+            id,
+            who,
+            kept,
+        });
     }
 
     /// The home this computer trusts is another, or none: nothing said by the
@@ -418,9 +425,12 @@ impl NodeLine {
     /// Calls the home in the background while `wanted` says the link goes
     /// another way, until `stop`.
     pub fn keep_trying(&self, stop: &Shutdown, wanted: impl Fn() -> Option<[u8; 32]>) {
-        while !stop.wait(Duration::from_secs(1)) {
+        loop {
             if let Some(pin) = wanted() {
                 self.call(&pin);
+            }
+            if stop.wait(Duration::from_secs(1)) {
+                return;
             }
         }
     }
@@ -519,6 +529,7 @@ impl Now {
         let line = Arc::new(Line::start(
             &open.id,
             Setup {
+                who: open.who,
                 address_key: open.kept.address_key.0,
                 port: Some(0),
                 relays: home.map(Known::open).unwrap_or_default(),

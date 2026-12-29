@@ -16,7 +16,8 @@
 //! **Who may speak.** The answering side asks one question, `Speaks`, as soon
 //! as a caller has proved its key and before it reads anything else, and asks
 //! it again for as long as the line is open. A computer that may no longer
-//! speak is not heard from that moment, and its line is closed.
+//! speak is not heard from that moment, and its line is closed. The answer says
+//! too whether it is a computer or a phone, which may less (`Held::who`).
 //!
 //! **When it is over.** iroh alone can keep a line that no longer works: after
 //! a sleep, or where packets pass one way only. So line/watch.rs decides. A
@@ -101,8 +102,16 @@ fn runtime() -> Result<&'static Runtime> {
     Ok(ONE.get_or_init(|| made))
 }
 
-/// Whether the computer with this key may speak. It may block.
-pub type Speaks = Arc<dyn Fn(&[u8; 32]) -> bool + Send + Sync>;
+/// Whose end of a line it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Who {
+    Computer,
+    /// It may less, and says less: its battery counts.
+    Phone,
+}
+
+/// Who has this key, of those that may speak. It may block.
+pub type Speaks = Arc<dyn Fn(&[u8; 32]) -> Option<Who> + Send + Sync>;
 
 /// How a line goes now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +161,7 @@ impl Relay {
 }
 
 pub struct Setup {
+    pub who: Who,
     /// iroh's key: 32 random bytes, never the computer's own.
     pub address_key: [u8; 32],
     /// The UDP port to be called at without a relay; any free one for 0, or
@@ -198,7 +208,12 @@ struct Lines {
 
 impl Line {
     pub fn start(id: &Identity, setup: Setup) -> Result<Self> {
-        Self::speaking(id, setup, PROTOCOLS)
+        let protocols = match setup.who {
+            Who::Computer => PROTOCOLS,
+            // No home of before lets one in.
+            Who::Phone => &PROTOCOLS[..1],
+        };
+        Self::speaking(id, setup, protocols)
     }
 
     fn speaking(id: &Identity, setup: Setup, protocols: &'static [&'static [u8]]) -> Result<Self> {
@@ -393,7 +408,7 @@ impl Line {
     }
 
     /// Answers callers until the line is closed. Each that proves a key which
-    /// `speaks` is handed to `on_line`, which must not block. Another one is
+    /// `speaks` knows is handed to `on_line`, which must not block. Another one is
     /// told neither whose computer this is nor why it is refused. But whoever
     /// knows this address and is let in by the relay can learn from iroh which
     /// network addresses this computer has

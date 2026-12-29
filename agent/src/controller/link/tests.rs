@@ -1712,6 +1712,7 @@ fn a_rotation_the_trusted_key_did_not_sign_is_refused() {
             policy: None,
             pairing: None,
             app_url: None,
+            phone_line: false,
             jobs: vec![],
         };
         t.send(&serde_json::to_string(&Response::ok(1, &welcome)).unwrap())
@@ -2817,6 +2818,10 @@ mod load;
 
 #[cfg(target_os = "linux")]
 mod grants;
+
+#[cfg(target_os = "linux")]
+mod phone;
+
 // The authority record must be Linux root's, as for grants.
 #[cfg(target_os = "linux")]
 #[cfg(not(windows))]

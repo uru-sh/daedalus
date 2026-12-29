@@ -25,7 +25,11 @@ fn a_note_that_is_old_altered_or_somebody_elses_changes_nothing() {
     let dir = std::env::temp_dir().join(format!("daedalus-line-notes-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let line = daedalus_core::net::home::NodeLine::default();
-    line.open(Arc::new(Files(dir.join(crate::line::FILE))), one());
+    line.open(
+        Arc::new(Files(dir.join(crate::line::FILE))),
+        one(),
+        Who::Computer,
+    );
     let kept = || {
         let home = Kept::load(&Files(dir.join(crate::line::FILE))).home;
         home.map(|home| (home.key.0, home.address))
@@ -88,7 +92,11 @@ fn a_home_that_was_known_before_the_update_is_still_known() {
     });
     std::fs::write(&file, kept.to_string()).unwrap();
     let line = daedalus_core::net::home::NodeLine::default();
-    line.open(Arc::new(Files(dir.join(crate::line::FILE))), me);
+    line.open(
+        Arc::new(Files(dir.join(crate::line::FILE))),
+        me,
+        Who::Computer,
+    );
     assert!(line.knows(&digest(&key)));
     let known = Kept::load(&Files(file.clone())).home.unwrap();
     assert_eq!(known.address, old(5));
@@ -318,6 +326,7 @@ fn a_pass_that_ended_is_followed_by_the_new_one() {
     node.open(
         Arc::new(Files(world.dir.join("node").join(crate::line::FILE))),
         one(),
+        Who::Computer,
     );
     std::fs::create_dir_all(world.dir.join("node")).unwrap();
     node.told(&key, told(None));

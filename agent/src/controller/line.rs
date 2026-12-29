@@ -14,13 +14,13 @@
 //! pass to each. A computer is at the one that answers it first, and goes to
 //! another when that one is gone.
 //!
-//! **Who may speak** is one question, `Registry::may_speak`. It is asked
+//! **Who may speak** is one question, `Registry::speaks`. It is asked
 //! before anything a caller says is read, and again while its line is open.
 //!
 //! **What a line carries** is one of `talk`'s names: the messages of the link, which
 //! goes through the same admission as over TCP, the session host's own
 //! connection, which the home only passes on, and visits to the apps of its
-//! other computers (visits.rs).
+//! other computers (visits.rs). A phone may begin two of them (`may_begin`).
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -33,7 +33,7 @@ use anyhow::{Context, Result};
 use daedalus_core::link::talks::Links;
 use daedalus_core::meeting::address::Address;
 use daedalus_core::meeting::pass::{For, Pass, LINE_LIFE};
-use daedalus_core::net::line::{Asked, Held, Line, No, Relay, Setup, KIND};
+use daedalus_core::net::line::{About, Asked, Held, Line, No, Relay, Setup, Who, KIND};
 
 use super::link::Registry;
 use super::rotation::Keys;
@@ -102,6 +102,14 @@ pub struct HomeLine {
     place: Place,
     now: Mutex<Now>,
     stop: Shutdown,
+}
+
+/// A phone tells its home how it is, and opens apps.
+fn may_begin(who: Who, about: &About) -> bool {
+    match who {
+        Who::Computer => true,
+        Who::Phone => matches!(about.talk.as_str(), talk::LINK | talk::VISIT),
+    }
 }
 
 /// The home's lines, open while held.
@@ -242,6 +250,7 @@ impl HomeLine {
         let line = Arc::new(Line::start(
             &id,
             Setup {
+                who: Who::Computer,
                 address_key: kept.address_key.0,
                 port: self.place.port,
                 relays: vec![],
@@ -249,7 +258,7 @@ impl HomeLine {
             },
         )?);
         let registry = self.place.registry.clone();
-        let speaks = move |key: &[u8; 32]| registry.upgrade().is_some_and(|r| r.may_speak(key));
+        let speaks = move |key: &[u8; 32]| registry.upgrade()?.speaks(key);
         let this = Arc::downgrade(self);
         line.answer(Arc::new(speaks), move |held| {
             let this = this.clone();
@@ -291,7 +300,7 @@ impl HomeLine {
         }
     }
 
-    /// One computer's line, until it ends.
+    /// One computer's line, or a phone's, until it ends.
     fn serve(self: &Arc<Self>, held: Held) {
         let peer = held.peer;
         let node = node_id_of(&peer);
@@ -302,8 +311,8 @@ impl HomeLine {
                 return;
             }
         };
-        tracing::info!(%node, "line: a computer is on its line");
-        if !held.old() {
+        tracing::info!(%node, who = ?held.who, "line: up");
+        if !held.old() && held.who == Who::Computer {
             if let Some(registry) = self.place.registry.upgrade() {
                 registry.talks(&peer);
             }
@@ -317,6 +326,10 @@ impl HomeLine {
             let Some(registry) = self.place.registry.upgrade() else {
                 break;
             };
+            if !may_begin(held.who, &asked.about) {
+                asked.no(No::NotAllowed, "");
+                continue;
+            }
             // A message of a link goes to the thread that has the link.
             if asked.about.talk == talk::LINK && !held.old() {
                 if let Some(new) = links.take(asked, true) {
@@ -337,6 +350,12 @@ impl HomeLine {
                 .spawn(move || match asked.about.talk.clone().as_str() {
                     talk::LINK => super::link::serve_line(asked, &registry, &keys, &stop),
                     talk::APPS => this.place.visits.tell(asked, &registry, &peer, &node),
+                    // Its request says which app.
+                    talk::VISIT if asked.held().who == Who::Phone => {
+                        if let Ok(visitor) = asked.yes() {
+                            this.phone(Sock::Line(visitor), false);
+                        }
+                    }
                     talk::VISIT => {
                         this.place.visits.visit(asked, &this, &registry, &peer, &node);
                     }
@@ -357,7 +376,7 @@ impl HomeLine {
             }
         }
         held.end();
-        tracing::info!(%node, "line: a computer left its line");
+        tracing::info!(%node, "line: over");
     }
 
     /// The link's `line`, asked by an approved computer over its link. An

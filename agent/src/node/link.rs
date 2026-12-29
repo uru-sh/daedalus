@@ -94,7 +94,7 @@ use crate::link::wire::{
 use crate::link::{FoundVia, LinkState, Way};
 use crate::link::{BACKOFF_MAX, BACKOFF_MIN, DEAD_AFTER, HEARTBEAT};
 use crate::node::inventory::{self, Inventory};
-use daedalus_core::net::line::Held;
+use daedalus_core::net::line::{Held, Who};
 
 /// The slowest a push waits when nothing changed.
 pub const PUSH_EVERY: Duration = Duration::from_secs(60);
@@ -526,7 +526,10 @@ impl<'a> LineUp<'a> {
     fn start(shared: &'a Arc<Shared>, id: &Identity, config: &Path, stop: &Shutdown) -> Self {
         let dir = config.parent().unwrap_or(Path::new("."));
         let files = crate::line::Files(dir.join(crate::line::FILE));
-        shared.link.line.open(Arc::new(files), id.clone());
+        shared
+            .link
+            .line
+            .open(Arc::new(files), id.clone(), Who::Computer);
         shared.link.who.open(dir);
         let (calling, ends) = (Arc::clone(shared), stop.clone());
         let calls = std::thread::Builder::new()

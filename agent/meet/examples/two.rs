@@ -19,7 +19,7 @@ use daedalus_core::meeting::{
     room::{self, Post},
     talk::{Answer, Me, System, Whose},
 };
-use daedalus_core::net::line::{How, Line, Relay, Setup, KIND};
+use daedalus_core::net::line::{How, Line, Relay, Setup, Who, KIND};
 
 const MB: usize = 20;
 
@@ -80,6 +80,7 @@ struct Computer {
 impl Computer {
     fn new(dir: &Path, name: &str, id: Identity) -> Result<Self> {
         let setup = Setup {
+            who: Who::Computer,
             address_key: *Identity::generate().seed(),
             port: Some(0),
             relays: vec![],
@@ -134,7 +135,7 @@ fn invite(dir: &Path, name: &str) -> Result<()> {
     let (tx, lines) = mpsc::channel();
     let tx = Mutex::new(tx);
     let theirs = joined.card.key.0;
-    let speaks = Arc::new(move |key: &[u8; 32]| *key == theirs);
+    let speaks = Arc::new(move |key: &[u8; 32]| (*key == theirs).then_some(Who::Computer));
     me.line.answer(speaks, move |held| {
         drop(tx.lock().expect("lines").send(held))
     })?;

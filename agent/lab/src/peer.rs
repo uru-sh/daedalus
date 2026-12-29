@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use daedalus_core::identity::Identity;
 use daedalus_core::meeting::pass::{For, Pass};
-use daedalus_core::net::line::{Held, How, Line, Relay, Setup, Stream};
+use daedalus_core::net::line::{Held, How, Line, Relay, Stream};
 use serde_json::{json, Value};
 
 use crate::wire::{self, news, open, story, why, Keep};
@@ -96,12 +96,7 @@ fn at_relay(dir: &Path, id: &Identity, address: &str) -> Result<Line> {
         .collect();
     let line = Line::start(
         id,
-        Setup {
-            address_key: *key(dir, address)?.seed(),
-            port: Some(0),
-            relays: vec![],
-            roots: roots?,
-        },
+        wire::setup(*key(dir, address)?.seed(), roots?),
     )?;
     let now = (unix_ms() / 1000) as i64;
     let home = key(dir, "home")?;
@@ -126,7 +121,8 @@ pub fn answer(dir: &Path) -> Result<()> {
         callers.push(key(dir, who)?.public_key().to_bytes());
     }
     let line = at_relay(dir, &id, "home.address")?;
-    line.answer(Arc::new(move |key| callers.contains(key)), |held: Held| {
+    let speaks = move |key: &[u8; 32]| wire::speaks(callers.contains(key));
+    line.answer(Arc::new(speaks), |held: Held| {
         spawn(move || {
             wire::each(&held, |name, talk| {
                 spawn(move || serve(&name, talk));

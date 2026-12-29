@@ -39,6 +39,7 @@ use crate::node::providers::{ProviderKind, ProviderReport};
 use crate::telemetry::Telemetry;
 use crate::util::LockExt;
 use daedalus_core::jobs::{Job, JobHome};
+use daedalus_core::net::line::Who;
 use daedalus_store::ownership::enrollment::grants::belonging::Belongs;
 
 /// How long `command` waits for the machine's acknowledgement.
@@ -1003,6 +1004,16 @@ impl Registry {
             self.speaks_now(key)
         }
     }
+    /// The same for a phone of the home too, and which of the two it is.
+    pub fn speaks(&self, key: &[u8; 32]) -> Option<Who> {
+        if self.speaks_now(key) {
+            Some(Who::Computer)
+        } else if self.grants.phone(key) {
+            Some(Who::Phone)
+        } else {
+            self.may_speak(key).then_some(Who::Computer)
+        }
+    }
     fn speaks_now(&self, key: &[u8; 32]) -> bool {
         {
             let reg = self.lock();
@@ -1175,7 +1186,7 @@ impl Registry {
             ));
         }
         // One that was approved while connected.
-        if ask.address.is_some() {
+        if ask.address.is_some() && !self.grants.phone(key) {
             self.talks(key);
         }
         self.line().map_or_else(
@@ -1522,6 +1533,7 @@ impl Registry {
                 policy,
                 pairing: None,
                 app_url: None,
+                phone_line: false,
                 jobs: vec![],
             }),
             id,

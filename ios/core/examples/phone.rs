@@ -7,12 +7,13 @@
 //!
 //! It prints one line of JSON once it belongs to the home: its token, and the
 //! ways to the home's pages and to its apps, for a browser or curl. It then
-//! stays until its input ends. The requests to the meeting server are curl's
-//! here, URLSession's in the app.
+//! stays until its input ends, and answers each line of it: `status` is its link,
+//! and `again` ends the app and starts it with what it kept, as after a night. The
+//! requests to the meeting server are curl's here, URLSession's in the app.
 
 use serde_json::{json, Value};
 use std::ffi::{c_char, CStr, CString};
-use std::io::Read;
+use std::io::{BufRead, Read};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -80,7 +81,7 @@ fn main() {
         }
     };
     let done = &joined["done"];
-    let config = c(json!({
+    let mut config = json!({
         "wireguard": done["wireguard"],
         "proxy_port": if joined["app"].as_str().unwrap().starts_with("http:") { 80 } else { 443 },
         "node": {
@@ -91,23 +92,35 @@ fn main() {
                 "agent_version": "1.0.0", "model": "iPhone17,1",
             },
         },
-    }));
-    // SAFETY: as above.
-    let started = told(unsafe { ffi::daedalus_start(config.as_ptr()) });
-    let until = Instant::now() + Duration::from_secs(30);
-    while taken(ffi::daedalus_status())["link"]["state"] != "approved" {
-        let status = taken(ffi::daedalus_status());
-        assert!(Instant::now() < until, "{}", status["link"]);
-        std::thread::sleep(Duration::from_millis(100));
+    });
+    let starts = |config: &Value| {
+        // SAFETY: as above.
+        let started = told(unsafe { ffi::daedalus_start(c(config).as_ptr()) });
+        let until = Instant::now() + Duration::from_secs(30);
+        while taken(ffi::daedalus_status())["link"]["state"] != "approved" {
+            let status = taken(ffi::daedalus_status());
+            assert!(Instant::now() < until, "{}", status["link"]);
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        println!(
+            "{}",
+            json!({
+                "app": joined["app"], "home": joined["home"], "token": done["token"],
+                "pages": started["proxy"], "apps": started["apps"],
+            })
+        );
+    };
+    starts(&config);
+    for line in std::io::stdin().lock().lines() {
+        match line.unwrap().as_str() {
+            "again" => {
+                config["node"]["line"] = told(ffi::daedalus_line_kept());
+                ffi::daedalus_stop();
+                starts(&config);
+            }
+            _ => println!("{}", taken(ffi::daedalus_status())["link"]),
+        }
     }
-    println!(
-        "{}",
-        json!({
-            "app": joined["app"], "home": joined["home"], "token": done["token"],
-            "pages": started["proxy"], "apps": started["apps"],
-        })
-    );
-    let _ = std::io::stdin().read_to_end(&mut Vec::new());
     ffi::daedalus_stop();
 }
 

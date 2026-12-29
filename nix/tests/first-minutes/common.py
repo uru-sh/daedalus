@@ -51,12 +51,13 @@ def fresh(machine=None):
 
 
 def comes(code, name):
-    """The phone reads the picture, and says that the home is its own."""
-    other.succeed("systemctl stop phone 2>/dev/null || true; rm -f /tmp/phone")
+    """The phone reads the picture, and says that the home is its own. A line in
+    /tmp/to-phone is an order to it (ios/core/examples/phone.rs)."""
+    other.succeed("systemctl stop phone 2>/dev/null || true; rm -f /tmp/phone; : >/tmp/to-phone")
     other.succeed(
         "systemd-run --unit=phone --collect --setenv=PATH=/run/current-system/sw/bin "
         "--property=StandardOutput=file:/tmp/phone --property=StandardError=journal sh -c "
-        + shlex.quote(f"tail -f /dev/null | phone {shlex.quote(code)} {shlex.quote(name)}")
+        + shlex.quote(f"tail -n 0 -f /tmp/to-phone | phone {shlex.quote(code)} {shlex.quote(name)}")
     )
 
 
@@ -106,3 +107,48 @@ def window(on=None):
     said = json.loads(out)
     assert "ok" in said, said
     return said["ok"]
+
+
+MODELS = "http://models.localhost"
+ASK = {"model": "meadow-4b", "messages": [{"role": "user", "content": "hello from a program"}]}
+
+
+def curl(*words):
+    return shlex.join(["curl", "-sS", "-m", "30", "-w", "\n%{http_code}", *words])
+
+
+def answers(out):
+    body, code = out.rsplit("\n", 1)
+    return int(code), body
+
+
+def program(path, body=None, machine=None, who=ana):
+    """A program on this computer asks the home's models."""
+    more = ["-H", "content-type: application/json", "-d", json.dumps(body)] if body else []
+    return answers((machine or desk).succeed(who(curl(*more, MODELS + path, "--resolve", "models.localhost:80:127.0.0.1"))))
+
+
+def ip_of(machine, card="eth1"):
+    return machine.succeed(f"ip -4 -o addr show {card}").split()[3].split("/")[0]
+
+
+def asked():
+    """What the second computer's model was ever asked."""
+    return second.succeed("cat /var/lib/model-server/asked 2>/dev/null || true").strip().split("\n")
+
+
+def switched(machine, on):
+    machine.wait_until_succeeds(ana(f"{AGENT} allow") + f" | grep -q '^{on} .*Run models'", timeout=30)
+
+
+def together():
+    """Start here on the first computer, and the second joins with a code."""
+    browse("owner", start_here(), "Ana")
+    code = desk.succeed(f"{AGENT} code | grep -oE '[0-9A-Z]{{4}}-[0-9A-Z]{{6}}' | head -1").strip()
+    second.succeed(
+        "systemd-run --unit=join --collect --property=StandardOutput=file:/tmp/join --property=StandardError=file:/tmp/join "
+        f"--setenv=PATH=/run/current-system/sw/bin sh -c {shlex.quote(f'echo yes | {AGENT} join {code}')}"
+    )
+    browse("mine", within=90)
+    second.wait_until_fails("systemctl is-active join", timeout=60)
+    print("JOIN", second.succeed("cat /tmp/join"))

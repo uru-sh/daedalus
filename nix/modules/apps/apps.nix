@@ -528,10 +528,15 @@ let
       # one whose membership comes from webApps.isolated; listing "traefik"
       # here as well would re-open the shared path (assertion in
       # platform/isolation.nix).
-      fleet.networkRuns."${cName}".attachments =
-        lib.optional (exposed && !egressEnabled && !isolatedAuth) "traefik"
-        ++ lib.optional (postgresEnabled && !egressEnabled) "app-db"
-        ++ lib.optional (objectStorageEnabled && !egressEnabled) "garage";
+      fleet.networkRuns."${cName}" = {
+        attachments =
+          lib.optional (exposed && !egressEnabled && !isolatedAuth) "traefik"
+          ++ lib.optional (postgresEnabled && !egressEnabled) "app-db"
+          ++ lib.optional (objectStorageEnabled && !egressEnabled) "garage";
+        asks = lib.optional (
+          app.litellm.enable && !egressEnabled && config.fleet.offers ? ai-gateway
+        ) config.fleet.offers.ai-gateway.run;
+      };
 
       # Web exposure — hardcoded internal port 3000. Bridge-routed by default
       # (serviceName on traefik-net). In egress mode the app can't ride

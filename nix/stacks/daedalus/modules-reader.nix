@@ -898,6 +898,8 @@ in
           });
         # Each service joins after its own memberships: joining recreates it
         # once. A web app read under two ids joins once.
+        fleet.homeRuns = [ "daedalus-modules" ];
+        fleet.sharedBridges.daedalus-modules = [ "daedalus-modules" ];
         fleet.networkRuns = lib.mkMerge (
           [ { daedalus-modules.attachments = allBridges; } ]
           ++ map (j: { ${j.run}.attachments = lib.mkAfter [ j.bridge ]; }) (

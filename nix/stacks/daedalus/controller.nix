@@ -992,6 +992,14 @@ in
     # (loki:3100) and Traefik's API (traefik:8080) and nothing else, so it
     # sits on its own internal bridge with them: no route out, no other
     # neighbour. Their own memberships come first and stay as they are.
+    fleet.homeRuns = [
+      "daedalus-edge"
+      "daedalus-metrics"
+      "daedalus-models"
+      "daedalus-deploy-reader"
+      "daedalus-services"
+      "daedalus-webhook"
+    ];
     fleet.networkRuns = lib.mkMerge [
       { daedalus-edge = { }; }
       (lib.mkIf metricsReader {

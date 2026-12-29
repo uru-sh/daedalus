@@ -69,7 +69,11 @@ lib.mkMerge [
         };
     proxy =
       bridge:
-      fleet.bridgeSubnets.${bridge}
+      let
+        own = "own-${id}";
+        comes = fleet.ownNetworkPlan.joins ? ${own}.${fleet.offers.ingress.run or "traefik"};
+      in
+      fleet.bridgeSubnets.${if comes then own else bridge}
         or (throw "${id} asks for home.proxy, and its network ${bridge} has no subnet of its own. Say one (`subnet`).");
     secretPath = name: config.sops.secrets.${name}.path;
     vault = fleet.site.moduleVault;

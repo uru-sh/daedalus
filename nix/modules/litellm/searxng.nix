@@ -28,6 +28,7 @@ in
 {
   config = lib.mkIf config.fleet.modules.litellm.enable {
     # Private bridge shared with its two consumers (litellm, open-webui).
+    fleet.sharedBridges.websearch = [ "searxng" ];
     fleet.networkRuns.searxng.attachments = [ "websearch" ];
 
     # Loki stack label — group searxng under the litellm stack (alloy tags

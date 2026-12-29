@@ -109,12 +109,15 @@ in
   };
   config = lib.mkIf config.fleet.modules.open-webui.enable {
 
-    fleet.networkRuns.open-webui.attachments = [
-      "app-db"
-      "traefik"
-      "websearch" # the search engine is on it
-      "monitoring" # push OTLP metrics to the collector
-    ];
+    fleet.networkRuns.open-webui = {
+      attachments = [
+        "app-db"
+        "traefik"
+        "websearch" # the search engine is on it
+        "monitoring" # push OTLP metrics to the collector
+      ];
+      asks = [ offers.ai-gateway.run ] ++ lib.optional (offers ? logs) offers.logs.run;
+    };
 
     fleet.statePaths."${dataDir}".uid = 0; # container root → the operator
 

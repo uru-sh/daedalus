@@ -35,7 +35,8 @@ let
     exits = lib.genAttrs (map (v: v.container) (lib.attrValues cfg.vpnEgress)) (_: { });
   };
   plan = runs.resolve cfg.networkRuns;
-  memberships = lib.mapAttrs (_: r: r.attachments) cfg.networkPlan;
+  # Every app on a network of its own (own-networks/), or as declared.
+  memberships = cfg.ownNetworkPlan.attachments;
   net = import ./lib/network-groups.nix { inherit lib; };
   resolved = net.resolve config.virtualisation.oci-containers.containers;
 
@@ -216,7 +217,9 @@ let
       needsNetwork = false;
       execStart = "${pkgs.podman}/bin/podman network create --ignore${
         lib.optionalString (cfg.bridgeSubnets ? ${net}) " --subnet ${cfg.bridgeSubnets.${net}}"
-      }${lib.optionalString (lib.elem net cfg.internalBridges) " --internal"} ${net}-net";
+      }${lib.optionalString (lib.elem net cfg.ownNetworkPlan.closed) " --internal"}${
+        lib.concatMapStrings (flag: " ${flag}") (cfg.ownNetworkPlan.flags.${net} or [ ])
+      } ${net}-net";
     };
 
   distinctBridges = lib.unique (map bridgeOf (lib.concatLists (lib.attrValues memberships)));
@@ -869,9 +872,11 @@ in
     # Bridge membership → --network flags, injected from the registry.
     # List options merge, so these compose with each stack's own
     # extraOptions. The decorator supplies host and join flags.
-    virtualisation.oci-containers.containers = lib.mapAttrs (_: nets: {
-      extraOptions = map networkFlag nets;
-    }) (lib.filterAttrs (_: nets: nets != [ ]) memberships);
+    # Which containers get one is read from the declaration alone: the networks
+    # are worked out from the containers.
+    virtualisation.oci-containers.containers = lib.mapAttrs (id: _: {
+      extraOptions = map networkFlag memberships.${id};
+    }) (lib.filterAttrs (_: r: r.attachments != [ ] || !r.internet) cfg.networkRuns);
 
     # The registry and the container set must stay 1:1 — a stale
     # registry key with `[ ]` would otherwise emit an inert ghost

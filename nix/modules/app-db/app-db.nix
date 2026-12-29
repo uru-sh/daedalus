@@ -361,6 +361,8 @@ in
       "pg-wire"
     ];
     fleet.networkRuns.${offers.ingress.run or null}.attachments = lib.mkOrder 1200 [ "pg-wire" ];
+    fleet.homeRuns = [ "pg" ];
+    fleet.sharedBridges.app-db = [ "pg" ];
 
     fleet.logStacks.app-db = [
       "pg"
@@ -389,7 +391,15 @@ in
     # nextcloud's dual-router uses). traefik.nix gates the :5432
     # entrypoint + firewall on `fleet.appDatabases != { }`.
     fleet.traefikRawRules."postgres-tcp.yml" =
-      builtins.replaceStrings [ "@baseDomain@" ] [ config.fleet.baseDomain ]
+      builtins.replaceStrings
+        [
+          "@baseDomain@"
+          "@notClosed@"
+        ]
+        [
+          config.fleet.baseDomain
+          (lib.optionalString (config.fleet.fromClosed != null) " && !(${config.fleet.fromClosed})")
+        ]
         (builtins.readFile ./assets/traefik-tcp.yml);
     fleet.dnsHosts = [ "${config.fleet.lanIp} postgres.${config.fleet.baseDomain}" ];
 

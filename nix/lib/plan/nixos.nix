@@ -278,6 +278,17 @@ in
           .${p.peer.gives}
         else
           { proxy = proxy (if isolated then "iso-${id}" else "traefik"); }.${p.home};
+      # The other apps a run calls: in a value, in a file, before it starts.
+      calls =
+        run:
+        let
+          texts = lib.concatMap (m: lib.optional (m ? file) (app.files.${m.file}.text or "")) run.mounts;
+          all = lib.concatMap values.pieces (lib.attrValues run.environment ++ texts);
+        in
+        lib.unique (
+          lib.concatMap (p: lib.optional (p ? peer) p.peer.run) (lib.filter lib.isAttrs all)
+          ++ lib.optional (run ? waitsFor) run.waitsFor.run
+        );
       filled = run: value: lib.concatMapStrings (piece run) (values.pieces value);
       isSecret = value: values.secrets value != [ ];
       # What of a run has a secret in it: filled in at its start, in memory.
@@ -419,6 +430,9 @@ in
             order = [ id ] ++ lib.optional (isolated && several && web.run == run) "iso-${id}" ++ own ++ parts;
           in
           {
+            app = id;
+            internet = !(app.runs.${run}.withoutInternet or false);
+            asks = calls app.runs.${run};
             attachments = lib.mkIf (own != [ ]) own;
             # The first bridge carries the default route. A link named after the
             # app goes first, then its own, then what others attach by name.

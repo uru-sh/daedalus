@@ -382,7 +382,11 @@ pub struct Hello {
     pub kind: Option<NodeKind>,
     /// Its models are asked over its line alone and never in the clear. Agent 0.51
     /// says it as `line_beats`, one of before not at all (net/SPEC.md).
-    #[serde(default, alias = "line_beats", skip_serializing_if = "std::ops::Not::not")]
+    #[serde(
+        default,
+        alias = "line_beats",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub line_talks: bool,
 }

@@ -2893,6 +2893,10 @@ fn only_a_computer_that_never_spoke_the_newer_line_is_asked_in_the_clear() {
     assert!(ctl.registry.in_the_clear(&key));
     old(true);
     assert!(!ctl.registry.in_the_clear(&key));
+    // Agent 0.51 says it in another word.
+    let v51 = serde_json::to_string(&hello_of(&Config::default(), &nid, &facts())).unwrap();
+    let v51 = v51.replace("line_talks", "line_beats");
+    assert!(serde_json::from_str::<Hello>(&v51).unwrap().line_talks);
     // It went back, or somebody says so for it.
     old(false);
     assert!(!ctl.registry.in_the_clear(&key));

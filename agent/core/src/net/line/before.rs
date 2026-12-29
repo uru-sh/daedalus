@@ -94,7 +94,10 @@ mod tests {
                 tx.write_all(b"\x05visit{\"app\":\"photos\"}\n")
                     .await
                     .unwrap();
-                assert!(!matches!(rx.read(&mut [0]).await, Ok(Some(_))));
+                let mut one = [0];
+                let end = tokio::time::timeout(Duration::from_secs(2), rx.read(&mut one));
+                let end = end.await.expect("somebody has it");
+                assert!(!matches!(end, Ok(Some(_))));
             });
             assert!(talks.recv_timeout(Duration::from_millis(300)).is_err());
             assert!(!held.ended());

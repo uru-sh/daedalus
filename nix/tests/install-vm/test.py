@@ -165,8 +165,8 @@ def well(m):
     m.wait_until_succeeds("timeout 5 daedalus-agent status >/dev/null 2>&1", timeout=60)
     m.succeed("test -z \"$(dpkg --audit)\"", "systemctl is-enabled daedalus-agent.service",
               "test -e /var/lib/systemd/linger/ana",
-              "for p in $(cat /var/lib/daedalus-agent/packages); do dpkg-query -W -f='${db:Status-Status}\\n' $p; done"
-              " | sort -u | grep -qx installed")
+              "test \"$(dpkg-query -W -f='${db:Status-Status}' daedalus-agent-needs)\" = installed",
+              "test ! -e /var/lib/daedalus-agent/adding-packages")
     half = m.succeed("find /opt/daedalus-agent /var/lib/daedalus-agent -name '*.new' -printf '%p %s %T+\\n'; date").strip()
     assert "\n" not in half, "half written: " + half
 
@@ -244,8 +244,8 @@ def case_whole(system, image, key):
     m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent allow on providers 2>&1")
     # The same switch, and it waits until the apps can run.
     print(m.succeed("daedalus-agent containers on 2>&1", timeout=120))
-    m.succeed(f"cat >/run/plan.json <<'END'\n{PLAN}\nEND")
-    print(m.succeed("daedalus-agent containers apply /run/plan.json 2>&1", timeout=900))
+    m.succeed(f"cat >/var/tmp/plan.json <<'END'\n{PLAN}\nEND")
+    print(m.succeed("daedalus-agent containers apply /var/tmp/plan.json 2>&1", timeout=900))
     opens(m)
     sql(m, "create table the_test as select 42 as n")
     # Nobody runs a container as root.
@@ -286,24 +286,41 @@ def case_whole(system, image, key):
     value("nodes.forget_node", {"id": id})
 
     if LIST:
+        print(system, "taken off but for the data, which the next one finds")
+        said = m.succeed("daedalus-agent uninstall keep-data --sure 2>&1")
+        print(said)
+        kept = ['/var/lib/private/lemonade', ROWS.rsplit("/", 2)[0]]
+        assert all(k in said for k in kept), said
+        m.succeed(f"find /var/lib/private/lemonade -name '*.gguf' | grep .", f"test -n \"$(ls {ROWS})\"")
+        m.fail("command -v podman")
+        m.fail("test -e /opt/daedalus-agent")
+        install(m)
+        well(m)
+        m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent containers on 2>&1", timeout=120)
+        print(m.succeed("daedalus-agent containers apply /var/tmp/plan.json 2>&1", timeout=900))
+        opens(m)
+        assert sql(m, "select n from the_test") == "42"
+
         print(system, "taken off: the computer is as it was")
         print(m.succeed("daedalus-agent uninstall everything --sure 2>&1"))
         m.succeed("bash /var/tmp/list.sh /var/tmp/looks/after",
                   # How much went by is no difference.
                   "sed -i -E 's/packets [0-9]+ bytes [0-9]+//' /var/tmp/looks/*/firewall")
         left = m.succeed("cd /var/tmp/looks; for w in $(ls before); do diff before/$w after/$w | sed -n \"s,^[<>],$w &,p\"; done || true")
-        wrong = [l for l in left.splitlines() if not EXPECTED.search(l)]
+        # Debian recommends it beside what was there, so apt calls it needed.
+        stays = set(m.execute("dpkg -L dbus-user-session 2>/dev/null")[1].split())
+        wrong = [l for l in left.splitlines() if not EXPECTED.search(l) and not stays.intersection(l.split())]
         assert not wrong, "\n".join(wrong)
     m.shutdown()
 
 
 # What the system itself writes meanwhile (nix/tests/remove-vm/test.py), and
 # an empty folder dpkg takes along with the last package that shares it.
-# snapd and the like end by themselves where nothing asks them.
+# snapd, packagekitd and the like end by themselves where nothing asks them.
 EXPECTED = re.compile(
-    r" /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|private|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit|PackageKit|snapd|chrony)"
+    r" /var/lib/private$| /var/(log|cache|tmp|backups)(/|$)| /var/lib/(systemd|dbus|dpkg|apt|cloud|ubuntu-|update-|command-not-found|ucf|polkit|PackageKit|snapd|chrony)"
     r"| /etc/(resolv\.conf|machine-id|\.pwd\.lock|ld\.so\.cache|mtab|apparmor\.d/disable$)| /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$"
-    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd|/snapd/snapd$|systemd --switched-root ")
+    r"| /run/(needrestart|ufw\.lock)|systemd-fsckd|/packagekitd$|/snapd/snapd$|systemd --switched-root ")
 
 
 def answers(system, id):
@@ -332,7 +349,7 @@ def answers(system, id):
 
 
 MOMENTS = {
-    "packages come": "find /var/cache/apt/archives -name '*.deb' | grep .",
+    "packages come": "find /var/tmp/daedalus.*/archives -name '*.deb' | grep .",
     "packages are unpacked": "dpkg-query -W -f='${db:Status-Status}\\n' podman | grep -E 'unpacked|half'",
     "the program comes": "ls /opt/daedalus-agent/bin",
     "the program is there": "ls /opt/daedalus-agent/bin/daedalus-agent",
@@ -404,6 +421,7 @@ def case_refused(system, image):
         refused("Daedalus needs Ubuntu 24.04 or newer", other('ID=ubuntu\\nVERSION_ID=22.04\\nPRETTY_NAME="Ubuntu 22.04.5 LTS"\\n'))
         refused("does not run it", "mount -t tmpfs none /run/systemd")
         refused("cgroups v2", "mount -t tmpfs none /sys/fs/cgroup")
+        refused("/opt must be a folder that only root can change", "mount -t tmpfs -o mode=0777 none /opt")
         refused("This is a container (docker)", "touch /run/.containerenv && mount -t tmpfs none /run/systemd && echo docker >/run/systemd/container")
         m.succeed("rm -f /run/.containerenv")
     look(m, "after")

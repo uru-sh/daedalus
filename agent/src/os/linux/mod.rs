@@ -27,6 +27,7 @@ pub mod jobs;
 mod leaving;
 pub mod lemonade;
 mod net;
+mod packages;
 mod power;
 #[path = "../runner_none.rs"]
 pub mod runner;

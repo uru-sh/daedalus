@@ -105,8 +105,9 @@ pub const WINDOW_OPEN: &str = "window-open";
 pub const MARKER: &str = "removing.json";
 /// The shared folders install made.
 pub const MADE: &str = "made.json";
-/// The packages of the system that install.sh added, one a line.
-pub const PACKED: &str = "packages";
+/// Packages of the system come, or go (install.sh, os/linux/packages.rs).
+pub const ADDING: &str = "adding-packages";
+pub const TAKING: &str = "taking-packages.json";
 /// Lemonade on a Linux, where Daedalus put it (os/linux/lemonade.rs).
 pub const LEMONADE: &str = concat!("/opt/", names::service!(), "/lemonade");
 
@@ -131,8 +132,6 @@ const DATA_FILES: &[&str] = &[
     "agent.lock",
     "linux-pin.json",
     "tested-1.signed",
-    PACKED,
-    "packages.new",
     "made.json.new",
     HALF,
 ];
@@ -284,6 +283,8 @@ impl List<'_> {
         self.put("made", SETTINGS, Is::File(data.join(MADE)));
         self.put("config", SETTINGS, Is::File(config.join("config.toml")))
             .data = self.w.home;
+        self.put("marker", SETTINGS, Is::File(data.join(ADDING)));
+        self.put("marker", SETTINGS, Is::File(data.join(TAKING)));
         self.put("marker", SETTINGS, Is::File(config.join(MARKER)));
         let none: &[&str] = &[];
         if data != config {

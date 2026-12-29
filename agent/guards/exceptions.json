@@ -2569,7 +2569,7 @@
     "agent/src/os/linux/here.rs": 1,
     "agent/src/os/linux/inventory.rs": 1,
     "agent/src/os/linux/jobs.rs": 1,
-    "agent/src/os/linux/leaving.rs": 2,
+    "agent/src/os/linux/packages.rs": 1,
     "agent/src/os/linux/power.rs": 2,
     "agent/src/os/linux/systemd.rs": 4,
     "agent/src/os/linux/telemetry.rs": 2,
@@ -2707,7 +2707,6 @@
     "agent/src/controller/link/tests/load.rs": 2,
     "agent/src/node/checks/image.rs": 1,
     "agent/src/node/inventory/tests.rs": 1,
-    "agent/src/node/tunnel/tests.rs": 1,
     "agent/store/src/reports.rs": 1
   },
   "waits": {

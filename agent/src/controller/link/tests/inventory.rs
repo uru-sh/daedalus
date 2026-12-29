@@ -92,7 +92,7 @@ fn a_computer_that_is_away_or_not_known_says_so() {
     let code = || ctl.registry.inventory(&nid.node_id()).unwrap_err().code;
     assert_eq!(code(), ErrorCode::NotFound);
     approve(&ctl.registry, &nid, claude_policy());
-    assert_eq!(code(), ErrorCode::Unavailable);
+    assert_eq!(code(), ErrorCode::Asleep);
 }
 
 #[test]

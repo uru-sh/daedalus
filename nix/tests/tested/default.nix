@@ -96,6 +96,7 @@ pkgs.runCommand "tested"
       pkgs.openssl
     ];
     PROVE = ../../tested/prove.sh;
+    NOTES = ../../tested/notes.jq;
     CURL = ./curl.sh;
     APPS = ./apps;
     ONCE = ./once.sh;

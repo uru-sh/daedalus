@@ -148,7 +148,7 @@ export function RosterBoard({
                   const sent = await claudeSessionFn({
                     data: { node, action: VERB[control.kind], session: control.session },
                   })
-                  return { ok: true, value: sent.request }
+                  return 'waits' in sent ? sent : { ok: true, value: sent.request }
                 })
               }}
             />,

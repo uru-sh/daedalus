@@ -711,13 +711,12 @@ fn status_cmd() -> Result<()> {
 }
 
 /// `engine-release`: the newest release newer than this build as one JSON line,
-/// `{"tag","build","release"}`, or `null`. What a server that follows releases
+/// `{"tag","build","release","notes"}`, or `null`. What a server that follows releases
 /// is moved to (nix/stacks/daedalus/host/{engine-run,engine-release}.sh).
 fn engine_release_cmd() -> Result<()> {
     let newest = update::newest_source()?.map(|r| {
-        serde_json::json!({
-            "tag": r.tag, "build": r.version.to_string(), "release": r.name,
-        })
+        let (name, notes) = r.about.map(|a| (a.release, a.notes)).unzip();
+        serde_json::json!({"tag": r.tag, "build": r.version.to_string(), "release": name, "notes": notes})
     });
     println!("{}", serde_json::json!(newest));
     Ok(())
@@ -766,8 +765,8 @@ fn update_cmd(args: &[String]) -> Result<()> {
     };
 
     // What people call it, then its build.
-    let called = |rel: &update::Release| match &rel.name {
-        Some(name) => format!("{name}, build {}", rel.version),
+    let called = |rel: &update::Release| match &rel.about {
+        Some(about) => format!("{}, build {}", about.release, rel.version),
         None => rel.version.to_string(),
     };
     match update::check(refused.as_deref(), &want)? {

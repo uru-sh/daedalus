@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::allow::{Entry, Switch};
 
-pub use image::{layers, Layer, NO_BUILD};
+pub use image::{layers, Layer, NO_ANSWER, NO_BUILD};
 #[cfg(target_os = "linux")]
 pub use needs::fix;
 pub use needs::{look, DISK as KEEP_FREE, NOT_ON_WINDOWS};

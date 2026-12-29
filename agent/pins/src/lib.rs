@@ -80,6 +80,23 @@ impl<'de> Deserialize<'de> for Data {
     }
 }
 
+/// What is new in a version, made short: some of what its maker wrote, in the
+/// maker's words, and where all of it is. Of an app (the list) and of Daedalus
+/// itself (`about.json`), so both are shown the same way.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Notes {
+    /// What to read before the update: all of it, always.
+    pub before: Vec<String>,
+    /// The first few of what changed.
+    pub new: Vec<String>,
+    /// How many changes the maker wrote down.
+    pub of: u32,
+    /// The page with all of it.
+    pub all: String,
+}
+
 /// One version of a thing.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +116,9 @@ pub struct Release {
     /// What a reader has to know how to do, or leave this version alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<String>,
+    /// What its maker says is new.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<Notes>,
 }
 
 /// A thing: its version now, and those before that are still of use, the

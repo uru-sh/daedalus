@@ -8,6 +8,7 @@ import { usePlaced } from '../placed/use-placed'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
+import { WhatsNew } from '../whats-new'
 import { Code, Details, type LineRow, Lines, Nothing, Setting } from './kit'
 import { PlacedHere } from './placed'
 import { KeptData, RemoveApp } from './remove'
@@ -114,7 +115,7 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
   const { name, version, newer } = of
   const { doing, last } = d.status?.containers ?? {}
   const updating = doing === `Updating ${name}`
-  const failed = last?.app === of.id && !last.ok && !updating ? last.said : null
+  const ended = last?.app === of.id && !last.ok && !updating ? last : null
   const go = () => here?.ask({ do: 'app_update', app: of.id })
   const press = () =>
     newer?.changes_data === true
@@ -140,11 +141,12 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
             newer.waits ??
             (updating
               ? `Updating. ${newer.changes_data ? 'A copy of what it has kept is made first. ' : ''}It is closed until the new version answers.`
-              : here === null
-                ? 'It ran well in another home first. Updated in Daedalus on that computer.'
-                : 'It ran well in another home first.')
+              : ended?.waits === true
+                ? 'Waits for the internet. It tries again by itself.'
+                : `${newer.version === version ? 'The same version, built again. ' : ''}It ran well in another home first.${here === null ? ' Updated in Daedalus on that computer.' : ''}`)
           }
-          {...(failed === null ? {} : { wrong: failed })}
+          {...(ended === null || ended.waits ? {} : { wrong: ended.said })}
+          below={newer.notes != null && <WhatsNew notes={newer.notes} className="mt-3" />}
         >
           {here !== null && newer.waits === null && (
             <Button

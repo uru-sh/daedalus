@@ -1,6 +1,7 @@
 //! What the agent last did, on disk, so a restart — and every update is a
 //! restart — does not forget it.
 
+use daedalus_pins::Notes;
 use serde::{Deserialize, Serialize};
 
 use crate::core::paths::state_path;
@@ -33,6 +34,8 @@ pub struct State {
     /// `"0.47.0": "0.6"` (node/update/feed.rs `about.json`). A build that is
     /// not here has no other name.
     pub releases: std::collections::BTreeMap<String, String>,
+    /// What is new in those builds, where their release said it.
+    pub notes: std::collections::BTreeMap<String, Notes>,
 }
 
 /// An update on probation.
@@ -85,9 +88,9 @@ impl State {
         self.releases.get(bare).map_or(build, String::as_str)
     }
 
-    /// Remember what `build` is called, and forget the names of the builds
-    /// nothing here speaks of any more.
-    pub fn name_release(&mut self, build: &str, name: Option<&str>) {
+    /// Remember what `build` is called and what is new in it, and forget the
+    /// builds nothing here speaks of any more.
+    pub fn name_release(&mut self, build: &str, name: Option<&str>, notes: Option<&Notes>) {
         let bare = |v: &str| v.split('+').next().unwrap_or(v).to_string();
         let mut spoken = vec![bare(build), bare(crate::VERSION)];
         spoken.extend(self.updated_from.as_deref().map(bare));
@@ -100,6 +103,10 @@ impl State {
         self.releases.retain(|k, _| spoken.contains(k));
         if let Some(name) = name {
             self.releases.insert(bare(build), name.to_string());
+        }
+        self.notes.retain(|k, _| spoken.contains(k));
+        if let Some(notes) = notes {
+            self.notes.insert(bare(build), notes.clone());
         }
     }
 

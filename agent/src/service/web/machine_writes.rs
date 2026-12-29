@@ -143,8 +143,28 @@ pub(super) async fn provider(
 struct LifecycleView {
     approved: bool,
     light: bool,
+    connected: bool,
     hello: Option<crate::link::wire::Hello>,
     providers: Option<Value>,
+}
+
+impl LifecycleView {
+    /// An approved computer that is asleep or off.
+    fn asleep(&self) -> bool {
+        self.approved && !self.connected
+    }
+
+    /// Whether `op` is a wish the computer follows by itself once it is back:
+    /// what it was asked last already would change nothing there.
+    fn follows(&self, op: &crate::controller::providers::Operation) -> bool {
+        use crate::controller::providers::Operation::*;
+        let asked = self.providers.as_ref().map(|p| &p["lemonade"]["wanted"]);
+        match op {
+            AlwaysOn { .. } => true,
+            Power { wanted, .. } => self.hello.is_some() && asked != Some(&json!(wanted)),
+            _ => false,
+        }
+    }
 }
 
 fn lifecycle_view(machine: &str, api: &Api) -> Result<LifecycleView> {
@@ -154,22 +174,24 @@ fn lifecycle_view(machine: &str, api: &Api) -> Result<LifecycleView> {
     let image = all.iter().find(|i| text(i, "id") == Some(machine));
     // `lifecycleHello`: none when the machine has not said hello since the
     // controller started.
-    let hello = match image {
+    let (connected, hello) = match image {
         Some(_) => match api.call(ApiRequest::NodesGet(crate::api::wire::NodeGet {
             id: machine.to_owned(),
             full: false,
         })) {
             Ok(d) => {
                 let d: Value = serde_json::from_str(d.get())?;
-                serde_json::from_value(d["hello"].clone()).ok()
+                let hello = serde_json::from_value(d["hello"].clone()).ok();
+                (d["connected"] == true, hello)
             }
-            Err(_) => None,
+            Err(_) => (false, None),
         },
-        None => None,
+        None => (false, None),
     };
     Ok(LifecycleView {
         approved: image.is_some_and(|i| text(i, "state") == Some("approved")),
         light: image.is_some_and(|i| light(text(i, "os").unwrap_or(""))),
+        connected,
         hello,
         providers: image
             .and_then(|i| i.get("policy"))
@@ -239,6 +261,10 @@ fn run_provider(
     let mut store = Store::open(std::path::Path::new(&file))?;
     ensure!(store.has_family(FAMILY)?, "no machines on this store yet");
     let machine = input["machine"].as_str().unwrap_or_default().to_owned();
+    let follows = seen.follows(&op);
+    if seen.asleep() && !follows {
+        return Ok((providers::asleep(false), None));
+    }
     let view = providers::Machine {
         id: &machine,
         approved: seen.approved,
@@ -309,6 +335,7 @@ fn run_provider(
     // (server/providers.ts `send`'s catch, `errorText`); the lifecycle
     // writes throw it.
     let reply = match reply {
+        Err(e) if e.is::<exec::Asleep>() => providers::asleep(follows),
         Err(e) if residency => match e.downcast_ref::<Refused>() {
             Some(r) => providers::refused(&r.sentence()),
             None => return Err(e),
@@ -382,6 +409,8 @@ async fn verb(id: &'static str, input: Value) -> Reply {
     match answer {
         Ok(Some(value)) => output(&value),
         Ok(None) => Err(OpError::Refused),
+        // None of these is kept for later.
+        Err(e) if e.is::<exec::Asleep>() => output(&crate::controller::providers::asleep(false)),
         Err(error) => {
             tracing::warn!(operation = id, error = %format!("{error:#}"), "machine verb not run");
             Err(OpError::Failed)
@@ -811,11 +840,12 @@ impl Effects for Live {
             o.insert("p".into(), params.clone());
         }
         let request: ApiRequest = serde_json::from_value(Value::Object(o))?;
-        let answer = self.api.call(request).map_err(|e| {
-            anyhow::Error::new(Refused {
+        let answer = self.api.call(request).map_err(|e| match e.code {
+            crate::ipc::rpc::ErrorCode::Asleep => anyhow::Error::new(exec::Asleep),
+            _ => anyhow::Error::new(Refused {
                 method: method.to_owned(),
                 msg: e.msg,
-            })
+            }),
         })?;
         Ok(serde_json::from_str(answer.get())?)
     }

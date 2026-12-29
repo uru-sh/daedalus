@@ -13,6 +13,13 @@ export function says(p: PlacedApp): { dot: DotState; words: string; sub: string 
     }
   switch (p.now) {
     case 'waiting':
+      // It was asked, and could not do it yet: no internet there.
+      if (p.reached && p.said !== null)
+        return {
+          dot: 'run',
+          words: `Waits to start on ${on}`,
+          sub: `${p.said} It tries again by itself.`,
+        }
       return {
         dot: 'run',
         words: p.reached ? `Asking ${on}` : `Waits for ${on}`,

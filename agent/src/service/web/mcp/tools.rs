@@ -276,15 +276,20 @@ async fn lifecycle(
     ctx: &Context,
     id: &'static str,
     args: &J,
-) -> Result<Result<(serde_json::Value, Option<String>), String>, OpError> {
+) -> Result<Result<(serde_json::Value, Option<String>), Outcome>, OpError> {
     let (answer, version) = super::super::machine_writes::provider(id, ctx, input(args)?).await?;
     if answer["ok"] == serde_json::Value::Bool(true) {
         return Ok(Ok((answer["value"].clone(), version)));
     }
-    Ok(Err(answer["reason"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned()))
+    Ok(Err(not_done(&answer)))
+}
+/// Why it was not done: a computer that is asleep is no error.
+fn not_done(answer: &serde_json::Value) -> Outcome {
+    let reason = answer["reason"].as_str().unwrap_or_default();
+    match answer["waits"] == true {
+        true => Outcome::value(&obj(vec![("waits", J::Bool(true)), ("reason", s(reason))])),
+        false => Outcome::refuse(reason),
+    }
 }
 fn json_value(v: &serde_json::Value) -> J {
     reports::parse(&v.to_string()).unwrap_or(J::Null)
@@ -296,7 +301,7 @@ fn provider_install<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
                 ("request", json_value(&request)),
                 ("version", version.as_deref().map_or(J::Null, s)),
             ])),
-            Err(reason) => Outcome::refuse(reason),
+            Err(outcome) => outcome,
         })
     })
 }
@@ -304,7 +309,7 @@ fn provider_power<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     Box::pin(async move {
         Ok(match lifecycle(ctx, "provider.power", &args).await? {
             Ok((request, _)) => Outcome::value(&obj(vec![("request", json_value(&request))])),
-            Err(reason) => Outcome::refuse(reason),
+            Err(outcome) => outcome,
         })
     })
 }
@@ -313,7 +318,7 @@ fn provider_always_on<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
         let on = matches!(get(&args, "on"), Some(J::Bool(true)));
         Ok(match lifecycle(ctx, "provider.always_on", &args).await? {
             Ok(_) => Outcome::value(&obj(vec![("alwaysOn", J::Bool(on))])),
-            Err(reason) => Outcome::refuse(reason),
+            Err(outcome) => outcome,
         })
     })
 }
@@ -321,6 +326,15 @@ fn provider_always_on<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_computer_that_is_asleep_is_no_error() {
+        use crate::controller::providers::{asleep, refused};
+        for kept in [true, false] {
+            assert!(!not_done(&asleep(kept)).error);
+        }
+        assert!(not_done(&refused("no such version")).error);
+    }
 
     #[test]
     fn changelog_projects_as_the_app_does() {

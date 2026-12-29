@@ -61,6 +61,8 @@ What a change also needs:
 - an action (a page's, the phone's, an AI's) → its one entry in
   `agent/controller-core/src/operations/`, then `./dev fix agent-generated`, which
   writes `ui/src/server/` and the phone's names.
+- what a person can notice → its note, one small file in `agent/notes/next/`
+  (`agent/notes/README.md`): the release page and every update screen say it from there.
 - routes added/renamed → `tsr generate` (the typecheck gate runs it).
   `ui/src/routeTree.gen.ts` is generated and gitignored.
 - `nix/` → `nix fmt` + `nix flake check`; `.claude/rules/nix-engine.md` loads on `nix/**`.

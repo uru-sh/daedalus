@@ -6,6 +6,7 @@ git config --global init.defaultBranch main
 mkdir -p bin web config/site engine/nix/tested engine/nix/modules/{notes,films,old} engine/agent/src/controller/home
 for c in curl podman; do printf '#!%s\n' "$BASH" >bin/$c && chmod +x bin/$c; done
 cat "$CURL" >>bin/curl
+cp "$NOTES" engine/nix/tested/notes.jq
 echo 'cat "$WEB/running"' >>bin/podman
 export PATH=$PWD/bin:$PATH
 
@@ -75,7 +76,7 @@ is '[.made, .until]' '["2033-05-18T03:33:20Z","2033-08-16"]'
 is .things.notes "{\"builds\":{\"linux-arm64\":$(built "$(d 1)-arm64"),\"linux-x64\":$(built "$(d 1)-amd64")},\"from\":\"docker.io/a/notes:1.0\",\"version\":\"1.0\"}"
 is .things.films.builds "{\"linux-x64\":$(built "$(d 7)-amd64")}"
 # What is only this home's is in no file, on no screen and in no request.
-if grep -rE 'secret|home\.example|private|side' engine/nix/tested said web/asked; then die "private"; fi
+if grep -rE 'secret|home\.example|private|side' $list said web/asked; then die "private"; fi
 grep -q '^2 more in the lock' said || die "the count"
 
 # Again, a month later: the same bytes.
@@ -146,6 +147,42 @@ image registry-1.docker.io/a/notes 3.0 amd64 arm64
 one >"$at/manifests/3.0"
 prove || die "$(cat said)"
 is .things.notes.builds "{\"linux-arm64\":{\"digest\":\"$(d 3)\",\"size\":3000000}}"
+
+# What is new, once the catalog names the project: the maker's own lines without
+# links and commits, what to know before whole, upkeep left out. Read once.
+jq '.components.web.project = "a/notes"' engine/nix/modules/notes/module.json >m && mv m engine/nix/modules/notes/module.json
+mkdir -p web/api.github.com/repos/a/notes
+long="The folder moves$(printf ' and moves%.0s' {1..40})"
+release() { jq -n --arg tag "$1" --arg body "$2" '[
+  {tag_name: "v3.0.1", body: "- Not this one", html_url: "https://github.com/a/notes/releases/3.0.1"},
+  {tag_name: ("x" + $tag), prerelease: true, body: "- Nor this", html_url: "https://github.com/a/notes/releases/x"},
+  {tag_name: $tag, body: $body, html_url: "https://github.com/a/notes/releases/3"}]'; }
+release v3.0 "<!-- made by a machine -->
+## Docker images
+- \`a/notes:3.0\`
+
+## Breaking changes
+* $long
+
+## What's Changed
+* feat(web): **Search** is [faster](https://example.org/x) by @someone in https://github.com/a/notes/pull/7
+* fix: open a note
+  twice ([8413bfe](https://github.com/a/notes/commit/8413bfe))
+  - a detail
+* chore(deps): bump a thing
+* Three (#12)
+* Four <img src=x onerror=alert(1)>
+* Five. $long
+
+**Full Changelog**: https://github.com/a/notes/compare/v2...v3" >'web/api.github.com/repos/a/notes/releases?per_page=100'
+prove || die "$(cat said)"
+is .things.notes.notes "{\"all\":\"https://github.com/a/notes/releases/3\",\"before\":[\"$long\"],\"new\":[\"Search is faster\",\"Open a note twice\",\"Three\",\"Four\"],\"of\":5}"
+is '.things.notes | [.version, .data]' '["3.0",null]'
+rm 'web/api.github.com/repos/a/notes/releases?per_page=100' && cp $list was
+prove && cmp was $list || die "read once"
+# One that nobody told anything of is as good.
+jq 'del(.things.notes.notes)' $list >l && mv l $list
+prove && is .things.notes.notes null && grep -q 'what is new in 3.0 is not told' said || die "no notes"
 
 # The lock names another image than the module: out. A module that left: gone.
 lock $now "$(pin notes registry.home.example/me/notes 4 "$(d 4)")"

@@ -8,8 +8,9 @@
 //! `open_webui`, `openWebui` and `Open WebUI`, whole or as one word of a longer
 //! name. A file's path counts too, once: `icon-seerr.svg` is Seerr's.
 //!
-//! Read is code and data. Not read: comments and prose, lock files, what is
-//! generated, and the answers that tests recorded.
+//! Read is code and data; for an app with an app.json, comments and documents
+//! too. Not read: lock files, what is generated, and the answers that tests
+//! recorded.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -45,8 +46,9 @@ const ORDINARY: [&str; 11] = [
     "tv",
 ];
 
-/// Where an app with a module.json is looked for. One that is a folder of the
-/// contract is looked for in every file there is.
+/// Where an app with a module.json is looked for, in the code alone. One that is
+/// a folder of the contract is looked for in every file, its comments and the
+/// documents too.
 const READ: [&str; 7] = [
     "agent/",
     "ui/src/",
@@ -202,15 +204,14 @@ fn read(file: &str) -> bool {
         && ![".lock", "lock.json", "-lock.yaml"]
             .iter()
             .any(|end| name.ends_with(end))
-        && !name.ends_with(".md")
         && !recorded
         && name != "cases.json"
 }
 
 /// The text without its comments, line for line.
-fn said(file: &str, text: String) -> String {
-    let Some(split) = split(file, &text) else {
-        return text;
+fn said(file: &str, text: &str) -> String {
+    let Some(split) = split(file, text) else {
+        return text.to_string();
     };
     let pairs = text.chars().zip(split.comments.chars());
     pairs
@@ -236,12 +237,15 @@ pub fn folders(repo: &Repo) -> Files {
 fn named_in(repo: &Repo, apps: &[App], files: &[&String]) -> Files {
     let mut found = Files::new();
     for file in files {
-        let text = said(file, repo.text(file));
-        let small = text.to_lowercase();
+        let all = repo.text(file);
+        let code = said(file, &all);
+        let old = READ.iter().any(|r| file.starts_with(r)) && !file.ends_with(".md");
+        let small = all.to_lowercase();
         for app in apps {
-            if app.owns(file) || !(app.folder || READ.iter().any(|r| file.starts_with(r))) {
+            if app.owns(file) || !(app.folder || old) {
                 continue;
             }
+            let text = if app.folder { &all } else { &code };
             let App { id, names, .. } = app;
             let key = || format!("{id}: {file}");
             if names.path.is_match(file.as_str()) {
@@ -250,7 +254,7 @@ fn named_in(repo: &Repo, apps: &[App], files: &[&String]) -> Files {
             if !names.hints.iter().any(|h| small.contains(h.as_str())) {
                 continue;
             }
-            for m in names.text.find_iter(&text) {
+            for m in names.text.find_iter(text) {
                 let line = text[..m.start()].matches('\n').count();
                 let what = text.lines().nth(line).unwrap_or("");
                 let what: String = what.trim().chars().take(120).collect();
@@ -332,10 +336,10 @@ mod tests {
 
     #[test]
     fn comments_and_recorded_answers_are_not_read() {
-        let text = said("a.rs", "// seerr\nlet a = \"seerr\"; // seerr\n".into());
+        let text = said("a.rs", "// seerr\nlet a = \"seerr\"; // seerr\n");
         assert_eq!(hits(&["seerr"], &text), 1);
         assert!(!read("agent/deploy/fixtures/apps.json"));
-        assert!(!read("agent/Cargo.lock") && !read("nix/README.md"));
+        assert!(!read("agent/Cargo.lock"));
         assert!(read("nix/tests/parts.nix") && read("ui/public/icon-tv.svg"));
         assert!(read("agent/src/clock.rs") && !read("nix/tested/list.json"));
     }

@@ -3,7 +3,7 @@
 //! tests/guards.rs; what the home makes of the others, agent/plan/tests/without.rs.
 
 use daedalus_guards::exceptions::Files;
-use daedalus_guards::folders::apps;
+use daedalus_guards::folders::{apps, App};
 use daedalus_guards::knowledge::{links, Tree};
 use daedalus_guards::read::Repo;
 use daedalus_guards::rules::gone;
@@ -20,32 +20,36 @@ fn dead(repo: Repo) -> Files {
     dead
 }
 
+/// The lines that lead nowhere once this app is gone, and did not before.
+fn left(app: &App, before: &Files) -> Vec<String> {
+    let mut repo = Repo::open();
+    repo.files.retain(|f| !f.starts_with(&app.dir));
+    let mut left = Vec::new();
+    for (file, now) in dead(repo) {
+        let known = before.get(&file).map_or(&[][..], |f| &f.lines);
+        let new = now.lines.iter().filter(|l| !known.contains(l));
+        left.extend(new.map(|l| format!("{}: {file}:{l}", app.id)));
+    }
+    left
+}
+
 #[test]
 fn nothing_leads_into_a_folder() {
     let before = &dead(Repo::open());
     let apps = apps(&Repo::open());
-    let said: Vec<String> = std::thread::scope(|s| {
-        let each = apps.iter().filter(|app| app.folder);
-        let each: Vec<_> = each
-            .map(|app| {
-                s.spawn(move || {
-                    let mut repo = Repo::open();
-                    repo.files.retain(|f| !f.starts_with(&app.dir));
-                    let all = dead(repo).into_iter().flat_map(|(file, now)| {
-                        let known = before.get(&file).map_or(&[][..], |f| &f.lines);
-                        let new = now.lines.into_iter().filter(|l| !known.contains(l));
-                        new.map(|l| format!("{}: {file}:{l}", app.id))
-                            .collect::<Vec<_>>()
-                    });
-                    all.collect::<Vec<_>>()
-                })
-            })
+    let folders: Vec<_> = apps.iter().filter(|app| app.folder).collect();
+    // Each reads the whole repository: some at a time, however many there are.
+    let left: Vec<String> = std::thread::scope(|s| {
+        let some = folders.chunks(folders.len().div_ceil(8).max(1));
+        let some: Vec<_> = some
+            .map(|some| s.spawn(move || some.iter().flat_map(|app| left(app, before)).collect()))
             .collect();
-        each.into_iter().flat_map(|t| t.join().unwrap()).collect()
+        let each = some.into_iter().map(|t| t.join().unwrap());
+        each.collect::<Vec<Vec<_>>>().concat()
     });
     assert!(
-        said.is_empty(),
-        "A link into an app's folder:\n{}",
-        said.join("\n")
+        left.is_empty(),
+        "It leads into an app's folder:\n{}",
+        left.join("\n")
     );
 }

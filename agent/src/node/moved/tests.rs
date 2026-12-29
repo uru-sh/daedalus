@@ -98,6 +98,20 @@ fn the_words_of_before_0_48_are_moved_too() {
     );
 }
 
+/// Before the first start too: left in the file, the home of before would come
+/// back at that start.
+#[test]
+fn an_install_over_an_older_file_joins_the_new_home() {
+    let path = at("moved-install", "controller_pin = \"3f2a:9c01\"\n");
+    let new = Config {
+        settings_key: Some("77aa:0b1c".into()),
+        ..Config::default()
+    };
+    crate::core::config::write_link_config_at(&path, &new).unwrap();
+    files(&path).unwrap();
+    assert_eq!(read(&path).settings_key, new.settings_key);
+}
+
 #[test]
 fn a_file_of_today_or_none_is_left_alone() {
     for config in [

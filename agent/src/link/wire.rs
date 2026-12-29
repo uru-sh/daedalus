@@ -34,12 +34,13 @@ pub(crate) mod tests {
                 memory_bytes: Some(64),
                 model: None,
             },
-            offers: vec!["remote-control".into()],
-            capabilities: vec!["claude.remote_control".into()],
+            offers: vec![],
+            capabilities: vec![],
             telemetry: TelemetryLevel::Full,
             kind: None,
             line_beats: false,
         }
+        .offering(vec!["remote-control".into()])
     }
 
     #[test]

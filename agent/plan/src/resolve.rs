@@ -1543,8 +1543,8 @@ mod tests {
             json!({"source": "generated", "variable": "KEY"}),
         );
         let taken = [need.clone(), here, mine];
-        let why = asked("@need.models.password@", &taken).unwrap_err();
-        assert!(why[0].contains("secrets.app"), "{why:?}");
+        let why = asked("@need.models.password@ @secret.app@", &taken).unwrap_err();
+        assert!(why[0].contains("the home knows an app by"), "{why:?}");
 
         let why = asked("@need.models.password@", &[need]).unwrap_err();
         assert!(why[0].contains("models"), "{why:?}");

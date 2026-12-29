@@ -57,6 +57,13 @@ fn a_computer_that_joined_with_an_older_agent_is_served_as_before() {
     assert_eq!(w.node_id, nid.node_id());
     assert_eq!(w.controller.fingerprint, ctl.id.fingerprint());
     assert!(w.policy.unwrap().claude_remote_control);
+    let heard = ctl
+        .registry
+        .get(&nid.node_id(), true)
+        .unwrap()
+        .hello
+        .unwrap();
+    assert_eq!(heard.offers, ["remote-control"]);
 }
 
 /// The real thing: `OLD_AGENT` names a released 0.46 or 0.47 binary, which

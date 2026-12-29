@@ -156,9 +156,10 @@ fn page_name(rail: &str, key: &str) -> String {
 const SECRET: &str = "the secret ";
 const PAGE: &str = "the page ";
 
-/// What the home itself does stands beside the apps in its plan, by name. What
-/// else runs in a home is compared where it is known (nix/lib/manifest/others.nix).
-const JOBS: [&str; 3] = ["builds", "settings", "sign-in"];
+/// The names that are the home's own: its duties, which stand beside the apps in
+/// its plan, and its builds. What else runs in a home is compared where it is
+/// known (nix/lib/manifest/others.nix).
+const OWN: [&str; 3] = ["builds", "settings", "sign-in"];
 
 /// By name, without the ones that begin with a dot.
 fn listed(dir: &Path) -> Vec<(String, std::path::PathBuf)> {
@@ -337,7 +338,7 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
     }
     if !index.ids.insert(name.into()) {
         r.said.push(says::TAKEN.with(&[("id", &name)]));
-    } else if JOBS.contains(&name) {
+    } else if OWN.contains(&name) {
         r.said
             .push(says::CORE.with(&[("folder", &folder), ("id", &name)]));
     } else if let Some(app) = r.app.as_ref().filter(|_| r.said.is_empty()) {

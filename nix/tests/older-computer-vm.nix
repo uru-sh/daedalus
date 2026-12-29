@@ -28,8 +28,10 @@ pkgs.testers.runNixOSTest {
   skipTypeCheck = true;
   skipLint = true;
   nodes = {
-    home = {
+    home = { nodes, ... }: {
       imports = [ machines.home ];
+      # As its DNS says it.
+      networking.extraHosts = "${nodes.studio.networking.primaryIPAddress} studio.${config.fleet.lanDomain}";
       environment = {
         systemPackages = [ pkgs.tcpdump ];
         # Settings of its own: the test gives a name to a model.

@@ -69,6 +69,9 @@ with subtest("the app of the phone is ended and started there, away from home"):
     other.wait_until_succeeds("tail -n 1 /tmp/phone | grep -q '\"apps\"'", timeout=60)
     its = json.loads(other.succeed("tail -n 1 /tmp/phone"))
     print("STARTED AWAY", opens(its), "s")
+    # The home's own page too: there the app is chosen.
+    said = json.loads(by_phone(its["pages"], its["app"] + "/operations/bootstrap", "-H", f"Authorization: Bearer {its['token']}"))
+    assert said["signedIn"] is True and said["ownHome"] is True, said
     assert way() == "relay"
 
 with subtest("nothing it said, and nothing the app showed, could be read on any network"):

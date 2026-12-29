@@ -3,6 +3,7 @@
 # be read on the home's network; from then on never again, not even if it goes back.
 import time
 
+RELEASED = "daedalus-agent 0.50.0"
 QUESTION, ANSWER = "forty-two herons by the river", "This is studio"
 BODY = {"model": "herons", "messages": [{"role": "user", "content": QUESTION}]}
 
@@ -31,7 +32,11 @@ def answers(within=120):
         last[0] = said
         return ANSWER in said
 
-    retry(there, timeout_seconds=within)
+    try:
+        retry(there, timeout_seconds=within)
+    except Exception:
+        print("LOG", studio.execute("tail -n 40 /var/lib/daedalus-agent/logs/agent.log*")[1])
+        raise
     return round(time.monotonic() - begun, 1)
 
 
@@ -56,8 +61,9 @@ def read():
 
 
 with subtest("0.50.0 is in its home, and its models answer: in the clear, as before"):
-    assert "0.50.0" in runs(), runs()
+    assert runs() == RELEASED, runs()
     studio.succeed("daedalus-agent allow on providers")
+    value("machine.policy", {"id": ID, "set": {"providers": {"lemonade": {"port": 13305, "offer": True}}}})
     doc = {
         "schemaVersion": 2,
         "nodes": [{"id": ID, "name": "studio", "os": "linux", "providers": {"lemonade": {"port": 13305}}}],
@@ -71,7 +77,7 @@ with subtest("0.50.0 is in its home, and its models answer: in the clear, as bef
 with subtest("it is updated: the same home, and nothing can be read any more"):
     both_record()
     becomes(older=False)
-    assert "0.50.0" not in runs(), runs()
+    assert runs() != RELEASED, runs()
     print("UPDATED", answers(), "s")
     for _ in range(5):
         assert ANSWER in question()

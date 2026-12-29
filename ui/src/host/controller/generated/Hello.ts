@@ -26,7 +26,7 @@ telemetry: TelemetryLevel,
  */
 kind?: NodeKind, 
 /**
- * It speaks `line/2`, so its models are asked over its line alone and never in
- * the clear. An agent of before 0.51 does not say so (net/SPEC.md, Agent 0.50).
+ * Its models are asked over its line alone and never in the clear. Agent 0.51
+ * says it as `line_beats`, one of before not at all (net/SPEC.md).
  */
 line_talks?: boolean, };

@@ -261,7 +261,8 @@ mod sides {
             let light = self.light.clone();
             move || page(light.visit().map_err(anyhow::Error::msg)?)
         }
-    }}
+    }
+}
 
 #[cfg(feature = "older")]
 mod sides {
@@ -321,4 +322,5 @@ mod sides {
             let up = self.light.status().connected;
             move || Ok(ensure!(up, "no link"))
         }
-    }}
+    }
+}

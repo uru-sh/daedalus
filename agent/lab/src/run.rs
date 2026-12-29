@@ -259,7 +259,9 @@ async fn router(lab: &Lab, name: &str, kind: &str, v6: bool) -> Result<Router> {
 
 static OLDER_SPEAKS: LazyLock<String> = LazyLock::new(|| {
     let said = older().and_then(|it| Ok(Command::new(it).arg("speaks").output()?.stdout));
-    String::from_utf8_lossy(&said.unwrap_or_default()).trim().into()
+    String::from_utf8_lossy(&said.unwrap_or_default())
+        .trim()
+        .into()
 });
 
 /// The same program built with the line of an older agent (`lab.sh older`).

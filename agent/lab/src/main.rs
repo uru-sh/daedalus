@@ -26,7 +26,8 @@ fn main() -> anyhow::Result<()> {
     match args[..] {
         ["relay", dir] => peer::relay(dir.as_ref()),
         ["answer", dir] => peer::answer(dir.as_ref()),
-        ["dial", dir] => peer::dial(dir.as_ref()),
+        ["dial", dir] => peer::dial(dir.as_ref(), "node"),
+        ["dial2", dir] => peer::dial(dir.as_ref(), "second"),
         _ => anyhow::bail!("lab run <set>..."),
     }
 }

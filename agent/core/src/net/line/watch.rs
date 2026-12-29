@@ -11,11 +11,12 @@ use super::{wake::LOOK, How, Lines, Why};
 /// Each side asks this often whether the other is there: a talk without a
 /// name. That it arrived is the answer, whether or not anybody listens there.
 pub(super) const BEAT: Duration = Duration::from_secs(3);
-/// How long that may take. QUIC's own limit is the same, but it is only the
-/// shortest: over a slow or lossy way iroh waits longer, up to a minute.
+/// How long the other side may confirm nothing while it is asked. QUIC's own
+/// limit is the same, but it is only the shortest: over a slow or lossy way
+/// iroh waits longer, up to a minute.
 pub(super) const ANSWER: Duration = Duration::from_secs(8);
-/// How long a line may be without any way to the other computer.
-const NO_WAY: Duration = Duration::from_secs(3);
+/// How many looks a line may be without any way to the other computer.
+const NO_WAY: u32 = 3;
 
 /// A line, as what ends it sees it.
 #[derive(Clone)]
@@ -40,7 +41,7 @@ impl Watched {
         let mut woke = self.lines.woke.subscribe();
         let closed = self.connection.closed();
         tokio::pin!(closed);
-        let mut some = Instant::now();
+        let mut without = 0;
         let mut was = None;
         loop {
             let slept = tokio::select! {
@@ -67,8 +68,11 @@ impl Watched {
                 self.tell(now.to_string());
             }
             if now.used.is_some() {
-                some = Instant::now();
-            } else if some.elapsed() >= NO_WAY {
+                without = 0;
+            } else {
+                without += 1;
+            }
+            if without >= NO_WAY {
                 self.end(&connection, Why::NoWay);
             }
             was = Some(now);
@@ -76,38 +80,49 @@ impl Watched {
         self.lines.open.fetch_sub(1, Ordering::AcqRel);
     }
 
-    /// Asks the other side again and again whether it is there.
+    /// Asks the other side again and again whether it is there. One question
+    /// at a time: beside a large copy over a slow way the answer may take
+    /// long, and until it comes, whatever else the other side confirms says
+    /// that it hears this one. That anything came from it does not: it may
+    /// send and hear nothing.
     pub(super) async fn beat(self) {
         loop {
             sleep(BEAT).await;
             let Some(connection) = self.connection.upgrade() else {
                 return;
             };
-            if connection.close_reason().is_some() {
-                return;
-            }
-            let heard = connection.stats().udp_rx.datagrams;
             let began = Instant::now();
-            let ask = async {
+            let asked = async {
                 let (mut tx, _) = connection.open_bi().await.ok()?;
                 // Before whatever else waits to go.
                 let _ = tx.set_priority(1);
                 tx.write_all(&[0]).await.ok()?;
                 let _ = tx.finish();
-                Some(tx)
+                tx.stopped().await.ok()
             };
-            let there = match timeout(ANSWER, ask).await {
-                Ok(Some(tx)) => {
-                    let left = ANSWER.saturating_sub(began.elapsed());
-                    timeout(left, tx.stopped()).await.is_ok()
+            tokio::pin!(asked);
+            let mut last = confirmed(&connection);
+            let mut quiet = Duration::ZERO;
+            let over = loop {
+                if let Ok(answer) = timeout(LOOK, &mut asked).await {
+                    break answer.is_none();
                 }
-                Ok(None) => return,
-                // It could not be asked: too many talks, or too much waits. So
-                // what counts is whether anything came at all.
-                Err(_) => connection.stats().udp_rx.datagrams != heard,
+                let now = confirmed(&connection);
+                // Looks, not the clock: a program that stood still did not
+                // listen meanwhile.
+                quiet = if now == last {
+                    quiet + LOOK
+                } else {
+                    Duration::ZERO
+                };
+                last = now;
+                if quiet >= ANSWER {
+                    self.end(&connection, Why::Silent);
+                    break true;
+                }
             };
-            if !there {
-                return self.end(&connection, Why::Silent);
+            if over {
+                return;
             }
             if began.elapsed() > LOOK {
                 self.tell(format!(
@@ -117,6 +132,13 @@ impl Watched {
             }
         }
     }
+}
+
+/// How often the other side has confirmed something this one sent. It does so
+/// for what is new to it alone, never by itself.
+fn confirmed(connection: &Connection) -> u64 {
+    let heard = connection.stats().frame_rx;
+    heard.acks + heard.path_acks
 }
 
 /// The ways between the two that are open, and the one used.

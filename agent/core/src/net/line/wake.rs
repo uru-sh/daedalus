@@ -1,11 +1,14 @@
 //! Whether this computer slept. Of its two clocks one stands still while a
-//! Mac or a Linux computer sleeps, and one runs on; on Windows both run on.
-//! So a look that comes late by either of them means it slept, or its
-//! programs did not run: what was open before it is not believed.
+//! Mac or a Linux computer sleeps, and one runs on: a sleep is what they
+//! differ by. A computer that was only too busy to run its programs was awake,
+//! and its lines still work. On Windows both clocks run on, so there a look
+//! that comes as late as nobody waits for an answer is a sleep.
 
 use std::time::{Duration, Instant, SystemTime};
 
-/// How often it is looked, and how late a look must be.
+use super::watch::ANSWER;
+
+/// How often it is looked, and by how much the clocks must differ.
 pub const LOOK: Duration = Duration::from_secs(1);
 const LATE: Duration = Duration::from_secs(3);
 
@@ -25,16 +28,17 @@ impl Clocks {
     /// Looks again, `LOOK` after the last time: whether it slept between.
     pub fn slept(&mut self) -> bool {
         let last = std::mem::replace(self, Self::now());
-        late(
+        slept(
             self.still - last.still,
-            // A clock that was set back says nothing.
+            // A clock that was set back says nothing. One that was set forward
+            // by `LATE` looks like a sleep: the lines are made anew, once.
             self.on.duration_since(last.on).unwrap_or_default(),
         )
     }
 }
 
-fn late(still: Duration, on: Duration) -> bool {
-    still.max(on) >= LOOK + LATE
+fn slept(still: Duration, on: Duration) -> bool {
+    on.saturating_sub(still) >= LATE || still >= LOOK + ANSWER
 }
 
 #[cfg(test)]
@@ -42,16 +46,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_late_look_by_either_clock_is_a_sleep() {
+    fn a_sleep_is_not_a_computer_that_was_busy() {
         let s = Duration::from_secs;
-        assert!(!late(s(1), s(1)));
-        // A busy computer.
-        assert!(!late(s(3), s(3)));
+        assert!(!slept(s(1), s(1)));
+        // Too busy to run its programs, for 2 and for 7 seconds.
+        assert!(!slept(s(3), s(3)));
+        assert!(!slept(s(8), s(8)));
+        // The others have given up by then.
+        assert!(slept(s(9), s(9)));
         // Linux and a Mac, and Windows.
-        assert!(late(s(1), s(30)));
-        assert!(late(s(30), s(30)));
+        assert!(slept(s(1), s(4)));
+        assert!(slept(s(1), s(30)));
+        assert!(slept(s(30), s(30)));
         // The clock was set back.
-        assert!(!late(s(1), s(0)));
+        assert!(!slept(s(1), s(0)));
         assert!(!Clocks::now().slept());
     }
 }

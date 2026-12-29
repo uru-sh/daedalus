@@ -14,6 +14,15 @@ pub enum Then {
     /// It sleeps, and wakes behind another router.
     WakesElsewhere(u64, u64),
     HomeSleeps(u64, u64),
+    /// The home's program stands still for so many ms, three times. The
+    /// computer is awake: it is only too busy to run it.
+    HomeStalls(u64),
+    /// The same of the caller's.
+    NodeStalls(u64),
+    /// Nothing the caller sends leaves it any more, and it still hears.
+    Mute(u64),
+    /// Nothing reaches the caller any more, and it is still heard.
+    Deaf(u64),
     /// The home loses power: its network is gone at that moment, and then its
     /// program. Nothing says goodbye.
     PowerLoss(u64),
@@ -34,9 +43,11 @@ pub struct Want {
     pub beside: Option<u64>,
     /// The least the copies get, Mbit/s.
     pub mbit: Option<f64>,
+    /// The least talks that are paused.
+    pub paused: Option<u64>,
     /// From what happened until every talk that waits has ended with an error.
     pub told: Option<u64>,
-    /// The line never ends.
+    /// No line ever ends.
     pub holds: bool,
     /// The most packets of an idle line in an hour.
     pub packets: Option<u64>,
@@ -49,6 +60,8 @@ pub struct Case {
     pub v6: bool,
     /// The home's packets do not reach the caller directly.
     pub one_way: bool,
+    /// A second computer holds a line to the home too.
+    pub second: bool,
     pub then: Then,
     /// Of the caller's own link: one way delay ms, loss %, kbit/s.
     pub link: Option<(u32, f32, Option<u32>)>,
@@ -65,6 +78,7 @@ fn case(name: impl Into<String>, home: &'static str, node: &'static str) -> Case
         node,
         v6: false,
         one_way: false,
+        second: false,
         then: Then::Nothing,
         link: None,
         env: vec![],
@@ -186,6 +200,67 @@ fn one_way(note: &'static str) -> Case {
         .first(8000)
         .way("relay")
 }
+/// Nobody slept, so nobody is hung up on. Quiet, a line has nothing but its
+/// beat; busy, a talk waits for its next word besides.
+fn stalls(then: Then, ms: u64, quiet: bool) -> Case {
+    let who = match then {
+        Then::HomeStalls(_) => "home",
+        _ => "computer",
+    };
+    let line = if quiet { "a quiet line" } else { "a busy line" };
+    let mut case = case(format!("the {who} stalls {ms} ms, {line}"), "home", "home")
+        .then(then)
+        .env("LAB_OPEN", 1)
+        .env("LAB_EVERY", if quiet { 1500 } else { 50 })
+        .secs(3 * (8 + ms / 1000) + 12)
+        .back(BACK)
+        .holds();
+    case.second = who == "home";
+    case
+}
+fn home_stalls(ms: u64, quiet: bool) -> Case {
+    stalls(Then::HomeStalls(ms), ms, quiet)
+}
+fn node_stalls(ms: u64, quiet: bool) -> Case {
+    stalls(Then::NodeStalls(ms), ms, quiet)
+}
+/// Dead one way only, alone or beside a copy to the caller. Each side has to
+/// see it: iroh's own limit is 8 s.
+fn half_dead(then: Then, copies: u32) -> Case {
+    let how = match then {
+        Then::Mute(_) => "is heard no more",
+        _ => "hears nothing more",
+    };
+    let beside = if copies > 0 { ", beside a copy" } else { "" };
+    case(format!("the computer {how}{beside}"), "home", "home")
+        .then(then)
+        .env(DOWN, copies)
+        .env("LAB_OPEN", 1)
+        .secs(40)
+        .told(20_000)
+}
+/// Talks nobody reads. They keep what they hold, and the line goes on.
+fn paused_talks(env: &'static str, n: u32) -> Case {
+    let who = match env {
+        UNREAD => "computer",
+        _ => "home",
+    };
+    let mut case = case(format!("{n} talks the {who} does not read"), "home", "home")
+        .env(env, n)
+        .secs(20)
+        .beside(100)
+        .holds();
+    // iroh gives the place of a talk that is over back by eights.
+    case.want.paused = Some(u64::from(n).min(56));
+    case
+}
+/// An upload over a weak hotspot, where a beat waits behind it on the way.
+fn weak(what: &'static str, kbit: u32) -> Case {
+    let mut weak = relayed(what).link(20, 0.0, Some(kbit)).secs(40);
+    (weak.want.beside, weak.want.mbit) = (None, None);
+    weak.name = format!("{kbit} kbit/s by relay, {what}");
+    weak
+}
 /// Copies beside a small talk, over a caller's link of 20 Mbit/s and a path
 /// of 60 ms.
 fn copy(what: &'static str, copies: u32) -> Case {
@@ -231,6 +306,8 @@ fn relayed(what: &'static str) -> Case {
 }
 const UP: &str = "LAB_UP";
 const DOWN: &str = "LAB_DOWN";
+const UNREAD: &str = "LAB_UNREAD";
+const UNTAKEN: &str = "LAB_UNTAKEN";
 
 fn relay_gone(name: &str, home: &'static str, secs: u64, back: u64) -> Case {
     case(name, home, "home")
@@ -257,6 +334,9 @@ fn older(n: usize) -> Vec<Case> {
         all.push(power(n as u64, "home").older(side));
         if side == "home" {
             all.push(lid(n as u64, 15).older(side));
+        } else {
+            all.push(home_stalls(5000, n % 2 == 1).older(side));
+            all.push(home_stalls(7000, n % 2 == 1).older(side));
         }
     }
     for case in &mut all {
@@ -271,7 +351,7 @@ const ROUTERS: [&str; 5] = ["public", "home", "strict", "double", "hotel"];
 
 pub fn cases(what: &str) -> Result<Vec<Case>> {
     Ok(match what {
-        // Two minutes: what a change of the line can break without anybody
+        // Five minutes, four at once: what a change of the line can break without anybody
         // seeing it.
         "short" => vec![
             case("two homes", "home", "home")
@@ -292,11 +372,49 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
             power(0, "home"),
             power(1, "hotel"),
             relay_gone("relay gone 20 s, direct", "home", 20, 1000).holds(),
-            stalled(),
+            home_stalls(5000, false),
+            home_stalls(7000, true),
+            node_stalls(7000, false),
+            half_dead(Then::Mute(8), 1),
+            half_dead(Then::Deaf(8), 0),
+            weak(UP, 300),
+            paused_talks(UNREAD, 64),
+            paused_talks(UNTAKEN, 64),
             copy(UP, 1),
             copy(DOWN, 1),
-            fast(DOWN),
         ],
+        "stall" => {
+            let mut all = vec![];
+            for ms in [3000, 5000, 7000] {
+                for quiet in [false, true] {
+                    all.push(home_stalls(ms, quiet));
+                    all.push(node_stalls(ms, quiet));
+                }
+            }
+            all
+        }
+        "fast" => vec![fast(UP), fast(DOWN)],
+        "half" => (0..2)
+            .flat_map(|copies| [Then::Mute(8), Then::Deaf(8)].map(|then| half_dead(then, copies)))
+            .collect(),
+        "weak" => vec![
+            weak(UP, 300),
+            weak(UP, 500),
+            weak(UP, 1000),
+            weak(DOWN, 300),
+            weak(DOWN, 1000),
+        ],
+        "talks" => {
+            let mut all = vec![];
+            for n in [7, 50, 64] {
+                all.push(paused_talks(UNREAD, n));
+                all.push(paused_talks(UNTAKEN, n));
+            }
+            let mut both = fast(DOWN).env(UNREAD, 50).secs(20);
+            both.name = "a fast copy beside 50 talks nobody reads".into();
+            all.push(both);
+            all
+        }
         "lid" => (0..20).map(|n| lid(n, 30)).collect(),
         "elsewhere" => (0..20).map(|n| elsewhere(n, 30)).collect(),
         "paused" => (0..20).map(|n| paused(n, 30)).collect(),
@@ -321,13 +439,10 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
             copy(DOWN, 1),
             copy(DOWN, 6),
             slow(UP),
-            fast(UP),
-            fast(DOWN),
             lossy(UP),
             lossy(DOWN),
             relayed(UP),
             relayed(DOWN),
-            stalled(),
         ],
         "relay" => vec![
             relay_gone("relay gone 20 s, direct", "home", 20, 1000).holds(),
@@ -395,8 +510,13 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
                 "elsewhere",
                 "paused",
                 "power",
+                "stall",
+                "half",
+                "weak",
+                "talks",
                 "oneway",
                 "copy",
+                "fast",
                 "relay",
                 "moves",
                 "routers",
@@ -409,14 +529,4 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
         }
         other => bail!("no such set: {other}"),
     })
-}
-
-/// Talks that nobody reads hold what the line may have unread. The others
-/// slow down; the line must not be taken for dead.
-fn stalled() -> Case {
-    case("5 talks nobody reads", "home", "home")
-        .env("LAB_STALLED", 5)
-        .secs(30)
-        .beside(100)
-        .holds()
 }

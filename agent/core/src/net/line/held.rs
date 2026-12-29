@@ -29,11 +29,16 @@ const RECHECK: Duration = Duration::from_millis(500);
 const LAST_WORD: Duration = Duration::from_secs(1);
 /// The talks the other side may have open at once.
 const TALKS: u32 = 64;
-/// What may wait here unread, in bytes: of the whole line, and of a caller
-/// that has not proved itself. A talk may have 1.25 MB of it, and what is
-/// written there and not sent yet counts: beside more than six copies at once
-/// the other talks wait their turn.
-const WAITING: u32 = 8 << 20;
+/// What may wait here unread of one talk, in bytes: what a fast copy has on its
+/// way at once, 200 Mbit/s over 40 ms. Half of it is half the speed
+/// (agent/lab, set `fast`).
+pub(super) const A_TALK: u32 = 1 << 20;
+/// And of the whole line: room for every talk both sides may open, so that
+/// those nobody reads never hold up the others, however many they are. An
+/// eighth more, because that much may be read and the other side not told yet.
+/// It is a limit, not memory that is set aside: 146 MB, for a computer of the
+/// home alone.
+pub(super) const WAITING: u32 = 2 * TALKS * A_TALK / 7 * 8;
 
 /// The line with one computer, held open. Clones are the same line. It ends by
 /// `end`, by itself (the module's head), or when nobody holds it, a stream of

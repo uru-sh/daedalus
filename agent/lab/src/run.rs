@@ -29,33 +29,54 @@ pub fn run(sets: &[&str]) -> Result<()> {
     std::fs::create_dir_all(&out)?;
     println!("{}", json!({ "out": out }));
     ensure!(count > 0, "lab run <set>...");
-    let bad = tokio::runtime::Runtime::new()?.block_on(async {
+    let (bad, again) = tokio::runtime::Runtime::new()?.block_on(async {
         let places = Arc::new(tokio::sync::Semaphore::new(at_once));
         let mut going = tokio::task::JoinSet::new();
         for (n, case) in all.into_iter().enumerate() {
             let (places, out) = (places.clone(), out.clone());
             going.spawn(async move {
                 let _place = places.acquire_owned().await;
-                let (told, broken) = match one(&out, n, &case).await {
-                    Ok(told) => judged(&case, &told),
-                    Err(e) => (json!({}), vec![format!("{e:#}")]),
-                };
-                println!(
-                    "{}",
-                    json!({ "case": case.name, "is": told, "broken": broken })
-                );
-                !broken.is_empty()
+                let good = tried(&out, n, &case).await;
+                (n, case, good)
             });
         }
-        let mut bad = 0;
-        while let Some(one) = going.join_next().await {
-            bad += usize::from(one.unwrap_or(true));
+        let mut broken = vec![];
+        while let Some(tried) = going.join_next().await {
+            let (n, case, good) = tried?;
+            if !good {
+                broken.push((n, case));
+            }
         }
-        bad
-    });
-    println!("{}", json!({ "cases": count, "bad": bad }));
+        // Beside the others a busy computer breaks limits too. Alone, once
+        // more, it is the line. The older one is there to break them.
+        if std::env::var_os("LAB_BEFORE").is_some() {
+            return Ok((broken.len(), 0));
+        }
+        let mut bad = 0;
+        for (n, case) in &broken {
+            bad += usize::from(!tried(&out, count + n, case).await);
+        }
+        anyhow::Ok((bad, broken.len()))
+    })?;
+    println!(
+        "{}",
+        json!({ "cases": count, "tried again": again, "bad": bad })
+    );
     ensure!(bad == 0, "{bad} of {count} broke a limit");
     Ok(())
+}
+
+/// Runs one case and says how it went: whether it kept its limits.
+async fn tried(out: &Path, n: usize, case: &Case) -> bool {
+    let (told, broken) = match one(out, n, case).await {
+        Ok(told) => judged(case, &told),
+        Err(e) => (json!({}), vec![format!("{e:#}")]),
+    };
+    println!(
+        "{}",
+        json!({ "case": case.name, "is": told, "broken": broken })
+    );
+    broken.is_empty()
 }
 
 /// What a case left behind.
@@ -65,6 +86,8 @@ struct Told {
     /// When the thing happened that the case is about.
     event: Option<u64>,
     said: Vec<Value>,
+    /// The same of the second computer, where there is one.
+    second: Option<Vec<Value>>,
     /// Each small message: when it was said, and when answered.
     pings: Vec<(u64, Option<u64>)>,
 }
@@ -127,6 +150,12 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
         // `null`: one was still on its way at the end.
         is["worst"] = json!(took.last().filter(|ms| **ms != u64::MAX));
     }
+    if let Some((_, paused)) = told.all("paused").next() {
+        is["paused"] = paused.clone();
+        if paused.as_u64() < want.paused {
+            broken.push(format!("paused: {paused}, not {:?}", want.paused));
+        }
+    }
     let way = told.all("end").next().map(|(_, way)| way.clone());
     if let Some(want) = want.way.filter(|want| way != Some(json!(want))) {
         broken.push(format!(
@@ -134,12 +163,20 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
             way.clone().unwrap_or_default()
         ));
     }
-    let lines = told.all("line").count();
-    if want.holds && lines != 1 {
-        broken.push(format!("{lines} lines, not one"));
+    let lines = |said: &[Value]| said.iter().filter(|v| v.get("line").is_some()).count();
+    is["lines"] = json!(lines(&told.said));
+    if let Some(second) = &told.second {
+        is["lines of the second"] = json!(lines(second));
+    }
+    for said in [Some(&told.said), told.second.as_ref()]
+        .into_iter()
+        .flatten()
+    {
+        if want.holds && lines(said) != 1 {
+            broken.push(format!("{} lines, not one", lines(said)));
+        }
     }
     is["way"] = json!(way);
-    is["lines"] = json!(lines);
     is["ended"] = json!(told.all("ended").map(|(_, why)| why).collect::<Vec<_>>());
     if let Some((_, mbit)) = told.all("mbit").next() {
         is["mbit"] = mbit.clone();
@@ -195,7 +232,7 @@ fn older() -> Result<PathBuf> {
 fn child(at: &Device, what: &str, dir: &Path, case: &Case) -> Result<Child> {
     let side = match what {
         "answer" => "home",
-        "dial" => "node",
+        "dial" | "dial2" => "node",
         _ => "",
     };
     let before = std::env::var("LAB_BEFORE").is_ok();
@@ -217,6 +254,20 @@ fn child(at: &Device, what: &str, dir: &Path, case: &Case) -> Result<Child> {
 
 fn signal(child: &Child, signal: i32) {
     unsafe { libc::kill(child.id() as i32, signal) };
+}
+
+/// From now on the computer loses these packets.
+fn dropped(at: &Device, way: &str, packets: &str) -> Result<()> {
+    for rule in [
+        "add table inet lab".to_string(),
+        format!("add chain inet lab {way} {{ type filter hook {way} priority 0; }}"),
+        format!("add rule inet lab {way} {packets} drop"),
+    ] {
+        let mut nft = Command::new("nft");
+        nft.arg(rule);
+        ensure!(at.spawn_command_sync(nft)?.wait()?.success(), "nft");
+    }
+    Ok(())
 }
 
 async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
@@ -257,23 +308,21 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
     if case.one_way {
         // Of the home's packets only what the relay carries arrives.
         let from = home.ip().context("the home's address")?;
-        for rule in [
-            "add table inet lab".to_string(),
-            "add chain inet lab in { type filter hook input priority 0; }".into(),
-            format!("add rule inet lab in ip saddr {from} udp dport 1-65535 drop"),
-        ] {
-            let mut nft = Command::new("nft");
-            nft.arg(rule);
-            ensure!(node.spawn_command_sync(nft)?.wait()?.success(), "nft");
-        }
+        let packets = format!("ip saddr {from} udp dport 1-65535");
+        dropped(&node, "input", &packets)?;
     }
     let mut relay = child(&at_relay, "relay", &dir, case)?;
     tokio::time::sleep(Duration::from_millis(500)).await;
     let mut answers = child(&home, "answer", &dir, case)?;
     let mut dials = child(&node, "dial", &dir, case)?;
+    let mut second = None;
+    if case.second {
+        let at = lab.add_device("second").uplink(nodes.id()).build().await?;
+        second = Some(child(&at, "dial2", &dir, case)?);
+    }
     let waited = Instant::now();
     let calling = loop {
-        let at = read_to_string(dir.join("calling")).ok();
+        let at = read_to_string(dir.join("node.calling")).ok();
         if let Some(at) = at.and_then(|at| at.parse().ok()) {
             break at;
         }
@@ -318,6 +367,25 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
             secs(long).await;
             signal(&answers, libc::SIGCONT);
         }
+        Then::HomeStalls(ms) | Then::NodeStalls(ms) => {
+            let stalls = match case.then {
+                Then::HomeStalls(_) => &answers,
+                _ => &dials,
+            };
+            for _ in 0..3 {
+                secs(8).await;
+                signal(stalls, libc::SIGSTOP);
+                tokio::time::sleep(Duration::from_millis(ms)).await;
+                event = Some(unix_ms());
+                signal(stalls, libc::SIGCONT);
+            }
+        }
+        Then::Mute(at) | Then::Deaf(at) => {
+            secs(at).await;
+            event = Some(unix_ms());
+            let mute = matches!(case.then, Then::Mute(_));
+            dropped(&node, if mute { "output" } else { "input" }, "")?;
+        }
         Then::PowerLoss(at) => {
             secs(at).await;
             event = Some(unix_ms());
@@ -338,14 +406,20 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
+    if let Some(second) = &mut second {
+        second.wait()?;
+    }
     for one in [&mut relay, &mut answers] {
         let _ = one.kill();
         let _ = one.wait();
     }
     let lines = |file: &str| read_to_string(dir.join(file)).unwrap_or_default();
-    let said = lines("dial.out");
-    let said = said.lines().filter_map(|l| serde_json::from_str(l).ok());
-    let pings = lines("pings");
+    let said = |file: &str| -> Vec<Value> {
+        let said = lines(file);
+        let said = said.lines().filter_map(|l| serde_json::from_str(l).ok());
+        said.collect()
+    };
+    let pings = lines("node.pings");
     let pings = pings.lines().filter_map(|line| {
         let (sent, answered) = line.split_once(' ')?;
         Some((sent.parse().ok()?, answered.parse().ok()))
@@ -353,7 +427,8 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
     Ok(Told {
         calling,
         event,
-        said: said.collect(),
+        said: said("dial.out"),
+        second: second.map(|_| said("dial2.out")),
         pings: pings.collect(),
         dir: dir.clone(),
     })

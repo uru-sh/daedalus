@@ -19,7 +19,7 @@ use tokio::{
 
 use super::{
     door::{met, peer, prove, Door, ANSWERS, DIALS, PROVE},
-    held::Held,
+    held::{Held, A_TALK, WAITING},
     wake::{Clocks, LOOK},
     watch::{ANSWER, BEAT},
     End, Relay, Setup, LINE,
@@ -260,6 +260,8 @@ pub(super) async fn bind(setup: &Setup, relays: &[Relay], port: Option<u16>) -> 
         .default_path_keep_alive_interval(BEAT)
         .default_path_max_idle_timeout(ANSWER)
         .max_idle_timeout(Some(ANSWER.try_into()?))
+        .stream_receive_window(A_TALK.into())
+        .send_window(WAITING.into())
         // For the proof alone: more once that is in (`Held::new`).
         .receive_window(WAITING_STRANGER.into())
         .max_concurrent_bidi_streams(1u32.into())

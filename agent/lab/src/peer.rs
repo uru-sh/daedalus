@@ -23,6 +23,8 @@ pub const NAME: &str = "relay.test";
 const CALL: Duration = Duration::from_secs(8);
 const OPEN: Duration = Duration::from_secs(5);
 const PING: Duration = Duration::from_millis(50);
+/// The computers that call, as their files are named.
+const CALLERS: [&str; 2] = ["node", "second"];
 /// A small talk runs alone this long before the copies begin.
 const ALONE: Duration = Duration::from_secs(5);
 
@@ -57,8 +59,10 @@ pub fn prepare(dir: &Path) -> Result<()> {
     std::fs::write(dir.join("ca.der"), made.cert.der())?;
     std::fs::write(dir.join("cert.pem"), made.cert.pem())?;
     std::fs::write(dir.join("key.pem"), made.signing_key.serialize_pem())?;
-    for who in ["home", "node", "home.address", "node.address"] {
+    for who in ["home"].into_iter().chain(CALLERS) {
         std::fs::write(dir.join(who), *Identity::generate().seed())?;
+        let address = dir.join(format!("{who}.address"));
+        std::fs::write(address, *Identity::generate().seed())?;
     }
     Ok(())
 }
@@ -100,9 +104,12 @@ fn at_relay(dir: &Path, id: &Identity, address: &str) -> Result<Line> {
 /// addresses, in one of the three forms a caller could be given.
 pub fn answer(dir: &Path) -> Result<()> {
     let id = key(dir, "home")?;
-    let node = key(dir, "node")?.public_key().to_bytes();
+    let mut callers = vec![];
+    for who in CALLERS {
+        callers.push(key(dir, who)?.public_key().to_bytes());
+    }
     let line = at_relay(dir, &id, "home.address")?;
-    line.answer(Arc::new(move |key| *key == node), |held: Held| {
+    line.answer(Arc::new(move |key| callers.contains(key)), |held: Held| {
         spawn(move || {
             let Ok(talks) = held.talks() else { return };
             while let Ok((name, talk)) = talks.recv() {
@@ -139,6 +146,12 @@ fn serve(name: &str, mut talk: Stream) {
         }
         "sink" => while let Ok(1..) = talk.read(&mut buf) {},
         "source" => while talk.write_all(&buf).is_ok() {},
+        // Paused: it takes nothing.
+        "paused" => {
+            while !talk.held().ended() {
+                sleep(PING);
+            }
+        }
         // A model that thinks: it says a word, and the next one never comes.
         "slow" => {
             let _ = talk.write_all(&[1]);
@@ -180,9 +193,9 @@ fn counted() -> (u64, u64) {
 }
 
 /// The computer that calls: it holds a line, calls again when it ends, and
-/// says one byte every 50 ms to time the answers.
-pub fn dial(dir: &Path) -> Result<()> {
-    let line = at_relay(dir, &key(dir, "node")?, "node.address")?;
+/// says one byte every 50 ms to time the answers. `me` is one of `CALLERS`.
+pub fn dial(dir: &Path, me: &str) -> Result<()> {
+    let line = at_relay(dir, &key(dir, me)?, &format!("{me}.address"))?;
     line.online(Duration::from_secs(10));
     let note = loop {
         match std::fs::read_to_string(dir.join("note")) {
@@ -192,10 +205,10 @@ pub fn dial(dir: &Path) -> Result<()> {
     };
     let home = key(dir, "home")?.public_key().to_bytes();
     let to = Address::open(&note, &home)?;
-    let mut pings = std::fs::File::create(dir.join("pings"))?;
+    let mut pings = std::fs::File::create(dir.join(format!("{me}.pings")))?;
     let until = Instant::now() + Duration::from_secs(var("LAB_SECS", 20));
     let idle: u64 = var("LAB_IDLE", 0);
-    std::fs::write(dir.join("calling"), unix_ms().to_string())?;
+    std::fs::write(dir.join(format!("{me}.calling")), unix_ms().to_string())?;
     let mut last = "none";
     while Instant::now() < until {
         let news = news(&line);
@@ -289,18 +302,32 @@ fn talk(
         Arc::new(AtomicBool::new(false)),
         Arc::new(AtomicU64::new(0)),
     );
-    let (up, down, stalled) = (var("LAB_UP", 0), var("LAB_DOWN", 0), var("LAB_STALLED", 0));
-    let mut unread = vec![];
+    let every = Duration::from_millis(var("LAB_EVERY", 50));
+    let (up, down) = (var("LAB_UP", 0), var("LAB_DOWN", 0));
+    let (unread, untaken) = (var("LAB_UNREAD", 0), var("LAB_UNTAKEN", 0));
+    let mut paused = vec![];
     let copying = Instant::now() + ALONE;
-    let mut begun = up + down + stalled == 0;
+    let mut begun = up + down + unread + untaken == 0;
     while Instant::now() < until && !held.ended() {
         if !begun && Instant::now() > copying {
             begun = true;
             for name in std::iter::repeat_n("sink", up).chain(std::iter::repeat_n("source", down)) {
                 copy(held.clone(), name, stop.clone(), moved.clone());
             }
-            for _ in 0..stalled {
-                unread.push(held.open("source", OPEN)?);
+            // Paused talks: this side does not read, or the home does not.
+            // As many as the line permits.
+            let all = std::iter::repeat_n("source", unread);
+            for name in all.chain(std::iter::repeat_n("paused", untaken)) {
+                let Ok(mut talk) = held.open(name, Duration::from_secs(1)) else {
+                    break;
+                };
+                paused.push(talk.clone());
+                if name == "paused" {
+                    spawn(move || while talk.write_all(&[7; 1 << 16]).is_ok() {});
+                }
+            }
+            if unread + untaken > 0 {
+                say("paused", json!(paused.len()));
             }
             say("copying", json!(true));
         }
@@ -312,7 +339,7 @@ fn talk(
             "none" => {}
             way => *last = way,
         }
-        sleep(PING);
+        sleep(every);
     }
     if up + down > 0 {
         let secs = copying.elapsed().as_secs_f64();

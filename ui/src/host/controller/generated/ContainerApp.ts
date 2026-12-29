@@ -14,7 +14,7 @@ version: string | null,
  */
 newer: ContainerNewer | null, 
 /**
- * What it kept before its last update, while that is here.
+ * What it kept before an update, while that is here.
  */
 copy: ContainerCopy | null, 
 /**

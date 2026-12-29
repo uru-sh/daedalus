@@ -27,6 +27,9 @@ pub(super) struct Data {
     pub(super) stuck: Option<String>,
     /// The record cannot be written while half a copy is there.
     pub(super) jam: bool,
+    /// Nor that the new version runs; true: and nothing from then on.
+    pub(super) last_jam: Option<bool>,
+    pub(super) full: bool,
     /// A disk that goes while a copy is made.
     pub(super) leaves: Option<String>,
     /// Every record that was written.
@@ -38,6 +41,13 @@ pub(super) struct Data {
 /// The record as its files have it. A copy is said to be back only once that is
 /// on the disk.
 pub(super) fn save(w: &mut World, state: &State) -> Result<(), String> {
+    if w.data.last_jam.is_some() && state.copies.iter().any(|c| c.stage == Stage::Kept) {
+        w.data.full = w.data.last_jam.take() == Some(true);
+        return Err(NO.into());
+    }
+    if w.data.full {
+        return Err(NO.into());
+    }
     if w.data.jam && w.data.by.values().any(|by| by == "half") {
         return Err(NO.into());
     }

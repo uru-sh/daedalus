@@ -25,7 +25,7 @@
 //! then people wrote in the new one. A person can (`go_back`), app by app.
 
 use super::render;
-use super::runner::{nothing_started, words, Containers, Look, Machine, SETTLE};
+use super::runner::{in_words, nothing_started, words, Containers, Look, Machine, SETTLE};
 use super::state::{nothing, Copied, Stage};
 use super::tested::Tested;
 use super::{ContainerNewer, ContainersReport};
@@ -72,22 +72,68 @@ impl<M: Machine> Containers<M> {
         all.find(|c| c.app == app && c.stage == Stage::Kept)
     }
 
-    /// What to run to go back to the copy `c`: this app at the version it is of.
-    fn back_of(&mut self, c: &Copied, name: &str) -> Result<App, String> {
+    /// The version a copy is of, where that is known.
+    pub fn version_of(&self, c: &Copied) -> Option<String> {
+        Tested(&self.tested).version(&c.app, c.was.as_ref()?)
+    }
+
+    /// A copy, in words.
+    fn called_copy(&self, c: &Copied) -> String {
+        let of = self.version_of(c);
+        let of = of.map_or(String::new(), |v| format!(", of version {v}"));
+        format!("the copy of {}{of}", on(&c.at))
+    }
+
+    /// That not all of a copy is there, or in its place already: a move leaves
+    /// what it replaced beside it, so without that nothing was moved.
+    fn missing(&mut self, c: &Copied) -> Option<String> {
         for path in &c.folders {
             let at = self.copy_at(c, path);
-            if self.m.look(&at) != Look::Folder {
+            if self.m.look(&at) != Look::Folder && self.m.look(&format!("{at}~")) != Look::Folder {
+                let made = on(&c.at);
+                return Some(format!("The copy of {made} is not there any more ({at})."));
+            }
+        }
+        None
+    }
+
+    /// What to run to go back to the copy `c`: this app at the version it is of.
+    fn back_of(&mut self, c: &Copied, name: &str) -> Result<App, String> {
+        let stays = format!("{name} stays as it is.");
+        if let Some(why) = self.missing(c) {
+            return Err(format!("{why} {stays}"));
+        }
+        let Some(was) = c.was.clone() else {
+            return Err(format!(
+                "It is not known which version of {name} opens that copy. {stays}"
+            ));
+        };
+        // The copy goes where the folder was. A version that has it elsewhere
+        // by now would start on what the newer one left there.
+        let (root, places) = (self.m.root(), self.m.places()?);
+        for (folder, f) in was.folders.iter().filter(|(_, f)| f.owner == c.app) {
+            let now = places::find(&root, &places, &c.app, folder, f)?;
+            let was = format!("{}/{folder}", places::home(&root, &c.app, f.kind));
+            let copied = c.folders.iter().any(|p| render::overlap(p, &was));
+            if now.recorded && (copied || f.kind == Kind::State) {
                 return Err(format!(
-                    "The copy of {} is not there any more ({at}). {name} stays as it is.",
-                    on(&c.at)
+                    "{name} keeps its data in {} now, and the copy is from before that. {stays}",
+                    now.path
                 ));
             }
         }
-        let was = c.was.clone();
-        was.ok_or_else(|| {
-            format!(
-                "It is not known which version of {name} opens that copy. {name} stays as it is."
-            )
+        Ok(was)
+    }
+
+    /// The app whose `state` folder `app` writes in, if one is: its data is
+    /// not `app`'s, so none of it is copied or put back for `app`.
+    fn writes_in<'a>(id: &str, app: &'a App) -> Option<&'a str> {
+        let mut mounts = app.runs.values().flat_map(|r| &r.mounts);
+        mounts.find_map(|m| {
+            let name = m.folder.as_ref().filter(|_| !m.read_only)?;
+            let f = app.folders.get(name)?;
+            let lent = f.owner != id && f.person().is_none() && f.kind == Kind::State;
+            lent.then_some(f.owner.as_str())
         })
     }
 
@@ -101,6 +147,12 @@ impl<M: Machine> Containers<M> {
     /// The folders of an app to copy, and those the new version is the first
     /// to have. An error is a folder that cannot be copied and put back.
     fn folders_of(&mut self, id: &str, app: &App) -> Result<(Vec<String>, Vec<String>), String> {
+        if let Some(owner) = Self::writes_in(id, app).filter(|_| self.had(id).is_some()) {
+            return Err(format!(
+                "The new version may change what {} keeps, which {} writes in too, so no copy can be put back if it does not start. {} stays on the version it has.",
+                self.called(owner), app.name, app.name
+            ));
+        }
         let (root, places) = (self.m.root(), self.m.places()?);
         let had = self.state.current.as_ref().and_then(|p| p.apps.get(id));
         let had = had.cloned();
@@ -135,7 +187,10 @@ impl<M: Machine> Containers<M> {
         // One in another comes with it.
         let all = copied.clone();
         copied.retain(|p| !all.iter().any(|over| p.starts_with(&format!("{over}/"))));
-        Ok((copied, new))
+        match self.state.unread.clone().filter(|_| !copied.is_empty()) {
+            Some(why) => Err(why),
+            None => Ok((copied, new)),
+        }
     }
 
     /// The copies to make before `plan` runs. An error when there is no room
@@ -238,7 +293,7 @@ impl<M: Machine> Containers<M> {
 
     /// An app off, and every app that uses its folders: nothing writes there.
     /// `up` makes them again.
-    fn still(&mut self, app: &str) -> Result<(), String> {
+    pub(super) fn still(&mut self, app: &str) -> Result<(), String> {
         let all: BTreeSet<String> = self.who_uses(app);
         let names: Vec<String> = all.iter().map(|id| render::container(id, "")).collect();
         for name in self.ours()? {
@@ -340,6 +395,12 @@ impl<M: Machine> Containers<M> {
             if c.stage != Stage::Back {
                 continue;
             }
+            if let Some(why) = self.missing(&c) {
+                let name = self.called(&c.app);
+                let why = format!("{why} {name} stays off: the version before cannot open what the newer one left. Bring the copy back there, and the app starts by itself.");
+                self.held.insert(c.app, why);
+                continue;
+            }
             let back = self.bring(&c);
             if let Err(why) = back {
                 if self.m.stopping() {
@@ -358,8 +419,8 @@ impl<M: Machine> Containers<M> {
         self.save()
     }
 
-    /// One copy in the place of what the new version left. Done again from
-    /// anywhere: a copy that is not there any more is in its place already.
+    /// One copy in the place of what the new version left, which goes beside it
+    /// first. Done again from anywhere: that says how far it was (`missing`).
     fn bring(&mut self, c: &Copied) -> Result<(), String> {
         self.still(&c.app)?;
         for path in &c.folders {
@@ -369,6 +430,8 @@ impl<M: Machine> Containers<M> {
                     if there != Look::Nothing {
                         self.gone(&left)?;
                         self.podman(&["unshare", "mv", "-T", "--", path, &left])?;
+                    } else if self.m.look(&left) == Look::Nothing {
+                        self.podman(&["unshare", "mkdir", "-p", "--", &left])?;
                     }
                     self.podman(&["unshare", "mv", "-T", "--", &copy, path])?;
                 }
@@ -393,10 +456,16 @@ impl<M: Machine> Containers<M> {
     /// has room before anything starts. The caller saves.
     pub(super) fn tidy(&mut self) {
         let now = epoch_ms(&now_rfc3339());
+        let mut old = false;
         for c in &mut self.state.copies {
             if c.stage == Stage::Kept && epoch_ms(&until(c)) < now {
-                c.stage = Stage::Gone;
+                (c.stage, old) = (Stage::Gone, true);
             }
+        }
+        // Written down first: half a copy is none to go back to. On a full
+        // disk its room comes first.
+        if let Some(e) = old.then(|| self.save().err()).flatten() {
+            tracing::warn!(error = %e, "containers: an old copy goes");
         }
         for c in self.state.copies.clone() {
             if c.stage != Stage::Gone {
@@ -426,14 +495,24 @@ impl<M: Machine> Containers<M> {
         let name = name.map_or(id.to_string(), |a| a.name.clone());
         let kept = self.copy_of(id).cloned();
         let to = if copy {
-            let c = kept.as_ref().filter(|_| now.is_some());
-            let c = c.ok_or(format!("There is no copy of what {name} kept."))?;
+            let Some(c) = &kept else {
+                let no = format!("There is no copy of what {name} kept.");
+                return Err(self.state.unread.clone().unwrap_or(no));
+            };
+            if now.is_none() {
+                return Err(format!(
+                    "{name} is off this computer. Put it on again first: {} is kept until {}.",
+                    self.called_copy(c),
+                    on(&until(c))
+                ));
+            }
             self.back_of(c, &name)?
         } else {
             self.on_what_is_there(id, &name, now.as_ref(), was, kept.as_ref())?
         };
         plan.apps.insert(id.into(), to.clone());
-        if let Some(before) = &mut self.state.previous {
+        let mut previous = self.state.previous.clone();
+        if let Some(before) = &mut previous {
             if let Some(number) = before.homes.get(id) {
                 plan.homes.entry(id.into()).or_insert(*number);
             }
@@ -441,27 +520,49 @@ impl<M: Machine> Containers<M> {
                 plan.machine = before.machine.clone();
             }
             // Each other app of that change can still go back.
-            before.apps.insert(id.into(), to);
+            before.apps.insert(id.into(), to.clone());
         }
         let no = render::refusals(&plan, &self.m.root(), &self.m.places()?);
         if !no.is_empty() {
             return Err(nothing_started(&format!("{}.", no.join("; "))));
         }
-        for c in &mut self.state.copies {
-            if copy && c.app == id && c.stage == Stage::Kept {
-                c.stage = Stage::Back;
+        self.note(|r| {
+            for c in &mut r.state.copies {
+                if copy && c.app == id && c.stage == Stage::Kept {
+                    c.stage = Stage::Back;
+                }
             }
+            r.state.previous = previous.filter(|p| p.apps != plan.apps);
+            r.now_runs(plan.clone());
+            r.goes_on();
+        })
+        .map_err(|e| format!("{name} stays as it is: {e}."))?;
+        let up = self
+            .back(true)
+            .and_then(|touched| self.settle(&plan, &touched));
+        if let Some(why) = self.held.get(id) {
+            return Err(format!("{name} is not back yet. {why}"));
         }
-        let same = |p: &Plan| p.apps == plan.apps;
-        self.state.previous = self.state.previous.take().filter(|p| !same(p));
-        self.now_runs(plan.clone());
-        self.save()?;
-        let touched = self.back(true)?;
-        self.settle(&plan, &touched)?;
-        match self.held.get(id) {
-            Some(why) => Err(format!("{name} is not back yet. {why}")),
-            None => Ok(()),
+        let Err(why) = up else { return Ok(()) };
+        let why = in_words(id, &to, why);
+        if self
+            .state
+            .copies
+            .iter()
+            .any(|c| c.app == id && c.stage == Stage::Back)
+        {
+            return Err(format!("{name} is not back yet. It is tried again: {why}."));
         }
+        let back = match kept.filter(|_| copy) {
+            Some(c) => format!(
+                "has what it kept in {}, and what was saved in it since then is gone",
+                self.called_copy(&c)
+            ),
+            None => "is the version before again".into(),
+        };
+        Err(format!(
+            "{name} {back}. But not all runs, and it is tried again: {why}."
+        ))
     }
 
     /// The app `was` as it ran before, when it opens what `now` left.
@@ -475,26 +576,27 @@ impl<M: Machine> Containers<M> {
     ) -> Result<App, String> {
         let price = |c: &Copied| {
             format!(
-                "It can go back to the copy of {}; what was saved in it since then is lost. If that is meant: daedalus-agent containers undo {id} with-copy",
-                on(&c.at)
+                "It can go back to {}; what was saved in it since then is lost. If that is meant: daedalus-agent containers undo {id} with-copy",
+                self.called_copy(c)
             )
         };
+        let unread = self.state.unread.clone();
         let Some(was) = was.filter(|was| now != Some(was)) else {
-            let what = kept.map_or("Its last change was not the last one here.".into(), price);
+            let none = "Its last change was not the last one here.".into();
+            let what = kept.map_or(unread.unwrap_or(none), price);
             return Err(format!("{name} has nothing to go back to. {what}"));
         };
         let images = super::runner::images(&was);
         let opens = match now {
             Some(now) => Tested(&self.tested).opens_again(id, &images, now),
-            None => self.had(id).is_none_or(|had| had == images),
+            None => self.had(id).map_or(unread.is_none(), |had| had == images),
         };
+        let price = kept.map(price);
         if opens || matches!(self.folders_of(id, &was), Ok((state, _)) if state.is_empty()) {
             return Ok(was);
         }
-        let what = kept.map_or(
-            "There is no copy from before, so it stays as it is".into(),
-            price,
-        );
+        let none = "There is no copy from before, so it stays as it is".into();
+        let what = price.or(unread).unwrap_or(none);
         Err(format!("{name} may have changed what it keeps, and the version before cannot open that. {what}"))
     }
 

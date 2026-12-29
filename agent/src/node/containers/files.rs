@@ -6,21 +6,41 @@ use std::time::SystemTime;
 
 use daedalus_plan::places::Places;
 
+use super::state::Beside;
 use super::{dir, State};
 use crate::util::{mint_id, write_atomic, Access};
 
 pub fn load(dir: &Path) -> Result<State, String> {
-    let state: State = record(&dir.join("state.json"))?;
-    Ok(state.with(record(&dir.join("copies.json"))?))
+    let state = record(&dir.join("state.json")).map_err(|e| {
+        format!("the record of what runs here cannot be read, so nothing is touched: {e}")
+    })?;
+    Ok(beside(dir, state))
+}
+
+/// `state` with what its second file says. One that cannot be read stops no
+/// app: only what needs a copy.
+pub(super) fn beside(dir: &Path, mut state: State) -> State {
+    let path = dir.join("copies.json");
+    match record::<Beside>(&path) {
+        Ok(beside) => {
+            state.unread = None;
+            state.with(beside)
+        }
+        Err(e) => {
+            state.unread = Some(format!(
+                "The record of the copies ({}) cannot be read, so nothing is done that needs one: {e}. Bring that file back from a backup. Or delete it: the copies are then forgotten, and new ones can be made.",
+                path.display()
+            ));
+            state
+        }
+    }
 }
 
 fn record<T: Default + serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
     match std::fs::read(path) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|e| {
-            format!("the record of what runs here cannot be read, so nothing is touched: {e}")
-        }),
+        Ok(b) => serde_json::from_slice(&b).map_err(|e| e.to_string()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
-        Err(e) => Err(format!("the record of what runs here: {e}")),
+        Err(e) => Err(e.to_string()),
     }
 }
 
@@ -29,14 +49,15 @@ pub fn save(state: &State) -> Result<(), String> {
 }
 
 pub(super) fn save_at(dir: &Path, state: &State) -> Result<(), String> {
-    let (record, kept) = state.apart();
-    let kept_at = dir.join("copies.json");
+    let (record, beside) = state.apart();
+    let beside_at = dir.join("copies.json");
+    let nothing = beside == Beside::default() && !beside_at.exists();
     let text = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
-    let copies = serde_json::to_vec_pretty(&kept).map_err(|e| e.to_string())?;
+    let beside = serde_json::to_vec_pretty(&beside).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir)
-        .and_then(|()| match kept.is_empty() && !kept_at.exists() {
+        .and_then(|()| match nothing || state.unread.is_some() {
             true => Ok(()),
-            false => write_atomic(&kept_at, &copies, Access::Private),
+            false => write_atomic(&beside_at, &beside, Access::Private),
         })
         .and_then(|()| write_atomic(&dir.join("state.json"), &text, Access::Private))
         .map_err(|e| e.to_string())

@@ -859,8 +859,9 @@ what it was tried on.
   looked after meanwhile; if it stops or does not, the one before comes back *with*
   the copy. An app that says nowhere when it is ready has answered once it ran for
   some seconds. Then the copy is kept for a week and only a person goes back to it
-  (`undo APP with-copy`): what was saved since is lost. No room for the copy, or an
-  app that waits for a disk: no update. `copies.rs` holds the rules.
+  (`undo APP with-copy`): what was saved since is lost. No room for the copy, an
+  app that waits for a disk, or one that writes in what another app keeps: no
+  update. `copies.rs` holds the rules.
 - **An app may have several parts**, on a network of its own. They start in the
   order `dependsOn` says, each once the ones before it are ready, and one that
   dies comes back alone. A part that is not ready within three minutes fails an

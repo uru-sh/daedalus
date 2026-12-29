@@ -16,6 +16,7 @@
   {"with": [[["runs", "cache", "stopSeconds"], 121]], "why": "runs.cache.stopSeconds is not between 1 and 120"},
   {"with": [[["runs", "cache", "mounts"], ["rows"]]], "why": "the parts cache and database both write the folder rows. Only one may, or two of the same image"},
   {"with": [[["resources", "tables"], {"kind": "state", "folder": "rows/tables", "uid": 70, "target": "/tables"}], [["runs", "cache", "mounts"], ["tables"]]], "why": "the parts cache and database both write the folder rows. Only one may, or two of the same image"},
+  {"with": [[["resources", "theirs"], {"kind": "state", "owner": "notes", "target": "/theirs", "mode": "rw"}], [["runs", "board", "mounts"], ["theirs"]]], "why": "resources.theirs writes in what notes keeps, and only notes may. Say \"mode\": \"ro\""},
   {"with": [[["runs", "a-part-with-a-name-that-goes-on-for-longer-than-any-name-can-be"], {"component": "cache", "mounts": [], "environment": {}}]], "why": "runs.a-part-with-a-name-that-goes-on-for-longer-than-any-name-can-be: the name board-a-part-with-a-name-that-goes-on-for-longer-than-any-name-can-be is longer than 63 letters"},
   {"with": [[["runs", "cache", "arguments"], ["--at=@part.database.host@"]]], "why": "runs.cache.arguments.0 asks for part.database.host. Only a variable or a file can"},
   {"with": [[["native"], {"requires": {"credentials": "x"}, "state": [], "databases": [], "slots": [], "registrations": [], "units": [], "timers": [], "routes": {}, "listeners": {}}]], "why": "runs.board.arguments is there, and this app's own code runs its parts"},

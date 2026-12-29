@@ -23,8 +23,9 @@ pub struct State {
     pub images: BTreeSet<String>,
     /// The images an app that left had, by run, for as long as what it kept is
     /// here: no order brings it back on an older one, which may not read that.
+    /// In the second file (`apart`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub moved: BTreeMap<String, BTreeMap<String, String>>,
+    pub moved: Moved,
     /// What apps kept before they moved to a newer version (copies.rs): here
     /// while a copy is made or put back, and else in a file of its own (`apart`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -34,32 +35,54 @@ pub struct State {
     pub removing: Option<Removing>,
     /// What became of the last thing asked.
     pub last: Option<ContainersLast>,
+    /// The second file cannot be read, and what a person does then: a sentence.
+    /// What needs a copy waits, and that file is left as it is.
+    #[serde(skip)]
+    pub unread: Option<String>,
+}
+
+type Moved = BTreeMap<String, BTreeMap<String, String>>;
+
+/// The second file of the record: what an agent from before copies cannot read.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Beside {
+    pub copies: Vec<Copied>,
+    pub moved: Moved,
 }
 
 impl State {
-    /// The record as its two files have it. A copy a person may go back to is in
-    /// the second alone: an older agent does not know of copies, cannot read a
-    /// record that speaks of one, and looks after the apps with one that does
-    /// not. While a copy is made or put back it is in the first, so that agent
-    /// starts nothing: it would start an old version on new data.
+    /// The record as its two files have it. A copy a person may go back to, and
+    /// what an app had that left, are in the second alone: agent 0.50.0 cannot
+    /// read a record that speaks of either, and looks after the apps with one
+    /// that does not. While a copy is made or put back it is in the first, so
+    /// that agent starts nothing: it would start an old version on new data.
     ///
-    /// The second is written first. What it says of a copy counts only when the
-    /// first says nothing (`with`), so a cut between the two is one before both.
-    pub fn apart(&self) -> (State, Vec<Copied>) {
-        let (mut record, mut kept) = (self.clone(), self.copies.clone());
+    /// The second is written first. What it says counts only when the first
+    /// says nothing (`with`), so a cut between the two is one before both.
+    pub fn apart(&self) -> (State, Beside) {
+        let mut record = self.clone();
+        if self.unread.is_some() {
+            return (record, Beside::default());
+        }
+        let moved = std::mem::take(&mut record.moved);
+        let mut copies = self.copies.clone();
         record.copies.retain(|c| c.stage != Stage::Kept);
-        kept.retain(|c| !matches!(c.stage, Stage::Making | Stage::Trial));
-        for c in &mut kept {
+        copies.retain(|c| !matches!(c.stage, Stage::Making | Stage::Trial));
+        for c in &mut copies {
             c.stage = Stage::Kept;
         }
-        (record, kept)
+        (record, Beside { copies, moved })
     }
 
-    pub fn with(mut self, kept: Vec<Copied>) -> State {
-        for c in kept {
+    pub fn with(mut self, beside: Beside) -> State {
+        for c in beside.copies {
             if !self.copies.iter().any(|one| one.id == c.id) {
                 self.copies.push(c);
             }
+        }
+        for (app, images) in beside.moved {
+            self.moved.entry(app).or_insert(images);
         }
         self
     }

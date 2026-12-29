@@ -29,7 +29,7 @@
 //! not the one there, its app waits, stopped, and the other apps run.
 
 use super::render::{self, Here, Rendered, MACHINE, REVISION};
-use super::state::{nothing, Made, State};
+use super::state::{nothing, Copied, Made, Stage, State};
 use super::tested::{self, Tested};
 use super::Carry;
 use crate::node::checks::{self, Added, Layer, MB};
@@ -307,7 +307,7 @@ fn run_name(app: &str, run: &str) -> String {
 }
 
 /// `why` with the app's name where it says a field of the plan, for its owner.
-fn in_words(id: &str, app: &App, mut why: String) -> String {
+pub(super) fn in_words(id: &str, app: &App, mut why: String) -> String {
     // The longest name first: `web2` starts as `web` does.
     for run in app.runs.keys().rev() {
         let name = match app.runs.len() {
@@ -406,6 +406,27 @@ impl<M: Machine> Containers<M> {
             self.saved = self.state.clone();
         }
         Ok(())
+    }
+
+    /// `change` the record, or leave it as it was when that cannot be saved:
+    /// what is done next is what a power cut would find.
+    pub(super) fn note(&mut self, change: impl FnOnce(&mut Self)) -> Result<(), String> {
+        let was = self.state.clone();
+        change(self);
+        let saved = self.save();
+        if saved.is_err() {
+            self.state = was;
+        }
+        saved
+    }
+
+    /// Part of a `note` after which a cut no longer undoes what was asked: what
+    /// is found of it then.
+    pub(super) fn goes_on(&mut self) {
+        if let Some(last) = &mut self.state.last {
+            last.ok = true;
+            last.said = "It was interrupted, and goes on by itself.".into();
+        }
     }
 
     /// Whose the containers here are: the machine the plan is for.
@@ -738,6 +759,13 @@ impl<M: Machine> Containers<M> {
                 }
                 places.retain(|_, p| !p.is_empty());
             }
+        }
+        let back = |c: &Copied| c.app == app && c.stage == Stage::Back;
+        if self.state.copies.iter().any(back) {
+            return Err(format!(
+                "What {} kept is on its way back to its place. Try again once it runs.",
+                self.called(app)
+            ));
         }
         if let Some(plan) = self.state.current.clone() {
             let no = render::refusals(&plan, &root, &places);
@@ -1236,7 +1264,8 @@ impl<M: Machine> Containers<M> {
         }
         self.m.keep_files(&files);
         for image in self.state.images.clone() {
-            if !images.contains(&image) {
+            // A copy nobody can read of has one too.
+            if !images.contains(&image) && self.state.unread.is_none() {
                 // One that was never pulled whole is no image to remove.
                 if self.podman(&["image", "exists", &image]).is_ok() {
                     self.podman(&["image", "rm", &image])?;

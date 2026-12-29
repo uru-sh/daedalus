@@ -12,31 +12,41 @@ pub(super) enum Ended {
     Untouched(String),
     /// What ran before runs again: with all it had, when there was no copy to make.
     NoCopy(String),
-    /// The same, and true when what it kept came back too.
-    Back(String, bool),
-    /// It is not all back, and why.
-    NotBack(String, String),
+    /// The same.
+    Back {
+        why: String,
+        /// The new version ran, and that could not be written down.
+        ran: bool,
+        /// What it kept came back too.
+        copy: bool,
+    },
+    /// It is not all back, and why `not`.
+    NotBack { why: String, ran: bool, not: String },
 }
 
 impl Ended {
     /// What is said when `what` did not start: a plan's words, or an app's.
     pub(super) fn said(self, app: Option<&str>) -> String {
         const ALL: &str = ", with everything as it was";
+        let new = |ran| match ran {
+            true => "The new version ran, but that could not be written down",
+            false => "The new version did not start",
+        };
         match (self, app) {
             (Self::Untouched(why), _) => why,
             (Self::NoCopy(why), _) => format!("No copy of its data could be made, so it was not updated: {why}. What ran before runs again{ALL}."),
-            (Self::Back(why, copy), Some(_)) => {
+            (Self::Back { why, ran, copy }, Some(_)) => {
                 let all = if copy { ALL } else { "" };
-                format!("The new version did not start, so the one before runs again{all}: {why}")
+                format!("{}, so the one before runs again{all}: {why}", new(ran))
             }
-            (Self::Back(why, copy), None) => {
+            (Self::Back { why, copy, .. }, None) => {
                 let all = if copy { ALL } else { "" };
                 format!("{why}. What ran before runs again{all}.")
             }
-            (Self::NotBack(why, not), Some(name)) => {
-                format!("The new version did not start, and {name} is not back yet. {not} It did not start because: {why}")
+            (Self::NotBack { why, ran, not }, Some(name)) => {
+                format!("{}, and {name} is not back yet. {not} The reason: {why}", new(ran))
             }
-            (Self::NotBack(why, not), None) => {
+            (Self::NotBack { why, not, .. }, None) => {
                 format!("{why}. What ran before is not all back. {not}")
             }
         }
@@ -66,8 +76,8 @@ impl<M: Machine> Containers<M> {
                 return Err(refused(nothing_started(why)));
             }
         }
-        self.state.next = Some(next.clone());
-        self.save().map_err(refused)?;
+        self.note(|r| r.state.next = Some(next.clone()))
+            .map_err(|e| refused(nothing_started(&format!("{e}."))))?;
         let copied = self.copy(&copies);
         let no_copy = copied.is_err();
         let up = copied
@@ -80,11 +90,25 @@ impl<M: Machine> Containers<M> {
             // An image makes its files at its first start and may not see them
             // onto the disk: half of them after a power cut is broken for good.
             .and_then(|()| self.m.written());
+        let ran = up.is_ok();
+        let up = up.and_then(|()| {
+            self.note(|r| {
+                let was = r.state.current.clone();
+                r.state.previous = Some(was.unwrap_or_else(|| nothing(&next.machine)));
+                r.now_runs(next.clone());
+                r.state.next = None;
+                r.proven();
+                r.goes_on();
+            })
+        });
         if let Err(why) = up {
             if self.m.stopping() {
                 return Err(refused(why));
             }
-            let back = self.back(true).and_then(|touched| {
+            // Off even when the way back cannot begin: what anybody saved in
+            // the new version would go with it.
+            let off = copies.iter().try_for_each(|c| self.still(&c.app));
+            let back = off.and_then(|()| self.back(true)).and_then(|touched| {
                 let plan = self.state.current.clone();
                 plan.map_or(Ok(()), |p| self.settle(&p, &touched))
             });
@@ -95,17 +119,15 @@ impl<M: Machine> Containers<M> {
                     .find_map(|(id, _)| self.waiting.get(id).cloned()),
             };
             return Err(match not {
-                Some(not) => Ended::NotBack(why, not),
+                Some(not) => Ended::NotBack { why, ran, not },
                 None if no_copy => Ended::NoCopy(why),
-                None => Ended::Back(why, !copies.is_empty()),
+                None => Ended::Back {
+                    why,
+                    ran,
+                    copy: !copies.is_empty(),
+                },
             });
         }
-        let was = self.state.current.clone();
-        self.state.previous = Some(was.unwrap_or_else(|| nothing(&next.machine)));
-        self.now_runs(next.clone());
-        self.state.next = None;
-        self.proven();
-        self.save().map_err(refused)?;
         self.tidy();
         self.prune(&next).map_err(|e| {
             refused(format!(

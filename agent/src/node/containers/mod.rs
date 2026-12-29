@@ -257,7 +257,7 @@ pub struct ContainerApp {
     /// A newer one that is tested.
     #[serde(default)]
     pub newer: Option<ContainerNewer>,
-    /// What it kept before its last update, while that is here.
+    /// What it kept before an update, while that is here.
     #[serde(default)]
     pub copy: Option<ContainerCopy>,
     /// What it waits for before it starts, in a person's words.
@@ -288,6 +288,8 @@ pub struct ContainerNewer {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ContainerCopy {
+    /// The version it is of, which comes back with it.
+    pub version: Option<String>,
     #[cfg_attr(test, ts(type = "number"))]
     pub bytes: u64,
     /// When it goes by itself (RFC 3339).
@@ -431,6 +433,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         last: r.state.last.clone(),
         ..Default::default()
     };
+    out.notes.extend(r.state.unread.clone());
     if let Some(why) = full(r) {
         out.problem = Some(why);
     }
@@ -450,6 +453,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
             version: tested.version(id, a),
             newer: r.newer(id, a),
             copy: r.copy_of(id).map(|c| ContainerCopy {
+                version: r.version_of(c),
                 bytes: c.bytes,
                 until: copies::until(c),
             }),
@@ -621,6 +625,9 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
 
 /// The machine able, an interrupted plan taken back, the current one up.
 fn up(r: &mut Containers<os::Podman>) -> Result<(), String> {
+    if r.state.unread.is_some() {
+        r.state = files::beside(&dir(), std::mem::take(&mut r.state));
+    }
     let here = r.m.here();
     if r.idle() {
         let rests = r.m.resting()?;

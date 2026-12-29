@@ -19,6 +19,7 @@ pub(crate) mod alone;
 mod back;
 mod copies;
 mod goes;
+mod kept;
 mod room;
 mod versions;
 

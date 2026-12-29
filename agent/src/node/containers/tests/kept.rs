@@ -202,7 +202,7 @@ fn damaged(f: &Fake, text: &[u8], act: impl FnOnce(&std::path::Path, Containers<
 fn copies_nobody_can_read_of_stop_no_app() {
     for text in [&b""[..], b"{\"copies\": [{"] {
         let f = Fake::new();
-        let both = |a: char| plan(&[("a", app("a", a)), ("b", app("b", 'a'))]);
+        let both = |a: char| plan(&[("a", app("a", a)), ("b", app("b", 'd'))]);
         run(&f, &both('a')).unwrap();
         run(&f, &both('c')).unwrap();
         // One more change: what the copy is of is in no plan any more.

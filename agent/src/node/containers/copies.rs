@@ -83,7 +83,7 @@ impl<M: Machine> Containers<M> {
 
     /// The folders of an app to copy, and those the new version is the first
     /// to have. An error is a folder that cannot be copied and put back.
-    fn to_copy(&mut self, id: &str, app: &App) -> Result<(Vec<String>, Vec<String>), String> {
+    fn folders_of(&mut self, id: &str, app: &App) -> Result<(Vec<String>, Vec<String>), String> {
         let (root, places) = (self.m.root(), self.m.places()?);
         let had = self.state.current.as_ref().and_then(|p| p.apps.get(id));
         let had = had.cloned();
@@ -132,7 +132,7 @@ impl<M: Machine> Containers<M> {
             if !self.turns_over(id, app) {
                 continue;
             }
-            let (folders, new) = self.to_copy(id, app).map_err(|e| nothing_started(&e))?;
+            let (folders, new) = self.folders_of(id, app).map_err(|e| nothing_started(&e))?;
             if folders.is_empty() {
                 continue;
             }
@@ -391,7 +391,7 @@ impl<M: Machine> Containers<M> {
             if self.had(id).is_some_and(|had| had == images)
                 || !self.turns_over(id, app)
                 || self
-                    .to_copy(id, app)
+                    .folders_of(id, app)
                     .is_ok_and(|(state, _)| state.is_empty())
             {
                 continue;
@@ -436,7 +436,7 @@ impl<M: Machine> Containers<M> {
         if !newer.changes_data || newer.waits.is_some() {
             return Some(newer);
         }
-        match self.to_copy(id, app) {
+        match self.folders_of(id, app) {
             Err(why) => newer.waits = Some(why),
             Ok((folders, _)) => {
                 let now = self.m.now();

@@ -2286,16 +2286,16 @@ fn phone_hello() -> Hello {
 }
 
 /// A light node on its own thread: the shared crate's client, the one the
-/// iOS library runs (core/src/link/client.rs).
+/// iOS library runs (core/src/link/light.rs).
 fn spawn_light(
     ctl: &Ctl,
     nid: &Identity,
 ) -> (
-    Arc<daedalus_core::link::client::Light>,
+    Arc<daedalus_core::link::light::Light>,
     Shutdown,
     std::thread::JoinHandle<()>,
 ) {
-    use daedalus_core::link::client::{Cadence as LightCadence, Light};
+    use daedalus_core::link::light::{Cadence as LightCadence, Light};
     let link = Light::new(
         nid,
         crate::net::Dialer::Direct,

@@ -55,7 +55,7 @@
 //! Where each part lives: tls.rs (configs, pin checks, the line
 //! connection), cert.rs, crypto.rs, talks.rs, conn.rs (either of the two), wire.rs
 //! (the messages), client.rs (what
-//! every node's side shares: the hello exchange, a rotation's check, and a
+//! every node's side shares: the hello exchange, a rotation's check), light.rs (a
 //! light node's whole conversation). The agent's own conversation is
 //! agent/src/node/link.rs; the controller's side — the listener and the
 //! registry of machines — agent/src/controller/link/.
@@ -64,6 +64,8 @@ pub mod cert;
 pub mod client;
 pub mod conn;
 pub mod crypto;
+#[cfg(feature = "line")]
+pub mod light;
 pub mod stream;
 #[cfg(feature = "line")]
 pub mod talks;

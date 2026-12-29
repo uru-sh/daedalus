@@ -55,7 +55,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::Value;
 
-use daedalus_core::link::client::Light;
+use daedalus_core::link::light::Light;
 use daedalus_core::link::wire::ControllerId;
 use daedalus_core::link::{LinkState, TunnelStatus};
 use daedalus_core::net::Dialer;

@@ -26,7 +26,7 @@
 The makers' [policy](https://docs.iroh.computer/about/release-policy) promises that 2.x talks to 1.x. Their [1.7.0 post](https://www.iroh.computer/blog/iroh-1-7-0) says they are unsure. **Step 5 above decides, not the text.**
 
 If the two do not talk:
-1. The address note must hold a **list** of ways before this begins, and every computer in use must already read it. If it does not, that is the first release, alone.
+1. Every computer in use reads the note with a **list** of ways (0.51 and newer; `net/SPEC.md`). One that does not skips nothing and refuses the note, so it has to be updated first.
 2. The new relay under a second name, beside the old one.
 3. A release with both versions in one program: two address keys, one note with `iroh/1` and `iroh/2`. The pass for the new address is fetched over the old line. A caller takes the newest kind that both have.
 4. A home turns the old way off when every computer on its signed list says it has the new one.

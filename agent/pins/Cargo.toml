@@ -1,0 +1,15 @@
+[package]
+name = "daedalus-pins"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+description = "A pin: one version of an app or a program, by its fingerprints. The list of tested versions, and what a computer may move on to."
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

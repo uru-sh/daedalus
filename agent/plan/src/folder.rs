@@ -7,6 +7,7 @@
 use crate::manifest;
 use daedalus_folders::app::{part_name, Address, App, Category, News, SignIn};
 use daedalus_folders::names::{self, parts, Part};
+use daedalus_folders::versions::Thing;
 use daedalus_folders::{needs, Entry, From, Index, Root};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -100,18 +101,17 @@ pub fn manifest_of(entry: &Entry) -> Result<Value, Vec<String>> {
 
 /// The versions the folder itself names, by the name each is held under.
 pub fn images(entry: &Entry, platform: &str) -> BTreeMap<String, String> {
-    let things = entry.versions.iter().flat_map(|v| &v.things);
-    things
-        .filter_map(|(name, v)| {
-            let at = &entry.app.things.get(name)?.from.at;
-            let digest = &v.builds.get(platform)?.digest;
-            let version = &v.version;
-            Some((
-                part_name(&entry.app.id, name),
-                format!("{at}:{version}@{digest}"),
-            ))
-        })
+    let images = entry.versions.iter().flat_map(|v| v.images(platform));
+    images
+        .map(|(name, image)| (part_name(&entry.app.id, name), image))
         .collect()
+}
+
+/// The same versions as the tested list has its own: by the name each is held
+/// under, for every computer.
+pub fn versions(entry: &Entry) -> impl Iterator<Item = (String, Thing)> + '_ {
+    let things = entry.versions.iter().flat_map(|v| &v.things);
+    things.map(|(name, thing)| (part_name(&entry.app.id, name), thing.clone()))
 }
 
 /// What is said where nobody does a job it cannot be without, by the role the

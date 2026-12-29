@@ -48,17 +48,16 @@ const TEXTS: [&str; 17] = [
 fn every_word() -> Tree {
     let mut tree = kit::notes();
     let digest = format!("sha256:{}", "1".repeat(64));
-    let build = json!({"linux-x64": {"digest": digest}});
+    let build = json!({"linux-x64": {"digest": digest, "size": 5}});
     let image = |at: &str| json!({"kind": "image", "at": at});
     let app = json!({
         "version": 5, "id": "notes", "name": "Notes", "about": "Keeps notes.", "category": "work",
         "things": {
             "notes": {
-                "from": image("docker.io/example/notes"), "with": ["db"], "data": "one-way",
+                "from": image("docker.io/example/notes"), "with": ["db"],
                 "source": {"kind": "github", "at": "example/notes", "tag": "v{version}"},
             },
-            "db": {"from": image("docker.io/example/db"), "source": image("docker.io/example/db"),
-                "data": "same"},
+            "db": {"from": image("docker.io/example/db"), "source": image("docker.io/example/db")},
         },
         "runs": {
             "notes": {
@@ -115,7 +114,9 @@ fn every_word() -> Tree {
             "facts": [{"name": "Late", "value": "all.late", "warnAbove": 0, "unit": "bytes"}]}],
     });
     let versions = json!({"format": 1, "things": {
-        "notes": {"version": "1.4.0", "builds": build}, "db": {"version": "17", "builds": build},
+        "notes": {"version": "1.4.0", "builds": build, "from": "docker.io/example/notes:v1.4.0",
+            "comesFrom": "1.0", "needs": ["convert"],
+            "before": [{"version": "1.3", "builds": build}]}, "db": {"version": "17", "builds": build},
     }});
     let expect = json!({"today": "2026-12-28", "stats": {"version": "1.4.0"}, "all": {
         "late": 1, "same": 0, "other": 2, "last": [{"title": "Buy salt"}],
@@ -210,8 +211,16 @@ fn no_word_is_more_than_itself() {
                     }
                     let mut tree = tree.clone();
                     tree.insert(file.into(), value.to_string().into());
+                    // The format of a version passes over a word it does not
+                    // know (agent/pins/README.md). Then nothing of it is kept.
+                    let kept = |tree| {
+                        let read = read(From::Own, &[("notes", tree)]);
+                        let versions = json!(read.apps["notes"].versions).to_string();
+                        versions.contains(json!(out).as_str().unwrap())
+                    };
+                    let refused = !own(tree.clone()).is_empty();
                     assert!(
-                        !own(tree).is_empty(),
+                        refused || file == "versions.json" && !kept(tree),
                         "{file} {at} (name: {name}) took {out:?}"
                     );
                     tried += 1;

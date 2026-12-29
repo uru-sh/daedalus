@@ -1,4 +1,5 @@
 use super::*;
+use crate::node::containers::tested::on;
 
 fn site() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
@@ -36,6 +37,84 @@ fn a_pick_is_kept_once_beside_what_was_there() {
     std::fs::remove_dir_all(at).unwrap();
 }
 
+fn nothing() -> ContainersReport {
+    ContainersReport::default()
+}
+
+fn of(ids: &BTreeSet<String>, list: &List, here: &ContainersReport) -> Chosen<'static> {
+    chosen(
+        starters().iter().filter(|s| ids.contains(&s.id)),
+        list,
+        here,
+    )
+}
+
+/// The list is another after a fetch, with no restart between: the next app
+/// gets the version it says then, and the page the size of that one.
+#[test]
+fn an_app_gets_what_the_list_says_then() {
+    let [one, _] = two();
+    let of = |list: &List| {
+        let plan = plan(
+            "Etc/UTC".into(),
+            &of(&[one.into()].into(), list, &nothing()),
+        )
+        .unwrap();
+        let run = plan.apps[one].runs.values().next().unwrap().image.clone();
+        let architecture = architecture(&this_computer());
+        let images = known(one).unwrap().images(list, architecture).unwrap();
+        let size: u64 = images.values().map(|(_, b)| b.size).sum();
+        (run, size)
+    };
+    let mut list = List::clone(&tested::list());
+    let before = of(&list);
+    let now = &mut list.things.get_mut(one).unwrap().now;
+    for build in now.builds.values_mut() {
+        build.digest = format!("sha256:{}", "b".repeat(64));
+        build.size += 1;
+    }
+    now.from = Some("ghcr.io/a-maker/app:99".into());
+    let image = format!("ghcr.io/a-maker/app:99@sha256:{}", "b".repeat(64));
+    assert_eq!(of(&list), (image, before.1 + 1));
+}
+
+/// It goes on running, and the others come.
+#[test]
+fn an_app_the_list_lost_stops_no_other() {
+    let ids: Vec<&String> = starters().iter().map(|s| &s.id).collect();
+    let (lost, other) = (ids[1], ids[2]);
+    let mut list = List::clone(&tested::list());
+    list.things.remove(lost);
+    let all: BTreeSet<String> = [lost.clone(), other.clone()].into();
+    let is = |chosen: &Chosen| {
+        let plan = plan("Etc/UTC".into(), chosen).unwrap();
+        plan.apps.into_keys().collect::<BTreeSet<_>>()
+    };
+    let images = of(&all, &list, &nothing());
+    let why = lacks(&all, &images).unwrap();
+    let name = &starters()[1].name;
+    assert!(
+        why.starts_with(&format!("{name} does not run on this computer")),
+        "{why}"
+    );
+    assert_eq!(is(&images), [other.clone()].into());
+
+    let runs = format!("ghcr.io/a-maker/app:1:{}", "a".repeat(64));
+    let app = serde_json::from_value(json!({
+        "id": lost, "name": name, "waiting": null, "addresses": [],
+        "runs": [{ "name": lost, "image": runs, "running": true }],
+    }));
+    let here = ContainersReport {
+        apps: vec![app.unwrap()],
+        ..nothing()
+    };
+    let images = of(&all, &list, &here);
+    let (_, its) = images.iter().find(|(s, _)| s.id == *lost).unwrap();
+    assert!(its.values().all(|image| *image == runs));
+    assert_eq!(lacks(&all, &images), None);
+    assert_eq!(is(&images), all);
+}
+
 /// A server has Open WebUI for it, and its page is as it was.
 #[test]
 fn a_server_does_not_offer_the_chat() {
@@ -48,7 +127,7 @@ fn each_app_and_all_of_them_have_a_plan() {
     let mut sets: Vec<BTreeSet<String>> = ids.iter().map(|i| [i.clone()].into()).collect();
     sets.push(ids.iter().cloned().collect());
     for set in sets {
-        let plan = plan("Etc/UTC".into(), &set).unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list(), &nothing())).unwrap();
         assert_eq!(plan.apps.keys().cloned().collect::<BTreeSet<_>>(), set);
         for (id, app) in &plan.apps {
             // It works alone: nothing it asks of a server, no secret but one
@@ -68,13 +147,12 @@ fn each_app_and_all_of_them_have_a_plan() {
 
 #[test]
 fn a_size_is_known_for_both_processors() {
+    let list = tested::list();
     for s in starters() {
         for processor in ["amd64", "arm64"] {
-            assert!(
-                s.download.get(processor).is_some_and(|mb| *mb > 0),
-                "{}",
-                s.id
-            );
+            let images = s.images(&list, processor).expect("a tested version");
+            let small = images.values().any(|(_, b)| b.size < 1_000_000);
+            assert!(!images.is_empty() && !small, "{}", s.id);
         }
         assert!(!s.does.contains('—') && s.does.ends_with('.'), "{}", s.id);
     }
@@ -142,10 +220,13 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
     here.kind = crate::node::checks::Kind::Linux;
     here.rootless = None;
     let s = &starters()[0];
-    assert!(unfit(s, &here, (700, 0), false).is_some());
-    assert_eq!(unfit(s, &here, (700, 0), true), None);
+    let images = s.images(&tested::list(), "amd64");
+    let none = unfit(s, &here, (None, 0), true).unwrap();
+    assert!(none.contains("no build"), "{none}");
+    assert!(unfit(s, &here, (images.as_ref(), 0), false).is_some());
+    assert_eq!(unfit(s, &here, (images.as_ref(), 0), true), None);
     here.disk = Some(1);
-    assert!(unfit(s, &here, (700, 0), true).is_some());
+    assert!(unfit(s, &here, (images.as_ref(), 0), true).is_some());
 }
 
 #[test]
@@ -154,7 +235,7 @@ fn each_app_can_go_to_another_computer() {
     for id in ids() {
         assert_eq!(all.cannot(id), Vec::<String>::new(), "{id}");
         assert!(all.apps[id].asks().is_empty(), "{id}");
-        let plan = all.plan(id, "studio", &[]).unwrap();
+        let plan = all.plan(id, "studio", None, &[]).unwrap();
         // The same version and the same ceiling as on the computer at home.
         for run in plan.apps[id].runs.values() {
             assert!(run.image.contains("@sha256:"), "{id}: {}", run.image);
@@ -179,11 +260,16 @@ fn an_unknown_folder_is_one_more_app() {
         ("Notes", 128, false)
     );
     assert!(notes.does.starts_with("Keeps what you write"));
-    let plan = plan_of("Etc/UTC".into(), &[notes]).unwrap();
-    let run = &plan.apps["notes"].runs["notes"];
-    assert!(run
-        .image
-        .starts_with("docker.io/example/notes:1.4.0@sha256:"));
+    let its = chosen(std::iter::once(notes), &tested::list(), &nothing());
+    let plan = plan("Etc/UTC".into(), &its).unwrap();
+    let image = &plan.apps["notes"].runs["notes"].image;
+    assert!(image.starts_with("docker.io/example/notes:1.4.0@sha256:"));
+    // On a computer of the other kind it is that one's own build.
+    let versions = &of("folders").versions;
+    for (processor, digit) in [("amd64", "1"), ("arm64", "2")] {
+        let there = on(&[&tested::list(), versions], image, processor).unwrap();
+        assert!(there.ends_with(&digit.repeat(64)), "{there}");
+    }
 
     // Ours stand as they stood, whatever is wrong beside them.
     let beside = of("folders-wrong");

@@ -13,8 +13,7 @@
       "source": {
         "kind": "github",
         "at": "example/notes"
-      },
-      "data": "none"
+      }
     },
     "db": {
       "from": {
@@ -24,8 +23,7 @@
       "source": {
         "kind": "github",
         "at": "example/notes"
-      },
-      "data": "none"
+      }
     }
   },
   "runs": {

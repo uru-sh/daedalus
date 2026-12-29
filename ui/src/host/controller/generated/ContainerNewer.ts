@@ -5,4 +5,8 @@ export type ContainerNewer = { version: string,
  * It may change what the app keeps, so that the version before cannot
  * read it any more.
  */
-changes_data: boolean, };
+changes_data: boolean, 
+/**
+ * Why it cannot come now, a sentence; none where one press brings it.
+ */
+waits: string | null, };

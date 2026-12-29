@@ -1,0 +1,1 @@
+{ "id": "clock", "things": { "clock": { "from": { "kind": "image", "at": "ghcr.io/b/clock" } } } }

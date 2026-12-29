@@ -7,7 +7,7 @@ export type HomeApp = { id: string, name: string, does: string,
  */
 icon: string, 
 /**
- * In MB, on this computer's processor. 0: nobody measured it.
+ * In MB, on this computer's processor. 0: it has no build here.
  */
 download: number, memory: number, stands: Stands, 
 /**

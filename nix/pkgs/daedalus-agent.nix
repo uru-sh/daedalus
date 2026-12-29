@@ -48,10 +48,11 @@ let
         # they are there (build.rs `folders`, src/controller/home/apps.rs).
         folders.fileset
         ../lib/plan/assets
-        ../tested/images.json
+        ../tested/list.json
         (crate + "/controller-core")
         (crate + "/queries")
         (crate + "/names")
+        (crate + "/pins")
         (crate + "/tools")
         (crate + "/redact")
         (crate + "/store")

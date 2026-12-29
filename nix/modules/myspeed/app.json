@@ -7,8 +7,7 @@
   "things": {
     "myspeed": {
       "from": { "kind": "image", "at": "docker.io/germannewsmaker/myspeed" },
-      "source": { "kind": "github", "at": "gnmyt/myspeed" },
-      "data": "one-way"
+      "source": { "kind": "github", "at": "gnmyt/myspeed" }
     }
   },
   "runs": {

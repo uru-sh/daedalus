@@ -21,6 +21,47 @@ fn without(name: &str) -> Tree {
     tree
 }
 
+fn version(path: &str, value: Value) -> Tree {
+    with(
+        notes(),
+        "versions.json",
+        &format!("/things/notes{path}"),
+        value,
+    )
+}
+
+/// What the versions say beside the word that is wrong: the format of a
+/// version is not the folder's (agent/pins/README.md).
+#[test]
+fn a_version_is_a_pin() {
+    let read = |tree| {
+        read(From::Own, &[("notes", tree)])
+            .apps
+            .remove("notes")
+            .unwrap()
+    };
+    let first = |tree| {
+        let versions = read(tree).versions.unwrap();
+        let image = versions.images("linux-x64").next();
+        image.map(|(_, image)| image)
+    };
+    let digest = "1".repeat(64);
+    let of = |tag: &str| Some(format!("docker.io/example/notes:{tag}@sha256:{digest}"));
+    assert_eq!(first(notes()), of("1.4.0"));
+    assert_eq!(first(version("/version", json!("1.4.0+2"))), of("1.4.0"));
+    let tag = json!("docker.io/example/notes:v1.4.0-slim");
+    assert_eq!(first(version("/from", tag)), of("v1.4.0-slim"));
+    // A word from after this Daedalus is passed over, unless the version says
+    // that it cannot do without; then the one before it is the one.
+    assert_eq!(first(version("/colour", json!("red"))), of("1.4.0"));
+    let builds = json!({"linux-x64": {"digest": format!("sha256:{digest}"), "size": 5}});
+    let mut tree = version("/needs", json!(["convert"]));
+    assert_eq!(first(tree.clone()), None);
+    let before = json!([{"version": "1.3", "builds": builds}]);
+    tree = with(tree, "versions.json", "/things/notes/before", before);
+    assert_eq!(first(tree), of("1.3"));
+}
+
 fn packed(from: From, tree: Tree) -> Root {
     let files = tree.into_iter();
     Root::packed(
@@ -94,6 +135,27 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "The folder of Notes is gone, so it was stopped. Its data is still here (1.2 GB). Put the folder back, or delete the data"),
         (says::GONE, vec![home::gone("Notes", None)],
             "The folder of Notes is gone, so it was stopped. Its data is still here. Put the folder back, or delete the data"),
+        // ── a version that works ──
+        (says::NOT_A, own(version("/version", json!("v1.4.0"))),
+            "notes/versions.json, things.notes.version: this must be a version like 1.4.0, which starts with a digit"),
+        (says::NOT_A, own(version("/comesFrom", json!("old"))),
+            "notes/versions.json, things.notes.comesFrom: this must be a version like 1.4.0, which starts with a digit"),
+        (says::NOT_A, own(version("/from", json!("docker.io/example/other:1.4.0"))),
+            "notes/versions.json, things.notes.from: this must be docker.io/example/notes and its tag, like docker.io/example/notes:1.4.0"),
+        (says::NOT_A, own(version("/needs", json!(["Two words"]))),
+            "notes/versions.json, things.notes.needs: this must be words like convert or linux-2"),
+        (says::NOT_A, own(version("/builds/linux-x64/digest", json!("sha256:12"))),
+            "notes/versions.json, things.notes.builds.linux-x64.digest: this must be sha256: and 64 letters and digits"),
+        (says::NOT_A, own(version("/builds/linux-x64/size", json!(0))),
+            "notes/versions.json, things.notes.builds.linux-x64.size: this must be what is downloaded for it, in bytes"),
+        (says::MISSING, own(version("/builds/linux-x64/size", Value::Null)),
+            "notes/versions.json, things.notes: \"size\" is missing"),
+        (says::NOT_ONE_OF, own(version("/builds/linux-x86", json!({"digest": format!("sha256:{}", "1".repeat(64)), "size": 5}))),
+            "notes/versions.json, things.notes.builds: \"linux-x86\" is not one of linux-x64, linux-arm64. Did you mean \"linux-x64\"?"),
+        (says::NO_SUCH, own(with(notes(), "versions.json", "/things/clock", json!({"version": "1", "builds": {}}))),
+            "notes/versions.json, things: app.json, things, has no \"clock\""),
+        (says::NOT_A, own(with(notes(), "versions.json", "/format", json!(2))),
+            "notes/versions.json, format: this must be 1"),
         // ── the folder ──
         (says::NO_APP, own(without("app.json")),
             "notes: add app.json, which says what this app is"),
@@ -279,7 +341,7 @@ fn every_mistake_is_told_at_once() {
         [
             "notes/app.json, addresses.web.port: this must be a port, from 1 to 65535",
             "notes/app.json, runs.notes: \"enviroment\" is not a word here. Did you mean \"environment\"?",
-            "notes/app.json, things.notes.data: \"maybe\" is not one of none, same, one-way.",
+            "notes/app.json, things.notes: \"data\" is not a word here.",
             "notes/app.json: \"abuot\" is not a word here. Did you mean \"about\"?",
             "notes/app.json: \"name\" is missing",
             "notes: \"run.py\" is not a file Daedalus reads. A folder cannot bring a program: put it in the container",

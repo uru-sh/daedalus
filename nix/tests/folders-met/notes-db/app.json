@@ -13,8 +13,7 @@
       "source": {
         "kind": "github",
         "at": "example/notes"
-      },
-      "data": "none"
+      }
     }
   },
   "runs": {

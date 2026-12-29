@@ -161,7 +161,7 @@ server's (`src/controller/home.rs`, which has the table of its folders).
   the browser makes no passkey.
 - **The first apps** are those of `src/controller/home/starters.json`, carried
   by the runner of every computer (`src/controller/home/apps.rs`). Their versions
-  and sizes are the tested ones, in `nix/tested/images.json` and nowhere else. An
+  and sizes are the tested ones, in `nix/tested/list.json` and nowhere else. An
   app that is a folder with an `app.json` is there by itself with the name, the
   words and the picture its folder has, and `starters.json` only puts some first.
   The home's own folders are in `apps/` of its settings
@@ -858,11 +858,14 @@ what it was tried on.
   app's own `stopSeconds`.
 - **An app has no port of its own on the computer.** It is opened through the
   agent's front ([below](#opening-an-app)) and in no other way.
-- **An app runs a tested version**, by its fingerprint. `nix/tested/images.json`
-  is what a server has proven, and this agent carries the list it was built
-  with. The page of an app says its version and offers a newer one of the list;
-  one press (`containers update APP`) moves to it, and one that does not start
-  puts back the one before. An image the list does not know is left alone. One
+- **An app runs a tested version**, by its fingerprint. `nix/tested/list.json`
+  is what a server has proven. This agent carries the list it was built with, and
+  asks for a later, signed one once a day (`src/node/tested.rs`); what it does with
+  one that is old, not signed or not ours, and the key of the list, are in
+  [pins/README.md](pins/README.md). The page of an app says its version and offers a
+  newer one of the list; one press (`containers update APP`) moves to it, and one that
+  does not start puts back the one before. A newer one that cannot come here is named
+  with the reason. An image the list does not know is left alone. One
   with no build for this processor is refused before anything is downloaded.
 - **On a Mac** podman is in one small Linux the agent brings, updates and removes
   by itself ([macos/linux/README.md](macos/linux/README.md)); all of the above

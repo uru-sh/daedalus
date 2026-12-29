@@ -36,6 +36,7 @@ pub mod runners;
 #[cfg(unix)]
 pub mod santree;
 pub mod settings;
+pub mod tested;
 // The machine's own WireGuard tunnel to the box (macOS and Linux: none on
 // Windows in this version).
 #[cfg(any(target_os = "macos", target_os = "linux"))]

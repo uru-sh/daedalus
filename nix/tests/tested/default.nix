@@ -1,6 +1,6 @@
-# The versions a server has proven: how one gets into nix/tested/images.json
+# The versions a server has proven: how one gets into nix/tested/list.json
 # (test.sh), that NixOS reads the file as it reads a host's own lock, and that no
-# other file of `tree` writes a version of it (once.sh).
+# other file of `tree` writes a version of it (once.sh). What signs it: sign-test.sh.
 {
   pkgs,
   host,
@@ -9,23 +9,41 @@
 let
   inherit (pkgs) lib;
   read = import ../../platform/lib/tested-images.nix { inherit lib; };
-  shipped = read (builtins.readFile ../../tested/images.json);
-  # The first apps that a server has another for, and their own manifests.
-  others = read (
-    builtins.toJSON { images = (lib.importJSON ../../tested/images.json).withoutServer; }
+  list = lib.importJSON ../../tested/list.json;
+  shipped = read "linux-x64" list;
+  # The rest is what no server proves: the first apps that one has another for,
+  # by their own manifests, and the Linux of the Mac.
+  others = lib.mapAttrs (_: t: t.from) (
+    lib.filterAttrs (id: _: !(shipped ? ${id}) && id != "mac-linux") list.things
   );
   home = ../../../agent/src/controller/home;
-  offered = map (app: app.id) (lib.importJSON (home + "/starters.json")).apps;
+  # One whose folder was taken out is offered no more.
+  offered = lib.filter (id: public ? ${id} || builtins.pathExists (home + "/${id}.json")) (
+    map (app: app.id) (lib.importJSON (home + "/starters.json")).apps
+  );
   own = pin: (lib.importJSON (home + "/${pin}.json")).components;
   digest = "sha256:" + lib.concatStrings (lib.replicate 64 "e");
-  entry = {
-    repository = "ghcr.io/a/demo";
-    tag = "v1";
-    inherit digest;
-    download.amd64 = 4;
-    before = [ ];
+  # One of them, in a version made up here.
+  pin = lib.head (lib.attrNames shipped);
+  thing = {
+    version = "1";
+    from = "${public.${pin}}:v1";
+    builds.linux-x64 = {
+      inherit digest;
+      size = 4;
+    };
   };
-  one = e: read (builtins.toJSON { images.demo = e; });
+  one = id: t: read "linux-x64" (list // { things.${id} = t; });
+  # The apps that are folders, one of them in a group with a program beside it.
+  inFolders = import ../../platform/lib/tested-images.nix {
+    inherit lib;
+    modules = ./apps;
+  } "linux-x64" (list // { things = lib.mapAttrs (_: from: thing // { inherit from; }) at; });
+  at = {
+    clock = "ghcr.io/b/clock:1";
+    lamp = "ghcr.io/b/lamp:1";
+    lamp-db = "ghcr.io/b/db:1";
+  };
   catalog = import ../../lib/manifest/catalog.nix { inherit lib; } [ ../../modules ];
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
   # A folder's images are held under its ID, and under both for a part of it.
@@ -46,15 +64,15 @@ let
   inherit (host.config.fleet) images;
   locked = host.config.fleet.site.lockedImages;
 in
-assert (one entry).demo == "ghcr.io/a/demo:v1@${digest}";
-assert lib.all (e: !(builtins.tryEval (one e)).success) [
-  (entry // { digest = "sha256:12"; })
-  (removeAttrs entry [ "tag" ])
-];
-# Each is an image a public module names, of those that are here.
-assert lib.all (pin: !(public ? ${pin}) || lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (
-  lib.attrNames shipped
-);
+assert one pin thing == { ${pin} = "${public.${pin}}:v1@${digest}"; };
+assert inFolders == lib.mapAttrs (_: from: "${from}@${digest}") at;
+# What is no image of the public catalog, and what has no build for this processor.
+assert one "demo" thing == { };
+assert one pin (thing // { builds.linux-arm64 = thing.builds.linux-x64; }) == { };
+assert !(builtins.tryEval (one pin (thing // { builds.linux-x64.digest = "sha256:12"; }))).success;
+assert !(builtins.tryEval (read "linux-x64" (list // { format = 2; }))).success;
+# Each is an image the public catalog names.
+assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attrNames shipped);
 assert lib.all (
   pin:
   lib.elem pin offered
@@ -75,14 +93,19 @@ pkgs.runCommand "tested"
       pkgs.jq
       pkgs.diffutils
       pkgs.gawk
+      pkgs.openssl
     ];
     PROVE = ../../tested/prove.sh;
     CURL = ./curl.sh;
+    APPS = ./apps;
     ONCE = ./once.sh;
+    SIGN = ../../tested/sign.sh;
+    SIGNED = ../../../agent/src/node/tested/by-the-script.signed;
   }
   ''
     bash ${./test.sh}
     bash ${./once-test.sh}
+    bash ${./sign-test.sh}
     bash $ONCE ${tree}
     touch $out
   ''

@@ -7,8 +7,7 @@
   "things": {
     "notes": {
       "from": { "kind": "image", "at": "docker.io/example/notes" },
-      "source": { "kind": "github", "at": "example/notes" },
-      "data": "one-way"
+      "source": { "kind": "github", "at": "example/notes" }
     }
   },
   "runs": {

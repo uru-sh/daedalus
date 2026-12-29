@@ -69,7 +69,6 @@ pub struct Thing {
     /// What moves together with this one, always the same version.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub with: Vec<String>,
-    pub data: Data,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -99,16 +98,6 @@ pub enum News {
     Github,
     GithubTags,
     Image,
-}
-
-/// May the version before open what this one wrote?
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Data {
-    /// It keeps nothing.
-    None,
-    Same,
-    OneWay,
 }
 
 /// One container.

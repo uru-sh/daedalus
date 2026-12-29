@@ -1,5 +1,6 @@
 # prove-images CONFIG ENGINE: the versions a server has proven, written into
-# the engine's own list (images.json beside this file).
+# the list of tested versions (list.json beside this file; its format is
+# agent/pins/README.md).
 #
 # CONFIG is the server's configuration repository, ENGINE a checkout of this
 # one. Run on the server itself, by whoever runs its containers. A version is
@@ -8,29 +9,44 @@
 #     nightly restart, and
 #   - a container of exactly that image has run for an hour without a stop,
 #     and does not say it is unhealthy.
-# What is not proven keeps the entry it had, and `withoutServer` (a first app
-# that a server has another for) is not looked at.
+# What is not proven keeps the entry it had. What no server proves (a first app
+# that a server has another for, the Linux of the Mac) is not looked at.
 #
-# Only an image a module of the public catalog names, with its repository, is
-# looked at; of anything else in the lock only the number is said. The
+# Only an image the public catalog names, in a module or in an app's folder, is
+# looked at, from the repository it names; of anything else in the lock only the number is said. The
 # registry is asked without an account, so an image not everyone can download
 # never gets in.
-DAY=86400 HOUR=3600
+#
+# `data`, `comesFrom` and `needs` are written by hand. A new version keeps what
+# the one before said of where it may come from, and never that it opens the
+# same data: that is so of one version.
+DAY=86400 HOUR=3600 GOOD_FOR=90
 [ $# -eq 2 ] || { echo "usage: prove-images CONFIG ENGINE" >&2; exit 2; }
 config=$1 engine=$2
-list=$engine/nix/tested/images.json
+list=$engine/nix/tested/list.json
 now=${PROVE_NOW:-$(date +%s)}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failed=0
-: >"$work/proven"
 
 git -C "$config" show HEAD:site/images.lock.json >"$work/lock"
-jq -s '[.[] | (.components // {})[] | select(.pin and .repository) | {(.pin): .repository}] | add // {}' \
-  "$engine"/nix/modules/*/module.json >"$work/public"
+# The folders of apps, and those one level below in a group.
+folders=("$engine"/nix/modules/*/app.json)
+for group in "$engine"/nix/modules/*/group.json; do folders+=("${group%/*}"/*/app.json); done
+for file in "$engine"/nix/modules/*/module.json "${folders[@]}"; do
+  [ ! -e "$file" ] || cat "$file"
+done | jq -s '[.[] | .id as $id
+    | ((.components // {})[] | select(.pin and .repository) | {(.pin): .repository}),
+      ((.things // {}) | to_entries[]
+        | {(if .key == $id then .key else "\($id)-\(.key)" end): .value.from.at})]
+  | add // {}' >"$work/public"
 podman ps --format '{{.Image}} {{.StartedAt}} {{.Status}}' >"$work/running"
-# An entry whose module left the catalog goes.
-jq --slurpfile p "$work/public" '.images |= with_entries(select($p[0][.key] == .value.repository))' \
+# An entry whose module or folder left the catalog goes.
+jq --slurpfile p "$work/public" --slurpfile s "$engine/agent/src/controller/home/starters.json" '
+  [$s[0].apps[] | select(.onServer).id] as $others
+  | .things |= with_entries(select(.key as $k
+      | (.value.from | startswith("https://")) or ($others | index($k))
+        or (.value.from | sub(":[^:/]*$"; "")) == $p[0][$k]))' \
   "$list" >"$work/list"
 
 # fetch HOST PATH: from the registry's own address, asking for leave as anyone may. `at` is its caller's folder.
@@ -51,8 +67,8 @@ fetch() {
   curl -fsSL --max-time 60 -H "Accept: $kinds" -H "@$at/header" "$url"
 }
 
-# download REPOSITORY TAG DIGEST: {"amd64": MB, "arm64": MB}, what there is of the two.
-download() {
+# builds REPOSITORY TAG DIGEST: {"linux-x64": {digest, size}, "linux-arm64": …}, what there is of the two.
+builds() {
   local host=${1%%/*} name=${1#*/} top arch own config_blob at
   at=$(mktemp -d -p "$work")
   [ "$host" != docker.io ] || host=registry-1.docker.io
@@ -65,7 +81,7 @@ download() {
     fi
     config_blob=$(jq -r '.config.digest' <<<"$top")
     arch=$(fetch "$host" "$name/blobs/$config_blob" | jq -r 'select(.os == "linux").architecture') || return 1
-    jq -c --arg a "$arch" "{(\$a): $SIZE} | $BOTH" <<<"$top"
+    jq -c --arg a "$arch" --arg d "$3" "$BUILD | $BOTH" <<<"$top"
     return
   fi
   for arch in amd64 arm64; do
@@ -73,70 +89,91 @@ download() {
       'first(.manifests[] | select(.platform.os == "linux" and .platform.architecture == $a)).digest // empty' <<<"$top")
     [ -n "$own" ] || continue
     fetch "$host" "$name/manifests/$own" >"$at/own" || return 1
-    jq -c --arg a "$arch" "{(\$a): $SIZE}" "$at/own"
+    jq -c --arg a "$arch" --arg d "$own" "$BUILD" "$at/own"
   done | jq -sc "add // {} | $BOTH"
 }
-SIZE='([.layers[].size] | add / 1000000 | floor)'
-BOTH='with_entries(select(.key == ("amd64", "arm64"))) | if . == {} then error("no build for amd64 or arm64") else . end'
+BUILD='{(({amd64: "linux-x64", arm64: "linux-arm64"}[$a]) // "none"): {digest: $d, size: ([.layers[].size, (.config.size // 0)] | add)}}'
+BOTH='del(.none) | if . == {} then error("no build for amd64 or arm64") else . end'
 
 # not PIN WHY
 not() { echo "$1: not taken, $2"; }
 
+# unproven REPOSITORY TAG DIGEST: why it is not, if it is not.
+unproven() {
+  local since
+  since=$(git -C "$config" log -1 --format=%ct -S"$3" HEAD -- site/images.lock.json)
+  if [ $((now - since)) -lt $DAY ]; then
+    echo "the lock has had $2 for less than a day"
+    return
+  fi
+  # Podman says docker.io/a/b@sha256:…, with or without the tag.
+  awk -v r="$1" -v d="$3" -v now="$now" -v hour="$HOUR" '
+    index($1, r) == 1 && substr($1, length($1) - length(d) + 1) == d {
+      n++; if ($0 ~ /unhealthy/) sick = 1; if (now - $2 < hour) young = 1 }
+    END { print !n ? "it does not run here" : sick ? "it says it is unhealthy" : young ? "it started less than an hour ago" : "" }
+  ' "$work/running"
+}
+
 while IFS=$'\t' read -r pin wanted repository tag digest; do
-  had=$(jq -r --arg p "$pin" '.images[$p].digest // ""' "$work/list")
   if [ -z "$digest" ]; then
     not "$pin" "the lock does not have it"
   elif [ "$repository" != "$wanted" ]; then
-    not "$pin" "the lock has another image than the module names"
-  elif [ "$digest" = "$had" ]; then
-    echo "$pin: $tag, as before"
+    not "$pin" "the lock has another image than the catalog names"
   else
-    since=$(git -C "$config" log -1 --format=%ct -S"$digest" HEAD -- site/images.lock.json)
-    # Podman says docker.io/a/b@sha256:…, with or without the tag.
-    ran=$(awk -v r="$repository" -v d="$digest" -v now="$now" -v hour="$HOUR" '
-      index($1, r) == 1 && substr($1, length($1) - length(d) + 1) == d {
-        n++; if ($0 ~ /unhealthy/) sick = 1; if (now - $2 < hour) young = 1 }
-      END { print !n ? "it does not run here" : sick ? "it says it is unhealthy" : young ? "it started less than an hour ago" : "" }
-    ' "$work/running")
-    if [ $((now - since)) -lt $DAY ]; then
-      not "$pin" "the lock has had $tag for less than a day"
-    elif [ -n "$ran" ]; then
-      not "$pin" "$ran"
-    else
-      printf "%s\t%s\t%s\t%s\n" "$pin" "$repository" "$tag" "$digest" >>"$work/proven"
-      # All at once: each asks its registry several times.
-      # Half an answer is none, or a build would seem to be missing.
-      { download "$repository" "$tag" "$digest" || : >"$work/$pin.sizes"; } >"$work/$pin.sizes" 2>"$work/$pin.why" &
+    why=$(unproven "$repository" "$tag" "$digest")
+    had=$(jq -r --arg p "$pin" '.things[$p].from // ""' "$work/list")
+    if [ -n "$why" ] && [ "$had" != "$repository:$tag" ]; then
+      not "$pin" "$why"
+      continue
     fi
+    printf "%s\t%s\t%s\t%s\n" "$pin" "$repository" "$tag" "$why" >>"$work/asked"
+    # All at once: each asks its registry several times.
+    # Half an answer is none, or a build would seem to be missing.
+    { builds "$repository" "$tag" "$digest" || : >"$work/$pin.builds"; } >"$work/$pin.builds" 2>"$work/$pin.why" &
   fi
 done < <(jq -r --slurpfile l "$work/lock" \
   'to_entries[] | $l[0].images[.key] as $i | [.key, .value, $i.repository // "-", $i.tag // "-", $i.digest // ""] | @tsv' \
   "$work/public")
 wait
 
-while IFS=$'\t' read -r pin repository tag digest; do
-  sizes=$(cat "$work/$pin.sizes")
-  if [ -z "$sizes" ]; then
+touch "$work/asked"
+while IFS=$'\t' read -r pin repository tag why; do
+  if [ ! -s "$work/$pin.builds" ]; then
     not "$pin" "its registry did not say what $tag is"
     cat "$work/$pin.why" >&2
     failed=1
     continue
   fi
-  # `before`, newest first, is what a computer may be moved on from. When the
-  # server went back to an earlier one, those after it are not in it: what they
-  # wrote the earlier one may not open.
-  jq --arg p "$pin" --arg r "$repository" --arg t "$tag" --arg d "$digest" --argjson s "$sizes" '
-    (.images[$p] // {before: []}) as $old
-    | ([$old.digest // empty] + $old.before) as $all
-    | .images[$p] = {repository: $r, tag: $t, digest: $d, download: $s,
-        before: (if $all | index($d) then $all[($all | index($d)) + 1:] else $all end)}
-  ' "$work/list" >"$work/next"
+  if jq -e --arg p "$pin" --arg f "$repository:$tag" --slurpfile b "$work/$pin.builds" \
+    '.things[$p] | .from == $f and .builds == $b[0]' "$work/list" >/dev/null; then
+    echo "$pin: $tag, as before"
+    continue
+  elif [ -n "$why" ]; then
+    not "$pin" "$why"
+    continue
+  fi
+  # The same tag of another build is the same version, built again. What is no
+  # longer before the version now is of no use to it.
+  jq --arg p "$pin" --arg f "$repository:$tag" --arg t "$tag" --slurpfile b "$work/$pin.builds" '
+    (.things[$p] // {}) as $old
+    | ($old.version // "" | split("+")) as $was
+    | (if $old.from == $f then "\($was[0])+\(($was[1] // "0" | tonumber) + 1)"
+       else $t | capture("(?<v>[0-9].*)").v end) as $version
+    | [$old.before[]? | select(.version != $version and .from != $f)] as $before
+    | .things[$p] = ({version: $version, from: $f, builds: $b[0]}
+        + (if $old.data == "none" then {data: "none"} else {} end)
+        + ($old | with_entries(select(.key == ("comesFrom", "needs") and .value != $version)))
+        + (if $before == [] then {} else {before: $before} end))
+  ' "$work/list" >"$work/next" || { not "$pin" "$tag is not a version"; failed=1; continue; }
   mv "$work/next" "$work/list"
   echo "$pin: $tag, taken"
-done <"$work/proven"
+done <"$work/asked"
 
 jq -r --slurpfile p "$work/public" '[.images | keys[] | select($p[0][.] == null)] | length
   | "\(.) more in the lock are not images of the public catalog, and stay out"' "$work/lock"
-jq -S . "$work/list" >"$work/next"
-cmp -s "$work/next" "$list" || cat "$work/next" >"$list"
+if [ "$(jq -Sc .things "$work/list")" != "$(jq -Sc .things "$list")" ]; then
+  jq -S --argjson now "$now" --argjson days "$GOOD_FOR" \
+    '.made = ($now | todate) | .until = ($now + $days * 86400 | strftime("%Y-%m-%d"))' "$work/list" >"$work/next"
+  cat "$work/next" >"$list"
+fi
 exit $failed

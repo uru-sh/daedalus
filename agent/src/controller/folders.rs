@@ -4,10 +4,11 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context, Result};
 use daedalus_folders::{walk, From, Index, Root, Tree};
+use daedalus_pins::{List, FORMAT};
 use daedalus_plan::folder;
 use serde::Serialize;
 use serde_json::Value;
@@ -22,6 +23,9 @@ pub struct Folders {
     pub index: Index,
     /// What the resolver reads for each, by ID.
     pub manifests: BTreeMap<String, Value>,
+    /// What the home's own say of their versions, as the tested list says it
+    /// of ours. It is never fetched, so it has no day.
+    pub versions: Arc<List>,
 }
 
 /// What a page needs to name an app: nothing of it is a secret.
@@ -61,7 +65,18 @@ impl Folders {
             .collect();
         let mut index = walk(&roots);
         let manifests = folder::manifests(&mut index);
-        Self { index, manifests }
+        let own = index.apps.values().filter(|e| e.from == From::Own);
+        let versions = List {
+            format: FORMAT,
+            made: String::new(),
+            until: String::new(),
+            things: own.flat_map(folder::versions).collect(),
+        };
+        Self {
+            index,
+            manifests,
+            versions: Arc::new(versions),
+        }
     }
 
     pub fn named(&self) -> Vec<Named> {

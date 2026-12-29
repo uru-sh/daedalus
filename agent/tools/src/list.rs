@@ -6,46 +6,33 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::file::Print;
-use crate::version;
-
-pub const SCHEMA: u32 = 1;
+use daedalus_pins::{Release, Thing, FORMAT};
 
 /// The home's own line under `computers`: it has no id of its own there.
 pub const HOME: &str = "home";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct List {
-    pub schema_version: u32,
-    pub tools: BTreeMap<String, Entry>,
+    pub format: u32,
+    pub things: BTreeMap<String, Entry>,
 }
 
 impl Default for List {
     fn default() -> Self {
         Self {
-            schema_version: SCHEMA,
-            tools: BTreeMap::new(),
+            format: FORMAT,
+            things: BTreeMap::new(),
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Entry {
+    /// The one before is there to go back to.
     #[serde(flatten)]
-    pub now: Release,
-    /// The one before, to go back to.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub before: Option<Release>,
+    pub thing: Thing,
     /// The computers that have it, by id (`HOME` for the home).
     pub computers: BTreeMap<String, Mode>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Release {
-    pub version: String,
-    pub builds: BTreeMap<String, Print>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,15 +80,6 @@ pub fn valid_computer(id: &str) -> bool {
     id == HOME || (id.len() == 16 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
-impl Release {
-    pub fn check(&self) -> Result<(), String> {
-        if !version::valid(&self.version) {
-            return Err(format!("{:?} is not a version", self.version));
-        }
-        self.builds.values().try_for_each(|p| p.check().map(|_| ()))
-    }
-}
-
 impl List {
     pub fn read(text: &[u8]) -> Result<Self, String> {
         let list: Self = serde_json::from_slice(text).map_err(|e| format!("tools.json: {e}"))?;
@@ -110,18 +88,15 @@ impl List {
     }
 
     pub fn check(&self) -> Result<(), String> {
-        if self.schema_version != SCHEMA {
-            return Err(format!("tools.json has format {}", self.schema_version));
+        if self.format != FORMAT {
+            return Err(format!("tools.json has format {}", self.format));
         }
-        for (id, e) in &self.tools {
+        for (id, e) in &self.things {
             let at = |m: String| format!("{id}: {m}");
             if crate::find(id).is_none() {
                 return Err(at("there is no file for this tool".into()));
             }
-            e.now.check().map_err(at)?;
-            if let Some(b) = &e.before {
-                b.check().map_err(at)?;
-            }
+            e.thing.check().map_err(at)?;
             if let Some(c) = e.computers.keys().find(|c| !valid_computer(c)) {
                 return Err(at(format!("{c:?} is not a computer")));
             }
@@ -141,10 +116,10 @@ impl List {
             Some(Wanted {
                 tool: id.clone(),
                 mode: *e.computers.get(computer)?,
-                release: e.now.clone(),
+                release: e.thing.now.clone(),
             })
         };
-        self.tools.iter().filter_map(mine).collect()
+        self.things.iter().filter_map(mine).collect()
     }
 
     /// The versions a change needs that the list does not hold, by tool:
@@ -153,14 +128,18 @@ impl List {
         match change {
             Change::Update { tools } => tools
                 .iter()
-                .filter(|(id, v)| self.tools.get(*id).is_none_or(|e| e.now.version != **v))
+                .filter(|(id, v)| {
+                    self.things
+                        .get(*id)
+                        .is_none_or(|e| e.thing.now.version != **v)
+                })
                 .map(|(id, v)| (id.clone(), v.clone()))
                 .collect(),
             Change::Add {
                 tool,
                 version: Some(v),
                 ..
-            } if !self.tools.contains_key(tool) => [(tool.clone(), v.clone())].into(),
+            } if !self.things.contains_key(tool) => [(tool.clone(), v.clone())].into(),
             _ => BTreeMap::new(),
         }
     }
@@ -173,7 +152,7 @@ impl List {
     ) -> Result<Self, String> {
         let mut next = self.clone();
         let entry = |list: &Self, id: &str| {
-            list.tools
+            list.things
                 .get(id)
                 .cloned()
                 .ok_or_else(|| format!("{id} is not on the list"))
@@ -184,25 +163,29 @@ impl List {
                     let e = entry(&next, id)?;
                     if let Some(r) = found.get(id) {
                         let moved = Entry {
-                            before: Some(e.now),
-                            now: r.clone(),
+                            thing: Thing {
+                                now: r.clone(),
+                                before: vec![e.thing.now],
+                            },
                             computers: e.computers,
                         };
-                        next.tools.insert(id.clone(), moved);
+                        next.things.insert(id.clone(), moved);
                     }
                 }
             }
             Change::Back { tool } => {
                 let e = entry(&next, tool)?;
-                let before = e
-                    .before
+                let mut before = e.thing.before.into_iter();
+                let before = (before.next())
                     .ok_or_else(|| format!("{tool} has no version before this one"))?;
                 let back = Entry {
-                    now: before,
-                    before: Some(e.now),
+                    thing: Thing {
+                        now: before,
+                        before: vec![e.thing.now],
+                    },
                     computers: e.computers,
                 };
-                next.tools.insert(tool.clone(), back);
+                next.things.insert(tool.clone(), back);
             }
             Change::Add {
                 tool,
@@ -210,27 +193,29 @@ impl List {
                 mode,
                 ..
             } => {
-                let mut e = match next.tools.get(tool) {
+                let mut e = match next.things.get(tool) {
                     Some(e) => e.clone(),
                     None => Entry {
-                        now: found
-                            .get(tool)
-                            .cloned()
-                            .ok_or_else(|| format!("no version of {tool} was named"))?,
-                        before: None,
+                        thing: Thing {
+                            now: found
+                                .get(tool)
+                                .cloned()
+                                .ok_or_else(|| format!("no version of {tool} was named"))?,
+                            before: vec![],
+                        },
                         computers: BTreeMap::new(),
                     },
                 };
                 e.computers.insert(computer.clone(), *mode);
-                next.tools.insert(tool.clone(), e);
+                next.things.insert(tool.clone(), e);
             }
             Change::Remove { tool, computer } => {
                 let mut e = entry(&next, tool)?;
                 e.computers.remove(computer);
                 if e.computers.is_empty() {
-                    next.tools.remove(tool);
+                    next.things.remove(tool);
                 } else {
-                    next.tools.insert(tool.clone(), e);
+                    next.things.insert(tool.clone(), e);
                 }
             }
         }
@@ -263,6 +248,7 @@ pub fn words(change: &Change) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::file::Print;
 
     const MAC: &str = "07122fc9eb01b748";
 
@@ -272,11 +258,13 @@ mod tests {
             builds: [(
                 "linux-x64".to_string(),
                 Print {
-                    sha256: "ab".repeat(32),
+                    digest: format!("sha256:{}", "ab".repeat(32)),
                     size: 10,
+                    unpacked: None,
                 },
             )]
             .into(),
+            ..Default::default()
         }
     }
     fn found(v: &str) -> BTreeMap<String, Release> {
@@ -341,7 +329,7 @@ mod tests {
         let one = list.changed(&off(MAC), &BTreeMap::new()).unwrap();
         assert!(one.of(MAC).is_empty() && one.of(HOME).len() == 1);
         let none = one.changed(&off(HOME), &BTreeMap::new()).unwrap();
-        assert!(none.tools.is_empty());
+        assert!(none.things.is_empty());
     }
 
     #[test]
@@ -359,7 +347,7 @@ mod tests {
             ("1.0.0", "../1.0.0"),
             (MAC, "my mac"),
             (&"ab".repeat(32), "ab"),
-            ("\"schemaVersion\": 1", "\"schemaVersion\": 2"),
+            ("\"format\": 1", "\"format\": 2"),
             ("\"install\"", "\"replace\""),
         ] {
             assert!(good.contains(from), "{from}");

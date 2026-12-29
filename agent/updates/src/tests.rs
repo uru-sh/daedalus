@@ -1269,20 +1269,24 @@ fn claude_page(v: &str) -> String {
 
 /// Codex 1.0.0 on `computers`, Claude Code 2.0.0 on the home.
 fn tools_list(computers: &[&str]) -> String {
+    use daedalus_pins::{Release, Thing};
     use daedalus_tools::{find, list::*, maker::builds};
     let release = |id: &str, v: &str, page: String| Release {
         version: v.into(),
         builds: builds(find(id).unwrap(), v, page.as_bytes()).unwrap(),
+        ..Default::default()
     };
     let entry = |now, on: &[&str]| Entry {
-        now,
-        before: None,
+        thing: Thing {
+            now,
+            before: vec![],
+        },
         computers: on.iter().map(|c| (c.to_string(), Mode::Install)).collect(),
     };
     let codex = release("codex", "1.0.0", codex_page("1.0.0"));
     let claude = release("claude-code", "2.0.0", claude_page("2.0.0"));
     let list = List {
-        tools: BTreeMap::from([
+        things: BTreeMap::from([
             ("codex".into(), entry(codex, computers)),
             ("claude-code".into(), entry(claude, &[HOME])),
         ]),
@@ -1397,11 +1401,8 @@ fn a_tool_the_home_does_not_have_moves_without_a_rebuild() {
     };
     assert_eq!(*before, tools_list(&[LAPTOP]));
     let next = daedalus_tools::list::List::read(after.as_bytes()).unwrap();
-    assert_eq!(next.tools["codex"].now.version, "1.1.0");
-    assert_eq!(
-        next.tools["codex"].before.as_ref().unwrap().version,
-        "1.0.0"
-    );
+    assert_eq!(next.things["codex"].thing.now.version, "1.1.0");
+    assert_eq!(next.things["codex"].thing.before[0].version, "1.0.0");
     assert_eq!(
         f.log[4],
         Effect::Commit {

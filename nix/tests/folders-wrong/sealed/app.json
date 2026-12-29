@@ -7,8 +7,7 @@
   "things": {
     "sealed": {
       "from": { "kind": "image", "at": "docker.io/example/sealed" },
-      "source": { "kind": "github", "at": "example/notes" },
-      "data": "one-way"
+      "source": { "kind": "github", "at": "example/notes" }
     }
   },
   "runs": {

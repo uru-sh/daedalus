@@ -1,5 +1,5 @@
 {
-  "about": "What a new home offers first, in this order: a choice. What an app is, it says itself in its folder; `does` and `memoryMb` are here only for one that is not a folder of the contract yet (17.10). Which version, and what it downloads, is in nix/tested/images.json, by the same id.",
+  "about": "What a new home offers first, in this order: a choice. What an app is, it says itself in its folder; `does` and `memoryMb` are here only for one that is not a folder of the contract yet (17.10). Which version, and what it downloads, is in nix/tested/list.json, by the same id.",
   "apps": [
     {
       "id": "stirling-pdf",

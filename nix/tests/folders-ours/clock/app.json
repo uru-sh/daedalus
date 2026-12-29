@@ -7,8 +7,7 @@
   "things": {
     "clock": {
       "from": { "kind": "image", "at": "docker.io/example/clock" },
-      "source": { "kind": "github", "at": "example/notes" },
-      "data": "one-way"
+      "source": { "kind": "github", "at": "example/notes" }
     }
   },
   "runs": {

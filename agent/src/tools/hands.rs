@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use daedalus_tools::file::Print;
+use daedalus_tools::file::{sha256, Print};
 use daedalus_tools::found::{Copy, Run};
 use daedalus_tools::{maker, version, Tool};
 
@@ -131,7 +131,7 @@ impl Net for Web {
     fn download(&self, url: &str, to: &Path, print: &Print) -> Result<(), String> {
         let answer = (crate::http::https_downloads().get(url).call())
             .map_err(|e| format!("the download did not start: {}", e.kind()))?;
-        let sha = print.check()?;
+        let sha = sha256(print)?;
         kept(answer.into_reader(), to, print.size, &sha)
     }
 }

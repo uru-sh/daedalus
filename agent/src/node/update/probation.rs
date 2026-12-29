@@ -102,10 +102,17 @@ pub fn on_start() -> Start {
             going.rolled_back = Some(r.clone());
             going.save();
             // The agent that comes back reads the words it wrote.
-            if let Err(e) = crate::node::moved::back(&crate::core::paths::config_path()) {
+            let config = crate::core::paths::config_path();
+            if let Err(e) = crate::node::moved::back(&config) {
                 tracing::warn!("config.toml keeps the words of today: {e:#}");
             }
             let done = roll_back();
+            if done.is_err() {
+                // This one stays, and reads its own.
+                if let Err(e) = crate::node::moved::config(&config) {
+                    tracing::warn!("config.toml keeps the words of before: {e:#}");
+                }
+            }
             state.last_update_result = Some(match &done {
                 Ok(()) => format!(
                     "{} rolled back to {}: it started {} times without proving itself",

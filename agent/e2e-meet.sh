@@ -19,7 +19,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cargo="${E2E_CARGO:-/tmp/agent-cargo}"
-target="${E2E_TARGET:-/tmp/e2e-meet-target}"
+target="${E2E_TARGET:-${DEV_BUILD:-/tmp}/e2e-meet-target}"
 first="${E2E_NET:-221}"
 image=localhost/e2e-meet
 name=meet.example.org

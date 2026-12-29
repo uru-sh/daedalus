@@ -66,7 +66,7 @@ fn a_computer_that_joined_with_an_older_agent_is_served_as_before() {
     assert_eq!(heard.offers, ["remote-control"]);
 }
 
-/// The real thing: `OLD_AGENT` names a released 0.46 or 0.47 binary, which
+/// The real thing: `OLD_AGENT` names a released binary of before 0.52, which
 /// joins this server from a config.toml of its own, and starts again from one
 /// this release wrote.
 #[test]
@@ -130,6 +130,8 @@ fn a_released_older_agent_joins_and_comes_back() {
         wait_for("it to go", 20, || {
             !ctl.registry.list().iter().any(|n| n.connected)
         });
+        let heard = ctl.registry.get(&n.id, true).unwrap().hello.unwrap();
+        assert!(heard.offers("models") && heard.offers("inventory"));
         // This release was there for a moment and wrote the file its way.
         let cfg: Config = toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         std::fs::write(&file, toml::to_string_pretty(&cfg).unwrap()).unwrap();

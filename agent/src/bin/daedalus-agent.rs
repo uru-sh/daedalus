@@ -357,9 +357,11 @@ fn install_os(args: &[String]) -> Result<()> {
     }) {
         daedalus_agent::node::pair::forget_last_box();
     }
-    let mut cfg = config::Config::default();
-    cfg.settings_key = pairing.map(|p| p.pin);
-    cfg.settings_address = controller;
+    let cfg = config::Config {
+        settings_key: pairing.map(|p| p.pin),
+        settings_address: controller,
+        ..Default::default()
+    };
     #[cfg(not(target_os = "macos"))]
     os::svc::install(&cfg)?;
     #[cfg(target_os = "macos")]

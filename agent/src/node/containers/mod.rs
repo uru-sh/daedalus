@@ -51,7 +51,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use daedalus_plan::document::{Plan, Runner};
-use daedalus_plan::places::Places;
 use serde::{Deserialize, Serialize};
 
 use crate::core::allow::Entry;

@@ -1,0 +1,21 @@
+[package]
+name = "daedalus-folders"
+version = "0.1.0"
+edition = "2021"
+# The agent's (../Cargo.toml): one rustc for everything built from here.
+rust-version = "1.95"
+description = "Reads the folders of apps: each one whole, or the sentences that say why not."
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+# Nix builds this with daedalus-plan while it evaluates: every dependency added
+# here is compiled then.
+[dependencies]
+daedalus-pins = { path = "../pins" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The place of a mistake in a file, which serde alone does not say.
+serde_path_to_error = "0.1"

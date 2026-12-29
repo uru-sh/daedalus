@@ -1,7 +1,7 @@
 // Value formatting, pure and client-safe — components import it too.
 //
 // The category loaders format on the server, where the number is read: the
-// unit is part of what a source means — `myspeed_download` is Mbps,
+// unit is part of what a source means — a speed test's download is Mbps,
 // `container_memory_usage_bytes` is bytes, a Jellyfin tick is 100ns — and the
 // component that renders a number has no way to know which.
 //

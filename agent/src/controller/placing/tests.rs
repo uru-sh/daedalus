@@ -1,5 +1,6 @@
 //! What the apps of the catalog say of themselves, read as they are in the tree.
 use super::*;
+use crate::controller::folders::Folders;
 use serde_json::json;
 use std::path::Path;
 
@@ -9,13 +10,16 @@ const SERVER: &str = "server";
 pub(crate) fn catalog() -> Placing {
     let modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nix/modules");
     let (mut apps, mut images) = (BTreeMap::new(), BTreeMap::new());
+    let mut all = Folders::read(std::iter::empty()).manifests;
     for folder in std::fs::read_dir(modules).unwrap() {
         let folder = folder.unwrap().path();
         let id = folder.file_name().unwrap().to_str().unwrap().to_owned();
-        let Ok(text) = std::fs::read_to_string(folder.join("module.json")) else {
-            continue;
-        };
-        let manifest = daedalus_plan::manifest::parse(&id, &text).unwrap();
+        if let Ok(text) = std::fs::read_to_string(folder.join("module.json")) {
+            let manifest = daedalus_plan::manifest::parse(&id, &text).unwrap();
+            all.insert(id, manifest);
+        }
+    }
+    for (id, manifest) in all {
         if manifest["kind"] != "app" {
             continue;
         }
@@ -44,6 +48,7 @@ pub(crate) fn catalog() -> Placing {
         domains: BTreeMap::new(),
         models: false,
         apps,
+        own: None,
     }
 }
 
@@ -63,6 +68,32 @@ impl Placing {
     }
 }
 
+/// An app of the home's own folder has a build for each processor, and gets
+/// the one of the computer it goes to.
+#[test]
+fn an_app_of_the_home_gets_the_build_of_that_computer() {
+    let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/tests/folders");
+    let folders = Folders::read(std::iter::once(at.into()));
+    let mut all = catalog();
+    let notes = &folders.index.apps["notes"];
+    let images = daedalus_plan::folder::images(notes, "linux-x64");
+    all.images.extend(images);
+    all.own = Some(folders.versions);
+    let entry = Entry {
+        enabled: true,
+        folders: vec![],
+        settings: Some(Map::new()),
+        files: notes.files.clone(),
+        manifest: folders.manifests["notes"].clone(),
+    };
+    all.apps.insert("notes".into(), entry);
+    for (processor, digit) in [("amd64", "1"), ("arm64", "2")] {
+        let plan = all.plan("notes", "studio", Some(processor), &[]).unwrap();
+        let image = &plan.apps["notes"].runs["notes"].image;
+        assert!(image.ends_with(&digit.repeat(64)), "{processor}: {image}");
+    }
+}
+
 #[test]
 fn an_app_says_itself_whether_another_computer_can_run_it() {
     let all = catalog();
@@ -73,7 +104,11 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
             why => cannot.extend(why.iter().map(|w| (id.as_str(), w.clone()))),
         }
     }
-    assert_eq!(can, ["memos", "metube", "myspeed", "stirling-pdf"]);
+    // A folder of the contract runs anywhere, and one of before says it itself.
+    let folders = Folders::read(std::iter::empty()).manifests;
+    can.retain(|id| !folders.contains_key(*id));
+    assert_eq!(can, ["memos", "metube", "stirling-pdf"]);
+    assert!(folders.keys().all(|id| all.cannot(id).is_empty()));
     // What an app of NixOS needs of it is said, never an app's or a file's word.
     let why = |id: &str| all.cannot(id).join(" ");
     assert_eq!(

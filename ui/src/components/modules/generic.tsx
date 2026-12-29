@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { called } from '../../lib/called'
 import { cn } from '../../lib/cn'
 import type { UpdateNotes } from '../../lib/dashboard/update-rows'
+import { folderOf, notYet, pictureAt } from '../../lib/folders'
 import { DASH } from '../../lib/format'
 import { pageLogs } from '../../lib/modules/page-logs'
 import type { ModulePage } from '../../lib/operation-types'
@@ -38,7 +39,11 @@ const SHIPPED_MARK = /^icon-[a-z0-9-]+\.(?:svg|png)$/
 
 export function GenericModulePage({ page }: { page: GenericPage }) {
   const s = page.subject
-  const logo = SHIPPED_MARK.test(s.icon) ? `/${s.icon}` : '/apple-icon.png'
+  const logo = SHIPPED_MARK.test(s.icon)
+    ? `/${s.icon}`
+    : folderOf(page.module) !== undefined
+      ? pictureAt(s.icon)
+      : '/apple-icon.png'
   const notes = useNotes(page.enabled ? s.runs : [])
   const health = useHealth(page.enabled ? s.services.map((x) => x.name) : [])
   const main = s.runs[0] === undefined ? undefined : notes[s.runs[0]]
@@ -101,6 +106,12 @@ export function GenericModulePage({ page }: { page: GenericPage }) {
           </>
         }
       />
+
+      {notYet(page.module).map((s) => (
+        <p key={s} className="explain">
+          {s}
+        </p>
+      ))}
 
       <div className="flex flex-col gap-11">
         {page.actions.length > 0 && (

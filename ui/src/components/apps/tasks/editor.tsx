@@ -35,7 +35,7 @@ type Arg = { key: number; value: string }
  * (lib/tasks.ts), and the expansion is shown — so the operator reads the exact
  * minute the timer will elapse, on this app's own stable minute, which is
  * never :00. Writing `hourly` through would be accepted by systemd and would
- * fire in myspeed's DNS blackout; the boundary refuses it, and so does nix.
+ * fire in the hourly speed test's DNS blackout; the boundary refuses it, and so does nix.
  *
  * The command is argv, entered one argument per box. A single free-text line
  * split on spaces cannot express `["echo", "a b"]`, and the failure is silent:

@@ -12,8 +12,8 @@
 # What is not proven keeps the entry it had. What no server proves (a first app
 # that a server has another for, the Linux of the Mac) is not looked at.
 #
-# Only an image a module of the public catalog names, with its repository, is
-# looked at; of anything else in the lock only the number is said. The
+# Only an image the public catalog names, in a module or in an app's folder, is
+# looked at, from the repository it names; of anything else in the lock only the number is said. The
 # registry is asked without an account, so an image not everyone can download
 # never gets in.
 #
@@ -30,10 +30,18 @@ trap 'rm -rf "$work"' EXIT
 failed=0
 
 git -C "$config" show HEAD:site/images.lock.json >"$work/lock"
-jq -s '[.[] | (.components // {})[] | select(.pin and .repository) | {(.pin): .repository}] | add // {}' \
-  "$engine"/nix/modules/*/module.json >"$work/public"
+# The folders of apps, and those one level below in a group.
+folders=("$engine"/nix/modules/*/app.json)
+for group in "$engine"/nix/modules/*/group.json; do folders+=("${group%/*}"/*/app.json); done
+for file in "$engine"/nix/modules/*/module.json "${folders[@]}"; do
+  [ ! -e "$file" ] || cat "$file"
+done | jq -s '[.[] | .id as $id
+    | ((.components // {})[] | select(.pin and .repository) | {(.pin): .repository}),
+      ((.things // {}) | to_entries[]
+        | {(if .key == $id then .key else "\($id)-\(.key)" end): .value.from.at})]
+  | add // {}' >"$work/public"
 podman ps --format '{{.Image}} {{.StartedAt}} {{.Status}}' >"$work/running"
-# An entry whose module left the catalog goes.
+# An entry whose module or folder left the catalog goes.
 jq --slurpfile p "$work/public" --slurpfile s "$engine/agent/src/controller/home/starters.json" '
   [$s[0].apps[] | select(.onServer).id] as $others
   | .things |= with_entries(select(.key as $k
@@ -110,7 +118,7 @@ while IFS=$'\t' read -r pin wanted repository tag digest; do
   if [ -z "$digest" ]; then
     not "$pin" "the lock does not have it"
   elif [ "$repository" != "$wanted" ]; then
-    not "$pin" "the lock has another image than the module names"
+    not "$pin" "the lock has another image than the catalog names"
   else
     why=$(unproven "$repository" "$tag" "$digest")
     had=$(jq -r --arg p "$pin" '.things[$p].from // ""' "$work/list")

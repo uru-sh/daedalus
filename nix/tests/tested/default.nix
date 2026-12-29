@@ -17,7 +17,10 @@ let
     lib.filterAttrs (id: _: !(shipped ? ${id}) && id != "mac-linux") list.things
   );
   home = ../../../agent/src/controller/home;
-  offered = map (app: app.id) (lib.importJSON (home + "/starters.json")).apps;
+  # One whose folder was taken out is offered no more.
+  offered = lib.filter (id: public ? ${id} || builtins.pathExists (home + "/${id}.json")) (
+    map (app: app.id) (lib.importJSON (home + "/starters.json")).apps
+  );
   own = pin: (lib.importJSON (home + "/${pin}.json")).components;
   digest = "sha256:" + lib.concatStrings (lib.replicate 64 "e");
   # One of them, in a version made up here.
@@ -31,9 +34,27 @@ let
     };
   };
   one = id: t: read "linux-x64" (list // { things.${id} = t; });
+  # The apps that are folders, one of them in a group with a program beside it.
+  inFolders = import ../../platform/lib/tested-images.nix {
+    inherit lib;
+    modules = ./apps;
+  } "linux-x64" (list // { things = lib.mapAttrs (_: from: thing // { inherit from; }) at; });
+  at = {
+    clock = "ghcr.io/b/clock:1";
+    lamp = "ghcr.io/b/lamp:1";
+    lamp-db = "ghcr.io/b/db:1";
+  };
   catalog = import ../../lib/manifest/catalog.nix { inherit lib; } [ ../../modules ];
+  folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
+  # A folder's images are held under its ID, and under both for a part of it.
+  ofFolder =
+    app:
+    lib.mapAttrsToList (
+      thing: t: lib.nameValuePair (if thing == app.id then thing else "${app.id}-${thing}") t.from.at
+    ) (lib.importJSON (app.dir + "/app.json")).things;
   public = lib.listToAttrs (
-    lib.concatMap (
+    lib.concatMap ofFolder folders.apps
+    ++ lib.concatMap (
       m:
       map (c: lib.nameValuePair c.pin c.repository) (
         lib.filter (c: c ? pin && c ? repository) (lib.attrValues (m.manifest.components or { }))
@@ -44,12 +65,13 @@ let
   locked = host.config.fleet.site.lockedImages;
 in
 assert one pin thing == { ${pin} = "${public.${pin}}:v1@${digest}"; };
-# What is no image of a public module, and what has no build for this processor.
+assert inFolders == lib.mapAttrs (_: from: "${from}@${digest}") at;
+# What is no image of the public catalog, and what has no build for this processor.
 assert one "demo" thing == { };
 assert one pin (thing // { builds.linux-arm64 = thing.builds.linux-x64; }) == { };
 assert !(builtins.tryEval (one pin (thing // { builds.linux-x64.digest = "sha256:12"; }))).success;
 assert !(builtins.tryEval (read "linux-x64" (list // { format = 2; }))).success;
-# Each is an image a public module names.
+# Each is an image the public catalog names.
 assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attrNames shipped);
 assert lib.all (
   pin:
@@ -75,6 +97,7 @@ pkgs.runCommand "tested"
     ];
     PROVE = ../../tested/prove.sh;
     CURL = ./curl.sh;
+    APPS = ./apps;
     ONCE = ./once.sh;
     SIGN = ../../tested/sign.sh;
     SIGNED = ../../../agent/src/node/tested/by-the-script.signed;

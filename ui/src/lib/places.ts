@@ -36,6 +36,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react'
+import { folderOf } from './folders'
 import { homeComputer } from './home-computer'
 import { type ModuleManifest, nixModulesOf } from './modules/manifest'
 import { MODULE_SERVICES, SERVICES, type Service, serviceKey } from './services'
@@ -207,7 +208,6 @@ export const HERE: Place = {
       'network/dhcp',
       'settings:network',
       'network/intercept',
-      'network/speed',
       'network/meeting',
     ]),
     item('storage', 'Storage', HardDrive, 'space data', [
@@ -408,7 +408,6 @@ const LABELS: Record<string, string> = {
   'network/dns': 'Names',
   'network/dhcp': 'At home',
   'network/intercept': 'Inspect',
-  'network/speed': 'Speed',
   'network/meeting': 'Meeting point',
   'monitoring/logs': 'Log store',
   'communications/relay': 'Mail',
@@ -467,7 +466,6 @@ const WORDS: Record<string, string> = {
   'network/dns': 'pihole names blocking ads',
   'network/dhcp': 'leases phones and computers at home reservations ip',
   'network/intercept': 'mitmproxy inspector traffic',
-  'network/speed': 'myspeed line speedtest bandwidth',
   'network/meeting': 'join code relay iroh computers find each other',
   'database/postgres': 'sql database pg',
   'database/garage': 's3 files buckets object store',
@@ -524,7 +522,7 @@ export function servicesOf(modules: readonly ModuleManifest[]): (Service & { off
       const made: Service = {
         id,
         name: t.label,
-        line: LINES[page] ?? '',
+        line: LINES[page] ?? folderOf(t.id)?.about ?? '',
         page,
         module: fronts[0] ?? t.id,
         ...(t.logo === undefined ? {} : { logo: `/${t.logo.replace(/^\//, '')}` }),

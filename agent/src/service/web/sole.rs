@@ -53,6 +53,16 @@ pub(super) async fn bootstrap(
         "revision": web.revision,
         "allowed": ids(&|a| admits(a, caller)),
     });
+    // What the apps here are called and look like. A stranger is not told.
+    if !matches!(caller, Caller::Stranger) {
+        let hosts = hosts(web).await;
+        let named = crate::controller::folders::folders().named();
+        let named = named.into_iter().map(|app| {
+            let host = hosts.get(&app.id).cloned();
+            crate::controller::folders::Named { host, ..app }
+        });
+        value["apps"] = serde_json::json!(named.collect::<Vec<_>>());
+    }
     if let Some(device) = &device {
         value["offers"] = ids(&|_| true).into();
         // Whose answers these are: an app drops what it kept when this changes.
@@ -78,6 +88,17 @@ pub(super) async fn bootstrap(
         );
     }
     Ok(response)
+}
+
+/// What answers at which name, on a home that has a domain.
+async fn hosts(web: &Web) -> std::collections::BTreeMap<String, String> {
+    let Some(dir) = web.handlers.export.as_deref() else {
+        return Default::default();
+    };
+    let at = dir.join("publishing.json");
+    let said = feeds::snapshot(&at, Some(&[1.0]), |v| v.cloned()).await;
+    let all = said.as_ref().and_then(site::doors::web_app_hostnames);
+    all.into_iter().flatten().collect()
 }
 
 fn said(status: StatusCode, value: &serde_json::Value) -> Response<Body> {

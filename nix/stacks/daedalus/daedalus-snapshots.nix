@@ -206,7 +206,7 @@ in
     # rate-limit posture — never the same minute two days running, and never a
     # thundering herd with anything else nightly. The run itself is a few KB of
     # manifest reads, so the never-on-the-hour rule (a bandwidth rule) is not in
-    # play; a run landing in the myspeed blackout costs error rows for a day,
+    # play; a run landing in the speed test's blackout costs error rows for a day,
     # which the reader renders as "registry did not answer".
     #
     # The random delay stays short: at 4h a rebooted box showed "no verdict"
@@ -347,7 +347,7 @@ in
     #     the push that built it, so the workspace pulls right behind the code
     #     it is now running.
     #
-    # Monotonic timer, deliberately off the hour (the myspeed rule); a sync is
+    # Monotonic timer, deliberately off the hour (the speed test rule); a sync is
     # a handful of `git fetch`es, so the cost is SSH round trips, not bandwidth.
     systemd.services.daedalus-workspace-sync = {
       description = "Fetch and fast-forward the project workspaces";

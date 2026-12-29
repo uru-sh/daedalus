@@ -403,7 +403,7 @@ let
           # The contract puts schedule expansion in the app, not here (nix
           # stays dumb: JSON in, system out). systemd's shorthands would be
           # ACCEPTED by the timer, which is exactly the problem — `hourly` and
-          # `daily` both fire at :00, where myspeed's speedtest saturates the
+          # `daily` both fire at :00, where the hourly speed test saturates the
           # uplink and takes house-wide DNS with it for a minute or two. A job
           # landing there fails to resolve and can still report success.
           assertion =

@@ -5,7 +5,7 @@
 //! "Versions"). And on Windows, the daedalus icon and the version block in
 //! both executables, so Explorer, Task Manager and the file's Properties
 //! dialog show what they are. With the `controller` feature, the home's pages
-//! too (`pages`).
+//! too (`pages`), and the folders of the apps it comes with (`folders`).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -33,6 +33,7 @@ fn main() {
 
     if std::env::var_os("CARGO_FEATURE_CONTROLLER").is_some() {
         pages().expect("the pages of a home");
+        folders().expect("the folders of the apps");
     }
 
     println!("cargo:rerun-if-changed=assets/icon.ico");
@@ -69,10 +70,52 @@ fn pages() -> std::io::Result<()> {
         files.iter().any(|(name, _)| name == "index.html"),
         "DAEDALUS_PAGES has no index.html"
     );
+    let read = |(name, path): (String, PathBuf)| Ok((name, std::fs::read(path)?));
+    pack(&out, files.into_iter().map(read))
+}
+
+/// Every app's folder (nix/modules/*/ with an app.json, or a group of them),
+/// which the home reads as it starts (src/controller/folders.rs). Of `code/` only
+/// the names, and of a folder that the reader before this one still reads, that
+/// it is there (17.10).
+fn folders() -> std::io::Result<()> {
+    let root = Path::new("../nix/modules");
+    println!("cargo:rerun-if-changed={}", root.display());
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(root)? {
+        let dir = entry?.path();
+        let (new, old) = (["app.json", "group.json"], dir.join("module.json"));
+        if new.iter().any(|f| dir.join(f).exists()) {
+            list(root, &dir, &mut files)?;
+        } else if old.exists() {
+            list_one(root, old, &mut files);
+        }
+    }
+    // What we know of an app is for whoever works on it, never in the program.
+    files.retain(|(name, _)| !name.contains("/.") && !name.ends_with("/AGENTS.md"));
+    files.sort();
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("folders.bin");
+    let read = |(name, path): (String, PathBuf)| {
+        let named = name.contains("/code/") || name.ends_with("/module.json");
+        let bytes = if named {
+            Vec::new()
+        } else {
+            std::fs::read(path)?
+        };
+        Ok((name, bytes))
+    };
+    pack(&out, files.into_iter().map(read))
+}
+
+/// `name length bytes` for each file, compressed.
+fn pack(
+    out: &Path,
+    files: impl Iterator<Item = std::io::Result<(String, Vec<u8>)>>,
+) -> std::io::Result<()> {
     let mut packed =
         flate2::GzBuilder::new().write(std::fs::File::create(out)?, flate2::Compression::best());
-    for (name, path) in files {
-        let bytes = std::fs::read(path)?;
+    for file in files {
+        let (name, bytes) = file?;
         for part in [name.as_bytes(), &bytes] {
             packed.write_all(&(part.len() as u32).to_le_bytes())?;
             packed.write_all(part)?;
@@ -87,10 +130,14 @@ fn list(root: &Path, dir: &Path, files: &mut Vec<(String, PathBuf)>) -> std::io:
         if path.is_dir() {
             list(root, &path, files)?;
         } else {
-            let name = path.strip_prefix(root).expect("under the root");
-            let name = name.to_str().expect("a plain name").replace('\\', "/");
-            files.push((name, path));
+            list_one(root, path, files);
         }
     }
     Ok(())
+}
+
+fn list_one(root: &Path, path: PathBuf, files: &mut Vec<(String, PathBuf)>) {
+    let name = path.strip_prefix(root).expect("under the root");
+    let name = name.to_str().expect("a plain name").replace('\\', "/");
+    files.push((name, path));
 }

@@ -1,5 +1,5 @@
 {
-  "about": "What a new home offers first. Each works alone, is its manifest and nothing more, and does something useful in the first minute. Which version, and what it downloads, is in nix/tested/list.json, by the same id.",
+  "about": "What a new home offers first, in this order: a choice. What an app is, it says itself in its folder; `does` and `memoryMb` are here only for one that is not a folder of the contract yet (17.10). Which version, and what it downloads, is in nix/tested/list.json, by the same id.",
   "apps": [
     {
       "id": "stirling-pdf",
@@ -12,9 +12,7 @@
       "memoryMb": 512
     },
     {
-      "id": "myspeed",
-      "does": "Measures your internet every hour, so you know when it is slow.",
-      "memoryMb": 256
+      "id": "myspeed"
     },
     {
       "id": "chat",

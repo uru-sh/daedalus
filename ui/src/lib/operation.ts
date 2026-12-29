@@ -24,6 +24,7 @@ import {
   updated,
 } from './client/link.ts'
 import type { Answer, Question, Trouble } from './client/types.ts'
+import { keepFolders } from './folders.ts'
 
 export { ControllerError } from './client/error.ts'
 
@@ -87,12 +88,14 @@ function toSession(info: unknown): Session {
   const offers = names(field(info, 'offers'))
   const begun = field(info, 'begins')
   const begins = typeof begun === 'boolean' ? begun : null
+  keepFolders(field(info, 'apps'))
   const said = JSON.stringify([
     revision,
     [...allowed],
     offers && [...offers],
     field(info, 'as'),
     begins,
+    field(info, 'apps'),
   ])
   return { revision, allowed, offers, ownHome: field(info, 'ownHome') === true, begins, said }
 }

@@ -1,0 +1,26 @@
+{
+  "version": 5,
+  "id": "lamp",
+  "name": "Lamp",
+  "about": "Has the names of what a home already has.",
+  "category": "household",
+  "things": {
+    "lamp": {
+      "from": { "kind": "image", "at": "docker.io/example/lamp" },
+      "source": { "kind": "github", "at": "example/lamp" }
+    }
+  },
+  "runs": {
+    "lamp": {
+      "internet": true,
+      "folders": { "data": "/data" },
+      "environment": { "ROWS": "@need.database.url@", "KEY": "@secret.key@" }
+    }
+  },
+  "folders": { "data": { "keeps": "state" } },
+  "addresses": {
+    "web": { "run": "lamp", "port": 8080, "health": "/", "signIn": "home" }
+  },
+  "needs": { "database": {} },
+  "secrets": { "key": { "ask": "The key of the lamp.", "optional": true } }
+}

@@ -69,7 +69,13 @@ let
       parts = lib.mapAttrs (
         part: on: if builtins.isBool on then on else fail "${path}.parts.${part}" "expected a boolean"
       ) (object "${path}.parts" (entry.parts or { }));
-      checked = settingsFor "${path}.settings" opts settings;
+      # An app that is a folder says its settings where Nix cannot see them yet:
+      # they are looked at with the folder (lib/manifest/folder.nix).
+      checked =
+        if lib.isOption (opts.settings or null) then
+          lib.optionalAttrs (settings != { }) { settings = plain "${path}.settings" settings; }
+        else
+          settingsFor "${path}.settings" opts settings;
       switches = lib.mapAttrs (
         part: on:
         let
@@ -83,10 +89,7 @@ let
     else if !builtins.isBool (entry.enabled or null) then
       fail "${path}.enabled" "expected a boolean"
     else if !(lib.isOption (opts.enable or null)) then
-      if entry.enabled then
-        fail path "unknown module"
-      else
-        builtins.seq settings (builtins.deepSeq parts null)
+      builtins.seq settings (builtins.deepSeq parts null)
     else
       # Validate before merging so even a shadowed settings.enable is rejected.
       builtins.deepSeq checked (
@@ -110,7 +113,6 @@ in
         { }
     ) entries
   );
-  warnings = lib.mapAttrsToList (
-    id: _: "site/modules.json modules.${id}: disabled module is unavailable"
-  ) (lib.filterAttrs (_: v: v == null) parsed);
+  # Of these there is no folder here: nothing runs, and whoever had it on is told.
+  gone = lib.mapAttrs (id: _: entries.${id}.enabled) (lib.filterAttrs (_: v: v == null) parsed);
 }

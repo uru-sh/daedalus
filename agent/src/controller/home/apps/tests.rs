@@ -1,4 +1,5 @@
 use super::*;
+use crate::node::containers::tested::on;
 
 fn site() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
@@ -6,25 +7,33 @@ fn site() -> std::path::PathBuf {
     dir
 }
 
+/// Two of the ones a home offers, whichever they are, in the order of a set.
+fn two() -> [&'static str; 2] {
+    let mut two = [ids()[0], ids()[1]];
+    two.sort();
+    two
+}
+
 #[test]
 fn a_pick_is_kept_once_beside_what_was_there() {
+    let [one, other] = two();
     let dir = site();
     let at = dir.as_path();
     assert!(picked(at).unwrap().is_empty());
-    pick(at, "myspeed").unwrap();
+    pick(at, other).unwrap();
     let first = std::fs::read(at.join("modules.json")).unwrap();
-    pick(at, "myspeed").unwrap();
+    pick(at, other).unwrap();
     assert_eq!(std::fs::read(at.join("modules.json")).unwrap(), first);
-    pick(at, "metube").unwrap();
+    pick(at, one).unwrap();
     let ids: Vec<_> = picked(at).unwrap().into_iter().collect();
-    assert_eq!(ids, ["metube", "myspeed"]);
+    assert_eq!(ids, [one, other]);
     // Nothing that is not offered, and no path.
     for no in ["grocy", "../x", ""] {
         assert!(pick(at, no).is_err(), "{no}");
     }
     // A record cut short is not taken for "nothing was picked".
     std::fs::write(at.join("modules.json"), "{\"modules\": {").unwrap();
-    assert!(picked(at).is_err() && pick(at, "metube").is_err());
+    assert!(picked(at).is_err() && pick(at, one).is_err());
     std::fs::remove_dir_all(at).unwrap();
 }
 
@@ -32,35 +41,63 @@ fn nothing() -> ContainersReport {
     ContainersReport::default()
 }
 
-fn pinned(
-    ids: &BTreeSet<String>,
-    list: &List,
-    here: &ContainersReport,
-) -> BTreeMap<String, String> {
-    let chosen = starters().iter().filter(|(s, _)| ids.contains(&s.id));
-    images(chosen, list, here)
+fn of(ids: &BTreeSet<String>, list: &List, here: &ContainersReport) -> Chosen<'static> {
+    chosen(
+        starters().iter().filter(|s| ids.contains(&s.id)),
+        list,
+        here,
+    )
+}
+
+/// The list is another after a fetch, with no restart between: the next app
+/// gets the version it says then, and the page the size of that one.
+#[test]
+fn an_app_gets_what_the_list_says_then() {
+    let [one, _] = two();
+    let of = |list: &List| {
+        let plan = plan(
+            "Etc/UTC".into(),
+            &of(&[one.into()].into(), list, &nothing()),
+        )
+        .unwrap();
+        let run = plan.apps[one].runs.values().next().unwrap().image.clone();
+        let architecture = architecture(&this_computer());
+        let images = known(one).unwrap().images(list, architecture).unwrap();
+        let size: u64 = images.values().map(|(_, b)| b.size).sum();
+        (run, size)
+    };
+    let mut list = List::clone(&tested::list());
+    let before = of(&list);
+    let now = &mut list.things.get_mut(one).unwrap().now;
+    for build in now.builds.values_mut() {
+        build.digest = format!("sha256:{}", "b".repeat(64));
+        build.size += 1;
+    }
+    now.from = Some("ghcr.io/a-maker/app:99".into());
+    let image = format!("ghcr.io/a-maker/app:99@sha256:{}", "b".repeat(64));
+    assert_eq!(of(&list), (image, before.1 + 1));
 }
 
 /// It goes on running, and the others come.
 #[test]
 fn an_app_the_list_lost_stops_no_other() {
-    let ids: Vec<&String> = starters().iter().map(|(s, _)| &s.id).collect();
+    let ids: Vec<&String> = starters().iter().map(|s| &s.id).collect();
     let (lost, other) = (ids[1], ids[2]);
     let mut list = List::clone(&tested::list());
     list.things.remove(lost);
     let all: BTreeSet<String> = [lost.clone(), other.clone()].into();
-    let is = |images: BTreeMap<String, String>| {
-        let plan = plan("Etc/UTC".into(), images).unwrap();
+    let is = |chosen: &Chosen| {
+        let plan = plan("Etc/UTC".into(), chosen).unwrap();
         plan.apps.into_keys().collect::<BTreeSet<_>>()
     };
-    let images = pinned(&all, &list, &nothing());
+    let images = of(&all, &list, &nothing());
     let why = lacks(&all, &images).unwrap();
-    let name = starters()[1].1["name"].as_str().unwrap();
+    let name = &starters()[1].name;
     assert!(
         why.starts_with(&format!("{name} does not run on this computer")),
         "{why}"
     );
-    assert_eq!(is(images), [other.clone()].into());
+    assert_eq!(is(&images), [other.clone()].into());
 
     let runs = format!("ghcr.io/a-maker/app:1:{}", "a".repeat(64));
     let app = serde_json::from_value(json!({
@@ -71,38 +108,34 @@ fn an_app_the_list_lost_stops_no_other() {
         apps: vec![app.unwrap()],
         ..nothing()
     };
-    let images = pinned(&all, &list, &here);
-    assert_eq!(images[lost], runs);
+    let images = of(&all, &list, &here);
+    let (_, its) = images.iter().find(|(s, _)| s.id == *lost).unwrap();
+    assert!(its.values().all(|image| *image == runs));
     assert_eq!(lacks(&all, &images), None);
-    assert_eq!(is(images), all);
-}
-
-fn manifest(id: &str) -> String {
-    let of = |m: &&&str| m.contains(&format!("\"id\": \"{id}\""));
-    MANIFESTS.iter().find(of).unwrap().to_string()
+    assert_eq!(is(&images), all);
 }
 
 /// A server has Open WebUI for it, and its page is as it was.
 #[test]
 fn a_server_does_not_offer_the_chat() {
-    assert_eq!(ids(), ["stirling-pdf", "metube", "myspeed"]);
+    assert!(!ids().contains(&"chat") && known("chat").is_some());
 }
 
 #[test]
 fn each_app_and_all_of_them_have_a_plan() {
-    let ids: Vec<_> = starters().iter().map(|(s, _)| s.id.clone()).collect();
-    assert_eq!(ids.len(), 4);
+    let ids: Vec<_> = starters().iter().map(|s| s.id.clone()).collect();
     let mut sets: Vec<BTreeSet<String>> = ids.iter().map(|i| [i.clone()].into()).collect();
     sets.push(ids.iter().cloned().collect());
     for set in sets {
-        let plan = plan("Etc/UTC".into(), pinned(&set, &tested::list(), &nothing())).unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list(), &nothing())).unwrap();
         assert_eq!(plan.apps.keys().cloned().collect::<BTreeSet<_>>(), set);
         for (id, app) in &plan.apps {
             // It works alone: nothing it asks of a server, no secret but one
             // that is made there, no name.
             assert!(app.sign_in.is_none() && app.clients.is_empty(), "{id}");
             assert_eq!(app.models.is_some(), id == "chat");
-            assert!(daedalus_plan::manifest::parse(id, &manifest(id)).is_ok());
+            let manifest = known(id).unwrap().manifest.clone();
+            assert!(daedalus_plan::manifest::read(id, manifest).is_ok());
             assert_eq!(app.route.as_ref().unwrap().name, format!("{id}.localhost"));
             for run in app.runs.values() {
                 assert!(run.image.contains("@sha256:"), "{id}: {}", run.image);
@@ -115,10 +148,11 @@ fn each_app_and_all_of_them_have_a_plan() {
 #[test]
 fn a_size_is_known_for_both_processors() {
     let list = tested::list();
-    for (s, _) in starters() {
+    for s in starters() {
         for processor in ["amd64", "arm64"] {
-            let (_, build) = s.image(&list, processor).expect("a tested version");
-            assert!(build.size > 1_000_000, "{}", s.id);
+            let images = s.images(&list, processor).expect("a tested version");
+            let small = images.values().any(|(_, b)| b.size < 1_000_000);
+            assert!(!images.is_empty() && !small, "{}", s.id);
         }
         assert!(!s.does.contains('—') && s.does.ends_with('.'), "{}", s.id);
     }
@@ -141,28 +175,42 @@ fn what_fails_is_tried_later_each_time_and_never_given_up() {
 #[test]
 fn a_server_says_the_same_of_its_apps() {
     let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
+    let [one, other] = two();
     let home = on_server(Server {
-        wanted: set(&["metube", "myspeed"]),
-        runs: set(&["metube"]),
+        wanted: set(&[one, other]),
+        runs: set(&[one]),
         doing: None,
         problem: Some("It did not work".into()),
     });
     assert!(home.server && home.stops.is_none());
-    let said: Vec<_> = home
-        .apps
-        .iter()
-        .map(|a| (a.id.as_str(), a.stands, a.address.as_deref()))
-        .collect();
-    assert_eq!(
-        said,
-        [
-            ("stirling-pdf", Stands::Offered, None),
-            ("metube", Stands::Runs, Some("http://metube.localhost")),
-            ("myspeed", Stands::Coming, None),
-        ]
-    );
-    assert_eq!(home.apps[2].problem.as_deref(), Some("It did not work"));
-    assert_eq!(home.apps[1].problem, None);
+    let of = |id: &str| home.apps.iter().find(|a| a.id == id).unwrap();
+    let (runs, coming) = (of(one), of(other));
+    assert_eq!(runs.stands, Stands::Runs);
+    let address = format!("http://{one}.localhost");
+    assert_eq!(runs.address.as_ref(), Some(&address));
+    assert_eq!(runs.problem, None);
+    assert_eq!((coming.stands, &coming.address), (Stands::Coming, &None));
+    assert_eq!(coming.problem.as_deref(), Some("It did not work"));
+}
+
+/// A wrong folder holds nobody up: its app stays as it runs, and the runner is
+/// asked for the others alone.
+#[test]
+fn an_app_with_a_wrong_folder_stays_as_it_is() {
+    let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
+    let known = |id: &str| ["notes", "clock", "torn-need", "old"].contains(&id);
+    let wrong = |id: &str| id.starts_with("torn");
+    let of = |on: &[&str], here: &[&str]| Change::of(&set(on), &set(here), &known, &wrong);
+    // One runs and its folder broke, one asks for what nobody does here any
+    // more, one never ran: none is named, so none is touched.
+    let on = ["notes", "clock", "torn", "torn-need", "torn-new"];
+    let change = of(&on, &["notes", "torn", "torn-need"]);
+    assert_eq!(change.put, set(&["clock", "notes"]));
+    assert_eq!((change.going, change.gone), (set(&[]), false));
+    // One without a folder stops, one put here by hand does not.
+    let change = of(&["notes", "lost"], &["notes", "lost", "by-hand", "old"]);
+    assert_eq!(change.put, set(&["notes"]));
+    assert_eq!((change.going, change.gone), (set(&["lost", "old"]), true));
 }
 
 /// Its service cannot ask podman, and its owner could install none there.
@@ -171,15 +219,14 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
     let mut here = Here::plenty();
     here.kind = crate::node::checks::Kind::Linux;
     here.rootless = None;
-    let (s, _) = &starters()[0];
-    let (_, image) = s.image(&tested::list(), "amd64").unwrap();
-    assert!(unfit(s, "It", &here, (None, 0), true)
-        .unwrap()
-        .contains("no build"));
-    assert!(unfit(s, "It", &here, (Some(&image), 0), false).is_some());
-    assert_eq!(unfit(s, "It", &here, (Some(&image), 0), true), None);
+    let s = &starters()[0];
+    let images = s.images(&tested::list(), "amd64");
+    let none = unfit(s, &here, (None, 0), true).unwrap();
+    assert!(none.contains("no build"), "{none}");
+    assert!(unfit(s, &here, (images.as_ref(), 0), false).is_some());
+    assert_eq!(unfit(s, &here, (images.as_ref(), 0), true), None);
     here.disk = Some(1);
-    assert!(unfit(s, "It", &here, (Some(&image), 0), true).is_some());
+    assert!(unfit(s, &here, (images.as_ref(), 0), true).is_some());
 }
 
 #[test]
@@ -195,4 +242,41 @@ fn each_app_can_go_to_another_computer() {
             assert!(run.limits.as_ref().unwrap().memory_mb.is_some(), "{id}");
         }
     }
+}
+
+/// A folder that nothing here knows by name is one more app of the page: its
+/// words, its picture and its versions are its own.
+#[test]
+fn an_unknown_folder_is_one_more_app() {
+    let of = |at: &str| {
+        let at = format!("{}/../nix/tests/{at}", env!("CARGO_MANIFEST_DIR"));
+        Folders::read(std::iter::once(at.into()))
+    };
+    let all = starters_of(&of("folders"));
+    let notes = all.iter().find(|s| s.id == "notes").unwrap();
+    assert_eq!(notes.cannot, None);
+    assert_eq!(
+        (notes.name.as_str(), notes.memory_mb, notes.on_server),
+        ("Notes", 128, false)
+    );
+    assert!(notes.does.starts_with("Keeps what you write"));
+    let its = chosen(std::iter::once(notes), &tested::list(), &nothing());
+    let plan = plan("Etc/UTC".into(), &its).unwrap();
+    let image = &plan.apps["notes"].runs["notes"].image;
+    assert!(image.starts_with("docker.io/example/notes:1.4.0@sha256:"));
+    // On a computer of the other kind it is that one's own build.
+    let versions = &of("folders").versions;
+    for (processor, digit) in [("amd64", "1"), ("arm64", "2")] {
+        let there = on(&[&tested::list(), versions], image, processor).unwrap();
+        assert!(there.ends_with(&digit.repeat(64)), "{there}");
+    }
+
+    // Ours stand as they stood, whatever is wrong beside them.
+    let beside = of("folders-wrong");
+    assert!(!beside.index.problems.is_empty());
+    let ours = |all: &[Starter]| {
+        let ours = all.iter().filter(|s| s.id != "notes");
+        ours.map(|s| s.id.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(ours(&starters_of(&beside)), ours(&all));
 }

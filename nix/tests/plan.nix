@@ -33,7 +33,8 @@ let
         };
         proxy = bridge: "the network of ${bridge}";
         vault = "/vault";
-        asset = _: /no/such/icon;
+        logo = /no/such/icon;
+        asset = name: /no/such/${name};
         subnet = _: wanted: wanted;
         front = { };
       }
@@ -83,8 +84,10 @@ let
     };
   };
   # A real host, with one more module.
+  # The app all of this is tried on.
+  subject = "metube";
   changed = module: (host.extendModules { modules = [ module ]; }).config;
-  image = c: c.virtualisation.oci-containers.containers.metube.image;
+  image = c: c.virtualisation.oci-containers.containers.${subject}.image;
   # MeTube's folder: another app's, a person's, on a disk of its own.
   lent = changed {
     fleet.places.metube.downloads = {
@@ -99,9 +102,9 @@ let
       disk = "0b1c-22";
     };
   };
-  whoOf = c: c.fleet.plans.${c.networking.hostName}.apps.metube.route.who or "devices";
+  whoOf = c: c.fleet.plans.${c.networking.hostName}.apps.${subject}.route.who or "devices";
   rows = import ../lib/plan/rows.nix { inherit lib; } host.config;
-  volumes = c: c.virtualisation.oci-containers.containers.metube.volumes;
+  volumes = c: c.virtualisation.oci-containers.containers.${subject}.volumes;
   start = c: c.systemd.services.podman-metube;
   stops = module: fails (changed module).system.build.toplevel.drvPath;
   other = "example.org/other:1@sha256:${lib.concatStrings (lib.replicate 64 "0")}";
@@ -220,11 +223,17 @@ assert stops { fleet.webApps.metube.hostname = lib.mkForce "elsewhere.example.or
 assert whoOf host.config == "devices";
 assert
   whoOf (changed {
+    # Of an app that may be.
+    fleet.moduleDefinitions.${subject} = lib.mkForce (
+      lib.recursiveUpdate host.config.fleet.moduleDefinitions.${subject} {
+        services.web.allowPublic = true;
+      }
+    );
     fleet.networkLedger = lib.mkForce (
       builtins.toFile "network.json" (
         builtins.toJSON (
           lib.recursiveUpdate (lib.importJSON host.config.fleet.networkLedger) {
-            overrides.http.metube.reach = "public";
+            overrides.http.${subject}.reach = "public";
           }
         )
       )

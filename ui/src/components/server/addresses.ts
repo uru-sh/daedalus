@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type { Owner } from '../../host/controller/generated'
+import { folderAt } from '../../lib/folders'
 import { markOf } from '../../lib/marks'
 import { useRuns } from './reads'
 
@@ -16,7 +17,6 @@ const CALLED: Record<string, string> = {
   'health-sync': 'getbased',
   hooks: 'daedalus',
   id: 'pocket-id',
-  speed: 'myspeed',
   mitm: 'intercept',
   s3: 'garage',
   status: 'gatus',
@@ -56,7 +56,7 @@ export function useAddress(): (name: string) => Who {
   return useCallback(
     (host) => {
       const label = (host.split('.')[0] ?? host).replace(/^app-/, '')
-      const id = CALLED[label] ?? label
+      const id = CALLED[label] ?? folderAt(label)?.id ?? label
       const mark = OWN_MARK.exec(id)?.[1]
       return {
         name: label,

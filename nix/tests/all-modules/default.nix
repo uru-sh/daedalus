@@ -6,7 +6,7 @@
 # write the same key of, an assertion one trips on another's default, a
 # container two of them both declare, all fail here rather than on a box.
 #
-# Adding a module to the catalog means adding it to leaves.nix with its
+# A folder with an app.json is switched on by itself. A module.json is added to leaves.nix with its
 # placeholder inputs (nix-engine.md §7); the example host stays the spine.
 { engine, ... }:
 (import ../example-host { inherit engine; }).extendModules { modules = [ ./leaves.nix ]; }

@@ -1,5 +1,6 @@
 // The picture of a service: its own mark from public/, found by the module's id.
 
+import { folderOf } from './folders'
 import { MODULE_SERVICES } from './services'
 
 /** The files `public/icon-*` this build carries (vite.config.ts, vitest.config.ts). */
@@ -35,5 +36,6 @@ const FILES = new Map(
 export function markOf(module: string, logo?: string): string | null {
   // What only serves another program wears that program's mark; a door for Claude wears Claude's.
   const base = module.startsWith('mcp-') ? 'claude' : module.replace(/-(mcp|logs|pgvector)$/, '')
-  return FILES.get(RUNS[base] ?? base) ?? logo ?? null
+  const own = folderOf(base) === undefined ? undefined : `/icons/${base}`
+  return own ?? FILES.get(RUNS[base] ?? base) ?? logo ?? null
 }

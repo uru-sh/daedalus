@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "id": "myspeed",
+  "name": "MySpeed",
+  "about": "Measures your internet every hour, so you know when it is slow.",
+  "category": "network",
+  "things": {
+    "myspeed": {
+      "from": { "kind": "image", "at": "docker.io/germannewsmaker/myspeed" },
+      "source": { "kind": "github", "at": "gnmyt/myspeed" }
+    }
+  },
+  "runs": {
+    "myspeed": { "internet": true, "folders": { "data": "/myspeed/data" }, "memoryMb": 256 }
+  },
+  "folders": { "data": { "keeps": "state" } },
+  "addresses": {
+    "web": { "run": "myspeed", "port": 5216, "health": "/favicon.ico", "signIn": "home" }
+  },
+  "needs": {
+    "metrics": { "optional": "The Network page shows no speed tests.", "path": "/api/prometheus/metrics" }
+  }
+}

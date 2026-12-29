@@ -36,7 +36,7 @@ use crate::util::{write_atomic, Access, Shutdown};
 
 pub mod apps;
 pub mod models;
-mod pages;
+pub(in crate::controller) mod pages;
 
 /// Who may load what in the pages. As the server's (nix controller.nix), but
 /// for the origins only a server has.
@@ -90,6 +90,7 @@ pub fn settle() {
         ("DAEDALUS_ENROLLMENT_WITNESS", "witness"),
         ("DAEDALUS_MCP_TOKEN_WITNESS", "witness/tokens"),
         ("DAEDALUS_CONTROLLER_SITE", "site"),
+        (super::folders::OWN, "site/apps"),
     ] {
         said(name, at.join(path).as_os_str());
     }

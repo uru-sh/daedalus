@@ -1,4 +1,5 @@
 import type { Owner } from '../host/controller/generated'
+import { folderOf } from './folders'
 import { jobName } from './jobs'
 import { SERVICES } from './services'
 
@@ -48,7 +49,6 @@ const SAID: Record<string, string> = {
   'minecraft-monitor': 'Figures of Minecraft',
   meeting: 'Meeting point',
   mitm: 'mitmproxy',
-  myspeed: 'MySpeed',
   'nextcloud-app': 'Nextcloud',
   'nextcloud-ffmpeg': 'Nextcloud, video',
   'nix-daemon': 'Nix',
@@ -91,7 +91,8 @@ const RULES: [RegExp, (what: string) => string][] = [
   [/^(.+)-image-build$/, (w) => `Build of ${w}`],
 ]
 
-const known = (id: string): string | undefined => SAID[id] ?? OWN.get(id) ?? tunnel(id)
+const known = (id: string): string | undefined =>
+  SAID[id] ?? OWN.get(id) ?? folderOf(id)?.name ?? tunnel(id)
 
 /** A tunnel of its own is `gluetun-<whose>`. */
 function tunnel(id: string): string | undefined {

@@ -7,8 +7,7 @@ import { GenericModulePage } from '../components/modules/generic'
 import { PlacePage } from '../components/parts'
 import { PlaceHead } from '../components/place-head'
 import { known } from '../lib/known'
-import { drawnBy } from '../lib/modules/drawn'
-import { moduleById, resolveModuleTab } from '../lib/modules/registry'
+import { isDrawn, moduleById, resolveModuleTab } from '../lib/modules/registry'
 import { placeOf, servicesOf } from '../lib/places'
 import { fetchModuleBoards, fetchModulePage } from '../server/modules'
 
@@ -61,10 +60,7 @@ export const Route = createFileRoute('/c/$category')({
     const asked = deps.tab
     // A page its module draws is not generic either: its module names it,
     // and its tab resolves like the category's own (registry.ts).
-    const unknown =
-      asked !== undefined &&
-      !spec.tabs.some((t) => t.id === asked) &&
-      drawnBy(spec.id, asked).length === 0
+    const unknown = asked !== undefined && !isDrawn(spec.id, asked)
     // One the server has and this app cannot draw: the not-found page says which of them is old.
     if (unknown && (await parentMatchPromise).loaderData?.missing.includes(`${spec.id}/${asked}`))
       throw notFound()

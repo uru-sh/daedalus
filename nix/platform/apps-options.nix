@@ -533,7 +533,7 @@ in
                       description = ''
                         A concrete systemd `OnCalendar` expression. Never a
                         bare `hourly`/`daily` — asserted: both fire at :00,
-                        where myspeed's speedtest drops house-wide DNS for a
+                        where the hourly speed test drops house-wide DNS for a
                         minute or two and a job that lands there fails to
                         resolve while still reporting success.
 

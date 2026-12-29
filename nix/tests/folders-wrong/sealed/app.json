@@ -1,0 +1,31 @@
+{
+  "version": 5,
+  "id": "sealed",
+  "name": "Sealed",
+  "about": "Keeps what you write, and finds it again.",
+  "category": "household",
+  "things": {
+    "sealed": {
+      "from": { "kind": "image", "at": "docker.io/example/sealed" },
+      "source": { "kind": "github", "at": "example/notes" }
+    }
+  },
+  "runs": {
+    "sealed": {
+      "internet": true,
+      "folders": { "data": "/data" },
+      "environment": {
+        "NOTES_URL": "@app.url@",
+        "NOTES_LANGUAGE": "@setting.language@"
+      },
+      "memoryMb": 128
+    }
+  },
+  "folders": { "data": { "keeps": "state" } },
+  "addresses": {
+    "web": { "run": "sealed", "port": 8080, "health": "/healthz", "signIn": "home" }
+  },
+  "settings": {
+    "language": { "label": "The language it checks your spelling in", "default": "en", "choices": ["en", "es"] }
+  }
+}

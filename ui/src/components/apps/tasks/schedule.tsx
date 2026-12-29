@@ -87,7 +87,7 @@ export function ScheduleField({
       {mode !== 'custom' && (
         <FieldDescription className="text-note">
           The minute is derived from this app’s name, so it is stable across edits and never :00 —
-          that is when myspeed’s speedtest takes house-wide DNS down for a couple of minutes.
+          that is when the hourly speed test takes house-wide DNS down for a couple of minutes.
         </FieldDescription>
       )}
     </Field>

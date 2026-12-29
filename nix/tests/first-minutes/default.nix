@@ -26,19 +26,17 @@
 let
   inherit (pkgs) lib;
   names = lib.importJSON ../../../agent/names/names.json;
-  starters = (lib.importJSON ../../../agent/src/controller/home/starters.json).apps;
   tested = lib.importJSON ../../tested/list.json;
 
-  # The images a new home offers, whole, by the digest the tested list names. A
+  # The images the tests put, whole, by the digest the tested list names. A
   # moved version says the hash it wants here.
   hashes = {
     stirling-pdf = "sha256-7ygPRCxjk19Rj5CSF0IcZj+v93kjS0TVM+VErJ8WRYI=";
     metube = "sha256-s7Cy5Ub4BwdhLwgMnJ0qVbfUY167j+VE6RVKzuTWCe0=";
-    myspeed = "sha256-zIjRnB0g9kGwFuwwpDJ5L3yg4psmbbtTUZPkkFV/ccI=";
     chat = "sha256-Sxg/Gb+YxolRYP8PW339krLuyWfpw/i9MLZMsEKCfco=";
   };
   images = map (
-    { id, ... }:
+    id:
     let
       thing = tested.things.${id};
       repository = lib.head (builtins.match "(.*):[^:]*" thing.from);
@@ -56,7 +54,7 @@ let
           }
           "skopeo copy --insecure-policy --preserve-digests --tmpdir $TMPDIR docker://${repository}@${digest} dir:$out";
     }
-  ) starters;
+  ) (lib.attrNames hashes);
 
   # The meeting server answers by its real name, with a certificate of this test.
   certificate = pkgs.runCommand "certificate" { nativeBuildInputs = [ pkgs.openssl ]; } ''
@@ -279,7 +277,6 @@ let
       // more;
       testScript =
         "AGENT = ${builtins.toJSON names.service}\nHOME = ${builtins.toJSON names.home}\n"
-        + "APPS = ${builtins.toJSON (map (a: a.id) starters)}\n"
         + words
         + builtins.readFile ./common.py
         + builtins.readFile script;

@@ -14,6 +14,8 @@ on:
   pull_request:
     paths:
       - "website/**"
+      - "nix/modules/*/app.json"
+      - "nix/modules/*/icon.*"
       - "agent/install.ps1"
       - "agent/install.sh"
       - "agent/names/**"
@@ -22,6 +24,8 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      - "nix/modules/*/app.json"
+      - "nix/modules/*/icon.*"
       - "agent/install.ps1"
       - "agent/install.sh"
       - "agent/names/**"

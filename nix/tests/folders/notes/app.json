@@ -1,0 +1,36 @@
+{
+  "version": 5,
+  "id": "notes",
+  "name": "Notes",
+  "about": "Keeps what you write, and finds it again.",
+  "category": "household",
+  "things": {
+    "notes": {
+      "from": { "kind": "image", "at": "docker.io/example/notes" },
+      "source": { "kind": "github", "at": "example/notes" }
+    }
+  },
+  "runs": {
+    "notes": {
+      "internet": true,
+      "folders": { "data": "/data" },
+      "files": { "rules": "/etc/notes/rules.txt" },
+      "environment": {
+        "NOTES_URL": "@app.url@",
+        "NOTES_KEY": "@secret.key@",
+        "NOTES_LANGUAGE": "@setting.language@"
+      },
+      "memoryMb": 128
+    }
+  },
+  "folders": { "data": { "keeps": "state" } },
+  "files": { "rules": { "from": "files/rules.txt" } },
+  "addresses": {
+    "web": { "run": "notes", "port": 8080, "health": "/healthz", "signIn": "home" }
+  },
+  "needs": { "metrics": { "optional": "Nobody counts your notes.", "path": "/metrics" } },
+  "secrets": { "key": {} },
+  "settings": {
+    "language": { "label": "The language it checks your spelling in", "default": "en", "choices": ["en", "es"] }
+  }
+}

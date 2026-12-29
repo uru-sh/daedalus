@@ -13,7 +13,7 @@ import {
 // Two rules here are load-bearing outside this file, and both fail silently if
 // they break, which is why they get a test rather than a comment.
 //
-//   1. The minute is NEVER 0. myspeed's speedtest saturates the uplink at
+//   1. The minute is NEVER 0. the hourly speed test saturates the uplink at
 //      :00:00 and takes house-wide DNS with it for a couple of minutes; a job
 //      that lands there fails to resolve and can still report success. A
 //      regression would not throw, it would just quietly schedule work into a
@@ -37,7 +37,7 @@ describe('taskMinute', () => {
     'some-longer-app-name',
   ]
 
-  it('never returns 0 — :00 is the myspeed DNS blackout', () => {
+  it('never returns 0 — :00 is the DNS blackout of the speed test', () => {
     // Beyond the real names: 5000 synthetic ones, because the failure mode is
     // one unlucky app landing on the one forbidden minute.
     for (let i = 0; i < 5_000; i += 1) {

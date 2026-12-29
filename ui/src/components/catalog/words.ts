@@ -1,3 +1,4 @@
+import { folderOf } from '../../lib/folders'
 import type { ModuleSwitch } from '../../lib/module-switch'
 import { installPreview, type Shelf, setupProgress, stateOf } from '../../lib/modules/catalog'
 import type { CatalogNeed } from '../../lib/operation-types'
@@ -12,7 +13,6 @@ export function needWords(n: CatalogNeed): string {
 /** What it is, for what has no page of its own among the services. */
 const LINES: Record<string, string> = {
   tv: 'Jellyfin and what fills it',
-  myspeed: 'Measures your internet',
   memos: 'Short notes',
   meeting: 'Where two of your computers find each other by a code',
   shotter: 'Takes pictures of pages',
@@ -39,7 +39,7 @@ export function lineOf(s: Shelf): string {
   const { id, entry } = s
   if (entry.form === 'package')
     return `${String(entry.parts.length)} ${entry.parts.length === 1 ? 'thing' : 'things'} together`
-  return serviceOf(s)?.line ?? LINES[bare(id)] ?? ''
+  return serviceOf(s)?.line ?? LINES[bare(id)] ?? folderOf(id)?.about ?? ''
 }
 
 /** What its tile says in place of its line, when there is something to know first. */

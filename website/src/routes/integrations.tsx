@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Universe } from "~/components/universe/universe";
 import { iconUrl } from "~/data/icons";
-import { type Group, SHOWN } from "~/data/services";
+import { SHOWN } from "~/data/folders";
+import type { Group } from "~/data/services";
 import { pageHead } from "~/site-head";
 
 /** /integrations: everything the engine runs or talks to, out of the landing, where the argument is

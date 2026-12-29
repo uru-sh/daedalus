@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "id": "badge",
+  "name": "Badge",
+  "about": "Is told who came.",
+  "category": "household",
+  "things": {
+    "badge": {
+      "from": { "kind": "image", "at": "docker.io/example/badge" },
+      "source": { "kind": "github", "at": "example/badge" }
+    }
+  },
+  "runs": { "badge": { "internet": true } },
+  "addresses": {
+    "web": {
+      "run": "badge",
+      "port": 8080,
+      "health": "/",
+      "signIn": "home",
+      "signedInAs": { "header": "Remote-User", "claim": "email" }
+    }
+  }
+}

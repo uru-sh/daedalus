@@ -3,7 +3,11 @@ import type { Stands } from "./Stands";
 
 export type HomeApp = { id: string, name: string, does: string, 
 /**
- * In MB, on this computer's processor.
+ * The address of its picture.
+ */
+icon: string, 
+/**
+ * In MB, on this computer's processor. 0: it has no build here.
  */
 download: number, memory: number, stands: Stands, 
 /**
@@ -13,4 +17,8 @@ address: string | null,
 /**
  * Before a pick, why it does not fit; after one, what went wrong.
  */
-problem: string | null, };
+problem: string | null, 
+/**
+ * What this home does not do for it yet.
+ */
+says: Array<string>, };

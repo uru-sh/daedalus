@@ -490,47 +490,7 @@ let
   csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self' https://github.com; base-uri 'self'; object-src 'none'";
   edgeDir = "/run/daedalus-edge-ipc";
   storeDir = "${config.fleet.machineState}/controller";
-  edge = pkgs.rustPlatform.buildRustPackage {
-    pname = "daedalus-edge";
-    version = (builtins.fromTOML (builtins.readFile ../../../agent/edge/Cargo.toml)).package.version;
-    sourceRoot = "source/agent";
-    src = lib.fileset.toSource {
-      root = ../../..;
-      fileset = lib.fileset.unions (
-        import ../../pkgs/workspace-manifests.nix
-        ++ [
-          (lib.fileset.fileFilter (file: file.name == "feeds.json") ../../../ui/src)
-          # The queries tests check every catalog manifest's declared reads.
-          (lib.fileset.fileFilter (file: file.name == "module.json") ../../../nix/modules)
-          ../../../agent/edge
-          ../../../agent/edge-protocol
-          ../../../agent/queries
-          ../../../agent/redact
-          ../../../agent/tools
-          # The webhook tests read the fixtures they share with the deploy crate.
-          ../../../agent/deploy/fixtures/delivery.json
-          ../../../agent/deploy/fixtures/exchanges.json
-          # The integrations' public datasets, and the recorded ones their tests read.
-          (lib.fileset.fileFilter (file: file.name == "datasets.rs") ../../../nix/modules)
-          (lib.fileset.fileFilter (file: file.name == "reads.json") ../../../nix/modules)
-        ]
-      );
-    };
-    cargoBuildFlags = [
-      "-p"
-      "daedalus-edge"
-    ];
-    cargoTestFlags = [
-      "-p"
-      "daedalus-edge"
-      "-p"
-      "daedalus-edge-protocol"
-      "-p"
-      "daedalus-queries"
-    ];
-    cargoLock.lockFile = ../../../agent/Cargo.lock;
-    meta.mainProgram = "daedalus-edge";
-  };
+  edge = pkgs.callPackage ../../pkgs/daedalus-edge.nix { };
   edgeImage = pkgs.dockerTools.streamLayeredImage {
     name = "localhost/daedalus-edge";
     config = {
@@ -1584,6 +1544,13 @@ in
           # little of one back; 14 were mapped at the 380 MB peaks.
           "MALLOC_ARENA_MAX=2"
         ]
+        # The home's own apps, one directory of folders each (agent/src/controller/folders.rs).
+        ++ (
+          let
+            own = lib.filter (root: root != null) config.fleet.folders.own;
+          in
+          lib.optional (own != [ ]) "DAEDALUS_FOLDERS=${lib.concatStringsSep ":" own}"
+        )
         ++ map (input: "DAEDALUS_${metricInputs.${input}}_SOCKET=${inputSocket input}") selectedMetrics
         ++ lib.optional metricsReader "DAEDALUS_QUERY_UID=${toString metricsUser.host}"
         # The metrics reader itself, for what the controller asks it outside

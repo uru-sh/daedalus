@@ -37,6 +37,7 @@ let
       }
     ) cfg.isolatedBackends;
   isoBridge = n: "iso-${n}";
+  usual = import ./lib/usual-subnet.nix { inherit lib; };
 
   # The routed half of `isolated`. Every bridge lives in ONE rootless network
   # namespace, and that namespace forwards between them: without this, a
@@ -263,6 +264,12 @@ in
             ];
         message = "Isolated reader link ${bridge} requires a pinned internal bridge holding ${link.reader} and the isolated ${link.service} alone.";
       }) cfg.isolatedReaders
+      ++ (lib.mapAttrsToList (
+        n: _:
+        usual.says config (isoBridge n) "between ${n} and the proxy" (
+          lib.optionals (cfg.bridgeSubnets ? ${isoBridge n}) (usual.met config (isoBridge n))
+        )
+      ) isolatedApps)
       ++ (lib.mapAttrsToList (n: _: {
         assertion = cfg.bridgeSubnets ? ${isoBridge n};
         message = ''

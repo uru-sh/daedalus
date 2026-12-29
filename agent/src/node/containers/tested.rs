@@ -41,12 +41,6 @@ fn named(name: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// `release`'s image for `system`, as a plan and a host's lock name it.
-pub fn reference(release: &Release, system: &str) -> Option<String> {
-    let build = release.builds.get(system)?;
-    Some(format!("{}@{}", release.from.as_ref()?, build.digest))
-}
-
 /// A version for a person: that it was built again is not in its name.
 fn called(version: &str) -> &str {
     version.split('+').next().unwrap_or(version)
@@ -247,13 +241,13 @@ pub fn on(lists: &[&List], image: &str, architecture: &str) -> Option<String> {
     if its.peek().is_none() {
         return Some(image.to_owned());
     }
-    its.find_map(|r| reference(r, system(architecture)))
+    its.find_map(|r| r.image(system(architecture)))
 }
 
 /// The images of `to` in `app`, in the order of its parts.
 fn put(app: &mut App, to: &[Option<&Release>], system: &str) {
     for (run, to) in app.runs.values_mut().zip(to) {
-        if let Some(image) = to.and_then(|r| reference(r, system)) {
+        if let Some(image) = to.and_then(|r| r.image(system)) {
             run.image = image;
         }
     }

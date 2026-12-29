@@ -20,7 +20,7 @@ let
   # Its place in the list, so its port stays when another app comes or goes.
   first = lib.imap0 (n: app: app // { port = 18100 + n; }) starters;
   # Not one a server has an app of its own for.
-  on = lib.filter (app: !(app ? onServer) && fleet.modules.${app.id}.enable) first;
+  on = lib.filter (app: !(app ? onServer) && (fleet.modules.${app.id}.enable or false)) first;
   each = value: lib.listToAttrs (map (app: lib.nameValuePair app.id (value app)) on);
 in
 {
@@ -34,9 +34,9 @@ in
 
   config = lib.mkIf fleet.noDomain {
     fleet.front.apps = each (app: lib.mkDefault app.port);
-    # What the page says before the app is picked.
+    # What the page says before the app is picked. A folder has its own.
     virtualisation.oci-containers.containers = each (app: {
-      extraOptions = [ "--memory=${toString app.memoryMb}m" ];
+      extraOptions = lib.optional (app ? memoryMb) "--memory=${toString app.memoryMb}m";
     });
     networking.hosts.${fleet.lanIp} = [ fleet.webApps.daedalus.hostname ];
   };

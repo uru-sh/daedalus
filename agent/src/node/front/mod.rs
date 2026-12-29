@@ -310,6 +310,15 @@ impl Front {
         self.now.lock_ok().here = apps;
     }
 
+    /// These apps are closed, and why, until `here` says otherwise.
+    pub fn close(&self, apps: &std::collections::BTreeSet<String>, why: &str) {
+        for a in &mut self.now.lock_ok().here {
+            if apps.contains(&a.id) {
+                a.not = Some(why.into());
+            }
+        }
+    }
+
     /// The home's pages are here, on this socket.
     pub fn home(&self, id: &str, name: &str, socket: &std::path::Path) {
         let at = format!("{SOCKET}{}", socket.display());

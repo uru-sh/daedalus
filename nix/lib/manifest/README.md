@@ -161,7 +161,7 @@ database file is this, however large); `library`, large files written once;
 computer's (`fleet.places`, `platform/places.nix`). `folder` names it, or a
 part of one (`config/data`), where that is not the resource's own ID. `uid` and
 `gid` own it. `owner` is the other app it is borrowed from; such a folder has
-no `uid`. Without a `target` the folder is made and not mounted. Read-only files are `text`, `asset` (a file of the app's folder,
+no `uid`, and is only read (`mode`: `ro`) where it is `state`. Without a `target` the folder is made and not mounted. Read-only files are `text`, `asset` (a file of the app's folder,
 with the values it names), or `repository`
 with `path` (one file of a public repository, at the commit the setting in
 `option` names).

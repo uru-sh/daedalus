@@ -108,6 +108,14 @@ rec {
             folderName key r
           )
         ) m.runs.${name}.mounts;
+      # What another app keeps, and this one writes in.
+      anothers = lib.findFirst (
+        key:
+        let
+          r = m.resources.${key};
+        in
+        r ? owner && r.kind or null == "state" && r.mode or null == "rw"
+      ) null (lib.attrNames m.resources);
       image =
         name:
         let
@@ -146,6 +154,11 @@ rec {
       "the part ${lib.head waiting} waits for itself"
     else if waiting != [ ] then
       "the parts ${and waiting} wait for each other"
+    else if anothers != null then
+      let
+        inherit (m.resources.${anothers}) owner;
+      in
+      "resources.${anothers} writes in what ${owner} keeps, and only ${owner} may. Say \"mode\": \"ro\""
     else if native then
       null
     else

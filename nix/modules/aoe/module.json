@@ -5,7 +5,7 @@
   "name": "Age of Empires II",
   "icon": "icon-age-of-empires.webp",
   "agent": {
-    "capability": "aoe",
+    "offer": "aoe",
     "protocol": 1,
     "systems": [
       "windows",
@@ -16,7 +16,7 @@
   },
   "needs": {
     "gateway": {
-      "role": "ai-gateway",
+      "offer": "models",
       "version": 1,
       "missing": "degrade",
       "reason": "Puts its tools on the gateway; without one its page works alone"

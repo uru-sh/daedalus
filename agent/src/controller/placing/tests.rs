@@ -139,7 +139,7 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
 
 #[test]
 fn a_word_in_its_file_changes_the_answer() {
-    let mail = json!({"role": "mail", "version": 1, "missing": "block", "reason": "It sends."});
+    let mail = json!({"offer": "mail", "version": 1, "missing": "block", "reason": "It sends."});
     let all = catalog().word("memos", "/needs/mail", mail);
     assert_eq!(
         all.cannot("memos"),

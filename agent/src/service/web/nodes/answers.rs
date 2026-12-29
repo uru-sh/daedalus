@@ -17,7 +17,7 @@ use crate::api::wire::NodeSummary;
 use crate::controller::decisions::exec::routes;
 use crate::controller::link::Registry;
 use crate::controller::models::{by_line, Limits, Outside, Router, Seen, Way, World};
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::link::wire::NodeState;
 use crate::net::Sock;
 use crate::util::{write_atomic, Access, LockExt};
@@ -157,7 +157,7 @@ impl Home {
             allows: node
                 .as_ref()
                 .and_then(|n| n.status.as_ref())
-                .is_none_or(|s| s.allow.permits(Entry::Providers)),
+                .is_none_or(|s| s.allow.permits(Offer::Models)),
         };
         (live, node)
     }

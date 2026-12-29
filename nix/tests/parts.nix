@@ -42,7 +42,7 @@ let
   kept =
     (extended {
       needs.rows = {
-        role = "database";
+        offer = "database";
         version = 1;
         missing = "block";
         reason = "Its rows.";

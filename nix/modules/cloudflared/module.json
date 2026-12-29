@@ -4,11 +4,11 @@
   "kind": "infrastructure",
   "name": "Cloudflare Tunnel",
   "icon": "icon-cloudflare.svg",
-  "provides": {
+  "offers": {
     "publication": {"run": "cloudflared"}
   },
   "needs": {
-    "ingress": {"role": "ingress", "version": 1, "missing": "block", "reason": "The tunnel hands every visit to the proxy."}
+    "ingress": {"offer": "door", "version": 1, "missing": "block", "reason": "The tunnel hands every visit to the proxy."}
   },
   "faces": {"pages": {
     "wireguard": {"category": "network", "join": true}

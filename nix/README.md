@@ -133,7 +133,7 @@ site/modules.json           which modules are on, and their settings
 site/images.lock.json       the exact image of every container you choose yourself
 site/network.json           addresses inside the machine that must not move
 site/storage.json           where large data lives, and the ZFS table if any
-site/infrastructure.json    who provides what (DNS, mail, …)
+site/infrastructure.json    who offers what (DNS, mail, …)
 site/apps.json, nodes.json  the owner's apps and other machines
 site/vault/                 every secret, encrypted
 custom/host.nix             the owner's account, the checkout, the key
@@ -305,7 +305,7 @@ one. `CONTRIBUTING.md` has the development loop.
 
 `stacks/daedalus/controller.nix` runs the agent (`agent/`, built by
 `nix/pkgs/daedalus-agent.nix` from the crate's own files) on the box
-itself with every job of the home (`holds`): `daedalus-controller.service`, as the
+itself with both duties of the home (`duties`): `daedalus-controller.service`, as the
 operator. Its config.toml is generated and linked at
 `/var/lib/daedalus-agent/config.toml`, the agent's fixed Linux path, from a
 root-owned directory, so the operator's process cannot rewrite its own

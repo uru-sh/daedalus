@@ -11,21 +11,19 @@ let
     inherit home;
     number = 1;
   };
-  offers = role: (fleet.offers.${role}.run or null) != null;
+  offers = name: (fleet.offers.${name}.run or null) != null;
 in
 rec {
   inherit machine at;
-  hasDoor = offers "ingress";
+  hasDoor = offers "door";
 
   # A domain and the account that answers for it.
   domains.${fleet.baseDomain} = if fleet.cloudflare.tokenEnvFile != null then "cloudflare" else null;
 
-  # What this machine does for the home.
-  jobs = lib.genAttrs (
-    lib.optionals fleet.modules.daedalus.enable [
-      "settings"
-      "builds"
-    ]
+  # What this machine has beside its apps: the duties of the home, and a
+  # database and a door of its own.
+  has = lib.genAttrs (
+    lib.optional fleet.modules.daedalus.enable "settings"
     ++ lib.optional (fleet.sso.issuerUrl != "") "sign-in"
     ++ lib.optional (offers "database") "database/${machine}"
     ++ lib.optional hasDoor "door/${machine}"

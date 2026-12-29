@@ -40,7 +40,7 @@ use serde::Deserialize;
 use zeroize::Zeroizing;
 
 use daedalus_core::identity::{parse_fingerprint, Identity};
-use daedalus_core::link::wire::{Capability, Hello, HelloFacts, TelemetryLevel};
+use daedalus_core::link::wire::{Hello, HelloFacts, TelemetryLevel};
 use daedalus_core::tunnel::{Settings, WireguardConfig};
 use daedalus_core::util::valid_host_port;
 
@@ -200,9 +200,7 @@ impl NodeConfig {
                 model: Some(h.model.clone()),
                 ..HelloFacts::default()
             },
-            // What a light node offers: its telemetry, at the level of a
-            // machine that reads no slow facts.
-            capabilities: vec![Capability::TelemetryMinimal],
+            // The level of a machine that reads no slow facts.
             telemetry: TelemetryLevel::Minimal,
             ..Hello::default()
         };
@@ -275,7 +273,7 @@ pub(crate) mod tests {
         assert_eq!(n.hello.agent_version, "1.0.0");
         assert_eq!(n.hello.facts.model.as_deref(), Some("iPhone17,1"));
         assert_eq!(n.hello.facts.os_version, "27.0");
-        assert_eq!(n.hello.capabilities, [Capability::TelemetryMinimal]);
+        assert_eq!(n.hello.telemetry, TelemetryLevel::Minimal);
         assert!(checked(&good("ipados")).is_ok());
 
         // A home without a tunnel: the node, at an address of its own.

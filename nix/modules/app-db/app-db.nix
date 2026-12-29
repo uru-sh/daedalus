@@ -360,7 +360,7 @@ in
       "app-db"
       "pg-wire"
     ];
-    fleet.networkRuns.${offers.ingress.run or null}.attachments = lib.mkOrder 1200 [ "pg-wire" ];
+    fleet.networkRuns.${offers.door.run or null}.attachments = lib.mkOrder 1200 [ "pg-wire" ];
 
     fleet.logStacks.app-db = [
       "pg"

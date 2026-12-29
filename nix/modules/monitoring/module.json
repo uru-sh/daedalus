@@ -4,13 +4,13 @@
   "kind": "infrastructure",
   "name": "Prometheus and Grafana",
   "icon": "icon-grafana.svg",
-  "provides": {
-    "monitoring": {"run": "prometheus", "port": 9090}
+  "offers": {
+    "metrics": {"run": "prometheus", "port": 9090}
   },
   "needs": {
-    "database": {"role": "database", "version": 1, "missing": "block", "reason": "Grafana keeps its accounts in a database."},
-    "mail": {"role": "mail", "version": 1, "missing": "degrade", "reason": "No alert is sent by mail."},
-    "log-store": {"role": "log-store", "version": 1, "missing": "degrade", "reason": "Its boards show no logs, and no alert reads one."}
+    "database": {"offer": "database", "version": 1, "missing": "block", "reason": "Grafana keeps its accounts in a database."},
+    "mail": {"offer": "mail", "version": 1, "missing": "degrade", "reason": "No alert is sent by mail."},
+    "log-store": {"offer": "log-store", "version": 1, "missing": "degrade", "reason": "Its boards show no logs, and no alert reads one."}
   },
   "faces": {"pages": {
     "alerts": {"category": "monitoring", "order": 10, "probes": ["grafana"]},

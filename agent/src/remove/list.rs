@@ -127,7 +127,6 @@ const DATA_FILES: &[&str] = &[
     "home-line.json",
     "home-apps.json",
     "front.json",
-    "jobs.json",
     "address-number",
     "agent.lock",
     "linux-pin.json",

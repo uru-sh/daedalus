@@ -31,7 +31,7 @@ pub fn pair_args(p: &Pairing) -> Vec<String> {
 
 /// `allow on ENTRY`, by an administrator: one word of a fixed list.
 #[cfg(windows)]
-pub fn allow_on(entry: daedalus_agent::core::allow::Entry) -> Result<(), String> {
+pub fn allow_on(entry: daedalus_agent::core::allow::Offer) -> Result<(), String> {
     let args = ["allow", "on", entry.name()].map(String::from);
     let by_hand = format!("In an administrator PowerShell:\n  daedalus-agent allow on {entry}");
     crate::os::run_elevated(&agent_exe()?, &args, &by_hand).map_err(|e| format!("Not changed: {e}"))

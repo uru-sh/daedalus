@@ -260,7 +260,7 @@ in
     # secret live there).
     systemd.services.registry-prom-password = mkSecretRender {
       description = "Render zot scrape password for prometheus";
-      gates = lib.optional (offers ? monitoring) "podman-${offers.monitoring.run}.service";
+      gates = lib.optional (offers ? metrics) "podman-${offers.metrics.run}.service";
       dir = "/run/registry-prom";
       file = "/run/registry-prom/password";
       # Parsed, not sourced: registry-env is the operator's, this runs as root.
@@ -277,7 +277,7 @@ in
     };
 
     # Without monitoring there is nothing to mount it in.
-    virtualisation.oci-containers.containers.${offers.monitoring.run or null}.volumes = [
+    virtualisation.oci-containers.containers.${offers.metrics.run or null}.volumes = [
       "/run/registry-prom:/run/secrets/registry-prom:ro"
     ];
 

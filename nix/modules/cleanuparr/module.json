@@ -5,10 +5,10 @@
   "name": "Cleanuparr",
   "icon": "icon-cleanuparr.webp",
   "needs": {
-    "films": {"role": "films", "version": 1, "missing": "block", "reason": "Cleanuparr removes stuck downloads from Radarr's queue."},
-    "series": {"role": "series", "version": 1, "missing": "block", "reason": "Cleanuparr removes stuck downloads from Sonarr's queue."},
-    "torrents": {"role": "torrents", "version": 1, "missing": "block", "reason": "Cleanuparr reads and clears the torrents themselves."},
-    "single-sign-on": {"role": "sign-in", "version": 1, "missing": "degrade", "reason": "Cleanuparr has an account of its own."}
+    "films": {"offer": "films", "version": 1, "missing": "block", "reason": "Cleanuparr removes stuck downloads from Radarr's queue."},
+    "series": {"offer": "series", "version": 1, "missing": "block", "reason": "Cleanuparr removes stuck downloads from Sonarr's queue."},
+    "torrents": {"offer": "torrents", "version": 1, "missing": "block", "reason": "Cleanuparr reads and clears the torrents themselves."},
+    "single-sign-on": {"offer": "sign-in", "version": 1, "missing": "degrade", "reason": "Cleanuparr has an account of its own."}
   },
   "components": {
     "cleanuparr": {"pin": "cleanuparr", "repository": "ghcr.io/cleanuparr/cleanuparr", "project": "Cleanuparr/Cleanuparr"}

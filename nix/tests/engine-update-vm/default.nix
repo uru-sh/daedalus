@@ -30,7 +30,7 @@ let
     gitEmail = "vm@example.org";
   };
   controller = (pkgs.formats.toml { }).generate "controller.toml" {
-    holds = [ "settings" ];
+    duties = [ "settings" ];
     updates = "nix";
     data_dir = "/var/lib/engine-vm";
     telemetry = "minimal";

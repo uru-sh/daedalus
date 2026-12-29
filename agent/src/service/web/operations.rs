@@ -452,7 +452,7 @@ const HANDLERS: &[(&str, Handler)] = &[
     ("apps.put", super::placing::put_entry),
     ("apps.take_off", super::placing::take_off_entry),
     ("apps.forget_place", super::placing::forget_entry),
-    ("roles.list", super::infrastructure::roles_entry),
+    ("roles.list", super::infrastructure::offers_entry),
     ("accounts.list", super::infrastructure::accounts_entry),
     ("network.effective", super::connectivity::effective_entry),
     // The catalog and Devices › What each does (wave 6.6.6).

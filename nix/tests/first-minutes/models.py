@@ -114,7 +114,7 @@ with subtest("a joined computer allows nothing until its owner says so on it"):
     # Its model server is open to the network, where it asks nobody for a key,
     # until this home may use it.
     other.succeed(f"curl -sS --fail -m 5 http://{ip_of(second)}:13305/api/v1/models")
-    print(second.succeed(ana(f"{AGENT} allow on providers")))
+    print(second.succeed(ana(f"{AGENT} allow on models")))
     switched(second, "on")
     second.wait_until_succeeds("ss -Hltn | grep -F 127.0.0.1:13305", timeout=90)
     page("meadow-4b", "allowed")
@@ -202,10 +202,10 @@ with subtest("the second is asleep: said in the chat and on the page, and it ans
     chat("Awake now?", "This is second", within=90)
 
 with subtest("the owner of the second says no again"):
-    second.succeed(ana(f"{AGENT} allow off providers"))
+    second.succeed(ana(f"{AGENT} allow off models"))
     page("second does not allow it yet")
     said = chat("May I?", "second", "chat-refused")
-    second.succeed(ana(f"{AGENT} allow on providers"))
+    second.succeed(ana(f"{AGENT} allow on models"))
     page("meadow-4b", never="does not allow")
 
 with subtest("the second loses its power in the middle of an answer"):
@@ -240,7 +240,7 @@ with subtest("the chat runs on the second computer instead, and asks the same ho
     for machine in (desk, second):
         fresh(machine)
     together()
-    for what in ("providers", "apps"):
+    for what in ("models", "apps"):
         second.succeed(ana(f"{AGENT} allow on {what}"))
     page("meadow-4b")
     print("THERE", browse("there", "chat", within=300))

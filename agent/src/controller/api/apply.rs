@@ -526,8 +526,7 @@ impl Api {
     /// site.get shows the running document. The desired document contributes
     /// only two digests for the "current" column, never its private draft.
     pub(crate) fn mcp_site_snapshot(&self) -> Result<(Value, bool, String, String), ApiError> {
-        self.has(Capability::SiteDraft)?;
-        self.has(Capability::ApplyRunner)?;
+        self.has(Part::Settings)?;
         let f = fetch()?;
         let read = read_site(self.site_dir()?)?;
         let (draft, _) = draft(&open_store()?)?;
@@ -554,7 +553,7 @@ impl Api {
         self.apply_run_inner(p, None)
     }
     pub(crate) fn setup_preview(&self) -> Result<wire::ApplyPreviewed, ApiError> {
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         self.apply_preview()
     }
     pub(crate) fn setup_apply(
@@ -563,7 +562,7 @@ impl Api {
         registry: &[u8],
         digest: String,
     ) -> Result<wire::ApplyRan, ApiError> {
-        self.has(Capability::ApplyRunner)?;
+        self.has(Part::Settings)?;
         self.apply_run_inner(
             wire::ApplyRun {
                 actor: "daedalus".into(),

@@ -29,7 +29,7 @@ pub struct Plan {
     pub version: u32,
     pub machine: String,
     /// What lives on it, with the number of its home there: its apps, and the
-    /// jobs it has for the home. The number rises each time a home changes.
+    /// duties it has in the home. The number rises each time a home changes.
     pub homes: BTreeMap<String, u32>,
     /// The time its apps go by, unless one says its own.
     #[serde(skip_serializing_if = "Option::is_none")]

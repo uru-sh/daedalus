@@ -1,14 +1,14 @@
 //! What is only wrong in one home: a folder can be right, and still not run
 //! here. The same sentences, for whoever finds out.
 
-use crate::needs;
+use crate::offers;
 use crate::says;
 use crate::{Entry, Index};
 use std::collections::BTreeSet;
 
 impl Index {
     /// The needs of `id` that nothing does, where it cannot be without. `does`:
-    /// the jobs that are done here, by the home itself or by an app that is on.
+    /// what is offered here, by the home itself or by an app that is on.
     pub fn unmet(&self, id: &str, does: &BTreeSet<&str>) -> Vec<String> {
         let Some(entry) = self.apps.get(id) else {
             return Vec::new();
@@ -20,12 +20,12 @@ impl Index {
             .collect()
     }
 
-    /// That no app here does this job, with one that could.
+    /// That no app here offers it, with one that could.
     pub fn nobody(&self, name: &str, offer: &str) -> String {
         let mut could = self.apps.values().map(|e| &e.app);
         let who = could.find(|a| a.offers.contains_key(offer));
         let who = who.map_or("an app".into(), |a| format!("{}, or another app", a.name));
-        let need = needs::known(offer).map_or(format!("\"{offer}\""), |o| o.a.into());
+        let need = offers::known(offer).map_or(format!("\"{offer}\""), |o| o.a.into());
         says::UNMET.with(&[
             ("name", &name),
             ("need", &need),
@@ -37,7 +37,7 @@ impl Index {
 
 impl Entry {
     /// What it is told of, and no home does yet: a part that needs no internet
-    /// has it all the same (17.12), its own page (17.2), and some jobs.
+    /// has it all the same (17.12), its own page (17.2), and some offers.
     pub fn not_yet(&self) -> Vec<String> {
         let runs = &self.app.runs;
         let without = runs.iter().filter(|(_, r)| !r.internet);
@@ -47,11 +47,11 @@ impl Entry {
         }
         let say = |name: &String| says::NOT_HELD.with(&[("name", name)]);
         let page = self.page.iter().map(|_| not_drawn(&self.app.name));
-        let later = needs::LATER.iter().filter_map(|offer| {
+        let later = offers::LATER.iter().filter_map(|offer| {
             let lost = self.app.needs.get(*offer)?.optional.as_ref()?;
             Some(says::NOT_GIVEN.with(&[
                 ("name", &self.app.name),
-                ("need", &needs::known(offer)?.a),
+                ("need", &offers::known(offer)?.a),
                 ("lost", &lost.trim_end_matches('.')),
             ]))
         });

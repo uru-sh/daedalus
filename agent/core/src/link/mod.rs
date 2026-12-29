@@ -59,6 +59,7 @@
 //! agent/src/node/link.rs; the controller's side — the listener and the
 //! registry of machines — agent/src/controller/link/.
 
+pub mod before;
 pub mod cert;
 pub mod client;
 pub mod crypto;
@@ -233,12 +234,6 @@ pub struct LinkStatus {
     /// governs it (tunnel/): the link and santree go through it alone.
     /// Null without one.
     pub tunnel: Option<TunnelStatus>,
-    /// Where each job of the home lives, as the computer that keeps the
-    /// settings last said it; kept across restarts, so this one knows with no
-    /// other computer on.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<crate::jobs::JobHome>>", optional))]
-    pub jobs: Vec<crate::jobs::JobHome>,
 }
 
 /// The tunnel as the status page and the tray show it (tunnel/ `status`).

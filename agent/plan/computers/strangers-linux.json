@@ -8,7 +8,6 @@
   "homes": {
     "settings": {"home": "box", "number": 1},
     "sign-in": {"home": "box", "number": 1},
-    "builds": {"home": "box", "number": 1},
     "database/box": {"home": "box", "number": 1},
     "stirling-pdf": {"home": "box", "number": 1},
     "ryot": {"home": "box", "number": 1},

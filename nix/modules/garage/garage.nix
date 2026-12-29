@@ -219,7 +219,7 @@ in
     # garage-net carries the store and its tenants; traefik joins it for the
     # LAN route, prometheus reaches the admin port over monitoring-net.
     fleet.networkRuns.garage.attachments = [ "garage" ] ++ lib.optional monitoring "monitoring";
-    fleet.networkRuns.${offers.ingress.run or null}.attachments = lib.mkOrder 1100 [ "garage" ];
+    fleet.networkRuns.${offers.door.run or null}.attachments = lib.mkOrder 1100 [ "garage" ];
 
     fleet.logStacks.garage = [ "garage" ];
     fleet.daedalus.metricInputs = {
@@ -340,7 +340,7 @@ in
 
         garage-prom-token = mkSecretRender {
           description = "Render the object store's metrics token for prometheus";
-          gates = lib.optional (offers ? monitoring) "podman-${offers.monitoring.run}.service";
+          gates = lib.optional (offers ? metrics) "podman-${offers.metrics.run}.service";
           after = [ "garage-cluster-bootstrap.service" ];
           wants = [ "garage-cluster-bootstrap.service" ];
           dir = "/run/garage-prom";

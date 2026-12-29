@@ -18,11 +18,12 @@ pub mod enroll;
 pub mod front;
 /// What this computer has, ours or not.
 pub mod inventory;
-pub mod jobs;
 pub mod line;
 pub mod link;
 /// What the home asks on the line: an app, or the models here.
 pub mod models;
+/// The files of an older agent, put into today's words once.
+pub mod moved;
 pub mod orders;
 pub mod pair;
 /// What this machine allows, switched at the machine.

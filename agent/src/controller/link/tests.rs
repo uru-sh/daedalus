@@ -26,7 +26,7 @@ use crate::link::{PREAUTH_PER_IP, UNKNOWN_ADDRESSES};
 use crate::node::link::{connect_once, hello_of, Cadence, Ended, Target};
 use crate::telemetry::Telemetry;
 
-mod jobs;
+mod older;
 
 fn id(n: u8) -> Identity {
     Identity::from_seed([n; 32])
@@ -1275,8 +1275,10 @@ fn another_protocol_or_another_keys_id_is_refused() {
 #[cfg(unix)]
 #[test]
 fn the_api_steers_the_machines() {
-    let cfg: Config =
-        toml::from_str("mode = \"controller\"\n[controller]\nlisten = \"127.0.0.1:0\"\n").unwrap();
+    let cfg: Config = toml::from_str(
+        "duties = [\"settings\"]\nupdates = \"nix\"\n[controller]\nlisten = \"127.0.0.1:0\"\n",
+    )
+    .unwrap();
     let cshared = Shared::new(
         cfg.role(),
         crate::core::facts::Facts::default(),
@@ -1311,16 +1313,7 @@ fn the_api_steers_the_machines() {
         }
     };
     let info = call(r#"{"id":2,"m":"system.info"}"#.into());
-    assert_eq!(
-        info["ok"]["capabilities"],
-        serde_json::json!([
-            "telemetry.full",
-            "nodes",
-            "controller",
-            "site.draft",
-            "apply.runner"
-        ])
-    );
+    assert_eq!(info["ok"]["offers"], serde_json::json!([]));
     assert_eq!(info["ok"]["controller"]["fingerprint"], cid.fingerprint());
     assert_eq!(info["ok"]["role"]["node_listener"], true);
     assert_eq!(
@@ -1559,14 +1552,14 @@ fn a_signed_rotation_re_pins_every_machine_in_its_config() {
     std::fs::write(
         pinned_dir.join("config.toml"),
         format!(
-            "# written by install\nport = 7787\ncontroller_pin = \"{}\"\n",
+            "# written by install\nport = 7787\nsettings_key = \"{}\"\n",
             old.fingerprint()
         ),
     )
     .unwrap();
     std::fs::write(
         bare_dir.join("config.toml"),
-        format!("controller_pin = \"{}\"\n", old.fingerprint()),
+        format!("settings_key = \"{}\"\n", old.fingerprint()),
     )
     .unwrap();
     let (pinned_id, bare_id) = (id(60), id(61));
@@ -1608,18 +1601,14 @@ fn a_signed_rotation_re_pins_every_machine_in_its_config() {
     assert_eq!(
         config,
         format!(
-            "# written by install\nport = 7787\ncontroller_pin = \"{}\"\nsettings_key = \"{}\"\n",
-            new.fingerprint(),
+            "# written by install\nport = 7787\nsettings_key = \"{}\"\n",
             new.fingerprint()
         )
     );
     let bare_config = std::fs::read_to_string(bare_dir.join("config.toml")).unwrap();
     assert_eq!(
         bare_config,
-        format!(
-            "controller_pin = \"{0}\"\nsettings_key = \"{0}\"\n",
-            new.fingerprint()
-        )
+        format!("settings_key = \"{}\"\n", new.fingerprint())
     );
 
     // They come back under the new key, asked for by name, and are not
@@ -1712,7 +1701,6 @@ fn a_rotation_the_trusted_key_did_not_sign_is_refused() {
             policy: None,
             pairing: None,
             app_url: None,
-            jobs: vec![],
             line_beats: false,
         };
         t.send(&serde_json::to_string(&Response::ok(1, &welcome)).unwrap())
@@ -2279,7 +2267,6 @@ fn phone_hello() -> Hello {
             model: Some("iPhone17,1".into()),
             ..Default::default()
         },
-        capabilities: vec![crate::api::wire::Capability::TelemetryMinimal],
         telemetry: crate::core::config::TelemetryLevel::Minimal,
         ..Default::default()
     }
@@ -2632,7 +2619,7 @@ fn a_light_node_is_sent_no_policy_and_only_its_telemetry_is_kept() {
 /// names (here the update check) still goes through.
 #[test]
 fn a_machine_refuses_what_its_allow_does_not_name_and_says_so() {
-    use crate::core::allow::{Allow, Entry};
+    use crate::core::allow::{Allow, Offer};
     let ctl = controller(fast());
     let nid = id(41);
     let policy = crate::link::wire::Policy {
@@ -2645,11 +2632,11 @@ fn a_machine_refuses_what_its_allow_does_not_name_and_says_so() {
     approve(&ctl.registry, &nid, policy.clone());
     let shared = node_shared();
     // Everything but remote control, the runners and Claude's sessions.
-    let list: Vec<String> = Entry::all()
+    let list: Vec<String> = Offer::all()
         .filter(|e| {
             !matches!(
                 e,
-                Entry::RemoteControl | Entry::Runners | Entry::ClaudeSessions
+                Offer::RemoteControl | Offer::Builds | Offer::ClaudeSessions
             )
         })
         .map(|e| e.name().to_string())
@@ -2672,7 +2659,7 @@ fn a_machine_refuses_what_its_allow_does_not_name_and_says_so() {
         .command(&nid.node_id(), Command::ClaudeRestart)
         .unwrap_err();
     assert_eq!(e.code, ErrorCode::Refused, "{}", e.msg);
-    assert!(e.msg.contains("remote_control"), "{}", e.msg);
+    assert!(e.msg.contains("remote-control"), "{}", e.msg);
     assert!(!shared.claude.instruction_waiting());
     let e = ctl
         .registry
@@ -2696,7 +2683,7 @@ fn a_machine_refuses_what_its_allow_does_not_name_and_says_so() {
             .is_some_and(|d| d.allow.commands_refused.len() == 2)
     });
     let doc = summary(&ctl, &nid).unwrap().status.unwrap();
-    assert_eq!(doc.allow.policy_refused, ["remote_control", "runners"]);
+    assert_eq!(doc.allow.policy_refused, ["remote-control", "builds"]);
     assert_eq!(doc.allow.entries.as_ref().map(Vec::len), Some(list.len()));
     let what: Vec<&str> = doc
         .allow
@@ -2746,7 +2733,7 @@ fn every_request() -> Vec<(Asked, serde_json::Value)> {
 /// needs. Only the server's key may hand over to the next, signed by itself.
 #[test]
 fn a_freshly_joined_machine_refuses_every_action() {
-    use crate::core::allow::{Allow, Entry};
+    use crate::core::allow::{Allow, Offer};
     let ctl = controller(fast());
     let nid = id(42);
     let policy = crate::link::wire::Policy {
@@ -2805,7 +2792,7 @@ fn a_freshly_joined_machine_refuses_every_action() {
     let doc = d.node.status.unwrap();
     assert!(doc.allow.complete);
     assert_eq!(doc.allow.entries, Some(vec![]));
-    assert!(Entry::all().all(|e| !doc.allow.permits(e)));
+    assert!(Offer::all().all(|e| !doc.allow.permits(e)));
     assert!(doc.facts.cpu.is_empty() && doc.uptime_secs == 0 && doc.booted_at.is_none());
     assert!(doc.containers.is_none() && doc.runners.is_none() && doc.claude.is_none());
     node.stop();

@@ -215,13 +215,13 @@ const MET: Record<string, readonly [DotState, string]> = {
   yes: ['ok', 'There'],
   no: ['bad', 'Missing'],
   less: ['warn', 'Missing, works without it'],
-  unknown: ['off', 'Cannot be seen from here'],
 }
 
 function Need({ n }: { n: CatalogNeed }) {
-  const [dot, word] = MET[
-    n.met === null ? 'unknown' : n.met ? 'yes' : n.missing === 'block' ? 'no' : 'less'
-  ] as readonly [DotState, string]
+  const [dot, word] = MET[n.met ? 'yes' : n.missing === 'block' ? 'no' : 'less'] as readonly [
+    DotState,
+    string,
+  ]
   return (
     <li className="flex items-start gap-3 border-border border-b py-2 last:border-b-0">
       <span className="mt-2 flex">

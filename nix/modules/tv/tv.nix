@@ -67,13 +67,13 @@ let
   ];
   # Who dials one listener: the apps that need what it does (what sits behind
   # the exit itself needs no link), and what the host adds.
-  inherit (config.fleet.moduleDefinitions.tv) provides;
+  inherit (config.fleet.moduleDefinitions.tv) offers;
   readers =
     name:
     lib.concatMap
       (
         m:
-        lib.optionals (lib.any (n: provides.${n.role or ""}.run or null == name) (lib.attrValues m.needs)) (
+        lib.optionals (lib.any (n: offers.${n.offer or ""}.run or null == name) (lib.attrValues m.needs)) (
           lib.attrNames (removeAttrs m.runs (lib.attrNames (m.native.listeners or { })))
         )
       )

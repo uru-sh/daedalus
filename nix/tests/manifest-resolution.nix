@@ -42,11 +42,11 @@ let
   pdf = reader.load ../modules/stirling-pdf;
   login = make "pocket-id" {
     kind = "infrastructure";
-    provides.sign-in = { };
+    offers.sign-in = { };
   };
   ingress = make "proxy" {
     kind = "infrastructure";
-    provides.ingress = { };
+    offers.door = { };
   };
   second = make "second" { needs.login = pdf.needs.login; };
   requirements = [
@@ -61,9 +61,9 @@ let
       ingress
       second
     ];
-    roles = {
+    offers = {
       sign-in = login.id;
-      ingress = ingress.id;
+      door = ingress.id;
     };
     selected = [
       (select login.id)
@@ -99,7 +99,7 @@ let
   feature = make "sample" {
     kind = "feature";
     agent = {
-      capability = "game";
+      offer = "game";
       protocol = 1;
       systems = [ "windows" ];
       scope = "machine";
@@ -113,22 +113,6 @@ let
     ];
   };
   core = make "control" { kind = "core"; };
-  model = make "client" {
-    needs.chat = {
-      capability = "personal-chat";
-      version = 1;
-      missing = "block";
-      reason = "choose an approved offer";
-    };
-  };
-  local = {
-    definitions = [ model ];
-    selected = [ (select "client") ];
-    offers.personal-chat = {
-      allowed = true;
-      machine = "pc";
-    };
-  };
 in
 assert fails {
   definitions = [
@@ -166,18 +150,18 @@ assert (attempt http).facts.stirling-pdf.deps.login.target == login.id;
 assert lib.all (
   missing: fails (http // { available.server = lib.remove missing requirements; })
 ) requirements;
-assert fails (http // { roles = removeAttrs http.roles [ "sign-in" ]; });
+assert fails (http // { offers = removeAttrs http.offers [ "sign-in" ]; });
 assert
   (attempt (http // { selected = lib.take 3 http.selected; })).facts.second.required
   == [ "pocket-id" ];
-# A role the platform does itself has no module behind it.
+# An offer the platform makes itself has no module behind it.
 assert
   let
     mailer = {
       definitions = [
         (make "mailer" {
           needs.mail = {
-            role = "mail";
+            offer = "mail";
             version = 1;
             missing = "block";
             reason = "It sends letters.";
@@ -215,7 +199,5 @@ assert fails {
     "first"
   ];
 };
-assert fails (local // { offers = { }; });
-assert (attempt local).facts.client.deps.chat.status == "selected";
 assert builtins.deepSeq [ feature media core ] true;
 true

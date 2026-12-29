@@ -275,7 +275,7 @@ in
     # (mkSecretRender).
     systemd.services.home-assistant-prom-token = mkSecretRender {
       description = "Render the Home Assistant long-lived token as a bare bearer token";
-      gates = lib.optional (offers ? monitoring) "podman-${offers.monitoring.run}.service";
+      gates = lib.optional (offers ? metrics) "podman-${offers.metrics.run}.service";
       dir = promTokenDir;
       file = "${promTokenDir}/token";
       prep = ''
@@ -291,7 +291,7 @@ in
     # mounted, not the file: a single-file bind pins the old inode, so a
     # rotation would not be seen until prometheus restarted. Without
     # monitoring there is nothing to mount it in.
-    virtualisation.oci-containers.containers.${offers.monitoring.run or null}.volumes = [
+    virtualisation.oci-containers.containers.${offers.metrics.run or null}.volumes = [
       "${promTokenDir}:/run/secrets/home-assistant-prom-token:ro"
     ];
 

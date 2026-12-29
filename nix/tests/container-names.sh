@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # No file of the catalog names a container of another app: one that is needed
-# is a role in `needs`, and code reads who does it from `fleet.offers`.
+# is an offer in `needs`, and code reads who does it from `fleet.offers`.
 #
 #   container-names.sh <catalog> <owners.json>
 #
@@ -51,7 +51,7 @@ for file in */module.json; do
         elif type == "array" then .[] | words else . end;
       def address: (capture("//(?<c>[a-z0-9-]+)[:/]") // capture("^(?<c>[a-z0-9-]+):[0-9]+") // empty) | .c;
       # A variable may hold any word (`searxng` as a kind of search).
-      ([(.runs // {} | map_values(del(.environment))), .resources, .native, .provides, .services, .scrape, .calls, .clients
+      ([(.runs // {} | map_values(del(.environment))), .resources, .native, .offers, .services, .scrape, .calls, .clients
         | select(. != null) | words | strings | ., address]
         + [.runs[]?.environment // {} | .[] | strings | address]
         | map(select(other)) | unique[] | "\($app): module.json names \(.)"),
@@ -61,9 +61,9 @@ for file in */module.json; do
   # Code reads only what the app says it needs.
   app=${file%/module.json}
   { grep -rhoE --include='*.nix' '\boffers(\.| \? )[a-z][a-z-]+' "$app" || true; } |
-    sed -E 's/^offers(\.| \? )//' | sort -u | while read -r role; do
-    jq -r --arg app "$app" --arg role "$role" \
-      'if any(.needs[]?; .role == $role) then empty else "\($app): reads offers.\($role) and has no such need" end' "$file"
+    sed -E 's/^offers(\.| \? )//' | sort -u | while read -r offer; do
+    jq -r --arg app "$app" --arg offer "$offer" \
+      'if any(.needs[]?; .offer == $offer) then empty else "\($app): reads offers.\($offer) and has no such need" end' "$file"
   done
 done >>"$found"
 

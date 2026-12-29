@@ -29,7 +29,7 @@ use serde_json::{json, Value};
 use crate::api::wire::NodeSummary;
 use crate::controller::link::Registry;
 use crate::controller::models::{by_line, Caller, Limits, Outside, Router, Seen, Way, World};
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::link::wire::{NodeKind, NodeState};
@@ -187,7 +187,7 @@ impl One {
         let name = &self.name;
         let fresh = self.reported.is_some_and(|at| now - at <= STALE_MS);
         let why = if !self.live.allows {
-            let switch = Entry::Providers.label();
+            let switch = Offer::Models.label();
             let why = format!(
                 "{name} does not allow it yet. Open Daedalus on {name} and switch on \"{switch}\"."
             );
@@ -267,7 +267,7 @@ impl Home {
         let live = Live {
             belongs: true,
             connected: true,
-            allows: self.shared.settings.allow().permits(Entry::Providers),
+            allows: self.shared.settings.allow().permits(Offer::Models),
         };
         let said = self.shared.providers.get();
         let at = said.is_some().then_some(now);
@@ -282,7 +282,7 @@ impl Home {
         let live = Live {
             belongs: self.nodes.may_speak(&key),
             connected: node.connected,
-            allows: (node.status.as_ref()).is_none_or(|s| s.allow.permits(Entry::Providers)),
+            allows: (node.status.as_ref()).is_none_or(|s| s.allow.permits(Offer::Models)),
         };
         let name = self.nodes.node_name(&node.id);
         let name = name.or_else(|| node.hostname.clone());
@@ -447,7 +447,7 @@ pub fn allow(on: bool) {
         return;
     };
     let path = crate::core::paths::config_path();
-    let done = permit::switch(&home.shared, &path, Entry::Providers, on);
+    let done = permit::switch(&home.shared, &path, Offer::Models, on);
     home.shared.providers.ask_read();
     *home.stuck.lock_ok() = done
         .err()

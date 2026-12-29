@@ -257,7 +257,7 @@ impl Api {
     }
 
     pub(crate) fn registration_commit(&self) -> Result<bool, ApiError> {
-        self.has(Capability::Root)?;
+        self.has(Part::Root)?;
         site_edit::commit_switch()
     }
 
@@ -268,7 +268,7 @@ impl Api {
         &self,
         input: &apps::RegisterRequest,
     ) -> Result<wire::RootRunOk, ApiError> {
-        self.has(Capability::Root)?;
+        self.has(Part::Root)?;
         let _guard = lock()?;
         let site = self.site_dir()?;
         let mut store = open_store()?;

@@ -60,7 +60,6 @@ pub fn start_controller(cfg: &Config, shared: &Shared, stop: &Shutdown) -> Resul
     let mut registry = link::Registry::new(Arc::clone(&shared.events), link::Limits::default());
     registry = registry.with_enrollment_guard(parts.keys.forward())?;
     crate::controller::enrollment::cleanup::start(parts.keys.forward(), stop)?;
-    registry = registry.with_jobs(cfg.holds.clone());
     registry = registry.with_who(Arc::clone(&parts.who));
     if cfg.keeps_own_home() {
         registry = registry.with_models_by_line();

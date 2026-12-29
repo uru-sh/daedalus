@@ -1,6 +1,6 @@
 //! This computer, for its page: one read of the service's own document, and
 //! the fixed list of what the page may ask here.
-use daedalus_agent::core::allow::Entry;
+use daedalus_agent::core::allow::Offer;
 use daedalus_agent::core::dashboard::DashboardParams;
 use daedalus_agent::core::home::HomeDoor;
 use daedalus_agent::core::logring;
@@ -101,7 +101,7 @@ pub enum Asked {
     },
     /// What the server may have here: one switch of `allow`.
     Allow {
-        entry: Entry,
+        entry: Offer,
         on: bool,
     },
     /// One of its apps is open to the home network, or not.
@@ -371,9 +371,9 @@ mod tests {
             Ok(Asked::Prefs { .. })
         ));
         assert!(matches!(
-            read(r#"{"do":"allow","entry":"runners","on":true}"#),
+            read(r#"{"do":"allow","entry":"builds","on":true}"#),
             Ok(Asked::Allow {
-                entry: Entry::Runners,
+                entry: Offer::Builds,
                 on: true
             })
         ));

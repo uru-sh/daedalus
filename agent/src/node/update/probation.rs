@@ -101,6 +101,10 @@ pub fn on_start() -> Start {
             let mut going = State::load();
             going.rolled_back = Some(r.clone());
             going.save();
+            // The agent that comes back reads the words it wrote.
+            if let Err(e) = crate::node::moved::back(&crate::core::paths::config_path()) {
+                tracing::warn!("config.toml keeps the words of today: {e:#}");
+            }
             let done = roll_back();
             state.last_update_result = Some(match &done {
                 Ok(()) => format!(

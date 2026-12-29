@@ -25,7 +25,7 @@ pub mod read;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::allow::{Entry, Switch};
+use crate::core::allow::{Offer, Switch};
 
 pub use image::{layers, Layer, NO_BUILD};
 #[cfg(target_os = "linux")]
@@ -191,14 +191,14 @@ pub fn wrong(checks: &[Check]) -> Option<String> {
 }
 
 /// Why `entry` cannot be switched on here.
-pub fn stops(entry: Entry) -> Option<String> {
+pub fn stops(entry: Offer) -> Option<String> {
     wrong(&look(entry, &crate::os::here()))
 }
 
 /// The processor and the system alone: without them nothing runs, however much
 /// room there is.
 pub fn stops_what_runs(here: &Here) -> Option<String> {
-    let all = look(Entry::Apps, here);
+    let all = look(Offer::Apps, here);
     let of = |c: &Check| c.id == "chip" || c.id == "system";
     wrong(&all.into_iter().filter(of).collect::<Vec<_>>())
 }
@@ -206,7 +206,7 @@ pub fn stops_what_runs(here: &Here) -> Option<String> {
 /// Each switch with what its ability needs here.
 pub fn on_switches(switches: &mut [Switch], here: &Here) {
     for s in switches {
-        s.checks = Entry::parse(&s.entry).map_or_else(Vec::new, |e| look(e, here));
+        s.checks = Offer::parse(&s.entry).map_or_else(Vec::new, |e| look(e, here));
     }
 }
 
@@ -235,7 +235,7 @@ impl Added {
 /// they do. `kept` is what the apps that stay were given; on a Mac all of them
 /// share one part of its memory, which nothing outside can look into.
 pub fn adding(here: &Here, added: &Added, kept: u64) -> Vec<Check> {
-    let mut all = look(Entry::Apps, here);
+    let mut all = look(Offer::Apps, here);
     if added.memory > 0 {
         let taken = if here.kind == Kind::Mac { kept } else { 0 };
         let free = here.memory_for_apps.map(|m| m.saturating_sub(taken));

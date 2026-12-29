@@ -8,10 +8,9 @@
 # switch that already exists (modules.set_module_enabled): a draft, landed
 # by Apply. Nothing here starts, stops or writes anything.
 #
-# - A need is met when its role has a provider that is on or is one the
-#   platform does itself (`given`), or the module it names is on. `candidates`
-#   are the modules that would meet it. A capability (a machine's offer) is
-#   not known here: null.
+# - A need is met when what it asks for is offered by a module that is on or by
+#   the platform itself (`given`), or the module it names is on. `candidates`
+#   are the modules that would meet it.
 # - A setup step is `provided` when the vault file it returns exists in the
 #   module's own vault folder, `missing` when it does not, and `manual` when
 #   the box cannot see it (its `verify` says how to check). Never a value.
@@ -40,25 +39,13 @@ let
     ];
   ids = lib.sort lib.lessThan (lib.attrNames (lib.filterAttrs (_: listed) definitions));
   candidates =
-    role: lib.filter (id: (definitions.${id}.provides or { }) ? ${role}) (lib.attrNames definitions);
+    offer: lib.filter (id: (definitions.${id}.offers or { }) ? ${offer}) (lib.attrNames definitions);
   need =
     key: n:
     let
-      kind =
-        if n ? role then
-          "role"
-        else if n ? module then
-          "module"
-        else
-          "capability";
+      kind = if n ? offer then "offer" else "module";
       target = n.${kind};
-      able =
-        if kind == "role" then
-          candidates target
-        else if kind == "module" then
-          [ target ]
-        else
-          [ ];
+      able = if kind == "offer" then candidates target else [ target ];
       by = lib.findFirst enabled null able;
     in
     {
@@ -67,8 +54,7 @@ let
       candidates = able;
       missing = n.missing or "block";
       reason = n.reason or "";
-      met =
-        if kind == "capability" then null else by != null || kind == "role" && builtins.elem target given;
+      met = by != null || kind == "offer" && builtins.elem target given;
     };
   # The host of one of the module's own services, while it is on.
   hostOf =

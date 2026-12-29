@@ -1,5 +1,5 @@
 /**
- * What switching a role's provider off (or on) would take, said before the
+ * What switching an offer's provider off (or on) would take, said before the
  * switch reaches the draft (Server › System › Who does what, wave 6.6.4).
  *
  * The facts are the export's (agent/src/service/web/infrastructure.rs): a
@@ -35,12 +35,12 @@ export function switchPreview(provider: Provider, on: boolean): SwitchPreview {
   }
 }
 
-/** A role's provider row, or null when no module that could fill it is on. */
+/** Who makes an offer, or null when no module here could. */
 export function providerOf(
-  role: { provider: string | null; candidates: string[] },
+  offer: { provider: string | null; candidates: string[] },
   modules: Record<string, Provider>,
 ): { id: string; provider: Provider } | null {
-  const id = role.provider ?? role.candidates[0] ?? null
+  const id = offer.provider ?? offer.candidates[0] ?? null
   if (id === null) return null
   const provider = modules[id]
   return provider === undefined ? null : { id, provider }

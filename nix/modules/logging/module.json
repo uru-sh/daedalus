@@ -4,12 +4,12 @@
   "kind": "infrastructure",
   "name": "Loki and Alloy",
   "icon": "icon-loki.svg",
-  "provides": {
+  "offers": {
     "logs": {"run": "alloy", "port": 4317},
     "log-store": {"run": "loki", "port": 3100}
   },
   "needs": {
-    "monitoring": {"role": "monitoring", "version": 1, "missing": "degrade", "reason": "What apps measure and send here is not kept."}
+    "monitoring": {"offer": "metrics", "version": 1, "missing": "degrade", "reason": "What apps measure and send here is not kept."}
   },
   "faces": {"pages": {
     "logs": {"category": "monitoring", "order": 40}

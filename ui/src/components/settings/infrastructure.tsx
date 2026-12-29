@@ -5,7 +5,7 @@ import { called } from '../../lib/called'
 import { num } from '../../lib/format'
 import { type ModuleSwitch, structuralWhy } from '../../lib/module-switch'
 import { providerOf, type SwitchPreview, switchPreview } from '../../lib/modules/infrastructure'
-import type { Catalog, Need, Roles } from '../../lib/operation-types'
+import type { Catalog, Need, Offers } from '../../lib/operation-types'
 import { setModuleEnabledFn } from '../../server/modules'
 import { AllLink, Face, Row, Rows } from '../home/rows'
 import { PageState, SidePanel } from '../parts'
@@ -18,21 +18,21 @@ import { startHere, useArmedKey, useOpener } from '../use-armed'
 import { Dot, Facts, Section } from '../viz'
 import { CannotStop, nameOf, Others, otherModules } from './other-modules'
 
-// Server › System › Who does what: each job of the server and the one program that does it. A job
-// something cannot do without has no switch. Any other says first what stops with it and what would
+// Server › System › Who does what: each offer of the server's programs and the one that makes it. One
+// that something cannot do without has no switch. Any other says first what stops with it and what would
 // miss it; then the switch waits for Apply.
 
-const JOBS: Record<string, [job: string, does: string]> = {
-  'ai-gateway': ['AI requests', 'Sends each one to its model'],
+const OFFERS: Record<string, [name: string, does: string]> = {
+  models: ['AI requests', 'Sends each one to its model'],
   database: ['Database', 'Keeps what your apps know'],
   deployment: ['Your own apps', 'Runs them, and puts new versions live'],
   dns: ['Names', 'Answers every name asked at home'],
   heartbeats: ['Timed jobs', 'Notices when one did not run'],
-  ingress: ['The web door', 'Leads each address to its app'],
+  door: ['The web door', 'Leads each address to its app'],
   'log-store': ['Reading logs', 'Finds the lines again'],
   logs: ['Logs', 'Keeps every line that was written'],
-  monitoring: ['Measuring', 'Keeps every figure'],
-  'object-storage': ['Files of apps', 'Keeps what they are given'],
+  metrics: ['Measuring', 'Keeps every figure'],
+  files: ['Files of apps', 'Keeps what they are given'],
   'package-mirror': ['Packages', 'A copy of npm at home'],
   probes: ['Health', 'Asks every address if it answers'],
   publication: ['From the internet', 'Lets others in, to what you opened'],
@@ -40,49 +40,49 @@ const JOBS: Record<string, [job: string, does: string]> = {
   'remote-access': ['Your VPN', 'Lets you in from anywhere'],
   'sign-in': ['Signing in', 'Knows who may come in'],
   'web-search': ['Web search', 'Looks things up for your models'],
-  'vpn-egress': ['Rented exits', 'What leaves under another address'],
+  exit: ['Rented exits', 'What leaves under another address'],
 }
-const jobOf = (role: string): [string, string] => JOBS[role] ?? [role.replace(/-/g, ' '), '']
+const wordsOf = (offer: string): [string, string] => OFFERS[offer] ?? [offer.replace(/-/g, ' '), '']
 
 export function Infrastructure({
-  roles,
+  offers,
   switches,
   catalog,
 }: {
-  roles: Roles
+  offers: Offers
   switches: ModuleSwitch[]
   /** What Add apps switches; null while the controller does not say. */
   catalog: Catalog | null
 }) {
   const [open, setOpen] = useState<string | null>(null)
   const who = useAddress()
-  const jobs = Object.keys(roles.roles).sort((a, b) => jobOf(a)[0].localeCompare(jobOf(b)[0]))
-  const covered = new Set([...Object.keys(roles.modules), ...Object.keys(catalog?.entries ?? {})])
+  const all = Object.keys(offers.offers).sort((a, b) => wordsOf(a)[0].localeCompare(wordsOf(b)[0]))
+  const covered = new Set([...Object.keys(offers.modules), ...Object.keys(catalog?.entries ?? {})])
   const others = otherModules(switches, covered)
   const off = switches.filter((m) => !m.running && !others.includes(m))
-  const undone = jobs.filter((j) => {
-    const role = roles.roles[j]
-    return role !== undefined && providerOf(role, roles.modules)?.provider.enabled !== true
+  const undone = all.filter((j) => {
+    const made = offers.offers[j]
+    return made !== undefined && providerOf(made, offers.modules)?.provider.enabled !== true
   }).length
-  const step = (by: 1 | -1) => setOpen((was) => jobs[jobs.indexOf(was ?? '') + by] ?? was)
+  const step = (by: 1 | -1) => setOpen((was) => all[all.indexOf(was ?? '') + by] ?? was)
   return (
     <>
       <PageState>
         <span className="inline-flex items-center gap-2">
           <Dot state={undone > 0 ? 'off' : 'ok'} />
           {undone > 0
-            ? `${num(undone)} of ${num(jobs.length)} jobs have nobody`
-            : `${num(jobs.length)} jobs, all done`}
+            ? `${num(undone)} of ${num(all.length)} have nobody`
+            : `All ${num(all.length)} have a program`}
         </span>
       </PageState>
       <div className="flex flex-col gap-11">
-        <Section title="One job, one program">
-          <Rows label="Jobs of your home">
-            {jobs.map((j) => (
-              <Job
+        <Section title="One program for each">
+          <Rows label="What your programs do for each other">
+            {all.map((j) => (
+              <Made
                 key={j}
-                job={j}
-                roles={roles}
+                offer={j}
+                offers={offers}
                 switches={switches}
                 onOpen={() => setOpen(open === j ? null : j)}
               />
@@ -90,7 +90,7 @@ export function Infrastructure({
           </Rows>
         </Section>
         <Others rows={others.filter((m) => !m.structural)} />
-        <CannotStop rows={switches.filter((m) => m.structural && !(m.id in roles.modules))} />
+        <CannotStop rows={switches.filter((m) => m.structural && !(m.id in offers.modules))} />
         {off.length > 0 && (
           <Section title="Turned off" aside={<AllLink to={{ to: '/catalog' }}>Add apps</AllLink>}>
             <Rows label="Turned off">
@@ -117,10 +117,10 @@ export function Infrastructure({
         )}
       </div>
       {open !== null && (
-        <JobPanel
+        <OfferPanel
           key={open}
-          job={open}
-          roles={roles}
+          offer={open}
+          offers={offers}
           switches={switches}
           onClose={() => setOpen(null)}
           onStep={step}
@@ -130,29 +130,29 @@ export function Infrastructure({
   )
 }
 
-type Of = { job: string; roles: Roles; switches: ModuleSwitch[] }
+type Of = { offer: string; offers: Offers; switches: ModuleSwitch[] }
 
-function useJob({ job, roles, switches }: Of) {
-  const role = roles.roles[job]
-  const found = role === undefined ? null : providerOf(role, roles.modules)
+function useOffer({ offer, offers, switches }: Of) {
+  const made = offers.offers[offer]
+  const found = made === undefined ? null : providerOf(made, offers.modules)
   const sw = switches.find((s) => s.id === found?.id)
   const running = sw?.running ?? found?.provider.enabled ?? false
   const desired = sw?.desired ?? running
   const needs = (
-    role !== undefined && role.consumers.length > 0
-      ? role.consumers
+    made !== undefined && made.consumers.length > 0
+      ? made.consumers
       : (found?.provider.dependents ?? [])
   ).filter((d) => d.enabled)
-  const may = found !== null && sw !== undefined && !sw.structural && role?.required !== true
-  return { found, sw, running, desired, needs, may, required: role?.required === true }
+  const may = found !== null && sw !== undefined && !sw.structural && made?.required !== true
+  return { found, sw, running, desired, needs, may, required: made?.required === true }
 }
 
-/** Many programs of one module: the picture is of the one that does this job. */
-const markFor = (job: string, id: string): string => (job === 'vpn-egress' ? 'gluetun' : id)
+/** Many programs of one module: the picture is of the one that makes this offer. */
+const markFor = (offer: string, id: string): string => (offer === 'exit' ? 'gluetun' : id)
 
-function Job({ onOpen, ...of }: Of & { onOpen: () => void }) {
-  const { found, running, desired, needs } = useJob(of)
-  const [name, does] = jobOf(of.job)
+function Made({ onOpen, ...of }: Of & { onOpen: () => void }) {
+  const { found, running, desired, needs } = useOffer(of)
+  const [name, does] = wordsOf(of.offer)
   return (
     <Row
       onClick={onOpen}
@@ -161,7 +161,7 @@ function Job({ onOpen, ...of }: Of & { onOpen: () => void }) {
           owner={
             found === null
               ? null
-              : { kind: 'module', id: markFor(of.job, found.id), name: found.provider.name }
+              : { kind: 'module', id: markFor(of.offer, found.id), name: found.provider.name }
           }
           icon={Blocks}
         />
@@ -186,16 +186,16 @@ function Job({ onOpen, ...of }: Of & { onOpen: () => void }) {
 /** Long enough to read what stops with it. */
 const QUESTION_MS = 60_000
 
-function JobPanel({
+function OfferPanel({
   onClose,
   onStep,
   ...of
 }: Of & { onClose: () => void; onStep: (by: 1 | -1) => void }) {
-  const j = useJob(of)
+  const j = useOffer(of)
   const [asked, ask, leave] = useArmedKey<boolean>(QUESTION_MS)
   const opener = useOpener(asked !== null, true)
   const { run, busy, error, clear } = useAction()
-  const [name, does] = jobOf(of.job)
+  const [name, does] = wordsOf(of.offer)
   const { found } = j
   const p = found === null || asked === null ? null : switchPreview(found.provider, asked)
   return (
@@ -207,7 +207,7 @@ function JobPanel({
           owner={
             found === null
               ? null
-              : { kind: 'module', id: markFor(of.job, found.id), name: found.provider.name }
+              : { kind: 'module', id: markFor(of.offer, found.id), name: found.provider.name }
           }
           icon={Blocks}
         />

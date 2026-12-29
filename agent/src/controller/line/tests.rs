@@ -680,7 +680,6 @@ fn a_new_agent_stays_linked_to_a_home_from_before_the_line() {
         policy: None,
         pairing: None,
         app_url: None,
-        jobs: vec![],
         line_beats: false,
     };
     let (asked, asking) = std::sync::mpsc::channel();

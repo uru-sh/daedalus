@@ -9,7 +9,7 @@ import type {
   EndingList,
   NetworkDraft,
   NetworkEffective,
-  Roles,
+  Offers,
 } from '../../lib/operation-types'
 import type { ThemeChoice } from '../../lib/theme'
 import { GuardedAwait } from '../error'
@@ -45,7 +45,7 @@ type SettingsTabData = {
   integrations: Promise<IntegrationStatus> | null
   site: Promise<SiteState> | null
   modules: Promise<ModuleSwitch[]> | null
-  roles: Roles | null
+  offers: Offers | null
   accounts: AccountsData | null
   dates: Promise<EndingList> | null
   catalog: Catalog | null
@@ -115,7 +115,7 @@ export function SettingsTabBody({
           render={(state) => <Repository settings={settings} site={state} edit={edit} />}
         />
       )}
-      {tab === 'infrastructure' && data.roles !== null && data.modules !== null && (
+      {tab === 'infrastructure' && data.offers !== null && data.modules !== null && (
         <GuardedAwait
           resetKey={tab}
           slot="modules"
@@ -123,8 +123,8 @@ export function SettingsTabBody({
           fallback={<BoardsSkeleton spans={[12]} />}
         >
           {(rows) =>
-            data.roles !== null && (
-              <Infrastructure roles={data.roles} switches={rows} catalog={data.catalog} />
+            data.offers !== null && (
+              <Infrastructure offers={data.offers} switches={rows} catalog={data.catalog} />
             )
           }
         </GuardedAwait>

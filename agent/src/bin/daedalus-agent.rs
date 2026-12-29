@@ -834,7 +834,7 @@ fn tools_cmd(args: &[String]) -> Result<()> {
 }
 
 fn allow_cmd(args: &[String]) -> Result<()> {
-    use daedalus_agent::core::allow::{Entry, View};
+    use daedalus_agent::core::allow::{Offer, View};
     use daedalus_agent::core::status::StatusDocument;
     use daedalus_agent::ipc::local::{call, AllowParams};
     config::load_for_user()?;
@@ -852,8 +852,8 @@ fn allow_cmd(args: &[String]) -> Result<()> {
             return Ok(());
         }
         [on @ ("on" | "off"), name] => {
-            let names = || Entry::all().map(Entry::name).collect::<Vec<_>>().join(", ");
-            let entry = Entry::parse(name)
+            let names = || Offer::all().map(Offer::name).collect::<Vec<_>>().join(", ");
+            let entry = Offer::parse(name)
                 .with_context(|| format!("no {name:?} to switch; there is: {}", names()))?;
             (entry, on == "on")
         }

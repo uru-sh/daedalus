@@ -171,7 +171,7 @@ fn an_approved_machine_gets_a_tunnel_and_leaving_takes_it_down() {
         .ends_with(crate::remove::STILL_LISTED));
     assert_eq!(s.settings.raw_policy(), paths::node_policy(false, None));
     let allow = s.settings.allow();
-    assert!(crate::core::allow::Entry::all().all(|e| !allow.permits(e)));
+    assert!(crate::core::allow::Offer::all().all(|e| !allow.permits(e)));
     for p in [&f.tunnel, &f.policy] {
         assert!(!p.exists(), "{}", p.display());
     }

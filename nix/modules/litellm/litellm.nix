@@ -122,7 +122,7 @@ in
     # Gates prometheus: podman bind-mounts the token file at container start.
     systemd.services."litellm-prom-token" = mkSecretRender {
       description = "Render litellm master key as a bare bearer token for the prometheus scrape";
-      gates = lib.optional (offers ? monitoring) "podman-${offers.monitoring.run}.service";
+      gates = lib.optional (offers ? metrics) "podman-${offers.metrics.run}.service";
       dir = "/run/litellm-prom-token";
       file = "/run/litellm-prom-token/token";
       prep = "TOKEN=$(grep '^LITELLM_MASTER_KEY=' /run/secrets/litellm-env | head -1 | cut -d= -f2-)";
@@ -136,7 +136,7 @@ in
     # without a prometheus restart — a single-file bind pins the old
     # inode until the container restarts. Without
     # monitoring there is nothing to mount it in.
-    virtualisation.oci-containers.containers.${offers.monitoring.run or null}.volumes = [
+    virtualisation.oci-containers.containers.${offers.metrics.run or null}.volumes = [
       "/run/litellm-prom-token:/run/secrets/litellm-prom-token:ro"
     ];
 

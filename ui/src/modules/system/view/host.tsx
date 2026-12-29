@@ -8,7 +8,7 @@ import { useBroke } from '../../../components/server/reads'
 import { RunsLine } from '../../../components/server/running'
 import { MONO } from '../../../components/tokens'
 import { BarList, Chip, Facts, Section } from '../../../components/viz'
-import type { Job } from '../../../host/controller/generated/Job'
+import type { Duty } from '../../../host/controller/generated/Duty'
 import { called } from '../../../lib/called'
 import { bytes, DASH, duration, num, pct } from '../../../lib/format'
 import type { Tone } from '../../../lib/tone'
@@ -234,18 +234,18 @@ function Daedalus({ c }: { c: Host['controller'] }) {
                     : 'Does not answer',
           },
           { k: 'What it reports', v: word(c.telemetry) },
-          { k: 'It keeps', v: keeps(c.holds) },
+          { k: 'It keeps', v: keeps(c.duties) },
           { k: 'API', v: String(c.api) },
         ]}
       />
-      {c.capabilities.length > 0 && (
+      {c.offers.length > 0 && (
         <details className="mt-3 text-ui">
           <summary className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-muted-foreground hover:text-foreground">
             <Bot aria-hidden="true" className="size-4" />
-            {`${num(c.capabilities.length)} things it can do`}
+            {`${num(c.offers.length)} things it can do`}
           </summary>
           <p className={`m-0 mt-2 ${MONO} text-muted-foreground wrap-anywhere`}>
-            {c.capabilities.join(', ')}
+            {c.offers.join(', ')}
           </p>
         </details>
       )}
@@ -254,15 +254,12 @@ function Daedalus({ c }: { c: Host['controller'] }) {
 }
 const word = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-const JOB: Record<Job, string> = {
+const DUTY: Record<Duty, string> = {
   settings: 'the settings',
   'sign-in': 'sign-in',
-  database: 'the database',
-  door: 'the way in',
-  builds: 'the builds',
   unknown: 'something newer than this page',
 }
 
-/** The jobs this computer does for the home, in words. */
-const keeps = (jobs: Job[]) =>
-  word(new Intl.ListFormat('en').format(jobs.map((j) => JOB[j])) || 'nothing')
+/** The duties this computer has in the home, in words. */
+const keeps = (duties: Duty[]) =>
+  word(new Intl.ListFormat('en').format(duties.map((d) => DUTY[d])) || 'nothing')

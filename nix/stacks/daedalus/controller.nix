@@ -537,12 +537,9 @@ let
   # Without a domain nobody else can look its name up.
   calledAt = if config.fleet.noDomain then config.fleet.lanIp else config.fleet.wanHost;
   configFile = (pkgs.formats.toml { }).generate "daedalus-agent-controller.toml" {
-    holds = [
+    duties = [
       "settings"
       "sign-in"
-      "database"
-      "door"
-      "builds"
     ];
     updates = "nix";
     data_dir = dataDir;

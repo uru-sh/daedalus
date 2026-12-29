@@ -164,7 +164,7 @@ fn policy() -> Option<crate::link::wire::Policy> {
             .ok()?;
     let allow: crate::core::allow::View = serde_json::from_value(s["allow"].take()).ok()?;
     allow
-        .permits(crate::core::allow::Entry::Screenshots)
+        .permits(crate::core::allow::Offer::Screenshots)
         .then(|| serde_json::from_value(s["policy"].take()).ok())
         .flatten()
 }

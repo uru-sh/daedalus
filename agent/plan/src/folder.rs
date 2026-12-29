@@ -9,7 +9,7 @@ use daedalus_folders::app::{part_name, Address, App, News, SignIn};
 use daedalus_folders::home::not_drawn;
 use daedalus_folders::names::{self, parts, Part};
 use daedalus_folders::versions::Thing;
-use daedalus_folders::{needs, Entry, From, Index, Root};
+use daedalus_folders::{offers, Entry, From, Index, Root};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
@@ -17,18 +17,8 @@ use std::collections::BTreeMap;
 /// the home's choice and the same for every app, so no folder has it.
 pub const WHO: &str = "authGroups";
 
-/// Who does what a need asks for, as the manifests of today call it. A job of
-/// `needs::OFFERS` that is not here is one of `needs::LATER`.
-const ROLES: [(&str, &str); 5] = [
-    ("database", "database"),
-    ("mail", "mail"),
-    ("models", "ai-gateway"),
-    ("sign-in", "sign-in"),
-    ("metrics", "monitoring"),
-];
-
 fn is_later(offer: &str) -> bool {
-    needs::LATER.contains(&offer)
+    offers::LATER.contains(&offer)
 }
 
 /// The manifests of the apps that are whole, by ID. One that cannot run yet
@@ -116,15 +106,12 @@ pub fn versions(entry: &Entry) -> impl Iterator<Item = (String, Thing)> + '_ {
     things.map(|(name, thing)| (part_name(&entry.app.id, name), thing.clone()))
 }
 
-/// What is said where nobody does a job it cannot be without, by the role the
-/// manifests of today call it.
-pub fn unmet(index: &Index, entry: &Entry) -> BTreeMap<&'static str, String> {
+/// What is said where nobody makes an offer it cannot be without.
+pub fn unmet(index: &Index, entry: &Entry) -> BTreeMap<String, String> {
     let needs = entry.app.needs.iter().filter(|(_, n)| n.optional.is_none());
     needs
-        .filter_map(|(offer, _)| {
-            let (_, role) = ROLES.iter().find(|(name, _)| name == offer)?;
-            Some((*role, index.nobody(&entry.app.name, offer)))
-        })
+        .filter(|(offer, _)| offers::known(offer).is_some() && !is_later(offer))
+        .map(|(offer, _)| (offer.clone(), index.nobody(&entry.app.name, offer)))
         .collect()
 }
 
@@ -175,7 +162,7 @@ impl Bridge<'_> {
             "icon": format!("icons/{}", app.id),
             "settings": self.settings(web),
             "needs": self.needs(web),
-            "provides": self.offers(),
+            "offers": self.offers(),
             "secrets": app.secrets.iter().map(|(name, s)| {
                 (name.clone(), match s.ask {
                     None => json!({"source": "generated"}),
@@ -239,24 +226,19 @@ impl Bridge<'_> {
 
     fn needs(&mut self, web: Option<&Address>) -> Value {
         let app = self.app;
-        let need = |role: &str, optional: Option<&String>, why: &str| {
+        let need = |offer: &str, optional: Option<&String>, why: &str| {
             json!({
-                "role": role, "version": 1,
+                "offer": offer, "version": 1,
                 "missing": if optional.is_some() { "degrade" } else { "block" },
                 "reason": optional.map_or(why, String::as_str),
             })
         };
         let mut all = Map::new();
         for (offer, n) in &app.needs {
-            let known = ROLES.iter().find(|(name, _)| name == offer);
-            // One that can be missing is missing: no home has this role, so
+            // One that can be missing is missing: nobody offers this name, so
             // `without` tells what the app does not do.
             let later = format!("{offer}-later");
-            let role = match known {
-                Some((_, role)) => role,
-                None if is_later(offer) => later.as_str(),
-                None => offer.as_str(),
-            };
+            let asked = if is_later(offer) { &later } else { offer };
             // Through a VPN or not at all: with a way out of its own it would
             // do what it says it must not.
             if is_later(offer) && (n.optional.is_none() || offer == "exit") {
@@ -269,11 +251,11 @@ impl Bridge<'_> {
                 self.not_yet(format!("needs.{offer}: more than one database"));
             }
             let why = format!("{} needs it.", app.name);
-            all.insert(offer.clone(), need(role, n.optional.as_ref(), &why));
+            all.insert(offer.clone(), need(asked, n.optional.as_ref(), &why));
         }
         if let Some(web) = web {
             let why = "People open it.";
-            all.insert("http".into(), need("ingress", None, why));
+            all.insert("http".into(), need(offers::DOOR, None, why));
             if web.sign_in == Some(SignIn::Home) {
                 let why = "The home asks who it is, before the app is reached.";
                 all.insert("login".into(), need("sign-in", None, why));
@@ -595,7 +577,7 @@ pub(crate) mod tests {
             if optional {
                 need["optional"] = "It does less.".into();
             }
-            let gives = needs::gives(offer).first();
+            let gives = offers::gives(offer).first();
             let index = with(|app| {
                 app["needs"] = json!({});
                 app["needs"][offer] = need.clone();
@@ -607,25 +589,23 @@ pub(crate) mod tests {
             assert_eq!(index.problems, [], "{offer}");
             manifest_of(&index.apps["notes"])
         };
-        for needs::Offer { name, .. } in needs::OFFERS {
-            let carried = ROLES.iter().find(|(offer, _)| offer == name);
-            assert_eq!(carried.is_none(), needs::LATER.contains(name), "{name}");
+        for offers::Offer { name, .. } in offers::OFFERS {
+            let later = is_later(name);
             let stops = Err(vec![format!("notes: needs.{name} is not carried out yet")]);
-            match carried {
-                Some((_, role)) => {
-                    for optional in [true, false] {
-                        assert_eq!(asks(name, optional).unwrap()["needs"][name]["role"], *role);
-                    }
+            if later {
+                assert_eq!(asks(name, false), stops);
+            } else {
+                for optional in [true, false] {
+                    assert_eq!(asks(name, optional).unwrap()["needs"][name]["offer"], *name);
                 }
-                None => assert_eq!(asks(name, false), stops),
             }
-            if carried.is_none() && *name != "exit" {
+            if later && *name != "exit" {
                 let m = asks(name, true).unwrap();
                 let need = &m["needs"][name];
                 assert_eq!(need["missing"], "degrade");
                 assert_eq!(need["reason"], "It does less.");
-                // No module of any home has this role.
-                assert_eq!(need["role"], format!("{name}-later"));
+                // No module of any home offers it.
+                assert_eq!(need["offer"], format!("{name}-later"));
                 assert!(m["runs"]["notes"]["environment"].get("GIVEN").is_none());
             }
         }

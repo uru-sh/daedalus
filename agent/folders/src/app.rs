@@ -1,7 +1,7 @@
 //! `app.json`: what an app is, what runs, what it needs (contract, section 3).
 
 use crate::json::At;
-use crate::needs;
+use crate::offers;
 use crate::says::{self, hint};
 use crate::{chars, names, Reading};
 use serde::{Deserialize, Serialize};
@@ -244,7 +244,7 @@ pub struct Open {
     pub headers: Vec<String>,
 }
 
-/// Every word any need may have; which one may have which is `needs::OFFERS`.
+/// Every word any need may have; which one may have which is `offers::OFFERS`.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Need {
@@ -650,7 +650,7 @@ impl Check<'_, '_> {
     fn need(&mut self, name: &str, n: &Need) {
         let a = self.app;
         let place = |word| ["needs", name, word];
-        let words = needs::known(name).map_or(&[][..], |o| o.words);
+        let words = offers::known(name).map_or(&[][..], |o| o.words);
         for word in n.said().filter(|w| !words.contains(w)) {
             let gaps: [(&str, &dyn Display); 2] = [("word", &word), ("hint", &"")];
             self.say(says::UNKNOWN_WORD, &["needs", name], &gaps);

@@ -195,7 +195,7 @@ assert
       name = "Sample";
       icon = "sample.svg";
       agent = {
-        capability = "sample";
+        offer = "sample";
         protocol = 1;
         systems = [ "linux" ];
         scope = "machine";
@@ -433,8 +433,8 @@ assert
   && (run { a-restart = verb [ "a" ] { unit = "a@{x}.service"; }; } restart true).errors != [ ]
   && (run { } restart false).errors == [ ]
   && !((run { } restart false).data.modules.a ? actions);
-# Roles, their providers and dependents (6.6.4): a dependent that is on and
-# blocks makes the role required; one that is off does not; a module needed
+# Offers, their providers and dependents (6.6.4): a dependent that is on and
+# blocks makes the offer required; one that is off does not; a module needed
 # by name counts as a dependent too; an account lists what uses it.
 assert
   let
@@ -445,13 +445,13 @@ assert
         definitions = {
           idp = {
             name = "IdP";
-            provides.sign-in = { };
+            offers.sign-in = { };
           };
           app = {
             kind = "app";
-            provides.films = { };
+            offers.films = { };
             needs.login = {
-              role = "sign-in";
+              offer = "sign-in";
               version = 1;
               missing = "block";
               reason = "No local login.";
@@ -465,7 +465,7 @@ assert
               reason = "Reads the app.";
             };
             needs.films = {
-              role = "films";
+              offer = "films";
               version = 1;
               missing = "degrade";
               reason = "Reads the films.";
@@ -492,10 +492,10 @@ assert
       }).data;
     live = out true;
   in
-  live.roles.sign-in.provider == "idp"
-  && live.roles.sign-in.required
+  live.offers.sign-in.provider == "idp"
+  && live.offers.sign-in.required
   &&
-    live.roles.sign-in.consumers == [
+    live.offers.sign-in.consumers == [
       {
         module = "app";
         need = "login";
@@ -510,15 +510,15 @@ assert
       runs = [ "idp" ];
       units = [ "idp-clients" ];
     }
-  # What apps do for each other is no job of the server's.
-  && lib.attrNames live.roles == [ "sign-in" ]
+  # What apps offer each other is not the server's to choose.
+  && lib.attrNames live.offers == [ "sign-in" ]
   &&
     map (d: d.module) live.modules.app.dependents == [
       "mcp"
       "mcp"
     ]
   && !live.modules.app.required
-  && !(out false).roles.sign-in.required
+  && !(out false).offers.sign-in.required
   &&
     live.accounts.dns.users == [
       "a"
@@ -600,7 +600,7 @@ assert
             name = "Gateway";
             icon = "gw";
             kind = "infrastructure";
-            provides.ai-gateway = { };
+            offers.models = { };
           };
           tracker = {
             name = "Tracker";
@@ -608,7 +608,7 @@ assert
             kind = "feature";
             form = "connector";
             needs.gateway = {
-              role = "ai-gateway";
+              offer = "models";
               version = 1;
               missing = "block";
               reason = "Served through the gateway.";
@@ -659,8 +659,8 @@ assert
     live.tracker.needs == [
       {
         need = "gateway";
-        kind = "role";
-        target = "ai-gateway";
+        kind = "offer";
+        target = "models";
         by = "gw";
         candidates = [ "gw" ];
         missing = "block";

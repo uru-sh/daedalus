@@ -13,12 +13,13 @@ use serde_json::Value;
 
 use super::grants::{Binding, Guard};
 use crate::api::wire::{
-    ActionOutcome, ApiEvent, Capability, ClaudeSessionSent, CommandOk, DesiredState, NodeClaude,
+    ActionOutcome, ApiEvent, ClaudeSessionSent, CommandOk, DesiredState, NodeClaude,
     NodeClaudeRoster, NodeDetail, NodeIntegration, NodeLeft, NodePolicyRequest, NodeProviders,
     NodeRunners, NodeSummary, ProviderInstallSent, ProviderModelSent, ProviderPowerSent,
     RunnerSent, SetDesiredOk,
 };
 use crate::claude::{Report, Roster, SessionAction};
+use crate::core::allow::Offer;
 use crate::core::state::now_rfc3339;
 use crate::core::status::StatusDocument;
 use crate::identity::{fingerprint, node_id_of};
@@ -38,7 +39,6 @@ use crate::link::{
 use crate::node::providers::{ProviderKind, ProviderReport};
 use crate::telemetry::Telemetry;
 use crate::util::LockExt;
-use daedalus_core::jobs::{Job, JobHome};
 use daedalus_store::ownership::enrollment::grants::belonging::Belongs;
 
 /// How long `command` waits for the machine's acknowledgement.
@@ -204,23 +204,22 @@ impl Entry {
     /// what it said before. An older agent still sends what it refuses, and
     /// is shown as it was.
     fn hold_to(&mut self, allow: &crate::core::allow::View) {
-        use crate::core::allow::Entry as E;
         if !allow.complete {
             return;
         }
-        if !allow.permits(E::State) {
+        if !allow.permits(Offer::State) {
             self.telemetry = None;
         }
-        if !allow.permits(E::ClaudeSessions) {
+        if !allow.permits(Offer::ClaudeSessions) {
             self.roster = None;
-            if !allow.permits(E::RemoteControl) {
+            if !allow.permits(Offer::RemoteControl) {
                 self.claude = None;
             }
         }
-        if !allow.permits(E::Providers) {
+        if !allow.permits(Offer::Models) {
             self.providers = None;
         }
-        if !allow.permits(E::Runners) {
+        if !allow.permits(Offer::Builds) {
             self.runners = None;
         }
     }
@@ -561,8 +560,6 @@ pub struct Registry {
     /// The session host's allow-list, where this box has one
     /// (session_host.rs).
     allow: Option<crate::controller::session_host::AllowList>,
-    /// The jobs this computer does, told to each one that joined (`jobs_at`).
-    holds: Vec<Job>,
     /// The codes computers join by, where the home has them.
     meetings: Option<Arc<crate::controller::meeting::Meetings>>,
     /// The list of who belongs (controller/who.rs).
@@ -595,7 +592,6 @@ impl Registry {
             preauth_open: AtomicUsize::new(0),
             preauth: Mutex::new(HashMap::new()),
             allow: None,
-            holds: vec![],
             meetings: None,
             who: None,
             placed: None,
@@ -610,12 +606,6 @@ impl Registry {
     ) -> Result<Self> {
         self.grants = Guard::new(identity)?;
         Ok(self)
-    }
-
-    /// The jobs config.toml says this computer does.
-    pub fn with_jobs(mut self, holds: Vec<Job>) -> Self {
-        self.holds = holds;
-        self
     }
 
     /// Without it no computer has a direct line.
@@ -646,20 +636,6 @@ impl Registry {
     }
     pub fn meetings(&self) -> Option<&Arc<crate::controller::meeting::Meetings>> {
         self.meetings.as_ref()
-    }
-
-    /// Where each job lives, for a computer served with `key`. Every job is
-    /// here until one can move.
-    pub(super) fn jobs_at(&self, key: &str) -> Vec<JobHome> {
-        self.holds
-            .iter()
-            .map(|job| JobHome {
-                job: *job,
-                node_id: key.chars().filter(|c| *c != ':').take(16).collect(),
-                name: self.me.hostname.clone(),
-                key: key.into(),
-            })
-            .collect()
     }
 
     /// A home without a server: nothing there asks a model but the controller.
@@ -779,7 +755,7 @@ impl Registry {
     ) -> Result<(), ApiError> {
         self.deliver(
             id,
-            Capability::Tools,
+            Offer::Tools,
             "an update of a tool",
             "its agent is from before the list of tools",
             Asked::ToolUpdate,
@@ -1492,7 +1468,6 @@ impl Registry {
                 policy,
                 pairing: None,
                 app_url: None,
-                jobs: vec![],
                 line_beats: true,
             }),
             id,
@@ -2110,7 +2085,7 @@ impl Registry {
     }
 
     /// One verb on one of the machine's Claude sessions: delivered to a
-    /// connected, approved machine that offers `claude.sessions`, and
+    /// connected, approved machine that offers `claude-sessions`, and
     /// acknowledged within `ACK_TIMEOUT` — never queued for later, since a
     /// resume that fires when the machine next connects is one nobody is
     /// watching. The outcome rides the machine's roster under `request`.
@@ -2123,7 +2098,7 @@ impl Registry {
         let request = crate::util::mint_id();
         self.deliver(
             id,
-            Capability::ClaudeSessions,
+            Offer::ClaudeSessions,
             "a session verb",
             "Claude is not run there",
             Asked::ClaudeSession,
@@ -2141,7 +2116,7 @@ impl Registry {
 
     /// One residency verb on one model of one of the machine's providers:
     /// delivered to a connected, approved machine that offers
-    /// `providers.residency`, acknowledged within `ACK_TIMEOUT`, never
+    /// `models`, acknowledged within `ACK_TIMEOUT`, never
     /// queued. The outcome rides the machine's providers document under
     /// `request` (`actions`).
     pub fn provider_model(
@@ -2151,7 +2126,7 @@ impl Registry {
     ) -> Result<ProviderModelSent, ApiError> {
         self.deliver(
             id,
-            Capability::ProvidersResidency,
+            Offer::Models,
             "a residency verb",
             "it reads no providers",
             Asked::ProviderModel,
@@ -2165,7 +2140,7 @@ impl Registry {
 
     /// Install or update one of the machine's providers to one release:
     /// delivered to a connected, approved machine that offers
-    /// `providers.lifecycle`, acknowledged within `ACK_TIMEOUT`, never
+    /// `models`, acknowledged within `ACK_TIMEOUT`, never
     /// queued. It runs for minutes on the machine; its phases ride the
     /// providers document (`lifecycle`), the outcome `actions` under
     /// `request`.
@@ -2176,7 +2151,7 @@ impl Registry {
     ) -> Result<ProviderInstallSent, ApiError> {
         self.deliver(
             id,
-            Capability::ProvidersLifecycle,
+            Offer::Models,
             "an install",
             "it manages no providers",
             Asked::ProviderInstall,
@@ -2197,7 +2172,7 @@ impl Registry {
     ) -> Result<ProviderPowerSent, ApiError> {
         self.deliver(
             id,
-            Capability::ProvidersLifecycle,
+            Offer::Models,
             "a power verb",
             "it manages no providers",
             Asked::ProviderPower,
@@ -2228,7 +2203,7 @@ impl Registry {
     pub fn inventory(&self, id: &str) -> Result<crate::node::inventory::Inventory, ApiError> {
         let said = self.deliver(
             id,
-            Capability::Inventory,
+            Offer::Inventory,
             "a look at what it has",
             "an agent before 0.51",
             Asked::Inventory,
@@ -2243,7 +2218,7 @@ impl Registry {
     }
 
     /// One just-in-time GitHub runner on the machine: delivered to a
-    /// connected, approved machine that offers `runners`, acknowledged
+    /// connected, approved machine that offers `builds`, acknowledged
     /// within `ACK_TIMEOUT`, never queued — its config is a credential
     /// GitHub expects used at once, and nothing here keeps it. The run's
     /// phases ride the machine's runners document under its name.
@@ -2254,7 +2229,7 @@ impl Registry {
     ) -> Result<RunnerSent, ApiError> {
         self.deliver(
             id,
-            Capability::Runners,
+            Offer::Builds,
             "a runner",
             "its agent runs no GitHub runners on its OS",
             Asked::RunnerStart,
@@ -2274,7 +2249,7 @@ impl Registry {
     ) -> Result<RunnerSent, ApiError> {
         self.deliver(
             id,
-            Capability::Runners,
+            Offer::Builds,
             "a runner's stop",
             "its agent runs no GitHub runners on its OS",
             Asked::RunnerStop,
@@ -2306,12 +2281,12 @@ impl Registry {
     }
 
     /// Send request `m` to a connected, approved machine that offers
-    /// `capability`, and wait for its answer. `what` names the request in the
-    /// errors, `without` says why a machine may lack the capability.
+    /// `offer`, and wait for its answer. `what` names the request in the
+    /// errors, `without` says why a machine may lack it.
     fn deliver<P: serde::Serialize>(
         &self,
         id: &str,
-        capability: Capability,
+        offer: Offer,
         what: &str,
         without: &str,
         m: Asked,
@@ -2341,7 +2316,7 @@ impl Registry {
             .nodes
             .get(id)
             .and_then(|e| e.hello.as_ref())
-            .is_some_and(|h| h.capabilities.contains(&capability));
+            .is_some_and(|h| h.offers(offer.name()));
         let Some(conn) = reg.nodes.get_mut(id).and_then(|e| e.conn.as_mut()) else {
             return Err(ApiError::new(
                 ErrorCode::Unavailable,
@@ -2351,7 +2326,7 @@ impl Registry {
         if !offers {
             return Err(ApiError::new(
                 ErrorCode::Unsupported,
-                format!("machine {id} does not offer `{capability}` ({without})"),
+                format!("machine {id} does not offer `{offer}` ({without})"),
             ));
         }
         let req = self.next_request.fetch_add(1, Ordering::Relaxed);

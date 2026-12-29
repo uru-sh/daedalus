@@ -51,7 +51,7 @@
 let
   inherit (config.fleet) offers;
   at = o: "http://${o.run}:${toString o.port}";
-  gateway = at offers.ai-gateway;
+  gateway = at offers.models;
   # ai/ group, beside litellm (the gateway it fronts).
   dataDir = appFolder "open-webui" "data";
   secretsDir = "${config.fleet.stateRoot}/ai/open-webui/secrets";

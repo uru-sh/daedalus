@@ -16,13 +16,13 @@
   },
   "needs": {
     "login": {
-      "role": "sign-in",
+      "offer": "sign-in",
       "version": 1,
       "missing": "block",
       "reason": "The application has no local login."
     },
     "http": {
-      "role": "ingress",
+      "offer": "door",
       "version": 1,
       "missing": "block",
       "reason": "A private authenticated route is required."

@@ -92,8 +92,8 @@ let
     let
       raw = import ../../platform/lib/unique-json.nix { inherit lib; } source;
       m = schema.defaults // raw;
-      hasRole = need: m.needs ? ${need} && m.needs.${need} ? role;
-      needsRole = role: lib.any (n: (n.role or null) == role) (lib.attrValues m.needs);
+      hasOffer = need: m.needs ? ${need} && m.needs.${need} ? offer;
+      needsOffer = offer: lib.any (n: (n.offer or null) == offer) (lib.attrValues m.needs);
       each =
         field: f: lib.all (k: f "root.${field}.${k}" m.${field}.${k}) (builtins.attrNames m.${field});
     in
@@ -122,8 +122,7 @@ let
       require p (
         lib.count (k: n ? ${k}) [
           "module"
-          "role"
-          "capability"
+          "offer"
         ] == 1
         && n.version > 0
         && builtins.elem n.missing [
@@ -134,7 +133,7 @@ let
     );
     # What it does for others: which of its runs answers, where, and the GET
     # that says it is ready. Infrastructure does not list its runs.
-    assert each "provides" (
+    assert each "offers" (
       p: o:
       require p (
         (if o ? run then m.runs == { } || m.runs ? ${o.run} else !(o ? port))
@@ -156,8 +155,8 @@ let
       # `waitsForSignIn`: it reads the box's sign-in once, at its start.
       # The need whose provider must answer first. Another app is said only by
       # a need, never by its container.
-      && require "${p}.waitsFor" (!(r ? waitsFor) || hasRole r.waitsFor)
-      && require "${p}.dependsOn" (lib.all (d: m.runs ? ${d} || hasRole d) (r.dependsOn or [ ]))
+      && require "${p}.waitsFor" (!(r ? waitsFor) || hasOffer r.waitsFor)
+      && require "${p}.dependsOn" (lib.all (d: m.runs ? ${d} || hasOffer d) (r.dependsOn or [ ]))
       && require "${p}.limits" (
         !(r ? limits)
         ||
@@ -210,7 +209,7 @@ let
             "database"
             "mail"
           ])
-          || needsRole s.source
+          || needsOffer s.source
         )
       )
     );
@@ -316,7 +315,7 @@ let
       || (
         m.native.requires != { }
         && lib.all (k: builtins.elem k schema.effects) (lib.attrNames m.native.requires)
-        && (m.native.databases == [ ] || needsRole "database")
+        && (m.native.databases == [ ] || needsOffer "database")
         && lib.all (
           r:
           (m.runs ? ${r.run} || builtins.elem r.run m.native.units)
@@ -334,7 +333,7 @@ let
         && lib.all (
           k:
           m.runs ? ${k}
-          && hasRole m.native.listeners.${k}.exit
+          && hasOffer m.native.listeners.${k}.exit
           && (m.native.listeners.${k}.probe == "default" || pathOK m.native.listeners.${k}.probe)
         ) (lib.attrNames m.native.listeners)
       )

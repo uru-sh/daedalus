@@ -61,7 +61,7 @@ let
   inherit (cfg) model;
 
   # Who runs its models and its searches here.
-  gateway = config.fleet.offers.ai-gateway;
+  gateway = config.fleet.offers.models;
   search = config.fleet.offers.web-search;
 
   bridge = "hermes-agent";

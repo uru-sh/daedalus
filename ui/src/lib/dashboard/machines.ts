@@ -1,5 +1,5 @@
 import type {
-  Job,
+  Duty,
   MachineUnknownRun,
   NodeSummary,
   RotationInfo,
@@ -78,8 +78,8 @@ export type MachinesData = {
     os: string
     system: string
     version: string
-    /** The jobs it does for every other. */
-    holds: Job[]
+    /** What it does once for the whole home. */
+    duties: Duty[]
     fingerprint: string
   } | null
   machines: Machine[]

@@ -140,7 +140,7 @@ fn input(home: &Home, id: &str, m: &Value) -> Value {
         "machine": home.homes[id].home,
         "home": rows,
         "modules": {id: m, "app-db": module("app-db")},
-        "roles": {"database": "app-db"},
+        "offers": {"database": "app-db"},
         "apps": {id: {"entered": entered, "owners": owners}},
     })
 }
@@ -339,7 +339,7 @@ fn the_descriptions_are_true() {
         for (id, app) in &h.apps {
             let m = module(id);
             let needs: BTreeSet<_> = records(&m["needs"])
-                .filter_map(|(_, n)| match n["role"].as_str() {
+                .filter_map(|(_, n)| match n["offer"].as_str() {
                     Some("database") => Some("postgres".to_string()),
                     Some("mail") => Some("mail".to_string()),
                     _ => None,

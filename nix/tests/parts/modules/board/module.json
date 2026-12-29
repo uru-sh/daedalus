@@ -8,8 +8,8 @@
     "authGroups": {"type": "stringList", "scope": "box", "label": "Who may open it", "default": ["admins"]}
   },
   "needs": {
-    "login": {"role": "sign-in", "version": 1, "missing": "block", "reason": "It has no login."},
-    "http": {"role": "ingress", "version": 1, "missing": "block", "reason": "It is a page."}
+    "login": {"offer": "sign-in", "version": 1, "missing": "block", "reason": "It has no login."},
+    "http": {"offer": "door", "version": 1, "missing": "block", "reason": "It is a page."}
   },
   "resources": {
     "rows": {"kind": "state", "uid": 70, "gid": 70, "target": "/data"},

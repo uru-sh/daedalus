@@ -16,8 +16,8 @@ pub struct Home {
     /// A whole name -> what opens there. `sign-in` is the home's own.
     #[serde(default)]
     pub addresses: BTreeMap<String, Address>,
-    /// A thing -> the computer it lives on: an app, `settings`, `sign-in`,
-    /// `builds`; and one for each computer, `database/<it>` and `door/<it>`.
+    /// A thing -> the computer it lives on: an app; the home's two duties,
+    /// `settings` and `sign-in`; and one for each computer, `database/<it>` and `door/<it>`.
     pub homes: BTreeMap<String, Row>,
     /// Absent: this home sends no mail.
     pub mail: Option<Mail>,
@@ -96,10 +96,10 @@ pub fn refusals(home: &Home, machine: &str) -> Vec<String> {
         if row.number == 0 {
             no.push(format!("{thing}: the number of its home starts at 1"));
         }
-        if let Some((job, computer)) = thing.split_once('/') {
+        if let Some((what, computer)) = thing.split_once('/') {
             if computer != row.home {
                 no.push(format!(
-                    "{thing}: the {job} of {computer} cannot live on {}",
+                    "{thing}: the {what} of {computer} cannot live on {}",
                     row.home
                 ));
             }

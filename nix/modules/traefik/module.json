@@ -4,8 +4,8 @@
   "kind": "infrastructure",
   "name": "Traefik",
   "icon": "icon-traefik.svg",
-  "provides": {
-    "ingress": {"run": "traefik", "port": 8888}
+  "offers": {
+    "door": {"run": "traefik", "port": 8888}
   },
   "faces": {"pages": {
     "proxy": {"category": "network", "order": 30, "probes": ["traefik-dashboard"]}

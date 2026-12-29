@@ -18,7 +18,7 @@ use crate::link::asked::Asked;
 use crate::link::stream::Stream;
 use crate::link::tls::{Recv, Tls};
 use crate::link::wire::{
-    self, name, Command, CommandParams, Hello, Incoming, NodeState, MAX_HELLO_LINE, PROTO,
+    self, name, Command, CommandParams, Hello, Incoming, MAX_HELLO_LINE, PROTO,
 };
 use crate::net::Sock;
 use crate::util::Shutdown;
@@ -222,7 +222,7 @@ fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, 
             // The name is read by whoever approves it: what hides or reorders
             // text goes, for a machine already in too, never the link.
             h.hostname = daedalus_core::joining::visible(&h.hostname);
-            h.check().map(|()| h)
+            h.check().map(|()| h.heard())
         });
     match hello {
         Ok(h) => Some((req_id, First::Hello(Box::new(h)))),
@@ -408,9 +408,6 @@ fn serve_connection(
         } => {
             tracing::info!(%peer, node = %id, state = welcome.state.as_str(), "link: machine connected");
             welcome.controller.fingerprint = served.fingerprint.clone();
-            if welcome.state == NodeState::Approved {
-                welcome.jobs = registry.jobs_at(&served.fingerprint);
-            }
             // Where the home's pages are. Those of a home without a domain open
             // on each computer among its apps, under a name of its own there.
             let own =

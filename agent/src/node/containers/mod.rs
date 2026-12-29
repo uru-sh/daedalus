@@ -54,7 +54,7 @@ use daedalus_plan::document::{Plan, Runner};
 use daedalus_plan::places::Places;
 use serde::{Deserialize, Serialize};
 
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::shared::Shared;
 use crate::node::checks;
 use crate::node::{asks, front};
@@ -742,7 +742,7 @@ fn up(r: &mut Containers<os::Podman>) -> Result<(), String> {
     if r.idle() {
         let rests = r.m.resting()?;
         // Said while nothing runs yet, so before the first app is brought.
-        if let Some(why) = checks::wrong(&checks::look(Entry::Apps, &here)) {
+        if let Some(why) = checks::wrong(&checks::look(Offer::Apps, &here)) {
             return Err(why);
         }
         if rests {

@@ -27,7 +27,7 @@ let
       container = run: containerOf id run m;
       generic = m.services ? web;
       # The container behind one of its needs.
-      does = need: fleet.offers.${m.needs.${need}.role}.run;
+      does = need: fleet.offers.${m.needs.${need}.offer}.run;
       named =
         source: map (k: "${id}-${k}") (names (lib.filterAttrs (_: s: s.source == source) m.secrets));
       # Where the secrets come from that a run's own values have in them.

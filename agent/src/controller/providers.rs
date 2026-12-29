@@ -3,11 +3,12 @@
 //! browser-supplied target address, policy revision or download URL.
 //!
 //! What the registry checks at delivery (a
-//! connection, a capability for residency) stays the registry's.
+//! connection, its offers) stays the registry's.
 use super::decisions::{keep_lifecycle, Step};
 use crate::{
     api::wire::{valid_node_id, ActionQuery},
-    link::wire::{Capability, Hello, ProviderPin},
+    core::allow::Offer,
+    link::wire::{Hello, ProviderPin},
     node::providers::{
         ModelAction, PowerWanted, ProviderInstallParams, ProviderKind, ProviderModelParams,
         ProviderPowerParams, LEMONADE_DEFAULT_PORT, LEMONADE_RELEASES,
@@ -461,7 +462,7 @@ impl Machine<'_> {
             .hello
             .filter(|h| h.node_id == self.id)
             .ok_or("the computer has not connected since your home started")?;
-        if !hello.capabilities.contains(&Capability::ProvidersLifecycle) {
+        if !hello.offers(Offer::Models.name()) {
             return Err("its agent predates install and power; update the agent first".into());
         }
         Ok(hello)

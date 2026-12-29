@@ -13,7 +13,7 @@ pub mod group;
 pub mod home;
 pub mod json;
 pub mod names;
-pub mod needs;
+pub mod offers;
 pub mod page;
 mod root;
 pub mod says;

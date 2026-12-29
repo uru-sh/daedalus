@@ -25,7 +25,7 @@ let
   doing =
     m:
     lib.concatMap (
-      n: lib.optional (n ? role && fleet.offers ? ${n.role}) fleet.offers.${n.role}.module
+      n: lib.optional (n ? offer && fleet.offers ? ${n.offer}) fleet.offers.${n.offer}.module
     ) (lib.attrValues m.needs);
   planned = lib.attrNames fleet.planned;
   webOf = id: fleet.moduleDefinitions.${id}.services.web or null;
@@ -70,7 +70,7 @@ let
       addresses = rows.addresses (
         map rows.toAddress (rows.signIn ++ lib.optionals rows.hasDoor (lib.concatMap addressOf planned))
       );
-      homes = rows.jobs // lib.genAttrs planned (_: rows.at machine);
+      homes = rows.has // lib.genAttrs planned (_: rows.at machine);
       mail =
         if fleet.mail.enable then
           {
@@ -81,7 +81,7 @@ let
         else
           null;
     };
-    roles = lib.mapAttrs (_: o: o.module) fleet.offers;
+    offers = lib.mapAttrs (_: o: o.module) fleet.offers;
     # Each app's, and those it needs or takes a folder of.
     modules = builtins.intersectAttrs (lib.genAttrs (lib.concatMap (
       id:

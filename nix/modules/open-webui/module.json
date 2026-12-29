@@ -5,10 +5,10 @@
   "name": "Open WebUI",
   "icon": "icon-open-webui.svg",
   "needs": {
-    "database": {"role": "database", "version": 1, "missing": "block", "reason": "Open WebUI keeps its chats in a database."},
-    "model": {"role": "ai-gateway", "version": 1, "missing": "block", "reason": "Open WebUI talks to models through the gateway."},
-    "web-search": {"role": "web-search", "version": 1, "missing": "degrade", "reason": "It cannot search the web."},
-    "logs": {"role": "logs", "version": 1, "missing": "degrade", "reason": "Its own metrics are not kept."}
+    "database": {"offer": "database", "version": 1, "missing": "block", "reason": "Open WebUI keeps its chats in a database."},
+    "model": {"offer": "models", "version": 1, "missing": "block", "reason": "Open WebUI talks to models through the gateway."},
+    "web-search": {"offer": "web-search", "version": 1, "missing": "degrade", "reason": "It cannot search the web."},
+    "logs": {"offer": "logs", "version": 1, "missing": "degrade", "reason": "Its own metrics are not kept."}
   },
   "components": {"open-webui": {"pin": "open-webui"}},
   "runs": {

@@ -402,7 +402,7 @@ fn a_wrong_folder_keeps_its_name() {
 }
 
 /// Two folders never share the name of a container, a version or a secret, and
-/// none is called like a job of the home itself.
+/// none is called like a part of the home itself.
 #[test]
 fn names_that_meet_are_told_before_anything_is_built() {
     let named = |id: &str| with(notes(), "app.json", "/id", json!(id));

@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 
 use crate::controller::folders::{folders, Folders};
 use crate::controller::placing::Placing;
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
@@ -383,7 +383,7 @@ fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Re
             .iter()
             .map(|(s, _)| (s.id.clone(), s.manifest.clone()))
             .collect(),
-        roles: BTreeMap::new(),
+        offers: BTreeMap::new(),
         apps: chosen
             .iter()
             .map(|(s, _)| (s.id.clone(), Choices::default()))
@@ -630,7 +630,7 @@ pub fn own(shared: &Shared) -> Result<OwnHome> {
         runs: runs.clone(),
         doing: report.doing,
         problem: problem.or(report.problem),
-        stops: checks::stops(Entry::Apps),
+        stops: checks::stops(Offer::Apps),
         server: false,
         address: &address,
     });

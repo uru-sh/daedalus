@@ -5,6 +5,6 @@
   "name": "Intel GPU exporter",
   "icon": "icon-prometheus.svg",
   "needs": {
-    "monitoring": {"role": "monitoring", "version": 1, "missing": "block", "reason": "Its figures are kept and drawn by monitoring."}
+    "monitoring": {"offer": "metrics", "version": 1, "missing": "block", "reason": "Its figures are kept and drawn by monitoring."}
   }
 }

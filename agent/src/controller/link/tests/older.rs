@@ -1,14 +1,11 @@
-//! Where the jobs of the home live, as the link tells it, and the computers
-//! that joined with an older agent.
+//! The computers that joined with an older agent.
 
 use super::*;
-use daedalus_core::jobs::{Job, JobHome};
 
-/// A server that holds all five jobs, listening.
+/// A server, listening.
 fn home(seed: u8) -> Ctl {
     let (id, events) = (id(seed), events());
-    let registry =
-        Arc::new(Registry::new(Arc::clone(&events), fast()).with_jobs(Job::ALL.to_vec()));
+    let registry = Arc::new(Registry::new(Arc::clone(&events), fast()));
     let listener = listen("127.0.0.1:0".parse().unwrap(), &id, Arc::clone(&registry)).unwrap();
     Ctl {
         id,
@@ -60,57 +57,6 @@ fn a_computer_that_joined_with_an_older_agent_is_served_as_before() {
     assert_eq!(w.node_id, nid.node_id());
     assert_eq!(w.controller.fingerprint, ctl.id.fingerprint());
     assert!(w.policy.unwrap().claude_remote_control);
-    // Beside them, for the ones that know: where all five jobs live.
-    let jobs: Vec<JobHome> = serde_json::from_value(v["ok"]["jobs"].clone()).unwrap();
-    assert_eq!(jobs.iter().map(|j| j.job).collect::<Vec<_>>(), Job::ALL);
-    for j in &jobs {
-        assert_eq!(
-            (&j.key, &j.node_id),
-            (&ctl.id.fingerprint(), &ctl.id.node_id())
-        );
-    }
-}
-
-#[test]
-fn a_computer_remembers_where_the_jobs_live_with_nobody_there() {
-    let ctl = home(212);
-    let addr = ctl.listener.local_addr.to_string();
-    let nid = id(213);
-    approve(&ctl.registry, &nid, claude_policy());
-    let files = scratch("remembers").join("config.toml");
-    let cfg = Config {
-        settings_address: Some(addr),
-        settings_key: Some(ctl.id.fingerprint()),
-        ..Config::default()
-    };
-    let start = || {
-        let (shared, stop) = (node_shared(), Shutdown::new());
-        let (s, st, nid, cfg, files) = (
-            Arc::clone(&shared),
-            stop.clone(),
-            nid.clone(),
-            cfg.clone(),
-            files.clone(),
-        );
-        let thread = std::thread::spawn(move || {
-            crate::node::link::run_loop_at(cfg, nid, facts(), s, st, &files)
-        });
-        (shared, stop, thread)
-    };
-    let jobs = |shared: &Shared| shared.link.status().map(|l| l.jobs).unwrap_or_default();
-    let (shared, stop, thread) = start();
-    wait_for("the jobs", 5, || jobs(&shared).len() == 5);
-    stop.stop();
-    thread.join().unwrap();
-    let pin = ctl.id.fingerprint();
-    drop(ctl.listener);
-
-    // The next start, with every other computer off.
-    let (shared, stop, thread) = start();
-    wait_for("what it kept", 5, || jobs(&shared).len() == 5);
-    assert!(jobs(&shared).iter().all(|j| j.key == pin));
-    stop.stop();
-    thread.join().unwrap();
 }
 
 /// The real thing: `OLD_AGENT` names a released 0.46 or 0.47 binary, which

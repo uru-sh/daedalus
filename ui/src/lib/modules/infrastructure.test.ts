@@ -14,13 +14,13 @@ const need = (module: string, missing: string, enabled = true): Need => ({
 const pocket: Provider = {
   name: 'Pocket ID',
   enabled: true,
-  provides: ['sign-in'],
+  offers: ['sign-in'],
   required: true,
   dependents: [need('grocy', 'block'), need('immich', 'degrade'), need('metube', 'block', false)],
   impact: { runs: ['pocket-id'], units: ['pocket-id-clients'] },
 }
 
-describe('a role switch’s preview', () => {
+describe('the preview of an offer’s switch', () => {
   it('refuses off while a dependent that is on blocks without it, and names it', () => {
     const p = switchPreview(pocket, false)
     expect(p.refused).toBe(true)
@@ -30,7 +30,7 @@ describe('a role switch’s preview', () => {
     expect(p.units).toEqual(['pocket-id-clients'])
   })
 
-  it('lets an optional role go off, saying what degrades and what stops', () => {
+  it('lets an optional offer go off, saying what degrades and what stops', () => {
     const optional = { ...pocket, required: false, dependents: [need('immich', 'degrade')] }
     const p = switchPreview(optional, false)
     expect(p.refused).toBe(false)

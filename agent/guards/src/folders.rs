@@ -78,8 +78,7 @@ pub fn apps(repo: &Repo) -> Vec<App> {
         let keys = m[key].as_object().into_iter().flatten();
         keys.map(|(k, _)| k.clone()).collect()
     };
-    let jobs = |m: &Value| [keys(m, "provides"), keys(m, "offers")].concat();
-    let roles: BTreeSet<_> = all.iter().flat_map(|(_, m)| jobs(m)).collect();
+    let offers: BTreeSet<_> = all.iter().flat_map(|(_, m)| keys(m, "offers")).collect();
     let app = |(id, m): &(String, Value)| {
         let mut names = keys(m, "runs");
         names.extend(
@@ -89,7 +88,7 @@ pub fn apps(repo: &Repo) -> Vec<App> {
                 .split(" and ")
                 .map(Into::into),
         );
-        names.retain(|n| !n.is_empty() && !roles.contains(n));
+        names.retain(|n| !n.is_empty() && !offers.contains(n));
         names.push(id.clone());
         App {
             id: id.clone(),

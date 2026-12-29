@@ -84,7 +84,7 @@ is closed ([names.nix](names.nix), `agent/plan/src/names.rs`):
 | `home.proxy` | The addresses a visit comes from. |
 | `setting.<id>` | What the site chose; one value, not a list. |
 | `secret.<id>` | The value of its `variable`. |
-| `need.<id>.<field>` | What does the need: `url`, `host`, `port`. A database also has `user`, `password`, `name`; mail has `host`, `port`, `user`, `password`. `ai-gateway` has a `password` too, the app's own key, on a home where Daedalus itself passes requests to models on. There `url` is without `/v1`. |
+| `need.<id>.<field>` | What does the need: `url`, `host`, `port`. A database also has `user`, `password`, `name`; mail has `host`, `port`, `user`, `password`. `models` has a `password` too, the app's own secret, by which the home knows who asks, on a home where Daedalus itself passes requests to models on. There `url` is without `/v1`. |
 | `need.<id>.on` | `true` while a need that is not required is met. |
 | `part.<run>.host` | Another part of the app. |
 
@@ -131,25 +131,26 @@ to survive the others' restarts: `dependsOn` is for a quiet start. A part that i
 never ready fails the change after three minutes, and what ran before comes back.
 [parts/modules/board](../../tests/parts/modules/board/module.json) is one of three.
 
-**A need** (`needs.<id>`) is a job, never another app's container: `role` is
-`database`, `mail`, `sign-in`, `ai-gateway`, `films`. `missing: "block"` means required;
+**A need** (`needs.<id>`) is an offer, never another app's container: `offer` is
+`database`, `mail`, `sign-in`, `models`, `films`. The one list of the names is
+`agent/folders/src/offers.rs`; any other is one that two apps agree on. `missing: "block"` means required;
 `degrade` means the app runs without it, and `reason` says what it does not do
 then: "Ryot runs without mail. It cannot send reminders by mail." An app's
 database is on the app's own computer, or there is no plan. A site's own
 module may need one certain app (`module`); the catalog never does
 (`checks.container-names`).
 
-**What it does for others** (`provides.<role>`): the `run` that answers, its
+**What it does for others** (`offers.<offer>`): the `run` that answers, its
 `port`, and the `path` whose GET says it is ready, as far as others use them.
 `waitsFor`, `dependsOn`, a value's name and a listener's `exit` name the need, and get
-the run from there. A module's own code reads `fleet.offers.<role>`. The
+the run from there. A module's own code reads `fleet.offers.<offer>`. The
 platform itself does `mail`.
 
 **A secret** (`secrets.<id>`) names a `source`, never a value. `entered` is
 the sealed file `<app>/<id>.sops`; `required: false` lets the app run
 without it, `restarts` restarts the app when it changes. `generated` is made
 once on the box, `database` is the app's own database on the shared cluster,
-`mail` the relay's password; each of the two goes with a need of that role, and
+`mail` the relay's password; each of the two goes with a need of that offer, and
 is left out where a need that is not required is not met. A run reads one whole
 (`secrets`), or a value names it. `variable` is the line that is meant:
 `generated` and `mail` say it when a run reads them, `entered` when a value

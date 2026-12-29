@@ -2,7 +2,7 @@
 //! beside it.
 
 use super::{check, disk, size, Arch, Ask, Check, Here, Kind, System, GB};
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 
 /// Said wherever a Windows is asked for an app.
 pub const NOT_ON_WINDOWS: &str = "Daedalus does not run apps on Windows yet. It can run models.";
@@ -50,11 +50,11 @@ const X64: &str = "a 64-bit Intel or AMD processor";
 
 /// All that `entry` needs, looked at; empty for an ability that needs nothing
 /// of a computer but the agent.
-pub fn look(entry: Entry, here: &Here) -> Vec<Check> {
+pub fn look(entry: Offer, here: &Here) -> Vec<Check> {
     match entry {
-        Entry::Apps => apps(here),
-        Entry::Providers => models(here),
-        Entry::ClaudeSessions | Entry::RemoteControl => claude(here),
+        Offer::Apps => apps(here),
+        Offer::Models => models(here),
+        Offer::ClaudeSessions | Offer::RemoteControl => claude(here),
         _ => Vec::new(),
     }
 }

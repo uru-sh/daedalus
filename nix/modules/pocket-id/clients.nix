@@ -290,7 +290,7 @@ in
       (lib.mkIf (forwardAuthClients != { }) {
         systemd.services.sso-traefik-env-render = mkSecretRender {
           description = "Render Pocket ID forward-auth client creds for traefik";
-          gates = [ "podman-${offers.ingress.run}.service" ];
+          gates = [ "podman-${offers.door.run}.service" ];
           dir = renderDir;
           file = traefikEnvFile;
           # Unlike a /run/secrets path, this one is written by a unit rather

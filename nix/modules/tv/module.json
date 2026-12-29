@@ -4,7 +4,7 @@
   "kind": "app",
   "name": "TV and films",
   "icon": "icon-jellyfin.svg",
-  "provides": {
+  "offers": {
     "films": {"run": "radarr", "port": 7878},
     "series": {"run": "sonarr", "port": 8989},
     "subtitles": {"run": "bazarr", "port": 6767},
@@ -13,8 +13,8 @@
     "indexers": {"run": "prowlarr", "port": 9696}
   },
   "needs": {
-    "database": {"role": "database", "version": 1, "missing": "block", "reason": "Radarr, Sonarr, Prowlarr and Bazarr keep their data in a database."},
-    "vpn": {"role": "vpn-egress", "version": 1, "missing": "block", "reason": "Everything that downloads goes through the VPN."}
+    "database": {"offer": "database", "version": 1, "missing": "block", "reason": "Radarr, Sonarr, Prowlarr and Bazarr keep their data in a database."},
+    "vpn": {"offer": "exit", "version": 1, "missing": "block", "reason": "Everything that downloads goes through the VPN."}
   },
   "components": {
     "bazarr": {"pin": "bazarr"},

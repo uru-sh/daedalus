@@ -4,14 +4,14 @@
 #
 # A place is a path the service can write: its state paths, its containers'
 # writable mounts and its units' own directories. A database or a bucket is
-# where the module that provides the role keeps it. Paths and dataset names
+# where the module that offers it keeps it. Paths and dataset names
 # only: nothing is read.
 { lib }:
 {
   config,
   # ownership.nix's whole answer.
   ownership,
-  # Role -> the module that provides it, or null.
+  # Offer -> the module that makes it, or null.
   provider,
 }:
 let
@@ -70,12 +70,12 @@ let
   # A directory stands for everything below it.
   topmost = paths: lib.filter (p: !lib.any (q: q != p && under q p) paths) paths;
   held =
-    what: role:
+    what: offer:
     map (path: { inherit what path; }) (
-      if provider role == null then
+      if provider offer == null then
         [ ]
       else
-        lib.concatMap mounted (rows ownership.containers "module:${provider role}")
+        lib.concatMap mounted (rows ownership.containers "module:${provider offer}")
     );
 
   apps = config.fleet.apps or { };
@@ -97,7 +97,7 @@ let
           what = whatOf path;
         }) (topmost (pathsOf owner))
         ++ lib.optionals database (held "database" "database")
-        ++ lib.optionals objects (held "objects" "object-storage");
+        ++ lib.optionals objects (held "objects" "files");
       groups = lib.groupBy (p: "${p.what} ${toString (datasetOf p.path)}") all;
     in
     lib.mapAttrsToList (_: of: {

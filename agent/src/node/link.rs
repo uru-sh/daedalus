@@ -78,7 +78,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::config::Config;
 use crate::core::shared::Shared;
 use crate::core::state::now_rfc3339;
@@ -94,6 +94,7 @@ use crate::link::{FoundVia, LinkState, Way};
 use crate::link::{BACKOFF_MAX, BACKOFF_MIN, DEAD_AFTER, HEARTBEAT};
 use crate::net::Sock;
 use crate::node::inventory::{self, Inventory};
+use daedalus_core::link::before;
 use daedalus_core::net::line::Held;
 
 /// The slowest a push waits when nothing changed.
@@ -193,24 +194,21 @@ pub fn hello_of(cfg: &Config, id: &Identity, facts: &crate::core::facts::Facts) 
             memory_bytes: facts.memory_bytes,
             model: None,
         },
-        capabilities: crate::api::capabilities(cfg, crate::api::Serves::default()),
         telemetry: cfg.telemetry,
         kind: None,
         line_beats: true,
+        ..Hello::default()
     }
+    .offering(crate::api::offers(cfg))
 }
 
 /// `hello` as this machine lets it be: without `state` (core/allow.rs) it is
 /// what joining needs, and no more.
 fn told(mut h: Hello, shared: &Shared) -> Hello {
-    if !shared.settings.allow().permits(Entry::State) {
+    if !shared.settings.allow().permits(Offer::State) {
         h.facts.cpu.clear();
         h.facts.memory_bytes = None;
         h.telemetry = crate::core::config::TelemetryLevel::Off;
-        h.capabilities.retain(|c| {
-            use crate::api::wire::Capability as C;
-            !matches!(c, C::TelemetryFull | C::TelemetryMinimal)
-        });
     }
     h
 }
@@ -264,7 +262,6 @@ pub fn run_loop_at(
     let mut last_pin: Option<Option<String>> = None;
     shared.link.set_status(|l| {
         l.fingerprint = id.fingerprint();
-        l.jobs = crate::node::jobs::load(config_path);
     });
     let _line = LineUp::start(&shared, &id, config_path, &stop);
     loop {
@@ -292,7 +289,6 @@ pub fn run_loop_at(
             backoff = BACKOFF_MIN;
             if last_pin.as_ref().is_some_and(|p| *p != keys.pin) {
                 drop_santree(&shared);
-                forget_jobs(&shared, config_path);
                 shared.link.line.forget();
                 if pinned.is_none() {
                     shared.link.who.forget();
@@ -468,7 +464,6 @@ pub fn run_loop_at(
             Ended::Revoked => {
                 tracing::warn!("link: the box revoked this machine");
                 drop_santree(&shared);
-                forget_jobs(&shared, config_path);
                 shared.link.line.forget();
                 shared.link.who.forget();
                 // What was allowed was allowed to a server that no longer
@@ -726,10 +721,6 @@ pub fn connect_once(
         l.way = way(&held);
         l.away = shared.link.line.away().filter(|_| held.is_none());
     });
-    if !welcome.jobs.is_empty() && shared.link.status().is_none_or(|l| l.jobs != welcome.jobs) {
-        crate::node::jobs::keep(config, &welcome.jobs);
-        shared.link.set_status(|l| l.jobs = welcome.jobs.clone());
-    }
     // The box this machine pins says where its pages are: what "Open
     // Daedalus" opens. Kept like the pin; https alone (`https_origin`).
     if let Some(app) = welcome.app_url.as_deref().and_then(https_origin) {
@@ -838,8 +829,9 @@ impl Pushed {
         // (core/allow.rs). A change of the list starts the link over, and the
         // controller drops what the last connection said.
         let allow = shared.settings.allow();
-        let status =
+        let mut status =
             serde_json::to_value(crate::core::status::for_box(shared, &allow)).unwrap_or_default();
+        before::both(&mut status);
         let d = status_digest(&status);
         if self
             .status
@@ -853,7 +845,7 @@ impl Pushed {
         if let Some((t, tier)) = shared
             .telemetry
             .with_tier()
-            .filter(|_| allow.permits(Entry::State))
+            .filter(|_| allow.permits(Offer::State))
         {
             let moved = self
                 .telemetry
@@ -880,7 +872,7 @@ impl Pushed {
         if let Some(list) = shared
             .providers
             .get()
-            .filter(|_| allow.permits(Entry::Providers))
+            .filter(|_| allow.permits(Offer::Models))
         {
             let d = crate::node::providers::digest(&list);
             if self
@@ -897,7 +889,7 @@ impl Pushed {
         if let Some(report) = shared
             .runners
             .get()
-            .filter(|_| allow.permits(Entry::Runners))
+            .filter(|_| allow.permits(Offer::Builds))
         {
             let d = crate::node::runners::digest(&report);
             if self
@@ -910,8 +902,8 @@ impl Pushed {
             }
         }
 
-        let claude = allow.permits(Entry::ClaudeSessions);
-        if !claude && !allow.permits(Entry::RemoteControl) {
+        let claude = allow.permits(Offer::ClaudeSessions);
+        if !claude && !allow.permits(Offer::RemoteControl) {
             return Ok(());
         }
         // The report when it says something new (its generation, which its
@@ -1087,7 +1079,7 @@ fn take_provider_install(shared: &Arc<Shared>, p: Value) -> Result<Accepted, Api
     // An update of one that is here is not a new thing asked of the computer.
     let new = || {
         let first = found.install.is_none();
-        first.then(|| crate::node::checks::stops(Entry::Providers))?
+        first.then(|| crate::node::checks::stops(Offer::Models))?
     };
     if let Some(why) = install::refusal(&params, &found, running, pin).or_else(new) {
         return Err(ApiError::new(ErrorCode::Unavailable, why));
@@ -1237,7 +1229,7 @@ fn take_provider_power(shared: &Arc<Shared>, p: Value) -> Result<Accepted, ApiEr
 pub(crate) enum Needs {
     /// The entry, and the name a refusal is noted under: the method, or
     /// `command`'s instruction.
-    Entry(Entry, String),
+    Offer(Offer, String),
     /// Nothing: it uses nothing here. The key the machine trusts hands over
     /// to the next, signed by itself.
     Nothing,
@@ -1249,35 +1241,33 @@ impl Asked {
     pub(crate) fn needs(self, p: &Value) -> Needs {
         let entry = match self {
             Asked::Rotate => return Needs::Nothing,
-            Asked::ClaudeSession => Entry::ClaudeSessions,
-            Asked::ProviderModel | Asked::ProviderInstall | Asked::ProviderPower => {
-                Entry::Providers
-            }
-            Asked::RunnerStart | Asked::RunnerStop => Entry::Runners,
-            Asked::Inventory => Entry::Inventory,
-            Asked::ToolUpdate => Entry::Tools,
+            Asked::ClaudeSession => Offer::ClaudeSessions,
+            Asked::ProviderModel | Asked::ProviderInstall | Asked::ProviderPower => Offer::Models,
+            Asked::RunnerStart | Asked::RunnerStop => Offer::Builds,
+            Asked::Inventory => Offer::Inventory,
+            Asked::ToolUpdate => Offer::Tools,
             Asked::Command => {
                 let c = match serde_json::from_value::<CommandParams>(p.clone()) {
                     Ok(p) => p.command,
                     Err(e) => return Needs::Unknown(format!("command: {e}")),
                 };
                 let (entry, what) = match c {
-                    Command::CheckUpdate => (Entry::Updates, "check_update"),
-                    Command::ClaudeRestart => (Entry::RemoteControl, "claude_restart"),
+                    Command::CheckUpdate => (Offer::Updates, "check_update"),
+                    Command::ClaudeRestart => (Offer::RemoteControl, "claude_restart"),
                 };
-                return Needs::Entry(entry, what.into());
+                return Needs::Offer(entry, what.into());
             }
             Asked::Integration => {
                 let id = p["integration"].as_str().unwrap_or_default();
                 match crate::integrations::find(id) {
-                    Some(i) => Entry::Integration(i.id),
+                    Some(i) => Offer::Integration(i.id),
                     None => {
                         return Needs::Unknown("an integration this agent does not know".into())
                     }
                 }
             }
         };
-        Needs::Entry(entry, self.name().into())
+        Needs::Offer(entry, self.name().into())
     }
 }
 
@@ -1287,7 +1277,7 @@ fn refused_here(shared: &Shared, asked: Asked, p: &Value) -> Option<ApiError> {
     match asked.needs(p) {
         Needs::Nothing => None,
         Needs::Unknown(why) => Some(ApiError::new(ErrorCode::BadRequest, why)),
-        Needs::Entry(entry, what) => shared.settings.check_allowed(entry, &what).err(),
+        Needs::Offer(entry, what) => shared.settings.check_allowed(entry, &what).err(),
     }
 }
 
@@ -1489,7 +1479,7 @@ fn converse(
             // whole picture again the first time on each connection.
             let allow = shared.settings.allow();
             for hub in shared.integrations.iter() {
-                if !allow.permits(Entry::Integration(hub.id)) {
+                if !allow.permits(Offer::Integration(hub.id)) {
                     continue;
                 }
                 if !integrations_synced {
@@ -1505,7 +1495,7 @@ fn converse(
             integrations_synced = true;
             // The newest picture of a window, its parts together (integrations/screen/).
             for part in shared.screen.take().unwrap_or_default() {
-                if !allow.permits(Entry::Screenshots) {
+                if !allow.permits(Offer::Screenshots) {
                     continue;
                 }
                 let Some(hub) = shared.integrations.get(&part.window) else {
@@ -1750,12 +1740,6 @@ fn heard_who(shared: &Shared, (key, repin): &([u8; 32], Repin<'_>), told: Value)
     })
 }
 
-/// The computer that said where the jobs live is not trusted any more.
-fn forget_jobs(shared: &Shared, config: &Path) {
-    crate::node::jobs::keep(config, &[]);
-    shared.link.set_status(|l| l.jobs.clear());
-}
-
 /// Withdraw the box's santree grant from the policy held and kept: a machine
 /// the box revoked, or one paired with another box, must not reach the
 /// session host it was told of (santree.rs refuses at once, rather than
@@ -1779,7 +1763,7 @@ pub fn drop_santree(shared: &Shared) {
 fn apply_policy(shared: &Shared, p: Policy) {
     let pin_moved = shared.settings.raw_policy().agent_pin != p.agent_pin;
     let changed = shared.settings.set_policy(p.clone());
-    if pin_moved && shared.settings.allow().permits(Entry::Updates) {
+    if pin_moved && shared.settings.allow().permits(Offer::Updates) {
         tracing::info!(
             pin = p.agent_pin.as_deref().unwrap_or("none"),
             "your home's agent pin moved; checking the release feed"

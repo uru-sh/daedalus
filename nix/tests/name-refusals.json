@@ -14,7 +14,7 @@
   {"app": "recyclarr", "with": [[["runs", "recyclarr", "environment", "A"], "@app.url@"]], "why": "runs.recyclarr.environment.A asks for app.url. It has no address web"},
   {"app": "recyclarr", "with": [[["runs", "recyclarr", "environment", "A"], "@app.host@"]], "why": "runs.recyclarr.environment.A asks for app.host. It has no page"},
   {"app": "recyclarr", "with": [[["runs", "recyclarr", "environment", "A"], "@home.proxy@"]], "why": "runs.recyclarr.environment.A asks for home.proxy. It has no page"},
-  {"app": "recyclarr", "with": [[["runs", "recyclarr", "environment", "A"], "@home.sign-in.url@"]], "why": "runs.recyclarr.environment.A asks for home.sign-in.url. It has no need with the role sign-in"},
+  {"app": "recyclarr", "with": [[["runs", "recyclarr", "environment", "A"], "@home.sign-in.url@"]], "why": "runs.recyclarr.environment.A asks for home.sign-in.url. It has no need of the offer sign-in"},
   {"app": "ryot", "with": [[["runs", "ryot", "environment", "A"], "@setting.colour@"]], "why": "runs.ryot.environment.A asks for setting.colour. It has no setting colour"},
   {"app": "ryot", "with": [[["runs", "ryot", "environment", "A"], "@setting.authGroups@"]], "why": "runs.ryot.environment.A asks for setting.authGroups. That setting is not one value"},
   {"app": "ryot", "with": [[["runs", "ryot", "environment", "A"], "@secret.none@"]], "why": "runs.ryot.environment.A asks for secret.none. It has no secret none"},

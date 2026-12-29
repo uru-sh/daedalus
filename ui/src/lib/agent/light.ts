@@ -9,8 +9,8 @@ import type { NodeDetail, Telemetry } from '../../host/controller/generated'
 // (`DeviceFacts`, the nodes row's `device`), because the controller forgets
 // everything on a restart.
 //
-// What makes a node light is its OS, as its hello states it. The agent has no
-// capability that says so.
+// What makes a node light is its OS, as its hello states it. It offers nothing
+// that says so.
 //
 // An accessory is not a node at all: an Apple Watch has no key and no link.
 // Its watchOS app hands its facts to the iPhone app, which reports them

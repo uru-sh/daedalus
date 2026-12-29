@@ -2,6 +2,7 @@
 //! vitals the controller's metric selections fill (`host`, `memory`,
 //! `disks`, `build`). Without its selection a vitals tab would query
 //! Prometheus from Node: that fails closed here.
+use super::super::before;
 use super::super::machines::call;
 use super::super::operations::OpError;
 use super::super::reports::{self, J};
@@ -78,10 +79,10 @@ async fn controller() -> Load {
             return Ok(o(vec![("reachable", b(false)), ("error", s(&e.msg))]));
         }
     };
-    let capabilities = field(&info, "capabilities").cloned().unwrap_or(arr());
-    let remote = items(Some(&capabilities))
+    let offers = field(&info, "offers").cloned().unwrap_or(arr());
+    let remote = items(Some(&offers))
         .iter()
-        .any(|c| text(Some(c)).as_deref() == Some("claude.remote_control"));
+        .any(|c| text(Some(c)).as_deref() == Some("remote-control"));
     let claude = if remote {
         match call(ApiRequest::ClaudeStatus).await {
             Ok(Ok(raw)) => reports::parse(raw.get()),
@@ -94,11 +95,13 @@ async fn controller() -> Load {
     Ok(o(vec![
         ("reachable", b(true)),
         ("version", at("version")),
-        ("holds", at("holds")),
+        ("duties", at("duties")),
+        ("holds", before::holds(field(&info, "duties"))),
+        ("capabilities", before::capabilities(&offers)),
         ("api", at("api")),
         ("uptimeSecs", at("uptime_secs")),
         ("telemetry", at("telemetry")),
-        ("capabilities", capabilities),
+        ("offers", offers),
         (
             "claude",
             claude.map_or(NULL, |c| {
@@ -332,11 +335,13 @@ mod tests {
         };
         for k in [
             "version",
+            "duties",
             "holds",
+            "capabilities",
             "api",
             "uptimeSecs",
             "telemetry",
-            "capabilities",
+            "offers",
         ] {
             assert!(!matches!(field(&board, k), None | Some(J::Null)), "{k}");
         }

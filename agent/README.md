@@ -68,11 +68,11 @@ has behind a module that refuses (`none.rs`, `no_*.rs`), always with a typed
 
 ## The computer that keeps the home
 
-`holds` in config.toml names the jobs a computer does for the home: `settings`,
-`sign-in`, `database`, `door`, `builds` (`core/src/jobs.rs`). Every other computer is
-told where each lives and remembers it (`jobs.json`, `src/node/jobs.rs`). The box
-holds all five and is updated by nix (`updates = "nix"`). It is one process as the operator
-(`daedalus-agent run` under systemd; `serve` is the same in a terminal),
+A home has two **duties**, each done by one computer: `settings` and `sign-in`
+(`duties` in config.toml, `core/src/duties.rs`). What an app or a computer can do for
+others is an **offer**, and many may make the same one: the one list of names is
+`folders/src/offers.rs`. A **job** is work that ends. The box has both duties and is
+updated by nix (`updates = "nix"`). It is one process as the operator (`daedalus-agent run` under systemd; `serve` is the same in a terminal),
 with
 
 - **the control plane's web front** (`src/service/web/`): the pages, their
@@ -111,7 +111,7 @@ with
 With no controller above it, nix writes the controller's own policy:
 
 ```toml
-holds = ["settings", "sign-in", "database", "door", "builds"]
+duties = ["settings", "sign-in"]
 updates = "nix"
 telemetry = "minimal"                    # full | minimal | off
 
@@ -147,7 +147,7 @@ metrics page's to none; a `claude_unit` no other unit uses, and
 ## A home without NixOS
 
 "Start here" (the app's first window, or the local socket's `home.start`) makes a
-Mac or a Linux computer keep a home itself: `holds` names all five jobs, the
+Mac or a Linux computer keep a home itself: `duties` names both, the
 service starts over, and it is the same controller over the same records as a
 server's (`src/controller/home.rs`, which has the table of its folders).
 
@@ -233,7 +233,7 @@ src/
                      santree's door (santree.rs), self-update (update/)
   controller/        the box's side, feature `controller`: api/, the machines' links (link/), their lines (line.rs),
                      who belongs (who.rs), key rotation (rotation.rs), session_host.rs, root/ (relay and helper), metrics_page.rs
-  api/               the app↔controller contract both sides share: wire.rs, the version, capabilities
+  api/               the app↔controller contract both sides share: wire.rs, the version, the offers
   link/              the keys the service follows and their files; wire.rs, the golden tests of the messages
   tools/             the list of tools here: put in place, found, reported (the rules are in the crate ../tools)
   claude/            Claude Code: the supervisor, the roster, the session verbs, recovery, gcroots
@@ -779,7 +779,7 @@ One verb runs at a time; each outcome is a row of the document's
 
 `src/node/runners/` runs GitHub's own Actions runner for the box, one job
 per run. macOS only (`os::runner`; the other systems refuse and do not offer
-the `runners` capability). Nothing of the runner ships in the agent.
+`builds`). Nothing of the runner ships in the agent.
 
 - **The release** is the policy's `runners.pin`: one archive of
   `github.com/actions/runner/releases/download/<tag>/`, kept in
@@ -1047,14 +1047,14 @@ older install's file still starts the service. The header of
 log_level = "info"        # a tracing filter: "debug" for a bug report; one that is not a filter is refused
 search_domains = []       # more domains to ask for _home-settings._tcp
 updates = "self"          # self | report | nix: install a newer release, only say one is available, or leave it to nix
-# holds = []              # the jobs this computer does for the home
+# duties = []             # what this computer does for the whole home: "settings", "sign-in"
 # telemetry = "full"      # full | minimal | off
 # data_dir = "…"
 # settings_address = "…"  # the computer that keeps the settings, host:port; absent: DNS
 # settings_key = "…"      # its key's fingerprint; absent: unpaired
 # app_url = "…"            # the app of the box it is linked to, as the box says
-allow = []                # what the server may use this machine for: nothing until its owner says so
-allow_version = 2         # which names `allow` knew when it was written
+allow = []                # what this machine offers its home: nothing until its owner says so
+allow_version = 3         # which names `allow` knew when it was written
 ```
 
 `minimal` telemetry is the machine and how it is doing — never the drives,
@@ -1063,13 +1063,13 @@ The providers are read at every level.
 
 ### What the machine accepts
 
-**Joining gives nothing.** `allow` names what the server may use this machine
-for, and `install` writes it empty. Its owner switches each thing on at the
+**Joining gives nothing.** `allow` names what this machine offers its home
+(`folders/src/offers.rs`), and `install` writes it empty. Its owner switches each thing on at the
 machine: in the app under Settings, or
 
 ```
 daedalus-agent allow                 # the list, on or off
-daedalus-agent allow on providers    # Windows: as an administrator
+daedalus-agent allow on models       # Windows: as an administrator
 ```
 
 The change is taken at once (the link starts over) and nothing on the link can
@@ -1080,11 +1080,11 @@ write it. `src/core/allow.rs` is the reference.
 | `state`           | how the machine is: telemetry, processor, memory, uptime |
 | `inventory`       | what is set up on it: open ports, DNS, SSH, shared folders, what starts by itself. Off for a machine that joined before it existed |
 | `apps`            | apps in containers (Linux; a Mac's screens do not show it yet) |
-| `providers`       | model hosting: the providers' policy, their residency, install and power verbs; not read at all without it |
-| `claude_sessions` | the verbs on Claude sessions, their list |
+| `models`          | model hosting: the providers' policy, their residency, install and power verbs; not read at all without it |
+| `claude-sessions` | the verbs on Claude sessions, their list |
 | `tools`           | keep the tools of the home's list here in its versions, and update a copy found with its own installer |
-| `remote_control`  | turn Claude remote control on, and restart it |
-| `runners`         | turn GitHub Actions runners on, start and stop one |
+| `remote-control`  | turn Claude remote control on, and restart it |
+| `builds`          | turn GitHub Actions runners on, start and stop one |
 | `santree`         | turn santree on |
 | `awake`           | keep the machine awake |
 | `updates`         | say which version runs here, and ask for an update check |

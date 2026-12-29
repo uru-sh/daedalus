@@ -202,7 +202,7 @@ fn stops(cfg: &Config) -> Option<&'static str> {
     }
 }
 
-/// "Start here", in the config.toml at `path`: this computer does every job of
+/// "Start here", in the config.toml at `path`: this computer has both duties of
 /// a home. The service then starts over as one. Asked again, or by a second
 /// window, it is the same home.
 pub fn start(shared: &Shared, path: &Path) -> Result<()> {

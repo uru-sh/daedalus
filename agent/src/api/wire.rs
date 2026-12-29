@@ -17,9 +17,9 @@ use crate::core::status::StatusDocument;
 use crate::link::wire::{Command, Hello, NodeState, Policy, PolicyRequest, ScreenPart};
 use crate::node::providers::ProviderReport;
 use crate::telemetry::Telemetry;
-use daedalus_core::jobs::Job;
+use daedalus_core::duties::Duty;
 
-pub use daedalus_core::link::wire::{Capability, NodeKind};
+pub use daedalus_core::link::wire::NodeKind;
 
 /// The API's methods, each with its parameters and its answer — the one
 /// list: `ApiRequest` is read from it, and ts.rs writes the UI's `Methods`
@@ -149,8 +149,8 @@ pub struct OsInfo {
 pub struct SystemInfo {
     pub api: u32,
     pub version: String,
-    /// The jobs this computer does for the home.
-    pub holds: Vec<Job>,
+    /// The duties this computer has in the home.
+    pub duties: Vec<Duty>,
     pub hostname: String,
     pub os: OsInfo,
     /// The agent's, in seconds.
@@ -162,7 +162,8 @@ pub struct SystemInfo {
     /// Which parts of the agent run (role.rs's table).
     pub role: Role,
     pub telemetry: TelemetryLevel,
-    pub capabilities: Vec<Capability>,
+    /// What it can do for others, by name (folders/src/offers.rs).
+    pub offers: Vec<String>,
     /// The controller's own key and where machines reach it; null anywhere
     /// but the controller.
     pub controller: Option<ControllerInfo>,
@@ -1498,7 +1499,7 @@ pub(crate) mod tests {
         SystemInfo {
             api: 1,
             version: "0.13.0".into(),
-            holds: Job::ALL.to_vec(),
+            duties: Duty::ALL.to_vec(),
             hostname: "box".into(),
             os: OsInfo {
                 os: "linux".into(),
@@ -1513,11 +1514,7 @@ pub(crate) mod tests {
             booted_at: Some("2026-09-27T10:00:00Z".into()),
             role: Role::server(),
             telemetry: TelemetryLevel::Minimal,
-            capabilities: vec![
-                Capability::ClaudeRemoteControl,
-                Capability::TelemetryMinimal,
-                Capability::Nodes,
-            ],
+            offers: vec!["remote-control".into()],
             controller: Some(ControllerInfo {
                 rotation: None,
                 public_key: "ab".repeat(32),
@@ -1534,13 +1531,13 @@ pub(crate) mod tests {
         assert_eq!(
             wire(&info),
             concat!(
-                r#"{"api":1,"version":"0.13.0","holds":["settings","sign-in","database","door","builds"],"hostname":"box","#,
+                r#"{"api":1,"version":"0.13.0","duties":["settings","sign-in"],"hostname":"box","#,
                 r#""os":{"os":"linux","name":"NixOS","version":"25.11","arch":"x86_64","cpu":"AMD Ryzen 7","memory_bytes":64},"#,
                 r#""uptime_secs":5,"os_uptime_secs":100,"booted_at":"2026-09-27T10:00:00Z","#,
                 r#""role":{"settings":true,"link":false,"works":false,"self_update":false,"keep_awake":false,"#,
                 r#""installer":false,"session":true,"session_in_service":true,"#,
                 r#""tray":false,"metrics_page":true,"node_listener":true},"#,
-                r#""telemetry":"minimal","capabilities":["claude.remote_control","telemetry.minimal","nodes"],"#,
+                r#""telemetry":"minimal","offers":["remote-control"],"#,
                 r#""controller":{"public_key":"abababababababababababababababababababababababababababababababab","#,
                 r#""fingerprint":"3f2a:9c01","listen":"0.0.0.0:7788","advertise":["box.lan:7788"],"rotation":null}}"#
             )

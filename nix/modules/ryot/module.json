@@ -5,9 +5,9 @@
   "name": "Ryot",
   "icon": "icon-ryot.svg",
   "needs": {
-    "database": {"role": "database", "version": 1, "missing": "block", "reason": "Ryot keeps everything in a database."},
-    "mail": {"role": "mail", "version": 1, "missing": "degrade", "reason": "It cannot send reminders by mail."},
-    "single-sign-on": {"role": "sign-in", "version": 1, "missing": "degrade", "reason": "People make an account in Ryot itself."}
+    "database": {"offer": "database", "version": 1, "missing": "block", "reason": "Ryot keeps everything in a database."},
+    "mail": {"offer": "mail", "version": 1, "missing": "degrade", "reason": "It cannot send reminders by mail."},
+    "single-sign-on": {"offer": "sign-in", "version": 1, "missing": "degrade", "reason": "People make an account in Ryot itself."}
   },
   "settings": {
     "authGroups": {

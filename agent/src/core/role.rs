@@ -1,5 +1,5 @@
-//! Which parts of the agent run on this computer, decided once from the jobs
-//! it holds (config.toml's `holds`) and from who updates it (`updates`), so
+//! Which parts of the agent run on this computer, decided once from the duties
+//! it has (config.toml's `duties`) and from who updates it (`updates`), so
 //! no other module asks.
 //!
 //! | part                                     | runs                                     |
@@ -16,11 +16,11 @@
 //!
 //! Every computer is a node: Windows, macOS, a Linux desktop or server, and
 //! the one that keeps the settings, which is in its own list like the rest.
-//! What it offers is derived from this and the config (`api::capabilities`),
+//! What it offers is derived from this and the config (`api::offers`),
 //! never from the OS.
 
 use anyhow::{bail, Result};
-use daedalus_core::jobs::Job;
+use daedalus_core::duties::Duty;
 use serde::Serialize;
 
 use crate::core::config::UpdateMode;
@@ -58,8 +58,8 @@ pub struct Role {
 }
 
 impl Role {
-    pub fn of(holds: &[Job], updates: UpdateMode) -> Self {
-        let settings = holds.contains(&Job::Settings);
+    pub fn of(duties: &[Duty], updates: UpdateMode) -> Self {
+        let settings = duties.contains(&Duty::Settings);
         let own = updates != UpdateMode::Nix;
         Self {
             settings,
@@ -76,7 +76,7 @@ impl Role {
         }
     }
 
-    /// A computer that holds no job.
+    /// A computer without a duty.
     pub fn plain() -> Self {
         Self::of(&[], UpdateMode::SelfInstall)
     }
@@ -94,9 +94,9 @@ impl Role {
 
 #[cfg(test)]
 impl Role {
-    /// A NixOS server that does every job.
+    /// A NixOS server that has both duties.
     pub fn server() -> Self {
-        Self::of(&Job::ALL, UpdateMode::Nix)
+        Self::of(&Duty::ALL, UpdateMode::Nix)
     }
 }
 
@@ -105,7 +105,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_jobs_and_who_updates_decide_what_runs() {
+    fn the_duties_and_who_updates_decide_what_runs() {
         let node = Role::plain();
         assert!(node.link && node.self_update && node.keep_awake && node.installer);
         assert!(node.session && node.tray);
@@ -120,11 +120,11 @@ mod tests {
         let e = c.allow_install("uninstall").unwrap_err().to_string();
         assert!(e.contains("nix"), "{e}");
 
-        // The two are apart: a computer that keeps only the builds still
+        // The two are apart: a computer that only signs people in still
         // links, and one that keeps the settings may update itself.
-        let builds = Role::of(&[Job::Builds], UpdateMode::SelfInstall);
-        assert_eq!(builds, node);
-        let alone = Role::of(&Job::ALL, UpdateMode::SelfInstall);
+        let door = Role::of(&[Duty::SignIn], UpdateMode::SelfInstall);
+        assert_eq!(door, node);
+        let alone = Role::of(&Duty::ALL, UpdateMode::SelfInstall);
         assert!(alone.settings && alone.self_update && alone.tray && !alone.link);
         assert!(alone.works && node.works && !c.works);
     }

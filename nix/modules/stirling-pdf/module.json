@@ -8,8 +8,8 @@
     "authGroups": {"type": "stringList", "scope": "box", "label": "Identity-provider groups allowed through the login gate", "default": ["admins"]}
   },
   "needs": {
-    "login": {"role": "sign-in", "version": 1, "missing": "block", "reason": "The application has no local login."},
-    "http": {"role": "ingress", "version": 1, "missing": "block", "reason": "A private authenticated route is required."}
+    "login": {"offer": "sign-in", "version": 1, "missing": "block", "reason": "The application has no local login."},
+    "http": {"offer": "door", "version": 1, "missing": "block", "reason": "A private authenticated route is required."}
   },
   "resources": {
     "training-data": {"kind": "state", "uid": 0, "target": "/usr/share/tessdata"},

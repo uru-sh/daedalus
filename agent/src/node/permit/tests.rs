@@ -22,7 +22,7 @@ impl Dir {
         self.0.join("config.toml")
     }
 
-    /// A config.toml as an agent of 0.46 left it.
+    /// A config.toml as an agent of 0.46 left it, once it is in today's words.
     fn old(&self, allow: &str) -> PathBuf {
         let p = self.config();
         std::fs::write(
@@ -30,6 +30,7 @@ impl Dir {
             format!("# mine\nlog_level = \"info\"\ncontroller_pin = \"{PIN}\"\n{allow}"),
         )
         .unwrap();
+        crate::node::moved::config(&p).unwrap();
         p
     }
 }
@@ -52,7 +53,7 @@ fn settled(p: &Path, joined: bool, apps: bool) -> Allow {
 }
 
 fn refuses_all(a: &Allow) -> bool {
-    Entry::all().all(|e| !a.permits(e))
+    Offer::all().all(|e| !a.permits(e))
 }
 
 fn shared() -> Shared {
@@ -89,9 +90,9 @@ fn a_joined_machine_keeps_what_it_did_written_down() {
         let d = Dir::new(name);
         let p = d.old("");
         let a = settled(&p, true, apps);
-        for e in Entry::all() {
+        for e in Offer::all() {
             // What it never did waits for its owner.
-            let did = e != Entry::Inventory && (e != Entry::Apps || apps);
+            let did = e != Offer::Inventory && (e != Offer::Apps || apps);
             assert_eq!(a.permits(e), did, "{name}: {e}");
         }
         let text = std::fs::read_to_string(&p).unwrap();
@@ -112,7 +113,7 @@ fn a_joined_machine_with_a_list_keeps_that_list() {
     let a = settled(&p, true, false);
     assert_eq!(
         a.entries().unwrap(),
-        [Entry::State, Entry::Awake, Entry::Updates, Entry::Runners]
+        [Offer::State, Offer::Awake, Offer::Updates, Offer::Builds]
     );
     assert_eq!(a.unknown(), ["later"]);
 }
@@ -134,8 +135,8 @@ fn the_list_is_the_controllers_it_was_given_to() {
     let d = Dir::new("other");
     let p = d.config();
     config::write_link_config_at(&p, &pinned(PIN)).unwrap();
-    set_at(&p, Entry::Runners, true).unwrap();
-    let on = |p: &Path| config::load_at(p).unwrap().allow().permits(Entry::Runners);
+    set_at(&p, Offer::Builds, true).unwrap();
+    let on = |p: &Path| config::load_at(p).unwrap().allow().permits(Offer::Builds);
     // An install again, and a rotated key: kept.
     config::write_link_config_at(&p, &pinned(PIN)).unwrap();
     assert!(on(&p));
@@ -144,7 +145,7 @@ fn the_list_is_the_controllers_it_was_given_to() {
     // Another controller, and a log-out: gone.
     config::write_link_config_at(&p, &pinned(PIN)).unwrap();
     assert!(!on(&p));
-    set_at(&p, Entry::Runners, true).unwrap();
+    set_at(&p, Offer::Builds, true).unwrap();
     config::clear_link_keys_at(&p).unwrap();
     assert!(!on(&p));
 }
@@ -162,12 +163,12 @@ fn a_switch_is_kept_and_taken_at_once() {
     });
     assert!(!s.settings.policy().awake_hold);
     let keys = s.link.keys().1;
-    switch(&s, &p, Entry::Awake, true).unwrap();
+    switch(&s, &p, Offer::Awake, true).unwrap();
     assert!(s.settings.policy().awake_hold);
     assert_ne!(s.link.keys().1, keys, "the link starts over");
-    switch(&s, &p, Entry::Awake, false).unwrap();
+    switch(&s, &p, Offer::Awake, false).unwrap();
     assert!(!s.settings.policy().awake_hold);
-    switch(&s, &p, Entry::State, true).unwrap();
+    switch(&s, &p, Offer::State, true).unwrap();
     forget(&s, &p);
     assert!(refuses_all(&s.settings.allow()));
     assert!(refuses_all(&settled(&p, true, false)));
@@ -177,6 +178,6 @@ fn a_switch_is_kept_and_taken_at_once() {
 fn a_file_not_settled_yet_is_not_switched() {
     let d = Dir::new("early");
     let p = d.old("");
-    assert!(set_at(&p, Entry::State, true).is_err());
+    assert!(set_at(&p, Offer::State, true).is_err());
     assert!(!std::fs::read_to_string(&p).unwrap().contains("allow"));
 }

@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use daedalus_folders::offers;
 use daedalus_pins::List;
 use daedalus_plan::document::{Filled, Need, Plan};
 use daedalus_plan::resolve::{resolve, Choices, Input};
@@ -149,10 +150,10 @@ impl Entry {
             return why;
         }
         for (_, n) in records(&m["needs"]).filter(|(_, n)| n["missing"] == "block") {
-            match n["role"].as_str() {
+            match n["offer"].as_str() {
                 // It opens on its own computer, and the gate there is Daedalus.
-                Some("ingress" | "sign-in") => {}
-                Some("ai-gateway") if models => {}
+                Some(offers::DOOR | "sign-in") => {}
+                Some(offers::MODELS) if models => {}
                 Some("database") => say(format!(
                     "It keeps its data in the database of {server}, with other apps."
                 )),
@@ -237,7 +238,7 @@ impl Placing {
             },
             modules: [(id.to_string(), app.manifest.clone())].into(),
             // What does something for other apps is at the server.
-            roles: BTreeMap::new(),
+            offers: BTreeMap::new(),
             apps: [(
                 id.to_string(),
                 Choices {

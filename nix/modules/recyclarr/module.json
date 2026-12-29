@@ -5,8 +5,8 @@
   "name": "Recyclarr",
   "icon": "icon-recyclarr.svg",
   "needs": {
-    "films": {"role": "films", "version": 1, "missing": "block", "reason": "Recyclarr writes its quality rules into Radarr."},
-    "series": {"role": "series", "version": 1, "missing": "block", "reason": "Recyclarr writes its quality rules into Sonarr."}
+    "films": {"offer": "films", "version": 1, "missing": "block", "reason": "Recyclarr writes its quality rules into Radarr."},
+    "series": {"offer": "series", "version": 1, "missing": "block", "reason": "Recyclarr writes its quality rules into Sonarr."}
   },
   "components": {
     "recyclarr": {

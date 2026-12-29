@@ -72,20 +72,20 @@ fn windows(name: &str, version: &str, arch_: &str, memory: u64) -> Here {
 }
 
 /// The IDs that stop `entry`.
-fn stopped(entry: Entry, here: &Here) -> Vec<String> {
+fn stopped(entry: Offer, here: &Here) -> Vec<String> {
     let all = look(entry, here).into_iter();
     all.filter(|c| c.wrong.is_some()).map(|c| c.id).collect()
 }
 
-fn said(entry: Entry, here: &Here) -> String {
+fn said(entry: Offer, here: &Here) -> String {
     wrong(&look(entry, here)).unwrap()
 }
 
-const ALL: [Entry; 4] = [
-    Entry::Apps,
-    Entry::Providers,
-    Entry::ClaudeSessions,
-    Entry::RemoteControl,
+const ALL: [Offer; 4] = [
+    Offer::Apps,
+    Offer::Models,
+    Offer::ClaudeSessions,
+    Offer::RemoteControl,
 ];
 
 #[test]
@@ -136,21 +136,21 @@ fn a_computer_with_plenty_is_stopped_by_nothing() {
         for e in ALL {
             // No apps on Windows yet.
             let stops: &[&str] = match (h.kind, e) {
-                (Kind::Windows, Entry::Apps) => &["system"],
+                (Kind::Windows, Offer::Apps) => &["system"],
                 _ => &[],
             };
             assert_eq!(stopped(e, h), stops, "{e} {:?}", h.kind);
         }
     }
-    let ids = |h| -> Vec<String> { look(Entry::Apps, h).into_iter().map(|c| c.id).collect() };
+    let ids = |h| -> Vec<String> { look(Offer::Apps, h).into_iter().map(|c| c.id).collect() };
     assert_eq!(ids(&all[0]), ["chip", "system", "memory", "disk"]);
     assert_eq!(ids(&all[1]), ["chip", "system", "memory", "disk"]);
     assert_eq!(
-        wrong(&look(Entry::Apps, &all[2])).unwrap(),
+        wrong(&look(Offer::Apps, &all[2])).unwrap(),
         "Apps need Linux or a Mac. This computer has Windows 11 Pro 24H2. It can run models; \
          apps not yet."
     );
-    assert!(look(Entry::State, &all[0]).is_empty());
+    assert!(look(Offer::State, &all[0]).is_empty());
 }
 
 /// Each made to fail alone stops with its own ID and no other.
@@ -179,9 +179,9 @@ fn each_check_fails_alone_and_all_fail_together() {
     ];
     let w = windows("Windows 11 Pro", "24H2 (26100.1742)", "AMD64", 16 * GB);
     for (whole, spoils, entries) in [
-        (Here::plenty(), linux, &[Entry::Apps][..]),
-        (mac(M1, TAHOE, 100 * GB), of_mac, &[Entry::Apps]),
-        (w, of_windows, &[Entry::Providers, Entry::ClaudeSessions]),
+        (Here::plenty(), linux, &[Offer::Apps][..]),
+        (mac(M1, TAHOE, 100 * GB), of_mac, &[Offer::Apps]),
+        (w, of_windows, &[Offer::Models, Offer::ClaudeSessions]),
     ] {
         for &e in entries {
             let mut none = whole.clone();
@@ -212,7 +212,7 @@ fn what_cannot_be_read_stops_and_says_so() {
         windows("Windows 11 Pro", "24H2 (26100.1742)", "AMD64", 16 * GB),
     ] {
         // Apps on Windows are off whatever can be read.
-        let off = |e: &Entry| *e == Entry::Apps && whole.kind == Kind::Windows;
+        let off = |e: &Offer| *e == Offer::Apps && whole.kind == Kind::Windows;
         for e in ALL
             .into_iter()
             .filter(|e| !look(*e, &whole).is_empty() && !off(e))
@@ -230,14 +230,14 @@ fn what_cannot_be_read_stops_and_says_so() {
     }
     let mut h = Here::plenty();
     h.rootless.as_mut().unwrap().podman = Some(None);
-    assert_eq!(stopped(Entry::Apps, &h), ["system"]);
+    assert_eq!(stopped(Offer::Apps, &h), ["system"]);
     let mut m = mac(M1, TAHOE, 100 * GB);
     m.virtualization = None;
-    assert!(said(Entry::Apps, &m).contains("could not be read"));
+    assert!(said(Offer::Apps, &m).contains("could not be read"));
     h = Here::plenty();
     h.disk = None;
     assert_eq!(
-        said(Entry::Apps, &h),
+        said(Offer::Apps, &h),
         "Apps need 2 GB of free disk. What this computer has could not be read. Restart it, and try again."
     );
 }
@@ -248,11 +248,11 @@ fn what_cannot_be_read_stops_and_says_so() {
 fn an_intel_mac_runs_claude_and_neither_apps_nor_models() {
     let h = mac(INTEL, TAHOE, 100 * GB);
     assert_eq!(
-        said(Entry::Apps, &h),
+        said(Offer::Apps, &h),
         "Apps need Apple silicon. This Mac has Intel Core i5-8210Y. Use another computer for them."
     );
-    assert_eq!(stopped(Entry::Providers, &h), ["chip"]);
-    assert_eq!(stopped(Entry::ClaudeSessions, &h), [""; 0]);
+    assert_eq!(stopped(Offer::Models, &h), ["chip"]);
+    assert_eq!(stopped(Offer::ClaudeSessions, &h), [""; 0]);
 }
 
 #[test]
@@ -260,42 +260,42 @@ fn an_old_mac_is_told_all_that_stops_it_and_keeps_the_rest() {
     let sonoma = TAHOE.replace("26.1", "14.7.2");
     let h = mac(M1, &sonoma, 100 * GB);
     assert_eq!(
-        said(Entry::Apps, &h),
+        said(Offer::Apps, &h),
         "Apps need macOS 26 or newer. This Mac has macOS 14.7.2. Update macOS, and try again."
     );
-    assert_eq!(stopped(Entry::ClaudeSessions, &h), [""; 0]);
+    assert_eq!(stopped(Offer::ClaudeSessions, &h), [""; 0]);
     let older = mac(INTEL, MOJAVE, 5 * GB);
-    assert_eq!(stopped(Entry::Apps, &older), ["chip", "system", "disk"]);
-    assert_eq!(stopped(Entry::ClaudeSessions, &older), ["system"]);
+    assert_eq!(stopped(Offer::Apps, &older), ["chip", "system", "disk"]);
+    assert_eq!(stopped(Offer::ClaudeSessions, &older), ["system"]);
     // What needs nothing of the computer is never stopped.
-    assert!(look(Entry::State, &older).is_empty() && look(Entry::Awake, &older).is_empty());
+    assert!(look(Offer::State, &older).is_empty() && look(Offer::Awake, &older).is_empty());
 }
 
 #[test]
 fn eight_gb_is_enough_and_a_mac_with_its_apps_here_needs_less_disk() {
     let eight = M1.replace("17179869184", "8589934592");
     let mut h = mac(&eight, TAHOE, 20 * GB);
-    assert_eq!(stopped(Entry::Apps, &h), [""; 0]);
+    assert_eq!(stopped(Offer::Apps, &h), [""; 0]);
     h.disk = Some(20 * GB - 1);
     assert_eq!(
-        said(Entry::Apps, &h),
+        said(Offer::Apps, &h),
         "Apps need 20 GB of free disk. This Mac has 19 GB free. Make room, and try again."
     );
     h.again = true;
-    assert_eq!(stopped(Entry::Apps, &h), [""; 0]);
+    assert_eq!(stopped(Offer::Apps, &h), [""; 0]);
     // A PC of 8 GB keeps some for its graphics, and of 2 for its kernel.
     let pc = windows("Windows 11 Home", "23H2 (22631.1)", "AMD64", 7_900 * MB);
-    assert_eq!(stopped(Entry::Providers, &pc), [""; 0]);
+    assert_eq!(stopped(Offer::Models, &pc), [""; 0]);
     let small = Here {
         memory: Some(1_950 * MB),
         ..Here::plenty()
     };
-    assert_eq!(stopped(Entry::Apps, &small), [""; 0]);
+    assert_eq!(stopped(Offer::Apps, &small), [""; 0]);
     let tiny = Here {
         memory: Some(400 * MB),
         ..Here::plenty()
     };
-    assert!(said(Entry::Apps, &tiny).contains("This computer has 400 MB."));
+    assert!(said(Offer::Apps, &tiny).contains("This computer has 400 MB."));
 }
 
 #[test]
@@ -305,7 +305,7 @@ fn a_mac_in_a_virtual_one_may_not_run_the_small_linux() {
         TAHOE,
         100 * GB,
     );
-    let why = said(Entry::Apps, &h);
+    let why = said(Offer::Apps, &h);
     assert!(
         why.contains("small Linux. This Mac has macOS 26.1, which may not."),
         "{why}"
@@ -321,21 +321,21 @@ fn a_linux_is_told_what_is_missing_and_how_to_get_it() {
     };
     assert_eq!(
         said(
-            Entry::Apps,
+            Offer::Apps,
             &with(|r| (r.podman, r.newuidmap) = (None, false))
         ),
         "Apps need systemd and podman 4.3 or newer. This computer has Debian GNU/Linux 13 with no \
          podman, no newuidmap. Run: sudo apt install -y podman uidmap slirp4netns passt \
          aardvark-dns catatonit dbus-user-session"
     );
-    let old = said(Entry::Apps, &with(|r| r.podman = Some(Some((3, 4)))));
+    let old = said(Offer::Apps, &with(|r| r.podman = Some(Some((3, 4)))));
     assert!(old.contains("with podman 3.4. Update its system"), "{old}");
-    assert!(said(Entry::Apps, &with(|r| r.cgroups2 = false)).contains("no cgroups v2"));
-    assert!(said(Entry::Apps, &with(|r| r.systemd = false)).contains("no systemd. Use another"));
+    assert!(said(Offer::Apps, &with(|r| r.cgroups2 = false)).contains("no cgroups v2"));
+    assert!(said(Offer::Apps, &with(|r| r.systemd = false)).contains("no systemd. Use another"));
     let mut fedora = with(|r| r.podman = None);
     fedora.system = linux_system("NAME=\"Fedora Linux\"\nVERSION_ID=43\nID=fedora\n");
-    assert!(said(Entry::Apps, &fedora).ends_with("Run: sudo dnf install -y podman"));
-    let ok = look(Entry::Apps, &Here::plenty());
+    assert!(said(Offer::Apps, &fedora).ends_with("Run: sudo dnf install -y podman"));
+    let ok = look(Offer::Apps, &Here::plenty());
     assert_eq!(
         ok[1].found.as_deref(),
         Some("Debian GNU/Linux 13 with podman 5.4")
@@ -349,24 +349,21 @@ fn a_linux_nobody_named_is_not_refused_and_an_old_one_is() {
         ..Here::plenty()
     };
     // Lemonade is built for Debian 13; Claude runs on 12.
-    let why = said(Entry::Providers, &on(DEBIAN));
+    let why = said(Offer::Models, &on(DEBIAN));
     assert!(why.contains("Debian 13 or newer. This computer has Debian GNU/Linux 12."));
-    assert_eq!(stopped(Entry::ClaudeSessions, &on(DEBIAN)), [""; 0]);
+    assert_eq!(stopped(Offer::ClaudeSessions, &on(DEBIAN)), [""; 0]);
     let ubuntu = |v: &str| on(&format!("NAME=\"Ubuntu\"\nVERSION_ID=\"{v}\"\nID=ubuntu\n"));
-    assert!(said(Entry::Providers, &ubuntu("22.04")).contains("Ubuntu 24.04 or newer"));
-    assert_eq!(stopped(Entry::Providers, &ubuntu("24.04")), [""; 0]);
+    assert!(said(Offer::Models, &ubuntu("22.04")).contains("Ubuntu 24.04 or newer"));
+    assert_eq!(stopped(Offer::Models, &ubuntu("24.04")), [""; 0]);
     assert_eq!(
         stopped(
-            Entry::Providers,
+            Offer::Models,
             &on("NAME=NixOS\nVERSION_ID=26.11\nID=nixos\n")
         ),
         [""; 0]
     );
     assert_eq!(
-        stopped(
-            Entry::Providers,
-            &on("NAME=\"Debian GNU/Linux\"\nID=debian\n")
-        ),
+        stopped(Offer::Models, &on("NAME=\"Debian GNU/Linux\"\nID=debian\n")),
         [""; 0]
     );
 }
@@ -375,13 +372,13 @@ fn a_linux_nobody_named_is_not_refused_and_an_old_one_is() {
 fn windows_is_told_by_its_build() {
     let ten = windows("Windows 10 Pro", "22H2 (19045.5011)", "AMD64", 16 * GB);
     assert_eq!(
-        said(Entry::Providers, &ten),
+        said(Offer::Models, &ten),
         "Models need Windows 11. This computer has Windows 10 Pro 22H2. Update Windows, and try again."
     );
-    assert_eq!(stopped(Entry::RemoteControl, &ten), [""; 0]);
+    assert_eq!(stopped(Offer::RemoteControl, &ten), [""; 0]);
     let arm = windows("Windows 11 Home", "24H2 (26100.1)", "ARM64", 16 * GB);
-    assert_eq!(stopped(Entry::Providers, &arm), ["chip"]);
-    assert_eq!(stopped(Entry::ClaudeSessions, &arm), [""; 0]);
+    assert_eq!(stopped(Offer::Models, &arm), ["chip"]);
+    assert_eq!(stopped(Offer::ClaudeSessions, &arm), [""; 0]);
 }
 
 // ── an app that is added ──────────────────────────────────────────────────
@@ -483,7 +480,7 @@ fn the_installer_brings_what_the_checks_ask_for() {
         ..Here::plenty()
     };
     here.rootless.as_mut().unwrap().podman = None;
-    let said = look(Entry::Apps, &here);
+    let said = look(Offer::Apps, &here);
     let wrong = said
         .iter()
         .filter_map(|c| c.wrong.as_deref())

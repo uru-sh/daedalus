@@ -1,4 +1,4 @@
-//! Server › System › Who does what and Settings › Accounts (wave 6.6.4): roles,
+//! Server › System › Who does what and Settings › Accounts (wave 6.6.4): offers,
 //! their providers and dependents, and the accounts the box holds
 //! credentials for, read from the host's `infrastructure` export
 //! (nix/lib/manifest/infrastructure.nix). Reads only: a switch goes to the
@@ -7,9 +7,10 @@
 //! Anything that is not the table this version knows (another domain or
 //! version, an unknown field) is a failure, never a partial screen.
 
+use super::before;
 use super::operations::{ignored, output, read_bounded, Context, OpError, Reply};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::{future::Future, pin::Pin};
 
@@ -29,12 +30,12 @@ struct Export {
 #[derive(Deserialize, Serialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Data {
-    pub(super) roles: BTreeMap<String, Role>,
+    pub(super) offers: BTreeMap<String, Offer>,
     modules: BTreeMap<String, Provider>,
     pub(super) accounts: BTreeMap<String, Account>,
 }
 
-/// One need on a role or a module: who has it, and what it does without it.
+/// One need on an offer or a module: who has it, and what it does without it.
 #[derive(Deserialize, Serialize, Debug, PartialEq, Eq, Clone)]
 #[serde(deny_unknown_fields)]
 struct Need {
@@ -49,7 +50,7 @@ struct Need {
 
 #[derive(Deserialize, Serialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Role {
+pub(super) struct Offer {
     candidates: Vec<String>,
     pub(super) provider: Option<String>,
     required: bool,
@@ -68,7 +69,7 @@ struct Impact {
 struct Provider {
     name: String,
     enabled: bool,
-    provides: Vec<String>,
+    offers: Vec<String>,
     required: bool,
     dependents: Vec<Need>,
     impact: Impact,
@@ -83,14 +84,16 @@ pub(super) struct Account {
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
-struct RolesOut<'a> {
-    roles: &'a BTreeMap<String, Role>,
-    modules: &'a BTreeMap<String, Provider>,
-}
-
-#[derive(Serialize, Debug, PartialEq, Eq)]
 struct AccountsOut<'a> {
     accounts: &'a BTreeMap<String, Account>,
+}
+
+/// The answer of `roles.list`: the action keeps its name, the apps installed
+/// today know it by that.
+fn who_offers(data: &Data) -> Value {
+    let mut said = json!({"offers": data.offers, "modules": data.modules});
+    before::who_offers(&mut said);
+    said
 }
 
 pub(super) async fn read(ctx: &Context) -> Result<Data, OpError> {
@@ -110,17 +113,14 @@ fn parse(bytes: &[u8]) -> Result<Data, OpError> {
     Ok(export.data)
 }
 
-pub(super) fn roles_entry(
+pub(super) fn offers_entry(
     ctx: &Context,
     input: Value,
 ) -> Pin<Box<dyn Future<Output = Reply> + Send + '_>> {
     Box::pin(async move {
         ignored(input);
         let data = read(ctx).await?;
-        output(&RolesOut {
-            roles: &data.roles,
-            modules: &data.modules,
-        })
+        output(&who_offers(&data))
     })
 }
 
@@ -140,7 +140,6 @@ pub(super) fn accounts_entry(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     fn export(data: Value) -> Vec<u8> {
         serde_json::to_vec(&json!({
@@ -153,7 +152,7 @@ mod tests {
 
     fn sample() -> Value {
         json!({
-            "roles": {"sign-in": {
+            "offers": {"sign-in": {
                 "candidates": ["pocket-id"],
                 "provider": "pocket-id",
                 "required": true,
@@ -161,7 +160,7 @@ mod tests {
                     "missing": "block", "reason": "No local login.", "via": "sign-in"}]
             }},
             "modules": {"pocket-id": {
-                "name": "Pocket ID", "enabled": true, "provides": ["sign-in"], "required": true,
+                "name": "Pocket ID", "enabled": true, "offers": ["sign-in"], "required": true,
                 "dependents": [{"module": "grocy", "need": "login", "enabled": true,
                     "missing": "block", "reason": "No local login.", "via": "sign-in"}],
                 "impact": {"runs": ["pocket-id"], "units": ["pocket-id-clients"]}
@@ -172,30 +171,28 @@ mod tests {
     }
 
     #[test]
-    fn reads_roles_dependents_and_accounts() {
+    fn reads_offers_dependents_and_accounts() {
         let data = parse(&export(sample())).unwrap();
-        let role = &data.roles["sign-in"];
-        assert_eq!(role.provider.as_deref(), Some("pocket-id"));
-        assert!(role.required);
+        let sign_in = &data.offers["sign-in"];
+        let who = sign_in.provider.as_deref().unwrap();
+        assert_eq!(who, "pocket-id");
+        assert!(sign_in.required);
         assert_eq!(data.modules["pocket-id"].dependents[0].module, "grocy");
         assert_eq!(
             data.modules["pocket-id"].impact.units,
             ["pocket-id-clients"]
         );
         assert_eq!(data.accounts["cloudflare"].users, ["traefik"]);
-        let roles = serde_json::to_value(RolesOut {
-            roles: &data.roles,
-            modules: &data.modules,
-        })
-        .unwrap();
-        assert_eq!(roles["roles"]["sign-in"]["consumers"][0]["via"], "sign-in");
-        assert!(roles.get("accounts").is_none());
+        let said = who_offers(&data);
+        assert_eq!(said["offers"]["sign-in"]["consumers"][0]["via"], "sign-in");
+        assert_eq!(said["modules"][who]["offers"][0], "sign-in");
+        assert!(said.get("accounts").is_none());
     }
 
     #[test]
     fn refuses_another_table() {
         let mut other = sample();
-        other["roles"]["sign-in"]["secret"] = json!("x");
+        other["offers"]["sign-in"]["secret"] = json!("x");
         assert!(parse(&export(other)).is_err());
         let mut bytes: Value = serde_json::from_slice(&export(sample())).unwrap();
         bytes["schemaVersion"] = json!(2);

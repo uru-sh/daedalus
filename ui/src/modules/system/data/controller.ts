@@ -1,4 +1,4 @@
-import type { Job } from '../../../host/controller/generated/Job'
+import type { Duty } from '../../../host/controller/generated/Duty'
 
 /**
  * The box's controller as it answers over its socket — the agent the app
@@ -11,13 +11,13 @@ export type ControllerData =
   | {
       reachable: true
       version: string
-      /** The jobs this computer does for the home. */
-      holds: Job[]
+      /** The duties this computer has in the home. */
+      duties: Duty[]
       api: number
       uptimeSecs: number
       telemetry: string
-      capabilities: string[]
-      /** Null when the controller does not offer `claude.remote_control`, or its answer failed. */
+      offers: string[]
+      /** Null when the controller does not offer `remote-control`, or its answer failed. */
       claude: { wanted: boolean; reporting: boolean; state: string | null } | null
     }
   | { reachable: false; error: string }

@@ -693,7 +693,6 @@ mod tests {
             os: "ios".into(),
             arch: "aarch64".into(),
             hostname: "Santiago’s iPhone".into(),
-            capabilities: vec![wire::Capability::TelemetryMinimal],
             telemetry: wire::TelemetryLevel::Minimal,
             ..Hello::default()
         }
@@ -746,7 +745,6 @@ mod tests {
                                     policy: None,
                                     pairing: None,
                                     app_url: None,
-                                    jobs: vec![],
                                     line_beats: false,
                                 };
                                 t.send(&serde_json::to_string(&Response::ok(r.id, &w)).unwrap())
@@ -825,10 +823,7 @@ mod tests {
         assert_eq!(h["p"]["node_id"], me.node_id());
         assert_eq!(h["p"]["kind"], "light");
         assert_eq!(h["p"]["os"], "ios");
-        assert_eq!(
-            h["p"]["capabilities"],
-            serde_json::json!(["telemetry.minimal"])
-        );
+        assert_eq!(h["p"]["offers"], serde_json::json!([]));
         let status: Value = serde_json::from_str(&next(&rx, "\"e\":\"status\"")).unwrap();
         assert_eq!(status["p"]["os"], "ios");
         assert_eq!(status["p"]["version"], "1.0.0");

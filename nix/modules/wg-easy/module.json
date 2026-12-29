@@ -4,7 +4,7 @@
   "kind": "infrastructure",
   "name": "WireGuard",
   "icon": "icon-wireguard.svg",
-  "provides": {
+  "offers": {
     "remote-access": {"run": "wg-easy"}
   },
   "faces": {"pages": {

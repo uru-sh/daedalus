@@ -93,6 +93,8 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
     } else {
         update::on_start()
     };
+    // The words of an agent of before, once (node/moved.rs).
+    crate::node::moved::files(&paths::config_path()).context("the config of an older version")?;
     let cfg = config::load_or_default().context("reading config")?;
     #[cfg(feature = "controller")]
     let own_home = crate::controller::home::here(&cfg);
@@ -105,7 +107,7 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
     tracing::info!(
         version = crate::VERSION,
         socket = %paths::local_socket().display(),
-        holds = ?cfg.holds,
+        duties = ?cfg.duties,
         "daedalus-agent starting"
     );
     if role.settings && !cfg!(feature = "controller") {

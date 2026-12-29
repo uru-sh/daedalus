@@ -10,44 +10,44 @@
 //!
 //! | method             | answers                                               | needs                   |
 //! |--------------------|-------------------------------------------------------|-------------------------|
-//! | `system.info`      | `SystemInfo`: version, mode, OS, uptime, role, capabilities | —                  |
-//! | `claude.status`    | `ClaudeStatus`: the session's last report              | `claude.remote_control` |
-//! | `claude.restart`   | `Queued`; the session restarts the server (`unavailable` while off or no session reports) | `claude.remote_control` |
-//! | `claude.roster`    | `ClaudeRosterGet`: the session's roster of Claude sessions (claude/roster/) | `claude.sessions` |
-//! | `claude.session`   | `SessionQueued`: one verb `{action, id}` queued for the session; its roster's `actions` reports it under `request` | `claude.sessions` |
-//! | `actions.get`      | `ActionOutcome` or null: how one verb request `{request, node?}` stands — the roster's `actions` (a session verb) or the providers' (a provider verb) of that machine, or of the controller's own session | `nodes`, or `claude.sessions` without `node` |
-//! | `nodes.list`       | `NodesList`: every machine known, its standing, connection, shape and status document | `nodes` |
-//! | `phones.list`      | `MachineRows`: the phones paired with a code that have reported, each as a machines-table row reads | `nodes` |
-//! | `nodes.get`        | `NodeDetail`: one machine's key and hello; with `full`, its telemetry and providers document too `{id, full?}` | `nodes` |
-//! | `nodes.providers`  | `NodeProviders`: its providers document `{id}`        | `nodes`                 |
-//! | `nodes.claude`     | `NodeClaude`: its full Claude report `{id}`            | `nodes`                 |
-//! | `nodes.claude_roster` | `NodeClaudeRoster`: its roster of Claude sessions `{id}` | `nodes`             |
-//! | `nodes.claude_session` | `ClaudeSessionSent`: one verb `{id, action, session}` delivered and acknowledged | `nodes` |
-//! | `nodes.provider_model` | `ProviderModelSent`: one residency verb `{id, kind, action, model, pinned?, replacing?}` delivered and acknowledged | `nodes` |
-//! | `nodes.provider_install` | `ProviderInstallSent`: one install or update `{id, kind, version, url, size, sha256}` delivered and acknowledged; it runs on, its phases in the providers document | `nodes` |
-//! | `nodes.provider_power` | `ProviderPowerSent`: start or stop `{id, kind, wanted}` delivered and acknowledged | `nodes` |
-//! | `nodes.runners`    | `NodeRunners`: its runners document `{id}` — whether a GitHub runner can start there, the release it holds, its runs | `nodes` |
-//! | `nodes.inventory`  | `Inventory`: what it has set up `{id}`, asked of it now and kept nowhere; `refused` where its owner does not allow it | `nodes` |
-//! | `nodes.runner_start` | `RunnerSent`: one just-in-time GitHub runner `{id, name, repo, jitconfig}` delivered and acknowledged; it runs one job, its phases in the runners document under `name` | `nodes` |
-//! | `nodes.runner_stop` | `RunnerSent`: end the runner `{id, name}`, delivered and acknowledged | `nodes` |
-//! | `nodes.set_desired`| `SetDesiredOk`: the app's complete approved/revoked set with policies and names `{nodes:[…]}` | `nodes` |
-//! | `nodes.command`    | `CommandOk`: delivered, or queued `{id, command}`      | `nodes`                 |
-//! | `controller.rotate`| `ControllerInfo` with its `rotation`: a new controller key, the old one retired after `{grace_secs?}` (controller/rotation.rs) | `controller` |
-//! | `nodes.write_file` | `NodesFileWritten`: site/nodes.json rendered here from the app's rows `{rows, base, actor}` and committed by the root helper's `nodes-file` under the rebuild lock, with one model binding changed when `bind` names it: `committed`, `unchanged`, `stale` (the file is not `base`), `binding_stale` (the binding is not at `bind.expected`) or `refused` | `nodes.file` |
-//! | `machines.unknown` | `MachinesUnknownRuns`: the machines' runs that ended `unknown` (sent without an answer, nothing to inspect: neither applied nor cancelled, never sent again), newest first | `controller` |
-//! | `machines.rows` | `MachineRows`: every row of `{table}` (`nodes`, `runners`, `runner_jobs`) the controller holds | `controller` |
-//! | `apply.preview` | `ApplyPreviewed`: what the next Apply would carry, planned here (wave 6.5.4, apply.rs): `{changed, site, blocked, digest}`, the digest naming this plan | `site.draft` |
-//! | `apply.run` | `ApplyRan`: reconcile the last operation, plan and approve the Apply as `{actor, digest}`, record its intent and start the helper's `apply`: `started` (with the run and the operation), `noop`, `busy`, `unavailable`, or `changed` when the digest is not this plan's (nothing written, the plan to review now in the answer) | `apply.runner` |
-//! | `updates.queue.read` | `UpdatesQueue`: the update queue in the store (wave 6.7.3, updates.rs) | `updates.store` |
-//! | `updates.queue.write` | `UpdatesQueueWritten`: replace the queue `{expected, queue, actor}` at the revision read: `written`, `conflict` or `not_owner` | `updates.store` |
-//! | `updates.queue.run` | `RootRunOk`: the queue as one detached `image-update` run `{actor, sha256}`, its batch claimed in the store if it is the queue the caller read | `updates.store` |
-//! | `updates.runs` | `UpdatesRunList`: the last few update runs: pending, running, uncertain, applied or cancelled | `updates.store` |
-//! | `updates.list.write` | `UpdatesListWritten`: a list as last computed, kept `{name, body, checked_at}` | `updates.store` |
-//! | `root.run`         | `RootRunOk`: one root verb `{verb, selectors?, payload?, detach?}` run by the root helper to its end — `done`, `refused` or `failed` with a detail; with `detach`, answered once its unit has started (outcome null); `status` lists the verbs (root/) | `root` |
-//! | `root.follow`      | `RootFollowOk`: a run's lines past `{run, after?}` and how it stands, from the controller's run store (root/runs.rs); `not_found` for a run it does not hold | `root` |
-//! | `tools.list`       | `HomeTools`: the home's list of tools and how they stand on every computer (tools.rs) | `nodes` |
-//! | `tools.update_copy` | A copy found on a computer, updated by the installer that brought it | `nodes` |
-//! | `santree.status`   | `SantreeStatus`: the session host from its status file — `running`, `stale`, `stopped` or `missing`, its version, whether a restart would apply a newer build, its live PTYs and connections by machine, and why the controller cannot read it or write its allow-list (session_host.rs) | `santree` |
+//! | `system.info`      | `SystemInfo`: version, mode, OS, uptime, role, duties, offers | — |
+//! | `claude.status`    | `ClaudeStatus`: the session's last report              | `Claude` |
+//! | `claude.restart`   | `Queued`; the session restarts the server (`unavailable` while off or no session reports) | `Claude` |
+//! | `claude.roster`    | `ClaudeRosterGet`: the session's roster of Claude sessions (claude/roster/) | `Claude` |
+//! | `claude.session`   | `SessionQueued`: one verb `{action, id}` queued for the session; its roster's `actions` reports it under `request` | `Claude` |
+//! | `actions.get`      | `ActionOutcome` or null: how one verb request `{request, node?}` stands — the roster's `actions` (a session verb) or the providers' (a provider verb) of that machine, or of the controller's own session | `Nodes`, or `Claude` without `node` |
+//! | `nodes.list`       | `NodesList`: every machine known, its standing, connection, shape and status document | `Nodes` |
+//! | `phones.list`      | `MachineRows`: the phones paired with a code that have reported, each as a machines-table row reads | `Nodes` |
+//! | `nodes.get`        | `NodeDetail`: one machine's key and hello; with `full`, its telemetry and providers document too `{id, full?}` | `Nodes` |
+//! | `nodes.providers`  | `NodeProviders`: its providers document `{id}`        | `Nodes`                 |
+//! | `nodes.claude`     | `NodeClaude`: its full Claude report `{id}`            | `Nodes`                 |
+//! | `nodes.claude_roster` | `NodeClaudeRoster`: its roster of Claude sessions `{id}` | `Nodes`             |
+//! | `nodes.claude_session` | `ClaudeSessionSent`: one verb `{id, action, session}` delivered and acknowledged | `Nodes` |
+//! | `nodes.provider_model` | `ProviderModelSent`: one residency verb `{id, kind, action, model, pinned?, replacing?}` delivered and acknowledged | `Nodes` |
+//! | `nodes.provider_install` | `ProviderInstallSent`: one install or update `{id, kind, version, url, size, sha256}` delivered and acknowledged; it runs on, its phases in the providers document | `Nodes` |
+//! | `nodes.provider_power` | `ProviderPowerSent`: start or stop `{id, kind, wanted}` delivered and acknowledged | `Nodes` |
+//! | `nodes.runners`    | `NodeRunners`: its runners document `{id}` — whether a GitHub runner can start there, the release it holds, its runs | `Nodes` |
+//! | `nodes.inventory`  | `Inventory`: what it has set up `{id}`, asked of it now and kept nowhere; `refused` where its owner does not allow it | `Nodes` |
+//! | `nodes.runner_start` | `RunnerSent`: one just-in-time GitHub runner `{id, name, repo, jitconfig}` delivered and acknowledged; it runs one job, its phases in the runners document under `name` | `Nodes` |
+//! | `nodes.runner_stop` | `RunnerSent`: end the runner `{id, name}`, delivered and acknowledged | `Nodes` |
+//! | `nodes.set_desired`| `SetDesiredOk`: the app's complete approved/revoked set with policies and names `{nodes:[…]}` | `Nodes` |
+//! | `nodes.command`    | `CommandOk`: delivered, or queued `{id, command}`      | `Nodes`                 |
+//! | `controller.rotate`| `ControllerInfo` with its `rotation`: a new controller key, the old one retired after `{grace_secs?}` (controller/rotation.rs) | `Keys` |
+//! | `nodes.write_file` | `NodesFileWritten`: site/nodes.json rendered here from the app's rows `{rows, base, actor}` and committed by the root helper's `nodes-file` under the rebuild lock, with one model binding changed when `bind` names it: `committed`, `unchanged`, `stale` (the file is not `base`), `binding_stale` (the binding is not at `bind.expected`) or `refused` | `Root` |
+//! | `machines.unknown` | `MachinesUnknownRuns`: the machines' runs that ended `unknown` (sent without an answer, nothing to inspect: neither applied nor cancelled, never sent again), newest first | `Keys` |
+//! | `machines.rows` | `MachineRows`: every row of `{table}` (`nodes`, `runners`, `runner_jobs`) the controller holds | `Keys` |
+//! | `apply.preview` | `ApplyPreviewed`: what the next Apply would carry, planned here (wave 6.5.4, apply.rs): `{changed, site, blocked, digest}`, the digest naming this plan | `Settings` |
+//! | `apply.run` | `ApplyRan`: reconcile the last operation, plan and approve the Apply as `{actor, digest}`, record its intent and start the helper's `apply`: `started` (with the run and the operation), `noop`, `busy`, `unavailable`, or `changed` when the digest is not this plan's (nothing written, the plan to review now in the answer) | `Settings` |
+//! | `updates.queue.read` | `UpdatesQueue`: the update queue in the store (wave 6.7.3, updates.rs) | `Updates` |
+//! | `updates.queue.write` | `UpdatesQueueWritten`: replace the queue `{expected, queue, actor}` at the revision read: `written`, `conflict` or `not_owner` | `Updates` |
+//! | `updates.queue.run` | `RootRunOk`: the queue as one detached `image-update` run `{actor, sha256}`, its batch claimed in the store if it is the queue the caller read | `Updates` |
+//! | `updates.runs` | `UpdatesRunList`: the last few update runs: pending, running, uncertain, applied or cancelled | `Updates` |
+//! | `updates.list.write` | `UpdatesListWritten`: a list as last computed, kept `{name, body, checked_at}` | `Updates` |
+//! | `root.run`         | `RootRunOk`: one root verb `{verb, selectors?, payload?, detach?}` run by the root helper to its end — `done`, `refused` or `failed` with a detail; with `detach`, answered once its unit has started (outcome null); `status` lists the verbs (root/) | `Root` |
+//! | `root.follow`      | `RootFollowOk`: a run's lines past `{run, after?}` and how it stands, from the controller's run store (root/runs.rs); `not_found` for a run it does not hold | `Root` |
+//! | `tools.list`       | `HomeTools`: the home's list of tools and how they stand on every computer (tools.rs) | `Nodes` |
+//! | `tools.update_copy` | A copy found on a computer, updated by the installer that brought it | `Nodes` |
+//! | `santree.status`   | `SantreeStatus`: the session host from its status file — `running`, `stale`, `stopped` or `missing`, its version, whether a restart would apply a newer build, its live PTYs and connections by machine, and why the controller cannot read it or write its allow-list (session_host.rs) | `Santree` |
 //!
 //! `root.run` answers when the verb's unit has finished, which can be
 //! minutes: a caller asks `detach` and reads the rest with `root.follow`,
@@ -74,19 +74,9 @@
 //! controller has never heard of is `not_found`; a command for one that is
 //! not approved is `unavailable`.
 //!
-//! **Capabilities** come from the role table, the config and what the
-//! controller serves, never from the OS (`capabilities`):
-//! `runners` alone is the OS's too (a machine whose agent runs GitHub's
-//! runner on its OS), because the box places a job by it;
-//! `claude.remote_control` where a session runs and may run Claude — on the
-//! controller only when `[controller] claude_remote_control` says so, and
-//! `claude.sessions` beside it (the roster and the session verbs);
-//! `tools` on a node with a session, which keeps the site's tools there; `telemetry.full` or
-//! `telemetry.minimal` as `telemetry` says (nothing at `off`); `nodes` where
-//! the controller listens for machines (`[controller] listen`); `root`
-//! where `[controller] root_socket` names the helper; `santree` where it
-//! follows a session host; `controller` where it holds its link key. A
-//! method whose capability is absent answers `unsupported`.
+//! **What a method needs** this computer to have is its last column (`Part`),
+//! from the config and what the controller serves; without it the method
+//! answers `unsupported`.
 //!
 //! **Events** (wire.rs `ApiEvent`), for whoever in the controller
 //! subscribed: `nodes.left` `{id}` when an approved machine logs out (the
@@ -114,8 +104,8 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::value::RawValue;
 
-use crate::api::wire::{self, ApiRequest, Capability, ClaudeStatus, OsInfo, Queued, SystemInfo};
-use crate::api::{capabilities, Serves, API_VERSION};
+use crate::api::wire::{self, ApiRequest, ClaudeStatus, OsInfo, Queued, SystemInfo};
+use crate::api::{offers, API_VERSION};
 use crate::core::config::{Config, TelemetryLevel};
 use crate::core::role::Role;
 use crate::core::shared::{ControllerParts, Shared};
@@ -218,15 +208,73 @@ fn nodes_file_outcome(
     }
 }
 
+/// What a method needs this computer to have, beside being asked. One that is
+/// not there answers `unsupported`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    /// The settings and their store: every home.
+    Settings,
+    /// Claude in a session of its own.
+    Claude,
+    /// The other computers, on `[controller] listen`.
+    Nodes,
+    /// The home's own key.
+    Keys,
+    /// The root helper, where nix names its socket.
+    Root,
+    /// A session host it follows.
+    Santree,
+    /// The update queue, runs and lists, where nix keeps them in the store.
+    Updates,
+}
+
+impl Part {
+    fn of(shared: &Shared, cfg: &Config) -> Vec<Part> {
+        let home = shared.controller.as_ref();
+        let settings = cfg.keeps_settings();
+        let claude = !settings || cfg.controller.claude_remote_control;
+        [
+            (Part::Settings, settings),
+            (Part::Claude, claude),
+            (Part::Nodes, settings && shared.nodes().is_some()),
+            (Part::Keys, settings && home.is_some()),
+            (Part::Root, settings && cfg.controller.root_socket.is_some()),
+            (
+                Part::Santree,
+                settings && home.is_some_and(|c| c.session_host.is_some()),
+            ),
+            (Part::Updates, settings && cfg.controller.updates.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(part, here)| here.then_some(part))
+        .collect()
+    }
+}
+
+impl std::fmt::Display for Part {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Part::Settings => "settings of a home",
+            Part::Claude => "Claude to ask",
+            Part::Nodes => "computers linked to it",
+            Part::Keys => "key of a home",
+            Part::Root => "root helper",
+            Part::Santree => "session host",
+            Part::Updates => "update queue",
+        })
+    }
+}
+
 /// What the methods read: the service's shared state and what this agent
 /// is.
 #[derive(Clone)]
 pub struct Api {
     shared: Arc<Shared>,
     role: Role,
-    holds: Vec<daedalus_core::jobs::Job>,
+    duties: Vec<daedalus_core::duties::Duty>,
     telemetry: TelemetryLevel,
-    capabilities: Vec<Capability>,
+    parts: Vec<Part>,
+    offers: Vec<String>,
     /// The root helper's socket, where `root` is offered.
     root_socket: Option<std::path::PathBuf>,
     /// Every root run this controller asked for, while it keeps them.
@@ -243,20 +291,11 @@ impl Api {
     pub fn new(shared: Arc<Shared>, cfg: &Config) -> Self {
         let role = cfg.role();
         Self {
-            capabilities: capabilities(
-                cfg,
-                Serves {
-                    nodes: shared.nodes().is_some(),
-                    santree: shared
-                        .controller
-                        .as_ref()
-                        .is_some_and(|c| c.session_host.is_some()),
-                    keys: shared.controller.is_some(),
-                },
-            ),
+            parts: Part::of(&shared, cfg),
+            offers: offers(cfg),
             shared,
             role,
-            holds: cfg.holds.clone(),
+            duties: cfg.duties.clone(),
             telemetry: cfg.telemetry,
             root_socket: cfg.controller.root_socket.clone(),
             runs: Arc::default(),
@@ -298,13 +337,13 @@ impl Api {
             .turn_away(id, key))
     }
 
-    fn has(&self, capability: Capability) -> Result<(), ApiError> {
-        if self.capabilities.contains(&capability) {
+    fn has(&self, part: Part) -> Result<(), ApiError> {
+        if self.parts.contains(&part) {
             Ok(())
         } else {
             Err(ApiError::new(
                 ErrorCode::Unsupported,
-                format!("this agent does not offer `{capability}`"),
+                format!("this computer has no {part}"),
             ))
         }
     }
@@ -315,7 +354,7 @@ impl Api {
         match req {
             R::SystemInfo => to_value(&self.system_info()),
             R::ClaudeStatus => {
-                self.has(Capability::ClaudeRemoteControl)?;
+                self.has(Part::Claude)?;
                 let report = self.shared.claude.report();
                 to_value(&ClaudeStatus {
                     reporting: report.is_some(),
@@ -324,7 +363,7 @@ impl Api {
                 })
             }
             R::ClaudeRestart => {
-                self.has(Capability::ClaudeRemoteControl)?;
+                self.has(Part::Claude)?;
                 if !self.shared.settings.policy().claude_remote_control {
                     return Err(ApiError::new(
                         ErrorCode::Unavailable,
@@ -343,7 +382,7 @@ impl Api {
                 to_value(&Queued { queued: true })
             }
             R::ClaudeRoster => {
-                self.has(Capability::ClaudeSessions)?;
+                self.has(Part::Claude)?;
                 let roster = self.shared.claude.roster();
                 to_value(&wire::ClaudeRosterGet {
                     reporting: roster.is_some(),
@@ -351,7 +390,7 @@ impl Api {
                 })
             }
             R::ClaudeSession(s) => {
-                self.has(Capability::ClaudeSessions)?;
+                self.has(Part::Claude)?;
                 crate::claude::sessions::check_selector(s.action, &s.id)
                     .map_err(|e| ApiError::new(ErrorCode::BadRequest, e))?;
                 if !self.shared.settings.policy().claude_remote_control {
@@ -391,7 +430,7 @@ impl Api {
                 }
                 match q.node {
                     None => {
-                        self.has(Capability::ClaudeSessions)?;
+                        self.has(Part::Claude)?;
                         let roster = self.shared.claude.roster();
                         to_value(&wire::ActionOutcome::find(
                             &q.request,
@@ -404,7 +443,7 @@ impl Api {
             }
             R::ControllerRotate(p) => {
                 use crate::controller::rotation::{GRACE_DEFAULT, GRACE_MAX, GRACE_MIN};
-                self.has(Capability::Controller)?;
+                self.has(Part::Keys)?;
                 let c = self.shared.controller.as_ref().ok_or_else(|| {
                     ApiError::new(ErrorCode::Unsupported, "this agent holds no link key")
                 })?;
@@ -428,7 +467,7 @@ impl Api {
                 to_value(&c.info())
             }
             R::SantreeStatus => {
-                self.has(Capability::Santree)?;
+                self.has(Part::Santree)?;
                 let host = self
                     .shared
                     .controller
@@ -461,49 +500,49 @@ impl Api {
                 to_value(&wire::ToolCopyAsked { request })
             }
             R::NodesWriteFile(p) => {
-                self.has(Capability::NodesFile)?;
+                self.has(Part::Root)?;
                 to_value(&self.nodes_write_file(p)?)
             }
             R::MachinesUnknown => {
-                self.has(Capability::Controller)?;
+                self.has(Part::Keys)?;
                 to_value(&machines_unknown()?)
             }
             R::MachinesRows(p) => {
-                self.has(Capability::Controller)?;
+                self.has(Part::Keys)?;
                 to_value(&machines_rows(p)?)
             }
             R::ApplyPreview => {
-                self.has(Capability::SiteDraft)?;
+                self.has(Part::Settings)?;
                 to_value(&self.apply_preview()?)
             }
             R::ApplyRun(p) => {
-                self.has(Capability::ApplyRunner)?;
+                self.has(Part::Settings)?;
                 to_value(&self.apply_run(p)?)
             }
             R::UpdatesQueueRead => {
-                self.has(Capability::UpdatesStore)?;
+                self.has(Part::Updates)?;
                 to_value(&updates::read()?)
             }
             R::UpdatesQueueWrite(p) => {
-                self.has(Capability::UpdatesStore)?;
+                self.has(Part::Updates)?;
                 to_value(&updates::write(p)?)
             }
             R::UpdatesQueueRun(p) => {
-                self.has(Capability::UpdatesStore)?;
-                self.has(Capability::Root)?;
+                self.has(Part::Updates)?;
+                self.has(Part::Root)?;
                 to_value(&self.updates_queue_run(p)?)
             }
             R::UpdatesRuns => {
-                self.has(Capability::UpdatesStore)?;
+                self.has(Part::Updates)?;
                 self.updates_reconcile();
                 to_value(&updates::runs()?)
             }
             R::UpdatesListWrite(p) => {
-                self.has(Capability::UpdatesStore)?;
+                self.has(Part::Updates)?;
                 to_value(&updates::list_write(p)?)
             }
             R::RootRun(p) => {
-                self.has(Capability::Root)?;
+                self.has(Part::Root)?;
                 // The file's one writer is `nodes.write_file`, which renders
                 // it here: no caller hands the helper its bytes.
                 if p.verb == NODES_FILE_VERB {
@@ -515,7 +554,7 @@ impl Api {
                 to_value(&self.root_run(p)?)
             }
             R::RootFollow(p) => {
-                self.has(Capability::Root)?;
+                self.has(Part::Root)?;
                 to_value(&self.root_follow(p)?)
             }
             R::NodesList => to_value(&wire::NodesList {
@@ -634,7 +673,7 @@ impl Api {
 
     /// The machines this controller serves, where `nodes` is offered.
     fn nodes(&self) -> Result<&Arc<crate::controller::link::Registry>, ApiError> {
-        self.has(Capability::Nodes)?;
+        self.has(Part::Nodes)?;
         self.shared
             .nodes()
             .ok_or_else(|| ApiError::new(ErrorCode::Unsupported, "this agent serves no machines"))
@@ -673,7 +712,7 @@ impl Api {
             ));
         }
         let admitted = match updates::kind_of(&p.verb) {
-            Some(_) if self.has(Capability::UpdatesStore).is_ok() => {
+            Some(_) if self.has(Part::Updates).is_ok() => {
                 self.updates_reconcile();
                 updates::admit(
                     &p.verb,
@@ -1050,7 +1089,7 @@ impl Api {
         SystemInfo {
             api: API_VERSION,
             version: crate::VERSION.into(),
-            holds: self.holds.clone(),
+            duties: self.duties.clone(),
             hostname: crate::core::facts::hostname(),
             os: OsInfo {
                 os: f.os.clone(),
@@ -1065,7 +1104,7 @@ impl Api {
             booted_at: os_uptime.map(crate::core::state::rfc3339_ago),
             role: self.role,
             telemetry: self.telemetry,
-            capabilities: self.capabilities.clone(),
+            offers: self.offers.clone(),
             controller: self.shared.controller.as_ref().map(ControllerParts::info),
         }
     }
@@ -1215,7 +1254,10 @@ mod tests {
     }
 
     fn controller(extra: &str) -> (Arc<Shared>, Api) {
-        let cfg: Config = toml::from_str(&format!("mode = \"controller\"\n{extra}")).unwrap();
+        let cfg: Config = toml::from_str(&format!(
+            "duties = [\"settings\"]\nupdates = \"nix\"\n{extra}"
+        ))
+        .unwrap();
         let shared = Arc::new(Shared::new(
             cfg.role(),
             crate::core::facts::Facts::default(),
@@ -1404,7 +1446,7 @@ mod tests {
         });
 
         let text = format!(
-            "mode = \"controller\"\ntelemetry = \"off\"\n[controller]\nroot_socket = {:?}\n",
+            "duties = [\"settings\"]\nupdates = \"nix\"\ntelemetry = \"off\"\n[controller]\nroot_socket = {:?}\n",
             sock.display().to_string()
         );
         let cfg: Config = toml::from_str(&text).unwrap();
@@ -1470,7 +1512,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
 
         // No socket configured: not offered at all.
-        let plain: Config = toml::from_str("mode = \"controller\"").unwrap();
+        let plain: Config = toml::from_str("duties = [\"settings\"]\nupdates = \"nix\"").unwrap();
         let api = Api::new(shared, &plain);
         assert_eq!(
             ask_api(&api, "root.run", serde_json::json!({"verb": "status"}))
@@ -1510,7 +1552,7 @@ mod tests {
             asked
         });
         let text = format!(
-            "mode = \"controller\"\ntelemetry = \"off\"\n[controller]\nroot_socket = {:?}\n",
+            "duties = [\"settings\"]\nupdates = \"nix\"\ntelemetry = \"off\"\n[controller]\nroot_socket = {:?}\n",
             sock.display().to_string()
         );
         let cfg: Config = toml::from_str(&text).unwrap();
@@ -1681,7 +1723,7 @@ mod tests {
         });
 
         let text = format!(
-            "mode = \"controller\"\ntelemetry = \"off\"\n[controller]\nroot_socket = {:?}\n",
+            "duties = [\"settings\"]\nupdates = \"nix\"\ntelemetry = \"off\"\n[controller]\nroot_socket = {:?}\n",
             sock.display().to_string()
         );
         let cfg: Config = toml::from_str(&text).unwrap();

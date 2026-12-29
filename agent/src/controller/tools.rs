@@ -14,7 +14,7 @@ use daedalus_tools::list::{List, Mode, Wanted, HOME};
 
 use crate::api::wire::{HomeTool, HomeTools, ToolComputer, ToolsReach};
 use crate::controller::link::Registry;
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::shared::Shared;
 use crate::link::wire::{ToolPrint, WantedTool};
 use crate::util::Shutdown;
@@ -158,10 +158,10 @@ pub(super) fn reach(
         .allow
         .switches
         .iter()
-        .any(|w| w.entry == Entry::Tools.name())
+        .any(|w| w.entry == Offer::Tools.name())
     {
         ToolsReach::Old
-    } else if !s.allow.permits(Entry::Tools) {
+    } else if !s.allow.permits(Offer::Tools) {
         ToolsReach::Off
     } else if s.tools.is_none() {
         ToolsReach::Nobody

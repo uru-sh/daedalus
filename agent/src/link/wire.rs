@@ -34,7 +34,8 @@ pub(crate) mod tests {
                 memory_bytes: Some(64),
                 model: None,
             },
-            capabilities: vec![Capability::ClaudeRemoteControl, Capability::TelemetryFull],
+            offers: vec!["remote-control".into()],
+            capabilities: vec!["claude.remote_control".into()],
             telemetry: TelemetryLevel::Full,
             kind: None,
             line_beats: false,
@@ -63,7 +64,9 @@ pub(crate) mod tests {
             Box::new(|h| h.mac = Some("aa-bb-cc-dd-ee-ff".into())),
             Box::new(|h| h.lan_ip = Some("192.168.0.300".into())),
             Box::new(|h| h.lan_ip = Some("fe80::1".into())),
-            Box::new(|h| h.capabilities = vec![Capability::Root; 33]),
+            Box::new(|h| h.offers = vec!["tools".into(); 65]),
+            Box::new(|h| h.offers = vec!["a b".into()]),
+            Box::new(|h| h.capabilities = vec!["c".repeat(65)]),
             Box::new(|h| h.facts.cpu = "c".repeat(257)),
             Box::new(|h| h.node_id = "xyz".into()),
         ];
@@ -83,7 +86,7 @@ pub(crate) mod tests {
                 r#""agent_version":"0.14.0","os":"windows","arch":"x86_64","hostname":"PC","#,
                 r#""mac":"aa:bb:cc:dd:ee:ff","lan_ip":"192.168.0.120","#,
                 r#""facts":{"os_name":"Windows 11 Pro","os_version":"24H2","cpu":"AMD Ryzen 9","memory_bytes":64},"#,
-                r#""capabilities":["claude.remote_control","telemetry.full"],"telemetry":"full"}}"#
+                r#""offers":["remote-control"],"capabilities":["claude.remote_control"],"telemetry":"full"}}"#
             )
         );
         let welcome = Welcome {
@@ -103,7 +106,6 @@ pub(crate) mod tests {
             }),
             pairing: None,
             app_url: None,
-            jobs: vec![],
             line_beats: false,
         };
         assert_eq!(
@@ -123,7 +125,6 @@ pub(crate) mod tests {
         let waiting = Welcome {
             pairing: Some("00ff".into()),
             app_url: None,
-            jobs: vec![],
             ..pending
         };
         assert!(wire(&waiting).ends_with(r#""policy":null,"pairing":"00ff"}"#));

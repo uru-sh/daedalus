@@ -17,7 +17,7 @@ use daedalus_core::net::line::{Asked, No};
 
 use super::front;
 use super::providers::lemonade_port;
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::shared::Shared;
 use crate::line::talk;
 use crate::net::Sock;
@@ -43,7 +43,7 @@ pub fn answer(shared: &Arc<Shared>, ordered: impl Fn(Asked) + Send + Sync + 'sta
                 let port = lemonade_port(&shared.settings.policy().providers);
                 let at = SocketAddr::from(([127, 0, 0, 1], port));
                 heard(asked, at, &|| {
-                    shared.settings.allow().permits(Entry::Providers)
+                    shared.settings.allow().permits(Offer::Models)
                 });
             }
             _ => asked.no(No::Unknown, ""),

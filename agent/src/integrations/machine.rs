@@ -260,7 +260,7 @@ mod tests {
     fn a_refused_integration_is_never_started() {
         let refuses = Allow::of(Some(&[
             "screenshots".to_string(),
-            "remote_control".to_string(),
+            "remote-control".to_string(),
         ]));
         let s = shared(refuses, &[sample::ID, "other", "nothing_here"]);
         assert!(s.settings.policy().integrations.is_empty());

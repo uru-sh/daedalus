@@ -15,7 +15,7 @@ publish = false
 older = []
 
 [dependencies]
-daedalus-core = { path = "../core", features = ["line"] }
+daedalus-core = { path = "../core", features = ["line", "testing"] }
 meet = { path = "../meet" }
 patchbay = "=0.8.0"
 anyhow = "1"

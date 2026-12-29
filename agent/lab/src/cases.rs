@@ -66,6 +66,11 @@ pub struct Case {
     pub second: bool,
     /// The home has two relays, and the first never answers anybody.
     pub dead_relay: bool,
+    /// The caller is a phone. It starts on its home's network, and `node` is the one it
+    /// goes to.
+    pub phone: bool,
+    /// Every network is recorded, and nothing that was said may be in there.
+    pub recorded: bool,
     pub then: Then,
     /// Of the caller's own link: one way delay ms, loss %, kbit/s.
     pub link: Option<(u32, f32, Option<u32>)>,
@@ -84,6 +89,8 @@ fn case(name: impl Into<String>, home: &'static str, node: &'static str) -> Case
         one_way: false,
         second: false,
         dead_relay: false,
+        phone: false,
+        recorded: false,
         then: Then::Nothing,
         link: None,
         env: vec![],
@@ -148,6 +155,14 @@ impl Case {
     }
     fn told(mut self, ms: u64) -> Self {
         self.want.told = Some(ms);
+        self
+    }
+    fn phone(mut self) -> Self {
+        self.phone = true;
+        self
+    }
+    fn recorded(mut self) -> Self {
+        self.recorded = true;
         self
     }
     fn holds(mut self) -> Self {
@@ -387,6 +402,77 @@ fn older(n: usize) -> Vec<Case> {
     all
 }
 
+/// The home has no domain and nothing is forwarded to it. The phone leaves its Wi-Fi
+/// for mobile data while the app is open, or in a pocket.
+fn phone(home: &'static str, mobile: &'static str, then: Then) -> Case {
+    let what = match then {
+        Then::Moves(_) => "leaves home",
+        _ => "wakes elsewhere",
+    };
+    let back = if matches!(then, Then::Moves(_)) {
+        AWAY
+    } else {
+        BACK
+    };
+    let mut phone = case(
+        format!("a phone {what}, {home} from {mobile}"),
+        home,
+        mobile,
+    )
+    .phone()
+    .recorded()
+    .then(then)
+    .secs(40)
+    .back(back);
+    if matches!(then, Then::WakesElsewhere(..)) {
+        phone = phone.still();
+    }
+    // Both turn away whoever they did not call: only the relay is left.
+    if home == "hotel" || mobile == "hotel" {
+        phone = phone.way("relay");
+    }
+    phone
+}
+/// It has to see that its last network is gone, and to call.
+const AWAY: u64 = 10_000;
+fn phones() -> Vec<Case> {
+    let mut all = vec![];
+    for (home, mobile) in [
+        ("home", "strict"),
+        ("strict", "double"),
+        ("hotel", "strict"),
+    ] {
+        all.push(phone(home, mobile, Then::Moves(8)));
+        all.push(phone(home, mobile, Then::WakesElsewhere(8, 20)));
+    }
+    all
+}
+/// What a phone sends that only lies there with the app open.
+fn phone_idles(home: &'static str, away: bool) -> Case {
+    let where_ = if away { "away" } else { "at home" };
+    let mut idle = case(format!("a phone idles {where_}"), home, "strict")
+        .phone()
+        .recorded()
+        .env("LAB_IDLE", 120);
+    if away {
+        idle = idle
+            .then(Then::Moves(5))
+            .env("LAB_SETTLES", 40)
+            .way("relay");
+    }
+    // iroh looks after each path every 5 s at least. The app of before took 3500, with
+    // no path to look after.
+    idle.want.packets = Some(12_000);
+    idle
+}
+/// A question to a model of another computer, in the recording of every network.
+fn question(home: &'static str) -> Case {
+    case(format!("a question, {home}"), home, "home")
+        .recorded()
+        .secs(8)
+        .holds()
+}
+
 const ROUTERS: [&str; 5] = ["public", "home", "strict", "double", "hotel"];
 
 pub fn cases(what: &str) -> Result<Vec<Case>> {
@@ -425,6 +511,10 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
             paused_talks(UNTAKEN, 64),
             copy(UP, 1),
             copy(DOWN, 1),
+            phone("home", "strict", Then::Moves(8)),
+            phone("hotel", "strict", Then::WakesElsewhere(8, 12)),
+            question("home"),
+            question("hotel"),
         ],
         "grow" => vec![
             invented("home", "direct"),
@@ -548,7 +638,20 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
             case("v6, strict routers", "strict", "strict").v6().secs(12),
             case("v6 alone calls a home", "home", "only6").v6().secs(12),
         ],
-        "older" => (0..3).flat_map(older).collect(),
+        "phone" => phones(),
+        "clear" => vec![question("home"), question("hotel")],
+        "older" => {
+            let mut all: Vec<_> = (0..3).flat_map(older).collect();
+            for side in ["home", "node"] {
+                all.push(question("home").older(side));
+            }
+            // The app of before only has its link, and keeps it.
+            let mut before = case("a phone of 0.50 at home", "home", "strict").phone();
+            before = before.older("node").secs(20).way("address");
+            all.push(before);
+            all
+        }
+        "phone-idle" => vec![phone_idles("home", false), phone_idles("hotel", true)],
         "idle" => ["home", "hotel"]
             .into_iter()
             .map(|home| {
@@ -580,6 +683,9 @@ pub fn cases(what: &str) -> Result<Vec<Case>> {
                 "routers",
                 "six",
                 "idle",
+                "phone",
+                "clear",
+                "phone-idle",
             ] {
                 all.extend(cases(one)?);
             }

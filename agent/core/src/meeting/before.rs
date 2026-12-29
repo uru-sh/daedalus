@@ -8,7 +8,7 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
-use super::address::{Address, Way, DIRECT, MAX, RELAYS};
+use super::address::{Address, Way, DIRECT, RELAYS, WRITTEN};
 use super::signed::{self, Bytes32};
 use crate::identity::Identity;
 
@@ -50,13 +50,13 @@ pub fn sign(id: &Identity, number: u64, way: &Way) -> Result<String> {
         },
     };
     let text = signed::sign(id, WHAT, b"", &note)?;
-    anyhow::ensure!(text.len() <= MAX, "too many addresses");
+    anyhow::ensure!(text.len() <= WRITTEN, "too many addresses");
     Ok(text)
 }
 
 /// Its caller looks whose it is (`Address::open`).
 pub(super) fn open(text: &str) -> Result<Address> {
-    let note: Note = signed::open(text, MAX, WHAT, b"", |n: &Note| n.key.0)?;
+    let note: Note = signed::open(text, WRITTEN, WHAT, b"", |n: &Note| n.key.0)?;
     let mut way = Way {
         kind: note.reach.kind,
         address: note.reach.address,

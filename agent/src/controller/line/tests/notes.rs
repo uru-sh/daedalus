@@ -119,6 +119,53 @@ fn a_home_that_was_known_before_the_update_is_still_known() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// What a home of a later version may say of its relays, heard and kept. And
+/// where what is kept of the home cannot be read at all, the computer's own
+/// address stays: its passes are for that one.
+#[test]
+fn a_relay_of_another_shape_costs_neither_the_answer_nor_the_address() {
+    let (home, me) = (one(), one());
+    let key = home.public_key().to_bytes();
+    let dir = std::env::temp_dir().join(format!("daedalus-line-shape-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(crate::node::line::FILE);
+    let relays = serde_json::json!([
+        {"url": "https://two.example", "pass": {"kind": "token/1"}},
+        {"kind": "relay/2"},
+        "https://three.example",
+        {"url": "https://one.example", "pass": "p"},
+    ]);
+    let good = [Relay {
+        url: "https://one.example".into(),
+        pass: Some("p".into()),
+    }];
+    let address = note(&home, 1, &one().public_key_hex());
+    let told = serde_json::json!({"address": address, "relays": relays});
+    let told: Told = serde_json::from_value(told).unwrap();
+    assert_eq!(told.address.as_ref(), Some(&address));
+    assert_eq!(told.relays, good);
+
+    let load = |home: serde_json::Value| {
+        let kept =
+            serde_json::json!({"address_key": Bytes32(*me.seed()), "on": true, "home": home});
+        std::fs::write(&file, kept.to_string()).unwrap();
+        let kept = Kept::load(&file);
+        assert_eq!((kept.address_key.0, kept.on), (*me.seed(), true));
+        kept.home
+    };
+    let known = serde_json::json!({"key": Bytes32(key), "address": address, "relays": relays});
+    let known = load(known).unwrap();
+    assert_eq!((known.address, known.relays), (address, good.to_vec()));
+    for unread in [
+        serde_json::json!({"key": 7}),
+        "home".into(),
+        serde_json::Value::Null,
+    ] {
+        assert!(load(unread).is_none());
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// The home gives a pass for the address its computer signed, and for no
 /// other; it keeps the newest one.
 #[test]
@@ -178,8 +225,16 @@ fn the_home_believes_only_its_computers_own_note() {
     }
     ask(&old).unwrap();
     assert_eq!(heard(), addresses[1]);
-    assert!(ask(&note(&other, 3, &addresses[0])).is_err());
-    assert_eq!(heard(), addresses[1]);
+    // Another's, one of a newer kind, one too long: the home says all the same
+    // how it is called, gives no pass, and still knows the note of before.
+    let newer = serde_json::json!({"v": 3, "key": Bytes32(key), "number": 9});
+    let newer = daedalus_core::meeting::signed::sign(&id, b"address/3", b"", &newer).unwrap();
+    for unread in [note(&other, 3, &addresses[0]), newer, "x".repeat(99_999)] {
+        let told = ask(&unread).unwrap();
+        assert!(told.address.is_some() && told.relays.len() == 2);
+        assert!(told.relays.iter().all(|r| r.pass.is_none()));
+        assert_eq!(heard(), addresses[1]);
+    }
     // Before the computer has a line it asks without a note: no pass yet.
     let told = open.0.tell(&key, &Ask::default()).unwrap();
     assert!(told.address.is_some() && told.relays.iter().all(|r| r.pass.is_none()));

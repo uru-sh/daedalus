@@ -159,16 +159,19 @@ pub struct Other {
 
 /// The way to a computer's models on its own line, where the computer asks
 /// its owner's settings itself. Its answer is the last word: no other way is
-/// tried after it.
-pub fn by_line(held: &Held, kind: &str) -> Result<Sock, Not> {
+/// tried after it. None: it does not know this talk, so it said nothing of them.
+pub fn by_line(held: &Held, kind: &str) -> Option<Result<Sock, Not>> {
     let about = About {
         to: Some(kind.into()),
         ..talk::MODEL.into()
     };
-    let way = held.open(about, WAY).map(Sock::Line);
-    way.map_err(|e| match e.no {
-        Some(No::NotAllowed) => Not::Refused,
-        _ => Not::Silent,
+    Some(match held.open(about, WAY) {
+        Ok(way) => Ok(Sock::Line(way)),
+        Err(e) => Err(match e.no {
+            Some(No::Unknown) => return None,
+            Some(No::NotAllowed) => Not::Refused,
+            _ => Not::Silent,
+        }),
     })
 }
 

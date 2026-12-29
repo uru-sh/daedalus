@@ -13,7 +13,9 @@ never uses half of it, and never takes it for a yes.*
 ## The address note
 
 Our key says where its computer is today. A signed text for `address/2`, bound to
-nothing, at most 4096 bytes:
+nothing. This version writes at most 4096 bytes and reads up to 16384, so that a way
+with a longer key has room beside the one of today. In the card of a meeting the
+meeting's own limit counts:
 
     {"v": 2, "key": …, "number": 7, "ways": [
       {"kind": "iroh/1", "address": …, "relays": ["https://…", …], "direct": ["ip:port", …]},
@@ -53,8 +55,12 @@ A computer asks over its link (`line`), the home answers; both keep it on disk:
     answer  {"address": <the home's note>, "relays": [{"url": "https://…", "pass": <pass>}, …]}
 
 Each pass is for that relay and the asker's `iroh/1` address. Without that way in
-the note there are no passes. An answer without a note: the home has no line.
-Fields that are not known are ignored; the first 4 relays count.
+the note, or where the home cannot read the note, there are no passes. An answer
+without a note: the home has no line.
+
+Fields that are not known are ignored. An entry of `relays` that cannot be read is
+skipped, on the wire and on disk, and of the others the first 4 count. So another way
+to be let in comes as a new field beside `pass`, or as an entry of its own.
 
 ## The protocol of a line
 
@@ -112,6 +118,10 @@ The other side answers in the same form, two bytes of length and an object:
 | an answer that says more than one of `ok`, `no` and `wait`, or none | takes it for a no |
 | no answer | after the time its caller has, takes it for silence. After a `wait`, for `asleep` |
 
+`unknown` says that the other side did not even look. For it alone a caller may go a
+way it had before there was this talk: a home on a server then asks for the models at
+the computer's address on its own network. Every other no is the last word.
+
 A caller waits for `ok` before it says anything that not everybody may hear. The
 rest it may send without waiting. More than 8 `wait`s are a no.
 
@@ -147,8 +157,8 @@ itself it may send 16 KB and open one stream.
 
 ## Agent 0.50
 
-The agents of before 0.51 know one shape of each, and are spoken to in it until none
-is left. All of it is in three files called `before.rs`, and goes with them:
+The released agents of before 0.51 know one shape of each, and are spoken to in it
+until none is left:
 
 | | 0.50 | how the two meet |
 |---|---|---|
@@ -156,8 +166,23 @@ is left. All of it is in three files called `before.rs`, and goes with them:
 | on disk | `note`, `relay`, `pass` | kept beside the new ones, so an agent that goes back to 0.50 still finds its home |
 | card of a meeting | `address/1` with `home/1` | still written, both are read |
 | protocol | `line/1` | offered last and accepted last: two newer agents never speak it |
-| talk | one byte of length and the name, then a first line of its own (`{"app"…}`, `{"kind"…}`), answered by `"go"` and others, or by nothing | translated, on such a line alone |
+| talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
+
+The server also ran revisions between 0.50 and 0.51, and those had the other talks on
+`line/1`, each with a beginning of its own. No released agent had them, and nothing
+here reads them. So a computer that is updated before such a server has no visits, no
+questions of its apps and no orders until the server follows.
 
 **When it goes:** in the first release after every computer of the homes we know, and
-the phone's app, runs 0.51 or newer. Then `line/1` leaves the list too, and an old
-agent still finds its update over HTTPS.
+the phone's app, runs 0.51 or newer. An old agent still finds its update over HTTPS.
+Three files called `before.rs` hold it, and go whole, their tests in them:
+
+| `before.rs` in | is called by |
+|---|---|
+| `core/src/meeting/` | `address.rs` (`open`), `mod.rs`; the agent's `line.rs` (`Mine`) and `controller/meeting.rs` (the card) |
+| `core/src/net/line/` | `net/line.rs` (`PROTOCOLS`), `about.rs` (`Asked::say`), `held.rs` (`old`, `open`, `hear`) |
+| the agent's `src/line/` | `line.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node/line.rs`, `controller/line.rs` (`tell`) |
+
+With them go the two tests of 0.50 in `src/controller/line/tests/notes.rs`, and what
+the lab has for it: `older` in `lab.sh` and `src/`, and its step in
+`.github/workflows/line.yml`.

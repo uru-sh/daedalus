@@ -31,8 +31,9 @@ pub fn ask(held: Option<Held>, what: &str) {
             return say("model", &format!("{:?}", no.and_then(|e| e.no)));
         }
         let mut to = match by_line(&held, LEMONADE) {
-            Err(not) => return say("model", &format!("{not:?}")),
-            Ok(to) => to,
+            None => return say("model", "not known there"),
+            Some(Err(not)) => return say("model", &format!("{not:?}")),
+            Some(Ok(to)) => to,
         };
         to.write_all(b"question\n").unwrap();
         for line in BufReader::new(to).lines() {

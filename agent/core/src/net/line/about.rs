@@ -13,7 +13,6 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tokio::time::timeout;
 
 use super::{
-    before,
     held::{gone, Held},
     runtime,
     stream::Stream,
@@ -274,15 +273,12 @@ impl Asked {
     }
 
     fn say(&mut self, said: &Said) -> io::Result<()> {
-        let (old, about, tx) = (self.held.old(), &self.about, &mut self.tx);
-        let say = async {
-            if old {
-                return before::answer(about, tx, said).await;
-            }
-            answer(tx, said).await
-        };
+        // It waits for no answer.
+        if self.held.old() {
+            return Ok(());
+        }
         let runtime = runtime().map_err(io::Error::other)?;
-        let said = runtime.block_on(async { timeout(SAY, say).await });
+        let said = runtime.block_on(async { timeout(SAY, answer(&mut self.tx, said)).await });
         said.unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into()))
     }
 }

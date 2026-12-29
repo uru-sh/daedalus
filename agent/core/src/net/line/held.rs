@@ -162,11 +162,10 @@ impl Held {
         let mut cut = self.here.cut.subscribe();
         let open = async {
             let (mut tx, mut rx) = self.connection.open_bi().await.map_err(NoTalk::silent)?;
-            let both = (&mut tx, &mut rx);
             if self.old() {
-                before::ask(&about, both, &mut waited).await?;
+                before::ask(&about, &mut tx).await?;
             } else {
-                about::ask(&about, both, &mut waited).await?;
+                about::ask(&about, (&mut tx, &mut rx), &mut waited).await?;
             }
             Ok(Stream::new(self.clone(), tx, rx))
         };

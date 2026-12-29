@@ -15,7 +15,10 @@ use super::signed::{self, Bytes32};
 use crate::identity::Identity;
 
 const WHAT: &[u8] = b"address/2";
-pub const MAX: usize = 4096;
+/// The longest note this version writes, and the longest it reads, in bytes: a
+/// later one may need room for a way with a longer key.
+pub(super) const WRITTEN: usize = 4096;
+const READ: usize = 16 * 1024;
 /// A home on its own network (`Way::kind`): its web address, and its link's
 /// in `direct`.
 pub const HOME: &str = "home/1";
@@ -81,7 +84,7 @@ impl Address {
             ways,
         };
         let text = signed::sign(id, WHAT, b"", &note)?;
-        ensure!(text.len() <= MAX, "too many addresses");
+        ensure!(text.len() <= WRITTEN, "too many addresses");
         Ok(text)
     }
 
@@ -91,9 +94,9 @@ impl Address {
         struct Version {
             v: u32,
         }
-        let note = match signed::peek::<Version>(text, MAX)?.v {
+        let note = match signed::peek::<Version>(text, READ)?.v {
             1 => before::open(text)?,
-            2 => signed::open(text, MAX, WHAT, b"", |n: &Self| n.key.0)?,
+            2 => signed::open(text, READ, WHAT, b"", |n: &Self| n.key.0)?,
             _ => bail!("an address of a newer kind: one of the two computers needs an update"),
         };
         ensure!(note.key.0 == *of, "another computer's address");
@@ -165,6 +168,7 @@ mod tests {
         let known =
             json!({"kind": "iroh/1", "address": "a", "relays": ["https://r"], "direct": []});
         let mut strict = known.clone();
+        strict["address"] = json!("strict");
         strict["only_if"] = json!("somebody is at home");
         let mut other = known.clone();
         other["address"] = json!("b");
@@ -195,6 +199,33 @@ mod tests {
         assert!(open(json!(many)).unwrap().ways.is_empty());
     }
 
+    /// Beside the way of now, one with a key that resists a quantum computer
+    /// (ML-DSA-65), written in hexadecimal digits.
+    #[test]
+    fn a_note_may_grow_and_has_its_end() {
+        let id = Identity::generate();
+        let key = id.public_key().to_bytes();
+        let known = way("iroh/1", "a");
+        let mut long = way("iroh/2", &"a5".repeat(1952));
+        long.direct = vec!["[2001:db8:1234:5678:9abc:def0:1234:1]:7788".into(); DIRECT];
+        let note = |ways: &[&Way]| {
+            let note = json!({"v": 2, "number": 1, "ways": ways});
+            signed_as(&id, b"address/2", note)
+        };
+        let text = note(&[&long, &known]);
+        assert!((WRITTEN..READ).contains(&text.len()), "{}", text.len());
+        assert_eq!(
+            Address::open(&text, &key).unwrap().way("iroh/1"),
+            Some(&known)
+        );
+        assert!(Address::sign(&id, 1, vec![long.clone(), known.clone()]).is_err());
+        // Longer than that it is not even decoded, whoever signed it.
+        for text in [note(&[&long, &long, &long, &known]), "x".repeat(READ + 1)] {
+            let e = Address::open(&text, &key).unwrap_err();
+            assert_eq!(e.to_string(), "too long");
+        }
+    }
+
     #[test]
     fn what_is_not_in_the_list_is_not_guessed_at() {
         let id = Identity::generate();
@@ -211,7 +242,7 @@ mod tests {
         }
         // Signed for something else, and too long to be looked at.
         assert!(open(b"address/1", json!({"v": 2, "number": 1, "ways": []})).is_err());
-        let long = json!({"v": 2, "number": 1, "ways": [{"kind": "x".repeat(MAX)}]});
+        let long = json!({"v": 2, "number": 1, "ways": [{"kind": "x".repeat(READ)}]});
         assert!(open(b"address/2", long).is_err());
     }
 }

@@ -344,7 +344,15 @@ impl HomeLine {
         let on = now.on.as_mut().context("no line yet")?;
         Mine::newest(&mut on.mine, &on.id, &self.place.dir, on.line.way())?;
         let theirs = ask.address.as_ref().or(ask.before.note.as_ref());
-        let theirs = theirs.map(|note| Address::open(note, key)).transpose()?;
+        // One this home cannot read, of a newer kind perhaps, is as none.
+        let theirs = theirs.and_then(|note| {
+            let read = Address::open(note, key);
+            let node = node_id_of(key);
+            read.inspect_err(
+                |e| tracing::warn!(%node, error = format!("{e:#}"), "line: a computer's note"),
+            )
+            .ok()
+        });
         let at = theirs.as_ref().and_then(|theirs| theirs.way(KIND));
         let relays = on.relays(&self.place.relays, at.map(|way| way.address.as_str()))?;
         let mine = on.mine.as_ref().context("no note")?;

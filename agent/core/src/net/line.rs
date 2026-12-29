@@ -53,7 +53,7 @@ use std::time::Duration;
 
 use anyhow::{ensure, Context, Result};
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayConfig, RelayUrl, SecretKey, TransportAddr};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use tokio::{
     runtime::Runtime,
     sync::watch as told,
@@ -118,6 +118,12 @@ pub struct Relay {
     pub url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pass: Option<String>,
+}
+/// A list of them, one by one: an entry this version cannot read is skipped.
+pub fn relays<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Relay>, D::Error> {
+    let all = Vec::<serde_json::Value>::deserialize(from)?;
+    let read = all.into_iter().map(serde_json::from_value);
+    Ok(read.filter_map(Result::ok).collect())
 }
 impl Relay {
     fn config(&self) -> Result<RelayConfig> {

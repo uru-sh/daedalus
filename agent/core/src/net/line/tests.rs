@@ -10,7 +10,7 @@ use crate::meeting::signed::{self, Bytes32};
 
 const WAIT: Duration = Duration::from_secs(10);
 
-struct Side {
+pub(super) struct Side {
     id: Identity,
     line: Line,
     up: Option<Receiver<Held>>,
@@ -25,14 +25,14 @@ fn setup() -> Setup {
     }
 }
 
-fn side(protocols: &'static [&'static [u8]]) -> Side {
+pub(super) fn side(protocols: &'static [&'static [u8]]) -> Side {
     let id = Identity::generate();
     let line = Line::speaking(&id, setup(), protocols).unwrap();
     Side { id, line, up: None }
 }
 
 impl Side {
-    fn answering(mut self) -> Self {
+    pub(super) fn answering(mut self) -> Self {
         let (tx, rx) = channel();
         let speaks: Speaks = Arc::new(|_| true);
         let hear = move |held| drop(tx.send(held));
@@ -54,26 +54,24 @@ impl Side {
         let text = Address::sign(&self.id, 1, ways).unwrap();
         Address::open(&text, &self.key()).unwrap()
     }
-    fn call(&self, to: &Side) -> Result<Held> {
+    pub(super) fn call(&self, to: &Side) -> Result<Held> {
         self.line.dial(&to.note(vec![to.way()]), WAIT)
     }
-    fn heard(&self) -> Option<Held> {
+    pub(super) fn heard(&self) -> Option<Held> {
         self.up.as_ref()?.recv_timeout(Duration::from_secs(2)).ok()
     }
 }
 
-const NEW: &[&[u8]] = PROTOCOLS;
-const OLD: &[&[u8]] = &[before::LINE_1];
-/// One of next year.
+pub(super) const NEW: &[&[u8]] = PROTOCOLS;
+/// One of next year, which still knows the one of now.
 const NEXT: &[&[u8]] = &[b"line/3", b"line/2"];
+const NOW: &[u8] = b"line/2";
 const FAR: &[&[u8]] = &[b"line/9"];
 
 #[test]
 fn two_computers_speak_the_best_that_both_know() {
     for (calls, answers, speak) in [
         (NEW, NEW, "line/2"),
-        (NEW, OLD, "line/1"),
-        (OLD, NEW, "line/1"),
         (NEXT, NEW, "line/2"),
         (NEW, NEXT, "line/2"),
         (NEXT, NEXT, "line/3"),
@@ -110,7 +108,7 @@ fn a_way_nobody_knows_is_no_hindrance_and_alone_is_none() {
     assert_eq!(a.line.dial(&b.note(vec![odd]), WAIT).unwrap().peer, b.key());
 }
 
-fn talk_of(held: &Held, about: impl Into<About>) -> Result<Stream, NoTalk> {
+pub(super) fn talk_of(held: &Held, about: impl Into<About>) -> Result<Stream, NoTalk> {
     held.open(about, Duration::from_millis(1500))
 }
 
@@ -182,46 +180,73 @@ fn every_talk_gets_an_answer() {
     answers.join().unwrap();
 }
 
-/// The same talks where one end is of 0.50. That its bytes are what 0.50 says
-/// the lab shows, with that agent's own code.
+/// In the last second it has to hear that it was removed: nothing it asks
+/// comes through, and nothing is asked of it.
 #[test]
-fn a_talk_with_an_end_of_0_50_has_its_answers_too() {
-    use std::io::{Read, Write};
-    let (a, b) = (side(OLD), side(NEW).answering());
-    let held = a.call(&b).unwrap();
-    let theirs = b.heard().unwrap();
-    let talks = theirs.talks().unwrap();
-    let answers = std::thread::spawn(move || {
-        while let Ok(mut asked) = talks.recv() {
-            let what = asked.about.clone();
-            match (what.talk.as_str(), what.to.as_deref(), what.at) {
-                ("visit", Some("photos"), Some(_)) => {
-                    asked.wait().unwrap();
-                    asked.yes().unwrap().write_all(b"hello").unwrap();
-                }
-                ("visit", _, _) => asked.no(No::NotHere, "not said to it"),
-                ("run" | "link", ..) => asked.yes().unwrap().write_all(b"hello").unwrap(),
-                _ => asked.no(No::Unknown, ""),
-            }
+fn a_removed_computer_has_no_talk_in_its_last_second() {
+    let (removed, home) = (side(NEW), side(NEW));
+    let speaks = Arc::new(AtomicBool::new(true));
+    let (tx, up) = channel();
+    let may = speaks.clone();
+    let answer = Arc::new(move |_: &[u8; 32]| may.load(Ordering::Relaxed));
+    home.line
+        .answer(answer, move |held| drop(tx.send(held)))
+        .unwrap();
+    let there = removed.call(&home).unwrap();
+    let here = up.recv_timeout(WAIT).unwrap();
+    let (asks, asked) = (here.talks().unwrap(), there.talks().unwrap());
+    let yes = std::thread::spawn(move || {
+        while let Ok(asked) = asked.recv() {
+            let _ = asked.yes();
         }
     });
-    let mut visit = About::from("visit");
-    visit.to = Some("photos".into());
-    visit.at = Some("3f".into());
-    for about in [visit.clone(), "run".into(), "link".into()] {
-        let mut said = String::new();
-        talk_of(&held, about)
-            .unwrap()
-            .read_to_string(&mut said)
-            .unwrap();
-        assert_eq!(said, "hello");
+    drop(talk_of(&here, "run").unwrap());
+    speaks.store(false, Ordering::Relaxed);
+    let began = std::time::Instant::now();
+    while !here.ended() {
+        assert!(began.elapsed() < WAIT, "it still speaks");
+        std::thread::sleep(Duration::from_millis(5));
     }
-    visit.at = None;
-    visit.to = Some("notes".into());
-    assert_eq!(talk_of(&held, visit).err().unwrap().no, Some(No::NotHere));
-    assert!(!held.ended());
-    held.end();
-    answers.join().unwrap();
+    assert_eq!(talk_of(&here, "run").err().unwrap().no, None);
+    assert_eq!(talk_of(&there, "link").err().unwrap().no, None);
+    assert!(asks.recv_timeout(Duration::from_millis(100)).is_err());
+    yes.join().unwrap();
+}
+
+/// A note cannot send a computer to a relay its home did not name.
+#[test]
+fn only_the_homes_own_relays_are_called() {
+    let (a, b) = (side(NEW), side(NEW));
+    let mut way = b.way();
+    way.direct.clear();
+    way.relays = vec!["https://somebody.example".into()];
+    let e = a.line.dial(&b.note(vec![way]), WAIT).err().unwrap();
+    assert_eq!(e.to_string(), "no address to call");
+}
+
+/// An entry of another shape costs itself alone.
+#[test]
+fn a_list_of_relays_is_read_one_by_one() {
+    #[derive(Deserialize)]
+    struct Told {
+        #[serde(deserialize_with = "relays")]
+        relays: Vec<Relay>,
+    }
+    let told = serde_json::json!({"relays": [
+        {"url": "https://a", "pass": {"kind": "token/1"}},
+        {"kind": "relay/2", "at": "x"}, "https://b", 7, null,
+        {"url": "https://c", "pass": "p", "token": "t"},
+        {"url": "https://d"},
+    ]});
+    let told: Told = serde_json::from_value(told).unwrap();
+    let relay = |url: &str, pass: Option<&str>| Relay {
+        url: url.into(),
+        pass: pass.map(Into::into),
+    };
+    assert_eq!(
+        told.relays,
+        [relay("https://c", Some("p")), relay("https://d", None)]
+    );
 }
 
 async fn frame(rx: &mut RecvStream) -> Option<Vec<u8>> {
@@ -253,26 +278,26 @@ async fn raw(key: SecretKey, protocols: &[&[u8]]) -> Endpoint {
 }
 
 /// Somebody between the two who even has the home's transport key makes both
-/// speak the old protocol. That is all they get: each proof is for one
+/// speak the older of the two protocols they know. That is all they get: each proof is for one
 /// connection, and theirs are two.
 #[test]
 fn nobody_between_the_two_can_choose_for_them() {
-    let (caller, home) = (side(NEW), side(NEW).answering());
+    let (caller, home) = (side(NEXT), side(NEXT).answering());
     let home_key = SecretKey::from_bytes(&home.line.0.setup.address_key);
     let there = home.way();
     let runtime = runtime().unwrap();
     let (as_home, as_caller) = runtime.block_on(async {
         let new = SecretKey::from_bytes(&Identity::generate().seed());
-        (raw(home_key.clone(), OLD).await, raw(new, OLD).await)
+        (raw(home_key.clone(), &[NOW]).await, raw(new, &[NOW]).await)
     });
     let at = as_home.bound_sockets()[0];
     let met = runtime.spawn(async move {
         let caller = as_home.accept().await.unwrap().await.unwrap();
         let to = EndpointAddr::new(home_key.public());
         let to = to.with_ip_addr(there.direct[0].parse().unwrap());
-        let home = as_caller.connect(to, before::LINE_1).await.unwrap();
+        let home = as_caller.connect(to, NOW).await.unwrap();
         // Both do speak it by now.
-        assert_eq!(caller.alpn(), before::LINE_1);
+        assert_eq!((caller.alpn(), home.alpn()), (NOW, NOW));
         let (mut to_caller, mut from_caller) = caller.accept_bi().await.unwrap();
         let (mut to_home, mut from_home) = home.open_bi().await.unwrap();
         assert!(pass_on(&mut from_caller, &mut to_home).await);

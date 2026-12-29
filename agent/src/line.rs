@@ -14,8 +14,8 @@ use anyhow::{Context, Result};
 use daedalus_core::link::Away;
 use daedalus_core::meeting::address::{Address, Way};
 use daedalus_core::meeting::signed::Bytes32;
-use daedalus_core::net::line::{Held, Relay, Why};
-use serde::{Deserialize, Serialize};
+use daedalus_core::net::line::{relays, Held, Relay, Why};
+use serde::{Deserialize, Deserializer, Serialize};
 
 pub use self::before::Before;
 use crate::identity::Identity;
@@ -76,7 +76,7 @@ pub struct Told {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
     /// Its relays, each with the caller's pass there.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(deserialize_with = "relays", skip_serializing_if = "Vec::is_empty")]
     pub relays: Vec<Relay>,
     #[serde(flatten)]
     pub before: Before,
@@ -119,7 +119,7 @@ pub struct Known {
     pub signed_by: Option<Bytes32>,
     #[serde(default)]
     pub address: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "relays")]
     pub relays: Vec<Relay>,
     #[serde(flatten)]
     pub before: Before,
@@ -133,9 +133,15 @@ pub struct Kept {
     /// The home's: its line has been on, and starts with it from now on.
     #[serde(default)]
     pub on: bool,
-    /// A computer's.
-    #[serde(default)]
+    /// A computer's. What cannot be read of it costs only it: the home says it
+    /// again over the link.
+    #[serde(default, deserialize_with = "or_none")]
     pub home: Option<Known>,
+}
+
+fn or_none<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Known>, D::Error> {
+    let home = serde_json::Value::deserialize(from)?;
+    Ok(serde_json::from_value(home).unwrap_or_default())
 }
 
 impl Kept {

@@ -376,10 +376,12 @@ impl World for Arc<Home> {
             let _ = sock.set_nodelay(true);
             return Ok(way(Sock::Tcp(sock)));
         }
-        // Its line alone: a request is never sent in the clear.
+        // Its line alone, also where it does not know this talk: a request is never
+        // sent in the clear.
         let key = self.one(&c.machine).and_then(|c| c.key).ok_or(Not::Left)?;
         let held = self.nodes.line().and_then(|l| l.held(&key));
-        by_line(&held.ok_or(Not::Silent)?, &c.kind).map(way)
+        let said = by_line(&held.ok_or(Not::Silent)?, &c.kind);
+        said.ok_or(Not::Silent)?.map(way)
     }
 
     fn wake(&self, _: &str) -> Result<(), String> {

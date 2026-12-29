@@ -170,10 +170,19 @@ fn plan(folders: &Folders, read: &Read, on: &Ids) -> Result<Value, Vec<String>> 
         "homes": homes,
         "mail": {"host": "smtp.example.org", "port": 587, "sender": "box@example.org"},
     });
+    // The key that opens an app that is not on here is taken as given.
+    let mut modules = read.modules.clone();
+    for (_, m) in modules.iter_mut().filter(|(id, _)| !on.contains(*id)) {
+        let keys: Vec<_> = values(&m["provides"]).map(|p| p["key"].clone()).collect();
+        for key in keys.iter().filter_map(Value::as_str) {
+            let variable = m["secrets"][key]["variable"].as_str().unwrap_or("VALUE");
+            m["secrets"][key] = json!({"source": "generated", "variable": variable});
+        }
+    }
     let input = Input {
         machine: "box".into(),
         home: from_value(home).unwrap(),
-        modules: read.modules.clone(),
+        modules,
         roles,
         apps,
     };

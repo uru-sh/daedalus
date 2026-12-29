@@ -263,7 +263,7 @@ inside unshare sh -c 'cd && head -c 1000000 /dev/zero >one && cp --reflink=alway
 perl -MJSON::PP -0777 -ne 'my $plan = decode_json($_);
   my $db = $plan->{apps}{notes}{runs}{db};
   $db->{image} = $plan->{apps}{web}{runs}{web}{image};
-  $db->{arguments} = ["sh", "-c", "rm -rf /var/lib/postgresql/data/pg; exit 1"];
+  $db->{arguments} = ["sh", "-c", "rm -rf \"\$PGDATA\"; exit 1"];
   print encode_json($plan)' "$here/e2e/two-apps.json" >"$work/ruins.json"
 t=$(now)
 if said=$(a containers apply "$work/ruins.json" 2>&1); then fail "a version that destroys its data runs"; fi

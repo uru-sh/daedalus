@@ -224,7 +224,6 @@
     "apps: agent/src/ipc/local/tests.rs": 1,
     "apps: agent/src/line.rs": 1,
     "apps: agent/src/node/checks/tests.rs": 3,
-    "apps: agent/src/node/containers/goes.rs": 1,
     "apps: agent/src/node/containers/tests.rs": 26,
     "apps: agent/src/os/linux/containers.rs": 1,
     "apps: agent/src/os/windows/telemetry/apps.rs": 1,

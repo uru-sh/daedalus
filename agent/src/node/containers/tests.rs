@@ -306,10 +306,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 .boxes
                 .values()
                 .any(|b| b.running && b.args.iter().any(|a| a.contains(path))));
-            let inside = format!("{path}/");
-            w.folders
-                .retain(|f, _| f != path && !f.starts_with(&inside));
-            copies::gone(w);
+            copies::gone(w, path);
             Ok(String::new())
         }
         ["stop", name] => {
@@ -677,10 +674,8 @@ fn only_what_changed_is_started_again() {
     assert_eq!(f.running()["daedalus-a.web"].0, image('a'));
     assert_eq!(f.born("daedalus-b.web"), was_b);
     assert!(!f.0.borrow().images.contains(&image('c')));
-    assert!(r
-        .go_back(true)
-        .unwrap_err()
-        .contains("nothing to go back to"));
+    let why = r.go_back(true).unwrap_err();
+    assert!(why.contains("nothing to go back to"));
 }
 
 #[test]

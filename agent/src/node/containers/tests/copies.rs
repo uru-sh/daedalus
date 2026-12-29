@@ -7,6 +7,8 @@ use super::versions::{list_with, move_on, moved, runs, with_list};
 use super::*;
 use crate::node::containers::copies::{until, TURNS_OVER};
 use crate::node::containers::state::Stage;
+use daedalus_plan::document::Kind;
+use daedalus_plan::places;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -72,9 +74,11 @@ pub(super) fn slept(w: &mut World, time: Duration) {
     }
 }
 
-/// What is removed is removed with what was written in it.
-pub(super) fn gone(w: &mut World) {
-    let folders = &w.folders;
+/// A folder is removed, with all in it and what was written there.
+pub(super) fn gone(w: &mut World, path: &str) {
+    let inside = format!("{path}/");
+    let folders = &mut w.folders;
+    folders.retain(|f, _| f != path && !f.starts_with(&inside));
     w.data.by.retain(|path, _| folders.contains_key(path));
 }
 
@@ -142,7 +146,7 @@ fn at(app: &str) -> String {
 }
 
 fn kept(app: &str) -> String {
-    ["/d", "apps", app].join("/")
+    places::home("/d", app, Kind::State)
 }
 
 fn by(f: &Fake, path: &str) -> String {
@@ -393,13 +397,17 @@ fn every_part_and_every_app_that_uses_its_folders_is_off_meanwhile() {
     assert_eq!(by(&f, &format!("{}/rows", kept("a"))), "b");
     // Written once, so it stays as it is; made again, so it begins empty.
     assert_eq!(by(&f, &format!("{}/films", kept("a"))), "bcb");
-    assert_eq!(by(&f, &format!("/d/{}/a/thumbs", "cache")), "b");
+    assert_eq!(by(&f, "/d/cache/a/thumbs"), "b");
     // A folder the new version is the first to have does not stay half made.
-    let mut more = serde_json::to_value(shared('c')).unwrap();
-    more["apps"]["a"]["folders"]["new"] = json!({"kind": "state", "owner": "a"});
-    let mounts = &mut more["apps"]["a"]["runs"]["db"]["mounts"];
-    (mounts.as_array_mut().unwrap()).push(json!({"folder": "new", "target": "/new"}));
-    run(&f, &Plan::read(&more).unwrap()).unwrap_err();
+    let mut more = shared('c');
+    let a = more.apps.get_mut("a").unwrap();
+    let new = json!({"kind": "state", "owner": "a"});
+    a.folders
+        .insert("new".into(), serde_json::from_value(new).unwrap());
+    let new = json!({"folder": "new", "target": "/new"});
+    let mounts = &mut a.runs.get_mut("db").unwrap().mounts;
+    mounts.push(serde_json::from_value(new).unwrap());
+    run(&f, &more).unwrap_err();
     let w = f.0.borrow();
     let new = format!("{}/new", kept("a"));
     assert!(!w.folders.contains_key(&new) && !w.disk.folders.contains_key(&new));

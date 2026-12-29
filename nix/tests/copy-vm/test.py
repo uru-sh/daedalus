@@ -1,9 +1,8 @@
 import json
+from types import SimpleNamespace
 
 WHO = "uru-apps"
 BASE = "/var/lib/uru-apps"
-ROWS = f"{BASE}/apps/notes/rows"
-BEFORE = f"{BASE}/apps/notes/.before"
 NAME = "daedalus-notes.database"
 FIRST = "3|a,b,c"
 
@@ -19,6 +18,10 @@ def sql(words):
 
 def contain(words):
     return f"daedalus-agent containers {words}"
+
+
+def status(m):
+    return json.loads(m.succeed(contain("status")), object_hook=lambda d: SimpleNamespace(**d))
 
 
 def later(m, plan):
@@ -40,9 +43,9 @@ def settled(m):
     m.wait_until_succeeds(contain("status"), timeout=120)
 
     def well(_):
-        s = json.loads(m.succeed(contain("status")))
-        runs = [r["running"] for a in s["apps"] for r in a["runs"]]
-        return not s["problem"] and not s["doing"] and runs and all(runs)
+        s = status(m)
+        runs = [r.running for a in s.apps for r in a.runs]
+        return not s.problem and not s.doing and runs and all(runs)
 
     retry(well, timeout_seconds=240)
 
@@ -72,6 +75,8 @@ for m in [atonce, slowly]:
     m.wait_until_succeeds(contain("on"), timeout=60)
     with subtest(f"{m.name}: the first version, with something to keep"):
         m.succeed(contain(f"apply {V1}"))
+        ROWS = m.succeed(f"find {BASE} -type d -name rows").strip()
+        BEFORE = ROWS.removesuffix("rows") + ".before"
         m.wait_until_succeeds(sql("select 1"), timeout=60)
         m.succeed(sql("insert into notes (note) values ('a'), ('b'), ('c')"))
         m.succeed(podman(f"exec {NAME} dd if=/dev/urandom of=/data/pad bs=1M count=1500 status=none"))
@@ -133,8 +138,8 @@ for m in [atonce, slowly]:
         print(f"the copy took {took // 1_000_000} MB of the disk")
         assert (took < 1_000_000_000) == (m is atonce), took
         assert m.succeed(sql("select string_agg(body, ',' order by id) from notes")).strip() == "A,B,C"
-        copy = json.loads(m.succeed(contain("status")))["apps"][0]["copy"]
-        assert copy["bytes"] > 1_500_000_000, copy
+        copy = status(m).apps[0].copy
+        assert copy.bytes > 1_500_000_000, copy
         m.succeed(sql("insert into notes (body) values ('later')"))
         cut(m)
         settled(m)

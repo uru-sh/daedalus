@@ -64,7 +64,8 @@ fn on(at: &str) -> String {
 
 impl<M: Machine> Containers<M> {
     fn copies_dir(&self, app: &str) -> String {
-        format!("{}/apps/{app}/{BEFORE}", self.m.root())
+        let own = places::home(&self.m.root(), app, Kind::State);
+        format!("{own}/{BEFORE}")
     }
 
     /// The copy of an app that stands ready for a person to go back to.
@@ -254,9 +255,9 @@ impl<M: Machine> Containers<M> {
 
     /// Where the copy of the folder `path` is.
     fn copy_at(&self, c: &Copied, path: &str) -> String {
-        let own = format!("{}/apps/{}/", self.m.root(), c.app);
+        let own = places::home(&self.m.root(), &c.app, Kind::State);
         let name = path.strip_prefix(&own).unwrap_or(path);
-        format!("{}/{}/{name}", self.copies_dir(&c.app), c.id)
+        format!("{}/{}{name}", self.copies_dir(&c.app), c.id)
     }
 
     fn turn(&mut self, from: Stage, to: Stage) {
@@ -341,9 +342,9 @@ impl<M: Machine> Containers<M> {
         }
         // What the new version began, and what is made again: neither is of the
         // version that comes back.
-        let cache = format!("{}/cache/", self.m.root());
+        let cache = places::home(&self.m.root(), &c.app, Kind::Cache) + "/";
         let made = self.state.folders.iter();
-        let made = made.filter(|(at, made)| made.app == c.app && at.starts_with(&cache));
+        let made = made.filter(|(at, _)| at.starts_with(&cache));
         let made: Vec<String> = made.map(|(at, _)| at.clone()).collect();
         for path in c.new.iter().chain(&made) {
             self.gone(path)?;

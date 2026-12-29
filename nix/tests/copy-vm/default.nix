@@ -7,7 +7,12 @@
 #
 # Not a flake check (no VM builds in CI). Run it by hand:
 # `nix build --no-link .#vmtest-copy -L`.
-{ pkgs, agent }:
+{
+  pkgs,
+  agent,
+  # The image of a Postgres, as its makers publish it.
+  database,
+}:
 let
   inherit (pkgs) lib;
   inherit
@@ -17,23 +22,22 @@ let
     })
     computer
     ;
+  base = pkgs.runCommand "base.tar" { nativeBuildInputs = [ pkgs.skopeo ]; } "skopeo copy --insecure-policy --tmpdir $TMPDIR dir:${database.dir} docker-archive:$out:base:1";
   version =
     number:
     let
       image = pkgs.dockerTools.buildImage {
         name = "notes";
         tag = number;
-        copyToRoot = [
-          pkgs.busybox
-          (pkgs.postgresql_18.override { jitSupport = false; })
-          (pkgs.writeTextDir "version" number)
-          (pkgs.writeTextDir "etc/passwd" "notes:x:70:70::/data:/bin/sh\n")
-          (pkgs.runCommand "notes" { } "install -D ${./notes.sh} $out/bin/notes")
-          (pkgs.runCommand "sql" { } "mkdir $out && cp -r ${./sql} $out/sql")
-        ];
-        extraCommands = "mkdir -m 1777 tmp";
+        fromImage = base;
+        copyToRoot = pkgs.runCommand "notes" { } ''
+          install -D ${./notes.sh} $out/notes/run
+          cp ${./sql}/* $out/notes/
+          echo ${number} >$out/notes/version
+        '';
         config = {
-          Entrypoint = [ "notes" ];
+          Entrypoint = [ "/notes/run" ];
+          Env = [ "PATH=/usr/local/bin:/usr/bin:/bin" ];
           User = "70:70";
         };
       };

@@ -136,6 +136,7 @@
         # A version that changes what an app kept, and the way back from it.
         vmtest-copy = import ./nix/tests/copy-vm {
           inherit pkgs;
+          inherit (self.packages.${system}.vmtest-put-app) database;
           agent = self.packages.${system}.daedalus-agent;
         };
         # Daedalus on a clean Debian, and off it again.

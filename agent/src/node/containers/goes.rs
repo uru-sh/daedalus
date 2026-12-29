@@ -15,7 +15,8 @@ use super::render;
 use super::runner::{images, Containers, Look, Machine};
 use super::state::{nothing, Removing};
 use crate::remove::room;
-use daedalus_plan::document::Plan;
+use daedalus_plan::document::{Kind, Plan};
+use daedalus_plan::places;
 use std::time::Duration;
 
 /// A big folder takes its time.
@@ -29,7 +30,7 @@ impl<M: Machine> Containers<M> {
             return Err(format!("{app} is not an app"));
         }
         let root = self.m.root();
-        Ok(["apps", "cache"].map(|part| format!("{root}/{part}/{app}")))
+        Ok([Kind::State, Kind::Cache].map(|kind| places::home(&root, app, kind)))
     }
 
     fn runs(&self, app: &str) -> bool {

@@ -63,11 +63,16 @@ struct Account {
     gid: u32,
 }
 
+/// The unit of one call of podman begins so.
+const CALL: &str = "daedalus-podman-";
+
 pub struct Podman {
     stop: Shutdown,
     account: Option<Account>,
     /// Taking everything away, which the switch being off does not stop.
     leaving: bool,
+    /// What an agent before this one left at work is ended.
+    alone: bool,
 }
 
 pub(super) fn tool(name: &str, args: &[&str]) -> Result<String, String> {
@@ -256,6 +261,7 @@ impl Podman {
             stop,
             account: account(),
             leaving: false,
+            alone: false,
         }
     }
 
@@ -340,6 +346,14 @@ impl Podman {
             if self.stop.wait(Duration::from_millis(200)) {
                 return Err("stopping".into());
             }
+        }
+        if !self.alone {
+            // A killed agent's own calls go on: one may still copy or move
+            // what an app keeps.
+            let mut left = self.as_user("systemctl")?;
+            left.args(["--user", "stop", &format!("{CALL}*")]);
+            exec::stdout_or(left, TOOL, Text::Lossy).map_err(|e| e.to_string())?;
+            self.alone = true;
         }
         Ok(())
     }
@@ -531,11 +545,13 @@ fn unit_args(unit: &str, command: &[String], limit: Duration) -> Vec<String> {
         "--wait".into(),
         "--collect".into(),
         format!("--unit={unit}"),
-        // What it leaves running is the container.
-        "--property=KillMode=process".into(),
         format!("--property=RuntimeMaxSec={}", limit.as_secs()),
         "--".into(),
     ];
+    // What it leaves running is the container. A tool leaves nothing.
+    if !command.iter().take(3).any(|a| a == "unshare") {
+        all.insert(1, "--property=KillMode=process".into());
+    }
     // The manager reads `$NAME` in a command; `$$` is one `$`.
     all.extend(command.iter().map(|a| a.replace('$', "$$")));
     all
@@ -601,7 +617,7 @@ impl Machine for Podman {
         let pulls = args.first().is_some_and(|a| a == "pull");
         let mut command = vec![podman.display().to_string(), "--log-level=error".into()];
         command.extend(args);
-        let ran = self.in_a_unit(&format!("daedalus-podman-{id}"), &command, limit);
+        let ran = self.in_a_unit(&format!("{CALL}{id}"), &command, limit);
         if let Some(file) = handed {
             let _ = std::fs::remove_file(file);
         }
@@ -677,7 +693,7 @@ impl Machine for Podman {
             &podman.display().to_string(),
             container,
         ];
-        let unit = format!("daedalus-podman-{}", mint_id());
+        let unit = format!("{CALL}{}", mint_id());
         self.in_a_unit(&unit, &command.map(String::from), TOOL)
     }
 
@@ -802,7 +818,10 @@ mod tests {
         let args = ["run".to_string(), "--env=A=$HOME".to_string()];
         let all = unit_args("u", &args, TOOL);
         assert_eq!(all.last().unwrap(), "--env=A=$$HOME");
-        assert!(all.contains(&"--property=KillMode=process".to_string()));
+        let left = "--property=KillMode=process".to_string();
+        assert!(all.contains(&left));
+        let cp = ["podman", "unshare", "cp"].map(String::from);
+        assert!(!unit_args("u", &cp, TOOL).contains(&left));
     }
 
     #[test]

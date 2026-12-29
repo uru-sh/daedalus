@@ -36,11 +36,25 @@ over="$work/over"
 put() { mkdir -p "$over/$(dirname "$1")"; cat >"$over/$1"; }
 
 # ── what is ours in it ────────────────────────────────────────────────────
-# `noinit_itable`: a new disk is zeros already, and writing them again would
-# take gigabytes of the Mac's.
 put etc/fstab <<X
 LABEL=linux-system / ext4 noatime 0 0
-/dev/disk/by-id/virtio-data /var/lib/$user ext4 noatime,discard,noinit_itable,x-systemd.makefs,x-systemd.growfs 0 0
+/dev/disk/by-id/virtio-data /var/lib/$user auto noatime,discard,x-systemd.requires=data-disk.service 0 0
+X
+# XFS copies at once, as fast for a database as ext4 (NOTES.md). A disk that has
+# a file system is never made again: the ones from before are ext4 and stay so.
+# `noinit_itable` is written in those: Linux would fill them with zeros, which
+# takes gigabytes of the Mac's.
+put etc/systemd/system/data-disk.service <<'X'
+[Unit]
+Description=The disk of the apps has a file system
+DefaultDependencies=no
+BindsTo=dev-disk-by\x2did-virtio\x2ddata.device
+After=dev-disk-by\x2did-virtio\x2ddata.device
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/systemd/systemd-makefs xfs /dev/disk/by-id/virtio-data
+ExecStart=-/usr/sbin/tune2fs -E mount_opts=noinit_itable /dev/disk/by-id/virtio-data
 X
 put etc/systemd/system/inside.service <<X
 [Unit]
@@ -89,9 +103,11 @@ mmdebstrap --mode=root --variant=minbase --architectures=arm64 --format=director
   --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright' \
   --dpkgopt='path-exclude=/usr/share/man/*' --dpkgopt='path-exclude=/usr/share/locale/*' \
   --dpkgopt='path-exclude=/usr/share/info/*' \
-  --include=linux-image-cloud-arm64,initramfs-tools,systemd-sysv,systemd-resolved,udev,dbus-user-session,libpam-systemd,e2fsprogs,nftables,ca-certificates,podman,crun,catatonit,uidmap,passt,slirp4netns,netavark,aardvark-dns \
+  --include=linux-image-cloud-arm64,initramfs-tools,systemd-sysv,systemd-resolved,udev,dbus-user-session,libpam-systemd,e2fsprogs,libinih1,liburcu8t64,nftables,ca-certificates,podman,crun,catatonit,uidmap,passt,slirp4netns,netavark,aardvark-dns \
   --essential-hook="cp -r --no-preserve=ownership '$over/.' \"\$1/\"" \
   --customize-hook="install -m 755 '$agent' \"\$1/usr/local/bin/$service\"" \
+  `# Whole, xfsprogs brings Python and 100 MB.` \
+  --customize-hook='chroot "$1" sh -ec "cd /tmp && apt-get download -q xfsprogs && dpkg-deb --fsys-tarfile xfsprogs_*.deb | tar -xC / ./usr/sbin/mkfs.xfs && rm xfsprogs_*.deb && mkfs.xfs -V"' \
   `# The same numbers in every image: the apps' disk is written in them.` \
   --customize-hook="chroot \"\$1\" groupadd --system --gid 900 $user" \
   --customize-hook="chroot \"\$1\" useradd --system --uid 900 --gid 900 --home-dir /var/lib/$user/home --no-create-home --shell /usr/sbin/nologin $user" \

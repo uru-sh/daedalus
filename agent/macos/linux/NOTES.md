@@ -43,6 +43,29 @@ Apple's vmnet, the right `com.apple.security.hypervisor`, a released 2.0, and a
 trial of shared folders, sleep and a hard kill, which were not tried on it. The image
 and the agent inside ran on it unchanged.
 
+## The file system of the apps' disk
+
+2026-12-29, on Linux: a virtual computer with 4 processors and 2 GB, kernel 6.12, each
+file system on a sparse file of 12 GB with discard, in turns. Medians; the last column is from a run of
+its own, where ext4 had 1874 and 358 for Postgres.
+
+| | ext4 | XFS | btrfs | btrfs `nodatacow` |
+|---|---|---|---|---|
+| Postgres, 8 clients, transactions a second | 1845 | 1583 | 804 | 722 |
+| the same, 9 turns of those two alone | 1677 | 1568 | | |
+| the same, 1 client | 352 | 378 | 157 | 168 |
+| SQLite, `wal`, each on the disk | 463 | 442 | 270 | 198 |
+| SQLite, `delete`, each on the disk | 102 | 143 | 49 | 50 |
+| a copy of a database of 0.6 to 0.7 GB | 666 ms, all its room | 51 ms, 1 MB | 188 ms, no room | 53 ms, no room |
+| 2 GB deleted: back on the host | at once | at once | after 50 s | not all in 60 s |
+
+- **XFS.** ext4 cannot copy at once. btrfs can, and halves a database.
+- ext4 and XFS are as far apart as two turns of ext4 (1371 to 1852). With 8 clients, XFS ran at 60%
+  for some 15 seconds of steady writing after a copy, since each shared block
+  moves once, and then as before.
+- The image, built for this processor, started with a new disk (XFS) and with one of
+  ext4, which kept its files and its options. Not yet on a Mac: `e2e.sh` does it.
+
 ## The whole of it (`e2e.sh`)
 
 | | |

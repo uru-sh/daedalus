@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { ContainerApp, Opens, PlacedApp } from '../../host/controller/generated'
+import { bytes } from '../../lib/format'
+import { dayAt } from '../log/times'
 import { OutIcon } from '../out-icon'
 import { Choices } from '../placed/choices'
 import { usePlaced } from '../placed/use-placed'
@@ -83,8 +85,25 @@ function Address({ of: { address } }: { of: Opens }) {
   )
 }
 
-const versionOf = (r: ContainerApp | undefined): LineRow[] =>
-  r?.version == null ? [] : [{ k: 'Version', v: r.version }]
+/** Its version, and what it kept before its last update while that is still here. */
+const versionOf = (r: ContainerApp | undefined): LineRow[] => [
+  ...(r?.version == null ? [] : [{ k: 'Version', v: r.version }]),
+  ...(r?.copy == null
+    ? []
+    : [
+        {
+          k: 'Copy from before the update',
+          v: `${bytes(r.copy.bytes)}, until ${dayAt(Date.parse(r.copy.until) / 1000)}`,
+          sub: (
+            <>
+              To go back to it, in a terminal on that computer:{' '}
+              <Code copy>sudo daedalus-agent containers undo with-copy</Code> What was saved since
+              then is lost.
+            </>
+          ),
+        },
+      ]),
+]
 
 /** The newer version that is tested: one press, on the computer itself. */
 function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
@@ -98,7 +117,7 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
     newer?.changes_data === true
       ? setAsking({
           title: `Update ${name} to ${newer.version}?`,
-          detail: `The new version may change what ${name} has kept, and then the one before cannot open it any more. Daedalus makes no copy first. If the new version does not start, the one before comes back by itself.`,
+          detail: `The new version may change what ${name} has kept, so a copy is made first${newer.copy === null ? '' : ` (${bytes(newer.copy)})`}. It is closed for a few minutes. If the new version does not start, the one before comes back with everything as it was.${of.copy === null ? '' : ' The copy from the update before is deleted once it runs.'}`,
           yes: 'Update',
           go,
         })
@@ -117,7 +136,7 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
           what={
             newer.waits ??
             (updating
-              ? 'Updating. It is closed until the new version answers.'
+              ? `Updating. ${newer.changes_data ? 'A copy of what it has kept is made first. ' : ''}It is closed until the new version answers.`
               : here === null
                 ? 'It ran well in another home first. Updated in Daedalus on that computer.'
                 : 'It ran well in another home first.')

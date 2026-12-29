@@ -2,10 +2,10 @@
 # Apps on a Mac, from a fresh data folder to nothing left: the real agent, the
 # real helper signed ad hoc, a real Linux. An app of one part and one of three,
 # Postgres among them, start and open at their names alone, survive hard kills
-# while rows are written and while they start, a new image and one that does not
-# start, and are removed. The three parts start in order, no other app reaches
-# them, each one killed comes back alone, and an update whose part never answers
-# goes back whole.
+# while rows are written and while they start, a version that destroys the
+# database, a new image and one that does not start, and are removed. The three
+# parts start in order, no other app reaches them, each one killed comes back
+# alone, and an update whose part never answers goes back whole.
 #
 #   e2e.sh IMAGE [IMAGE2]
 #
@@ -255,6 +255,22 @@ until_ 90 "the apps did not come back" curl -fsS -m 2 "$notes/notes?limit=1"
 in_order
 rows=$(kept) || fail "a row that was answered is gone"
 say "killed while they start: back in order; rows $rows"
+
+# ── a copy first ──────────────────────────────────────────────────────────
+# A version that destroys the database and stops: the one before has it all back.
+inside unshare sh -c 'cd && head -c 1000000 /dev/zero >one && cp --reflink=always one two && rm one two' ||
+  fail "the disk of the apps does not copy at once"
+perl -MJSON::PP -0777 -ne 'my $plan = decode_json($_);
+  my $db = $plan->{apps}{notes}{runs}{db};
+  $db->{image} = $plan->{apps}{web}{runs}{web}{image};
+  $db->{arguments} = ["sh", "-c", "rm -rf /var/lib/postgresql/data/pg; exit 1"];
+  print encode_json($plan)' "$here/e2e/two-apps.json" >"$work/ruins.json"
+t=$(now)
+if said=$(a containers apply "$work/ruins.json" 2>&1); then fail "a version that destroys its data runs"; fi
+echo "$said" | grep -q "runs again, with everything as it was" || fail "a copy first: $said"
+until_ 90 "the version before did not come back" curl -fsS -m 2 "$notes/notes?limit=1"
+rows=$(kept) || fail "a row that was answered is gone"
+say "a version that destroys what the app kept: all of it back in $(since "$t"); rows $rows"
 kill -9 "$serving"
 up_ web.web || fail "the apps need the agent to go on"
 serve

@@ -846,6 +846,13 @@ what it was tried on.
 - **An apply is a difference**: a run whose revision is the same is not
   touched. One that does not start puts back what ran, as does an agent
   killed on the way, at its next start. `undo` goes back one plan.
+- **A copy first.** Before a version that may change what an app keeps
+  (`data` in `agent/pins/README.md`; every image that is not on the list), the app
+  stops and its folders of the kind `state` are copied, at once where the file
+  system can. The new version then has half an hour to answer; if it stops or does
+  not, the one before comes back *with* the copy. Once it answers, the copy is kept
+  for a week and only a person goes back to it (`undo with-copy`): what was saved
+  since is lost. No room for the copy, no update. `copies.rs` holds the rules.
 - **An app may have several parts**, on a network of its own. They start in the
   order `dependsOn` says, each once the ones before it are ready, and one that
   dies comes back alone. A part that is not ready within three minutes fails an
@@ -952,7 +959,7 @@ daedalus-agent allow [on NAME | off NAME]
                                     what the server may use this machine for; without words, the list
 daedalus-agent containers on|off|status
                                     (Linux, macOS) whether this machine runs apps for the box, and which run
-daedalus-agent containers check FILE | apply FILE | undo
+daedalus-agent containers check FILE | apply FILE | undo [with-copy]
                                     (Linux, macOS, root) a machine's plan: could it run, run it, go back
 daedalus-agent containers update APP
                                     (Linux, macOS) an app on its newer tested version, or back if it does not start

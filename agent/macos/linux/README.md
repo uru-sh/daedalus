@@ -28,6 +28,10 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 
 - **The system is replaced, the data never.** Each start is from a fresh copy of
   the image. What the apps have is on a second disk, `own/data.img`, made once.
+- **That disk copies at once** and takes no room for it, for the copy before an update
+  (`node/containers/copies.rs`): it is XFS. One from before it was XFS is ext4 and
+  stays so, since moving it would need all its room twice; its copies take
+  their time and their room.
 - **Written means written.** Both disks are `cached` with `full` writes: what a
   database was told is on the disk is on the disk. Never `automatic`.
 - **No port on the Mac.** The agent's front reaches an app through a socket file

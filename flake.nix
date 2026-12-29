@@ -133,6 +133,11 @@
         vmtest-parts-agent = partsTest.agent;
         # The same app, opened through the agent's own front.
         vmtest-front = partsTest.front;
+        # A version that changes what an app kept, and the way back from it.
+        vmtest-copy = import ./nix/tests/copy-vm {
+          inherit pkgs;
+          agent = self.packages.${system}.daedalus-agent;
+        };
         # Daedalus on a clean Debian, and off it again.
         vmtest-remove = import ./nix/tests/remove-vm {
           inherit pkgs;

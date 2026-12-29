@@ -19,6 +19,8 @@ fn answers() -> Answers {
 fn files() -> Files {
     let machine = nixos::Machine {
         uid: 1000,
+        // Whatever computer the test runs on.
+        system: "linux-x64",
         engine: nixos::ENGINE.into(),
         // Not keys: nothing can be opened with these.
         machine_key: format!("age1{}", "m".repeat(58)),

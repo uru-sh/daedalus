@@ -34,11 +34,10 @@ pub const SECRETS: [(&str, &[&str]); 3] = [
 
 /// The images of those modules, and of the apps a new home offers first: what
 /// `site/images.lock.json` begins with.
-fn images() -> Option<String> {
+fn images(system: &str) -> Option<String> {
     let first: Value = serde_json::from_str(include_str!("images.json")).ok()?;
     let starters = include_str!("../../src/controller/home/starters.json");
     let starters: Value = serde_json::from_str(starters).ok()?;
-    let here = daedalus_pins::here()?;
     let tested = List::read(include_bytes!("../../../nix/tested/list.json")).ok()?;
     let mut images = first["images"].as_object()?.clone();
     for app in starters["apps"].as_array()? {
@@ -47,11 +46,11 @@ fn images() -> Option<String> {
             continue;
         }
         let id = app["id"].as_str()?;
-        let Next::To(release) = tested.things.get(id)?.first(here, &[]) else {
+        let Next::To(release) = tested.things.get(id)?.first(system, &[]) else {
             return None;
         };
         let (repository, tag) = release.from.as_ref()?.rsplit_once(':')?;
-        let digest = &release.builds.get(here)?.digest;
+        let digest = &release.builds.get(system)?.digest;
         let pin = json!({ "repository": repository, "tag": tag, "digest": digest });
         images.insert(id.into(), pin);
     }
@@ -62,6 +61,8 @@ fn images() -> Option<String> {
 pub struct Machine {
     /// The owner's account number.
     pub uid: u32,
+    /// Its system and processor, as a pin names them: which build of an app it gets.
+    pub system: &'static str,
     /// The engine, as a flake input.
     pub engine: String,
     /// The public halves of the machine's key and of the recovery key.
@@ -97,7 +98,7 @@ pub fn files(answers: &Answers, machine: &Machine) -> Result<Files, String> {
         return Err("The network interface is not known.".into());
     }
     let mut files = crate::site(answers, &MODULES)?;
-    let images = images().ok_or("The list of images could not be written.")?;
+    let images = images(machine.system).ok_or("The list of images could not be written.")?;
     files.insert("site/images.lock.json".into(), images);
     let mut add = |path: &str, text: String| files.insert(path.into(), text);
     let keys = |rule: &str| {

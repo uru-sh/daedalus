@@ -39,6 +39,8 @@ The last open path is never closed for silence (noq #518). That is how a line co
 
 The wait before the relay is called again cannot be cut short from outside. With no line open we start a new endpoint as soon as the relay answers; with one open, iroh's wait stays.
 
+With several relays each computer is at the nearest that answers, and a call goes to all those of the note that the caller has a pass for. In the lab (`grow`): the first dead from the start, a first answer after 1.2 s; the first dies under a relayed line, 17 s until the line is back by the second.
+
 ## Limits
 | What | Default |
 |---|---|

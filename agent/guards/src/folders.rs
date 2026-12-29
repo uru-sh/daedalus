@@ -167,6 +167,8 @@ fn read(file: &str) -> bool {
         && !name.ends_with(".md")
         && !recorded
         && name != "cases.json"
+        // Written by nix/tested/prove.sh, with the words of each app's maker.
+        && file != "nix/tested/list.json"
 }
 
 /// The text without its comments, line for line.
@@ -299,6 +301,7 @@ mod tests {
         assert_eq!(hits(&["seerr"], &text), 1);
         assert!(!read("agent/deploy/fixtures/apps.json"));
         assert!(!read("agent/Cargo.lock") && !read("nix/README.md"));
+        assert!(!read("nix/tested/list.json") && read("nix/tested/prove.sh"));
         assert!(read("nix/tests/parts.nix") && read("ui/public/icon-tv.svg"));
     }
 }

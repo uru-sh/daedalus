@@ -1,6 +1,6 @@
 //! League of Legends, read on the machine and pushed to the box: everything
 //! the client and the game will say on loopback, as frames (wire.rs). The box
-//! keeps and shows it (controller/); this end only reads, compares and
+//! keeps and shows it (home/); this end only reads, compares and
 //! queues.
 //!
 //! **Two sources, both on 127.0.0.1 and nowhere else.**

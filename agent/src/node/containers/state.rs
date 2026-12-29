@@ -150,6 +150,9 @@ pub struct ContainersLast {
     /// The app it was about, when it was one's update.
     #[serde(default)]
     pub app: Option<String>,
+    /// It did not fail: it waits for the internet, and is tried again.
+    #[serde(default)]
+    pub waits: bool,
 }
 
 /// The plan of a machine that runs nothing.

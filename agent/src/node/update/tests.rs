@@ -798,7 +798,7 @@ fn the_status_line_says_what_is_ready_and_what_the_box_applies() {
         "{refused}"
     );
     // A release that says what people call it is called that.
-    names.name_release("0.41.0", Some("0.6"));
+    names.name_release("0.41.0", Some("0.6"), None);
     assert_eq!(
         update_line(&Ok(None), Some(&ready), &names),
         "0.6 ready to install"
@@ -894,6 +894,27 @@ fn the_feed_is_asked_once_a_day() {
     assert!(hours(Looked::Waits) < 1.0);
 }
 
+/// No internet is not a failure; a file that is not the signed one is.
+#[test]
+fn waiting_for_the_internet_is_not_a_failure() {
+    use anyhow::Context;
+    // Nothing listens there.
+    let gone = crate::http::agent().get("http://127.0.0.1:1/").call();
+    let gone = gone.context("downloading it").unwrap_err();
+    assert_eq!(
+        not_yet("0.6", "kept", &gone),
+        "0.6 waits for the internet and tries again by itself"
+    );
+    let answered = |code| {
+        let r = ureq::Response::new(code, "x", "").unwrap();
+        anyhow::Error::from(ureq::Error::Status(code, r))
+    };
+    assert!(not_yet("0.6", "kept", &answered(503)).contains("waits"));
+    assert!(not_yet("0.6", "kept", &answered(404)).starts_with("0.6 not kept: "));
+    let bad = anyhow::anyhow!("its fingerprint is not the right one").context("the file");
+    assert!(not_yet("0.6", "installed", &bad).starts_with("0.6 not installed: "));
+}
+
 /// `about.json` is read only as the manifest signed for it, about the build it
 /// comes with, and a manifest that lists it is still the manifest it was.
 #[test]
@@ -925,13 +946,18 @@ fn a_release_says_what_people_call_it() {
         about_of(&body, &listed(&m)).expect("listed")
     };
     let good = r#"{"release":"0.6","build":"0.47.0","later":"unknown"}"#;
-    assert_eq!(
-        name_in(good.as_bytes(), &about(good), &build).unwrap(),
-        "0.6"
-    );
+    let read = |text: &str| about_in(text.as_bytes(), &about(text), &build).unwrap();
+    assert_eq!(read(good).release, "0.6");
+    assert_eq!(read(good).notes, None);
+    // What is new in it; in a shape of later, the name still counts.
+    let told = r#"{"release":"0.6","build":"0.47.0","notes":{"before":["Read."],"new":["A."],"of":1,"all":"https://x"}}"#;
+    let notes = read(told).notes.unwrap();
+    assert_eq!((&notes.before[0][..], &notes.new[0][..]), ("Read.", "A."));
+    let later = read(r#"{"release":"0.6","build":"0.47.0","notes":["A."]}"#);
+    assert_eq!((&later.release[..], later.notes), ("0.6", None));
     // Other bytes than the ones signed for.
     let other = good.replace("0.6", "9.9");
-    assert!(name_in(other.as_bytes(), &about(good), &build).is_err());
+    assert!(about_in(other.as_bytes(), &about(good), &build).is_err());
     // Another build's, and names that are not numbers.
     for bad in [
         r#"{"release":"0.6","build":"0.48.0"}"#,
@@ -941,7 +967,7 @@ fn a_release_says_what_people_call_it() {
         "{}",
     ] {
         assert!(
-            name_in(bad.as_bytes(), &about(bad), &build).is_err(),
+            about_in(bad.as_bytes(), &about(bad), &build).is_err(),
             "{bad}"
         );
     }
@@ -957,13 +983,16 @@ fn a_build_is_called_by_its_release_while_it_is_spoken_of() {
         updated_from: Some("0.45.0".into()),
         ..State::default()
     };
-    s.name_release("0.45.0", Some("0.4"));
-    s.name_release("9.1.0", Some("9.1"));
+    let notes = daedalus_pins::Notes::default();
+    s.name_release("0.45.0", Some("0.4"), None);
+    s.name_release("9.1.0", Some("9.1"), Some(&notes));
+    assert_eq!(s.notes["9.1.0"], notes);
     assert_eq!(s.called("0.45.0"), "0.4");
     assert_eq!(s.called("9.1.0+abc"), "9.1");
     // Unnamed: the build number.
     assert_eq!(s.called("9.2.0"), "9.2.0");
-    s.name_release("9.2.0", None);
+    s.name_release("9.2.0", None, None);
+    assert!(s.notes.is_empty());
     assert_eq!(s.called("9.1.0"), "9.1.0", "no longer spoken of");
     assert_eq!(s.called("0.45.0"), "0.4");
 }

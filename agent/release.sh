@@ -4,7 +4,8 @@
 # (e2e-update.sh) both write them here, so what is tested is what ships.
 #
 #   release.sh manifest <dist> <agent-v…> [target…]
-#       <dist>/about.json: the name people see beside the build updates compare
+#       <dist>/about.json: the name people see beside the build updates compare,
+#       and what is new in it (agent/notes)
 #       <dist>/release.json: every asset's target, role, name, SHA-256 and size;
 #       each one must be there. With targets named, only those.
 #   release.sh sign <dist> <key.pem>
@@ -28,7 +29,9 @@ manifest() {
   local dist="$1" tag="$2" build target role name
   shift 2
   build="${tag#agent-v}"
-  jq --arg build "$build" '{release, build: $build}' "$root/agent/names/names.json" >"$dist/about.json"
+  jq --arg build "$build" --argjson notes "$(bash "$root/dev.d/notes.sh" short "$build")" \
+    '{release, build: $build} + (if $notes then {notes: $notes} else {} end)' \
+    "$root/agent/names/names.json" >"$dist/about.json"
   while read -r target role name; do
     if [ $# -gt 0 ] && [ "$target" != any ] && [[ " $* " != *" $target "* ]]; then continue; fi
     [ -f "$dist/$name" ] || { echo "$dist/$name is missing" >&2; return 1; }

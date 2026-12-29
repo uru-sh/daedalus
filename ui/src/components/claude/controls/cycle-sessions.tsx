@@ -26,7 +26,9 @@ const VERB_WAIT_MS = 60_000
  * Throws with the agent's sentence unless it is `done`.
  */
 async function settle(action: SessionAction, session: string): Promise<void> {
-  const { request } = await claudeSessionFn({ data: { node: null, action, session } })
+  const sent = await claudeSessionFn({ data: { node: null, action, session } })
+  if ('waits' in sent) throw new Error(sent.reason)
+  const { request } = sent
   const o = await followRequest(() => fetchClaudeActionFn({ data: { node: null, request } }), {
     waitMs: VERB_WAIT_MS,
   })

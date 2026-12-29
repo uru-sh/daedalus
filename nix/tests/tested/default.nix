@@ -52,7 +52,7 @@ let
     app:
     lib.mapAttrsToList (
       thing: t: lib.nameValuePair (if thing == app.id then thing else "${app.id}-${thing}") t.from.at
-    ) (lib.importJSON (app.dir + "/app.json")).things;
+    ) (lib.importJSON (app.dir + "/app.json")).things or { };
   public = lib.listToAttrs (
     lib.concatMap ofFolder folders.apps
     ++ lib.concatMap (
@@ -96,6 +96,7 @@ pkgs.runCommand "tested"
       pkgs.openssl
     ];
     PROVE = ../../tested/prove.sh;
+    NOTES = ../../tested/notes.jq;
     CURL = ./curl.sh;
     APPS = ./apps;
     ONCE = ./once.sh;

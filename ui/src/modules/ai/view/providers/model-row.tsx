@@ -3,7 +3,7 @@
 
 import { useRouter } from '@tanstack/react-router'
 import { Button } from '../../../../components/ui/button'
-import { useVerbRequest } from '../../../../components/verb-request'
+import { asleepSays, useVerbRequest, wentWrong } from '../../../../components/verb-request'
 import { Chip, Dot } from '../../../../components/viz'
 import { cn } from '../../../../lib/cn'
 import { compact, DASH, num } from '../../../../lib/format'
@@ -161,11 +161,8 @@ export function ModelRow({
   const some = (n: number | null | undefined): n is number => n != null && n > 0
   const tokens = (f?.inputTokens ?? 0) + (f?.outputTokens ?? 0)
   const verb = useResidency(m)
-  const { outcome } = verb
-  const error =
-    outcome !== null && outcome.state !== 'running' && outcome.state !== 'done'
-      ? outcome.detail || 'It did not say why it stopped.'
-      : null
+  const error = wentWrong(verb.outcome)
+  const asleep = asleepSays(verb.outcome)
 
   return (
     <li className={cn(MODEL_GRID, TABLE_ROW)}>
@@ -224,6 +221,9 @@ export function ModelRow({
         >
           {error}
         </p>
+      )}
+      {asleep !== null && (
+        <p className="col-span-full m-0 pl-4 text-muted-foreground text-note">{asleep}</p>
       )}
     </li>
   )

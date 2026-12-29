@@ -19,6 +19,6 @@ pub(super) const ACTIONS: &[Action] = &[
     // (`node` null) or on a machine.
     write("claude.session", Owner)
         .takes("{ node?: string | null; action: SessionAction; session: string }")
-        .answers("Methods['claude.session'][1] | Methods['nodes.claude_session'][1]")
+        .answers("Methods['claude.session'][1] | Methods['nodes.claude_session'][1] | Asleep")
         .browser("claude", "claudeSessionFn"),
 ];

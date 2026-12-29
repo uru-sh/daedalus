@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "made": "2026-12-28T20:24:28Z",
+  "made": "2026-12-29T22:22:28Z",
   "things": {
     "calibre-web": {
       "builds": {
@@ -14,6 +14,17 @@
         }
       },
       "from": "docker.io/crocodilestick/calibre-web-automated:v4.0.8",
+      "notes": {
+        "all": "https://github.com/crocodilestick/Calibre-Web-Automated/releases/tag/v4.0.8",
+        "before": [],
+        "new": [
+          "First Sync on New Devices: Freshly paired or factory-reset Kobos on current firmware failed their first sync with \"Sync failed. Please try again.\" CWA now…",
+          "Books Waiting at Startup: Books already in the ingest folder when CWA starts (copied in while it was down, or left behind by a restart) are now imported…",
+          "Polling Mode Repeats: With NETWORK_SHARE_MODE, CWA_WATCH_MODE=poll or Docker Desktop, any file left in the ingest folder was handed to the importer again every…",
+          "Date Added in Non-UTC Timezones: On containers with a TZ other than UTC, v4.0.7 stored the local time as UTC in a new book's \"date added\", so fresh imports…"
+        ],
+        "of": 17
+      },
       "version": "4.0.8"
     },
     "chat": {
@@ -28,6 +39,17 @@
         }
       },
       "from": "ghcr.io/open-webui/open-webui:v0.14.3-slim",
+      "notes": {
+        "all": "https://github.com/open-webui/open-webui/releases/tag/v0.14.3",
+        "before": [],
+        "new": [
+          "Chat controls. When the machine and working directory labels don’t fit beside the message box, you can find both controls in the “+” menu.",
+          "Large canvas edits. The assistant can add or remove large groups of canvas elements more quickly while Open WebUI continues to handle other requests.",
+          "Accessibility improvements. Screen readers announce how long ago each sidebar chat was updated, distinguish note pages from their action buttons and identify…",
+          "General improvements. Various improvements were implemented across the application to enhance performance, stability, and security."
+        ],
+        "of": 20
+      },
       "version": "0.14.3-slim"
     },
     "cleanuparr": {
@@ -42,6 +64,14 @@
         }
       },
       "from": "ghcr.io/cleanuparr/cleanuparr:2.11.5",
+      "notes": {
+        "all": "https://github.com/Cleanuparr/Cleanuparr/releases/tag/v2.11.5",
+        "before": [],
+        "new": [
+          "Fix high CPU usage due to a large job run history"
+        ],
+        "of": 1
+      },
       "version": "2.11.5"
     },
     "factorio": {
@@ -66,6 +96,17 @@
         }
       },
       "from": "docker.io/linuxserver/grocy:v4.8.0-ls355",
+      "notes": {
+        "all": "https://github.com/grocy/grocy/releases/tag/v4.8.0",
+        "before": [],
+        "new": [
+          "Added a new \"Presets for new products\" stock setting for the \"Due date type\" option of new products",
+          "Optimized that \"Presets for new products\" (stock settings / top right corner settings menu) are now also applied for products created by external barcode…",
+          "Fixed that the status filter \"n products are overdue\" on the stock overview page also counted/included expired products",
+          "Fixed that copying a product with a \"Quantity unit stock\" not equal to its \"Default quantity unit purchase\" failed"
+        ],
+        "of": 21
+      },
       "version": "4.8.0-ls355"
     },
     "healthchecks": {
@@ -80,6 +121,14 @@
         }
       },
       "from": "docker.io/healthchecks/healthchecks:v5.0.3",
+      "notes": {
+        "all": "https://github.com/healthchecks/healthchecks/releases/tag/v5.0.3",
+        "before": [],
+        "new": [
+          "Update Docker base image to python:3.14.10-slim-trixie"
+        ],
+        "of": 1
+      },
       "version": "5.0.3"
     },
     "janitorr": {
@@ -94,6 +143,12 @@
         }
       },
       "from": "ghcr.io/schaka/janitorr:jvm-v2.2.2",
+      "notes": {
+        "all": "https://github.com/Schaka/janitorr/releases/tag/v2.2.2",
+        "before": [],
+        "new": [],
+        "of": 0
+      },
       "version": "2.2.2"
     },
     "mac-linux": {
@@ -123,6 +178,15 @@
         }
       },
       "from": "ghcr.io/alexta69/metube:2026.12.24",
+      "notes": {
+        "all": "https://github.com/alexta69/metube/releases/tag/2026.12.24",
+        "before": [],
+        "new": [
+          "Apply the SSRF guard to ffmpeg's own connections",
+          "Add upcoming streams that have no start time yet"
+        ],
+        "of": 2
+      },
       "version": "2026.12.24"
     },
     "myspeed": {
@@ -137,6 +201,17 @@
         }
       },
       "from": "docker.io/germannewsmaker/myspeed:1.0.9",
+      "notes": {
+        "all": "https://github.com/gnmyt/MySpeed/releases/tag/v1.0.9",
+        "before": [],
+        "new": [
+          "Issue-Templates übersetzt",
+          "Dokumentation auf Englisch übersetzt",
+          "Unterstützung neuer Sprachen",
+          "Optimierungen am Code"
+        ],
+        "of": 19
+      },
       "version": "1.0.9"
     },
     "recyclarr": {
@@ -151,6 +226,17 @@
         }
       },
       "from": "ghcr.io/recyclarr/recyclarr:9.2.0",
+      "notes": {
+        "all": "https://github.com/recyclarr/recyclarr/releases/tag/v9.2.0",
+        "before": [],
+        "new": [
+          "CLI: sync --format json prints the sync results as JSON for scripts, and list commands accept --format tsv",
+          "Web UI: Overview lists instances that need attention above the rest and can sync all instances.",
+          "Web UI: Text uses the Recursive typeface",
+          "Web UI: Links to the documentation in server warnings and errors show the page title, such as \"v9.0 upgrade guide\", instead of a raw address"
+        ],
+        "of": 9
+      },
       "version": "9.2.0"
     },
     "seerr": {
@@ -165,6 +251,17 @@
         }
       },
       "from": "ghcr.io/seerr-team/seerr:v3.5.2",
+      "notes": {
+        "all": "https://github.com/seerr-team/seerr/releases/tag/v3.5.2",
+        "before": [],
+        "new": [
+          "Patch GHSA-g9pp-m4jq-g5jr - Users with MANAGE_USERS can remove the ADMIN permission from administrators",
+          "Patch GHSA-849x-56wc-5rrv - Image-proxy path alias can fully consume shared configuration volume (Unauthenticated)",
+          "Patch GHSA-5jqc-qgm4-c26c - Authenticated self-service password change skips currentPassword because User.password is TypeORM select:false",
+          "Filter episodes by requested season ID"
+        ],
+        "of": 27
+      },
       "version": "3.5.2"
     },
     "stirling-pdf": {
@@ -179,6 +276,17 @@
         }
       },
       "from": "docker.io/stirlingtools/stirling-pdf:3.6.3",
+      "notes": {
+        "all": "https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.6.3",
+        "before": [],
+        "new": [
+          "Signers can choose their own stamp (name, image or saved signature) with a live preview",
+          "Sign into an existing signature field or drag a custom box",
+          "Signatures without a set position no longer overlap each other",
+          "Annotation tools now let you set colour, width, opacity etc before drawing, and remember your last used style"
+        ],
+        "of": 75
+      },
       "version": "3.6.3"
     }
   },

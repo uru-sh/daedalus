@@ -99,7 +99,7 @@ const rows = () => {
 
 /* ---- one address for every AI ---- */
 const THINGS = [
-  ["League of Legends", 1, 4, "“Should I take the dragon or push top?”"], ["Books", 1, 3, "“Put the next one in the series on my reader.”"],
+  ["Your game", 1, 4, "“Should I take the dragon or push top?”"], ["Books", 1, 3, "“Put the next one in the series on my reader.”"],
   ["Money", 0, 3, "“How much did we spend on food this month?”"], ["Age of Empires", 0, 3, "“Why did I lose that one?”"],
   ["Home", 0, 3, "“Did I leave the lights on?”"], ["Your own app", 0, 1, "“You built it on Sunday. It already knows how to use it.”"],
 ];

@@ -133,6 +133,16 @@ fn target(step: &Step) -> Option<&str> {
     }
 }
 
+/// The computer a step is for is asleep or off, and nothing was sent.
+#[derive(Debug)]
+pub struct Asleep;
+impl std::fmt::Display for Asleep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the computer is asleep or off; nothing was sent to it")
+    }
+}
+impl std::error::Error for Asleep {}
+
 /// Runs `work` and answers what Node answers.
 pub fn run(
     store: &mut Store,
@@ -191,9 +201,10 @@ pub fn run(
                     store.mark(run, None, t.now, landed)?;
                 }
             }
-            Err(e) if ahead.is_none() => {
+            Err(e) if ahead.is_none() || e.is::<Asleep>() => {
                 // Answered: a registry write is one transaction, a call to
-                // the controller's own API returns. The step did not land.
+                // the controller's own API returns, and nothing is sent to a
+                // computer that is asleep. The step did not land.
                 let known = if landed {
                     Settled::Applied
                 } else {

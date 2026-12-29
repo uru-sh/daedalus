@@ -219,6 +219,8 @@ pub struct Containers<M> {
     pids: Vec<u32>,
     /// How often each container ended lately.
     crashes: BTreeMap<String, Crashes>,
+    /// What was asked last could not be downloaded, because nobody answered.
+    pub offline: bool,
 }
 
 /// A container as `podman ps --format json` has it.
@@ -363,6 +365,7 @@ impl<M: Machine> Containers<M> {
             tested: crate::node::tested::list(),
             pids: Vec::new(),
             crashes: BTreeMap::new(),
+            offline: false,
         }
     }
 
@@ -884,6 +887,7 @@ impl<M: Machine> Containers<M> {
             if self.podman(&["image", "exists", image]).is_err() {
                 let layers = self.m.layers(image, architecture).map_err(|e| {
                     let from = image.split('/').next().unwrap_or(image);
+                    self.offline = e == checks::NO_ANSWER;
                     nothing_started(&match e == checks::NO_BUILD {
                         true => format!("{}.", tested::no_build(name, architecture)),
                         false => format!("{name} could not be downloaded from {from}: {e}."),
@@ -934,7 +938,12 @@ impl<M: Machine> Containers<M> {
         self.m
             .podman(&words(&["pull", "--quiet", reference]), None, PULL)
             .map(|_| ())
-            .map_err(|e| format!("{reference} was not pulled: {e}"))
+            .map_err(|e| {
+                // Podman's words do not say whose fault it was: ask the registry again.
+                let again = self.m.layers(reference, self.m.architecture());
+                self.offline = again.is_err_and(|e| e == checks::NO_ANSWER);
+                format!("{reference} was not pulled: {e}")
+            })
     }
 
     /// The image starts a small init process itself, which has to be the first
@@ -1479,7 +1488,10 @@ impl<M: Machine> Containers<M> {
         self.recover()?;
         let runs = self.state.current.iter().flat_map(|p| p.apps.keys());
         let runs: BTreeSet<_> = runs.cloned().collect();
-        for id in c.fresh.difference(&runs) {
+        // One that ran here has a key that opens what a person's own disk keeps.
+        let fresh = c.fresh.iter().filter(|id| self.had(id).is_none());
+        let fresh: BTreeSet<_> = fresh.cloned().collect();
+        for id in fresh.difference(&runs) {
             self.empty(id)?;
         }
         if self.state.current.is_some() || !plan.apps.is_empty() {
@@ -1487,7 +1499,7 @@ impl<M: Machine> Containers<M> {
             if did.is_err() && !self.m.stopping() {
                 let runs = self.state.current.iter().flat_map(|p| p.apps.keys());
                 let runs: BTreeSet<_> = runs.cloned().collect();
-                for id in c.fresh.difference(&runs) {
+                for id in fresh.difference(&runs) {
                     let gone = self.empty(id).and_then(|()| self.m.forget_secrets(id));
                     if let Err(e) = gone {
                         tracing::warn!(app = %id, error = %e, "containers: a start that failed left something");

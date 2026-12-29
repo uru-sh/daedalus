@@ -21,13 +21,9 @@ use crate::exceptions::Files;
 use crate::read::{split, Repo};
 use crate::rules::{is_test, only_in_tests};
 
-/// Where somebody chooses between apps: the first ones of a home, and the
-/// versions a server has proven. They may name an app, and have to work when it
-/// is not there: `dev.d/without.sh` builds everything without it.
-const CHOICES: [&str; 2] = [
-    "agent/src/controller/home/starters.json",
-    "nix/tested/list.json",
-];
+/// Where somebody chooses between apps: the first ones of a home. It may name
+/// an app, and has to work when that is not there: `dev.d/without.sh` builds everything without it.
+const CHOICES: [&str; 1] = ["agent/src/controller/home/starters.json"];
 
 /// Names that are also ordinary words here: `an app`, `the registry`. They
 /// count only as a whole quoted string or a whole part of a path: `"tv"`,
@@ -206,6 +202,8 @@ fn read(file: &str) -> bool {
             .any(|end| name.ends_with(end))
         && !recorded
         && name != "cases.json"
+        // Written by nix/tested/prove.sh, with the words of each app's maker.
+        && file != "nix/tested/list.json"
 }
 
 /// The text without its comments, line for line.
@@ -340,8 +338,9 @@ mod tests {
         assert_eq!(hits(&["seerr"], &text), 1);
         assert!(!read("agent/deploy/fixtures/apps.json"));
         assert!(!read("agent/Cargo.lock"));
+        assert!(!read("nix/tested/list.json") && read("nix/tested/prove.sh"));
         assert!(read("nix/tests/parts.nix") && read("ui/public/icon-tv.svg"));
-        assert!(read("agent/src/clock.rs") && !read("nix/tested/list.json"));
+        assert!(read("agent/src/clock.rs"));
     }
 
     #[test]

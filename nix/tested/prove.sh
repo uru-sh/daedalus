@@ -20,6 +20,10 @@
 # `data`, `comesFrom` and `needs` are written by hand. A new version keeps what
 # the one before said of where it may come from, and never that it opens the
 # same data: that is so of one version.
+#
+# `notes` is what the publisher says is new, made short (notes.jq), from the
+# releases of the project the catalog names. A version keeps them once they are
+# read; one without them is asked for again, and is as good.
 DAY=86400 HOUR=3600 GOOD_FOR=90
 [ $# -eq 2 ] || { echo "usage: prove-images CONFIG ENGINE" >&2; exit 2; }
 config=$1 engine=$2
@@ -40,6 +44,14 @@ done | jq -s '[.[] | .id as $id
       ((.things // {}) | to_entries[]
         | {(if .key == $id then .key else "\($id)-\(.key)" end): .value.from.at})]
   | add // {}' >"$work/public"
+# Where what is new is told, by pin; a first app's project is in its own file.
+for file in "$engine"/nix/modules/*/module.json "${folders[@]}" "$engine"/agent/src/controller/home/*.json; do
+  [ ! -e "$file" ] || cat "$file"
+done | jq -s '[.[] | .id as $id
+    | ((.components? // {})[] | select(.pin and .project) | {(.pin): .project}),
+      ((.things? // {}) | to_entries[] | select(.value.source.kind? == "github")
+        | {(if .key == $id then .key else "\($id)-\(.key)" end): .value.source.at})]
+  | add // {}' >"$work/projects"
 podman ps --format '{{.Image}} {{.StartedAt}} {{.Status}}' >"$work/running"
 # An entry whose module or folder left the catalog goes.
 jq --slurpfile p "$work/public" --slurpfile s "$engine/agent/src/controller/home/starters.json" '
@@ -168,6 +180,19 @@ while IFS=$'\t' read -r pin repository tag why; do
   mv "$work/next" "$work/list"
   echo "$pin: $tag, taken"
 done <"$work/asked"
+
+while IFS=$'\t' read -r pin project version; do
+  number=$(grep -oE '^[0-9]+(\.[0-9]+)*' <<<"$version") || continue
+  if curl -fsSL --max-time 30 "https://api.github.com/repos/$project/releases?per_page=100" >"$work/releases" \
+    && jq -c --arg number "$number" -f "$engine/nix/tested/notes.jq" "$work/releases" >"$work/notes" \
+    && [ -s "$work/notes" ]; then
+    jq --arg p "$pin" --slurpfile n "$work/notes" '.things[$p].notes = $n[0]' "$work/list" >"$work/next"
+    mv "$work/next" "$work/list"
+  else
+    echo "$pin: what is new in $number is not told in the releases of $project"
+  fi
+done < <(jq -r --slurpfile s "$work/projects" '.things | to_entries[] | select(.value.notes == null)
+  | $s[0][.key] as $project | select($project) | [.key, $project, .value.version] | @tsv' "$work/list")
 
 jq -r --slurpfile p "$work/public" '[.images | keys[] | select($p[0][.] == null)] | length
   | "\(.) more in the lock are not images of the public catalog, and stay out"' "$work/lock"

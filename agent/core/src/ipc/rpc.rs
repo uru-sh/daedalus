@@ -214,6 +214,8 @@ pub enum ErrorCode {
     Unsupported,
     /// Offered, but not possible right now (Claude remote control is off).
     Unavailable,
+    /// The computer it is for is asleep or off. Nothing was sent to it.
+    Asleep,
     /// Too many requests in flight on this connection.
     Busy,
     /// A line longer than the door's `MAX_LINE`; the connection is closed

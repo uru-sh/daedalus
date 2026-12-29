@@ -1,11 +1,12 @@
 import type { StatusDocument } from '../../host/controller/generated'
-import { called, hearsAsk, waiting, waitsForPress } from '../../lib/agent/updates'
+import { called, hearsAsk, newsOf, waiting, waitsForPress } from '../../lib/agent/updates'
 import { release } from '../../lib/format'
 import { Ago } from '../ago'
 import { NodeCommandButton } from '../node-command'
 import { plain } from '../this-computer/words'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
+import { WhatsNew } from '../whats-new'
 import { Group, Lines, PLACE, Setting } from './kit'
 import type { PolicyEditor } from './policy'
 import type { View } from './view'
@@ -33,8 +34,11 @@ function versionWords(s: StatusDocument, asked: string | null): { what: string; 
             ? `${name(ready)} waits here.`
             : `${name(ready)} is here and is installed soon.`,
     }
-  if (s.update_available !== null) return { what: `${name(s.update_available)} is on its way.` }
-  return { what: s.last_update_result === null ? 'Not checked yet.' : plain(s.last_update_result) }
+  // "Up to date" is of the look before; what it waits for is said in its own words.
+  const last = s.last_update_result
+  if (s.update_available !== null && (last === null || last === 'up to date'))
+    return { what: `${name(s.update_available)} is on its way.` }
+  return { what: last === null ? 'Not checked yet.' : plain(last) }
 }
 
 export function Updates({ v: { d, here }, ed }: { v: View; ed: PolicyEditor | null }) {
@@ -53,6 +57,7 @@ export function Updates({ v: { d, here }, ed }: { v: View; ed: PolicyEditor | nu
   const ready = waiting(s, here === null ? asked : null)
   const may = here === null || here.c.mayChange
   const { wrong, ...said } = versionWords(s, here === null ? asked : null)
+  const news = newsOf(s)
   const press = () => {
     if (ready === null) return
     if (here !== null) here.ask({ do: 'update', version: ready })
@@ -64,6 +69,11 @@ export function Updates({ v: { d, here }, ed }: { v: View; ed: PolicyEditor | nu
         name={`Daedalus ${name(s.version)}`}
         {...said}
         wrong={ed?.wrong('agentPin') ?? wrong}
+        below={
+          news !== null && (
+            <WhatsNew notes={news.notes} title={`New in ${name(news.build)}`} className="mt-3" />
+          )
+        }
       >
         {ready !== null ? (
           <Button

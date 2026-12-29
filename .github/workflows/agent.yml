@@ -63,6 +63,7 @@ on:
       - "nix/modules/*/**.rs"
       - "nix/modules/*/controller/**"
       - "nix/modules/*/machine/**"
+      - "nix/modules/**/code/**"
       - "dev"
       - "dev.d/**"
       - ".github/workflows/agent.yml"
@@ -85,6 +86,7 @@ on:
       - "nix/modules/*/**.rs"
       - "nix/modules/*/controller/**"
       - "nix/modules/*/machine/**"
+      - "nix/modules/**/code/**"
       - "dev"
       - "dev.d/**"
       - ".github/workflows/agent.yml"
@@ -710,9 +712,23 @@ jobs:
           draft="$(sed -n '/^\[package\.metadata\.release\]/,/^\[/p' agent/Cargo.toml | grep -cE '^draft *= *true' || true)"
           if [ "$draft" = 1 ]; then how="--draft"; else how="--latest"; fi
           echo "publishing $REF_NAME with $how"
+          # What is new, from the same notes as about.json, and under it how to install.
+          {
+            bash dev.d/notes.sh page "${REF_NAME#agent-v}"
+            cat <<'TEXT'
+
+          ## Install it
+
+          A computer that has Daedalus updates by itself, unless that is turned off there.
+
+          - **Mac** (macOS 13 or newer): open `daedalus-agent-macos.dmg`, drag the app into Applications and open it.
+          - **Windows** (x86_64), in PowerShell as an administrator: `irm https://daedalus.toscanini.me/install.ps1 | iex`
+          - **Linux** (with systemd; the tray is for x86_64): `curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh`
+          TEXT
+          } >notes.md
           gh release create "$REF_NAME" "$how" \
             --title "Daedalus $(jq -r .release dist/about.json) (build ${REF_NAME#agent-v})" \
-            --notes "Windows x86_64: the service and the tray. macOS 13 or newer (universal): Daedalus Agent.app — the disk image to download and open, and the app bundle installed agents update to. Linux (systemd distributions): the static service for x86_64 and aarch64, and the tray for x86_64 desktops. Installed agents look once a day, or when asked, and update by themselves unless that is turned off. New machines — a Mac: open \`$MAC_DMG_ASSET\`, drag the app into Applications and open it (headless: \`curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh\`), then Log in… from the menu bar; Windows, from an administrator PowerShell: \`irm https://daedalus.toscanini.me/install.ps1 | iex\`; Linux: \`curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh\` (with the controller's address and key fingerprint; see the Machines page)." \
+            --notes-file notes.md \
             dist/release.json dist/release.json.sig dist/about.json \
             "dist/$ASSET" "dist/$TRAY_ASSET" "dist/$MAC_BUNDLE_ASSET" "dist/$MAC_DMG_ASSET" \
             "dist/$LINUX_X64_ASSET" "dist/$LINUX_ARM_ASSET" "dist/$LINUX_TRAY_ASSET" \

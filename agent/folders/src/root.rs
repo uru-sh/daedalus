@@ -366,6 +366,7 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
         page_said,
         shown,
         versions,
+        code: brings,
         ..
     } = r;
     let (true, Some(app), Some(icon)) = (said.is_empty(), app, icon) else {
@@ -384,6 +385,7 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
         versions,
         files,
         code,
+        brings,
     };
     index.apps.insert(name.into(), entry);
 }

@@ -30,8 +30,8 @@ export type Service = {
 export type ModuleService = Service & {
   /** The entry of the Apps menu it stands under (lib/places.ts). */
   place: string
-  /** Its picture, `public/icon-<mark>.svg`. */
-  mark: string
+  /** Its picture, `public/icon-<mark>.svg`; a folder with an app.json has its own. */
+  mark?: string
 }
 
 export const MODULE_SERVICES: readonly ModuleService[] = Object.values(

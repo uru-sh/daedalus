@@ -12,8 +12,37 @@ pub(crate) fn notes() -> Value {
     manifests(&mut index()).remove("notes").unwrap()
 }
 
+/// An app that is told who came (nix/tests/folders-taken).
+pub(crate) fn badge() -> Value {
+    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/tests/folders-taken");
+    let mut index = Root::on_disk(From::Own, &at).walk();
+    manifests(&mut index).remove("badge").unwrap()
+}
+
+/// Notes with a part for assistants, which asks for a key and a file.
+pub(crate) fn notes_with_tools() -> Value {
+    let mut index = with(|app| {
+        app["things"]["tools"] = app["things"]["notes"].clone();
+        app["files"]["words"] = json!({"text": "all of them"});
+        app["secrets"]["pass"] = json!({"ask": "A key of Notes.", "optional": true});
+        app["needs"]["assistants"] =
+            json!({"optional": "Nobody asks it.", "run": "tools", "port": 9000});
+        app["runs"]["tools"] = json!({
+            "when": "assistants",
+            "internet": false,
+            "files": {"words": "/words"},
+            "environment": {"AT": "http://@part.notes.host@", "PASS": "@secret.pass@"},
+        });
+    });
+    assert_eq!(index.problems, []);
+    manifests(&mut index).remove("notes").unwrap()
+}
+
 /// Notes, with other words in its app.json.
 fn with(change: impl Fn(&mut Value)) -> Index {
+    with_files(change, &[])
+}
+fn with_files(change: impl Fn(&mut Value), more: &[(&str, Value)]) -> Index {
     let entry = &index().apps["notes"];
     let mut app = json!(entry.app);
     change(&mut app);
@@ -23,6 +52,9 @@ fn with(change: impl Fn(&mut Value)) -> Index {
     ]);
     for (name, text) in &entry.files {
         files.insert(format!("notes/{name}"), text.clone().into_bytes());
+    }
+    for (name, is) in more {
+        files.insert(format!("notes/{name}"), is.to_string().into_bytes());
     }
     Root::packed(From::Own, files).walk()
 }
@@ -34,6 +66,64 @@ fn ours_are_all_carried_out() {
     let mut index = Root::on_disk(From::Daedalus, &at).walk();
     manifests(&mut index);
     assert_eq!(index.problems, []);
+    // And its page is right with its own samples.
+    for (id, entry) in &index.apps {
+        assert_eq!(entry.page_says, Vec::<String>::new(), "{id}");
+    }
+}
+
+/// A file it is given inside a folder of its own: the folders on the way
+/// are that folder's owner's.
+#[test]
+fn a_file_inside_a_folder_is_its_owners() {
+    let of = |uid: u16, at: &str| {
+        let index = with(|app| {
+            app["folders"]["data"]["uid"] = uid.into();
+            app["runs"]["notes"]["files"]["rules"] = at.into();
+        });
+        let m = manifest_of(&index.apps["notes"]).unwrap();
+        let all = m["resources"].as_object().unwrap().values();
+        let inside = all.filter(|r| r.get("target").is_none());
+        let inside = inside.map(|r| format!("{} {}", r["folder"], r["uid"]));
+        inside.collect::<Vec<_>>()
+    };
+    let both = ["\"data/a\" 911", "\"data/a/b\" 911"];
+    assert_eq!(of(911, "/data/a/b/rules.txt"), both);
+    assert!(of(911, "/data/rules.txt").is_empty());
+    assert!(of(911, "/database/a/rules.txt").is_empty());
+    assert!(of(0, "/data/a/rules.txt").is_empty());
+}
+
+/// Tools for assistants, by a name that can be in an address.
+#[test]
+fn what_it_offers_to_assistants() {
+    let ask = |name: &str, need: Value, value: &str| {
+        let index = with(|app| {
+            app["name"] = name.into();
+            app["needs"]["assistants"] = need.clone();
+            app["runs"]["notes"]["environment"]["GIVEN"] = value.into();
+        });
+        assert_eq!(index.problems, []);
+        manifest_of(&index.apps["notes"])
+    };
+    let bare = json!({"optional": "Nobody asks it."});
+    let m = ask("My notes", bare.clone(), "").unwrap();
+    assert_eq!(
+        m["assistants"],
+        json!({
+            "name": "Mynotes", "about": "Keeps what you write, and finds it again.",
+            "run": "notes", "port": 8080, "path": "/mcp",
+        })
+    );
+    assert_eq!(
+        ask("筆記", bare.clone(), "").unwrap()["assistants"]["name"],
+        "notes"
+    );
+    let keyed = ask("Notes", bare, "@need.assistants.password@").unwrap_err();
+    assert_eq!(
+        keyed,
+        ["notes: needs.assistants.password is not carried out yet"]
+    );
 }
 
 /// One of ours whose code is in the program each computer runs.
@@ -69,7 +159,7 @@ fn code_of_ours_is_a_switch_a_page_tables_and_tools() {
     assert_eq!(m["kind"], "feature");
     assert_eq!(m["agent"]["protocol"], 2);
     assert_eq!(m["settings"]["machines"]["default"], true);
-    assert_eq!(m["needs"]["assistants"]["role"], "ai-gateway");
+    assert_eq!(m["needs"]["assistants"]["role"], "assistants");
     assert_eq!(m["needs"]["assistants"]["missing"], "degrade");
     let page = json!({"category": "gaming", "order": 30, "label": "Night Sky"});
     assert_eq!(m["faces"]["pages"]["sky"], page);
@@ -156,6 +246,54 @@ fn a_word_of_later_is_said() {
     assert_eq!(said, ["notes: addresses.admin is not carried out yet"]);
 }
 
+/// What a page asks is a call of the app's own, one service for each key,
+/// and no more of the answer than it takes.
+#[test]
+fn a_page_asks_its_own_app() {
+    assert_eq!(
+        notes()["calls"],
+        json!({
+            "services": {"s0": {"app": "notes"}},
+            "calls": {
+                "stats": {"service": "s0", "path": "/api/stats", "take": {"version": "about.version"}},
+                "all": {"service": "s0", "path": "/api/notes", "take": {
+                    "late": {"count": "notes", "where": {"due": {"before": "today"}}},
+                    "last": {"list": "notes", "fields": {"title": "title"}, "first": 1},
+                }},
+            },
+        })
+    );
+    let read = json!({"get": "/a", "key": {"header": "X-Api-Key", "secret": "key"}, "take": {
+        "open": {"count": ".", "where": {"done": {"is": null}}},
+    }});
+    let page = json!({"reads": {"a": read, "b": read, "c": {"get": "/c", "take": {"n": "n"}}}});
+    let answers = json!({"a": {"open": 0}, "b": {"open": 0}, "c": {"n": 1}});
+    let index = with_files(
+        |_| (),
+        &[
+            ("page.json", page),
+            ("samples/a.json", json!([])),
+            ("samples/b.json", json!([])),
+            ("samples/c.json", json!({"n": 1})),
+            ("samples/expect.json", answers),
+        ],
+    );
+    let entry = &index.apps["notes"];
+    assert!(entry.page_says.is_empty(), "{:?}", entry.page_says);
+    let calls = &manifest_of(entry).unwrap()["calls"];
+    let keyed =
+        json!({"app": "notes", "secret": "key", "auth": {"kind": "header", "name": "x-api-key"}});
+    assert_eq!(
+        calls["services"],
+        json!({"s0": keyed, "s1": {"app": "notes"}})
+    );
+    // A test for what is not there keeps its word.
+    assert_eq!(
+        calls["calls"]["b"]["take"]["open"]["where"],
+        json!({"done": {"is": null}})
+    );
+}
+
 /// Each need of the contract is met by somebody, named in what the app goes
 /// without, or stops the app. None is dropped in silence.
 #[test]
@@ -170,7 +308,9 @@ fn no_need_is_dropped_in_silence() {
         if optional {
             need["optional"] = "It does less.".into();
         }
+        // The password of an assistant is one of later, and has its own test.
         let gives = needs::gives(offer).first();
+        let gives = gives.filter(|_| offer != "assistants");
         let index = with(|app| {
             app["needs"] = json!({});
             app["needs"][offer] = need.clone();
@@ -224,11 +364,20 @@ fn a_folder_is_checked_alone() {
             .join("../../nix/tests")
             .join(f)
     };
-    let page = "Notes brings a page.json. This home does not draw it yet, and shows the page every app has";
     assert_eq!(
         check(&at("folders/notes")).unwrap(),
-        ["Notes is right", page]
+        [
+            "Notes is right",
+            "The page of Notes, with the samples:",
+            "  Notes",
+            "    Late  1, and warns",
+            "    - Buy salt",
+        ]
     );
+    // Whoever writes one wants its page too.
+    let none = json!({"boards": [{"title": "Notes", "rows": "all.nothing"}]});
+    let why = told(with_files(|_| (), &[("page.json", none)])).unwrap_err();
+    assert!(why[0].contains("all.nothing"), "{why:?}");
     assert_eq!(
         told(with(|app| {
             app["runs"]["notes"]["internet"] = false.into();

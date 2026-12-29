@@ -212,7 +212,11 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             let id = with(notes(), "app.json", "/id", json!("settings"));
             said(read(From::Own, &[("settings", id)]))
         }, "settings: Daedalus itself uses the name settings. Give this folder and its id another name, for example settings-2"),
-        (says::NOT_DRAWN, whole.apps["notes"].not_yet(),
+        (says::NOT_DRAWN, {
+            let mut tree = without("samples/");
+            tree.insert("page.json".into(), br#"{"own": "web"}"#.to_vec());
+            read(From::Own, &[("notes", tree)]).apps["notes"].not_yet()
+        },
             "Notes brings a page.json. This home does not draw it yet, and shows the page every app has"),
         (says::NOT_GIVEN, plain(app("/needs/graphics", json!({"runs": ["notes"], "optional": "Pictures take longer."}))),
             "Notes asks for a graphics chip. This home cannot give it yet. Pictures take longer"),
@@ -643,4 +647,117 @@ fn what_we_know_of_it_is_accepted_and_handed_to_nobody() {
         assert_eq!(json(&known), json(&plain));
         assert!(!json(&known).to_string().contains("AGENTS"));
     }
+}
+
+/// What is wrong with a page takes away only its boards. The app is whole, and
+/// says it where the boards would be.
+#[test]
+fn a_wrong_page_costs_the_page() {
+    let page = |path: &str, value: Value| with(notes(), "page.json", path, value);
+    let many = |what: Value, n: usize| json!(vec![what; n]);
+    let reads = |n: usize| -> Value {
+        let read = json!({"get": "/a", "take": {"a": "a"}});
+        (0..n).map(|i| (format!("r{i}"), read.clone())).collect()
+    };
+    let long = |n: usize| json!([{"title": "é".repeat(n)}]);
+    let board = |board: Value| page("/boards", json!([board]));
+    let fact = json!({"name": "Late", "value": "all.late"});
+    let line = |at: &str, value: &str| json!({"title": "A", "lines": [{"name": "B", "rows": "all.last", "at": at, "value": value}]});
+    let empty = |n| {
+        file(
+            "page.json",
+            json!({ "reads": reads(n) }).to_string().as_bytes(),
+        )
+    };
+    let list = |first: u32| json!({"list": "notes", "fields": {"title": "title"}, "first": first});
+    for (tree, wanted) in [
+        (file("page.json", b"{"), "this is not JSON"),
+        (
+            page("/colour", json!("red")),
+            "\"colour\" is not a word here",
+        ),
+        (without("samples/"), "\"samples/all.json\" is missing"),
+        (
+            file("samples/more.json", b"{}"),
+            "\"samples/more.json\" is not a file",
+        ),
+        (empty(9), "reads: this must be 8 at most"),
+        (
+            page("/boards", many(json!({"title": "A"}), 9)),
+            "boards: this must be 8 at most",
+        ),
+        (page("/boards", long(61)), "60 letters in a text at most"),
+        (
+            board(json!({"title": "A", "text": "é".repeat(301)})),
+            "300 letters in a text at most",
+        ),
+        (board(json!({"title": " "})), "a text that says something"),
+        (
+            board(json!({"title": "A", "facts": many(fact, 13)})),
+            "12 facts at most",
+        ),
+        (
+            page("/reads/all/take/last", list(201)),
+            "of the first 200 at most",
+        ),
+        (
+            page("/reads/all/take/last", list(0)),
+            "of the first 200 at most",
+        ),
+        (
+            page("/reads/all/get", json!(format!("/{}", "a".repeat(500)))),
+            "500 letters at most",
+        ),
+        (page("/reads/all/take", json!({})), "at least one value"),
+        // One that says who somebody is would open the app as them.
+        (
+            page(
+                "/reads/all/key",
+                json!({"header": "Remote-User", "secret": "key"}),
+            ),
+            "not one a sign-in sets",
+        ),
+        (
+            page(
+                "/reads/all/key",
+                json!({"header": "Cookie", "secret": "key"}),
+            ),
+            "not one a sign-in sets",
+        ),
+        // What stands where it cannot.
+        (
+            board(json!({"title": "A", "rows": "all.late"})),
+            "a list with fields",
+        ),
+        (
+            board(json!({"title": "A", "facts": [{"name": "B", "value": "all.last"}]})),
+            "one value, and it is a list",
+        ),
+        (board(line("day", "title")), "fields has no \"day\""),
+        (board(line("title", "size")), "fields has no \"size\""),
+    ] {
+        let index = read(From::Own, &[("notes", tree)]);
+        assert_eq!(index.problems, [], "{wanted}");
+        let notes = &index.apps["notes"];
+        assert!(notes.page.is_none() && notes.shown.is_none(), "{wanted}");
+        let said = &notes.page_says;
+        assert!(
+            said.iter().any(|s| s.contains(wanted)),
+            "{wanted}: {said:?}"
+        );
+        assert!(said.iter().all(|s| notes.not_yet().contains(s)));
+    }
+    assert!(!said(read(From::Own, &[("notes", empty(8))]))
+        .iter()
+        .any(|s| s.contains("at most")));
+    // A folder that is wrong too says all of it at once.
+    let both = with(
+        page("/colour", json!("red")),
+        "app.json",
+        "/hue",
+        json!("red"),
+    );
+    let index = read(From::Own, &[("notes", both)]);
+    assert!(index.apps.is_empty());
+    assert_eq!(index.problems.len(), 2);
 }

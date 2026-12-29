@@ -263,30 +263,6 @@
       "health.record.feeds"
     ]
   },
-  "health.pantry": {
-    "pages": [
-      "grocy"
-    ],
-    "off": false,
-    "keys": [
-      "chores",
-      "due",
-      "expired",
-      "gap",
-      "inStock",
-      "mcp",
-      "missing",
-      "overdue",
-      "releaseDate",
-      "tasks",
-      "version"
-    ],
-    "metric": "inputs",
-    "inputs": [
-      "health.pantry.grocy",
-      "health.pantry.feeds"
-    ]
-  },
   "home.house": {
     "pages": null,
     "off": true,
@@ -559,7 +535,6 @@
       "dns",
       "historyState",
       "hops",
-      "line",
       "proxy",
       "router",
       "services",

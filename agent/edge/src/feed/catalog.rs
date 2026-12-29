@@ -78,7 +78,6 @@ const CONTAINERS: &[&str] = &[
     include_str!("../../../../ui/src/modules/communications/feeds.json"),
     include_str!("../../../../ui/src/modules/database/feeds.json"),
     include_str!("../../../../ui/src/modules/gaming/feeds.json"),
-    include_str!("../../../../ui/src/modules/health/feeds.json"),
     include_str!("../../../../ui/src/modules/home/feeds.json"),
     include_str!("../../../../ui/src/modules/media/feeds.json"),
     include_str!("../../../../ui/src/modules/monitoring/feeds.json"),

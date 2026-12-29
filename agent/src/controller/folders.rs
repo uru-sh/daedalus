@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context, Result};
+use daedalus_folders::page::Board;
 use daedalus_folders::{walk, From, Index, Root, Tree};
 use daedalus_pins::{List, FORMAT};
 use daedalus_plan::folder;
@@ -42,6 +43,9 @@ pub struct Named {
     /// What this home does not do for it yet.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub says: Vec<String>,
+    /// What its page shows. The values come after (service/web/page_values.rs).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub boards: Vec<Board>,
 }
 
 pub fn folders() -> &'static Folders {
@@ -87,6 +91,7 @@ impl Folders {
             category: e.app.category.rail().into(),
             host: None,
             says: e.not_yet(),
+            boards: e.page.iter().flat_map(|p| p.boards.clone()).collect(),
         };
         self.index.apps.values().map(named).collect()
     }
@@ -160,6 +165,8 @@ mod tests {
         let named = all.named();
         let notes = named.iter().find(|n| n.id == "notes").unwrap();
         assert_eq!(notes.name, "Notes");
+        let boards = serde_json::json!(notes)["boards"].clone();
+        assert_eq!(boards[0]["facts"][0]["value"], "all.late");
         assert_eq!(all.picture("notes").unwrap().0, "image/svg+xml");
         assert!(all.picture("nobody").is_none());
     }

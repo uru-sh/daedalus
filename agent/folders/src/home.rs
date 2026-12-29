@@ -37,7 +37,8 @@ impl Index {
 
 impl Entry {
     /// What it is told of, and no home does yet: a part that needs no internet
-    /// has it all the same (17.12), its own page (17.2), and some jobs.
+    /// has it all the same (17.12), a page of its own, and some jobs. And what is
+    /// wrong with its page, which is not a reason to stop it.
     pub fn not_yet(&self) -> Vec<String> {
         let runs = &self.app.runs;
         let without = runs.iter().filter(|(_, r)| !r.internet);
@@ -46,11 +47,10 @@ impl Entry {
             who = vec![self.app.name.clone()];
         }
         let say = |name: &String| says::NOT_HELD.with(&[("name", name)]);
-        let page = self.page.iter().map(|_| not_drawn(&self.app.name));
-        let later = needs::LATER
-            .iter()
-            .filter(|o| **o != "assistants" || !self.has_tools());
-        let later = later.filter_map(|offer| {
+        let page = self.page.iter().filter(|p| p.own.is_some());
+        let page = page.map(|_| not_drawn(&self.app.name));
+        let page = page.chain(self.page_says.iter().cloned());
+        let later = needs::LATER.iter().filter_map(|offer| {
             let lost = self.app.needs.get(*offer)?.optional.as_ref()?;
             Some(says::NOT_GIVEN.with(&[
                 ("name", &self.app.name),
@@ -61,18 +61,13 @@ impl Entry {
         who.iter().map(say).chain(page).chain(later).collect()
     }
 
-    /// Code of ours answers an assistant itself.
-    pub fn has_tools(&self) -> bool {
-        self.brings.as_ref().is_some_and(|c| c.connector.is_some())
-    }
-
     /// Nobody said which version works.
     pub fn no_version(&self) -> String {
         says::NO_VERSION.with(&[("folder", &self.app.id)])
     }
 }
 
-/// `page.json` of an app or a group.
+/// A page that is the app's own, or a group's.
 pub fn not_drawn(name: &str) -> String {
     says::NOT_DRAWN.with(&[("name", &name)])
 }

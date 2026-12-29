@@ -1,0 +1,72 @@
+{
+  "version": 5,
+  "id": "grocy",
+  "name": "Grocy",
+  "about": "What food is in the house, what is about to go off, and the chores.",
+  "category": "health",
+  "things": {
+    "grocy": {
+      "from": { "kind": "image", "at": "docker.io/linuxserver/grocy" },
+      "source": { "kind": "github", "at": "grocy/grocy" }
+    },
+    "mcp": {
+      "from": { "kind": "image", "at": "ghcr.io/miguelangel-nubla/mcp-grocy" },
+      "source": { "kind": "github", "at": "miguelangel-nubla/mcp-grocy" }
+    }
+  },
+  "runs": {
+    "grocy": {
+      "internet": true,
+      "folders": { "config": "/config" },
+      "files": {
+        "auth-class": "/config/data/settingoverrides/AUTH_CLASS.txt",
+        "auth-header": "/config/data/settingoverrides/REVERSE_PROXY_AUTH_HEADER.txt"
+      }
+    },
+    "mcp": {
+      "when": "assistants",
+      "internet": false,
+      "files": { "tools": "/app/mcp-grocy.yaml" },
+      "environment": {
+        "GROCY_BASE_URL": "http://@part.grocy.host@",
+        "GROCY_API_KEY": "@secret.key@",
+        "ENABLE_HTTP_SERVER": "true",
+        "MCP_HTTP_TRANSPORT_ONLY": "true",
+        "HTTP_SERVER_PORT": "8080",
+        "SERIALIZE_STRUCTURED_TO_CONTENT": "true",
+        "LOG_LEVEL": "WARN"
+      }
+    }
+  },
+  "folders": { "config": { "keeps": "state", "uid": 911 } },
+  "files": {
+    "auth-class": { "text": "Grocy\\Middleware\\Auth\\ReverseProxyAuthMiddleware" },
+    "auth-header": { "text": "Remote-User" },
+    "tools": { "from": "files/tools.yaml" }
+  },
+  "addresses": {
+    "web": {
+      "run": "grocy",
+      "port": 80,
+      "health": "/login",
+      "signIn": "home",
+      "signedInAs": { "header": "Remote-User", "user": "admin" },
+      "open": { "headers": ["GROCY-API-KEY"] }
+    }
+  },
+  "needs": {
+    "assistants": {
+      "optional": "An assistant cannot read or change the stock.",
+      "run": "mcp",
+      "port": 8080,
+      "path": "/mcp",
+      "about": "Grocy household inventory, chores, shopping lists"
+    }
+  },
+  "secrets": {
+    "key": {
+      "ask": "A Grocy API key, for this page and for assistants. In Grocy: the wrench, Manage API keys, Add.",
+      "optional": true
+    }
+  }
+}

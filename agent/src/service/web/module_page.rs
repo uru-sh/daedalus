@@ -611,6 +611,7 @@ mod tests {
         for id in [
             "modules.tabs",
             "modules.page",
+            "modules.values",
             "modules.action_preview",
             "modules.action_run",
         ] {

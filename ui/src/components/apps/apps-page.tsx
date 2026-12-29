@@ -18,6 +18,7 @@ import { AppIcon } from '../controls'
 import { useEdges } from '../edges'
 import { usePlaying, useVerdict, useWaiting } from '../home/reads'
 import { Row, Rows } from '../home/rows'
+import { FrontBoards } from '../modules/app-boards'
 import { PageHead } from '../page'
 import { appTo, serviceTo } from '../shell/open'
 import { useModules } from '../tab-status'
@@ -300,7 +301,10 @@ export function AppsPage({
         <span className="hidden items-center gap-1.5 @max-[52rem]/page:flex">{tools}</span>
       </div>
       {parts.length > 0 ? (
-        <div className="flex flex-col gap-11">{parts}</div>
+        <div className="flex flex-col gap-11">
+          {parts}
+          {group !== null && asked === '' && <FrontBoards place={group} />}
+        </div>
       ) : (
         <div className="grid justify-items-center gap-1 py-20 text-center">
           <SearchIcon className="mb-3 size-6 text-muted-foreground" aria-hidden="true" />

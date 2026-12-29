@@ -1,11 +1,12 @@
 //! `page.json`: what the app's page asks it, and the boards that show it
-//! (contract, section 5). Here it is read and held against its samples.
+//! (contract, section 5). Here it is read and held against its samples. What is
+//! wrong with it takes away only the boards: the app runs, and its page says it.
 
 use crate::json::{self, At};
 use crate::says;
+use crate::take::{self, Take};
 use crate::{chars, Reading};
-use serde::de::value::MapAccessDeserializer;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt::Display;
@@ -15,6 +16,18 @@ type Map<T> = BTreeMap<String, T>;
 /// What page.json takes of the samples, and the day it is in them.
 const EXPECT: &str = "expect";
 const TODAY: &str = "today";
+
+// The most of each: a page is looked at, and an app is not trusted.
+const READS: usize = 8;
+pub const TAKES: usize = 16;
+const FIELDS: usize = 8;
+const TESTS: usize = 4;
+const BOARDS: usize = 8;
+const FACTS: usize = 12;
+const LINES: usize = 4;
+/// Letters of a name or a title, and of a text.
+const NAME: usize = 60;
+const TEXT: usize = 300;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -51,52 +64,24 @@ pub struct Key {
     pub header: String,
     pub secret: String,
 }
+impl Read {
+    pub fn address(&self) -> &str {
+        self.address.as_deref().unwrap_or("web")
+    }
+}
 
-/// A path, or a count, or a list.
-#[derive(Clone, Debug, Serialize)]
-#[serde(untagged)]
-pub enum Take {
-    Path(String),
-    Of(Of),
-}
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Of {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub count: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub list: Option<String>,
-    /// Of each one in the list, by the name it gets.
-    #[serde(default, skip_serializing_if = "Map::is_empty")]
-    pub fields: Map<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first: Option<u32>,
-    #[serde(default, rename = "where", skip_serializing_if = "Map::is_empty")]
-    pub only: Map<Test>,
-}
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Test {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub is: Option<Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub not: Option<Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub before: Option<Day>,
-}
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Day {
-    Today,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Board {
     pub title: String,
+    /// Also on the first page of the app's place in the menu.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub front: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub facts: Vec<Fact>,
-    /// A value that is a list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<Line>,
+    /// A value that is a list, whose fields are `title`, `text` and `value`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -112,94 +97,62 @@ pub struct Fact {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Unit>,
 }
+/// A chart: of each one in a list, its moment and its number.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Line {
+    pub name: String,
+    pub rows: String,
+    pub at: String,
+    pub value: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Unit>,
+}
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Unit {
     Bytes,
     Seconds,
     Percent,
-}
-
-impl<'de> Deserialize<'de> for Take {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct Either;
-        impl<'de> serde::de::Visitor<'de> for Either {
-            type Value = Take;
-            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("a path, a count or a list")
-            }
-            fn visit_str<E>(self, path: &str) -> Result<Take, E> {
-                Ok(Take::Path(path.into()))
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<Take, A::Error> {
-                Of::deserialize(MapAccessDeserializer::new(map)).map(Take::Of)
-            }
-        }
-        d.deserialize_any(Either)
-    }
+    Ms,
+    Mbps,
 }
 
 impl Page {
+    /// `chores.late`
+    fn taken(&self, value: &str) -> Option<&Take> {
+        let (read, take) = value.split_once('.')?;
+        self.reads.get(read)?.take.get(take)
+    }
     /// One of its tests is about the day it is.
-    fn asks_the_day(&self) -> bool {
+    pub fn asks_the_day(&self) -> bool {
         let mut takes = self.reads.values().flat_map(|r| r.take.values());
-        takes.any(|t| matches!(t, Take::Of(of) if of.only.values().any(|t| t.before.is_some())))
+        takes.any(Take::asks_the_day)
     }
 }
 
-/// `a.b` in a JSON answer, `.` for all of it. What is not there is nothing.
-fn at<'a>(answer: &'a Value, path: &str) -> &'a Value {
-    let words = path.split('.').filter(|w| !w.is_empty());
-    words.fold(answer, |v, word| match v {
-        Value::Array(all) => word
-            .parse::<usize>()
-            .ok()
-            .and_then(|i| all.get(i))
-            .unwrap_or(&Value::Null),
-        _ => &v[word],
-    })
+/// Says what is wrong at a place of page.json.
+struct Say<'a> {
+    file: At,
+    said: &'a mut Vec<String>,
 }
-
-impl Take {
-    /// Its value in an answer. `today`: `2026-12-28`.
-    pub fn of(&self, answer: &Value, today: &str) -> Value {
-        let of = match self {
-            Take::Path(path) => return at(answer, path).clone(),
-            Take::Of(of) => of,
-        };
-        let path = of.count.as_ref().or(of.list.as_ref());
-        let all = path.map(|p| at(answer, p)).and_then(Value::as_array);
-        let Some(all) = all else {
-            return Value::Null;
-        };
-        let left = all.iter().filter(|one| {
-            let mut tests = of.only.iter();
-            tests.all(|(path, test)| test.passes(at(one, path), today))
-        });
-        if of.count.is_some() {
-            return left.count().into();
+impl Say<'_> {
+    fn say(&mut self, what: &says::Sentence, place: &[&str], gaps: &[(&str, &dyn Display)]) {
+        let at = self.file.to(place);
+        let mut all: Vec<(&str, &dyn Display)> = vec![("at", &at)];
+        all.extend(gaps);
+        self.said.push(what.with(&all));
+    }
+    fn must(&mut self, ok: bool, place: &[&str], kind: &str) {
+        if !ok {
+            self.say(says::NOT_A, place, &[("kind", &kind)]);
         }
-        let first = of.first.map_or(usize::MAX, |n| n as usize);
-        let field = |one: &Value| -> Value {
-            let fields = of.fields.iter();
-            fields
-                .map(|(name, path)| (name.clone(), at(one, path).clone()))
-                .collect::<serde_json::Map<_, _>>()
-                .into()
-        };
-        left.take(first).map(field).collect::<Vec<_>>().into()
     }
-}
-
-impl Test {
-    fn passes(&self, value: &Value, today: &str) -> bool {
-        self.is.as_ref().is_none_or(|v| v == value)
-            && self.not.as_ref().is_none_or(|v| v != value)
-            && self.before.is_none_or(|Day::Today| {
-                // `2026-12-28 10:00` and `2026-12-28T10:00Z` begin with the day.
-                let day = value.as_str().and_then(|v| v.get(..10));
-                day.is_some_and(|day| day < today)
-            })
+    fn most(&mut self, got: usize, most: usize, place: &[&str], of: &str) {
+        self.must(got <= most, place, &format!("{most}{of} at most"));
+    }
+    fn no_such(&mut self, place: &[&str], what: &str, id: &str) {
+        self.say(says::NO_SUCH, place, &[("place", &what), ("id", &id)]);
     }
 }
 
@@ -209,11 +162,9 @@ pub fn read(r: &mut Reading) {
     let Some(page) = r.document::<Page>("page.json") else {
         return;
     };
-    let mut say = |what: &says::Sentence, place: &[&str], gaps: &[(&str, &dyn Display)]| {
-        let at = file.to(place);
-        let mut all: Vec<(&str, &dyn Display)> = vec![("at", &at)];
-        all.extend(gaps);
-        r.said.push(what.with(&all));
+    let mut to = Say {
+        file,
+        said: &mut r.said,
     };
     if r.group.is_some() {
         // It reads nothing itself: a value names the app first.
@@ -224,111 +175,137 @@ pub fn read(r: &mut Reading) {
             ("path", page.path.is_some()),
         ] {
             if said {
-                say(says::UNKNOWN_WORD, &[], &[("word", &word), ("hint", &"")]);
+                to.say(says::UNKNOWN_WORD, &[], &[("word", &word), ("hint", &"")]);
             }
         }
         r.page = Some(page);
         return;
     }
     let Some(app) = &r.app else { return };
-    let mut no_such = |place: &[&str], what: &str, id: &str| {
-        say(says::NO_SUCH, place, &[("place", &what), ("id", &id)]);
-    };
+    to.most(page.reads.len(), READS, &["reads"], "");
     for (name, read) in &page.reads {
-        let address = read.address.as_deref().unwrap_or("web");
+        let address = read.address();
         if !app.addresses.contains_key(address) {
-            no_such(&["reads", name], "app.json, addresses,", address);
+            to.no_such(&["reads", name], "app.json, addresses,", address);
         }
-        if let Some(key) = read
-            .key
-            .as_ref()
-            .filter(|k| !app.secrets.contains_key(&k.secret))
-        {
-            no_such(&["reads", name, "key"], "app.json, secrets,", &key.secret);
-        }
-    }
-    let known = |value: &str| {
-        let (read, take) = value.split_once('.').unwrap_or((value, ""));
-        page.reads
-            .get(read)
-            .is_some_and(|r| r.take.contains_key(take))
-    };
-    let facts = page.boards.iter().flat_map(|b| &b.facts).map(|f| &f.value);
-    let rows = page.boards.iter().filter_map(|b| b.rows.as_ref());
-    let values = facts.chain(rows).map(|v| ("boards", v));
-    let version = page.running_version.iter().map(|v| ("runningVersion", v));
-    for (place, value) in values.chain(version).filter(|(_, v)| !known(v)) {
-        no_such(&[place], "reads", value);
-    }
-    if let Some(own) = page
-        .own
-        .as_ref()
-        .filter(|a| !app.addresses.contains_key(*a))
-    {
-        no_such(&["own"], "app.json, addresses,", own);
-    }
-    if page.path.as_ref().is_some_and(|p| !chars::path(p)) {
-        say(says::NOT_A, &["path"], &[("kind", &"a path like /admin")]);
-    }
-    for (name, read) in &page.reads {
-        let place = ["reads", name, "get"];
-        let mut must = |ok: bool, place: &[&str], kind: &str| {
-            if !ok {
-                say(says::NOT_A, place, &[("kind", &kind)]);
-            }
-        };
-        // Its sample is a file of this name, beside `expect` and its `today`.
-        let own = chars::id(name) && !matches!(name.as_str(), EXPECT | TODAY);
-        let what = "a name like an id, and not expect or today";
-        must(own, &["reads", name], what);
-        must(chars::path(&read.get), &place, "a path like /api/stats");
+        reading(&mut to, name, read);
         if let Some(key) = &read.key {
-            let place = ["reads", name, "key"];
-            must(
-                chars::header(&key.header),
-                &place,
-                "in a header with a plain name",
-            );
+            if !app.secrets.contains_key(&key.secret) {
+                to.no_such(&["reads", name, "key"], "app.json, secrets,", &key.secret);
+            }
         }
-        for (name, take) in &read.take {
-            must(
-                chars::word(name),
-                &["reads", place[1], "take", name],
-                "a name of letters, digits, _ and -",
-            );
-            let Take::Of(of) = take else { continue };
-            let place = ["reads", place[1], "take", name];
-            let one = of.count.is_some() != of.list.is_some();
-            must(one, &place, "a count or a list, one of them");
-            let plain = of.count.is_none() || of.first.is_none() && of.fields.is_empty();
-            must(plain, &place, "a count without fields and first");
-            let one = |t: &Test| {
-                let tests = [t.is.is_some(), t.not.is_some(), t.before.is_some()];
-                tests.iter().filter(|t| **t).count() == 1
-            };
-            let tests = of.only.values().all(one);
-            must(tests, &place, "tests with one of is, not and before");
-        }
-    }
-    if page.own.is_some() && !(page.boards.is_empty() && page.reads.is_empty()) {
-        say(
-            says::TOGETHER,
-            &[],
-            &[("one", &"own"), ("other", &"boards")],
-        );
-    }
-    if page.own.is_none() && page.path.is_some() {
-        say(says::MISSING, &[], &[("word", &"own")]);
     }
     if !page.reads.is_empty() {
         for file in page.reads.keys().map(String::as_str).chain([EXPECT]) {
             let file = format!("samples/{file}.json");
             if !r.tree.contains_key(&file) {
-                say(says::MISSING, &["reads"], &[("word", &file)]);
+                to.say(says::MISSING, &["reads"], &[("word", &file)]);
             }
         }
     }
+    boards(&mut to, &page);
+    if let Some(own) = &page.own {
+        if !app.addresses.contains_key(own) {
+            to.no_such(&["own"], "app.json, addresses,", own);
+        }
+        if !(page.boards.is_empty() && page.reads.is_empty()) {
+            let both: [(&str, &dyn Display); 2] = [("one", &"own"), ("other", &"boards")];
+            to.say(says::TOGETHER, &[], &both);
+        }
+    } else if page.path.is_some() {
+        to.say(says::MISSING, &[], &[("word", &"own")]);
+    }
+    let path = page.path.as_ref().is_none_or(|p| chars::path(p));
+    to.must(path, &["path"], "a path like /admin");
     r.page = Some(page);
+}
+
+fn reading(to: &mut Say, name: &str, read: &Read) {
+    // Its sample is a file of this name, beside `expect` and its `today`.
+    let own = chars::id(name) && !matches!(name, EXPECT | TODAY);
+    let what = "a name like an id, and not expect or today";
+    to.must(own, &["reads", name], what);
+    let get = ["reads", name, "get"];
+    to.must(chars::path(&read.get), &get, "a path like /api/stats");
+    to.most(read.get.len(), 500, &get, " letters");
+    if let Some(key) = &read.key {
+        let plain = chars::sent_header(&key.header.to_ascii_lowercase());
+        let what = "in a header for a key, like X-Api-Key, and not one a sign-in sets";
+        to.must(plain, &["reads", name, "key"], what);
+    }
+    let some = !read.take.is_empty();
+    to.must(some, &["reads", name, "take"], "at least one value");
+    to.most(read.take.len(), TAKES, &["reads", name, "take"], "");
+    for (own, take) in &read.take {
+        let place = ["reads", name, "take", own];
+        let what = "a name of letters, digits, _ and -";
+        to.must(chars::word(own) && own.len() <= NAME, &place, what);
+        let Take::Of(of) = take else { continue };
+        let one = of.count.is_some() != of.list.is_some();
+        to.must(one, &place, "a count or a list, one of them");
+        let plain = of.count.is_none() || of.first.is_none() && of.fields.is_empty();
+        to.must(plain, &place, "a count without fields and first");
+        let first = of.first.is_none_or(|n| (1..=take::MOST).contains(&n));
+        to.must(
+            first,
+            &place,
+            &format!("of the first {} at most", take::MOST),
+        );
+        to.most(of.fields.len(), FIELDS, &place, " fields");
+        to.most(of.only.len(), TESTS, &place, " tests");
+        let one = |t: &take::Test| {
+            let tests = [t.is.is_some(), t.not.is_some(), t.before.is_some()];
+            tests.iter().filter(|t| **t).count() == 1
+        };
+        let tests = of.only.values().all(one);
+        to.must(tests, &place, "tests with one of is, not and before");
+    }
+}
+
+fn boards(to: &mut Say, page: &Page) {
+    to.most(page.boards.len(), BOARDS, &["boards"], "");
+    // What stands where: one value, or a list with these fields.
+    let mut stands: Vec<(&str, &str, Vec<&str>)> = Vec::new();
+    for board in &page.boards {
+        let place = ["boards", board.title.as_str()];
+        to.most(board.facts.len(), FACTS, &place, " facts");
+        to.most(board.lines.len(), LINES, &place, " lines");
+        let text = board.text.iter().map(|t| (t, TEXT));
+        let names = board.facts.iter().map(|f| &f.name);
+        let names = names.chain(board.lines.iter().map(|l| &l.name));
+        let names = names.chain([&board.title]).map(|n| (n, NAME));
+        for (text, most) in names.chain(text) {
+            to.must(
+                !text.trim().is_empty(),
+                &place,
+                "a text that says something",
+            );
+            to.most(text.chars().count(), most, &place, " letters in a text");
+        }
+        stands.extend(board.facts.iter().map(|f| ("boards", &*f.value, vec![])));
+        let rows = board.rows.iter();
+        stands.extend(rows.map(|r| ("boards", &**r, vec!["title"])));
+        let lines = board.lines.iter();
+        stands.extend(lines.map(|l| ("boards", &*l.rows, vec![&*l.at, &*l.value])));
+    }
+    let version = page.running_version.iter();
+    stands.extend(version.map(|v| ("runningVersion", &**v, vec![])));
+    for (place, value, wants) in stands {
+        let Some(take) = page.taken(value) else {
+            to.no_such(&[place], "reads", value);
+            continue;
+        };
+        match (take.fields(), wants.is_empty()) {
+            (None, true) => {}
+            (Some(_), true) => to.must(false, &[place, value], "one value, and it is a list"),
+            (None, false) => to.must(false, &[place, value], "a list with fields"),
+            (Some(has), false) => {
+                for field in wants.iter().filter(|w| !has.contains_key(**w)) {
+                    to.no_such(&[place, value], "fields", field);
+                }
+            }
+        }
+    }
 }
 
 /// The handler of `samples/`: what page.json takes of each is what
@@ -379,19 +356,22 @@ pub fn samples(r: &mut Reading) {
             let hint = says::hint(word, page.reads.keys().map(String::as_str));
             said.push(says::UNKNOWN_WORD.with(&[("at", &at), ("word", word), ("hint", &hint)]));
         }
+        let mut shown = serde_json::Map::new();
         for (name, read) in &page.reads {
             let Some(answer) = answers.get(name) else {
                 continue;
             };
-            for (value, take) in &read.take {
-                let got = take.of(answer, today);
-                let wanted = &expect[name][value];
-                if got != *wanted {
+            let got = take::all(&read.take, answer, today);
+            for value in read.take.keys() {
+                let (got, wanted) = (&got[value], &expect[name][value]);
+                if got != wanted {
                     let at = At::file(r.folder, "page.json").to(&[name, value]);
-                    said.push(says::SAMPLE.with(&[("at", &at), ("got", &got), ("wanted", wanted)]));
+                    said.push(says::SAMPLE.with(&[("at", &at), ("got", got), ("wanted", wanted)]));
                 }
             }
+            shown.insert(name.clone(), got);
         }
+        r.shown = Some(shown.into());
     }
     r.said.extend(said);
 }

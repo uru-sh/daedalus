@@ -1,5 +1,42 @@
 {
   "apps": {
+    "badge": {
+      "addresses": {
+        "web": {
+          "health": "/",
+          "isolated": true,
+          "port": 8080,
+          "run": "badge"
+        }
+      },
+      "folders": {},
+      "icon": "icons/badge",
+      "name": "Badge",
+      "route": {
+        "address": "web",
+        "door": "box",
+        "mayBePublic": true,
+        "name": "badge.example.org"
+      },
+      "runs": {
+        "badge": {
+          "environment": {},
+          "image": "docker.io/example/badge:1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "mounts": []
+        }
+      },
+      "signIn": {
+        "address": "web",
+        "as": {
+          "claim": "email",
+          "header": "Remote-User"
+        },
+        "description": "Is told who came.",
+        "groups": [
+          "admins"
+        ]
+      }
+    },
     "calibre-web": {
       "addresses": {
         "web": {
@@ -131,85 +168,6 @@
               "folder": "config",
               "target": "/config"
             }
-          ]
-        }
-      }
-    },
-    "grocy": {
-      "addresses": {
-        "web": {
-          "health": "/login",
-          "isolated": true,
-          "port": 80,
-          "run": "grocy",
-          "subnet": "10.89.252.0/24"
-        }
-      },
-      "files": {
-        "auth-class": {
-          "text": "Grocy\\Middleware\\Auth\\ReverseProxyAuthMiddleware"
-        },
-        "auth-header": {
-          "text": "Remote-User"
-        }
-      },
-      "folders": {
-        "config": {
-          "kind": "state",
-          "owner": "grocy",
-          "user": 911
-        },
-        "config/data": {
-          "kind": "state",
-          "owner": "grocy",
-          "user": 911
-        },
-        "config/data/settingoverrides": {
-          "kind": "state",
-          "owner": "grocy",
-          "user": 911
-        }
-      },
-      "icon": "icon-grocy.svg",
-      "name": "Grocy",
-      "route": {
-        "address": "web",
-        "door": "box",
-        "name": "grocy.example.org"
-      },
-      "runs": {
-        "grocy": {
-          "environment": {},
-          "image": "docker.io/linuxserver/grocy:1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000",
-          "mounts": [
-            {
-              "folder": "config",
-              "target": "/config"
-            },
-            {
-              "file": "auth-class",
-              "target": "/config/data/settingoverrides/AUTH_CLASS.txt"
-            },
-            {
-              "file": "auth-header",
-              "target": "/config/data/settingoverrides/REVERSE_PROXY_AUTH_HEADER.txt"
-            }
-          ]
-        }
-      },
-      "signIn": {
-        "address": "web",
-        "as": {
-          "header": "Remote-User",
-          "user": "admin"
-        },
-        "description": "Household inventory & chores",
-        "groups": [
-          "admins"
-        ],
-        "open": {
-          "headers": [
-            "GROCY-API-KEY"
           ]
         }
       }
@@ -975,12 +933,12 @@
     }
   },
   "homes": {
+    "badge": 1,
     "builds": 1,
     "calibre-web": 1,
     "cleanuparr": 1,
     "database/box": 1,
     "door/box": 1,
-    "grocy": 1,
     "healthchecks": 1,
     "janitorr": 1,
     "metube": 1,

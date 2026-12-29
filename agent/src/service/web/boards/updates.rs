@@ -159,7 +159,6 @@ const ICON_FILES: &[(&str, &str)] = &[
     ("gluetun", "/icon-gluetun.svg"),
     ("gmail", "/icon-gmail.svg"),
     ("grafana", "/icon-grafana.svg"),
-    ("grocy", "/icon-grocy.svg"),
     ("healthchecks", "/icon-healthchecks.svg"),
     ("hermes-agent", "/icon-hermes-agent.webp"),
     ("hevy", "/icon-hevy.webp"),

@@ -1,0 +1,5 @@
+[
+  { "id": 4, "serverId": 1001, "ping": 9, "download": 291.4, "upload": 96.2, "error": null, "type": "auto", "resultId": null, "time": 21, "created": "2026-12-28T12:07:00.000Z" },
+  { "id": 3, "serverId": null, "ping": -1, "download": -1, "upload": -1, "error": "Network unreachable", "type": "auto", "resultId": null, "time": 0, "created": "2026-12-28T11:07:00.000Z" },
+  { "id": 2, "serverId": 1001, "ping": 11, "download": 284.7, "upload": 95.8, "error": null, "type": "auto", "resultId": null, "time": 20, "created": "2026-12-28T10:07:00.000Z" }
+]

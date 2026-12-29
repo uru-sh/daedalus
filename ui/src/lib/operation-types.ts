@@ -305,6 +305,13 @@ export type ModulePage = {
   actions: { name: string; label: string }[]
 }
 
+/** What an app's boards show, by read: its values, or null where the app did not answer. */
+export type PageValues = {
+  reads: Record<string, Record<string, unknown> | null>
+  /** The reads this home has no key for. */
+  noKey: string[]
+}
+
 /** What a named action would do, and the binding its click must bring back. */
 export type ActionPreview = {
   module: string

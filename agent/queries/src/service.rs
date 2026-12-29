@@ -9,9 +9,9 @@ pub mod home;
 pub mod indexer;
 pub mod library;
 pub mod open_webui;
-pub mod pantry;
 mod projection;
 pub mod reader;
+pub mod record;
 pub mod registries;
 #[cfg(test)]
 mod registry;

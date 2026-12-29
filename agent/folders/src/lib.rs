@@ -10,6 +10,7 @@
 pub mod app;
 pub mod chars;
 pub mod code;
+mod drawn;
 pub mod group;
 pub mod home;
 pub mod json;
@@ -18,6 +19,7 @@ pub mod needs;
 pub mod page;
 mod root;
 pub mod says;
+pub mod take;
 pub mod versions;
 
 pub use root::Root;
@@ -79,6 +81,12 @@ pub struct Entry {
     pub picture: Vec<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<page::Page>,
+    /// What is wrong with it: then it has none, and the app runs all the same.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub page_says: Vec<String>,
+    /// What page.json takes of its samples.
+    #[serde(skip)]
+    pub shown: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub versions: Option<versions::Versions>,
     /// The texts `files` of app.json names, by the name in the folder.
@@ -101,6 +109,8 @@ pub struct GroupEntry {
     pub picture: Vec<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<page::Page>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub page_says: Vec<String>,
 }
 
 /// One folder that is not right, in one sentence.
@@ -123,6 +133,10 @@ pub struct Reading<'a> {
     /// The folders in it, for a group.
     inside: &'a [String],
     pub said: Vec<String>,
+    /// What is wrong with its page alone.
+    page_said: Vec<String>,
+    /// What the page takes of its samples.
+    shown: Option<serde_json::Value>,
     app: Option<app::App>,
     group: Option<group::Group>,
     icon: Option<&'static str>,
@@ -138,22 +152,27 @@ pub struct Kind {
     pub names: &'static [&'static str],
     pub read: fn(&mut Reading),
     pub required: Option<&'static says::Sentence>,
+    /// It is about the page: a mistake in it takes away only the boards.
+    pub page: bool,
 }
 
 const PICTURE: Kind = Kind {
     names: &["icon.svg", "icon.png"],
     read: picture,
     required: Some(says::NO_PICTURE),
+    page: false,
 };
 const PAGE: Kind = Kind {
     names: &["page.json"],
     read: page::read,
     required: None,
+    page: true,
 };
 const README: Kind = Kind {
     names: &["README.md"],
     read: |r| texts(r, "README.md"),
     required: None,
+    page: false,
 };
 /// What we know of it: traps, decisions, what waits. It may be there, and is
 /// handed to nobody: no page, no phone, no website, no build.
@@ -161,6 +180,7 @@ const AGENTS: Kind = Kind {
     names: &["AGENTS.md"],
     read: |_| (),
     required: None,
+    page: false,
 };
 
 /// All that is read of an app's folder. `app.json` is first: the others are
@@ -170,6 +190,7 @@ pub const KINDS: &[Kind] = &[
         names: &["app.json"],
         read: app::read,
         required: Some(says::NO_APP),
+        page: false,
     },
     PICTURE,
     PAGE,
@@ -177,16 +198,19 @@ pub const KINDS: &[Kind] = &[
         names: &["files/"],
         read: |r| texts(r, "files/"),
         required: None,
+        page: false,
     },
     Kind {
         names: &["samples/"],
         read: page::samples,
         required: None,
+        page: true,
     },
     Kind {
         names: &["versions.json"],
         read: versions::read,
         required: None,
+        page: false,
     },
     README,
     AGENTS,
@@ -194,6 +218,7 @@ pub const KINDS: &[Kind] = &[
         names: &["code/"],
         read: code::read,
         required: None,
+        page: false,
     },
 ];
 
@@ -203,6 +228,7 @@ pub const GROUP_KINDS: &[Kind] = &[
         names: &["group.json"],
         read: group::read,
         required: None,
+        page: false,
     },
     PICTURE,
     PAGE,
@@ -233,6 +259,8 @@ impl Reading<'_> {
             tree,
             inside,
             said: Vec::new(),
+            page_said: Vec::new(),
+            shown: None,
             app: None,
             group: None,
             icon: None,
@@ -265,7 +293,11 @@ impl Reading<'_> {
         }
         for kind in kinds {
             if kind.names.iter().any(|n| tops.contains(n)) {
+                let before = self.said.len();
                 (kind.read)(self);
+                if kind.page {
+                    self.page_said.extend(self.said.drain(before..));
+                }
             } else if let Some(why) = kind.required {
                 self.said.push(why.with(&[("folder", &self.folder)]));
             }
@@ -273,10 +305,18 @@ impl Reading<'_> {
                 return;
             }
         }
-        if self.said.len() > MANY {
-            self.said.truncate(MANY);
-            let more = says::MORE.with(&[("folder", &self.folder)]);
-            self.said.push(more);
+        if !self.page_said.is_empty() {
+            (self.page, self.shown) = (None, None);
+        }
+        if !self.said.is_empty() {
+            // The app does not run, so all of it is one list.
+            self.said.append(&mut self.page_said);
+        }
+        for said in [&mut self.said, &mut self.page_said] {
+            if said.len() > MANY {
+                said.truncate(MANY);
+                said.push(says::MORE.with(&[("folder", &self.folder)]));
+            }
         }
     }
 

@@ -225,3 +225,8 @@ impl<'de> Deserialize<'de> for Once {
         d.deserialize_any(Any).map(Once)
     }
 }
+
+/// A word whose value may be `null`: it was said, and serde would lose it.
+pub fn given<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
+}

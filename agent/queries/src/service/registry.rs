@@ -112,11 +112,6 @@ reads! {
     "ai.automation.n8n.v1" Web "/api/v1/executions?limit=250" ["cursor"] ["daily","window","flows","failures","partial","refused"];
     "ai.automation.n8n.v1" Web "/api/v1/workflows?limit=250" [] ["flows","failures","archived","workflowsRefused"];
     // Health
-    "health.pantry.grocy.v1" Web "/api/stock/volatile?days=3" [] ["missing","due","overdue","expired"];
-    "health.pantry.grocy.v1" Web "/api/system/info" [] ["version","releaseDate"];
-    "health.pantry.grocy.v1" Web "/api/stock" [] ["inStock"];
-    "health.pantry.grocy.v1" Web "/api/chores" [] ["chores"];
-    "health.pantry.grocy.v1" Web "/api/tasks" [] ["tasks"];
     "health.record.rag.v1" Web "/health" [] ["health"];
     // System (6.1.4)
     "registry.images.zot.v1" Web "/v2/_catalog" [] ["repositories","cachedRepos","reachable"];

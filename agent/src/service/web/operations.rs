@@ -444,6 +444,7 @@ const HANDLERS: &[(&str, Handler)] = &[
     ("integrations.screen", super::frames::screen_entry),
     ("modules.tabs", super::tabs::tabs_entry),
     ("modules.page", super::module_page::page_entry),
+    ("modules.values", super::page_values::entry),
     ("modules.action_preview", super::module_page::preview_entry),
     ("modules.action_run", super::module_page::run_entry),
     // An app on another computer (card 11.6).

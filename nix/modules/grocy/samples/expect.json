@@ -1,0 +1,8 @@
+{
+  "today": "2026-12-28",
+  "info": { "version": "4.8.0" },
+  "stock": { "all": 3 },
+  "soon": { "due": 1, "overdue": 1, "expired": 0, "missing": 2 },
+  "chores": { "all": 3, "late": 1 },
+  "tasks": { "open": 2, "late": 1 }
+}

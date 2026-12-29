@@ -137,7 +137,6 @@ export const PLACES: readonly Place[] = [
       item('health', 'Food and fitness', Dumbbell, 'health food training', [
         'apps:health',
         'health/record',
-        'health/pantry',
         'health/training',
         'health/nutrition',
       ]),
@@ -439,7 +438,6 @@ const WORDS: Record<string, string> = {
   'system/claude': 'claude code sessions remote control',
   'system/t3code': 't3 code agents',
   'health/record': 'getbased blood labs',
-  'health/pantry': 'grocy food stock shopping',
   'health/training': 'hevy gym workouts',
   'health/nutrition': 'yazio calories meals',
   'communications/proton': 'email mail proton bridge inbox',

@@ -208,13 +208,22 @@ impl Starter {
             .collect()
     }
 
+    /// A part that is for a need the app can go without.
+    fn waits(&self, run: &str) -> bool {
+        !self.manifest["runs"][run]["when"].is_null()
+    }
+
     /// What it runs on a computer of `architecture`, from `tested` unless its
-    /// folder says it. None when a program of it has no build there.
+    /// folder says it. None when a program of it has no build there. A part that
+    /// waits for a need is left out instead: the app runs without it.
     fn images(&self, tested: &List, architecture: &str) -> Option<Images> {
         let (list, system) = (self.own.as_deref().unwrap_or(tested), system(architecture));
-        let programs = self.programs().into_keys().map(|pin| {
-            let (release, build) = Tested(list).first(pin, system)?;
-            Some((pin.to_owned(), (release.image(system)?, build.clone())))
+        let programs = self.programs().into_iter().filter_map(|(pin, run)| {
+            let found = Tested(list).first(pin, system);
+            let image = found.and_then(|(release, build)| {
+                Some((pin.to_owned(), (release.image(system)?, build.clone())))
+            });
+            (image.is_some() || !self.waits(run)).then_some(image)
         });
         programs.collect()
     }
@@ -341,10 +350,11 @@ fn chosen<'a>(
         let image = |(pin, run): (&str, &str)| {
             let runs = app.and_then(|a| a.runs.iter().find(|r| r.name == run));
             let tested = || Some(tested.as_ref()?.get(pin)?.0.clone());
-            let image = runs.map(|r| r.image.clone()).or_else(tested)?;
-            Some((pin.to_owned(), image))
+            let image = runs.map(|r| r.image.clone()).or_else(tested);
+            let image = image.map(|i| (pin.to_owned(), i));
+            (image.is_some() || !s.waits(run)).then_some(image)
         };
-        let images: Option<_> = s.programs().into_iter().map(image).collect();
+        let images: Option<_> = s.programs().into_iter().filter_map(image).collect();
         Some((s, images?))
     })
     .collect()

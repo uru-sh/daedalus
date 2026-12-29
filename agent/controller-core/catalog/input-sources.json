@@ -24,8 +24,6 @@
   "gaming.minecraft.feeds": "feed",
   "gaming.minecraft.profiles": "feed",
   "health.nutrition.feeds": "feed",
-  "health.pantry.feeds": "feed",
-  "health.pantry.grocy": "modules+feed",
   "health.record.feeds": "feed",
   "health.record.rag": "modules",
   "health.training.feeds": "feed",

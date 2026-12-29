@@ -51,8 +51,12 @@ pub fn read(from: From, folders: &[(&str, Tree)]) -> Index {
     }
     Root::packed(from, all).walk()
 }
+/// All that is wrong: with a folder, and with a page alone.
 pub fn said(index: Index) -> Vec<String> {
-    index.problems.into_iter().map(|p| p.says).collect()
+    let folders = index.problems.into_iter().map(|p| p.says);
+    let apps = index.apps.into_values().flat_map(|e| e.page_says);
+    let groups = index.groups.into_values().flat_map(|g| g.page_says);
+    folders.chain(apps).chain(groups).collect()
 }
 pub fn own(tree: Tree) -> Vec<String> {
     said(read(From::Own, &[("notes", tree)]))

@@ -790,7 +790,7 @@ fn what_it_cannot_do_is_refused_before_a_pull() {
     assert!(!why.contains("memoryMb"), "{why}");
 }
 
-/// The plan nix's own tests write: Grocy needs to be told who signed in.
+/// The plan nix's own tests write, and an app in it that has to be told who signed in.
 #[test]
 fn the_engine_s_plans_are_carried_or_refused_by_field() {
     let doc: Value = serde_json::from_str(include_str!("../../../../nix/tests/plan.json")).unwrap();
@@ -828,8 +828,8 @@ fn the_engine_s_plans_are_carried_or_refused_by_field() {
     assert!(why.contains(&help), "{why}");
     assert_eq!(f.0.borrow().folders[given], "alice");
     let did = f.0.borrow().did.len();
-    let why = run(&f, &one("grocy")).unwrap_err();
-    assert!(why.contains("apps.grocy.signIn.as"), "{why}");
+    let why = run(&f, &one("badge")).unwrap_err();
+    assert!(why.contains("apps.badge.signIn.as"), "{why}");
     assert_eq!(f.0.borrow().did.len(), did);
 }
 

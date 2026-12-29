@@ -11,6 +11,8 @@ let
   places = lib.importJSON ./places.json;
   placeOf = import ../lib/plan/places.nix { inherit lib; } { inherit (places) root places; };
   fails = value: !(builtins.tryEval (builtins.deepSeq value true)).success;
+  id = "metube";
+  app = document.apps.metube;
   with' = change: lib.recursiveUpdate document { apps.metube = change; };
   # What no manifest word asks for yet, rendered.
   rendered =
@@ -40,7 +42,15 @@ let
       }
       "metube"
       (
-        lib.recursiveUpdate document.apps.metube {
+        lib.recursiveUpdate app {
+          assistants = {
+            name = "Films";
+            about = "What to watch.";
+            run = id;
+            port = 9000;
+            path = "/mcp";
+            to = "gateway";
+          };
           secrets.env = {
             source = "entered";
             variable = "KEY";
@@ -75,8 +85,8 @@ let
         }
       );
   container = rendered.virtualisation.oci-containers.containers.metube;
-  # A runner that cannot tell an app who passed the gate: it refuses Grocy
-  # and takes the others.
+  # A runner that cannot tell an app who passed the gate: it refuses the ones
+  # that have to be told, and takes the others.
   plain = {
     name = "plain";
     supports = nixos.supports // {
@@ -143,7 +153,7 @@ assert
   ];
 # Each piece is what it is here; one with a secret in it is not in the store.
 assert
-  removeAttrs container.environment (lib.attrNames document.apps.metube.runs.metube.environment) == {
+  removeAttrs container.environment (lib.attrNames app.runs.${id}.environment) == {
     AT = "a http://radarr:7878/x";
     FROM = "the network of traefik";
   };
@@ -159,6 +169,16 @@ assert
     "--shm-size=1g"
     "--stop-timeout=30"
   ];
+# What it offers to assistants is reached by the one that hands it on alone.
+assert
+  rendered.fleet.services.connectors == {
+    Films = {
+      url = "http://${id}:9000/mcp";
+      description = "What to watch.";
+    };
+  };
+assert rendered.fleet.networkRuns.gateway.attachments == [ "tools-${id}" ];
+assert lib.elem "tools-${id}" rendered.fleet.networkRuns.${id}.attachments.content;
 # NixOS builds what the plan says, and stops where there is none or where the
 # app would answer at another address than the plan's.
 assert !stops { };
@@ -215,7 +235,7 @@ assert
   && !(ryot ? SERVER_SMTP_SERVER)
   && ryot ? FRONTEND_URL
   && !(c.systemd.services ? ryot-smtp-env)
-  && !lib.any (lib.hasInfix "runs without") host.config.warnings;
+  && !lib.any (lib.hasInfix "runs without mail") host.config.warnings;
 assert stops { fleet.modules.app-db.enable = lib.mkForce false; };
 assert stops { fleet.webApps.metube.hostname = lib.mkForce "elsewhere.example.org"; };
 # Who can open an app is what the site chose, and starts as its own devices.

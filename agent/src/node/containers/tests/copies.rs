@@ -3,6 +3,7 @@
 //! folder, one letter each, and that an older one cannot open what a newer
 //! one wrote.
 
+use super::goes::order;
 use super::versions::{list_with, move_on, moved, runs, with_list};
 use super::*;
 use crate::node::containers::copies::{until, TURNS_OVER};

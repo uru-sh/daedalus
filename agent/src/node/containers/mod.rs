@@ -59,18 +59,20 @@ use crate::core::shared::Shared;
 use crate::node::checks;
 use crate::node::{asks, front};
 use crate::os::containers as os;
-use crate::util::{mint_id, write_atomic, Access, LockExt, Shutdown};
+use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
 #[cfg(unix)]
 pub mod calls;
 mod change;
 mod copies;
+mod files;
 mod goes;
 mod render;
 mod runner;
 mod state;
 pub mod tested;
 
+pub use files::*;
 pub use render::PORTS;
 pub use runner::{carries, Containers, Look, Machine, Ready};
 pub use state::{ContainersLast, State};
@@ -151,171 +153,6 @@ pub fn forget() {
     if let Err(e) = switch(false) {
         tracing::error!(error = %e, "containers: the switch was not turned off");
     }
-}
-
-// ── the files ─────────────────────────────────────────────────────────────
-
-pub fn load(dir: &Path) -> Result<State, String> {
-    let state: State = record(&dir.join("state.json"))?;
-    Ok(state.with(record(&dir.join("copies.json"))?))
-}
-
-fn record<T: Default + serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
-    match std::fs::read(path) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|e| {
-            format!("the record of what runs here cannot be read, so nothing is touched: {e}")
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
-        Err(e) => Err(format!("the record of what runs here: {e}")),
-    }
-}
-
-pub fn save(state: &State) -> Result<(), String> {
-    save_at(&dir(), state)
-}
-
-fn save_at(dir: &Path, state: &State) -> Result<(), String> {
-    let (record, kept) = state.apart();
-    let kept_at = dir.join("copies.json");
-    let text = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
-    let copies = serde_json::to_vec_pretty(&kept).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(dir)
-        .and_then(|()| match kept.is_empty() && !kept_at.exists() {
-            true => Ok(()),
-            false => write_atomic(&kept_at, &copies, Access::Private),
-        })
-        .and_then(|()| write_atomic(&dir.join("state.json"), &text, Access::Private))
-        .map_err(|e| e.to_string())
-}
-
-/// Where the folders that are not in the Daedalus folder are.
-pub fn places() -> Result<Places, String> {
-    places_at(&dir())
-}
-
-pub fn places_at(dir: &Path) -> Result<Places, String> {
-    match std::fs::read(dir.join("places.json")) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|e| {
-            format!("the record of where folders are cannot be read, so nothing is touched: {e}")
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Places::default()),
-        Err(e) => Err(format!("the record of where folders are: {e}")),
-    }
-}
-
-pub fn save_places(places: &Places) -> Result<(), String> {
-    save_places_at(&dir(), places)
-}
-
-fn save_places_at(dir: &Path, places: &Places) -> Result<(), String> {
-    let text = serde_json::to_vec_pretty(places).map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(dir)
-        .and_then(|()| write_atomic(&dir.join("places.json"), &text, Access::Private))
-        .map_err(|e| e.to_string())
-}
-
-fn secret_file(dir: &Path, app: &str, name: &str) -> PathBuf {
-    dir.join("secrets").join(app).join(format!("{name}.env"))
-}
-
-/// A secret's lines; None when it is not here. `app` and `name` are IDs of a
-/// plan that was checked (render.rs `refusals`).
-pub fn secret(app: &str, name: &str) -> Result<Option<String>, String> {
-    match std::fs::read_to_string(secret_file(&dir(), app, name)) {
-        Ok(t) => Ok(Some(t)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("apps.{app}.secrets.{name}: {e}")),
-    }
-}
-
-/// Keep a secret's lines, `NAME=value`.
-pub fn put_secret(app: &str, name: &str, lines: &str) -> Result<(), String> {
-    put_secret_at(&dir(), app, name, lines)
-}
-
-fn put_secret_at(dir: &Path, app: &str, name: &str, lines: &str) -> Result<(), String> {
-    let file = secret_file(dir, app, name);
-    std::fs::create_dir_all(file.parent().unwrap_or(&file))
-        .and_then(|()| write_atomic(&file, lines.as_bytes(), Access::Private))
-        .map_err(|e| format!("apps.{app}.secrets.{name} was not kept: {e}"))?;
-    // `write_atomic` flushed the app's folder; those above it may be new too.
-    for above in file.ancestors().skip(2).take(3) {
-        if let Ok(d) = std::fs::File::open(above) {
-            let _ = d.sync_all();
-        }
-    }
-    Ok(())
-}
-
-/// One value that was brought here for nothing.
-pub fn drop_secret(app: &str, name: &str) {
-    let _ = std::fs::remove_file(secret_file(&dir(), app, name));
-}
-
-/// Where a secret's value is, for the words that ask for it back.
-pub fn secret_path(app: &str, name: &str) -> String {
-    secret_file(&dir(), app, name).display().to_string()
-}
-
-/// When this machine made a secret, as its note says; None only when there is
-/// no note. One that cannot be read is still a note.
-pub fn made(app: &str, name: &str) -> Option<String> {
-    made_at(&dir(), app, name)
-}
-
-fn made_at(dir: &Path, app: &str, name: &str) -> Option<String> {
-    match std::fs::read_to_string(secret_file(dir, app, name).with_extension("made")) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        note => Some(note.unwrap_or_default().trim().into()),
-    }
-}
-
-/// Note that a secret's value was made here, at the time its file has.
-pub fn note_made(app: &str, name: &str) -> Result<(), String> {
-    note_made_at(&dir(), app, name)
-}
-
-fn note_made_at(dir: &Path, app: &str, name: &str) -> Result<(), String> {
-    let file = secret_file(dir, app, name);
-    let when = std::fs::metadata(&file)
-        .and_then(|m| m.modified())
-        .map_err(|e| e.to_string())?;
-    let when = when.duration_since(SystemTime::UNIX_EPOCH);
-    let when = crate::time::rfc3339_of(when.map_or(0, |d| d.as_secs()));
-    let note = file.with_extension("made");
-    write_atomic(&note, format!("{when}\n").as_bytes(), Access::Private).map_err(|e| e.to_string())
-}
-
-/// The apps that have secrets here.
-pub fn with_secrets() -> Vec<String> {
-    let all = std::fs::read_dir(dir().join("secrets"));
-    let names = all.into_iter().flatten().flatten();
-    names
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect()
-}
-
-/// All of an app's secrets and their notes gone. `app` was checked (goes.rs).
-pub fn forget_secrets(app: &str) -> Result<(), String> {
-    forget_secrets_at(&dir(), app)
-}
-
-fn forget_secrets_at(dir: &Path, app: &str) -> Result<(), String> {
-    let all = dir.join("secrets");
-    match std::fs::remove_dir_all(all.join(app)) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        gone => gone.map_err(|e| e.to_string())?,
-    }
-    if let Ok(d) = std::fs::File::open(all) {
-        let _ = d.sync_all();
-    }
-    Ok(())
-}
-
-/// Make a secret's value and keep it.
-pub fn mint_secret(app: &str, name: &str, variable: &str) -> Result<(), String> {
-    let value: String = (0..4).map(|_| mint_id()).collect();
-    put_secret(app, name, &format!("{variable}={value}\n"))
 }
 
 /// A GET of `path` came back under 500, from where `os::connect` leads.

@@ -221,7 +221,7 @@
     "apps: agent/src/controller/image_update/maintenance/site_migration/schema.rs": 5,
     "apps: agent/src/controller/image_update/maintenance/site_migration/tests.rs": 5,
     "apps: agent/src/controller/line/tests.rs": 1,
-    "apps: agent/src/controller/line/tests/orders.rs": 32,
+    "apps: agent/src/controller/line/tests/orders.rs": 29,
     "apps: agent/src/controller/line/tests/visits.rs": 1,
     "apps: agent/src/core/allow.rs": 1,
     "apps: agent/src/ipc/local/tests.rs": 1,

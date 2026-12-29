@@ -34,7 +34,7 @@ describe('how an app on another computer stands', () => {
     })
   })
   it('waits for the internet of a computer, which refused nothing', () => {
-    const said = 'Memos could not be downloaded from ghcr.io: it does not answer now.'
+    const said = 'It could not be downloaded from ghcr.io: it does not answer now.'
     const p = at({ now: 'waiting', data: false, said })
     expect(says(p)).toEqual({
       dot: 'run',

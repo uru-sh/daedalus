@@ -178,6 +178,15 @@ fn ends_with(side: &Side, key: &str, end: &str, secs: u64) {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+fn runs_there(node: &Side) {
+    node.wait("apps", &up("notes", 1), 5);
+}
+
+fn nothing_there(node: &Side) {
+    has(node, "apps", "runs  folders  secrets  ", 5);
+}
+
 fn has(side: &Side, key: &str, part: &str, secs: u64) {
     let started = Instant::now();
     while !side.all(key).last().is_some_and(|l| l.contains(part)) {
@@ -197,7 +206,7 @@ fn an_app_is_started_stopped_and_removed_on_the_computer_a_person_picked() {
     assert!(node.is("apps", NOTHING));
     home.tell(&format!("put notes {studio}"));
     home.wait("placed", RUNS, 30);
-    node.wait("apps", &up("notes", 1), 5);
+    runs_there(&node);
     // What was entered is at the computer, and no more at home.
     let everywhere = |dir: &str, deep: &str| {
         let text = std::fs::read_to_string(world.dir.join(dir).join(deep));
@@ -286,7 +295,7 @@ fn a_computer_that_is_away_does_it_when_it_is_back_and_once() {
     let mut node = world.node("a", &a, &world.at());
     node.tell("apps_on -");
     home.wait("placed", RUNS, 40);
-    node.wait("apps", &up("notes", 1), 5);
+    runs_there(&node);
     // Its apps run on without the home.
     home.kill();
     std::thread::sleep(Duration::from_secs(1));
@@ -316,7 +325,7 @@ fn a_computer_without_internet_waits_and_does_it_when_there_is() {
     home.tell(&format!("put notes {}", on(&a, "studio")));
     has(&home, "placed", "does not answer now", 30);
     has(&home, "placed", "notes Waiting", 1);
-    has(&node, "apps", "runs  folders  secrets  ", 5);
+    nothing_there(&node);
     // A person who does not want to wait has the last word.
     home.tell("off notes");
     home.wait("placed", "", 40);
@@ -324,7 +333,7 @@ fn a_computer_without_internet_waits_and_does_it_when_there_is() {
     has(&home, "placed", "does not answer now", 30);
     node.tell("lacks nothing");
     home.wait("placed", RUNS, 70);
-    node.wait("apps", &up("notes", 1), 5);
+    runs_there(&node);
 }
 
 #[test]
@@ -359,7 +368,7 @@ fn a_person_reads_why_it_does_not_run_there_and_nothing_is_left() {
     std::thread::sleep(Duration::from_millis(100));
     home.tell(&format!("put notes {studio}"));
     has(&home, "placed", "Its owner did not let it run apps", 30);
-    has(&node, "apps", "runs  folders  secrets  ", 5);
+    nothing_there(&node);
     // It was never there, so another computer may have it.
     let b = one();
     home.tell(&format!("known {studio} {}", on(&b, "laptop")));
@@ -409,7 +418,7 @@ fn an_order_counts_once_and_only_from_the_home_that_holds_the_settings() {
     );
     assert!(node.is("apps", NOTHING));
     order(100, "home", "Done");
-    node.wait("apps", &up("notes", 1), 5);
+    runs_there(&node);
     // The same one again, and an older one.
     order(100, "home", "Done");
     order(99, "home", "Old");
@@ -472,7 +481,7 @@ fn an_older_computer_is_sent_nothing() {
     node.kill();
     let node = world.node("a", &a, &world.at());
     home.wait("placed", RUNS, 40);
-    node.wait("apps", &up("notes", 1), 5);
+    runs_there(&node);
 }
 
 #[test]

@@ -213,6 +213,7 @@ fn a_plan_is_root_s_to_give_and_only_where_apps_are_on() {
     let plan = serde_json::json!({
         "plan": {"version": 1, "machine": "desk", "homes": {}, "apps": {}}, "apply": true,
     });
+    let undo = serde_json::json!({"copy": true});
     let network = serde_json::json!({"app": "metube", "on": true});
     let goes = serde_json::json!({"app": "metube", "data": null});
     let place = serde_json::json!({"app": "metube", "folder": "downloads", "at": "/mnt/films"});
@@ -223,7 +224,7 @@ fn a_plan_is_root_s_to_give_and_only_where_apps_are_on() {
         (Some(&user), "front.network", &network),
         (None, "containers.plan", &plan),
         (Some(&user), "containers.plan", &plan),
-        (Some(&user), "containers.undo", &Value::Null),
+        (Some(&user), "containers.undo", &undo),
         (None, "containers.remove", &Value::Null),
         (Some(&user), "containers.remove", &Value::Null),
         (None, "containers.app", &goes),

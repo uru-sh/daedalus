@@ -1,4 +1,4 @@
-//! Compose the same seven sections as host/mcp/ops.ts, in order. Do not
+//! The digest: seven sections, in order. Do not
 //! fan out: the shared log and metrics readers have independent budgets.
 use super::super::{
     daily::diagnostics::{direct, Input},

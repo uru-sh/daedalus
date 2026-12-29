@@ -59,7 +59,7 @@ pin() { # folder: what the agent is told to run
   python3 - "$1" "http://127.0.0.1:$port/$2/linux-arm64.tar.xz" "$work/d/linux-pin.json" <<'P'
 import json, sys
 p = json.load(open(sys.argv[1] + "/pin.json"))
-p["url"] = sys.argv[2]
+p["from"] = sys.argv[2]
 json.dump(p, open(sys.argv[3], "w"))
 P
 }
@@ -104,7 +104,7 @@ tar -cf "$work/www/broken/linux-arm64.tar.xz" -C "$work/broken" kernel initrd ro
 python3 - "$one/pin.json" "$work/www/broken" <<'P'
 import hashlib, json, os, sys
 p, f = json.load(open(sys.argv[1])), sys.argv[2] + "/linux-arm64.tar.xz"
-p.update(sha256=hashlib.sha256(open(f, "rb").read()).hexdigest(), size=os.path.getsize(f))
+p["builds"]["mac-arm64"].update(digest="sha256:" + hashlib.sha256(open(f, "rb").read()).hexdigest(), size=os.path.getsize(f))
 json.dump(p, open(sys.argv[2] + "/pin.json", "w"))
 P
 rm -rf "$work/broken"
@@ -270,7 +270,7 @@ say "eight hours behind, and right again by itself"
 
 # ── another image, and one that does not start ────────────────────────────
 runs() { h state | field image | xargs basename; }
-want() { plutil -extract sha256 raw "$1/pin.json"; }
+want() { plutil -extract builds.mac-arm64.digest raw "$1/pin.json" | sed s/^sha256://; }
 if [ "$one" != "$two" ]; then
   pin "$two" two
   t=$(now)

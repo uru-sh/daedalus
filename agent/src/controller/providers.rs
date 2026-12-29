@@ -2,10 +2,7 @@
 //! live dispatch here. Supply a freshly authorized registry view, never a
 //! browser-supplied target address, policy revision or download URL.
 //!
-//! What it decides is what Node decides (server/providers.ts and
-//! host/providers/lifecycle.ts), in the same order and in the same words:
-//! the write turns (docs/daedalus-1.0/history/6-rust/check-write-turns.sh)
-//! hold the two to that. What the registry checks at delivery (a
+//! What the registry checks at delivery (a
 //! connection, a capability for residency) stays the registry's.
 use super::decisions::{keep_lifecycle, Step};
 use crate::{
@@ -127,8 +124,7 @@ impl Operation {
 pub struct Machine<'a> {
     pub id: &'a str,
     pub approved: bool,
-    /// The box lists a provider of the kind on it (host/providers/fleet.ts
-    /// `fleetProviders`, lib/repo/nodes.ts `providersOf`): every approved
+    /// The box lists a provider of the kind on it: every approved
     /// machine that is not a phone lists lemonade, offered to the gateway
     /// or not. Residency needs this, not the offer.
     pub listed: bool,
@@ -317,8 +313,7 @@ fn numeric_desc(a: &str, b: &str) -> std::cmp::Ordering {
     n(b).cmp(&n(a))
 }
 
-/// `resolveLemonadeRelease`'s choice from the list (host/providers/
-/// lemonade-release.ts): the stable calendar releases, newest first; the one
+/// The choice from the list: the stable calendar releases, newest first; the one
 /// `wanted` names (`v2026.40.0` or `2026.40.0`), else the newest. `fresh`:
 /// the list was read now, not served stale.
 pub fn choose<'a>(
@@ -359,8 +354,7 @@ pub fn choose<'a>(
 /// Whether an asset's name is the installer for a machine.
 type NameTest = Box<dyn Fn(&str) -> bool>;
 
-/// The asset's name test for this machine, or why it has none
-/// (lib/providers/lemonade-release.ts `assetFor`).
+/// The asset's name test for this machine, or why it has none.
 fn asset_test(hello: &Hello, v: &str) -> Result<NameTest, String> {
     let v = v.to_owned();
     match hello.os.as_str() {
@@ -369,8 +363,8 @@ fn asset_test(hello: &Hello, v: &str) -> Result<NameTest, String> {
         "linux" => {}
         os => return Err(format!("no Lemonade installer for {os}")),
     }
-    let (deb, rpm) = match hello.arch.as_str() {
-        "amd64" | "x86_64" => ("amd64", "x86_64"),
+    let (cpu, rpm) = match hello.arch.as_str() {
+        "amd64" | "x86_64" => ("x64", "x86_64"),
         "arm64" | "aarch64" => ("arm64", "aarch64"),
         arch => return Err(format!("no Lemonade package for {arch}")),
     };
@@ -394,16 +388,10 @@ fn asset_test(hello: &Hello, v: &str) -> Result<NameTest, String> {
             }
         ));
     }
-    let (head, tail) = (format!("lemonade-server_{v}-"), format!("_{deb}.deb"));
-    Ok(Box::new(move |n| {
-        n.strip_prefix(&head)
-            .and_then(|s| s.strip_suffix(&tail))
-            .and_then(|l| {
-                l.strip_prefix("debian")
-                    .or_else(|| l.strip_prefix("ubuntu"))
-            })
-            .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
-    }))
+    // Its `.deb` asks for libraries that no Debian or Ubuntu has yet; the
+    // portable build runs on both.
+    let name = format!("lemonade-embeddable-{v}-ubuntu-{cpu}.tar.gz");
+    Ok(Box::new(move |n| n == name))
 }
 
 fn install(

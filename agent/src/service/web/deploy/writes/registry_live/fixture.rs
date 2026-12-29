@@ -25,7 +25,7 @@ async fn call(id: &str, key: &str, input: Value) -> Reply {
 }
 
 #[tokio::test]
-#[ignore = "isolated controller created by registry-writer.sh"]
+#[ignore = "run by agent/deploy/tests/registry-writer.sh"]
 async fn owned_registry_writes() -> Result<()> {
     let dir = files::path("DAEDALUS_TEST_REGISTRY").context("fixture path")?;
     assert_eq!(dir.parent(), Some(Path::new("/tmp")));
@@ -127,10 +127,12 @@ async fn owned_registry_writes() -> Result<()> {
         .is_ok());
     let row = ledger.owned_apps()?.remove(0);
     assert!(row.env_vars.is_empty() && row.tasks.is_empty());
-    assert_eq!(
-        call(delete, "delete", name).await.unwrap().get(),
-        r#"{"ok":true}"#
-    );
+    // Nothing here answers `register`, and the person hears that.
+    let deleted = call(delete, "delete", name).await.unwrap();
+    let deleted: Value = serde_json::from_str(deleted.get())?;
+    assert_eq!(deleted["ok"], true);
+    let left = deleted["left"].as_str().unwrap();
+    assert!(left.contains("did not start"), "{left}");
     assert!(ledger.owned_apps()?.is_empty());
     let store = Store::open(&path)?;
     assert!(store.pending(FAMILY, 0)?.is_empty() && store.uncertain(FAMILY, 0)?.is_empty());

@@ -3,7 +3,7 @@
 use super::super::reads::machine::{self, Machine};
 use crate::service::web::integrations::*;
 
-/// core/league/assist.ts `SETTINGS`: the client's game settings, its HUD
+/// The client's game settings, its HUD
 /// among them.
 const SETTINGS: &str = "/lol-game-settings/v1/game-settings";
 
@@ -52,7 +52,7 @@ pub(super) fn tool<'a>(_ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     })
 }
 
-/// picture.ts `regionOf`: where a named view of League's default HUD is.
+/// Where a named view of League's default HUD is.
 /// `view` is minimap, hud or anything else (scores).
 fn region_of(view: &str, w: f64, h: f64, minimap_scale: Option<f64>, flipped: bool) -> Region {
     if view == "minimap" {

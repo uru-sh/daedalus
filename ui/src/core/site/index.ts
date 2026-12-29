@@ -59,7 +59,7 @@ const EDITABLE = [
   'network.dhcp.end',
   'network.dhcp.leaseTime',
   'network.dnsUpstreams',
-  // Not sourced by nix: the error summary reads it (host/ops.ts).
+  // Not sourced by nix: the error summary reads it.
   'network.dailyResetAt',
   'mail.sender',
   'mail.alertTo',
@@ -69,27 +69,25 @@ const EDITABLE = [
   // Apply that sets it is already governed by it, and the one that clears it
   // is the switch back onto the pinned engine.
   'developer.engineOverride',
-  // The Node app's identity provider: decoded and kept, read by nothing
-  // (core/site/file.ts).
+  // An older identity provider's: kept, read by nothing.
   'oidc.issuer',
   'oidc.clientId',
   'oidc.name',
   // Also read only by the host agents, at commit time — so the Apply that
   // changes it already commits as the identity it chose.
   'commits.author',
-  // The module switches (core/site/switches.ts). One field, an object: the
+  // The module switches. One field, an object: the
   // bar names each id inside it through `moduleChanges`.
   'modules.enabled',
-  // A switch's hostnames and exposure (core/site/switches.ts): one field, an
+  // A switch's hostnames and exposure: one field, an
   // object keyed by webApp, worded per entry the same way.
   'modules.web',
-  // A game server's roster (core/site/players.ts), worded per account.
+  // A game server's roster, worded per account.
   'modules.players',
-  // The projects a coding-agent server keeps out of its list
-  // (core/site/hidden-projects.ts), worded per project.
+  // The projects a coding-agent server keeps out of its list, worded per project.
   'modules.hiddenProjects',
   // The accounts besides the owner whose installation of the GitHub App the
-  // box trusts (core/site/trusted-accounts.ts), worded per account.
+  // box trusts, worded per account.
   'github.trustedAccounts',
 ] as const
 

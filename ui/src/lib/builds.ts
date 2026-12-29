@@ -1,7 +1,6 @@
 // The root helper's `build` verb: what this container asks the host builder
 // to do, and what the host says back. Client-safe on purpose — the build page
-// renders statuses and log tails in the browser. The host half (starting the
-// build, reading the status and the log) is host/build-verb.ts.
+// renders statuses and log tails in the browser.
 //
 // The request id is the builds row id, not the helper's run id: the host names
 // the log `<id>.log` and stamps the status with it, and the queue matches the
@@ -62,7 +61,7 @@ export const BUILD_ENV_ENTRIES_MAX = 40
 type Knob = { pattern: string; says: string }
 
 const FLAG: Knob = { pattern: '^(?:true|false|1|0)$', says: 'true, false, 1 or 0' }
-// Railpack splits a list on single spaces (core/app/environment.go).
+// Railpack splits a list on single spaces (railpack:core/app/environment.go).
 const APT_PACKAGE = '[a-z0-9][a-z0-9+.-]*(?:=[A-Za-z0-9.+~:-]+)?'
 const APT_PACKAGES: Knob = {
   pattern: `^${APT_PACKAGE}(?: ${APT_PACKAGE})*$`,

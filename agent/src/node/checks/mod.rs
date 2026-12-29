@@ -30,7 +30,7 @@ use crate::core::allow::{Entry, Switch};
 pub use image::{layers, Layer, NO_BUILD};
 #[cfg(target_os = "linux")]
 pub use needs::fix;
-pub use needs::look;
+pub use needs::{look, NOT_ON_WINDOWS};
 
 pub const MB: u64 = 1 << 20;
 pub const GB: u64 = 1 << 30;

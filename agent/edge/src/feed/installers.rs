@@ -59,9 +59,9 @@ impl<'a> Target<'a> {
         let [provider, os, arch, extra @ ..] = args else {
             return None;
         };
-        let (cpu, deb, rpm) = match arch.as_str() {
-            "arm64" | "aarch64" => ("arm64", "arm64", "aarch64"),
-            "x86_64" | "amd64" => ("x64", "amd64", "x86_64"),
+        let (cpu, rpm) = match arch.as_str() {
+            "arm64" | "aarch64" => ("arm64", "aarch64"),
+            "x86_64" | "amd64" => ("x64", "x86_64"),
             _ => return None,
         };
         if provider == "runner" && extra.is_empty() {
@@ -97,7 +97,7 @@ impl<'a> Target<'a> {
                     }
                     Self::Fedora(major, rpm)
                 } else if distro.contains("ubuntu") || distro.contains("debian") {
-                    Self::Debian(deb)
+                    Self::Debian(cpu)
                 } else {
                     return None;
                 }
@@ -124,14 +124,7 @@ impl<'a> Target<'a> {
             Self::Windows => name == "lemonade.msi",
             Self::Mac => name == format!("Lemonade-{v}-Darwin.pkg"),
             Self::Fedora(major, cpu) => name == format!("lemonade-server-{v}-fc{major}.{cpu}.rpm"),
-            Self::Debian(cpu) => name
-                .strip_prefix(&format!("lemonade-server_{v}-"))
-                .and_then(|s| s.strip_suffix(&format!("_{cpu}.deb")))
-                .and_then(|s| {
-                    s.strip_prefix("debian")
-                        .or_else(|| s.strip_prefix("ubuntu"))
-                })
-                .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit())),
+            Self::Debian(cpu) => name == format!("lemonade-embeddable-{v}-ubuntu-{cpu}.tar.gz"),
         }
     }
 
@@ -310,7 +303,7 @@ mod tests {
                 "lemonade linux x86_64 Ubuntu 24.04",
                 LEMONADE,
                 "v2026.40.0",
-                "lemonade-server_2026.40.0-debian13_amd64.deb",
+                "lemonade-embeddable-2026.40.0-ubuntu-x64.tar.gz",
             ),
             (
                 "lemonade linux arm64 Fedora 44",

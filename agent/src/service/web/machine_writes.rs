@@ -72,7 +72,7 @@ entries! {
     forget_history_entry => "integrations.forget",
 }
 
-// ── Lemonade's lifecycle (host/providers/lifecycle.ts) ──────────────────────
+// ── Lemonade's lifecycle ───────────────────────────────────────────────────
 
 pub(super) fn provider_install_entry(ctx: &Context, v: Value) -> Entry<'_> {
     Box::pin(provider_reply("provider.install", ctx, v))
@@ -719,8 +719,7 @@ pub(in crate::service) fn forget_as_machine(id: &str) -> Result<Value> {
 
 /// The evidence for a lost answer, live, read and never run again: the
 /// session host from the controller's own API, the gateway from its last
-/// run and the setting from the store
-/// (machine-steps.ts `inspectHandedStep`, gone with the app's door).
+/// run and the setting from the store.
 struct Evidence {
     api: Option<Arc<Api>>,
     store: std::path::PathBuf,
@@ -739,7 +738,7 @@ impl exec::Inspect for Evidence {
         let ms = chrono::DateTime::parse_from_rfc3339(since)?.timestamp_millis();
         if body["step"] == "gateway-sync" {
             // Rust runs the sync now. It converges: a run begun since is
-            // what the lost one was for (machine-steps.ts `inspect`).
+            // what the lost one was for.
             return Ok(exec::gateway::last()
                 .filter(|s| s.at >= ms)
                 .map(|s| s.error.is_none()));

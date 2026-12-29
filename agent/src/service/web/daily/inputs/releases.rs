@@ -6,12 +6,10 @@
 //! `CommitsOf`), from its module.json `updates.releases`: the engine names no
 //! stack of the box.
 //!
-//! The app still reads what runs (an image pin, a reported version) and,
-//! while the controller names the input,
-//! leaves each gap pending with that version in it
-//! (`app/src/lib/dashboard/feed-gap.ts`). A fill reads the version back out
-//! of the gap the app left (its `installed`, or a commit gap's `running`)
-//! and writes the reader's answer over the whole gap. A gap the app left
+//! What runs (an image pin, a reported version) is read before: each gap is
+//! left pending with that version in it. A fill reads the version back out
+//! of the gap (its `installed`, or a commit gap's `running`)
+//! and writes the reader's answer over the whole gap. A gap left
 //! empty (the service is switched off, or nothing runs) stays empty.
 //!
 //! Two read a startup banner first, through the log reader

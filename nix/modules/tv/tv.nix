@@ -105,7 +105,8 @@ in
     # Publish tv's tenants on the shared gluetun (stacks/downloads owns the
     # netns + assembles the sorted port union). Every app's own
     # login is disabled (arrs: AuthenticationMethod=External; nzbget: no
-    # password; bazarr: auth type null) except qBittorrent's, which keeps its
+    # password; bazarr: auth type null, never basic, which breaks the calls
+    # that send its API key) except qBittorrent's, which keeps its
     # own (qbittorrent-auth.nix); otherwise the Pocket ID gate is the sole
     # browser auth. The bypass rule lets machine callers (API keys, RPC
     # paths) through since they can't do an OIDC redirect.
@@ -368,7 +369,7 @@ in
     # Jellyfin runs outside gluetun: LAN streaming must not ride the VPN
     # exit (slow, paid bandwidth). renderD128 = Intel Alder Lake iGPU
     # render node; mode 0666 on host so no `--group-add=render` needed
-    # for rootless. i915 is force-loaded in host/hardware/gpu.nix.
+    # for rootless. The host force-loads i915.
     #
     # If LAN client auto-discovery is ever needed back, SSDP 1900 + 7359
     # have to land on host networking — multicast doesn't cross bridges.

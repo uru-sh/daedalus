@@ -1,11 +1,7 @@
-//! Server › AI (ui/src/modules/ai/data/providers.ts `loadProviders`):
-//! every machine that offers models, as `readFleetProviders(ctx, false)`
-//! reads them (host/providers/fleet.ts and read.ts). The box's own subgen
+//! Server › AI: every machine that offers models. The box's own subgen
 //! when `tv` runs, with its stored policy; each approved node that is not a
 //! phone, from the copy of the registry and the controller's list; each
-//! node's reading from the controller's own `nodes.providers`, decoded in
-//! Node's wire shape (host/controller/wire.ts `providerReport`), so every
-//! object keeps Node's key order and drops what Node's decoder drops.
+//! node's reading from the controller's own `nodes.providers`.
 //! Whether a node's agent speaks install and power is `nodes.get`'s hello.
 //!
 //! What the controller fills over this base, for both owners: each model's
@@ -30,7 +26,7 @@ const LEMONADE_PORT: f64 = crate::node::providers::LEMONADE_DEFAULT_PORT as f64;
 const NSTR: S = S::Nullable(&S::Str);
 const NINT: S = S::Nullable(&S::Int);
 const NNUM: S = S::Nullable(&S::Num);
-/// `providerReport` (host/controller/wire.ts), field for field.
+/// One computer's reading, in the order the page's type has it.
 const REPORT: S = S::Obj(&[
     ("kind", S::OneOf(&["lemonade", "unknown"])),
     ("port", S::Int),

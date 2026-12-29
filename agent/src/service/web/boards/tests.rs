@@ -254,7 +254,7 @@ const STRIPPED: &[(&str, &str)] = &[("network.proxy", "routerNames")];
 /// in both), and a test has none.
 const WITH_THE_BOX: &[(&str, &str)] = &[("network.outbound", "metricsState")];
 
-/// The engine's catalog pages, as `module-pages.nix` lists them (file names
+/// The engine's catalog pages, as `module-pages-lib.nix` lists them (file names
 /// by module id, sorted): no host module, so the slices are the catalog's.
 fn catalog_pages() -> Inventory {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../nix");

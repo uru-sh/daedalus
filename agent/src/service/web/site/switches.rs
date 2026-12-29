@@ -1,5 +1,4 @@
-//! A module's switch and where its hostnames answer (wave 6.5.6): the app's
-//! core/site/switches.ts and keys-in-force.ts `movedWeb`/`movedFiles`, read
+//! A module's switch and where its hostnames answer, read
 //! from the controller's draft.
 //!
 //! The switch is `fleet.modules.<id>.enable`; the draft says what the next

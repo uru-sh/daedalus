@@ -1,6 +1,6 @@
-//! Waves 6.4.2 to 6.10.1: the control plane's browser sign-in, the only one.
+//! The control plane's browser sign-in, the only one.
 //! A valid session here decides every operation, the bootstrap, the log viewer
-//! and the deploy images; `sole.rs` and `phone/door.rs` answer what holds a
+//! and the deploy images; `sole.rs` and `phone.rs` answer what holds a
 //! token instead.
 //!
 //! Only JSON here: the pages (`/access`, `/access/sign-in`,

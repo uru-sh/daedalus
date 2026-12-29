@@ -86,9 +86,7 @@ let
     lib.concatMapStrings (n: "${n.id} ${n.name}\n") config.fleet.nodes
   );
   daedalusOn = config.fleet.modules.daedalus.enable or false;
-  syncoidUnits = map (n: "syncoid-${lib.replaceStrings [ "/" ] [ "-" ] n}.service") (
-    lib.attrNames config.services.syncoid.commands
-  );
+  syncoidUnits = map (r: "${r.unit}.service") (lib.attrValues config.fleet.backup.replications);
   # The identity provider's host, from the platform's issuer URL ("" when none).
   ssoHost = lib.head (lib.splitString "/" (lib.removePrefix "https://" config.fleet.sso.issuerUrl));
 

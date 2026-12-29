@@ -1,85 +1,21 @@
-# getbased — personal health record, on trial (since 2026-10-02).
+# getbased — personal health record (github.com/elkimek/get-based, AGPL-3.0).
+# What it is, its traps and who may reach what: AGENTS.md beside this file.
 #
-# Upstream: github.com/elkimek/get-based (AGPL-3.0). Labs (PDF/image
-# import with AI extraction and a review step), 197 markers plus custom
-# ones, trends, raw 23andMe import, Apple Health file import, therapy and
-# medical history. Hosted here to judge it on real data before deciding
-# whether to build a fleet app of our own.
+# A static page: every profile sits in the browser, and this container holds
+# no state. The image builds the pinned rev with upstream's own production
+# build and serves dist/ with assets/serve.mjs, unmodified. relay.nix is the
+# sync relay and the context gateway, knowledge.nix the Knowledge Base, mcp.nix
+# the MCP server; all read the one switch declared here.
 #
-# ── the data lives in the BROWSER, not on this box ─────────────────────
-#
-# getbased is a static PWA: every profile sits in that browser's
-# IndexedDB/localStorage. This container holds no state and nothing
-# under stateRoot backs it up. The only copies are the browser itself and
-# the full backups exported from Settings (kept under the health folder
-# on the bulk pool). Clearing site data loses everything newer than the last
-# backup.
-#
-# ── what is served, and what is not ────────────────────────────────────
-#
-# The image builds the pinned rev with upstream's own production build
-# (`npm run production:build`: TypeScript, then the static SvelteKit build
-# into dist/) and serves dist/ with assets/serve.mjs, unmodified: we carry
-# no patch to the source. That build reads git (`rev-parse HEAD`,
-# `ls-files`), so the fetched tarball is committed once into a throwaway
-# repo first; the commit only labels build-metrics.json. Upstream's
-# /api/proxy (wearable OAuth, sun/UV relay), profile-share server and
-# Companion (a loopback agent host) are NOT run: the trial needs none, and
-# each is a path for data to leave the browser. The sync relay IS run, here,
-# by relay.nix.
-#
-# Upstream's js/analytics-bootstrap loads Umami from a vercel.app host on
-# any non-localhost page. It is served as built, and can send nothing: the
-# CSP in serve.mjs allows scripts from this origin only, so the browser
-# refuses the Umami script before a request leaves. Settings › Privacy turns
-# the attempt off as well; that toggle is per browser and does not sync.
-#
-# ── AI and settings: per browser, carried by sync ──────────────────────
-#
-# getbased calls the model from the browser, straight to an
-# OpenAI-compatible endpoint; LiteLLM answers CORS with `*`. Nothing is
-# seeded from this box (until 2026-12-07 a replaced bootstrap file did,
-# which meant serving the gateway and Knowledge Base keys to any caller).
-# Sync carries the AI, voice and Knowledge Base settings and their keys
-# between browsers, so a key is typed once, in the first browser:
-#
-#   AI      Local AI, OpenAI-compatible, at the gateway with the
-#           `getbased` virtual key (the host declares it beside the gateway: smart, stt,
-#           tts). When every gateway route is a self-hosted model, lab
-#           import's unscrubbed 2000-character preflight never leaves the house.
-#   KB      External server, getbased-rag's /query with its key
-#           (knowledge.nix)
-#
-# What sync does NOT carry, so each browser sets it: the relay address
-# (wss://<webApps.getbased-relay.hostname>, Settings › Data › Cross-device
-# sync › Relay & device options), the analytics toggle, theme and time
-# format, and wearable / Apple Health history.
-#
-# Everything AI needs a provider machine serving the gateway's models; tracking and charts
-# do not.
-#
-# Facts from reading the source at this rev, worth knowing before use:
-#   - The gateway gets 60 s to first byte on chat (30 s stream stall; PDF
-#     import 180 s). A cold model load on the PC can eat most of that:
-#     warm the model, or retry once.
-#   - PDF import sends extracted TEXT by default; page images only when
-#     text extraction is poor, after a prompt. Upstream recommends ≥14B
-#     for lab parsing; Settings › Data › "Test models on lab reports"
-#     grades the model we serve.
-#   - Apple Health: export.zip is unzipped in memory. Import on a Mac,
-#     or upload the bare export.xml. 23andMe: unzip genome_*.zip first.
-#
-# ── access ─────────────────────────────────────────────────────────────
-#
-# LAN + WireGuard only (no exposeRemotely), behind Pocket ID forward
+# Home network + WireGuard only (no exposeRemotely), behind Pocket ID forward
 # auth. The manifest and icons bypass the gate: the browser fetches a
-# manifest without cookies, and iOS fetches touch icons the same way
-# (traefik-publishing rule).
+# manifest without cookies, and iOS fetches touch icons the same way.
 #
-# Every container of this stack is `isolated` or sits only on an isolated
-# app's private bridge: traefik is the one outsider that can dial any of
-# them, so no other container on the box reaches the app, the relay, the
-# context gateway, the Knowledge Base or its library by name or address.
+# Set by hand once, in the first browser; sync carries the keys to the rest:
+#   AI      "Local AI", OpenAI-compatible, at the gateway, with the `getbased` key
+#   KB      "External server", https://<webApps.getbased-rag.hostname>/query, with its key
+#   sync    Settings › Data › Cross-device sync › Relay & device options, in every
+#           browser: wss://<webApps.getbased-relay.hostname>
 #
 #   iso-getbased-net        getbased                         (+ traefik)
 #   iso-getbased-relay-net  getbased-relay, getbased-context,
@@ -88,20 +24,9 @@
 #                           mcp-getbased                     (+ traefik)
 #   getbased-mcp-net        mcp-getbased, litellm            (mcp.nix)
 #
-# ── what the page may reach ────────────────────────────────────────────
-#
-# serve.mjs's CSP lists every origin the browser may connect to: this one,
-# the gateway, the relay (https for /self and /api, wss for sync) and the
-# Knowledge Base — CONNECT_ORIGINS below, and nothing else. Upstream's
-# policy allows any https: host. With ours a cloud AI provider, the
-# in-browser model fetches (Hugging Face, jsDelivr), Open-Meteo for the
-# Light page, wearable clouds and nostr all fail in the browser before a
-# byte leaves; widening it is an edit here, deliberately.
-#
 # Bumping: the host moves release.app's version, rev and hash together (nix flake prefetch
 # github:elkimek/get-based/<rev>); the context hash moves the tag, and
 # the next rebuild builds and restarts it.
-
 #
 # The host brings:
 #   fleet.modules.getbased.enable          the switch (default off, as every catalog module)
@@ -110,6 +35,7 @@
 #   fleet.services.gatewayClients.getbased the browser's gateway key (its models)
 #   fleet.images.{getbased,getbased-kb}    the node and python bases
 #   site/vault/modules/getbased/mcp-env.sops   optional: the MCP server's token and context key
+
 {
   config,
   lib,
@@ -131,7 +57,7 @@ let
   nodeImage = config.fleet.images.getbased;
 
   # Two stages on one base: the build keeps the checkout, node_modules and
-  # git (header: "what is served"); the runtime gets dist/ and serve.mjs,
+  # git (it reads git: AGENTS.md); the runtime gets dist/ and serve.mjs,
   # as `node`.
   imageContext = pkgs.runCommand "getbased-image-context" { } ''
     mkdir -p $out
@@ -236,7 +162,7 @@ in
         GETBASED_MCP_VERSION = agents.versions.mcp;
       };
 
-    # The header's "access": traefik is the only peer of every container here.
+    # traefik is the only peer of every container here.
     fleet.bridgeSubnets = {
       iso-getbased = config.fleet.allocations.subnet "iso-getbased" "10.89.32.0/24";
       iso-getbased-relay = config.fleet.allocations.subnet "iso-getbased-relay" "10.89.33.0/24";

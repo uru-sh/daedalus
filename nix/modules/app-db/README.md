@@ -122,34 +122,12 @@ PGPASSWORD="$(sudo grep '^POSTGRES_PASSWORD=' <machineState>/app-db/cluster/env 
   pg psql -U postgres -d postgres -c "ALTER ROLE foo CONNECTION LIMIT 10;"
 ```
 
-## File storage for apps
-
-Apps store user uploads as a `bytea` column in their own database.
-Constraints: ≤ ~10 MB per file, total per-app volume in the low GBs.
-Past that, separate object storage is the answer, not a bigger cluster.
-
-Example schema:
-
-```sql
-CREATE TABLE uploads (
-  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id    uuid NOT NULL,
-  filename    text NOT NULL,
-  content_type text NOT NULL,
-  bytes       bytea NOT NULL,
-  created_at  timestamptz NOT NULL DEFAULT now()
-);
-```
-
 ## Backups
 
-**One whole-cluster dump** (covers every app):
-
-```bash
-as_apps podman exec pg pg_dumpall -U postgres > pg-cluster-$(date +%Y%m%d-%H%M).sql
-```
-
-**Per-app dump** (clean isolation, smaller):
+Dump one database at a time. `pg_dumpall` takes every database, those declared
+`private` too (with the matrix module: every message and the keys of the linked
+accounts). Its one use is a new major, below, and that dump is piped, never
+written to a file.
 
 ```bash
 as_apps podman exec pg pg_dump -U postgres -d foo -Fc > foo-$(date +%Y%m%d-%H%M).dump

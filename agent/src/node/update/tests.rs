@@ -454,7 +454,7 @@ fn a_roll_back_puts_the_old_binaries_back_and_keeps_the_bad_ones_aside() {
 /// is told, until the cut.
 #[cfg(not(target_os = "macos"))]
 #[test]
-#[ignore = "started by the test below"]
+#[ignore = "run by a_power_cut_at_any_step_of_an_update_leaves_a_service_to_start"]
 fn replaces_until_cut() {
     let dir = std::path::PathBuf::from(std::env::var("UPDATE_CUT_DIR").unwrap());
     let at = std::env::var("UPDATE_CUT_AT").unwrap().parse().unwrap();

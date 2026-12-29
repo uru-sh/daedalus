@@ -82,8 +82,7 @@ export const manifest = {
     },
     // No gatus probe: it checks HTTP endpoints, and a VPN egress tunnel
     // answers nothing — it is a network namespace. Its dot is computed from
-    // every declared tunnel's state and its containers instead. One nix
-    // module per gluetun instance: the download stack's and argus's.
+    // every declared tunnel's state and its containers instead.
     {
       id: 'outbound',
       label: 'Going out',

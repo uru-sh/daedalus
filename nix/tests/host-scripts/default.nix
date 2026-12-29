@@ -15,6 +15,8 @@ pkgs.runCommand "host-scripts"
       pkgs.gnused
       pkgs.jq
       pkgs.util-linux
+      # What cuts credentials out of an error (host/github-lib.sh).
+      (pkgs.callPackage ../../pkgs/daedalus-agent.nix { })
     ];
     HOST = ../../stacks/daedalus/host;
     RUNNER = ../../platform/runner/nixos.sh;

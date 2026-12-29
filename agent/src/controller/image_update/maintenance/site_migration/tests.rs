@@ -319,7 +319,7 @@ fn every_current_format_and_the_example_host_pass_untouched() {
         let body = match file {
             SiteFile::Site => include_str!("../../../../../tests/site/site.json").to_owned(),
             SiteFile::Nodes => {
-                let rows = json!([{"id":"a2272f1b0bdac468","name":"pc","os":"windows","providers":{"lemonade":{"port":13305,"offer":true}}}]);
+                let rows = json!([{"id":"5f1c9a0e7b3d4826","name":"pc","os":"windows","providers":{"lemonade":{"port":13305,"offer":true}}}]);
                 String::from_utf8(daedalus_controller_core::render::nodes::render(&rows).unwrap())
                     .unwrap()
             }

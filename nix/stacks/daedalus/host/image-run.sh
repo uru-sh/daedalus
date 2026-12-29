@@ -1,5 +1,4 @@
-# The image update with the Rust machine deciding (Daedalus 1.0 wave 6.7.4;
-# the bash verb it replaced, host/image-update.sh, was removed in 6.7.7):
+# The image update:
 # every branch is taken by agent/updates (image.rs) and this file only acts.
 #
 # Called three ways, all from the one wrapper mkAgent writes (verbs-lib.nix):

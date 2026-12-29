@@ -1,5 +1,5 @@
 //! Apps in containers on Windows, where the agent does not run them: there is no
-//! loop and no switch (`SUPPORTED`), and every call refuses.
+//! loop (`SUPPORTED`), the switch says why, and every call refuses.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -7,17 +7,17 @@ use std::time::Duration;
 use daedalus_plan::places::Places;
 
 use crate::net::Sock;
+use crate::node::checks::NOT_ON_WINDOWS as WHY;
 use crate::node::containers::{Look, Machine, Ready, State};
 use crate::util::Shutdown;
 
 pub const SUPPORTED: bool = false;
-pub const SHOWN: bool = false;
+/// Off, with why (node/checks/needs.rs).
+pub const SHOWN: bool = true;
 
 pub fn notes() -> Vec<String> {
     Vec::new()
 }
-
-const WHY: &str = "this agent runs apps on Linux and on a Mac";
 
 pub fn connect(_: &str) -> std::io::Result<Sock> {
     Err(std::io::ErrorKind::Unsupported.into())
@@ -70,6 +70,9 @@ impl Machine for Podman {
     }
     fn podman(&mut self, _: &[String], _: Option<&str>, _: Duration) -> Result<String, String> {
         Err(WHY.into())
+    }
+    fn alive(&self, _: u32) -> bool {
+        false
     }
     fn root(&self) -> String {
         String::new()

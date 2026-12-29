@@ -32,7 +32,7 @@ is a mistake in someone's bootloader, firewall or backups.
 Stack authoring (the `fleet.*` option reference, the stack template, the
 enable-switch rules, rootless uid mapping) is NOT duplicated here: most
 stacks still live in the operator's private configuration, and so does
-their reference (`.claude/rules/module-system.md` in that repo). What
+their reference (that repository's rule `module-system.md`). What
 follows is what is particular to editing the ENGINE.
 
 ## 1. Public: no box identity, anywhere
@@ -159,11 +159,11 @@ time, before `_module.args` exist). That makes a library's argument list
 and return shape a public interface: changing one breaks stacks this repo
 cannot see. Add, don't rename.
 
-`flake.nix`'s module lists (`platformModules`, `daedalusModules`,
-`catalogModules`) are explicit, alphabetical, and list FILES — a multi-file
-stack keeps each file its own entry (§6, import order). A new module is a
-new line there — a tracked file not listed is silently absent; a host
-imports `nixosModules.default` whole and gets it with its next lock bump.
+The modules of `platform/` and `stacks/daedalus/` are read from the folder
+(`nix/lib/modules-in.nix`), and so is the catalog: every `<name>.nix`, and
+`<name>/<name>.nix`, is a module. A `-lib.nix` is not, nor is what else a folder
+of its own holds: that is a part, imported by its module. A host imports
+`nixosModules.default` whole and gets a new module with its next lock bump.
 
 ## 4. No oci-container digest pins here
 
@@ -238,14 +238,14 @@ this tree has.)
   (`prometheusScrapes`, firewall ports, `assertions`) concatenate in
   module order. A host imports `nixosModules.default` — platform, control
   plane, catalog, as three nested groups — ahead of its own modules.
-  Appending a module is safe; reshuffling `platformModules`,
-  `daedalusModules` or `catalogModules`, or the groups, changes
-  derivations — do it deliberately, alone, and say so. And the order is NOT simply the list: the module
+  A new module is safe; another order, by a renamed file, a changed `places`
+  in `flake.nix` or the groups, changes derivations and can restart a host's
+  message bus: do it deliberately, alone, and say so. And the order is NOT simply the list: the module
   system merges a module's own `imports` AHEAD of everything at the level
   above it (measured: a flat list merges in reverse, and nested imports
   bubble to the front), so a module that imported its siblings would
-  reorder a host's unit dependencies. A multi-file stack lists each file
-  in `catalogModules` instead, and never imports the others.
+  reorder a host's unit dependencies. A module's parts imported today stay as
+  they are; new files stand beside it instead.
 - **`platform/` modules carry no enable switch** — they are the base.
   `stacks/daedalus` is behind `fleet.modules.daedalus.enable`. `options`
   blocks are never gated; only `config` is.
@@ -260,9 +260,11 @@ this tree has.)
   `nixpkgs-unstable` input here feeds only the test hosts under
   `nix/tests/`); say so in `nix/README.md` if you
   add a third.
-- **Every container unit is `Type=oneshot` + `RemainAfterExit`** (rootless
-  podman cannot do notify). A green unit proves nothing about the
-  container; never "fix" it with `sdnotify = "healthy"`.
+- **Every container unit is the one NixOS ships** (`Type=notify`, conmon as
+  its main process) with `Restart=always` after 15 s
+  (`platform/lib/fleet-lib.nix`). A green unit says only that the container
+  started. Never set `podman.sdnotify = "healthy"`: most images have no
+  health check, and the start then waits for ever.
 - **Eval is pure.** `fleet.config.repo` and `fleet.site.path` are run-time
   strings for units and agents; the module side reads `fleet.site.source`
   (a store path). Never `builtins.readFile` through a run-time path.

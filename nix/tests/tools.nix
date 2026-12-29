@@ -25,8 +25,8 @@ let
           fleet.tools.file = lib.mkForce (
             builtins.toFile "tools.json" (
               builtins.toJSON {
-                schemaVersion = 1;
-                inherit tools;
+                format = 1;
+                things = tools;
               }
             )
           );
@@ -34,7 +34,7 @@ let
         }
       ];
     }).config;
-  codex = list.tools.codex;
+  codex = list.things.codex;
   elsewhere = with' {
     codex = codex // {
       computers."0123456789abcdef" = "install";
@@ -51,18 +51,18 @@ let
   inherit (cfg.fleet.tools) packages;
 in
 # Each tool of the engine is in the sample, so each is built by `.#tools`.
-assert lib.attrNames files == lib.attrNames list.tools;
-assert lib.attrNames packages == lib.attrNames list.tools;
+assert lib.attrNames files == lib.attrNames list.things;
+assert lib.attrNames packages == lib.attrNames list.things;
 assert lib.all (
   id:
   let
     p = packages.${id};
-    said = list.tools.${id};
+    said = list.things.${id};
   in
   p.version == said.version
   && p.name == "${id}-${said.version}"
   && lib.elem p cfg.environment.systemPackages
-  && p.src.outputHash == said.builds.linux-x64.sha256
+  && "sha256:${p.src.outputHash}" == said.builds.linux-x64.digest
   && p.src.outputHashAlgo == "sha256"
   && lib.all (lib.hasPrefix "https://") p.src.urls
 ) (lib.attrNames packages);

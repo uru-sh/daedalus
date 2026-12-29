@@ -51,12 +51,12 @@ gh_b64url() {
   openssl base64 -A | tr '+/' '-_' | tr -d '='
 }
 
-# stdin → one line, anything shaped like a GitHub token or a JWT cut out,
+# stdin → one line, credentials cut out (agent/redact),
 # capped at 300 characters. For error text on its way into a published file:
 # GitHub does not echo credentials back, and this makes sure of it.
 gh_redact() {
   local s
-  s="$(tr '\r\n' '  ' | sed -E 's/(gh[opusr]_|github_pat_)[A-Za-z0-9_]+/[redacted]/g; s/eyJ[A-Za-z0-9._-]+/[redacted]/g')"
+  s="$(tr '\r\n' '  ' | daedalus-agent redact)"
   printf '%s' "${s:0:300}"
 }
 

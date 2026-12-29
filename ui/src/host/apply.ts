@@ -1,8 +1,7 @@
-// What this app still reads of Apply: the status of the root helper's `apply`
-// verb (host/root-verb.ts has the mechanics). The controller plans, approves
-// and starts every Apply (controller/api/apply.rs, wave 6.5.4), and
-// `daedalus-apply@<run>` does the privileged part (`daedalus-agent apply-run`
-// over nix/stacks/daedalus/host/apply-run.sh, 6.5.6).
+// What the pages read of Apply: the status of the root helper's `apply` verb.
+// The controller plans, approves and starts every Apply
+// (controller/api/apply.rs), and `daedalus-apply@<run>` does the privileged
+// part (`daedalus-agent apply-run` over nix/stacks/daedalus/host/apply-run.sh).
 
 export type ApplyState = 'idle' | 'running' | 'done' | 'failed'
 

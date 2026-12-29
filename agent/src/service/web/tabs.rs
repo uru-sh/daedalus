@@ -122,8 +122,8 @@ async fn tabs(ctx: &Context, input: Value) -> Reply {
     output(&resolve(&read_faces(ctx).await?)?)
 }
 
-/// The modules the export says front one page, sorted (`frontedBy`,
-/// host/modules.ts): none for a page it does not offer, or an export this
+/// The modules the export says front one page, sorted:
+/// none for a page it does not offer, or an export this
 /// version cannot read.
 pub(super) fn fronted_by(bytes: &[u8], category: &str, page: &str) -> Vec<String> {
     resolve(bytes)

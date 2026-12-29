@@ -1,4 +1,4 @@
-// Generated from agent/controller-core/src/operations/ (agent/gate.sh gen). Do not edit.
+// Generated from agent/controller-core/src/operations/ (./dev fix agent-generated). Do not edit.
 import { operation } from '../lib/operation'
 import type {
   AppDetailData,
@@ -85,7 +85,7 @@ export const createAppFn = operation<
 
 export const deleteAppFn = operation<
   { name: string },
-  { ok: true }
+  { ok: true; left: string | null }
 >('registry.delete_app', 'W')
 
 export const fetchImagesTab = operation<

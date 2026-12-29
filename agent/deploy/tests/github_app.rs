@@ -1,5 +1,4 @@
-//! Replays fixtures/github-app.json (record-github-app.mts: Node's real
-//! core/settings/github-app.ts and core/site/trusted-accounts.ts on synthetic
+//! Replays fixtures/github-app.json (recorded on synthetic
 //! worlds) through the Rust, with a host fake that reads the same world:
 //! the answer, every effect in order, the settings store after, and the log.
 //!

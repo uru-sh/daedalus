@@ -1,7 +1,7 @@
 import type { NetworkEditable } from './network-file'
 
 // The Network screen's writer (wave 6.6.5): an edit to site/network.json goes
-// into the site draft (./draft-store.ts) beside the site document's fields,
+// into the site draft beside the site document's fields,
 // and reaches the file with the next Apply, through the same preview, commit
 // and rebuild as every other site edit (the controller's `apply.run`). Nothing here
 // writes the file.

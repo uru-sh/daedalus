@@ -1,4 +1,4 @@
-# Run the command in README.md from the engine root with the pinned package set.
+# Run it with `./dev prove engine-update`.
 # Disposable engine upgrade and rollback. A manual VM proof, never a CI build.
 { pkgs }:
 let

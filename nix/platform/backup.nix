@@ -1,6 +1,6 @@
 # Local ZFS replication — syncoid, from one dataset to another on the same
 # box. DECLARES `fleet.backup.replications`; the host DEFINES which dataset
-# goes where (this box: host/backup.nix). An empty table is no syncoid at all.
+# goes where. An empty table is no syncoid at all.
 #
 # A second pool is not an off-site backup: it survives the loss of the source
 # pool, not a fire or the loss of both.
@@ -51,8 +51,7 @@
 let
   cfg = config.fleet.backup;
 
-  # The NixOS module names each unit `syncoid-<this>`; the monitored job must
-  # carry the same name, so the escaping is restated rather than guessed.
+  # The NixOS module names each unit `syncoid-<this>`, and tells the name to nobody.
   escapeUnitName =
     name:
     lib.concatMapStrings (s: if lib.isList s then "-" else s) (
@@ -75,18 +74,26 @@ in
       because that is what names the unit (`syncoid-<source, escaped>`).
     '';
     type = lib.types.attrsOf (
-      lib.types.submodule {
-        options = {
-          target = lib.mkOption {
-            type = lib.types.str;
-            description = "Dataset the source is received into. A strict mirror of the source's snapshot set.";
+      lib.types.submodule (
+        { name, ... }: {
+          options = {
+            unit = lib.mkOption {
+              type = lib.types.str;
+              readOnly = true;
+              default = "syncoid-${escapeUnitName name}";
+              description = "The unit that copies it, without `.service`: whoever watches or shows a copy reads its name here.";
+            };
+            target = lib.mkOption {
+              type = lib.types.str;
+              description = "Dataset the source is received into. A strict mirror of the source's snapshot set.";
+            };
+            slug = lib.mkOption {
+              type = lib.types.str;
+              description = "Dead-man ping slug (`fleet.monitoredJobs.<unit>.slug`) — pages when the replication stops running at all.";
+            };
           };
-          slug = lib.mkOption {
-            type = lib.types.str;
-            description = "Dead-man ping slug (`fleet.monitoredJobs.<unit>.slug`) — pages when the replication stops running at all.";
-          };
-        };
-      }
+        }
+      )
     );
   };
 
@@ -94,7 +101,7 @@ in
     # Email on a failed run; healthchecks pages if replication stops
     # running entirely (period/grace: hourly).
     fleet.monitoredJobs = lib.mapAttrs' (
-      source: r: lib.nameValuePair "syncoid-${escapeUnitName source}" { inherit (r) slug; }
+      _: r: lib.nameValuePair r.unit { inherit (r) slug; }
     ) cfg.replications;
 
     services.syncoid = {

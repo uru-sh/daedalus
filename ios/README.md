@@ -65,10 +65,17 @@ ios/scripts/build-screens.sh       # once, and after any change under ui; needs 
 open ios/Daedalus.xcodeproj
 ```
 
+The tests, and a build without signing, from a terminal:
+
+```sh
+cd ios/Packages/DaedalusKit && xcodebuild test -scheme DaedalusKit-Package -destination 'platform=iOS Simulator,name=<an available iPhone>'
+cd ios && xcodebuild build -project Daedalus.xcodeproj -scheme Daedalus -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+```
+
 Checks that run without a Mac:
 
 ```sh
-ios/core/gate.sh                   # the Rust library: fmt, clippy (Linux and both iOS targets), tests
+./dev check phone ios-phone         # the Rust library: fmt, clippy (Linux and both iOS targets), tests
 ```
 
 The Swift under `Core/` is Foundation-only so it can also be compiled and tested on Linux with a

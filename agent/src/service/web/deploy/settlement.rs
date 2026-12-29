@@ -7,7 +7,7 @@ use daedalus_deploy::{
     actions::{self, ActionApp},
     apps::{
         self, App, BuildBrief, Change, FirstImage, ManifestEntry, RegisterHost, RegisterRequest,
-        RetryHost, RunStatus, SettleHost, SetupApply, SetupHost, Site,
+        RetryHost, RunStatus, SettleHost, SetupApply, SetupHost, Site, Step,
     },
     desired::{self, PublicClientSettings},
     js::encode_uri_component,
@@ -17,7 +17,10 @@ use daedalus_deploy::{
 use daedalus_queries::deploy::{Answer, Ask};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
+use std::{
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
+};
 
 const UNAVAILABLE: &str = "The deployment writer is unavailable or changed.";
 const GITHUB: &str = "Could not read the repository through the GitHub App.";
@@ -98,6 +101,20 @@ impl RegisterHost for Host {
     }
 }
 
+/// Why each step did not start, from the last tick: it is asked again within
+/// seconds, so nothing is kept over a restart.
+fn not_started() -> MutexGuard<'static, [Option<String>; 2]> {
+    static REASONS: Mutex<[Option<String>; 2]> = Mutex::new([None, None]);
+    REASONS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub(super) fn why_not_started(step: Step) -> Option<String> {
+    not_started()[step as usize].clone()
+}
+
+/// How long an entry that could not be taken out waits for the next try.
+const REMOVAL_AGAIN: Duration = Duration::from_secs(600);
+
 fn publication_status(mut status: RunStatus, ended: impl FnOnce(&str) -> bool) -> RunStatus {
     if status.state == "running" && status.id.as_deref().is_some_and(ended) {
         status.state = "failed".into();
@@ -139,6 +156,9 @@ impl SetupHost for Host {
     }
     fn last_setup_apply(&mut self) -> Option<SetupApply> {
         self.last_apply.clone()
+    }
+    fn not_started(&mut self, step: Step) -> Option<String> {
+        why_not_started(step)
     }
 }
 
@@ -187,6 +207,14 @@ impl RetryHost for Host {
         }
         Err("Setup could not start an Apply. Check pending changes.".into())
     }
+    fn set_not_started(&mut self, step: Step, reason: Option<String>) {
+        let mut held = not_started();
+        let held = &mut held[step as usize];
+        if let Some(reason) = reason.as_ref().filter(|r| held.as_ref() != Some(r)) {
+            tracing::warn!("[setup] {step:?} did not start: {reason}");
+        }
+        *held = reason;
+    }
     fn set_setup_apply(&mut self, last: Option<SetupApply>) {
         if self.ledger.remember_setup_apply(last.as_ref()).is_err() {
             tracing::warn!("could not record setup Apply")
@@ -223,6 +251,15 @@ impl SettleHost for Host {
             row.awaiting_image = false
         }
         true
+    }
+    fn removal_due(&mut self) -> bool {
+        static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+        let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+        let due = last.is_none_or(|at| at.elapsed() >= REMOVAL_AGAIN);
+        if due {
+            *last = Some(Instant::now());
+        }
+        due
     }
     fn remembered_register(&mut self) -> Option<String> {
         let hash = self.last_file?;

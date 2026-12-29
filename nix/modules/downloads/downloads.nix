@@ -16,8 +16,8 @@
 #
 # WireGuard key: sops-encrypted (downloads-wg0), bind-mounted over
 # wg0.conf inside the /gluetun mount. ProtonVPN shows the private key
-# ONCE at export — a lost key means a fresh export, not recovery. The
-# current key EXPIRES 2027-04-03 (reminder emails fire 30/7 days ahead).
+# ONCE at export — a lost key means a fresh export, not recovery. A
+# key expires: the host writes the date and its reminders in site/network.json.
 # Renewal: re-export from https://account.protonvpn.com/downloads, then
 #   sops -e --input-type binary --output-type binary wg0.conf \
 #     > site/vault/modules/downloads/wg0.conf.sops
@@ -210,7 +210,7 @@ in
               VPN_PORT_FORWARDING_PROVIDER = "protonvpn";
               # When ProtonVPN hands out a new forwarded port, push it to
               # qBittorrent so qBT listens there. Requires "Bypass auth for
-              # localhost clients" in qBT, which stacks/tv/qbittorrent-auth.nix
+              # localhost clients" in qBT, which modules/tv/qbittorrent-auth.nix
               # keeps on: this wget cannot log in. {{PORTS}} is gluetun's template.
               VPN_PORT_FORWARDING_UP_COMMAND = "/bin/sh -c 'wget -O- --retry-connrefused --post-data \"json={\\\"listen_port\\\":{{PORTS}}}\" http://127.0.0.1:8090/api/v2/app/setPreferences 2>&1'";
             };

@@ -217,13 +217,13 @@ pub enum Read {
     Photos,
     /// Home › Files: Nextcloud's server info (`home/data/index.ts`).
     Files,
-    /// Media › Jellyfin (`media/data/jellyfin.ts`).
+    /// Media › Jellyfin.
     Jellyfin,
     /// Home › Now: what Jellyfin plays, then a picture of each.
     Playing,
-    /// Media › Calibre: Calibre-Web's OPDS stats (`media/data/calibre.ts`).
+    /// Media › Calibre: Calibre-Web's OPDS stats.
     Calibre,
-    /// AI › Open WebUI (`ai/data/open-webui.ts`).
+    /// AI › Open WebUI.
     OpenWebui,
     /// Media › Wanted: Bazarr and Subgen (`media/data/wanted.ts`, loadBazarr).
     Bazarr,
@@ -234,8 +234,7 @@ pub enum Read {
     /// Media › Requests: Seerr, then each shown request's title
     /// (`media/data/wanted.ts`, loadSeerr).
     Requests,
-    /// AI › Consumers: n8n's workflows and up to four executions pages
-    /// (`ai/data/n8n.ts`).
+    /// AI › Consumers: n8n's workflows and up to four executions pages.
     N8n,
     /// Home › House: Home Assistant's states and config (`home/data/index.ts`).
     House,

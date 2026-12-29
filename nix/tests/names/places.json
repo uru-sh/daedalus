@@ -29,8 +29,8 @@
     "agent/build.rs": [
       "res.set(\"ProductName\", \"${app}\");"
     ],
-    "agent/macos/linux/pin.json": [
-      "\"url\": \"https://github.com/${repo}/releases/download/mac-linux-v2/linux-arm64.tar.xz\","
+    "nix/tested/list.json": [
+      "\"from\": \"https://github.com/${repo}/releases/download/mac-linux-v3/linux-arm64.tar.xz\","
     ],
     "agent/macos/Info.plist.in": [
       "<string>${macApp}</string>",
@@ -70,12 +70,14 @@
       ".github/workflows/agent.yml"
     ],
     "macApp": [
+      "agent/macos/check-package.sh",
       "agent/macos/package.sh",
       "agent/README.md",
       "agent/src/os/macos/launchd.rs",
       ".github/workflows/agent.yml"
     ],
     "macService": [
+      "agent/macos/check-package.sh",
       "agent/macos/package.sh",
       "agent/README.md",
       "agent/src/jobs/tests.rs",
@@ -97,7 +99,7 @@
       "example-host/site/README.md",
       "flake.nix",
       ".github/workflows/agent.yml",
-      ".github/workflows/website.yml",
+      "CONTRIBUTING.md",
       "ios/scripts/setup-ci.sh",
       "nix/README.md",
       "ui/src/lib/feeds.json",

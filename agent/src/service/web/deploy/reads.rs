@@ -32,7 +32,7 @@ use super::super::daily;
 use super::super::machines::call;
 use super::super::operations::{Context, OpError};
 
-// ── the root verbs' runs (host/root-verb.ts `readStatus`) ───────────────────
+// ── the root verbs' runs ───────────────────────────────────────────────────
 
 /// lib/reboot-required.ts `REBOOT_REQUIRED`: the phase of an Apply that
 /// staged a generation for the next boot.
@@ -209,7 +209,7 @@ pub(super) fn manifest() -> Result<Vec<ManifestEntry>, OpError> {
     Ok(entries)
 }
 
-/// `registeredAppNames` (host/registered-apps.ts): the applied registry's
+/// The applied registry's
 /// apps by name, the hand-declared (nix) ones not among them; an app saved
 /// and not yet applied is absent, as from everything the box runs.
 pub(in crate::service::web) fn registered_app_names() -> Result<Vec<String>, OpError> {
@@ -220,7 +220,7 @@ pub(in crate::service::web) fn registered_app_names() -> Result<Vec<String>, OpE
         .collect())
 }
 
-/// `registeredApps()` (host/registered-apps.ts): the applied registry's apps
+/// The applied registry's apps
 /// with whether each holds a gateway key and whether it sends mail, by name.
 pub(in crate::service::web) fn registered_apps() -> Result<Vec<(String, bool, bool)>, OpError> {
     Ok(manifest()?
@@ -398,8 +398,7 @@ impl SetupHost for Host<'_> {
     fn apply_status(&mut self) -> RunStatus {
         run_status(&self.facts.apply)
     }
-    /// The passive comparison cannot see Node's process memory. The
-    /// active owner records its setup run across controller restarts.
+    /// The active owner records its setup run across controller restarts.
     fn last_setup_apply(&mut self) -> Option<SetupApply> {
         super::super::machines::api()?
             .deploy_writer()
@@ -407,6 +406,9 @@ impl SetupHost for Host<'_> {
             .setup_memory()
             .ok()?
             .1
+    }
+    fn not_started(&mut self, step: apps::Step) -> Option<String> {
+        super::settlement::why_not_started(step)
     }
 }
 

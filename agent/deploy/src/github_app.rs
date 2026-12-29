@@ -1,7 +1,5 @@
 //! Settings › Accounts › GitHub App and its trusted accounts: the nine
-//! `settings.*` operations of card 6.8 and the `GET /settings/github/callback`
-//! route (app/src/core/settings/github-app.ts, core/site/trusted-accounts.ts,
-//! lib/github-app.ts, server/settings.ts).
+//! `settings.*` operations and the `GET /settings/github/callback` route.
 //!
 //! The box registers its own App through GitHub's manifest flow: `start`
 //! keeps only the hash of a random state, bound to who started and to the
@@ -42,7 +40,7 @@ pub const FINISH_LOCK: &str = "github-app-finish";
 /// A waiter looks again this often (Node wakes on the release itself).
 pub const FINISH_POLL_MS: i64 = 100;
 
-/// lib/github-app.ts `GITHUB_APP_PERMISSIONS`, in its order.
+/// What the App asks GitHub for, in the order it is shown.
 pub const PERMISSIONS: [(&str, &str); 8] = [
     ("actions", "read"),
     ("pages", "read"),
@@ -56,7 +54,7 @@ pub const PERMISSIONS: [(&str, &str); 8] = [
 /// `GITHUB_APP_EVENTS`.
 pub const EVENTS: [&str; 3] = ["push", "repository", "workflow_job"];
 
-/// The two settings keys (lib/repo/settings.ts `SETTING_KEYS`).
+/// The two settings keys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Key {
     #[serde(rename = "github.app.creation")]
@@ -414,8 +412,7 @@ pub fn grant_error(raw: &Value) -> Option<String> {
     None
 }
 
-/// The manifest GitHub's App-creation form is POSTed (lib/github-app.ts
-/// `buildManifest`), in its key order.
+/// The manifest GitHub's App-creation form is POSTed, in its key order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Manifest {
     pub name: String,
@@ -634,7 +631,7 @@ pub fn key_input(v: &Value) -> Result<Credentials, DecodeError> {
     })
 }
 
-/// `int` (lib/contract/decode.ts): a whole number below 2^53.
+/// A whole number below 2^53.
 pub fn int_field(v: &Value, key: &str) -> Result<i64, DecodeError> {
     let o = decode::object(Some(v), "")?;
     let n = o.get(key);
@@ -1336,7 +1333,7 @@ pub fn status(host: &mut dyn GithubAppHost) -> Done<Status> {
     })
 }
 
-// ── trusted accounts (core/site/trusted-accounts.ts) ───────────────────────
+// ── trusted accounts ──────────────────────────────────────────────────────
 
 /// Site edits and reads the trusted-account operations need.
 pub trait TrustHost {

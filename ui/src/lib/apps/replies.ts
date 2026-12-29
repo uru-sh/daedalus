@@ -1,12 +1,9 @@
 // What the deploy platform's operations answer, as the pages read them.
 //
-// The app computed these until 6.8.6; the controller answers them now
-// (agent/deploy, agent/src/service/web/deploy), and these are the shapes its
-// replies keep, byte for byte (6.8.1's recorded exchanges). They stay here,
-// as types alone, because the server functions in server/{registry,builds,
-// settings}.ts still declare each operation's request and reply for the
-// browser build (controller-web/build.mjs). They
-// go with the app at 6.10.
+// The controller answers them (agent/deploy, agent/src/service/web/deploy),
+// and these are the shapes its replies keep, byte for byte. They stay here,
+// as types alone, because server/{registry,builds,settings}.ts still declare
+// each operation's request and reply.
 
 import type { AppAccess } from '../../host/access'
 import type { ApplyStatus } from '../../host/apply'
@@ -392,7 +389,7 @@ export type PublicInstallation = {
   hasToken: boolean
 }
 
-/** The image-update run's state (host/image-update.ts's status file), as the toolchain board shows it. */
+/** The image-update run's state, as the toolchain board shows it. */
 export type ImageUpdateStatus = {
   id: string | null
   targets: string[]

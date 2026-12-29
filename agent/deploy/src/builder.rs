@@ -1,5 +1,4 @@
-//! Apps › Builder (`builds.builder_tab`): lib/apps/builder.ts `loadBuilder`
-//! over lib/build-stats.ts and lib/build-display.ts `buildTimeline`.
+//! Apps › Builder (`builds.builder_tab`).
 //!
 //! The builds, the deliveries and the reported builds are the ledger's. The
 //! sections that belong to other areas arrive as the host read them and are

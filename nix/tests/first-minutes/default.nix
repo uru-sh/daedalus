@@ -12,11 +12,9 @@
 #             first is answered by it (card 11.11);
 #   page      the documentation's "Two computers in ten minutes", every step of
 #             it, read from the page's own file. A release waits for it
-#             (agent/two-computers.sh).
+#             (`./dev prove release`).
 #
-# Not flake checks (no VM builds in CI). Run them by hand:
-# `nix build --no-link .#vmtest-first-minutes .#vmtest-first-minutes-stopped
-# .#vmtest-first-minutes-nixos .#vmtest-first-minutes-models -L`.
+# Not flake checks: `./dev prove first-minutes` runs one (nix/tests/proofs.json).
 {
   pkgs,
   agent,
@@ -29,32 +27,34 @@ let
   inherit (pkgs) lib;
   names = lib.importJSON ../../../agent/names/names.json;
   starters = (lib.importJSON ../../../agent/src/controller/home/starters.json).apps;
-  tested = lib.importJSON ../../tested/images.json;
+  tested = lib.importJSON ../../tested/list.json;
 
   # The images a new home offers, whole, by the digest the tested list names. A
   # moved version says the hash it wants here.
   hashes = {
-    stirling-pdf = "sha256-PWfaZ+F/slAAs+/Pii8wY+LEsVTPtyqB2kYrO5FfQCE=";
-    metube = "sha256-cx0ke70SU0xzax6dAh2qQCnOjTFtXN9U8q666YZmcOQ=";
-    myspeed = "sha256-tw3KU5fT/gQ4Q+8bLuTduweusxdeB/IgnF4Mhl8WNV0=";
-    chat = "sha256-3vs5rON8yT3R0zf2CH7MnYWDO7CQ03RSG7lf5bjUSTU=";
+    stirling-pdf = "sha256-7ygPRCxjk19Rj5CSF0IcZj+v93kjS0TVM+VErJ8WRYI=";
+    metube = "sha256-s7Cy5Ub4BwdhLwgMnJ0qVbfUY167j+VE6RVKzuTWCe0=";
+    myspeed = "sha256-zIjRnB0g9kGwFuwwpDJ5L3yg4psmbbtTUZPkkFV/ccI=";
+    chat = "sha256-Sxg/Gb+YxolRYP8PW339krLuyWfpw/i9MLZMsEKCfco=";
   };
   images = map (
     { id, ... }:
     let
-      image = tested.images.${id} or tested.withoutServer.${id};
+      thing = tested.things.${id};
+      repository = lib.head (builtins.match "(.*):[^:]*" thing.from);
+      inherit (thing.builds.linux-x64) digest;
     in
     {
-      name = lib.concatStringsSep "/" (lib.tail (lib.splitString "/" image.repository));
+      name = lib.concatStringsSep "/" (lib.tail (lib.splitString "/" repository));
       dir =
-        pkgs.runCommand "${id}-image-${builtins.substring 7 12 image.digest}"
+        pkgs.runCommand "${id}-image-${builtins.substring 7 12 digest}"
           {
             nativeBuildInputs = [ pkgs.skopeo ];
             SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
             outputHashMode = "recursive";
             outputHash = hashes.${id};
           }
-          "skopeo copy --insecure-policy --all --preserve-digests --tmpdir $TMPDIR docker://${image.repository}@${image.digest} dir:$out";
+          "skopeo copy --insecure-policy --preserve-digests --tmpdir $TMPDIR docker://${repository}@${digest} dir:$out";
     }
   ) starters;
 
@@ -93,7 +93,7 @@ let
         Environment = "HOME=/root";
         ExecStart = map (
           i:
-          "${lib.getExe pkgs.skopeo} copy --insecure-policy --all --preserve-digests --dest-tls-verify=false dir:${i.dir} docker://localhost:5000/${i.name}:1"
+          "${lib.getExe pkgs.skopeo} copy --insecure-policy --preserve-digests --dest-tls-verify=false dir:${i.dir} docker://localhost:5000/${i.name}:1"
         ) images;
       };
     };

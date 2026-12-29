@@ -1,6 +1,5 @@
-//! The document shell's reads (Daedalus 1.0, wave 6.5.6): `modules.
-//! active_modules`, `shell.shell`, `shell.palette` and `shell.rail_badges`
-//! (ui/src/server/{modules,shell}.ts, host/rail-badges.ts).
+//! The document shell's reads: `modules.
+//! active_modules`, `shell.shell`, `shell.palette` and `shell.rail_badges`.
 //!
 //! The rail is drawn from the UI's module manifests (src/modules/*/
 //! manifest.ts). They are data, so the controller holds them as JSON,
@@ -10,10 +9,9 @@
 //! as `makeCtx` reads it: an id it does not name is absent, and an export
 //! that does not decode names none.
 //!
-//! The rail's dots are the controller's already (`daily/status.rs`, which
-//! filled Node's facts): this hands that renderer the facts Node's handler
-//! gathered, the active manifests, the VPN tunnels and the AI row's Lemonade
-//! verdict (`lemonadeStatus`, host/providers/status.ts).
+//! The rail's dots are the controller's already (`daily/status.rs`): this
+//! hands that renderer the active manifests, the VPN tunnels and the AI row's
+//! Lemonade verdict.
 use super::super::deploy::{reads::registered_app_names, site_state::relay_host};
 use super::super::machines::call;
 use super::super::nodes::{machine_nodes_entry, rows};
@@ -64,7 +62,7 @@ fn nix_of(tab: &J) -> Vec<&str> {
     }
 }
 
-/// `relayProvider` (lib/mail-providers.ts): the relay tab's face by host.
+/// The relay tab's face by host.
 fn relay_face(host: Option<&str>) -> Option<(&'static str, &'static str)> {
     match super::switches::js_trim(host?).to_lowercase().as_str() {
         "smtp.gmail.com" | "smtp.googlemail.com" => Some(("Gmail", "/icon-gmail.svg")),
@@ -73,7 +71,7 @@ fn relay_face(host: Option<&str>) -> Option<(&'static str, &'static str)> {
     }
 }
 
-/// `activeModules(MODULES, state, faces)` (lib/modules/active.ts).
+/// The modules shown.
 fn active(state: &Option<BTreeMap<String, bool>>, relay: Option<(&str, &str)>) -> Vec<J> {
     let of = |id: &str| match state.as_ref().and_then(|s| s.get(id)) {
         None => "absent",
@@ -250,7 +248,7 @@ async fn tunnels(export: Option<&Path>) -> Value {
     Value::Array(decoded.unwrap_or_default())
 }
 
-/// `vpnEgress` (lib/contract/vpn-egress.ts): each row's shape and its
+/// The VPN exits: each row's shape and its
 /// control endpoint, which the app refuses the whole export over.
 pub(super) fn vpn_rows(v: Option<&Value>) -> Option<Vec<Value>> {
     let Some(v) = v else {
@@ -343,7 +341,7 @@ struct Report {
     wanted: Option<String>,
 }
 
-/// One machine's `verdict` (lib/providers/lemonade-status.ts).
+/// One machine's verdict.
 fn verdict(f: &Facts) -> Option<(u8, Option<&'static str>)> {
     let (ok, warn, bad) = (0, 1, 2);
     let wanted = f

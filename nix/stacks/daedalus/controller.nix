@@ -439,7 +439,6 @@ let
       pkgs.curl
       pkgs.jq
       pkgs.coreutils
-      pkgs.gnused # gh_redact
     ];
     vars = {
       PEM = config.sops.secrets."github-app-pem".path;
@@ -475,13 +474,13 @@ let
   assets = import ../../pkgs/controller-assets.nix {
     inherit pkgs;
     root = ../../..;
-    pages = import ./module-pages.nix { inherit lib config; };
+    pages = import ./module-pages-lib.nix { inherit lib config; };
   };
   # The module pages by module, as file names (`tab.read`'s inventory).
   modulePagesFile = pkgs.writeText "module-pages.json" (
     builtins.toJSON (
       lib.mapAttrs (_: dir: builtins.attrNames (builtins.readDir dir)) (
-        import ./module-pages.nix { inherit lib config; }
+        import ./module-pages-lib.nix { inherit lib config; }
       )
     )
   );
@@ -628,7 +627,7 @@ let
   };
 in
 {
-  imports = [ ./deploy-reporter.nix ];
+  imports = [ ./controller/deploy-reporter.nix ];
   options.fleet.daedalus.interceptReader = lib.mkOption {
     type = lib.types.nullOr (
       lib.types.submodule {

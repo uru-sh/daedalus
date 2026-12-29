@@ -1,148 +1,34 @@
-# matrix — a private Matrix homeserver whose only job is to carry bridges:
-# Synapse plus mautrix-whatsapp and mautrix-linkedin, for one client, the
-# operator's own MCP server (one instance per network). No federation, no
-# registration, no client but that one, nothing published: no webApp, no
-# Pi-hole name, no tunnel route. Read 2026-10-30 against Synapse v1.164.1 and
-# mautrix-whatsapp v26.10 (mautrix-go v0.32), the source and the docs; LinkedIn
-# added 2026-11-04, read against mautrix-linkedin at 3127fea.
+# matrix: a private Matrix homeserver whose only job is to carry bridges,
+# Synapse plus mautrix-whatsapp and mautrix-linkedin, for the reader's MCP
+# servers (one per network). No federation, no registration, nothing published.
+# What bites, and why it is built this way, is in AGENTS.md beside this file.
 #
-# ── what runs where ────────────────────────────────────────────────────
-#
-# Five containers in ONE network namespace, owned by `matrix` (catatonit -P,
-# nothing else, so no update of the others ever bounces the namespace):
+# What runs where: five containers in ONE network namespace, on loopback only.
+#   matrix           owns the namespace and does nothing else
 #   matrix-synapse   the homeserver, 127.0.0.1:8008 (client API only)
 #   matrix-whatsapp  a bridge, 127.0.0.1:29318 (appservice + provisioning)
 #   matrix-linkedin  a bridge, 127.0.0.1:29341 (appservice + provisioning)
-#   matrix-status    writes /run/matrix-dashboard/status.json for daedalus's
-#                    Communications › Matrix tab, and runs the link CLIs
-# All four listen on loopback inside the namespace, so nothing outside it can
-# reach them: a loopback listener is unreachable even from the rest of the
-# rootless netns (tested 2026-10-30). The namespace sits on `matrix-net`
-# (pinned, for the MCP server to join later at a fixed address) and on
-# app-db-net, to reach the shared cluster as `pg`.
+#   matrix-status    writes /run/matrix-dashboard/status.json for Communications ›
+#                    Matrix, and runs the link commands
+# The three databases are on the shared cluster, `private`. The media and the
+# signing key are under <stateRoot>/matrix/synapse. matrix-secrets.service makes
+# the secrets once, in <machineState>/matrix/secrets.env, and renders each
+# program's own under /run/matrix-stack/secrets.
 #
-# ── the fence ──────────────────────────────────────────────────────────
+# Before moving Synapse, check the new image's signature:
+#   cosign verify --certificate-identity
+#     https://github.com/element-hq/synapse/.github/workflows/docker.yml@refs/tags/<tag>
+#     --certificate-oidc-issuer https://token.actions.githubusercontent.com <image>
 #
-# A podman bridge isolates nothing here (see hermes-agent's header), so a
-# firewall in the namespace, loaded by podman-matrix's ExecStartPost and
-# re-checked every minute (the shared engine policy owner):
-#   in : loopback and replies only — nothing outside may open a connection
-#   out: loopback, replies, DNS to the two bridge gateways, pg:5432 for
-#        Synapse and the bridges; then the bridges' uids alone go on, through
-#        the shared policy: every private / link-local / CGNAT / multicast range
-#        rejected, then the internet (WhatsApp's and LinkedIn's servers and
-#        media CDNs); every other uid is REJECTED (Synapse federates with
-#        nobody and needs no egress at all)
-#   v6 : dropped, and disabled by sysctl
-# app-db-net is the engine's and unpinned, so the shared loader reads its subnet and
-# gateway when it loads.
-#
-# ── where each binary comes from ───────────────────────────────────────
-#
-#   Synapse  Element's image, digest-pinned. Every tag is signed keylessly
-#            by element-hq/synapse's docker.yml workflow; the pin below was
-#            verified with `cosign verify --certificate-identity
-#            https://github.com/element-hq/synapse/.github/workflows/docker.yml@refs/tags/<tag>
-#            --certificate-oidc-issuer https://token.actions.githubusercontent.com`
-#            before it was written. This box does not check signatures itself
-#            (policy.json accepts anything): re-run that on every bump. Run
-#            as uid 2014 with its own python entry, bypassing start.py (which
-#            starts as root to gosu).
-#   bridge   nixpkgs' mautrix-whatsapp (tagged source, Hydra), built with
-#            goolm: end-to-bridge encryption is off, so no crypto runs, and
-#            libolm (knownVulnerabilities) needs no box-wide permit. The
-#            official image is unsigned and its CI runs a Beeper deploy tool;
-#            not used. No ffmpeg in the image: converting Matrix-side GIFs,
-#            videos and voice notes for WhatsApp fails (nothing sends media yet)
-#            and incoming media is never transcoded on this box.
-#   linkedin mautrix-linkedin, built here (./mautrix-linkedin.nix) from a pinned
-#            commit on main: nixpkgs has no release, and the tagged v0.2609.0
-#            sends a hard-coded Chrome 141 that LinkedIn reads as a stolen
-#            session (~20 s of bridge per login, reported upstream); main keeps
-#            the browser's own headers (#70) and adds a native password login.
-#            Same goolm build as WhatsApp's, no libolm. Moved by hand: read
-#            the commits since the pin first.
-#   status   the host's (statusPackage): stdlib-only Go, built on the box.
-#
-# ── data ───────────────────────────────────────────────────────────────
-#
-# All three databases are on the shared cluster (fleet.appDatabases), `private`:
-# the read-only claude_ro role gets no CONNECT on them. matrix_synapse holds
-# every bridged message in PLAINTEXT (portals are unencrypted on purpose:
-# the bridge holds the plaintext anyway, and the MCP server needs no Megolm);
-# matrix_whatsapp holds whatsmeow's device keys — a copy of it IS the linked
-# device until the phone unlinks it. matrix_linkedin holds the LinkedIn
-# session (its cookies): a copy of it is a signed-in LinkedIn. Synapse wants C collation
-# (`collation = "C"`). The media store and the signing key are under
-# <stateRoot>/matrix/synapse. All of it is snapshotted and mirrored.
-#
-# Secrets are machine-made: matrix-secrets.service mints them once into
-# <machineState>/matrix/secrets.env (root 0600) and renders, at every start,
-# each consumer's files under /run/matrix-stack/secrets. Rotate one by deleting its line
-# and restarting the stack (the appservice tokens and the provisioning
-# secret rotate freely; a changed OPERATOR_PASSWORD locks matrix-status out
-# of the existing account).
-#
-# ── accounts ───────────────────────────────────────────────────────────
-#
-# @<operator>:<baseDomain> is created by matrix-status through Synapse's
-# shared-secret registration, NOT an admin, with a minted password. It is
-# the Matrix user logged into the bridges, i.e. the one whose messages go out
-# as the WhatsApp and LinkedIn accounts.  is the MCP servers' account:
-# in every chat the operator is in (matrix-status invites it with the owning
-# bridge's own echo marker, so no bridge carries the invite to the network),
-# never permitted on a bridge. `server_name` is the base domain and can never
-# change: it is in every user and room ID.
-#
-# Double puppeting: a second registration whose namespace is the operator's
-# MXID alone (not `@.*`), so the bridge joins portals as the operator and the
-# phone's own messages arrive as the operator, without a token that could act
-# as anyone else.
-#
-# ── linking WhatsApp ───────────────────────────────────────────────────
-#
-#   matrix-whatsapp-link qr               QR in the terminal; on the phone:
-#                                         Linked devices › Link a device
-#   matrix-whatsapp-link phone +<number>  an 8-character code; on the phone:
-#                                         Link with phone number instead
-#   matrix-whatsapp-link logout           unlink
-# A QR rotates every 20 s, six of them, then the attempt times out. An
-# account with a passkey may be asked for it after the scan, which only
-# web.whatsapp.com can answer: the CLI says so and cancels. The phone must
-# come online every ~14 days or WhatsApp drops linked devices (the bridge
-# warns at 12; the status file carries it).
-#
-# ── linking LinkedIn ───────────────────────────────────────────────────
-#
-#   matrix-linkedin-link password  email or phone, password (no echo), then
-#                                  the code LinkedIn sends, or approval in its
-#                                  app; the bridge signs in itself
-#   matrix-linkedin-link cookies   paste one request copied from Chrome
-#                                  (DevTools › Network › Copy as cURL (bash)),
-#                                  signed in; the bridge keeps that session
-#   matrix-linkedin-link logout
-# On a terminal on the box: what is typed goes to the bridge on the
-# namespace's loopback and is not stored by the command. LinkedIn's terms
-# forbid this kind of client (User Agreement §8.2, accepted by the operator
-# 2026-11-04), and it ends sessions at will: the status file shows a login
-# gone bad, and the fix is linking again.
-#
-# ── settings that matter (see the bridge's source) ─────────────────────
-#
-# - logging at info: at debug the bridge logs every Matrix request body, i.e.
-#   every message, which would ship to Loki.
-# - command_prefix: a Matrix message starting with it, in ANY room, is a
-#   bridge command (`logout`, `delete-chat`); the MCP server must refuse to
-#   send such text.
-# - status_endpoint / message_send_checkpoint_endpoint stay null: they POST
-#   the appservice token to whatever they name.
-# - Status broadcast off (contacts' Status posts stay off Matrix), URL
-#   previews off, the 7-day plaintext retry store off, analytics off, relay
-#   off, permissions: the operator alone.
-# - history: WhatsApp's default (about three months) at pairing, not a year.
-# - LinkedIn: rooms for the 50 most recently active conversations (default
-#   10), every conversation checked for news; command prefix `!li`.
-
+# Linking, on a terminal of the server (`logout` unlinks):
+#   matrix-whatsapp-link qr               scan it: Linked devices › Link a device. A code
+#                                         lasts 20 s; after six it gives up
+#   matrix-whatsapp-link phone +<number>  an 8-character code, for Link with phone number
+#   matrix-linkedin-link password         then the code LinkedIn sends, or yes in its app
+#   matrix-linkedin-link cookies          paste one signed-in request copied from Chrome
+#                                         (DevTools › Network › Copy as cURL (bash))
+# An account with a passkey may be asked for it after the scan. Only
+# web.whatsapp.com can answer that, so the command says so and stops.
 #
 # The host brings:
 #   fleet.modules.matrix.enable          the switch (default off, as every catalog module)
@@ -150,14 +36,12 @@
 #   fleet.modules.matrix.linkedin        version, hash, vendorHash of the mautrix-linkedin release
 #   fleet.modules.matrix.statusPackage   the status program (mainProgram `matrix-status`)
 #   fleet.modules.matrix.reader.package  the MCP servers' program (matrix-bridge-mcp)
-#   fleet.manualPins                     the Updates rows of those four (containers
-#                                        matrix-whatsapp, matrix-linkedin, matrix-status,
-#                                        matrix-mcp + matrix-mcp-linkedin), beside the
-#                                        values; `fleet.modules.matrix.tags` gives the
-#                                        bridges' versions as their releases are tagged
+#   fleet.manualPins                     the Updates rows of those four, beside the values
+#                                        (`fleet.modules.matrix.tags` gives the bridges' tags)
 #   fleet.modules.app-db                 on: the three databases live on the shared cluster
 #   site/network.json                    the bridges `matrix` and `matrix-mcp` (each a /24)
 #                                        and the peer `matrix-mcp.litellm`
+
 {
   appFolder,
   config,
@@ -175,7 +59,9 @@ let
   serverName = config.fleet.baseDomain;
   operator = config.fleet.operator.user;
   operatorMxid = "@${operator}:${serverName}";
-  # The MCP server's account (see the header): in every chat, sends nothing.
+  # The MCP servers' account. matrix-status invites it to every chat, with the
+  # bridge's own echo marker so that no invite reaches the network. No bridge
+  # lets it send.
   reader = "reader";
   escapedServer = lib.escapeRegex serverName;
 
@@ -717,7 +603,13 @@ let
 
   # ── the fence ───────────────────────────────────────────────────────
   # All three namespaces have an idle owner. Consumers start only after
-  # the owner has installed and verified its complete policy.
+  # the owner has installed and verified its complete policy; a timer looks
+  # again every minute.
+  #   in   loopback and replies only
+  #   out  loopback, replies, DNS to the bridge gateways, pg for Synapse and the
+  #        bridges; then for the bridges' uids alone: every private range
+  #        rejected, then the internet. Synapse talks to nobody outside
+  #   v6   dropped
   inherit (import (enginePath + "/platform/lib/fence.nix") { inherit pkgs; }) mkOwner;
   bridgeUids = [
     uids.bridge

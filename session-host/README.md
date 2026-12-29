@@ -339,10 +339,9 @@ contents, hook payloads or env values.
 
 ## Build and test
 
-`gate.sh` runs everything in a throwaway `rust:1.95.0` container — the rustc of
+`./dev check session-host` runs everything in a rust 1.95.0 container, the rustc of
 the box's nixpkgs, which `rust-toolchain.toml` pins and `rust-version` names:
-fmt, clippy `-D warnings`, the tests, a `--locked` release build, and
-`interop/`. CI (`.github/workflows/session-host.yml`) runs the same.
+fmt, clippy, the tests, a release build and `interop/`. CI runs the same list.
 
 - `tests/` (`link`, `pty`, `exec`, `fs`, `hooks`, `status`; helpers in
   `common/`) drives the built binary over TLS on `127.0.0.1:0` with

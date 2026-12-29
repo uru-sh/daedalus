@@ -1,4 +1,3 @@
-| `checks.page-shadows` | A host page or slice that would take an engine page's place is refused by name; a host module drawing its own tab, or joining one, is not | `example-host/` (`page-shadows.nix`) |
 # Checks
 
 What `nix flake check` proves (locally and in CI on every push). The hosts are
@@ -19,81 +18,76 @@ and `agent-scripts` builds them, which is when shellcheck runs.
 | `checks.made-secret` | A secret the computer makes for an app is made once: the start script, run in the sandbox and cut before and after every step, keeps what it finds, notes it, and stops the app when a noted value is gone. A real host's app asks it at every start | `nix/lib/plan/assets/made-secret.sh` (`made-secret.nix`, `made-secret.sh`) |
 | `checks.named-values` | A value with a secret in it is filled in at the app's start, in memory: the start script, run in the sandbox, writes the variables and files, uses a new value the next time, and stops the app at a secret that is empty or that a file cannot hold, without printing it. A real host's app that names some has them in its files alone, not in its unit | `nix/lib/plan/assets/named-values.sh` (`named-values.nix`, `named-values.sh`) |
 | `checks.container-names` | No file of the catalog names a container of another app: every need is a role, code reads who does it from `fleet.offers` and only for a role it needs. A catalog that breaks each rule is refused | `nix/modules/`, `all-modules/` (`container-names.nix`, `container-names.sh`) |
-| `checks.tested` | A version gets into `nix/tested/images.json` only after a day in the server's lock and an hour of healthy running, with the size of every build; a private image never does; a host's own pin stands over the list. No other file of the repository writes one of these versions: a new home's first apps are read from the list | `tested/test.sh`, with a lock, a podman and registries made up there; `tested/once.sh` over the whole tree |
+| `checks.page-shadows` | A host page or slice that would take an engine page's place is refused by name; a host module drawing its own tab, or joining one, is not | `example-host/` (`page-shadows.nix`) |
+| `checks.tested` | A version gets into `nix/tested/list.json` only after a day in the server's lock and an hour of healthy running, with the size of every build; a private image never does; a host's own pin stands over the list. No other file of the repository writes one of these versions: a new home’s first apps are read from the list. What signs the list writes what the agent reads | `tested/test.sh`, with a lock, a podman and registries made up there; `tested/once.sh` over the whole tree; `tested/sign-test.sh`, with keys made for it |
 | `checks.tools` | What `site/tools.json` puts on this computer is on everyone's PATH, in that version, from the address in the tool's file and held to the list's fingerprint; a list that names a tool the engine has no file for, or has no fingerprint, is refused. `nix build .#tools` builds the real ones | `agent/tools/files/`, `all-modules/tools.json` (`tools.nix`) |
 | `checks.host-scripts` | The root verbs' scripts, run in the sandbox against temp git repos with nix, nixos-rebuild, curl and gpg stubbed: `site_commit` commits only the files it names; an Apply whose build fails restores its files and never switches; `as_operator` under a unit that is not root runs the command itself, never setpriv | `nix/stacks/daedalus/host/` (`host-scripts/test.sh`) |
 | `checks.agent-scripts` | Every host agent script mkAgent assembles from `nix/stacks/daedalus/host/` (and each app's deploy script) passes shellcheck: the scripts are BUILT, which is when `writeShellApplication` runs it. Only the scripts; their runtime inputs come from the binary cache | `example-host/` with the builder on (`agent-scripts/`) |
+| `checks.host-helper` | A host written with `lib.mkHost`, with folders of its own modules and settings, evaluates, and the owner's own settings win | `mk-host/`, `example-host/` |
+| `checks.root-verbs` | The example host's root verbs hold every assertion, and a verb whose unit is not there, is started by something else, or is no oneshot, is refused by name | `example-host/` (`flake.nix`) |
+| `checks.manifest` | An app's `module.json`: each word is refused where it makes no sense, with the words the agent's own reader uses | `manifest.nix`, `manifest-refusals.json`, `part-refusals.json`, `name-refusals.json` |
+| `checks.module-policy` | A setting in `site/modules.json` reaches the module's own option, or the platform's, and also when the module is off | `nix/platform/site.nix` (`module-policy.nix`) |
+| `checks.image-lock` | A pin in `images.lock.json` becomes one image reference; one with a bad fingerprint, tag, address or an unknown field is refused | `nix/platform/lib/image-lock.nix` (`image-lock.nix`) |
+| `checks.storage-policy` | `storage.json` becomes the folders, datasets and copies of the host, and a wrong one is refused | `nix/platform/lib/storage-lib.nix` (`storage-policy.nix`) |
+| `checks.node-bindings` | Which computer answers what in `nodes.json` comes back out as the file holds it, an older file is still read, and one the writer would never write is refused by name | `nix/platform/nodes.nix` (`node-bindings.nix`) |
+| `checks.network-groups` | Who shares a network with whom, who owns it, and which combinations are refused | `nix/platform/lib/network-groups.nix` (`network-groups.nix`) |
+| `checks.network-runs` | What an app asks to reach becomes an address and a network, and what is missing is named | `nix/platform/lib/network-runs.nix` (`network-runs.nix`) |
+| `checks.network-allocations` | Numbers and ports nobody chose are given out without a clash, and a VPN exit gets no port of the host when it needs none | `nix/platform/lib/allocations.nix` (`allocations.nix`) |
+| `checks.exit-placement` | Which way out each app takes, what a move restarts, and a move that names nothing real is refused | `nix/platform/lib/exit-placement.nix` (`exit-placement.nix`) |
+| `checks.http-policy` | Who may open an app and who signs them in: each choice a host may make, and each it may not | `nix/platform/lib/http-policy.nix` (`http-policy.nix`) |
+| `checks.http-paths` | An app's names and paths become routes of the proxy, and two that would answer the same address are refused | `nix/platform/lib/http-paths.nix`, `http-claims.nix` (`http-paths.nix`) |
+| `checks.inbound-sockets` | A port an app opens is opened in the real NixOS firewall, on the right side alone, and a clash is named | `nix/platform/inbound.nix` (`inbound.nix`) |
+| `checks.tunnel-ingress` | What the Cloudflare tunnel lets in is what was published, and nothing beside it | `nix/modules/cloudflared/ingress.nix` (`tunnel-ingress.nix`) |
+| `checks.namespace-fence` | The rules of a fenced network: who may join, what each may reach, and rules that contradict are refused | `nix/platform/lib/fence.nix` (`fence.nix`; run for real by the proof `fence`) |
+| `checks.workload-policy` | An app that has to go through a proxy, or have no network, gets that on a whole host | `nix/platform/lib/forward-proxy.nix` (`workload-policy.nix`) |
+| `checks.bridge-audit` | Networks as podman has them are compared with the ones asked for, and what is missing is named | `nix/platform/lib/bridge-audit.jq` (`bridge-audit.sh`) |
+| `checks.proofs` | Every test in a virtual computer has its row in `proofs.json`, and every check of the flake its row here | `proofs.json`, this file (`proofs.nix`) |
 
 `checks.formatting` (nixfmt, statix, deadnix) is defined in `flake.nix`.
 
-### Networking
+## Proofs: whole virtual computers
 
-Run `nix flake check` for the policy and allocation fixtures. Run
-`nix build --no-link .#vmtest-fence -L` locally on a KVM host before
-changing the namespace owner. The disposable VM deliberately fails
-readiness, recovers the unit, restarts it and exercises an unexpected
-owner exit. Its rootless Podman client has two UIDs with different grants.
-The HTTP fixture serves a permitted address, an excluded address and
-a TEST-NET address on a private link. No request leaves the VM.
+`proofs.json` is the one list of what runs in virtual computers, or on real ones by hand. This table
+is written from it (`./dev fix proofs-table`).
 
-## Local networking checks
+`./dev prove` shows when each last worked, `./dev prove <name>` runs one on the commit you are on
+and writes the result on it as `proof/<name>`; `--here` tells nobody. It needs Linux with KVM and
+nix, one runs at a time, and the first build of each downloads its images. A release waits for
+those marked so. GitHub runs the ones that are due each night (`.github/workflows/proofs.yml`).
 
-Run these VM tests separately from flake evaluation on a KVM host.
-Each uses its own rootless Podman instance.
+To add one: a package `vmtest-<name>` in `flake.nix` and a row `<name>` in `proofs.json`, or, for a
+script, a row with `run`, or, for what takes a person, a row with `byHand`.
 
-- `nix build --no-link -L .#vmtest-fence` checks tenant admission and owner recovery.
-- `nix build --no-link -L .#vmtest-first-start` starts the real controller unit over
-  empty directories: a first owner, an authority record and a working MCP token with
-  no command run by hand, then each missing part and an older database refused.
-- `nix build --no-link -L .#vmtest-first-minutes` is somebody's first ten minutes on
-  a Linux where Daedalus was just installed, by a program in a real browser: Start
-  here, an owner with a passkey, an app, the app on a phone. Ten times, each from an
-  empty disk, with its time. `.#vmtest-first-minutes-stopped` does it with something
-  going wrong at each step (a window closed, the power, the network, a full disk, two
-  windows), with somebody else on the network who wants the home first, and on a
-  computer that has a home. `.#vmtest-first-minutes-nixos` is the same on the server
-  `init` writes; only `nixos-rebuild` is a stand-in there. It
-  ends with an app that got out of its container: it is `uru-apps`, and reads
-  neither the owner's home, the settings nor a key. `.#vmtest-first-minutes-models` has two
-  computers, and the chat of the first is answered by the model of the second, which
-  is then refused, asleep, without that model and cut from its power half way; a
-  program stands in for the model server. The first build of each downloads the
-  images of the first apps. On a real Mac: `agent/macos/first-minutes.sh`.
-- `nix build --no-link -L .#vmtest-two-computers` walks the page of the documentation,
-  "Two computers in ten minutes": two computers and a phone, each step of
-  `website/src/data/two-computers.json` in its order, with the page's own words pressed
-  and read in the browser, and its time. A step that is added, dropped or moved on one
-  side alone fails. No release goes out without it (`agent/two-computers.sh`).
-- `nix build --no-link -L .#vmtest-folder-disk` keeps an app's folder on a
-  throwaway disk (an image file and a loop device in the VM), once under NixOS and
-  once under the agent. The app waits while the disk is away, is another one or has
-  lost the folder; nothing is made in its place, and it starts when the disk is back.
-- `nix build --no-link -L .#vmtest-parts-nixos .#vmtest-parts-agent` runs an app of
-  three parts, as the host's own units and in the agent's podman: in order, each part
-  killed, the power cut at each step of the start, a part that never answers, another
-  app that tries to reach one, and the removal. In the agent's, the page is opened at its
-  name, and another user and another app's container are refused.
-- `nix build --no-link -L .#vmtest-put-app` puts Memos, with its database and its
-  secret, on another computer: a real home, a real agent and the real images. It is
-  opened by name, taken off and deleted, with the power cut on both sides.
-- `nix build --no-link -L .#vmtest-real-life` is what a computer meets in years, with the
-  same home and app: each part killed, an app that keeps crashing, both disks really
-  full, nine hours asleep and another network, and the power cut on both sides while
-  an app is put there and settings are saved.
-- `nix build --no-link -L .#vmtest-remove` puts Daedalus on a clean Debian and takes it
-  off again, and compares the whole computer before and after: files, jobs, accounts,
-  programs, mounts, firewall and network. With an app that runs, with the data kept and
-  found again, with a planted link, a broken service, a read-only disk and the power cut.
-- `nix build --no-link -L .#vmtest-front` runs an app that left the proxy: the control
-  plane's user gets to it, and no other user, no other app's container.
-- `nix build --no-link -L .#vmtest-observe` checks routed IPv4 accounting, traffic
-  outside the list, same-bridge exclusion and sampling gaps.
-- `nix build --no-link -L .#vmtest-exit` boots a disposable WireGuard peer
-  and DNS resolver with synthetic destinations. It checks source addresses,
-  bridge names, peer ports, control and metrics before and after tunnel loss,
-  exporter restart and namespace renewal. Its storage listeners are HTTP
-  stand-ins. Check real database and object-store clients separately.
+<!-- proofs -->
 
-The last test pulls public images by digest during the build. Compare both
-digests in `exit-vm/default.nix` with the target deployment before relying on
-the result. All VPN keys are generated inside the VM and disappear with it.
+| Proof | Shows | Again after | A release waits |
+|---|---|---|---|
+| `two-computers` | The page "Two computers in ten minutes", every step of `website/src/data/two-computers.json` in its order: two computers and a phone, the page's own words pressed and read in a browser, with the time. A step added, dropped or moved on one side alone fails. | 7 days | yes |
+| `first-minutes` | Somebody's first ten minutes on a Linux where Daedalus was just installed, in a real browser: Start here, an owner with a passkey, an app, the app on a phone. Ten times, each from an empty disk, with its time. | 7 days | yes |
+| `install` | The installer on the systems as Ubuntu and Debian publish them (`install-vm/`), beside a home that has no way out. Needs the network, podman and 15 GB of disk; the script's first lines say what it tries. | 7 days | yes |
+| `remove` | Daedalus put on a clean Debian and taken off again, the whole computer compared before and after: files, jobs, accounts, programs, mounts, firewall and network. With an app that runs, with the data kept and found again, with a planted link, a broken service, a read-only disk and the power cut. | 7 days | yes |
+| `put-app` | Memos, with its database and its secret, put on another computer: a real home, a real agent and the real images. Opened by name, taken off and deleted, with the power cut on both sides. | 7 days | yes |
+| `first-start` | The real controller unit over empty directories: a first owner, an authority record and a working MCP token with no command run by hand, then each missing part and an older database refused. The shortest of them all. | 7 days |  |
+| `first-minutes-stopped` | The first ten minutes with something going wrong at each step (a window closed, the power, the network, a full disk, two windows), with somebody else on the network who wants the home first, and on a computer that has a home. | 7 days |  |
+| `first-minutes-nixos` | The first ten minutes on the server `init` writes; only `nixos-rebuild` is a stand-in. It ends with an app that got out of its container: it is `uru-apps`, and reads neither the owner's home, the settings nor a key. | 7 days |  |
+| `first-minutes-models` | Two computers: the chat of the first is answered by the model of the second, which is then refused, asleep, without that model and cut from its power half way. A program stands in for the model server. | 7 days |  |
+| `real-life` | What a computer meets in years, with the home and app of `put-app`: each part killed, an app that keeps crashing, both disks really full, nine hours asleep and another network, and the power cut on both sides while an app is put there and settings are saved. | 7 days |  |
+| `parts-nixos` | An app of three parts as the host's own units: in order, each part killed, the power cut at each step of the start, a part that never answers, another app that tries to reach one, and the removal. | 7 days |  |
+| `parts-agent` | The same app in the agent's podman. The page is opened at its name, and another user and another app's container are refused. | 7 days |  |
+| `front` | An app that left the proxy: the control plane's user gets to it, and no other user, no other app's container. | 7 days |  |
+| `folder-disk` | An app's folder on a throwaway disk, once under NixOS and once under the agent. The app waits while the disk is away, is another one or has lost the folder; nothing is made in its place, and it starts when the disk is back. | 14 days |  |
+| `engine-update` | The update of the engine as its button starts it, on a disposable server: the switch, a control plane that does not come back, and the way back to the version before. | 14 days |  |
+| `container-unit` | The unit every container has: it starts without root, comes back by itself when killed or gone, and stays stopped when stopped. Worth a run after nixpkgs moves. | 30 days |  |
+| `fence` | A fenced network of its own: who may join it, and that it comes back after its owner fails. Run it before changing the owner. No request leaves the computer. | 30 days |  |
+| `exit` | A way out over WireGuard with a DNS resolver, both disposable: source addresses, bridge names, peer ports, control and metrics before and after the tunnel is lost, the exporter restarted and the network renewed. Its storage is a stand-in: check real databases and object stores apart. It pulls images by digest; compare both in `exit-vm/default.nix` with what your server runs. | 30 days |  |
+| `exit-move` | An app without ports moved to another network under the real NixOS switch. | 30 days |  |
+| `wg-dns` | The WireGuard server on a fresh install, and that its clients find names through it. | 30 days |  |
+| `observe` | The count of routed IPv4 traffic, traffic outside the list, what stays on one bridge, and gaps in the samples. | 30 days |  |
+| `meet` | Two computers join by a code and talk, each behind its own router, with the meeting server between them: easy routers, hard ones, ones that drop UDP, and ones that change their mind. Needs podman. | 30 days |  |
+| `tunnel` | The agent's tunnel against a real wg-easy: only the allowed ports answer, and a deleted client gets no handshake. Needs podman. | 30 days |  |
+| `mac`, by hand | A real Mac as the first computer. | 30 days |  |
+| `iphone`, by hand | A real iPhone that joins a home. | 30 days |  |
+| `ubuntu`, by hand | A real Ubuntu as the second computer. | 30 days |  |
+| `windows`, by hand | The installer on a real Windows PC. | 30 days |  |
+
+<!-- /proofs -->

@@ -3,7 +3,7 @@
 //
 // Inputs are the two files `railpack prepare` writes (Railpack v0.39.0):
 //
-//   railpack-info.json   core.BuildResult with `plan` dropped (cli/prepare.go
+//   railpack-info.json   core.BuildResult with `plan` dropped (railpack:cli/prepare.go
 //                        writeInfoFile): railpackVersion, resolvedPackages
 //                        { <name>: { name, requestedVersion, resolvedVersion,
 //                        source } }, metadata (map[string]string — booleans are

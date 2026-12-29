@@ -15,23 +15,12 @@
 // report failure?" once.
 //
 // `E` is a type parameter because a reason is not always a sentence: an HTTP
-// read keeps the status it failed with (lib/http.ts `HttpFailure`), and a
-// Pocket ID call keeps the status a 404 is told apart by
-// (core/settings/profile.ts).
+// read keeps the status it failed with, and a Pocket ID call keeps the status
+// a 404 is told apart by.
 //
-// Four unions deliberately do NOT use this type, because their failure branch
-// carries a field the caller BRANCHES on rather than shows, and a nested
-// `reason.code` would read worse than a flat one:
-//
-//   host/flow.ts `FlowOutcome` (every        `code`, which an MCP caller
-//   defineFlow)                               branches on
-//   core/settings/github-app.ts `convert`     the same `code`, for the
-//                                             callback's redirect
-//   core/github-app.ts `InstallationRepos`    `retryAfterMs`, a backoff
-//   core/github-checks.ts `GhCall`            `failure`/`status`/`retryAfterMs`
-//
-// They are extensions of this shape, not alternatives to it: the same `ok`
-// discriminant, a `reason` on failure in all but `GhCall` (whose `failure`
-// plays that part), and `GhCall` names its payload `value`.
+// host/flow.ts `FlowOutcome` deliberately does NOT use this type: its failure
+// carries a `code` the caller BRANCHES on rather than shows, and a nested
+// `reason.code` would read worse than a flat one. It extends this shape: the
+// same `ok` discriminant and a `reason` on failure.
 
 export type Result<T, E = string> = { ok: true; value: T } | { ok: false; reason: E }

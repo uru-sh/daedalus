@@ -6,9 +6,8 @@ import { type ModuleManifest, type PageSpec, resolveTabOf } from './manifest'
 // `import.meta.glob` over the manifests is the registry: a directory under
 // `src/modules/` with a `manifest.ts` is a module, and one without is not.
 // Eager, because the rail draws every manifest on every page and a manifest
-// is data — the server and browser halves of a module are globbed lazily by
-// their own registries (host/modules.ts, components/modules/boards.tsx) and
-// never from here.
+// is data — a module's views are globbed lazily by
+// components/modules/boards.tsx and never from here.
 //
 // CLIENT-SAFE, and the boundary test holds it so: only manifests are reached.
 

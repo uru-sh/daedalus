@@ -11,7 +11,7 @@ let
   example = builtins.fromJSON (builtins.readFile ../../example-host/site/nodes.json);
 
   node = {
-    id = "a2272f1b0bdac468";
+    id = "5f1c9a0e7b3d4826";
     name = "gaming-pc";
     os = "windows";
     providers.lemonade.port = 13305;
@@ -128,7 +128,7 @@ assert refused {
 assert !((option { }).export.domains.nodes.data ? bindings);
 # The example host's file reads clean, with its binding.
 assert ok example;
-assert (read example).bindings.chat.machine == "a2272f1b0bdac468";
+assert (read example).bindings.chat.machine == "5f1c9a0e7b3d4826";
 # Schema 1 still reads, with no bindings; no file reads as empty.
 assert ok {
   schemaVersion = 1;

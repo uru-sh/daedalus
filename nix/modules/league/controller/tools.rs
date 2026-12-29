@@ -1,5 +1,4 @@
-//! The League tools (`host/mcp/league.ts` over `core/league/assist.ts` and
-//! `lib/league/form.ts`), from the reads the page uses and the machine
+//! The League tools, from the reads the page uses and the machine
 //! `reads/machine.rs` picks.
 use super::history;
 use super::reads::{self, live_summary, machine};
@@ -165,7 +164,7 @@ struct Form {
     champions: Vec<Champion>,
 }
 
-/// `form(games, champions)` (lib/league/form.ts).
+/// The form over the last games.
 fn form(games: &[&J], champions: usize) -> Form {
     let mut f = Form {
         games: games.len() as f64,
@@ -274,7 +273,7 @@ fn form_of(f: &Form) -> J {
     ])
 }
 
-/// `league.history` (`assist.ts` `history`).
+/// `league.history`.
 fn past<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     Box::pin(async move {
         let limit = match get(&args, "limit") {
@@ -329,7 +328,7 @@ fn history_of(read: &J, limit: f64) -> Result<J, OpError> {
     Ok(obj(vec![("form", form_of(&f)), ("games", J::Arr(rows))]))
 }
 
-/// `league.match` (`assist.ts` `match`).
+/// `league.match`.
 fn game<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     Box::pin(async move {
         let id = match get(&args, "gameId") {
@@ -567,7 +566,7 @@ fn queue_name(id: Option<f64>) -> J {
         None => s(&format!("Queue {}", number(id))),
     }
 }
-/// `rankedQueues(ranked)` (lib/league/board.ts), as `status()` tells them.
+/// The ranked queues, as `status()` tells them.
 fn ranked(body: &J) -> J {
     let mut out = vec![];
     for q in fa(get(fo(body), "queues")) {
@@ -915,7 +914,7 @@ fn playing(
     Ok(J::Obj(out))
 }
 
-/// `league.now` (`assist.ts` `now`).
+/// `league.now`.
 fn now<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
     Box::pin(async move {
         let num = |k: &str| match get(&args, k) {
@@ -947,7 +946,7 @@ fn now<'a>(ctx: &'a Context, args: J, _write: bool) -> Run<'a> {
                 Ok(data) => data,
                 Err(message) => return Ok(Outcome::refuse(message)),
             };
-            // assist.ts: a picture that cannot be cut is left out (`.catch(() => null)`).
+            // A picture that cannot be cut is left out.
             let shot = match text(get(&args, "picture")) {
                 Some(view) => screen::shot(&m, &view, None).await.ok().flatten(),
                 None => None,

@@ -40,7 +40,7 @@ pub fn notes() -> Vec<String> {
     Vec::new()
 }
 
-const USER: &str = "uru-apps";
+pub(super) const USER: &str = "uru-apps";
 /// The shelves of the Daedalus folder that hold the apps' own
 /// (plan/src/places.rs): what is kept, and what is made again.
 const APPS: &str = "/var/lib/uru-apps/apps";

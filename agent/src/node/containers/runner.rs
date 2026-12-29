@@ -30,12 +30,14 @@ use super::state::{nothing, Made, State};
 use super::tested::{self, Tested};
 use super::Carry;
 use crate::node::checks::{self, Added, Layer, MB};
+use daedalus_pins::List;
 use daedalus_plan::document::{
     App, Checked, Filled, Folder, Need, Observed, Plan, Probe, Run, Runner, Source,
 };
 use daedalus_plan::places::{self, Found, Place, Places};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// A `podman` that only reads or starts something.
@@ -133,10 +135,8 @@ pub trait Machine {
     fn now(&self) -> Instant {
         Instant::now()
     }
-    /// Whether the process a container is still is there, where it can be seen.
-    fn alive(&self, _pid: u32) -> bool {
-        true
-    }
+    /// Whether the process a container is still is there.
+    fn alive(&self, pid: u32) -> bool;
     /// The machine's ID for one inside a container.
     fn host_id(&mut self, inside: u32) -> Result<u32, String>;
     /// What a person does so that `id` may `may` (setfacl's word) in `path`.
@@ -203,8 +203,8 @@ pub struct Containers<M> {
     checked: Option<Plan>,
     /// Apps that wait for a folder or a secret, and the words for a person.
     pub waiting: BTreeMap<String, String>,
-    /// The versions a server has proven.
-    pub tested: &'static Tested,
+    /// The versions a server has proven, as of the last look.
+    pub tested: Arc<List>,
     /// The processes of the parts that ran at the last look.
     pids: Vec<u32>,
     /// How often each container ended lately.
@@ -350,7 +350,7 @@ impl<M: Machine> Containers<M> {
             state,
             checked: None,
             waiting: BTreeMap::new(),
-            tested: tested::tested(),
+            tested: crate::node::tested::list(),
             pids: Vec::new(),
             crashes: BTreeMap::new(),
         }
@@ -359,7 +359,7 @@ impl<M: Machine> Containers<M> {
     /// The plan that runs, with one app on its newer tested version.
     pub fn updated(&self, app: &str) -> Result<Plan, String> {
         let plan = self.state.current.as_ref().ok_or("no app runs here")?;
-        self.tested.updated(plan, app, self.m.architecture())
+        Tested(&self.tested).updated(plan, app, self.m.architecture())
     }
 
     /// An app's name, for a person.
@@ -818,7 +818,7 @@ impl<M: Machine> Containers<M> {
             return Ok(());
         }
         for (id, app) in &plan.apps {
-            let why = self.tested.no_build(id, app, self.m.architecture());
+            let why = Tested(&self.tested).no_build(id, app, self.m.architecture());
             if let Some(why) = why.filter(|_| added.names.contains(&app.name)) {
                 return Err(nothing_started(&format!("{why}.")));
             }
@@ -1370,7 +1370,7 @@ impl<M: Machine> Containers<M> {
             let now = self.state.current.as_ref().and_then(|p| p.apps.get(id));
             let had = now.map(images);
             if let Some(had) = had.or_else(|| self.state.moved.get(id).cloned()) {
-                self.tested.not_back(id, app, &had);
+                Tested(&self.tested).not_back(id, app, &had);
             }
         }
         let Some(now) = self.state.current.as_ref().filter(|p| !p.apps.is_empty()) else {

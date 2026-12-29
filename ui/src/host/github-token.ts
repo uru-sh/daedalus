@@ -2,7 +2,7 @@
 // (daedalus-github-token, every 30 minutes and on request) into a read-only
 // mount. The App's private key never reaches this container; this file is the
 // most it ever holds — a one-hour token scoped to the App's permissions
-// (lib/github-app.ts `GITHUB_APP_PERMISSIONS`). Server-only, and the token
+// Server-only, and the token
 // must never be logged, returned in an error, or sent to the browser
 // (`publicInstallation`).
 

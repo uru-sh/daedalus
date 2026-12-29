@@ -75,7 +75,7 @@ pub use supervisor::Supervisor;
 pub use daedalus_core::link::wire::SessionAction;
 
 /// Where Claude remote control stands, as the report says it: `off` (not
-/// wanted, whatever else is true), `not-installed` (wanted, no `claude`),
+/// wanted, or nobody signed in to Claude yet), `not-installed` (no `claude`),
 /// then how the job stands — `starting`, `running`, `waiting` (to start
 /// again), `stopped`. `no-session` is the tray's own word for a session
 /// that is not reporting. `unknown`: a newer machine's word, read on the

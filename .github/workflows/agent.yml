@@ -1,5 +1,8 @@
 # The agent (agent/ — the Rust service for machines the box does not run).
 #
+# What is checked is the sets agent, update and other-systems of dev.d/steps.json,
+# the list ./dev reads on anybody's computer; a step added there runs here.
+#
 # `check` runs on every PR and push to main that touches agent/: fmt, clippy
 # with warnings denied, and the tests, the controller's among them, on
 # Windows, macOS and Linux (the node ships for all three, the controller for
@@ -52,11 +55,13 @@ on:
       - "example-host/**"
       - "nix/lib/manifest/**"
       - "nix/lib/plan/assets/**"
-      - "nix/tested/images.json"
+      - "nix/tested/list.json"
       - "nix/modules/*/module.json"
       - "nix/modules/*/**.rs"
       - "nix/modules/*/controller/**"
       - "nix/modules/*/machine/**"
+      - "dev"
+      - "dev.d/**"
       - ".github/workflows/agent.yml"
   push:
     branches: [main]
@@ -69,11 +74,13 @@ on:
       - "example-host/**"
       - "nix/lib/manifest/**"
       - "nix/lib/plan/assets/**"
-      - "nix/tested/images.json"
+      - "nix/tested/list.json"
       - "nix/modules/*/module.json"
       - "nix/modules/*/**.rs"
       - "nix/modules/*/controller/**"
       - "nix/modules/*/machine/**"
+      - "dev"
+      - "dev.d/**"
       - ".github/workflows/agent.yml"
     tags: ["agent-v*"]
   workflow_dispatch:
@@ -101,9 +108,6 @@ jobs:
   pages:
     name: The app's pages
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ui
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,9 +119,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: pnpm install --frozen-lockfile --registry https://registry.npmjs.org/
-      - run: pnpm pages
-      - run: pnpm build
+      - run: ./dev check pages-install pages-build
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: agent-pages
@@ -176,123 +178,32 @@ jobs:
             echo "TMPDIR=$tmp"
             echo "DAEDALUS_AGENT_DATA_DIR=$tmp/agent"
           } >>"$GITHUB_ENV"
-      # rust-toolchain.toml and rust-version name the same release, so every
-      # build here is the MSRV build.
-      - name: The toolchain is rust-version
-        if: runner.os == 'Linux'
-        run: |
-          want="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)"
-          have="$(rustc --version | cut -d' ' -f2)"
-          case "$have" in "$want" | "$want".*) ;; *) echo "::error::rustc $have, rust-version $want"; exit 1 ;; esac
       # The app links GTK and WebKitGTK, and loads AppIndicator; xvfb is the
       # screen of its smoke run.
       - name: The app's libraries (Linux)
         if: runner.os == 'Linux'
         run: |
-          bash ci-ubuntu-packages.sh libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev xvfb
-      # The controller's own crates: the store, the people, the deploy
-      # platform (its decisions replayed against what Node answered,
-      # deploy/fixtures/exchanges.json). The rest are default members, below.
-      - name: The controller's crates
-        run: |
-          crates="-p daedalus-store -p daedalus-people -p daedalus-deploy"
-          # shellcheck disable=SC2086
-          cargo clippy --locked $crates --all-targets -- -D warnings
-          # shellcheck disable=SC2086
-          cargo test --locked $crates
-      # As the phone's library has it, without the line.
-      - name: The shared crate alone
-        run: cargo clippy --locked -p daedalus-core --all-targets -- -D warnings
-      - name: The meeting server
+          bash ci-ubuntu-packages.sh libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev xvfb age
+      # What seals a secret in the step apps-writes.
+      - name: sops (Linux)
         if: runner.os == 'Linux'
         run: |
-          cargo clippy --locked -p meet --all-targets -- -D warnings
-          cargo test --locked -p meet
-      - name: Check controller process boundaries
-        if: runner.os == 'Linux'
-        run: |
-          sh check-boundaries.sh
-          cargo test --locked -p daedalus-edge -p daedalus-queries
-          cargo clippy --locked -p daedalus-edge --all-targets -- -D warnings
-      - name: Format
-        run: cargo fmt --all --check
-      - name: Clippy
-        run: |
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo clippy --locked -p daedalus-app --all-targets -- -D warnings
-      # The controller (src/controller/) builds on all three. What only NixOS
-      # or Linux has sits behind the runner and src/os/: elsewhere it answers
-      # "this system cannot ...", and the tests of those answers run here.
-      - name: Clippy with the controller
-        run: cargo clippy --locked --features controller --all-targets -- -D warnings
-      - name: Test
-        run: |
-          cargo test --locked --features controller
-          cargo test --locked -p daedalus-app
-      # The menu and the window, the pages loaded in it, then gone.
-      - name: Open the app (Linux)
-        if: runner.os == 'Linux'
-        timeout-minutes: 5
-        run: |
-          cargo build --locked -p daedalus-app
-          DAEDALUS_AGENT_SMOKE=1 xvfb-run -a target/debug/daedalus-agent-tray
-      # The Mac's app as a release packages it (agent/macos/package.sh),
-      # signed ad hoc: the bundle and its icon, the zip, the disk image's
-      # window laid out from the stored layout (no Finder) — then what a Mac runs of it.
-      - name: Package the app (macOS)
-        if: runner.os == 'macOS'
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
-          cargo build --locked -p daedalus-agent --features controller
-          cargo build --locked -p daedalus-app
-          version="$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')"
-          macos/package.sh "$version" target/debug "$RUNNER_TEMP/pkg"
-      - name: Check the app (macOS)
-        if: runner.os == 'macOS'
-        timeout-minutes: 5
-        run: |
-          set -euo pipefail
-          pkg="$RUNNER_TEMP/pkg"
-          app="$pkg/Daedalus Agent.app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          # Read whole first: `grep -q` leaving early would SIGPIPE codesign
-          # under pipefail.
-          said="$(codesign -dv "$app/Contents/MacOS/daedalus-agent" 2>&1)"
-          grep -qx 'Identifier=me.toscanini.daedalus-agent' <<< "$said"
-          said="$(codesign -dv "$app" 2>&1)"
-          grep -qx 'Identifier=me.toscanini.daedalus-agent-tray' <<< "$said"
-          linux="$app/Contents/MacOS/daedalus-agent-linux"
-          said="$(codesign -dv --entitlements - --xml "$linux" 2>&1)"
-          grep -qx 'Identifier=me.toscanini.daedalus-agent-linux' <<< "$said"
-          grep -q com.apple.security.virtualization <<< "$said"
-          "$linux" state "$(mktemp -d)/none" | grep -q '"running":false'
-          "$app/Contents/MacOS/daedalus-agent" version
-          # The menu and the window built in the window server, then gone.
-          DAEDALUS_AGENT_SMOKE=1 "$app/Contents/MacOS/daedalus-agent-tray"
-          # The zip unpacks to the one bundle, as the updater requires.
-          x="$(mktemp -d)"
-          ditto -x -k "$pkg/daedalus-agent-universal-apple-darwin.app.zip" "$x"
-          [ "$(ls "$x")" = "Daedalus Agent.app" ]
-          # The disk image: the app, the Applications link, the window's art
-          # and the stored layout (dmg-layout.DS_Store).
-          mnt="$(mktemp -d)"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$pkg/daedalus-agent-macos.dmg" > /dev/null
-          trap 'hdiutil detach "$mnt" > /dev/null' EXIT
-          test -d "$mnt/Daedalus Agent.app"
-          [ "$(readlink "$mnt/Applications")" = /Applications ]
-          test -f "$mnt/.background/background.png"
-          test -f "$mnt/.DS_Store"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/sops" \
+            https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+          echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  $RUNNER_TEMP/sops" | sha256sum --check
+          sudo install -m 755 "$RUNNER_TEMP/sops" /usr/local/bin/sops
+      # Every step of the set that this system has, also after one that fails.
+      - run: ../dev check agent
       # The Mac stays after the job: nothing of it may.
       - name: Remove the temporary directory (macOS)
         if: always() && runner.os == 'macOS'
         run: |
           case "$TMPDIR" in /private/tmp/dci.*) rm -rf "$TMPDIR" ;; esac
 
-  # An agent people have, released as 0.49.0, takes this tree as its next
+  # An agent people have, of the release before, takes this tree as its next
   # release, and comes back by itself where it does not last.
   update:
-    name: A released agent updates to this, and back
+    name: Whole programs (an update and back, a phone joins)
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -301,7 +212,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: bash agent/e2e-update.sh
+      - run: ./dev check update
+
+  # What a Linux can say about the other systems, and the static build of the
+  # service: the same container as on anybody's computer.
+  other-systems:
+    name: Other systems, from Linux
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./dev check other-systems
 
   # The tag names the version; Cargo.toml must agree, or an agent would
   # install a release that reports a different version than its tag. And
@@ -317,7 +241,7 @@ jobs:
       contents: read
       # What this workflow said of the commit on main.
       actions: read
-      # What agent/two-computers.sh said of it.
+      # What ./dev prove said of it.
       statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -347,21 +271,13 @@ jobs:
             exit 1
           fi
           echo "checked in $passed"
-      # No runner of GitHub's walks the page: agent/two-computers.sh does, on a
-      # computer with KVM, and tells it as a status of the commit. Only who may
-      # push here can write one. The newest counts.
-      - name: Somebody can follow "Two computers in ten minutes" with it
+      # Which proofs a release waits for is in nix/tests/proofs.json. ./dev prove
+      # runs them on a computer with KVM and tells it as a status of the commit.
+      # Only who may push here can write one. The newest counts.
+      - name: Every proof a release waits for worked with it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          said="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" \
-            --jq '[.[] | select(.context == "two-computers")][0] // empty | .state + ": " + .description')"
-          if [[ "$said" != success:* ]]; then
-            echo "::error::the page was not walked with $GITHUB_SHA (${said:-nothing said}). Run agent/two-computers.sh $GITHUB_SHA, then re-run this job."
-            exit 1
-          fi
-          echo "$said"
+        run: ./dev prove --ready --commit "$GITHUB_SHA"
       # Two releases under one name are one release to whoever reads it.
       - name: A name no release had
         env:
@@ -380,17 +296,13 @@ jobs:
           fi
       # session-host/interop builds this crate by path, --locked, and its
       # Cargo.lock names the crate's version: a bump that left that lock
-      # behind (agent/gate.sh moves it) would ship an agent the session host's
+      # behind (./dev release moves it) would ship an agent the session host's
       # interop test was never run against. session-host.yml's interop step.
       - name: Toolchain
         working-directory: session-host
         run: rustup toolchain install
-      - name: Interop with the session host (format, clippy, test)
-        working-directory: session-host/interop
-        run: |
-          cargo fmt --all --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
+      - name: Interop with the session host
+        run: ./dev check session-host-format interop-clippy interop-test
 
   build-windows:
     name: Build (windows)

@@ -1,0 +1,92 @@
+# The tests in whole virtual computers (nix/tests/proofs.json), on GitHub's own
+# Linux computers, which have KVM. Each result is written on the commit as
+# proof/<name>, as ./dev prove does anywhere else.
+#
+# Each night: the ones whose last good result is older than its row allows. That is
+# off until the repository's variable PROOFS_NIGHTLY is "true". Somebody turns it on
+# after a run by hand worked:
+#
+#   gh workflow run proofs.yml                      the shortest one
+#   gh workflow run proofs.yml -f names="due"       what a night would run
+#   gh variable set PROOFS_NIGHTLY --body true
+#
+# A failed night is a failed run, which GitHub mails.
+name: Proofs
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      names:
+        description: "Names of nix/tests/proofs.json, or: due, release"
+        default: first-start
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proofs
+
+jobs:
+  which:
+    name: Which
+    if: github.event_name == 'workflow_dispatch' || vars.PROOFS_NIGHTLY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAMES: ${{ inputs.names || 'due' }}
+        run: |
+          set -euo pipefail
+          read -ra names <<<"$NAMES"
+          list="$(./dev prove --list "${names[@]}")"
+          echo "$list"
+          echo "names=$(jq -Rnc '[inputs | select(. != "")]' <<<"$list")" >>"$GITHUB_OUTPUT"
+
+  prove:
+    name: ${{ matrix.name }}
+    needs: which
+    if: needs.which.outputs.names != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      statuses: write
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        name: ${{ fromJSON(needs.which.outputs.names) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # It lets the build use /dev/kvm too.
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      # Half of the small disk holds SDKs that nothing here needs.
+      - name: KVM and room
+        run: |
+          test -w /dev/kvm
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h / | cat
+      - name: Prove
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ matrix.name }}
+          DEV_CACHE: ${{ runner.temp }}/dev
+        run: ./dev prove "$NAME"
+      - name: What it said
+        if: always()
+        env:
+          LOGS: ${{ runner.temp }}/dev
+        run: tail -n 200 "$LOGS"/build/*/proofs/*.log

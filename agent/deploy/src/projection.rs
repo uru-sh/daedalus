@@ -1,10 +1,8 @@
-//! The deploy ledger's rows read as this crate's own records (wave 6.8.2; the
-//! passive copy it first read went in 6.8.6). Rows are kept as `to_jsonb`
-//! wrote them in PostgreSQL; this turns them into `App`
-//! the way lib/repo/apps.ts reads the registry (children by position, the
-//! list by name) and into `BuildRow` the way lib/repo/builds.ts `toBuildRow`
-//! does, then loads the builds and deploys into a ledger. Every deploy
-//! read starts here, from one transaction.
+//! The deploy ledger's rows read as this crate's own records. Rows are kept
+//! as `to_jsonb` wrote them in PostgreSQL; this turns them into `App`
+//! (children by position, the list by name) and into `BuildRow`, then loads
+//! the builds and deploys into a ledger. Every deploy read starts here, from
+//! one transaction.
 //!
 //! Errors name the table and the column, never a value.
 

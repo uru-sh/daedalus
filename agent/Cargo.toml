@@ -15,10 +15,10 @@ build = "build.rs"
 # crate and by the iOS app's library (ios/core). A member, so one lock and
 # one target directory serve both, and the gate checks it as a package.
 [workspace]
-members = [".", "app", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "edge", "store", "people", "redact", "updates", "deploy", "names", "meet", "tools"]
+members = [".", "app", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "edge", "store", "people", "redact", "updates", "deploy", "names", "meet", "pins", "tools", "guards"]
 # Its own workspace: what a lab needs is not in our lock file.
 exclude = ["lab"]
-default-members = [".", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "updates", "names", "tools"]
+default-members = [".", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "updates", "names", "pins", "tools"]
 
 [lib]
 name = "daedalus_agent"
@@ -42,6 +42,8 @@ testing = []
 daedalus-names = { path = "names" }
 # The tools of the home's list: their files, finding them, putting them in place.
 daedalus-tools = { path = "tools" }
+# A version by its fingerprints, and the list of the tested ones.
+daedalus-pins = { path = "pins" }
 daedalus-redact = { path = "redact" }
 daedalus-queries = { path = "queries", optional = true }
 # The pages of a home this computer keeps itself (controller/home/pages.rs).
@@ -223,3 +225,8 @@ panic = "abort"
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
+# It reads the whole repository at every run.
+[profile.dev.package.daedalus-guards]
+opt-level = 2
+[profile.dev.package.regex-automata]
+opt-level = 2

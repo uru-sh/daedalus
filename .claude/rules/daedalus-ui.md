@@ -3,6 +3,7 @@ paths:
   - "ui/src/components/**"
   - "ui/src/routes/**"
   - "ui/src/modules/**"
+  - "nix/modules/*/page/**"
   - "ui/src/*.css"
 ---
 
@@ -44,7 +45,7 @@ checks). What a component looks like:
    are module-level `UPPER_CASE` constants; the shared ones live in
    `src/components/tokens.ts` (`MONO`, `FOOT`, `ROW`…), `viz/`
    (`BOARD`, `STAT`…) and a directory's `shared.tsx` (`BOARD_FOOT`,
-   `SECTION_HEAD`, `GHOST_BTN`…) — reuse before re-spelling.
+   `SECTION_HEAD`…) — reuse before re-spelling.
 2. Reach for a shadcn primitive in `src/components/ui/` before
    hand-rolling: `Card` for a panel, `Chip` (`viz/stats.tsx`) for a pill, `Picker` for
    a closed list (it wraps `Select`; nothing else uses `Select`
@@ -53,7 +54,7 @@ checks). What a component looks like:
    zero-width column). The kit holds only what something renders: a
    primitive nothing uses is deleted, and added back from shadcn
    (new-york) the day a component needs it.
-3. **Every button is `Button`** (`ui/button.tsx`), whose variants carry
+3. **Every button is `Button`** (`ui/src/components/ui/button.tsx`), whose variants carry
    the looks: `default` is the one main action of a page, a panel or a
    problem, `outline` (a plain grey fill) everything beside it, `ghost`
    has no fill at rest, `destructive` is red words on the grey fill. A
@@ -64,11 +65,10 @@ checks). What a component looks like:
    `useLiveValue` (`poll.ts`) for a value that moves, `ArmedConfirm` /
    `TypedConfirm` for a confirm step, `Toggle` (`slider.tsx`) for a
    switch, `<Ago>` / `<Until>` / `<When>` (`ago.tsx`) for a time and
-   `lib/format.ts` for every number — a time rendered from the clock
-   during render is a hydration mismatch.
+   `lib/format.ts` for every number. A component that reads the clock
+   itself draws a time that never moves.
 5. **One component per board, under 400 lines a file**
-   (`src/file-size.test.ts` fails a longer one; its allowlist names the
-   exceptions and why).
+   (a guard, `long_screens` in `agent/guards`, fails a longer one).
 6. **Keep an exported API identical** when restyling. The shared
    components have many call sites; a props change turns a restyle into
    a refactor.

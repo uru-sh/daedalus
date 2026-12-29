@@ -4,8 +4,8 @@
 #
 # A `mac-linux-v<n>` tag publishes it as a release of its own, never the
 # latest one: `releases/latest` is the agent's download. No agent takes it by
-# itself. The run prints the pin; committed as agent/macos/linux/pin.json, it
-# is what the next agent release brings (agent/macos/linux/README.md).
+# itself. The run prints its version for the tested list; committed there, it
+# reaches the Macs with the next list (agent/macos/linux/README.md).
 #
 # Convention: third-party actions are pinned to full commit SHAs.
 name: Linux for Macs
@@ -85,10 +85,11 @@ jobs:
           URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/${{ github.ref_name }}/linux-arm64.tar.xz
         run: |
           set -euo pipefail
-          jq --arg url "$URL" '.url = $url' dist/pin.json >pin.json
+          jq --arg from "$URL" --arg version "${GITHUB_REF_NAME#mac-linux-v}" \
+            '.from = $from | .version = $version' dist/pin.json >pin.json
           mv pin.json dist/pin.json
-          (cd dist && echo "$(jq -r .sha256 pin.json)  linux-arm64.tar.xz" | sha256sum -c)
-          { echo "Commit this as \`agent/macos/linux/pin.json\`:"; echo '```json'; cat dist/pin.json; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          (cd dist && echo "$(jq -r '.builds["mac-arm64"].digest | sub("^sha256:"; "")' pin.json)  linux-arm64.tar.xz" | sha256sum -c)
+          { echo "Commit this as \`mac-linux\` in \`nix/tested/list.json\`:"; echo '```json'; cat dist/pin.json; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/linux-arm64.tar.xz
@@ -99,5 +100,5 @@ jobs:
         run: |
           gh release create "$REF_NAME" --repo "$GITHUB_REPOSITORY" --latest=false \
             --title "Linux for Macs ${REF_NAME#mac-linux-v}" \
-            --notes "The small Linux that runs apps on a Mac: Debian, podman and the agent. An agent that names it brings it by itself; there is nothing to install by hand." \
+            --notes "The small Linux that runs apps on a Mac: Debian, podman and the agent. A Mac takes it by itself once the tested list has it; there is nothing to install by hand." \
             dist/linux-arm64.tar.xz dist/pin.json

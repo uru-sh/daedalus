@@ -1,73 +1,31 @@
 # Per-app declarations — READ FROM the committed registry, not written by hand.
 #
-# The authoritative copy of this data lives in daedalus's `apps` table
-# (stacks/daedalus). daedalus's Apply flow exports it to site/apps.json, commits
-# that file, and rebuilds; this module turns the JSON back into `fleet.apps`
-# entries, which the apps platform (modules/apps/apps.nix) composes into
-# container + traefik + observability + (optionally) postgres.
+# The control plane's store is where an app is edited. Its Apply exports the apps to
+# site/apps.json, commits that file and rebuilds; this module turns the JSON back into
+# `fleet.apps` entries, which apps.nix materializes.
 #
-# Why a file and not a database query: nix eval is pure and a flake only sees
-# git-tracked files, so nixos-rebuild cannot reach Postgres — and must not need
-# to. A committed export keeps "the repo IS the system" true: a fresh checkout
-# rebuilds this exact box with no database in the loop. The DB is the editing
-# surface; this file is the contract.
+# Why a file and not a query: nix eval is pure and a flake sees only git-tracked files. A
+# committed export keeps "the repo IS the system" true: a fresh checkout rebuilds this
+# box with no store in the loop.
 #
-# To change an app: use daedalus, then Apply.
-# Editing apps.json directly works for one rebuild but daedalus will report the
-# app as drifted, and the next Apply overwrites it.
+# NOT in here: the control plane itself, which stacks/daedalus declares, so a bad edit
+# here cannot take down the interface you'd use to fix it.
 #
-# NOT in here: the control plane itself, which is no app: stacks/daedalus
-# declares its address, so a bad edit here cannot take down the interface
-# you'd use to fix it.
+# A NEW app, all of it from Apps -> Add an app:
+#   1. Install the GitHub App on github.com/<owner>/<name>, so its pushes reach the
+#      webhook and the box may fetch it. No workflow and no repo secret.
+#   2. Create the entry. It is committed with `awaitingImage: true` (the `register` root
+#      verb, no rebuild) and its first build is queued. An awaiting entry materializes
+#      NOTHING (filtered out below, before any reader): an entry whose image does not
+#      exist would fail `podman run`, and the Apply would revert its own commit. The build
+#      agent authorizes an app by reading the committed registry at run time.
+#   3. Once the image is in the registry the marker is cleared and ONE Apply makes the
+#      database, the secrets, the client, the container, the route, the DNS record and the
+#      probe, and starts the container on that image.
 #
-# Defaults still inferred from the app's key by modules/apps/apps.nix:
-#   image     = <registry hostname>/<name>:latest (the box's own zot)
-#   hostname  = <name>.<baseDomain>
-#   container = app-<name>
-#
-# Workflow for a NEW app, all of it from Apps -> Add an app in daedalus:
-#   1. Install the daedalus GitHub App on github.com/<owner>/<name>,
-#      so its pushes reach the webhook and the box may fetch it. No workflows
-#      and no repo secrets are needed — the box builds the image itself.
-#   2. Create the entry. daedalus commits it to site/apps.json carrying
-#      `awaitingImage: true` (the root helper's `register` verb, no rebuild)
-#      and queues its first build. An awaiting entry materializes NOTHING:
-#      it is filtered out below, before any reader sees it, so an Apply in
-#      the meantime is harmless. What it does buy is the build: the builder
-#      authorizes an app by reading the committed registry at run time
-#      (stacks/daedalus/host/build.sh, "which apps it builds").
-#   3. The build fetches the commit, runs the repo's checks inside the image
-#      build, and pushes `sha-<sha>` + `latest` to zot. Watch it with
-#      `journalctl -fu 'daedalus-build@*'` or the build page.
-#   4. Once the image is there, daedalus clears the marker and runs one
-#      Apply: THAT is the rebuild that creates the database, the secrets, the
-#      OIDC client, the container, the route, the DNS record and the probe —
-#      and its activation starts the container on the image just pushed.
-#
-# The marker exists because an entry whose image does not exist would make
-# `podman run` fail, switch-to-configuration exit 4, and the Apply revert its
-# own commit.
-#
-# Nothing in the create path writes code to GitHub. The only writes daedalus
-# makes there are a check run named `daedalus` and a Deployment, both
-# reporting a build this box already ran.
-#
-# Auth is editable from the app's page and needs nothing here: its Pocket ID
-# client secret is machine-generated on the box, like every app-db password (see
-# modules/pocket-id/clients.nix). Operator secrets have no flag at all — a
-# tracked site/vault/apps/<name>-env.sops IS the switch
-# (platform/lib/operator-secrets-lib.nix). VPN egress is the one setting the
-# app's page does not make, because it needs a gluetun instance to exist
-# before an app can join its netns.
-#
-# From then on, every push to main goes live on its own: the box builds the
-# image and its build agent starts `app-<name>-deploy.service` the moment that
-# build publishes (`app-<name>-deploy.timer` polls every 2 minutes behind it, for
-# the deploy that start missed). The deploy pulls, and when the digest moved
-# it restarts the container and health-checks it through traefik. Watch a deploy
-# with `journalctl -fu app-<name>-deploy.service`; a deploy that comes back
-# unhealthy leaves the unit failed (and the new image running — there is no
-# auto-rollback). See modules/apps/apps.nix + assets/deploy.sh.
+# Operator secrets have no flag: a tracked site/vault/apps/<name>-env.sops IS the switch
+# (platform/lib/operator-secrets-lib.nix). VPN egress is the one setting the app's page
+# does not make: its exit has to exist before an app can join it.
 
 {
   config,

@@ -1,6 +1,5 @@
 //! The off-box list and its detail pages: what GitHub Pages and Vercel host
-//! right now (app/src/core/offbox/{index,github-pages,vercel}.ts), behind
-//! `offbox.get` and `registry.offbox_site`.
+//! right now, behind `offbox.get` and `registry.offbox_site`.
 //!
 //! Every request is the host's: `gh` is `ghApp` (the installation's token
 //! chosen by the host, never seen here), `vercel` is one GET as the box's

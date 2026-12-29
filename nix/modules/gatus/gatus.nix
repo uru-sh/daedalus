@@ -1,43 +1,20 @@
 # gatus — outside-in uptime + TLS-expiry probing.
 #
-# Everything else on this box watches from the INSIDE (node-exporter,
-# container_up). gatus is the one component that probes the
-# published HTTPS surface the way a client on the LAN would: DNS →
-# traefik → cert → upstream. If traefik wedges, a cert fails to renew,
-# or a router breaks, the internal metrics can still look green while
-# every browser gets an error — gatus is what catches that.
+# Everything else on the box watches from the INSIDE. gatus probes the published HTTPS
+# surface the way a client on the LAN would: DNS → traefik → cert → upstream. If traefik
+# wedges, a cert fails to renew or a router breaks, the inner metrics can stay green.
 #
-# ── Endpoint list is generated, never hand-maintained ───────────────────
-# The probe set is built from `config.fleet.webApps` at eval time (same
-# drift-proofing idea as the container_up exporter): every published web
-# app is probed automatically the moment its stack adds a webApps entry.
+# The endpoint list is built from `config.fleet.webApps` at eval time, never kept by hand.
 # Each endpoint asserts two things:
-#   [STATUS] < 500            — traefik routed us to a live upstream
-#                               (lenient on 2xx/3xx/4xx: many apps redirect
-#                               to a login or 401 without being "down").
-#   [CERTIFICATE_EXPIRATION] > 168h — the wildcard cert has >7 days left,
-#                               so a stalled ACME renewal pages before expiry.
+#   [STATUS] < 500            — traefik routed us to a live upstream (many apps
+#                               redirect to a login or 401 without being "down");
+#   [CERTIFICATE_EXPIRATION] > 168h — a stalled ACME renewal shows before expiry.
 #
-# ── DNS: default aardvark path resolves the public hostnames ────────────
-# gatus is on traefik-net, so podman gives it aardvark-dns as its resolver.
-# aardvark runs in the HOST netns and forwards non-container queries to the
-# host's resolv.conf (127.0.0.1 = pi-hole on this box), so `*.<baseDomain>`
-# resolves to the LAN address via the same dnsHosts short-circuit every LAN
-# client uses — gatus then hits traefik at <lanIp>:443. (Do NOT force
-# --dns=<lanIp>: that bypasses aardvark and dials pi-hole straight from
-# the bridge subnet — probes were observed timing out that way; the
-# resolv.conf chain is the supported path.)
+# DNS: gatus is on traefik-net, so its resolver is aardvark-dns, which forwards to the
+# host's resolv.conf; published names resolve to the LAN address as for every LAN client.
 #
-# ── Alerting deliberately left unconfigured ─────────────────────────────
-# gatus can alert on its own (email/slack/etc.), but Grafana owns
-# alerting on this box — the prometheus scrape below feeds gatus
-# results into the same rules + email contact point as everything
-# else: one alert path instead of two. Add `alerting:` + per-endpoint
-# `alerts:` only if gatus must page independently of Grafana.
-#
-# Uptime history lives in the `gatus` database on the shared app-db
-# cluster (modules/app-db) so restarts don't wipe it. LAN-only
-# (`status.<baseDomain>` by default); no exposeRemotely.
+# History lives in the `gatus` database on the shared cluster. LAN-only
+# (`status.<baseDomain>` by default). What an operator must know is in AGENTS.md.
 #
 # The host brings:
 #   fleet.modules.gatus.enable            the switch (default off, as every catalog module)
@@ -127,7 +104,7 @@ in
 
     allowedSubjects = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      example = [ "1ae66034-d627-46f7-9c04-1d8c05639a1a" ];
+      example = [ "00000000-0000-4000-8000-000000000001" ];
       description = ''
         Identity-provider subject ids (the `sub` claim, a UUID at Pocket ID)
         allowed to open the dashboard. Policy, and the host's: gatus's own OIDC
@@ -148,7 +125,7 @@ in
     # Database on the shared app-db cluster (modules/app-db).
     fleet.appDatabases.gatus.consumers = [ "gatus" ];
     # gatus PANICS if OIDC discovery fails at startup, taking the whole
-    # probe layer down behind a green oneshot unit.
+    # probe layer down with it.
     fleet.sso.discoveryConsumers = [ "gatus" ];
 
     sops.secrets."gatus-env" = lib.mkIf haveEnv (

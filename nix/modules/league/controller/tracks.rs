@@ -1,9 +1,9 @@
-//! track.ts: what changed between two live frames, the purchases and the
+//! What changed between two live frames, the purchases and the
 //! levels no endpoint lists.
 use super::reads::live_summary;
 use crate::service::web::integrations::*;
 
-/// One thing the tracker saw happen (lib/league/brief.ts `Change`).
+/// One thing the tracker saw happen.
 #[derive(Clone, Debug)]
 pub(super) struct Change {
     pub(super) t: f64,

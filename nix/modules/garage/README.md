@@ -2,10 +2,10 @@
 
 One container (`garage`, [Garage](https://garagehq.deuxfleurs.fr) v2) holds
 every app's files. Isolation is per **bucket + access key**: each tenant gets
-a bucket named after it and a key that can read, write and own that bucket and
+a bucket named after it and a key that can read and write that bucket's files and
 nothing else. There are no bucket policies or ACLs in Garage — the key is the
-boundary. Mechanism and the reasons behind each setting: the header of
-`garage.nix`, `assets/garage.toml`, and each script under `assets/`.
+boundary. The mechanism is in the header of `garage.nix` and each script under
+`assets/`, the reasons in [AGENTS.md](AGENTS.md) and `assets/garage.toml`.
 
 Paths below use the options they come from: `<stateRoot>` is
 `fleet.stateRoot`, `<machineState>` is `fleet.machineState`, `<baseDomain>` is
@@ -123,10 +123,9 @@ no_check_bucket = true
 ```
 
 With `console.enable`, garage-ui serves at `garage.<baseDomain>`: its own OIDC
-client, open to `console.authGroups` only. Everyone admitted is a full admin
-and can read every key's secret: its object browser borrows a bucket's
-existing key (`console.nix` says why). Deleting an app's key there breaks that
-app's next bootstrap until its env file is deleted, which mints a new one.
+client, open to `console.authGroups` only. Everyone admitted is a full
+admin. Read the traps in [AGENTS.md](AGENTS.md) before you let someone in or
+delete a key there.
 
 ## Backups and recovery
 
@@ -140,9 +139,8 @@ the container, move `meta/db.sqlite` aside, delete `meta/db.sqlite-wal` and
 `meta/db.sqlite-shm`, copy the snapshot's `db.sqlite` into `meta/`, start, then
 `podman exec garage /garage repair -a --yes tables`.
 
-Upgrades: a newer Garage refuses to be downgraded once it has opened the
-store, so read each release's notes first (the Data › Object storage tab and
-System › Updates show them, from Garage's own forge).
+An upgrade cannot be undone ([AGENTS.md](AGENTS.md)). The Data › Object storage
+tab and System › Updates show each release's notes, from Garage's own forge.
 
 ## Inspecting it
 

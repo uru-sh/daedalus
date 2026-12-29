@@ -1,6 +1,5 @@
-//! What the vendor says about a Minecraft account, as `profileOf(uuid)`
-//! reads it for the roster (`app/src/core/site/players.ts`, `loadProfile`
-//! and `faceOf`): the name Mojang's session server has for the uuid now,
+//! What the vendor says about a Minecraft account of the roster: the name
+//! Mojang's session server has for the uuid now,
 //! the skin's arm model and whether a cape is worn (from the base64
 //! `textures` property), and the face at 32 px from crafthead as a `data:`
 //! URL, so the browser asks no third party for it.

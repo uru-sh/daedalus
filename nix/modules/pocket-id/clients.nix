@@ -1,76 +1,37 @@
 # Declarative Pocket ID OIDC clients — `fleet.ssoClients.<name>`.
 #
-# Both halves of a client credential originate on this box: the client ID
-# is a plain nix string (the attr name), and the secret is generated here
-# the first time a client is declared. Pocket ID accepts a
-# caller-supplied `id` on `POST /api/admin/clients` and a caller-supplied
-# `secret` on `POST /api/admin/clients/{id}/secrets` — the singular
-# `/secret` it was until v2.13.0 — so nothing has to be minted by the
-# server and pasted back. A fresh `pocket_id` database re-converges on
-# the next boot instead of needing every client recreated by hand.
-#
-# ── the secret is machine-generated, not operator state ────────────────
-#
-# `sso-client-secrets.service` ensures one 64-hex key per declared client
-# in a dotenv file under this stack's state dir, and generates the ones
-# that are missing. Same class as the app-db cluster password and each
-# app's AUTH_SECRET: born on the box, never in git, rotated by deleting
-# the key and rebuilding.
-#
-# Don't move it back to operator state (a tracked sops file per key): that
-# makes declaring a client a two-step act, and since the render below is
-# ONE unit for every client, a forgotten second step fails the login path
-# for all of them at activation. Nothing about a random 32-byte string
-# wants a human in the loop.
-#
-# Losing the state file costs nothing but a rotation. The sync pushes
-# our secret to the IdP on every boot — adding it and pruning whatever
-# it supersedes, see assets/sync-clients.sh — so a regenerated one
-# converges there, and every consumer reads the same file through the
-# renders below. That is what makes generating it safe where an app's
-# data would not be. The one manual step after a rotation is bouncing
-# traefik, which holds the forward-auth secret in memory.
+# Both halves of a credential originate here: the client id is the attr name, and
+# `sso-client-secrets.service` mints one 64-hex secret per client that has none into a
+# dotenv file in this stack's state. Pocket ID accepts both from the caller, so nothing
+# is minted there and pasted back, and an empty database converges at the next boot.
+# Losing the file costs a rotation: the sync pushes our secret on every run and prunes
+# what it supersedes (assets/sync-clients.sh). Why the secret is not operator state, and
+# how to rotate one, is in AGENTS.md.
 #
 # Two consumer shapes, both fed from the same secret:
 #
 #   traefikForwardAuth = true
 #     The client belongs to traefik's generated `oidc-<name>` middleware
-#     (modules/traefik). Its creds are rendered into `sso.clientEnvFile`
-#     as POCKET_OIDC_<NAME>_CLIENT_{ID,SECRET} — the variable names the
-#     middleware YAML interpolates at request time.
+#     (modules/traefik). Its creds are rendered into `sso.clientEnvFile` as
+#     POCKET_OIDC_<NAME>_CLIENT_{ID,SECRET}, the names the middleware YAML interpolates.
 #
 #   consumers = [ "<container>" ]
 #     The app speaks OIDC itself. Each listed container gets
-#     `/run/sso-clients/<name>-env` appended to its environmentFiles by
-#     this module — consumers never read the path back out of `config`,
-#     which would recurse through the apps stack's fragment assembly. The
-#     variable names in that file are `consumerEnv` (every image spells
-#     the pair differently: GF_AUTH_GENERIC_OAUTH_CLIENT_*,
-#     VERDACCIO_OPENID_CLIENT_*, GENERIC_CLIENT_*, …).
+#     `/run/sso-clients/<name>-env` appended to its environmentFiles by this module:
+#     a consumer reading the path back out of `config` would recurse through the apps
+#     stack's fragment assembly. The variable names in it are `consumerEnv`, since every
+#     image spells the pair differently.
 #
-# Forward-auth clients are NOT written by hand: every
-# `fleet.webApps.<n>.auth = "oidc"` entry auto-derives one, since that
-# option already says "this hostname is gated by Pocket ID" and the
-# client is just its other half. Group restriction rides
-# `webApps.<n>.authGroups`. Declaring `fleet.ssoClients.<n>` by hand is
-# for native-OIDC apps and anything that isn't a webApp at all.
+# Forward-auth clients are NOT written by hand: every `fleet.webApps.<n>.auth = "oidc"`
+# entry derives one, with its groups from `webApps.<n>.authGroups`. Declaring
+# `fleet.ssoClients.<n>` is for native-OIDC apps, for anything that is no webApp, and
+# for the words on the consent screen (`displayName`, `description`).
 #
-# Logos are convention, not configuration: a catalog module sets `logo` on
-# its own client; a host drops `<name>.png` (or .svg) for the clients of its
-# own stacks into `fleet.sso.logoDir`; the sync uploads either to a client
-# that has none.
-# Without that the "repo IS the system" claim would have a visible hole
-# — a rebuilt IdP would serve a My Apps page of blank tiles.
+# Logos: a catalog module sets `logo` on its own client; a host drops `<name>.png` or
+# .svg into `fleet.sso.logoDir`. The sync uploads one to a client that has none.
 #
-# The convergence oneshot is deliberately NOT ordered before traefik:
-# ingress must not wait on IdP convergence. The cost is a few seconds on
-# a cold boot where a gated app's middleware has creds for a client the
-# IdP doesn't know yet (fresh DB only — clients persist).
-#
-# Rotating a secret: delete its line from the state file and rebuild. The
-# generator mints a new one, the sync pushes it to the IdP and the renders
-# hand the same value to the consumers, so all three move together —
-# though a consumer holding the old secret in memory needs a restart.
+# The sync is NOT ordered before traefik: ingress must not wait on the provider. The cost
+# is a few seconds, on a fresh database only, where a gate has a client it does not know.
 
 {
   config,

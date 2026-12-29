@@ -36,7 +36,7 @@ export const manifest = {
       boardSpans: [12, 4, 4, 4],
       nix: 'nextcloud',
     },
-    // Pocket ID — ./view/idp.tsx says why it is a Home tab.
+    // Pocket ID.
     {
       id: 'signin',
       label: 'Sign-in',

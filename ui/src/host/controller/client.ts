@@ -1,10 +1,10 @@
 // The app's one door to the controller: the agent on the box, over the unix
 // socket nix mounts into this container (CONTROLLER_SOCKET). The protocol is
-// agent/README.md "Controller mode" and agent/src/controller/api/: newline-delimited
+// agent/README.md "The computer that keeps the home" and agent/src/controller/api/: newline-delimited
 // JSON, `hello` first, answers matched by `id` because the agent runs
 // requests concurrently. Every method is `call(method, params)`, typed by
-// the generated `Methods` map and decoded by its answer's decoder (./wire.ts
-// `ANSWERS`): an answer that does not decode fails the call as `protocol`.
+// the generated `Methods` map and decoded by its answer's decoder:
+// an answer that does not decode fails the call as `protocol`.
 //
 // ONE connection per process. The agent serves at most 16 at once and turns
 // the seventeenth away, so a connection per request — or one leaked per Vite

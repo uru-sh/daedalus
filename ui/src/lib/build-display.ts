@@ -41,7 +41,7 @@ export type DeployOutcome =
   | { kind: 'waiting' }
   | { kind: 'deployed'; result: string; at: string; httpCode: string | null }
 
-/** Posting a build to GitHub failed: core/builds/report.ts `ReportFailure`, for the wire. */
+/** Posting a build to GitHub failed: the report's failure, for the wire. */
 export type BuildReportFailure = {
   step: string
   kind: string
@@ -234,7 +234,7 @@ const PROVIDERS: Record<string, string> = { node: 'Railpack', staticfile: 'Railp
 
 /**
  * The overview's one line: "Built with Railpack · Node 24.18.1 (.tool-versions)
- * · pnpm 11.18.0 · TanStack Start · start `node start.mjs`". Parts, so the
+ * · pnpm 11.18.0 · TanStack Start · start `node <the app's script>`". Parts, so the
  * caller can set the command in monospace.
  */
 export function detectionParts(

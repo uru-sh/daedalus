@@ -14,7 +14,7 @@
 //
 // A new app still waiting for its first image is not a rung: it carries its
 // chosen stage and the `awaitingImage` marker, and nix makes nothing for it
-// until the marker clears (lib/apps/setup.ts).
+// until the marker clears.
 //
 // Client-safe on purpose: the create form, the app list and the exposure
 // picker all need these, and host/nix-manifest.ts builds its decoder from the

@@ -1,5 +1,5 @@
 // Generated from agent/src (src/ts.rs). Do not edit: change the Rust type,
-// then run agent/gate.sh gen.
+// then run ./dev fix agent-generated.
 
 export type { About } from './About'
 export type { Accessory } from './Accessory'

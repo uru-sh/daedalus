@@ -25,8 +25,8 @@ slug_of() {
   esac
 }
 
-# $OUT_DIR is the operator's /run directory (tmpfiles makes it, daedalus-
-# snapshots.nix), and every workspace unit runs as the operator, so both
+# $OUT_DIR is the operator's /run directory (tmpfiles makes it), and every
+# workspace unit runs as the operator, so both
 # directories are simply theirs to make.
 ensure_dirs() {
   install -d -m 0755 "$OUT_DIR" "$OUT_DIR/.state"

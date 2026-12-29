@@ -1,58 +1,31 @@
 # garage — one shared S3 object store, one private bucket per tenant.
 #
-# The object-storage counterpart of modules/app-db: where app-db gives an app a
-# role and a database on one cluster, this gives it a bucket and an access key
-# on one Garage node. Active when `fleet.modules.garage.enable` is on; tenants
-# are `fleet.appBuckets` entries (the apps platform writes one per app with
-# `objectStorage.enable`), and declaring an entry IS the request. See
-# README.md beside this file for the tenant's side.
+# The object-storage counterpart of modules/app-db: a bucket and an access key on one
+# Garage node. Tenants are `fleet.appBuckets` entries (the apps platform writes one per app
+# with `objectStorage.enable`), and declaring an entry IS the request. README.md has the
+# tenant's side, AGENTS.md what an operator must know, assets/garage.toml each setting.
 #
 # Materializes:
+#   - One `garage` container (a static binary FROM scratch) on its own `garage-net`
+#     bridge, which every tenant joins. Metadata and blocks are in ONE dataset, so a
+#     filesystem snapshot holds both from the same instant. `garage server --single-node`
+#     applies the one-node layout at first start; ExecStartPost holds the unit until
+#     `garage health` reports the cluster available.
+#   - `garage-cluster-bootstrap.service`: the RPC secret and the metrics token, once.
+#   - Per tenant, `garage-<name>-bootstrap.service`: the bucket, a key `app-<name>` with
+#     read+write on it and nothing else, the bucket's one lifecycle rule (abort a multipart
+#     upload left unfinished for a day) and the env file, before the tenant's containers.
+#     assets/bucket-bootstrap.sh says why the env file is the source of truth for the key.
+#   - `s3.<baseDomain>`: the S3 API through traefik, LAN only, for the operator's tools.
+#     Tenants dial `garage:3900` on the bridge.
+#   - With monitoring on, the scrape and `garage-bucket-metrics.timer`, which copies
+#     per-bucket usage, exported only by the admin API, into node-exporter's textfiles.
 #
-#   - One `garage` container (dxflrs/garage, a static binary FROM scratch) on
-#     its own `garage-net` bridge, which every tenant joins. State under
-#     <stateRoot>/garage/{meta,data} — metadata and blocks in ONE dataset, so
-#     a filesystem snapshot captures both at the same instant (a restore that
-#     paired newer metadata with older blocks, or the reverse, loses objects).
-#     `garage server --single-node` assigns and applies the one-node layout on
-#     first start and does nothing afterwards; ExecStartPost holds the unit
-#     until `garage health` reports the cluster available.
-#   - `garage-cluster-bootstrap.service` — generates the RPC secret and the
-#     metrics token into <machineState>/garage/cluster/env, once.
-#   - Per tenant, `garage-<name>-bootstrap.service` — the bucket (global alias
-#     <name>), an access key `app-<name>` with read+write on it and nothing
-#     else, the bucket's one lifecycle rule (abort a multipart upload left
-#     unfinished for a day), and <machineState>/garage/<name>/env, ordered
-#     before the tenant's containers. Bucket settings are the platform's: no
-#     tenant key owns its bucket. assets/bucket-bootstrap.sh says why the env file,
-#     not Garage, is the source of truth for the key.
-#   - `s3.<baseDomain>` — the S3 API through traefik, LAN only, for the
-#     operator's own tools (rclone, a desktop client). Tenants never use it:
-#     they dial `garage:3900` on the bridge, and serve their objects to
-#     browsers through their own routes.
-#   - With monitoring on: the `garage` scrape (bearer token) and
-#     `garage-bucket-metrics.timer`, which copies per-bucket usage — which
-#     Garage exports only through its admin API — into node-exporter's
-#     textfile collector as `garage_bucket_*`.
-#
-# Isolation:
-#   - A key per tenant, scoped to its own bucket; no key may create buckets.
-#     There are no bucket policies or ACLs in Garage: the key IS the boundary.
-#   - No master admin token exists. The admin API's mutating endpoints need a
-#     token, and none is configured; every bootstrap drives `garage json-api`
-#     over the RPC port, which binds the container's loopback only. /health
-#     is open by design; /metrics requires the metrics token.
-#   - The admin (3903) and RPC (3901) ports are published nowhere; the one
-#     admin path routed is `/health` on the S3 hostname. Exit clients
-#     use their owner's private link to garage:3900.
-#
-# Settings the module fixes (assets/garage.toml explains each): SQLite
-# metadata with fsync, block fsync, Garage's own metadata snapshot every 6h,
-# no Garage-side compression or scrub (the filesystem does both), path-style
-# addressing, region `garage`.
-#
-# Upgrades: a newer Garage refuses to be downgraded once it has opened the
-# store, so the image pin is a ceremony on System › Updates.
+# Isolation: a key per tenant, scoped to its own bucket. Garage has no policies or ACLs:
+# the key IS the boundary. No admin token is configured; the bootstraps drive
+# `garage json-api` over the RPC port, on the container's loopback only. The admin (3903)
+# and RPC (3901) ports are published nowhere; the one admin path routed is `/health`.
+# Exit clients use their owner's private link to garage:3900.
 #
 # The host brings:
 #   fleet.modules.garage.enable   the switch (default off, as every catalog module)
@@ -312,9 +285,9 @@ in
           };
         };
 
-        # "podman-garage finished" only means `podman run -d` returned. Hold
-        # the unit — and every bootstrap and tenant ordered after it — until
-        # the cluster answers healthy (assets/wait-ready.sh).
+        # A started container is not yet a store that answers. Hold the unit —
+        # and every bootstrap and tenant ordered after it — until the cluster
+        # answers healthy (assets/wait-ready.sh).
         podman-garage.serviceConfig.ExecStartPost = lib.getExe waitReady;
       }
 

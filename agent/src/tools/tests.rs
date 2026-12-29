@@ -5,7 +5,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
-use daedalus_tools::file::Print;
+use daedalus_tools::file::{sha256, Print};
 use daedalus_tools::found::Here;
 use daedalus_tools::place::Spot;
 use sha2::Digest;
@@ -56,7 +56,7 @@ impl Net for Reach {
         let mut l = self.0 .0.lock_ok();
         l.downloads += 1;
         let file = l.files.get(url).cloned().ok_or("not reached")?;
-        kept(&file[..], to, print.size, &print.check().unwrap())
+        kept(&file[..], to, print.size, &sha256(print).unwrap())
     }
 }
 
@@ -417,7 +417,7 @@ fn copies_that_do_not_answer_and_a_picked_file_that_disappears() {
 /// Not a test: the program that runs in the next one. A copy of a system's
 /// own is stopped by macOS.
 #[test]
-#[ignore]
+#[ignore = "run by a_tool_that_runs_keeps_its_program"]
 fn sleeps() {
     std::thread::sleep(Duration::from_secs(60));
 }
@@ -547,7 +547,8 @@ fn an_address_without_https_is_never_opened() {
     let url = format!("http://{}/x", door.local_addr().unwrap());
     assert!(Web.says(&url).is_err());
     let print = Print {
-        sha256: "ab".repeat(32),
+        digest: format!("sha256:{}", "ab".repeat(32)),
+        unpacked: None,
         size: 1,
     };
     let to = std::env::temp_dir().join("daedalus-keep-never");
@@ -561,4 +562,26 @@ fn the_last_line_is_what_is_told() {
     assert_eq!(last_line("a\n b \n\n"), "b");
     assert_eq!(last_line(" \n"), "It said nothing.");
     assert_eq!(last_line(&"x".repeat(400)).len(), 200);
+}
+
+/// A program that another thread was just starting holds the lock a moment longer.
+#[test]
+fn a_lock_that_is_let_go_at_once_is_waited_for() {
+    use super::keep::alone;
+    let stop = crate::util::Shutdown::new();
+    let root = std::env::temp_dir().join(format!("daedalus-alone-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let held = crate::os::lock_exclusive(&root.join("lock")).unwrap();
+    let lets_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(250));
+        drop(held);
+    });
+    assert_eq!(alone(&root, &stop, || Ok(())), Ok(()));
+    lets_go.join().unwrap();
+    // One that is really at work is said.
+    let _held = crate::os::lock_exclusive(&root.join("lock")).unwrap();
+    assert!(alone(&root, &stop, || Ok(()))
+        .unwrap_err()
+        .contains("at work"));
+    std::fs::remove_dir_all(&root).unwrap();
 }

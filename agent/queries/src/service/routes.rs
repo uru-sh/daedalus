@@ -1,13 +1,11 @@
 //! The gateway's routing table and this box's subgen, as AI › Gateway and
 //! AI › Providers read them (6.1.2):
 //!
-//! - `routes`: LiteLLM's `/model/info` as `gatewayRoutes` decodes it
-//!   (`ui/src/host/providers/gateway.ts`): `{configured, routes, error}`,
+//! - `routes`: LiteLLM's `/model/info`: `{configured, routes, error}`,
 //!   every route projected to the seven fields the pages read, and a reply
 //!   that does not decode answered with no routes and the decoder's own
-//!   sentence (`lib/contract/decode.ts`, which names the path that failed).
-//! - `subgen`: whether subgen answered its `/status` (`readSubgen`,
-//!   `host/providers/read.ts`), the one fact the Providers tab takes from it.
+//!   sentence, which names the path that failed.
+//! - `subgen`: whether subgen answered its `/status`.
 //!
 //! Only these fields cross: never `litellm_params` whole (it can carry a
 //! route's own key), never a reply.
@@ -16,7 +14,7 @@ use serde_json::{json, Map, Value};
 /// What `gatewayRoutes` says when the gateway gives no JSON body.
 pub const UNANSWERED: &str = "the gateway did not answer /model/info";
 
-/// `kind` in `decode.ts`: what a value is, in the decoder's words. An absent
+/// What a value is, in the decoder's words. An absent
 /// key is JavaScript's `undefined`.
 fn kind(v: Option<&Value>) -> &'static str {
     match v {

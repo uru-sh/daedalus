@@ -6,7 +6,7 @@ import { fetchBuild, fetchBuildApp } from '../server/builds'
 
 // One build on the box: what was built, how it went phase by phase, what
 // Railpack made of the repo, and the log. GitHub's check run links here
-// (core/builds/report.ts `details_url`). The page itself is
+// (its `details_url`). The page itself is
 // components/build/detail.tsx; this file loads it.
 //
 // Trailing `_` on `apps`: apps.$name.tsx renders no <Outlet/>, so this path

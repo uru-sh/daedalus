@@ -1,5 +1,4 @@
-//! What a verified GitHub delivery means (app/src/lib/webhook-routing.ts and
-//! lib/github-app.ts `classifyPush`). Edge verifies and types the delivery
+//! What a verified GitHub delivery means. Edge verifies and types the delivery
 //! (edge/src/webhook.rs); these are core's decisions over the typed value.
 use crate::builds::{is_sha, Lane, Publish, Requester, Strategy};
 use serde::{Deserialize, Serialize};

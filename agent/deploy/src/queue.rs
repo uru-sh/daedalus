@@ -1,4 +1,4 @@
-//! The build queue's rules as a pure reducer over rows (app/src/lib/build-queue.ts).
+//! The build queue's rules as a pure reducer over rows.
 //! One build runs on the box at a time; per (app, lane) at most one row is
 //! `queued`, so a newer sha supersedes the waiting one. The ledger applies
 //! these decisions; the rules live here once.

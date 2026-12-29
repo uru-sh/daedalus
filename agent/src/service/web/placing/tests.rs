@@ -205,7 +205,7 @@ fn a_computer_that_cannot_says_why() {
     windows.node.os = Some("windows".into());
     assert_eq!(
         because(&windows),
-        "Daedalus does not run apps on Windows yet."
+        "Daedalus does not run apps on Windows yet. It can run models."
     );
     // Away is no reason: it does it when it is back.
     let away = Known {
@@ -278,7 +278,7 @@ fn the_page_says_when_the_catalog_has_another_version() {
         };
         places("memos", &catalog(), &all, Some(had), Some(1)).unwrap()
     };
-    let same = catalog().plan("memos", "studio", &[]).unwrap();
+    let same = catalog().plan("memos", "studio", None, &[]).unwrap();
     assert!(!had(mark(&same, "memos")).newer);
     let old = had("old".into());
     assert!(old.newer);

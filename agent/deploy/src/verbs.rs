@@ -1,8 +1,6 @@
 //! The deploy platform's root verbs (`secret-set`, `task-run`,
 //! `workspace-clone`, `github-token`) and the checks that stand in front of
-//! each: lib/apps/secrets.ts, tasks.ts, workspaces.ts, host/{secret-set,
-//! task-run,workspaces,root}.ts and core/github-app.ts's token refresh. Also
-//! the variable reveal, which spec 4's operation map narrows (below).
+//! each. Also the variable reveal, which is narrowed (below).
 //!
 //! A verb is asked as the controller's `root.run`: [`RootCall`] is that
 //! request. The helper and the host agent check every selector again; these

@@ -1,73 +1,35 @@
 # Declarative LiteLLM virtual keys — `fleet.services.gatewayClients.<alias>`.
+# Traps and decisions: AGENTS.md beside this file.
 #
-# A virtual key is how the gateway tells its callers apart: every request
-# carries one, and the ledger, the per-key metrics and the rate limits
-# are all keyed on it. Before this, exactly four existed and all four
-# were typed into the admin UI by hand — which meant a rebuilt `litellm`
-# database lost every one of them, and it meant the services that had
-# NOT been given one presented the master key instead.
+# A virtual key is how the gateway tells its callers apart: the ledger, the
+# per-key metrics and the rate limits are all keyed on it. The alias is the
+# attr name and the key is generated here the first time it is declared
+# (`POST /key/generate` accepts a caller-supplied `key`), so a fresh database
+# re-converges on the next boot. It is machine-generated state, under
+# `<stateRoot>/ai/litellm/secrets`.
 #
-# ── the shape is fleet.ssoClients', for the same reasons ───────────────
+#   litellm-key-secrets.service   generates missing key values. No network,
+#                                 no gateway: the renders that feed consumer
+#                                 containers gate on THIS.
+#   litellm-keys-sync.service     converges those values into the gateway,
+#                                 after podman-litellm.
 #
-# Both halves originate on this box. The alias is a nix string (the attr
-# name) and the key itself is generated here the first time it is
-# declared — `POST /key/generate` accepts a caller-supplied `key`, so
-# nothing has to be minted by the gateway and pasted back. That is what
-# lets a fresh database re-converge on the next boot instead of needing
-# every consumer re-keyed by hand.
-#
-# The key is machine-generated state, not operator state: born on the
-# box, under `<stateRoot>/ai/litellm/secrets` (outside any checkout), rotated by deleting its line and
-# rebuilding. Same class as the app-db cluster password and each app's
-# AUTH_SECRET, and for the same reason — nothing about a random 32-byte
-# string wants a human in the loop.
-#
-# ── why the master key is not an acceptable default ────────────────────
-#
-# It is the ADMIN credential: it mints keys, reads every caller's ledger
-# and reconfigures the gateway. Handing it to a chat UI to make chat
-# requests is a privilege grant nobody chose, and it is also why the
-# dashboard's caller list had one row reaching seven models — every
-# consumer configured with it is indistinguishable from every other.
-#
-# ── two units, and why they are two ────────────────────────────────────
-#
-#   litellm-key-secrets.service   generates missing key values. No
-#                                 network, no gateway — so the renders
-#                                 that feed consumer containers gate on
-#                                 THIS, and a consumer never waits on
-#                                 litellm being up to start.
-#   litellm-keys-sync.service     converges those values into the
-#                                 gateway. Ordered after podman-litellm.
-#
-# Splitting them is what keeps a boot-order cycle from existing at all:
-# open-webui needs the key, the key needs no gateway, and the gateway
-# needs nothing from open-webui.
-#
-# ── tool-level scoping: mcpToolPermissions ─────────────────────────────
+# Two units, or the boot order is a cycle: open-webui needs the key, and the
+# key needs no gateway.
 #
 # `mcpServers` grants a server whole. `mcpToolPermissions.<Alias> = [ bare
-# tool names ]` narrows it to those tools, enforced by the gateway on both
-# tools/list and tools/call (LiteLLM `object_permission.mcp_tool_permissions`;
-# verified on 1.102.1). Use it for any key whose holder runs model-driven
-# code: a client-side include list is only a suggestion to a process that
-# can curl the gateway itself.
+# tool names ]` narrows it, enforced by the gateway on both tools/list and
+# tools/call (LiteLLM `object_permission.mcp_tool_permissions`).
 #
-# ── route-level scoping: allowedRoutes ─────────────────────────────────
+# `allowedRoutes = [ "/model/info" ]` is LiteLLM's key-level `allowed_routes`:
+# the key may call those routes alone, whatever its role and `models` say
+# (`litellm:auth/route_checks.py`). A path covers itself and anything under
+# it; a route group (`info_routes`) or a `*` pattern also works. It is how a
+# key lists every model without being able to call any.
 #
-# `allowedRoutes = [ "/model/info" ]` is LiteLLM's key-level
-# `allowed_routes`: the key may call those routes alone, whatever its role
-# and `models` say (enforced for every role, before the role's own check;
-# verified on 1.113.2, `auth/route_checks.py`). A path covers itself and
-# anything under it; a route group (`info_routes`) or a `*` pattern also
-# works. It is how a key lists every model (`/model/info` shows a key the
-# models it may call) without being able to call any.
-#
-# Rotating a key: delete its line from the state file and rebuild. The
-# generator mints a new one, the sync deletes the old key at the gateway
-# and installs the new one under the same alias, and the renders hand the
-# new value to every consumer — though a consumer holding the old one in
-# memory needs a restart.
+# After a key's line is deleted, the generator mints a new one, the sync
+# replaces the old key at the gateway under the same alias, and the renders
+# hand the new value on.
 
 {
   config,

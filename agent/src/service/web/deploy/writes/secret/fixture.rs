@@ -49,7 +49,7 @@ fn encryption_errors_expose_no_process_output() {
 }
 
 #[tokio::test]
-#[ignore = "requires registry-writer.sh --secret"]
+#[ignore = "run by agent/deploy/tests/registry-writer.sh"]
 async fn owned_secret_writes() -> Result<()> {
     let dir = files::path("DAEDALUS_TEST_REGISTRY").context("fixture path")?;
     assert_eq!(dir.parent(), Some(Path::new("/tmp")));

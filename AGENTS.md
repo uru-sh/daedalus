@@ -35,7 +35,7 @@ path-scoped rules load as you touch files.
   "What is NOT done yet" is the list; do not describe the engine as
   finished.
 - **The agent** (`agent/`) and **the session host** (`session-host/`), each
-  with its README and `gate.sh`.
+  with its README.
 
 This repo has exactly ONE branch, `main`, always. Never create another.
 
@@ -46,7 +46,7 @@ rev its configuration locks. No Node process runs and there is no image.
 Nothing in this checkout is live: `ui/` and `nix/` alike reach the box
 only through a commit.
 
-1. Edit, run the gates below, commit on `main` (as `santiago`; stage by
+1. Edit, run the checks below, commit on `main` (as `santiago`; stage by
    path), `git push origin main` — pushing is the normal step, because a
    host's lock must only ever name a rev a fresh clone contains.
 2. In the configuration (`/etc/nixos`): `nix flake update daedalus`, then
@@ -57,9 +57,9 @@ only through a commit.
 What a change also needs:
 
 - `ui/package.json` → every package is a `devDependency`; a lockfile change
-  also moves the `pnpmDeps` hash in `nix/pkgs/controller-assets.nix`.
+  also moves the `pnpmDeps` hash (`./dev check nix-fingerprints` names the new one) in `nix/pkgs/controller-assets.nix`.
 - an action (a page's, the phone's, an AI's) → its one entry in
-  `agent/controller-core/src/operations/`, then `agent/gate.sh gen`, which
+  `agent/controller-core/src/operations/`, then `./dev fix agent-generated`, which
   writes `ui/src/server/` and the phone's names.
 - routes added/renamed → `tsr generate` (the typecheck gate runs it).
   `ui/src/routeTree.gen.ts` is generated and gitignored.
@@ -67,17 +67,13 @@ What a change also needs:
 
 ## Verify before calling it done
 
-No node on the host. The app's gate runs in a throwaway container over
-the clone's installed `node_modules` (an overlay, so nothing is written to
-it); a `package.json` change needs that install refreshed first:
+The skills say how: `check`, `prove`, `release`, `delegate` (`.claude/skills/`).
 
-```
-podman run --rm -v <clone>:/w -v <clone>/ui/node_modules:/w/ui/node_modules:O \
-  -w /w/ui -e CI=true docker.io/library/node:24 bash -c \
-  'node_modules/.bin/biome check . && node_modules/.bin/tsr generate && node_modules/.bin/tsc --noEmit && node_modules/.bin/vitest run'
-```
-
-`agent/gate.sh` and `session-host/gate.sh` are the Rust gates.
+`./dev check` runs the quick steps and `./dev check all` every one that runs on
+this computer: the list GitHub runs too (`dev.d/steps.json`). `./dev check agent`,
+`./dev check pages-test`: one set, or one step. Rust and Node come in containers,
+so the host needs only nix and podman or docker. What failed is named in the last
+lines, with its log. `./dev` alone lists the rest.
 
 Pages under the SSO gate: `shot daedalus`, which drives the shotter image
 against the controller's web socket with the reader token (a GET carrying it
@@ -90,6 +86,15 @@ shot daedalus run <driver>.mjs [label]
 
 Read `events.json` in the run dir before trusting the PNGs; the baseline
 is zero page errors.
+
+## Where knowledge is
+
+Each folder says what must be known about it in its own `AGENTS.md`: traps, decisions,
+hacks, what we wait for. It loads when you Read a file there, not when you `cat` one, and
+it is gone after a compaction: Read it again. When you learn, decide or work around
+something, write it there in the same commit; `.claude/rules/knowledge.md` says where
+each kind of fact goes and what is never written. This repository is public: a fact of
+one home goes to that home's configuration.
 
 ## The rules are the guides
 

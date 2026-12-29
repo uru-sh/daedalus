@@ -42,7 +42,6 @@ let
       pkgs.curl
       pkgs.jq
       pkgs.coreutils
-      pkgs.gnused # gh_redact
     ];
     vars = {
       PEM = config.sops.secrets."github-app-pem".path;

@@ -460,7 +460,7 @@ fn signed_for(
 }
 
 /// A small download, whole, refused past `cap` bytes.
-pub(super) fn fetch_capped(url: &str, cap: u64) -> Result<Vec<u8>> {
+pub(crate) fn fetch_capped(url: &str, cap: u64) -> Result<Vec<u8>> {
     let mut req = crate::http::agent()
         .get(url)
         .timeout(Duration::from_secs(30));

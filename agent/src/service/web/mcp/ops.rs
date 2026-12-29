@@ -1,7 +1,5 @@
-//! The monitoring tools (wave 6.1.3): `health` (`server.ts`,
-//! `lib/dashboard/health.ts`), and `alerts.recent`, `jobs.status` and
-//! `health.storage` (`ops-tools.ts`, `host/mcp/ops.ts`). Each is the app's
-//! tool body over the controller's own readers: the metrics reader
+//! The monitoring tools: `health`, `alerts.recent`, `jobs.status` and
+//! `health.storage`, each over the controller's own readers: the metrics reader
 //! (`DAEDALUS_METRICS_SOCKET`) for Prometheus and Loki, the services reader
 //! (`DAEDALUS_SERVICES_SOCKET`) for Grafana and healthchecks, and the files
 //! the host publishes (the host snapshot, the export). A read that fails

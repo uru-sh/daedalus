@@ -83,6 +83,7 @@ const DATASET: S = S::Obj(&[
 const PAIR: S = S::Obj(&[
     ("source", S::Str),
     ("target", S::Str),
+    ("unit", NS),
     ("sourceLatest", NS),
     ("sourceAt", NN),
     ("targetLatest", NS),

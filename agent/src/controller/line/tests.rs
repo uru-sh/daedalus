@@ -53,7 +53,7 @@ fn pin(id: &Identity) -> [u8; 32] {
 
 /// Not a test: one side, when a test starts it.
 #[test]
-#[ignore = "started by the other tests"]
+#[ignore = "run by an_agent_from_before_the_line_stays_linked_to_a_new_home"]
 fn as_a_process() {
     let var = |name: &str| std::env::var(format!("{ROLE}_{name}")).ok();
     let Ok(role) = std::env::var(ROLE) else {

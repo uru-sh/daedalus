@@ -2,11 +2,12 @@
   pkgs,
   root,
   # The module pages the browser bundle carries, by module id
-  # (nix/stacks/daedalus/module-pages.nix): the same the app's image has.
+  # (nix/stacks/daedalus/module-pages-lib.nix): the same the app's image has.
   pages ? { },
 }:
 let
   inherit (pkgs) lib pnpm_11 nodejs_24;
+  lockName = import (root + "/nix/lib/lock-name.nix");
   files = lib.fileset.toSource {
     inherit root;
     fileset = lib.fileset.unions (
@@ -51,7 +52,9 @@ pkgs.stdenvNoCC.mkDerivation (final: {
   pnpmRoot = "ui";
   pnpmDeps = pkgs.fetchPnpmDeps {
     pnpm = pnpm_11;
-    inherit (final) pname version;
+    # Its name is made of this alone, not of the version.
+    pname = lockName "daedalus-pages" (root + "/ui/pnpm-lock.yaml");
+    inherit (final) version;
     src = final.src + "/ui";
     fetcherVersion = 4;
     hash = "sha256-3VWO8zw9PfCgIgS024RIdSm7eRLfvCglf5twlAz1Yxo=";

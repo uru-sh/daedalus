@@ -144,8 +144,8 @@ fn the_export_decoder_refuses_what_the_app_refused() {
     assert!(refused(
         json!({"nixManaged": {}, "publicClientSettings": []})
     ));
-    // J2: the whole shape, as apps.ts decodes it: each approval is a map of
-    // strings, and each hand-declared app is a `manifestApp`.
+    // The whole shape: each approval is a map of strings, and each
+    // hand-declared app is a `manifestApp`.
     assert!(refused(
         json!({"nixManaged": {}, "publicClientSettings": {"a": {"K": 1}}})
     ));

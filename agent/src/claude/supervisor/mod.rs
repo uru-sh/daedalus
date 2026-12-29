@@ -45,6 +45,11 @@ const ATTACH_RETRY: Duration = Duration::from_secs(3);
 /// a person puts another version there while this runs.
 const CLI_CHECK: Duration = Duration::from_secs(30);
 
+/// How soon a sign-in is looked for again, where nobody signed in to Claude.
+const SIGN_IN_CHECK: Duration = Duration::from_secs(15);
+
+const NOT_SIGNED_IN: &str = "It starts once somebody signs in to Claude on this computer.";
+
 /// Which file `claude` is now: another path, link or date is another version.
 type Stamp = (PathBuf, Option<std::time::SystemTime>, u64);
 
@@ -142,6 +147,9 @@ pub struct Supervisor {
     /// Where the running `claude` is pinned from the garbage collector.
     roots: PathBuf,
     find: Box<dyn Fn() -> Option<PathBuf> + Send>,
+    signed_in: Box<dyn Fn() -> bool + Send>,
+    /// The last start did not happen: nobody signed in to Claude.
+    needs_sign_in: bool,
     cli: Option<PathBuf>,
     cli_version: Option<String>,
     cli_stamp: Option<Stamp>,
@@ -205,6 +213,7 @@ impl Supervisor {
             roots,
         );
         sup.find = Box::new(find_cli);
+        sup.signed_in = Box::new(|| claude_dir().is_some_and(|d| read_credentials(&d).present));
         sup
     }
 
@@ -234,6 +243,8 @@ impl Supervisor {
                 let cli = cli.clone();
                 Box::new(move || cli.clone())
             },
+            signed_in: Box::new(|| true),
+            needs_sign_in: false,
             cli,
             cli_version,
             named_workdir,
@@ -543,6 +554,11 @@ impl Supervisor {
         };
         // A log-in made since the last look shows in the next report.
         forget_keychain();
+        self.needs_sign_in = !(self.signed_in)();
+        if self.needs_sign_in {
+            self.next_start = Some(self.now() + SIGN_IN_CHECK);
+            return;
+        }
         // A trust accepted since the last look is honoured on the next start.
         let (dir, via) = pick_workdir(self.named_workdir.as_deref());
         self.workdir = dir;
@@ -691,6 +707,15 @@ impl Supervisor {
                 return (ClaudeState::Running, self.jobs.caveat(&self.job));
             }
             return (ClaudeState::Starting, None);
+        }
+        if self.needs_sign_in {
+            // Never started here: nothing is wrong. Signed out since: it is.
+            let state = if self.log_path.exists() {
+                ClaudeState::Waiting
+            } else {
+                ClaudeState::Off
+            };
+            return (state, Some(NOT_SIGNED_IN.into()));
         }
         if let Some(at) = self.next_start {
             let left = at.saturating_duration_since(self.now());

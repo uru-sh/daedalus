@@ -1,71 +1,27 @@
-# shotter — the box's standing headless-browser lab, and the standard way any
-# agent session verifies a web UI from this GUI-less machine.
+# shotter: the box's headless-browser lab, and the way an agent checks a web page
+# from a machine without a screen. A Playwright + Chromium image built at rebuild,
+# a host command (`shot`), and an archive of runs under <stateRoot>/shotter/runs.
+# What bites is in AGENTS.md beside this file.
 #
-# WHAT IT IS. A pinned Playwright+Chromium image built locally at rebuild, a
-# host CLI (`shot`), and a permanent run archive under
-# <stateRoot>/shotter/runs/. There is deliberately NO resident container: a
-# Chromium held open for weeks is a memory leak with a process tree, and each
-# run wants a cold, reproducible browser anyway. What is permanent is the
-# CAPABILITY — image, CLI and archive all declared here — not a daemon.
+#   shot quick https://app.example.org/        one URL, cut into screenshots
+#   shot run <driver> my-label                 a scripted flow (sign in, click…)
+#   shot daedalus quick /settings              the control plane, behind its sign-in
+#   shot show [id] · shot dir [id] · shot ls   read a run back
+#   shot stats · shot prune                    look after the archive
 #
-# THE FLOW (also `shot help`):
-#   shot quick https://app.example.org/        one URL → sliced screenshots
-#   shot run ./driver.mjs my-label              scripted flow (login, click…)
-#   shot daedalus quick /settings               the control plane, under its gate
-#   shot show [id] · shot dir [id] · shot ls    read a run back
-#   shot stats · shot prune                     archive upkeep
+# A run is a folder (the contract is in assets/runner.mjs): NN-*.png, events.json
+# (console errors, page errors, failed requests, answers of 400 and up),
+# summary.json, log.txt. stats.json (totals, last run) and history.jsonl (a line
+# a run) beside `runs` have a stable form: the Claude page reads them.
 #
-# Each run directory is the agent-shaped contract (see assets/runner.mjs):
-# NN-*.png viewport slices + events.json (console errors, page errors, failed
-# requests, ≥400 responses) + summary.json + log.txt. EVENTS OUTRANK PIXELS —
-# a page can screenshot perfectly over a broken stylesheet 404 (a Tailwind
-# `source(none)` trap); the screenshot lies, events.json does not.
+# What runs after a deploy, each from a path unit on /var/lib/app-deploy/<app>,
+# which is written only when a deploy really happened:
+#   shot-deploy-<app>   a screenshot, published as deploys/<app>.{png,json} for the
+#                       app's page
+#   shot-check-<app>    the app's own driver, for each file in the host's
+#                       `fleet.modules.shotter.checks`; a failed one mails
 #
-# WHY --network=host: this box's two networking traps both vanish. Under
-# pasta, the LAN IP refers back to the container itself (LAN-IP trap), and
-# published preview ports need host-gateway juggling. In the host netns the
-# container resolves via pi-hole on 127.0.0.1, reaches traefik at the LAN IP,
-# and sees `podman run -p 127.0.0.1:PORT` previews — exactly like a host
-# shell. The run is trusted local tooling; isolation buys nothing here.
-#
-# THE CONTROL PLANE, UNDER ITS GATE: `shot daedalus quick|run …` runs the
-# same image with no network, through the private controller socket.
-# The runner maps browser reads to GETs. The controller checks the reader's
-# scope. It cannot perform admin actions.
-# The token is machine state minted below
-# (<machineState>/shotter/reader.env; rotation is in the unit's comment), named
-# to the controller as a file and handed to the run as the same env file;
-# runner.mjs sends it to that one origin and nowhere else.
-#
-# THE STATS SURFACE: <stateRoot>/shotter/stats.json (totals + last run) and
-# history.jsonl (one line per run, append-only). Stable schema — read by the
-# Claude page in daedalus, from the directory this module names to the
-# controller below.
-#
-# DEPLOY SCREENSHOTS: per registry app, a path unit on the deploy state file
-# (/var/lib/app-deploy/<name> — written ONLY on real deploys; deploy.sh's
-# "no change" tick exits before touching it) fires `shot quick` at the app's
-# hostname and publishes <stateDir>/deploys/<name>.{png,json} — the newest
-# slice plus a pointer record. Daedalus's app Overview renders it as the
-# Vercel-style deployment preview. The run itself lands in the normal
-# archive/ledger under the label `deploy-<name>`.
-#
-# POST-DEPLOY CHECKS: the same trigger, one step further. A screenshot proves
-# the page answered; a check proves it WORKS. `assets/checks/<app>.mjs` is an
-# ordinary `shot run` driver — the file's existence IS the wiring, so dropping
-# one in (and `git add`-ing it, as the flake only sees tracked files) creates
-# `shot-check-<app>.{path,service}` on the next rebuild, and an app with no
-# driver gets nothing. Each unit is in `fleet.monitoredJobs`, so a thrown
-# assertion is a failed unit and an email naming it. These are the checks the
-# app repos' deleted GitHub Actions workflows used to run: they need a booted
-# server and a browser, which the image build (`pnpm ci`) cannot provide and
-# the deployed app already is. They OBSERVE — nothing in the deploy path waits
-# on them, so a red check never blocks or reverts a deploy.
-#
-# UPGRADING PLAYWRIGHT: the `shotter` row on daedalus's System › Updates.
-# The npm package version inside the image MUST match the image tag —
-# Playwright refuses browsers from a different revision — so it is derived
-# from the Playwright base tag in site/images.lock.json.
+# Playwright moves from the `shotter` row on System › Updates.
 
 {
   appFolder,
@@ -83,7 +39,7 @@ let
 
   stateDir = appFolder "shotter" "shots";
 
-  # The control plane's reader token (see the header), and where it is spent.
+  # The control plane's reader token, and the one origin the runner sends it to.
   readerEnv = "${config.fleet.machineState}/shotter/reader.env";
   webOrigin = "https://${config.fleet.webApps.daedalus.hostname}";
   # The account that owns the image and the archive, and runs the browser.

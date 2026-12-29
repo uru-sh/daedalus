@@ -1,9 +1,6 @@
-//! Node's own readings of the Apply's inputs, ported exactly (wave 6.10.1,
-//! stream J2): the decoders of lib/contract/decode.ts as the manifest and
-//! the apps export used them (`manifestApp`, `registryFileShape`, apps.ts
-//! `shape`), `readSnapshot`'s missing-or-error split, `managedRegistry`
-//! (lib/apps/desired.ts) with its messages, and the JSON round trip the
-//! answer made from Node's `Response.json` to the controller's decoder.
+//! The readings of the Apply's inputs: the decoders of the manifest and the
+//! apps export, a file that is missing told from one that cannot be read, the
+//! managed registry with its messages, and a JSON round trip.
 use serde_json::{json, Map, Number, Value};
 
 use daedalus_deploy::desired::PublicClientSettings;
@@ -79,7 +76,7 @@ fn nn(v: Option<&Value>) -> Option<Value> {
 
 /// lib/tasks.ts `DEFAULT_TASK_TIMEOUT_SEC`.
 const DEFAULT_TASK_TIMEOUT_SEC: i64 = 900;
-/// lib/app-modes.ts `SOURCE_MODES`.
+/// How an app's source is taken.
 const SOURCE_MODES: [&str; 2] = ["registry", "local"];
 
 /// host/nix-manifest.ts `manifestApp`, every key with its fallback filled in.
@@ -190,7 +187,7 @@ pub(super) enum Snap {
     Error,
 }
 
-/// host/contract/domains/apps.ts `shape`.
+/// The apps export's shape.
 pub(super) fn nix_apps_shape(v: Option<&Value>) -> Option<Value> {
     obj(
         v,

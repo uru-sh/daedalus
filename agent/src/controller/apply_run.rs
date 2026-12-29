@@ -1,7 +1,6 @@
-//! `daedalus-agent apply-run`: the Apply's NixOS adapter (Daedalus 1.0 wave
-//! 6.5.6). Every decision host/apply.sh made is made here; host/apply-run.sh
-//! only acts, one effect per call, as host/image-run.sh does for the image
-//! update (6.7.4).
+//! `daedalus-agent apply-run`: the Apply's NixOS adapter. Every decision is
+//! made here; host/apply-run.sh only acts, one effect per call, as
+//! host/image-run.sh does for the image update.
 //!
 //! It runs inside the root unit the verb always ran in (`daedalus-apply@<run>`),
 //! started by host/apply-run.sh, which reads the run's request (host/lib.sh

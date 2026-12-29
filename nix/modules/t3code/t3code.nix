@@ -1,126 +1,37 @@
-# T3 Code — pingdotgg's control plane for coding agents, as a server on the
-# box: one place that runs Claude Code and Codex threads here and shows them in a
-# browser, the desktop app or a phone (https://github.com/pingdotgg/t3code).
+# t3code: T3 Code, pingdotgg's control plane for coding agents, as a server on
+# the box: one place that runs Claude Code and Codex threads here and shows them
+# in a browser, the desktop app or a phone (https://github.com/pingdotgg/t3code).
+# A paired device is a shell as the operator; AGENTS.md beside this file says
+# what follows from that.
 #
-# What it is, in this box's terms: a paired device is a shell as the
-# operator. T3 Code is not a sandbox and says so (its SECURITY.md): a
-# session opens terminals and starts agents with the server user's
-# privileges, and here that user has passwordless sudo. Everything below is
-# about who can get a session, never about what one can do.
+# What runs where:
+#   t3code.service           the maker's own build, from the list of tools (site/tools.json),
+#                            as the operator with the operator's login environment. Plain
+#                            HTTP on every address, and the firewall keeps the port closed.
+#                            It serves its own web client, so the two never disagree.
+#   t3code-projects.service  every workspace of the control plane, and the config checkout,
+#                            becomes a T3 project (assets/projects.sh)
+#   t3code-status.timer      every two minutes, /run/t3code: what System › T3 Code shows
+#   t3code-restart           the page's Restart button
+#   `t3.<baseDomain>`        through traefik, behind the identity provider (admins only) and
+#                            then T3's own pairing
+#   /etc/t3code/policy.json  T3's managed policy (`policy` below), enforced for every client
+#   <stateRoot>/t3code       T3CODE_HOME: threads, the paired devices' sessions, settings,
+#                            the browser's profiles, logs
 #
-#   package    the maker's own build, from the list of tools: `t3code` in
-#              site/tools.json says the version and its fingerprint, and it is
-#              the same on every computer (platform/tools). Computers › Tools
-#              moves it. Never the maker's installer, `t3 up`, `t3 service
-#              install` or `t3 update`: each puts a copy of its own under ~/.t3.
-#              The agents are the list's too: `claude` and `codex`.
-#   unit       `t3code.service`, a system unit running as the operator with
-#              the operator's login environment — the session host's
-#              pattern (<engine>/nix/stacks/daedalus/session-host.nix), for
-#              the same reason: its children `git push`, build and run
-#              `sudo nixos-rebuild`, so no ProtectSystem or NoNewPrivileges.
-#              restartIfChanged = false: every running agent turn and
-#              terminal is a child, so a switch installs a new build and
-#              leaves the running one alone. `sudo systemctl restart t3code`
-#              applies it, when nothing is mid-turn. The page's Restart button
-#              is the root verb `t3code-restart`.
-#   listen     plain HTTP on every address (`0.0.0.0:<port>`), and the
-#              firewall does NOT open the port: the LAN cannot reach it.
-#              Two things do, and each needs a different address. Traefik:
-#              a container's connection to `host.containers.internal`
-#              arrives as local traffic to the LAN address (pasta does not
-#              reach the host's 127.0.0.1). T3 Connect's tunnel: it only
-#              ever forwards to loopback. Hence the wildcard. So
-#              can every other container on the box, and so can an ssh
-#              port forward — both skip the Pocket ID gate, and what stops
-#              them is the second lock: a session needs a pairing token.
-#   publish    `t3.<baseDomain>` through traefik, on the LAN (and through the
-#              Cloudflare tunnel, module.json's `reach`), behind TWO locks:
-#                1. Pocket ID forward-auth (`auth = "oidc"`, admins only).
-#                   T3 has no OIDC login of its own — its sign-in is the
-#                   pairing below. Nothing unauthenticated reaches
-#                   the server except `healthPath`, a static icon.
-#                2. T3's own pairing, per browser.
-#              The gate means a BROWSER is the only client of this
-#              hostname: the phone and desktop apps speak bearer tokens to
-#              the API and cannot follow the gate's redirect. Through the
-#              tunnel Cloudflare terminates TLS, as for every remote app
-#              here: it can read this traffic, terminals included.
-#   connect    T3 Connect, the operator's call (2026-11-19): the phone and
-#              desktop apps cannot pass the Pocket ID gate, and Connect is
-#              how they reach this server from anywhere. It is a SECOND
-#              door, beside the gate and not behind it: the operator's T3
-#              account signs a device in, T3's relay brokers the session,
-#              and traffic comes in through a Cloudflare tunnel T3 runs
-#              (`cloudflared`, a child of this unit, from the store) to
-#              loopback. What keeps a stolen account or a compromised relay
-#              from being a shell here is `requireConnectDeviceApproval`,
-#              locked on: a device that is new must be approved from one
-#              already in, or with `t3 auth connect-device approve <code>`.
-#              Linked once, by the operator: `t3 connect link --headless`
-#              (a URL and a code to approve with the account), then a
-#              restart. `t3 connect status` checks it; `t3 connect unlink`
-#              closes the door. Never `t3 up`: it installs a service of
-#              its own. Linking also turns on publishing thread and project
-#              titles to the relay for phone notifications (Settings ›
-#              Sharing & access turns that off).
-#   pairing    `t3 pair` on the box (as the operator) prints a one-time
-#              token; paste it at `https://t3.<baseDomain>` once signed in.
-#              The URL and QR it prints name the plain-HTTP address, which
-#              nothing off the box can reach. A paired browser stays signed
-#              in for 30 days of use and can mint tokens for further ones
-#              (Settings › Sharing & access, which also lists and revokes
-#              them). The token `t3 serve` prints at every start is kept
-#              out of the journal (assets/serve.sh).
-#   policy     /etc/t3code/policy.json, T3's managed policy, read at start
-#              and enforced by the server for every client; it refuses to
-#              start on a policy it cannot fully enforce. It turns off
-#              product telemetry, webhook tasks, cookie import, the updater
-#              and the agents' updating by itself (the list owns both
-#              binaries), guest links and the
-#              agent's device access; allows Claude alone and
-#              pins its binary to the list's. `maxRuntimeMode` is
-#              `full-access`, the operator's call: nothing is ruled out,
-#              and new threads still START in `auto` unless one is given
-#              more. Naming a ceiling at all keeps the provider's launch
-#              arguments and environment coming from the policy alone. Change the file, then
-#              `t3 policy check` it before a rebuild: the server refuses to
-#              start on a key it does not know.
-#   browser    T3's browser tabs: a headless Chrome on THIS box that an agent
-#              drives (open, click, read, screenshot) and a paired browser
-#              watches as a stream and can take over. It runs as the
-#              operator in the host network, sandbox on, and nothing fences
-#              where it goes: it reaches the internet, the LAN and every
-#              loopback service, as a shell already does. Profiles (cookies
-#              included) persist under `userdata/server-browser`. The binary
-#              is the store's (`chromeShell` below, and why).
-#   state      `<stateRoot>/t3code` (T3CODE_HOME): the sqlite database with
-#              threads AND the sessions of every paired device, settings,
-#              logs. Snapshotted and mirrored with the rest of stateRoot.
-#              `T3CODE_HOME` is also in the system environment so `t3 pair`
-#              and `t3 policy show` in a shell find the running server.
-#   projects   `t3code-projects.service`: every workspace the control plane
-#              keeps (and the config checkout) is a T3 project, added when
-#              the server starts and whenever the workspace list is
-#              rewritten — so cloning a repo in Daedalus is what makes it
-#              codeable here. A workspace switched off on System ›
-#              T3 Code (site.json `modules.hiddenProjects.t3code`) is never
-#              added, and is removed while it holds no thread; nothing else
-#              is ever removed (assets/projects.sh).
-#   status     `t3code-status.timer`, every two minutes: one JSON file under
-#              /run/t3code with the running version, projects, threads
-#              (running, waiting on a person), paired devices and unspent
-#              pairing links. Daedalus's System › T3 Code reads it through
-#              a read-only mount; no T3 credential enters that container.
-#              Both units reach the API with a read-only session of their
-#              own, kept in machine state (assets/lib.sh).
-#
-# The web client is served by the server itself, so the two never disagree
-# on a version.
+# On a terminal of the server, as the operator:
+#   t3 pair                        a one-time token; paste it at https://t3.<baseDomain>. The
+#                                  URL and QR it prints lead nowhere from another machine
+#   t3 connect link --headless     the second door, for the phone and desktop apps: approve
+#                                  the code with the T3 account, then restart. `t3 connect
+#                                  status` and `unlink`
+#   t3 auth connect-device approve <code>   let a new device in through that door
+#   sudo systemctl restart t3code  take a new build or policy. It ends every running turn
 #
 # The host brings:
 #   fleet.modules.t3code.enable          the switch (default off, as every catalog module)
 #   `t3code`, `claude-code` and `codex` in site/tools.json, on this computer (`home`)
+
 {
   config,
   lib,
@@ -252,14 +163,14 @@ let
       "storageCleanup.logsAfterDays" = unlocked 30;
       # Upstream's default, said out loud: agents may use the browser.
       enableAgentBrowserAccess = unlocked true;
-      # Links to the operator's other machines (their call, 2026-11-20): an
-      # agent here, or an outside one signed in here, can start and follow
-      # work on a linked machine. A link is made by hand, with a pairing
-      # code from the other side, and lasts 30 days.
+      # Links to the operator's other machines: an agent here, or an outside
+      # one signed in here, can start and follow work on a linked machine. A
+      # link is made by hand, with a pairing code from the other side, and
+      # lasts 30 days.
       linkedEnvironmentsEnabled = unlocked true;
     }
     // {
-      # T3 Connect only with a say over each new device (see the header).
+      # T3 Connect only with a say over each new device (AGENTS.md).
       requireConnectDeviceApproval = {
         value = true;
         locked = true;
@@ -280,12 +191,10 @@ let
           locked = true;
         });
     limits = {
-      # No mode is ruled out (the operator's call, 2026-11-20): full access,
-      # which is Claude Code with its permission checks bypassed, is there
-      # for a thread, for an agent's own threads and for an outside agent
-      # granted that level. Named rather than left out because a ceiling,
-      # even the highest, keeps the provider's launch arguments and
-      # environment coming from this file alone.
+      # No mode is ruled out: full access, which is Claude Code without its
+      # permission checks, is there for a thread, for an agent's own threads
+      # and for an outside agent given that level. Named and not left out:
+      # AGENTS.md says why.
       maxRuntimeMode = "full-access";
       clients = [ "remote" ];
       telemetry = false;
@@ -307,7 +216,7 @@ let
           locked = true;
           binaryPath = "/run/current-system/sw/bin/claude";
           # Claude in Chrome: the operator's Chrome extension answers a
-          # session on this box (claude.ai relays it; tested 2026-12-07).
+          # session on this box (claude.ai relays it).
           # Locked like the rest, so it is set here, not in T3's UI.
           launchArgs = "--chrome";
           # Task lists in a thread (upstream's providers-claude doc).

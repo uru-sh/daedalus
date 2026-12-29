@@ -1,11 +1,9 @@
 # The session host (session-host/ — santree's protocol v1 over pinned TLS,
 # served on the box; nix builds and runs it, nix/stacks/daedalus/session-host.nix).
 #
-# The same parts as session-host/gate.sh, on Linux (the only OS it runs on):
-# fmt, clippy with warnings denied, the tests and a release build, on the rustc
-# the box builds it with (rust-toolchain.toml; rust-version, 1.95), and the
-# interop test against the daedalus agent's own TLS client
-# (session-host/interop/). An agent change runs it too: that test builds the
+# The steps of dev.d/steps.json called session-host: format, clippy, the tests, a
+# release build, and the interop test against the agent's own TLS client
+# (session-host/interop/). An agent change runs them too: that test builds the
 # agent's link.
 #
 # Convention: third-party actions are pinned to full commit SHAs.
@@ -17,6 +15,8 @@ on:
       - "session-host/**"
       - "agent/**"
       - "nix/modules/*/**.rs"
+      - "dev"
+      - "dev.d/**"
       - ".github/workflows/session-host.yml"
   push:
     branches: [main]
@@ -24,6 +24,8 @@ on:
       - "session-host/**"
       - "agent/**"
       - "nix/modules/*/**.rs"
+      - "dev"
+      - "dev.d/**"
       - ".github/workflows/session-host.yml"
   workflow_dispatch:
 
@@ -41,9 +43,6 @@ jobs:
   check:
     name: Check
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: session-host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,24 +51,6 @@ jobs:
       # no argument it installs the release rust-toolchain.toml names
       # (interop/ inherits it): the rustc the box builds with.
       - name: Toolchain
+        working-directory: session-host
         run: rustup toolchain install
-      - name: The toolchain is rust-version
-        run: |
-          want="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)"
-          have="$(rustc --version | cut -d' ' -f2)"
-          case "$have" in "$want" | "$want".*) ;; *) echo "::error::rustc $have, rust-version $want"; exit 1 ;; esac
-      - name: Format
-        run: cargo fmt --check
-      - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
-      # The tests fork shells behind PTYs and run git (both on the runner).
-      - name: Test
-        run: cargo test --locked
-      - name: Build (release)
-        run: cargo build --locked --release
-      - name: Interop with the agent (format, clippy, test)
-        working-directory: session-host/interop
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
+      - run: ./dev check session-host

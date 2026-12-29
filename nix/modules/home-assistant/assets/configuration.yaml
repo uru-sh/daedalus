@@ -31,37 +31,23 @@ homeassistant:
   internal_url: "@url@"
   external_url: "@url@"
 
-  # The actual house, not a city-centre approximation — so the implicit
-  # `home` zone (these coordinates, 100 m radius by default) is real and
-  # device_tracker presence detection will work as-is in phase 2. Sun
-  # elevation, sunrise/sunset and weather all read from here too.
-  #
-  # These are a home address, and a home address does not belong in any
-  # git history, private or not — "the repo is private" was the original
-  # justification for keeping them in cleartext here, and the repo then
-  # spent a month public. They live in env.sops (HA_LATITUDE /
-  # HA_LONGITUDE) and arrive the way the recorder URL and OIDC secret
-  # do. `!env_var` yields a string; the core schema runs latitude and
-  # longitude through vol.Coerce(float), so no quoting or casting is
-  # needed here. The pre-move cleartext values remain in this repo's
-  # history; that is accepted rather than rewritten.
+  # The `home` zone, presence, the sun and the weather read these. They are a
+  # home address, so they come from env.sops and never stand in a file.
+  # `!env_var` yields a string; the core schema turns it into a number.
   latitude: !env_var HA_LATITUDE
   longitude: !env_var HA_LONGITUDE
   # Approximate. Elevation only refines solar-position maths; being out by a
   # few metres moves sunrise/sunset by well under a second.
-  elevation: 5
+  elevation: @elevation@
 
   # `metric` is the UI's "Celsius, kilograms" option — °C, km, grams,
   # litres — as opposed to `us_customary`.
   unit_system: metric
 
-  # USD, not ARS, and deliberately: currency is only a display unit
-  # here (energy dashboard tariffs, utility-meter cost sensors), and
-  # pricing those in pesos would need the figures re-entered every time
-  # the rate moves. Country stays AR — it drives regional defaults, not
-  # money.
-  currency: USD
-  country: AR
+  # Currency is only a display unit here (tariffs, cost sensors). Country
+  # drives regional defaults, not money.
+  currency: "@currency@"
+  country: "@country@"
 
   # Interface language, independent of country.
   language: en
@@ -82,24 +68,12 @@ http:
     # Traefik's address inside traefik-net, which is what it appends to
     # X-Forwarded-For. Without this Home Assistant stops walking the
     # chain at traefik and treats the PROXY as the client, so every
-    # request through the tunnel is attributed to 10.89.7.x instead of
-    # the real remote IP.
+    # request through the tunnel is attributed to traefik instead of the
+    # real remote IP.
     - "@traefikSubnet@"
-  # ip_ban is OFF, and this is not laziness — in this topology it can
-  # only ever fire on shared infrastructure. Every request reaches Home
-  # Assistant from one of two addresses: the LAN IP (anything on the box
-  # dialing host.containers.internal) or traefik's bridge IP. LAN client
-  # IPs are additionally collapsed by rootlessport before traefik ever
-  # sees them. So a ban never isolates one bad actor — it takes the
-  # whole instance offline for everyone.
-  #
-  # Demonstrated the hard way on 2026-07-31: a poller configured with an
-  # empty token hit the API every few seconds, crossed the threshold, and
-  # got the LAN IP + traefik's bridge IP banned — after which Home
-  # Assistant returned 403 to LAN and tunnel alike.
-  #
-  # What actually guards this surface: Pocket ID (passkey-only) for
-  # browser logins, and long-lived bearer tokens for the API.
+  # Off: every request comes from the host's address or traefik's, so a ban
+  # shuts everybody out (AGENTS.md). The sign-in and the API's tokens are
+  # what guards this.
   ip_ban_enabled: false
 
 recorder:
@@ -130,18 +104,12 @@ auth_oidc:
     # to `default_redirect: true` once SSO is verified from both LAN and
     # tunnel.
     default_redirect: false
-    # `automatic_user_linking` is deliberately absent (defaults to
-    # false). It was on for exactly one login: onboarding must create a
-    # local owner (the onboarding API requires a password), so the owner
-    # was created as `santito` to match the Pocket ID
-    # preferred_username, and linking attached the OIDC credential to
-    # that owner instead of minting a second, non-owner user. The link
-    # is stored in .storage/auth and survives — turning the feature off
-    # does NOT unlink it; it only stops NEW links being made.
-    #
-    # Do not re-enable casually: while on, any Pocket ID account whose
-    # username matches an HA username takes that account over, and
-    # HA-side MFA is skipped.
+    # `automatic_user_linking` is deliberately absent (defaults to false).
+    # Turn it on for one login only: the first owner is a local user, and
+    # with the same name at the identity provider that login ties the two
+    # together instead of making a second user. The link is kept in
+    # .storage/auth. Left on, any account of the same name takes the user
+    # over, and the second factor is skipped.
 
 # UI-owned, writable (pre-created by fleet.statePaths).
 automation: !include automations.yaml

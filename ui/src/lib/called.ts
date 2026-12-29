@@ -30,7 +30,6 @@ const SAID: Record<string, string> = {
   garage: 'Garage',
   'garage-ui': 'Garage console',
   gluetun: 'Gluetun',
-  'gluetun-argus': 'Gluetun for argus',
   'immich-machine-learning': 'Immich, finding faces',
   getbased: 'getbased',
   'ha-dbus-relay': 'Bluetooth of Home Assistant',
@@ -92,7 +91,13 @@ const RULES: [RegExp, (what: string) => string][] = [
   [/^(.+)-image-build$/, (w) => `Build of ${w}`],
 ]
 
-const known = (id: string): string | undefined => SAID[id] ?? OWN.get(id)
+const known = (id: string): string | undefined => SAID[id] ?? OWN.get(id) ?? tunnel(id)
+
+/** A tunnel of its own is `gluetun-<whose>`. */
+function tunnel(id: string): string | undefined {
+  const whose = /^gluetun-(?!exporter$)([^-]+)$/.exec(id)?.[1]
+  return whose && `Gluetun for ${whose}`
+}
 
 export function called(unit: string): string {
   const id = unit

@@ -2,7 +2,7 @@
 //! approve, revoke and forget a machine, change its policy, name a phone's
 //! watch, turn santree on, restart the session host, run the gateway sync,
 //! save this box's own provider policy, and an integration's own actions.
-//! Node took them (`server/nodes.ts`, `core/nodes.ts`); the controller runs them from 6.3.4.
+//!
 //!
 //! Pure, like `machines.rs` and `providers.rs`: `decode` reads an operation's
 //! input exactly as Node's validator does (the recorded cases in
@@ -60,7 +60,7 @@ const POLICY_KEYS: &[&str] = &[
 ];
 /// `LIFECYCLE_KEYS`: a provider's keys the install and power flows own.
 const LIFECYCLE_KEYS: &[&str] = &["pin", "wanted", "alwaysOn"];
-/// `LEMONADE_RELEASES` (lib/providers/lemonade-release.ts).
+/// Where Lemonade's releases are.
 const LEMONADE_RELEASES: &str = "https://github.com/lemonade-sdk/lemonade/releases/download/";
 /// `MAX_INSTALLER`: 2^31 bytes.
 const MAX_INSTALLER: f64 = 2_147_483_648.0;
@@ -230,7 +230,7 @@ pub fn model_policies(v: &Value) -> Result<Map<String, Value>, String> {
     Ok(out)
 }
 
-/// `checkPin` (lib/providers/lemonade-release.ts).
+/// Why a version cannot be pinned, if so.
 fn provider_pin(v: &Value, path: &str) -> Result<Value, String> {
     let p = object(v).ok_or_else(|| format!("{path} must be an object"))?;
     let version = p

@@ -1,7 +1,4 @@
-//! The deploy platform's three image routes and the workspace icon export,
-//! the controller's since 6.8.6 (Node's `routes/api.app-icon.$name.ts`,
-//! `api.deploy-shot.$name.ts`, `api.shot-run.$run.$file.ts` and
-//! `host/workspace-icons.ts` are gone).
+//! The deploy platform's three image routes and the workspace icon export.
 //!
 //! What each route answers is `daedalus_deploy::icons`'; here are its
 //! sources (the owned ledger's apps, the box's identity, the off-box list,

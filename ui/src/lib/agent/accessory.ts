@@ -24,7 +24,7 @@ const SUFFIX = '.watch'
 const NODE_ID = /^[0-9a-f]{16}$/
 const ACCESSORY_ID = /^[0-9a-f]{16}\.watch$/
 
-/** The id of the box in a machine id (host/api/v1/views.ts `BOX`). */
+/** The id of the box in a machine id. */
 const BOX = 'box'
 
 export const accessoryIdOf = (phoneId: string): string => `${phoneId}${SUFFIX}`

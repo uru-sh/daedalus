@@ -1,4 +1,4 @@
-//! The one build scheduler (app/src/core/builds/{scheduler,dispatch}.ts):
+//! The one build scheduler:
 //! each tick reads the host's status and folds it into the running row,
 //! fails what can no longer finish, cancels what can never build, and hands
 //! the next queued build to the host when nothing is in flight.
@@ -630,11 +630,9 @@ pub const BUILD_DETAIL_RETENTION_MS: i64 = 30 * DAY_MS;
 /// How long a deploy is kept.
 pub const DEPLOYMENT_RETENTION_MS: i64 = 365 * DAY_MS;
 
-/// The sweep's two retention steps (core/builds/sweep.ts `runSweep`):
-/// deliveries past a week go, then finished builds past a month are
-/// slimmed and deploys past a year go. The enroll codes Node prunes in the
-/// same step are not the deploy platform's. Each step's failure is the
-/// caller's to log and is no reason to skip the next, as `quietly` does.
+/// The sweep's two retention steps: deliveries past a week go, then finished
+/// builds past a month are slimmed and deploys past a year go. Each step's
+/// failure is the caller's to log and is no reason to skip the next.
 pub fn retention(
     ledger: &mut Ledger,
     now: i64,

@@ -183,7 +183,7 @@ sweep that compares each app's tip against what has been built, and an operator
 button. All three are exercised, not assumed.
 
 **Deploy and report, never auto-rollback.** A new image that does not answer
-leaves the app running the old one and the deploy unit `failed`. Nothing rolls
+keeps running, and the deploy unit is `failed`. Nothing rolls
 back on its own, because an automatic rollback in a system with one machine and
 no staging turns one bad commit into two unexplained state changes.
 

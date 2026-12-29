@@ -5,9 +5,10 @@
 #
 # On an arm64 Debian 13, as root (the workflow uses a container). AGENT is the
 # static aarch64 Linux agent. OUT gets `linux-arm64.tar.xz` (kernel, initrd,
-# root.img) and `pin.json`, its fingerprint. Every package is as Debian had it
-# on SNAPSHOT, so the same agent gives the same image: to take Debian's
-# security updates, move the date.
+# root.img) and `pin.json`, its version for the tested list
+# (agent/pins/README.md). Every package is as Debian had it on SNAPSHOT, so the
+# same agent gives the same image: to take Debian's security updates, move the
+# date.
 #
 # Nothing is kept in it: each start is from a fresh copy (helper.swift), and
 # what lasts is on the second disk, mounted where the agent keeps its apps.
@@ -82,6 +83,7 @@ printf '127.0.0.1 localhost apps\n::1 localhost\n' | put etc/hosts
 
 keys=/usr/share/keyrings/debian-archive-keyring.gpg
 mirror="http://snapshot.debian.org/archive"
+# shellcheck disable=SC2016 # the hooks are for its own shell
 mmdebstrap --mode=root --variant=minbase --architectures=arm64 --format=directory \
   --aptopt='Acquire::Check-Valid-Until "false"' --aptopt='Acquire::Retries "5"' \
   --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright' \
@@ -109,7 +111,7 @@ mkdir "$work/image"
 kernel="$(realpath "$root/vmlinuz")"
 if gzip -t "$kernel" 2>/dev/null; then gzip -dc "$kernel"; else cat "$kernel"; fi >"$work/image/kernel"
 cp "$(realpath "$root/initrd.img")" "$work/image/initrd"
-rm -rf "$root"/boot/* "$root"/vmlinuz* "$root"/initrd.img*
+rm -rf "${root:?}"/boot/* "${root:?}"/vmlinuz* "${root:?}"/initrd.img*
 find "$root" -newermt "@$SOURCE_DATE_EPOCH" -print0 | xargs -0r touch -hd "@$SOURCE_DATE_EPOCH"
 
 size=$(($(du -s --apparent-size --block-size=1M "$root" | cut -f1) * 115 / 100 + 200))
@@ -120,8 +122,10 @@ mkdir -p "$out"
 tar -C "$work/image" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
   -c initrd kernel root.img | xz -T0 -6 >"$out/linux-arm64.tar.xz"
 sha="$(sha256sum "$out/linux-arm64.tar.xz" | cut -d' ' -f1)"
-jq -n --arg sha256 "$sha" --argjson size "$(stat -c %s "$out/linux-arm64.tar.xz")" \
+jq -n --arg version "$snapshot" --arg digest "sha256:$sha" \
+  --argjson size "$(stat -c %s "$out/linux-arm64.tar.xz")" \
   --argjson unpacked "$(du -s --apparent-size --block-size=1 "$work/image" | cut -f1)" \
-  --argjson protocol "$("$agent" inside --protocol)" \
-  '{url: null, $sha256, $size, $unpacked, $protocol}' >"$out/pin.json"
+  --arg talk "linux-$("$agent" inside --protocol)" \
+  '{$version, builds: {"mac-arm64": {$digest, $size, $unpacked}}, data: "same", needs: [$talk]}' \
+  >"$out/pin.json"
 cat "$out/pin.json"

@@ -3,7 +3,7 @@ set -euo pipefail
 export HOME=$PWD GIT_CONFIG_GLOBAL=$PWD/gitconfig WEB=$PWD/web
 git config --global user.name t && git config --global user.email t@t
 git config --global init.defaultBranch main
-mkdir -p bin web config/site engine/nix/tested engine/nix/modules/{notes,films,old}
+mkdir -p bin web config/site engine/nix/tested engine/nix/modules/{notes,films,old} engine/agent/src/controller/home
 for c in curl podman; do printf '#!%s\n' "$BASH" >bin/$c && chmod +x bin/$c; done
 cat "$CURL" >>bin/curl
 echo 'cat "$WEB/running"' >>bin/podman
@@ -21,21 +21,28 @@ lock() {
 }
 pin() { echo ".images[\"$1\"] = {repository: \"$2\", tag: \"$3\", digest: \"$4\"}"; }
 # image REPOSITORY DIGEST ARCH...: a list, and an image of 2.5 MB for each.
+# `built` is what the list of tested versions says of one.
 image() {
   local at=web/${1%%/*}/v2/${1#*/}/manifests list='{"manifests":[{"digest":"sha256:sig","platform":{"os":"unknown","architecture":"unknown"}}' n=0 a
   mkdir -p "$at"
   for a in "${@:3}"; do
     n=$((n + 1))
     list+=",{\"digest\":\"$2-$a\",\"platform\":{\"os\":\"linux\",\"architecture\":\"$a\"}}"
-    echo '{"layers":[{"size":2000000},{"size":500000}]}' >"$at/$2-$a"
+    echo '{"config":{"size":1000},"layers":[{"size":2000000},{"size":499000}]}' >"$at/$2-$a"
   done
   echo "$list]}" >"$at/$2"
 }
-list=engine/nix/tested/images.json
+built() { echo "{\"digest\":\"$1\",\"size\":2500000}"; }
+list=engine/nix/tested/list.json
 now=2000000000 day=86400
 old=$((now - 9 * day))
 
-echo '{"images":{},"withoutServer":{"chat":{"tag":"5"}}}' >$list
+# Two that no server proves, and one whose module is gone.
+chat='{"builds":{},"from":"ghcr.io/c/chat:v5","version":"5"}'
+linux='{"builds":{},"from":"https://example.org/linux.tar.xz","version":"3"}'
+echo "{\"format\":1,\"made\":\"2020-01-01T00:00:00Z\",\"until\":\"2020-03-31\",\"things\":{
+  \"chat\":$chat,\"mac-linux\":$linux,\"gone\":{\"builds\":{},\"from\":\"ghcr.io/c/gone:1\",\"version\":\"1\"}}}" >$list
+jq -n '{apps: [{id: "notes"}, {id: "chat", onServer: "talk"}]}' >engine/agent/src/controller/home/starters.json
 echo '{"id":"notes","components":{"web":{"pin":"notes","repository":"docker.io/a/notes"},"db":{"build":"x"}}}' >engine/nix/modules/notes/module.json
 echo '{"id":"films","components":{"web":{"pin":"films","repository":"ghcr.io/b/films"},"side":{"pin":"side"}}}' >engine/nix/modules/films/module.json
 echo '{"id":"old"}' >engine/nix/modules/old/module.json
@@ -56,16 +63,19 @@ up() { echo "$1 $((now - ${3:-7200})) Up 2 hours${2:+ ($2)}"; }
 } >web/running
 
 prove || die "$(cat said)"
-is '.images | keys' '["films","notes"]'
-is .images.notes "{\"before\":[],\"digest\":\"$(d 1)\",\"download\":{\"amd64\":2,\"arm64\":2},\"repository\":\"docker.io/a/notes\",\"tag\":\"1.0\"}"
-is .images.films.download '{"amd64":2}'
+is '.things | keys' '["chat","films","mac-linux","notes"]'
+is '[.made, .until]' '["2033-05-18T03:33:20Z","2033-08-16"]'
+is .things.notes "{\"builds\":{\"linux-arm64\":$(built "$(d 1)-arm64"),\"linux-x64\":$(built "$(d 1)-amd64")},\"from\":\"docker.io/a/notes:1.0\",\"version\":\"1.0\"}"
+is .things.films.builds "{\"linux-x64\":$(built "$(d 7)-amd64")}"
 # What is only this home's is in no file, on no screen and in no request.
 if grep -rE 'secret|home\.example|private|side' engine/nix/tested said web/asked; then die "private"; fi
 grep -q '^2 more in the lock' said || die "the count"
 
-# Again: the same bytes, and no registry asked.
-cp $list was && : >web/asked
-prove && cmp was $list && [ ! -s web/asked ] || die "a second run"
+# Again, a month later: the same bytes.
+cp $list was
+now=$((now + 30 * day))
+prove && cmp was $list || die "a second run"
+now=$((now - 30 * day))
 
 # The next version: not on its first day, not where it does not run, not young, not sick.
 lock $((now - 3600)) "$(pin notes docker.io/a/notes 2.0 "$(d 2)")"
@@ -86,13 +96,35 @@ mv "web/registry-1.docker.io/v2/a/notes/manifests/$(d 2)-arm64" half
 grep -q 'did not say what 2.0 is' said || die "half an answer, no word"
 mv half "web/registry-1.docker.io/v2/a/notes/manifests/$(d 2)-arm64"
 prove || die "$(cat said)"
-is '.images.notes | [.tag, .before]' "[\"2.0\",[\"$(d 1)\"]]"
+is '.things.notes | [.version, .before]' '["2.0",null]'
+is .made "$(jq -n "$now | todate")"
 
-# The server goes back: 2.0 is nothing to move on from.
+# The server goes back, and so does the list.
 lock $now "$(pin notes docker.io/a/notes 1.0 "$(d 1)")"
 now=$((now + 2 * day))
 up "docker.io/a/notes@$(d 1)" >web/running && prove
-is '.images.notes | [.tag, .before]' '["1.0",[]]'
+is .things.notes.version '"1.0"'
+
+# The same tag of another build: built again, and once more.
+for again in 1 2; do
+  lock $now "$(pin notes docker.io/a/notes 1.0 "$(d 1$again)")"
+  image registry-1.docker.io/a/notes "$(d 1$again)" amd64
+  cp $list was
+  now=$((now + 3600)) && held 'less than a day'
+  now=$((now + 2 * day))
+  up "docker.io/a/notes@$(d 1$again)" >web/running && prove
+  is .things.notes.version "\"1.0+$again\""
+done
+
+# What was written by hand: where it may come from goes on to the next version,
+# with the stop on the way. That it opens the same data does not.
+stop='{"builds":{},"from":"docker.io/a/notes:0.9","version":"0.9"}'
+jq ".things.notes += {data: \"same\", comesFrom: \"0.9\", before: [$stop]}" $list >l && mv l $list
+lock $now "$(pin notes docker.io/a/notes v2.1 "$(d 21)")"
+image registry-1.docker.io/a/notes "$(d 21)" amd64
+now=$((now + 2 * day))
+up "docker.io/a/notes@$(d 21)" >web/running && prove
+is '.things.notes | [.version, .data, .comesFrom, .before]' "[\"2.1\",null,\"0.9\",[$stop]]"
 
 # One image and no list: its own processor; refused when its maker has a list.
 one() { echo '{"config":{"digest":"sha256:c"},"layers":[{"size":3000000}]}'; }
@@ -106,12 +138,13 @@ image registry-1.docker.io/a/notes 3.0 amd64 arm64
 ! prove && grep -q 'has a list for all' said || die "one of a list"
 one >"$at/manifests/3.0"
 prove || die "$(cat said)"
-is .images.notes.download '{"arm64":3}'
+is .things.notes.builds "{\"linux-arm64\":{\"digest\":\"$(d 3)\",\"size\":3000000}}"
 
 # The lock names another image than the module: out. A module that left: gone.
 lock $now "$(pin notes registry.home.example/me/notes 4 "$(d 4)")"
 cp $list was && prove && cmp was $list && grep -q 'another image' said || die "another image"
 echo '{"id":"films"}' >engine/nix/modules/films/module.json
-prove && is '.images | keys' '["notes"]'
-is .withoutServer '{"chat":{"tag":"5"}}'
+prove && is '.things | keys' '["chat","mac-linux","notes"]'
+is .things.chat "$chat"
+is '.things["mac-linux"]' "$linux"
 echo ok

@@ -1,185 +1,181 @@
-//! The versions a server has proven (nix/tested/images.json, which says how one
-//! gets there), as this agent was built with them, against what an app runs.
+//! The list of tested versions (node/tested.rs) against what an app runs.
 //!
-//! An image is known by its fingerprint alone. One the list does not know (a
-//! home's own choice, or proven after this agent was built) is left as it is:
-//! nothing newer is offered for it, and nothing is ever put back.
+//! An app runs a version of the list when its image has the list's fingerprint,
+//! and else the version its tag says. What cannot be compared (a home's own
+//! choice, another kind of the same image) is left as it is: nothing newer is
+//! offered for it, and nothing is ever put back.
 
-use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
+use daedalus_pins::version::{compare, of_tag};
+#[cfg(feature = "controller")]
+use daedalus_pins::Build;
+use daedalus_pins::{Data, List, Next, Release, Thing};
 use daedalus_plan::document::{App, Kind, Plan};
-use serde::Deserialize;
 
 use super::ContainerNewer;
 
-#[derive(Debug, Default, Deserialize)]
-pub struct Tested {
-    images: BTreeMap<String, Image>,
-    /// Of a new home's first apps, those a server has another app for: no
-    /// server proves them, and no newer version is offered.
-    #[cfg(feature = "controller")]
-    #[serde(default, rename = "withoutServer")]
-    without_server: BTreeMap<String, Image>,
-}
+/// What this agent knows how to do for a version that `needs` it.
+const CAN: [&str; 0] = [];
 
-#[derive(Debug, Deserialize)]
-pub struct Image {
-    pub repository: String,
-    pub tag: String,
-    /// Of the list of builds, one a processor, where its maker has one.
-    pub digest: String,
-    /// What it downloads on each processor it has a build for, in MB.
-    pub download: BTreeMap<String, u64>,
-    /// The versions proven before it, which it may take over from.
-    #[serde(default)]
-    pub before: Vec<String>,
-}
-
-impl Image {
-    /// As a plan and a host's lock name it.
-    pub fn reference(&self) -> String {
-        format!("{}:{}@{}", self.repository, self.tag, self.digest)
-    }
-
-    fn knows(&self, digest: &str) -> bool {
-        self.digest == digest || self.before.iter().any(|b| b == digest)
+/// The system a container's image is for, wherever it runs.
+pub fn system(architecture: &str) -> &'static str {
+    match architecture {
+        "arm64" | "aarch64" => "linux-arm64",
+        _ => "linux-x64",
     }
 }
 
 /// `repository:tag@digest`, the tag where there is one.
 fn parts(image: &str) -> Option<(&str, Option<&str>, &str)> {
     let (name, digest) = image.split_once('@')?;
-    Some(match name.rsplit_once(':') {
-        Some((repository, tag)) if !tag.contains('/') => (repository, Some(tag), digest),
-        _ => (name, None, digest),
-    })
+    let (repository, tag) = named(name);
+    Some((repository, tag, digest))
 }
 
-/// The list this agent was built with.
-pub fn tested() -> &'static Tested {
-    static LIST: OnceLock<Tested> = OnceLock::new();
-    LIST.get_or_init(|| {
-        let text = include_str!("../../../../nix/tested/images.json");
-        serde_json::from_str(text).unwrap_or_default()
-    })
+fn named(name: &str) -> (&str, Option<&str>) {
+    match name.rsplit_once(':') {
+        Some((repository, tag)) if !tag.contains('/') => (repository, Some(tag)),
+        _ => (name, None),
+    }
 }
 
-impl Tested {
-    /// The proven image a module's `pin` stands for.
-    pub fn pin(&self, pin: &str) -> Option<&Image> {
-        self.images.get(pin)
-    }
+/// `release`'s image for `system`, as a plan and a host's lock name it.
+pub fn reference(release: &Release, system: &str) -> Option<String> {
+    let build = release.builds.get(system)?;
+    Some(format!("{}@{}", release.from.as_ref()?, build.digest))
+}
 
-    /// The image of an app a new home offers first.
-    #[cfg(feature = "controller")]
-    pub fn first(&self, id: &str) -> Option<&Image> {
-        self.pin(id).or_else(|| self.without_server.get(id))
-    }
+/// A version for a person: that it was built again is not in its name.
+fn called(version: &str) -> &str {
+    version.split('+').next().unwrap_or(version)
+}
 
-    /// The entry an app's image comes from. Two pins may share a repository:
-    /// then the app's own, or none.
-    fn of(&self, app: &str, image: &str) -> Option<&Image> {
-        let (repository, _, digest) = parts(image)?;
-        let mut all = self
-            .images
-            .iter()
-            .filter(|(_, i)| i.repository == repository && i.knows(digest));
-        let first = all.next()?;
-        let Some(second) = all.next() else {
-            return Some(first.1);
+pub struct Tested<'a>(pub &'a List);
+
+impl<'a> Tested<'a> {
+    /// The thing an app's image is. Two may share a repository: then the app's
+    /// own, or none.
+    fn of(&self, app: &str, image: &str) -> Option<&'a Thing> {
+        let (repository, ..) = parts(image)?;
+        let its = |t: &Thing| {
+            let from = t.all().filter_map(|r| r.from.as_deref());
+            from.map(named).any(|(r, _)| r == repository)
         };
+        let all: Vec<_> = self.0.things.iter().filter(|(_, t)| its(t)).collect();
         let own = |pin: &str| pin == app || pin.starts_with(&format!("{app}-"));
-        let mut mine = [first, second]
-            .into_iter()
-            .chain(all)
-            .filter(|(pin, _)| own(pin));
-        mine.next()
-            .filter(|_| mine.next().is_none())
-            .map(|(_, i)| i)
+        let own: Vec<_> = all.iter().filter(|(pin, _)| own(pin)).collect();
+        match (&all[..], &own[..]) {
+            ([one], _) => Some(one.1),
+            (_, [one]) => Some(one.1),
+            _ => None,
+        }
+    }
+
+    /// The version of the list with this very fingerprint.
+    fn release(&self, app: &str, image: &str) -> Option<&'a Release> {
+        let (_, _, digest) = parts(image)?;
+        let has = |r: &&Release| r.builds.values().any(|b| b.digest == digest);
+        self.of(app, image)?.all().find(has)
+    }
+
+    fn version_of(&self, app: &str, image: &'a str) -> Option<&'a str> {
+        let listed = self.release(app, image).map(|r| r.version.as_str());
+        listed.or_else(|| of_tag(parts(image)?.1?))
     }
 
     /// The version an app says it runs: that of the part people open, or of
     /// its first.
     pub fn version(&self, id: &str, app: &App) -> Option<String> {
         let image = main(app)?;
-        let (_, tag, digest) = parts(image)?;
-        let proven = || self.of(id, image).filter(|i| i.digest == digest);
-        tag.map(String::from)
-            .or_else(|| proven().map(|i| i.tag.clone()))
+        let listed = self.release(id, image).map(|r| r.version.as_str());
+        let tag = parts(image)?.1;
+        let said = listed.or_else(|| tag.and_then(of_tag)).or(tag);
+        said.map(|v| called(v).to_owned())
     }
 
-    /// Each run's proven image, where one of them is newer than what runs and
-    /// all of them are known and have a build for `architecture`.
-    fn newer_images(&self, id: &str, app: &App, architecture: &str) -> Option<Vec<&Image>> {
-        let all = app.runs.values().map(|r| self.of(id, &r.image));
-        let all: Vec<&Image> = all.collect::<Option<_>>()?;
-        let runs = app.runs.values().zip(&all);
-        let moves = runs
-            .filter(|(r, i)| parts(&r.image).is_none_or(|(_, _, d)| d != i.digest))
-            .count();
-        let fits = all.iter().all(|i| i.download.contains_key(architecture));
-        (moves > 0 && fits).then_some(all)
+    /// The version of each part's image that comes next, in the parts' order;
+    /// a part that has it already has none. None when nothing is newer or a
+    /// part is not of the list; else the reason a newer one cannot come.
+    #[allow(clippy::type_complexity)]
+    fn next(
+        &self,
+        id: &str,
+        app: &App,
+        system: &str,
+    ) -> Option<Result<Vec<Option<&'a Release>>, (Next<'a>, String)>> {
+        let mut to = Vec::new();
+        for run in app.runs.values() {
+            let thing = self.of(id, &run.image)?;
+            let listed = self.release(id, &run.image).map(|r| r.version.clone());
+            let running = listed.or_else(|| of_tag(parts(&run.image)?.1?).map(Into::into))?;
+            // An update is of the image that runs, never one of another maker.
+            let same = |r: &Release| {
+                let to = r.from.as_deref().map(|f| named(f).0);
+                to.is_some_and(|to| parts(&run.image).is_some_and(|(is, ..)| is == to))
+            };
+            to.push(match thing.next(&running, system, &CAN) {
+                Next::Nothing => None,
+                Next::To(r) if same(r) => Some(r),
+                Next::To(_) => return None,
+                not => return Some(Err((not, running))),
+            });
+        }
+        to.iter().any(Option::is_some).then_some(Ok(to))
     }
 
-    /// The proven version an app may move on to here.
+    /// The tested version an app may move on to here, or why it cannot.
     pub fn newer(&self, id: &str, app: &App, architecture: &str) -> Option<ContainerNewer> {
-        let mut to = app.clone();
-        self.renew(id, &mut to, architecture).then(|| {
-            let keeps = |f: &daedalus_plan::document::Folder| f.kind != Kind::Cache;
-            ContainerNewer {
-                version: self.version(id, &to).unwrap_or_default(),
-                changes_data: app.folders.values().any(keeps),
-            }
+        let system = system(architecture);
+        let to = match self.next(id, app, system)? {
+            Ok(to) => to,
+            Err((not, running)) => return why_not(&app.name, not, &running, architecture),
+        };
+        let one_way = to.iter().flatten().any(|r| r.data == Data::OneWay);
+        let keeps = app.folders.values().any(|f| f.kind != Kind::Cache);
+        let mut next = app.clone();
+        put(&mut next, &to, system);
+        Some(ContainerNewer {
+            version: self.version(id, &next).unwrap_or_default(),
+            changes_data: one_way && keeps,
+            waits: None,
         })
     }
 
-    /// Put the proven images in `app`. False when there is nothing newer.
-    fn renew(&self, id: &str, app: &mut App, architecture: &str) -> bool {
-        let Some(all) = self.newer_images(id, app, architecture) else {
-            return false;
-        };
-        let all: Vec<String> = all.into_iter().map(Image::reference).collect();
-        for (run, image) in app.runs.values_mut().zip(all) {
-            run.image = image;
-        }
-        true
-    }
-
-    /// `plan` with the app `id` on its proven version, and that version.
+    /// `plan` with the app `id` on its next tested version.
     pub fn updated(&self, plan: &Plan, id: &str, architecture: &str) -> Result<Plan, String> {
+        let system = system(architecture);
         let mut plan = plan.clone();
         let app = plan.apps.get_mut(id);
         let app = app.ok_or_else(|| format!("no app {id} runs on this computer"))?;
-        let name = app.name.clone();
-        if !self.renew(id, app, architecture) {
-            return Err(format!("There is no newer tested version of {name}."));
+        match self.next(id, app, system) {
+            Some(Ok(to)) => put(app, &to, system),
+            Some(Err((not, running))) => {
+                let why = why_not(&app.name, not, &running, architecture);
+                return Err(why.and_then(|n| n.waits).unwrap_or_default());
+            }
+            None => return Err(format!("There is no newer tested version of {}.", app.name)),
         }
         Ok(plan)
-    }
-
-    /// How many proven versions came after this one.
-    fn age(&self, id: &str, image: &str) -> Option<usize> {
-        let (_, _, digest) = parts(image)?;
-        let of = self.of(id, image)?;
-        let before = || of.before.iter().position(|b| b == digest);
-        (of.digest == digest)
-            .then_some(0)
-            .or_else(|| before().map(|n| n + 1))
     }
 
     /// Leave `app`, as a home orders it, on the versions it `had` here where
     /// those are the newer ones. What the list does not know is the home's to say.
     pub fn not_back(&self, id: &str, app: &mut App, had: &BTreeMap<String, String>) {
-        let newer = app.runs.iter().map(|(run, r)| {
-            let ages = (self.age(id, had.get(run)?)?, self.age(id, &r.image)?);
-            Some(ages.0.cmp(&ages.1))
-        });
-        let newer: Option<Vec<Ordering>> = newer.collect();
-        let back = newer
-            .is_some_and(|all| all.contains(&Ordering::Less) && !all.contains(&Ordering::Greater));
-        if back && had.len() == app.runs.len() {
+        let mut newer = false;
+        for (run, r) in &app.runs {
+            let order = had.get(run).and_then(|had| {
+                self.of(id, &r.image)
+                    .filter(|_| self.of(id, had).is_some())?;
+                compare(self.version_of(id, had)?, self.version_of(id, &r.image)?)
+            });
+            match order {
+                Some(std::cmp::Ordering::Greater) => newer = true,
+                Some(std::cmp::Ordering::Equal) => {}
+                _ => return,
+            }
+        }
+        if newer && had.len() == app.runs.len() {
             for (run, r) in &mut app.runs {
                 r.image = had[run].clone();
             }
@@ -189,13 +185,77 @@ impl Tested {
     /// Why an app cannot come here, when the list says so by itself: no build
     /// for this processor. Known without the internet.
     pub fn no_build(&self, id: &str, app: &App, architecture: &str) -> Option<String> {
-        let lacks = |i: &&Image| !i.download.contains_key(architecture);
-        let mut runs = app.runs.values().filter(|r| {
-            let own = self.of(id, &r.image).filter(lacks);
-            own.is_some_and(|i| parts(&r.image).is_some_and(|(_, _, d)| d == i.digest))
-        });
-        runs.next().map(|_| no_build(&app.name, architecture))
+        let lacks = |image: &str| {
+            let listed = self.release(id, image);
+            listed.is_some_and(|r| !r.builds.contains_key(system(architecture)))
+        };
+        let mut runs = app.runs.values();
+        runs.any(|r| lacks(&r.image))
+            .then(|| no_build(&app.name, architecture))
     }
+
+    /// The version of an app that a computer without it starts with.
+    #[cfg(feature = "controller")]
+    pub fn first(&self, id: &str, system: &str) -> Option<(&'a Release, &'a Build)> {
+        match self.0.things.get(id)?.first(system, &CAN) {
+            Next::To(r) => Some((r, r.builds.get(system)?)),
+            _ => None,
+        }
+    }
+}
+
+/// `image` for a computer of `architecture`: a fingerprint of a list is that of
+/// one processor, and the same version may have another for this one. Looked for
+/// in each of `lists`; None when that version has no build for it. One that no
+/// list has is as the home's own lock says, for every processor.
+#[cfg(feature = "controller")]
+pub fn on(lists: &[&List], image: &str, architecture: &str) -> Option<String> {
+    let Some((_, _, digest)) = parts(image) else {
+        return Some(image.to_owned());
+    };
+    let all = lists.iter().flat_map(|l| l.things.values());
+    let its = |r: &&Release| r.builds.values().any(|b| b.digest == digest);
+    let mut its = all.flat_map(Thing::all).filter(its).peekable();
+    if its.peek().is_none() {
+        return Some(image.to_owned());
+    }
+    its.find_map(|r| reference(r, system(architecture)))
+}
+
+/// The images of `to` in `app`, in the order of its parts.
+fn put(app: &mut App, to: &[Option<&Release>], system: &str) {
+    for (run, to) in app.runs.values_mut().zip(to) {
+        if let Some(image) = to.and_then(|r| reference(r, system)) {
+            run.image = image;
+        }
+    }
+}
+
+/// A newer version that cannot come now, and why.
+fn why_not(name: &str, not: Next<'_>, running: &str, architecture: &str) -> Option<ContainerNewer> {
+    let (version, why) = match not {
+        Next::NewerReader(r) => (
+            &r.version,
+            "This computer needs a newer Daedalus first.".to_owned(),
+        ),
+        Next::NoBuild(r) => (
+            &r.version,
+            format!("Its maker has no build of it for this computer’s processor ({architecture})."),
+        ),
+        Next::TooOld(r) => (
+            &r.version,
+            format!(
+                "{name} cannot go there from version {}, which runs here.",
+                called(running)
+            ),
+        ),
+        Next::Nothing | Next::To(_) => return None,
+    };
+    Some(ContainerNewer {
+        version: called(version).to_owned(),
+        changes_data: false,
+        waits: Some(why),
+    })
 }
 
 /// The image of the part people open, or of the first.

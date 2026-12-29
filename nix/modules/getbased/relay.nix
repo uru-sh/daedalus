@@ -1,73 +1,27 @@
-# getbased-relay — the sync relay for getbased, and the context gateway
-# beside it (this stack's second file; every file reads the one switch
-# declared in getbased.nix).
+# getbased-relay — the sync relay for getbased, and the context gateway beside
+# it (github.com/elkimek/getbased-relay, AGPL-3.0). An Evolu 8 CRDT relay:
+# every device keeps the whole profile and pushes end-to-end-encrypted
+# messages here; the relay stores and forwards what it cannot read. Why it has
+# no forward auth, and what that leaves open: AGENTS.md.
 #
-# Upstream: github.com/elkimek/getbased-relay (AGPL-3.0). An Evolu 8 CRDT
-# relay: every device keeps the whole profile locally and pushes
-# end-to-end-encrypted messages here; the relay stores and forwards
-# ciphertext it cannot read. A new browser is pointed at it by the host
-# bootstrap (getbased.nix header); by hand it is Settings › Data ›
-# Cross-device sync:
+# getbased-context (context-gateway/ of the same source, Node built-ins only):
+# with Agent Access on, the browser encrypts a profile's context and POSTs it
+# to <relay host>/api/context, signed with the owner's sync write key. The
+# gateway asks the relay "is this signature the owner's?" over a Unix socket
+# in a directory both containers mount (the relay creates it, mode 0660, both
+# run as uid 1000) and stores the ciphertext; it never holds the context key.
+# The socket is authenticated too, with CONTEXT_VERIFIER_TOKEN, minted by
+# getbased-verifier-token below (rotate: delete its file, restart that unit, then
+# both containers).
 #
-#   wss://<webApps.getbased-relay.hostname>
-#
-# ── what it is for, and what it is not ─────────────────────────────────
-#
-# It makes several browsers one profile, and it keeps that ciphertext on
-# this box (snapshotted with the state dataset) instead of upstream's
-# server. It is not a backend: nothing here can read, query or chart the
-# data. Restoring onto a new device needs the profile's sync mnemonic,
-# not this directory — without the mnemonic the relay's copy is noise.
-#
-# ── the context gateway (Agent Access) ─────────────────────────────────
-#
-# getbased-context, built from the same source tree (context-gateway/,
-# Node built-ins only). When Agent Access is on, the browser encrypts a
-# profile's context with the Agent Context key and POSTs it to
-# <relay host>/api/context, signed with the owner's sync write key; the
-# gateway asks the relay "is this signature the owner's?" over a Unix
-# socket in a directory both containers mount (the relay creates it, mode
-# 0660, both run as uid 1000) and stores the ciphertext. An MCP client
-# (mcp.nix) reads it back with the agent token and decrypts locally. The
-# gateway never holds the context key, so it cannot read what it stores.
-#
-# The socket is authenticated as well, with CONTEXT_VERIFIER_TOKEN: a
-# random value minted on this box (getbased-verifier-token below), under
-# fleet.machineState — rotated by deleting the file and restarting both
-# containers.
-#
-# CONTEXT_CLIENT_IP_HEADER is deliberately unset. Upstream wants the proxy
-# to OVERWRITE it with the peer address, which traefik cannot do without
-# a plugin; set but not overwritten, a client could pick its own rate-
-# limit bucket. Unset, every request shares traefik's bucket (300/min),
-# plenty for one household.
-#
-# ── ports and routes on the relay's one hostname ───────────────────────
+# Ports and routes, on the relay's one hostname (the app derives /self and
+# /api from the sync address):
 #
 #   getbased-relay:4000    the Evolu WebSocket (the webApp below)
 #   getbased-relay:4003    /self/* — owner-scoped storage and compaction,
 #                          HMAC-signed with the owner's write key
 #   getbased-context:4001  /api/* — the context gateway
 #   getbased-relay:4002    admin health/metrics, 127.0.0.1 in-container
-#
-# The app derives /self and /api from the sync URL, so both ride the same
-# hostname through raw routers with a path match.
-#
-# ── no forward auth ────────────────────────────────────────────────────
-#
-# A browser WebSocket cannot follow the Pocket ID redirect, and the
-# session cookie belongs to the app's hostname, not this one. The gate
-# would only break sync. What stands in for it: LAN + WireGuard only (no
-# exposeRemotely), isolation (traefik the only container that can dial the
-# relay or the gateway), payloads encrypted end to end, /self/* and context
-# writes signed per owner, context reads behind the agent token, and
-# per-owner and global quotas.
-#
-# What that leaves, by upstream's design: anyone on the LAN or VPN can
-# open a sync WebSocket and store data under a new owner of their own, up
-# to the 2 GB global quota, after which the real owner's writes are
-# refused. Nothing they store can touch or read the owner's data. Watch
-# `du` on the relay dir if the LAN ever holds a device you do not trust.
 #
 # Bumping: the host moves release.relay's version, rev and hash together (nix
 # flake prefetch github:elkimek/getbased-relay/<rev>); both images move.
@@ -109,6 +63,7 @@ let
     "--cap-drop=ALL"
     "--pids-limit=${toString pids}"
     "--memory=${mem}"
+    "--memory-swap=${mem}"
   ];
 
   # Upstream's Dockerfile, on the stack's alpine base: better-sqlite3 may

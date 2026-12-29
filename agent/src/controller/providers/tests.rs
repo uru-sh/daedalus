@@ -204,14 +204,14 @@ fn platform_matrix() {
             "x86_64",
             "Ubuntu",
             "24.04",
-            "lemonade-server_2026.40.0-debian13_amd64.deb",
+            "lemonade-embeddable-2026.40.0-ubuntu-x64.tar.gz",
         ),
         (
             "linux",
             "arm64",
             "Debian GNU/Linux",
             "13",
-            "lemonade-server_2026.40.0-debian13_arm64.deb",
+            "lemonade-embeddable-2026.40.0-ubuntu-arm64.tar.gz",
         ),
         (
             "linux",

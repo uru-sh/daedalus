@@ -1,8 +1,8 @@
-//! core/league/ingest.ts, written into its tables: a League frame of a
+//! A League frame of a
 //! machine into `league_latest`, the current game's row and its frames.
 //! Which game a frame belongs to, the diffs against the key's last body
 //! with a full one every `FULL_EVERY`, the live game written at most every
-//! `LIVE_WRITE_MS`, and the pruning after a game: all as Node does them.
+//! `LIVE_WRITE_MS`, and the pruning after a game.
 use super::diff::diff;
 use super::heard;
 use super::stored;

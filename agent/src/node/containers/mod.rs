@@ -398,7 +398,7 @@ pub struct ContainerApp {
     /// The version it runs, as its maker calls it; null when its image does not say.
     #[serde(default)]
     pub version: Option<String>,
-    /// A newer one that is tested and has a build for this processor.
+    /// A newer one that is tested.
     #[serde(default)]
     pub newer: Option<ContainerNewer>,
     /// What it waits for before it starts, in a person's words.
@@ -417,6 +417,9 @@ pub struct ContainerNewer {
     /// It may change what the app keeps, so that the version before cannot
     /// read it any more.
     pub changes_data: bool,
+    /// Why it cannot come now, a sentence; none where one press brings it.
+    #[serde(default)]
+    pub waits: Option<String>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -537,12 +540,20 @@ fn full<M: Machine>(r: &mut Containers<M>) -> Option<String> {
     checks::full(&here, system, (&base, apps), &others)
 }
 
+fn notes() -> Vec<String> {
+    let mut all = os::notes();
+    all.push(crate::node::tested::said());
+    all
+}
+
 /// What the runner holds, and how it is.
 fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> ContainersReport {
+    let list = r.tested.clone();
+    let tested = tested::Tested(&list);
     let mut out = ContainersReport {
         on: true,
         problem,
-        notes: os::notes(),
+        notes: notes(),
         can_undo: r.state.previous.is_some(),
         kept: r.kept(),
         last: r.state.last.clone(),
@@ -563,8 +574,8 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         out.apps.push(ContainerApp {
             id: id.clone(),
             name: a.name.clone(),
-            version: r.tested.version(id, a),
-            newer: r.tested.newer(id, a, r.m.architecture()),
+            version: tested.version(id, a),
+            newer: tested.newer(id, a, r.m.architecture()),
             waiting: r.waiting.get(id).cloned(),
             without: a.goes_without(),
             runs: a
@@ -607,7 +618,7 @@ fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<f
                 Some(a) if a.waiting.is_some() => a.waiting.clone(),
                 Some(a) => {
                     let up = a.runs.iter().any(|r| r.name == x.run && r.running);
-                    (!up).then(|| "It stopped, and is started again within a minute.".into())
+                    (!up).then(|| "It stopped, and is being started again.".into())
                 }
             },
         };
@@ -664,6 +675,7 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
     let mut looked = due;
     let mut said = None;
     loop {
+        r.tested = crate::node::tested::list();
         let since = said_on();
         let on = since.is_some();
         let mut problem = None;

@@ -283,8 +283,7 @@ reboot_required() {
 # clone on this box, anything else for the pinned engine. Nix never reads the
 # key; the agents that rebuild or move a pin do, at run time — the Apply builds
 # from the clone (`--override-input`, lock untouched) and activates with
-# `test` rather than `switch`; image-update.sh, engine-update.sh,
-# version-update.sh and tools-run.sh refuse, because a pin moved
+# `test` rather than `switch`; the updaters refuse, because a pin moved
 # under an override would name a rev nothing is running. Read here, once, so
 # they cannot disagree about where the key lives.
 #

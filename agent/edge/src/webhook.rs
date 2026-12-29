@@ -1,5 +1,5 @@
-//! Edge's half of the GitHub webhook (app/src/routes/api.github.webhook.ts up
-//! to the verified delivery): bound the request, check the signature, the
+//! Edge's half of the GitHub webhook, up to the verified delivery: bound the
+//! request, check the signature, the
 //! headers and the body's shape, and type a push. The request is untrusted
 //! (D4), so it is read here and nowhere else; what crosses to core is
 //! `VerifiedDelivery` (agent/deploy/src/webhook.rs), whose JSON shape is
@@ -180,8 +180,7 @@ fn type_push(p: &Map<String, Value>) -> Option<Value> {
     }))
 }
 
-/// Only the fields read by core/runners/jobs.ts. Malformed jobs are
-/// recorded as ignored by core, just as in the legacy handler.
+/// Only the fields core reads. Malformed jobs are recorded as ignored by core.
 fn type_job(p: &Map<String, Value>) -> Option<Value> {
     p.get("action")?.as_str()?;
     let repo = p.get("repository")?.as_object()?;

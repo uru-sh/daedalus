@@ -1,28 +1,23 @@
-# nextcloud — app + redis on nextcloud-net, custom-built image +
-# host-side cron timer. The database lives on the shared app-db
-# cluster (stacks/app-db); config.php holds the live connection
-# values (dbhost=pg, db/role `nextcloud`).
-#
-# nextcloud-net carries inter-container DNS (redis). The app container
-# also joins app-db-net (to dial `pg`) and traefik-net so traefik
-# dials it as `http://nextcloud-app:80` without host-publishing. The
-# websecure + cfweb dual-router shape is materialized by
-# `exposeRemotely = true`.
+# nextcloud: the app and its redis on nextcloud-net, an image built here (it adds
+# ffmpeg), and a timer on the host that runs cron.php. The database is on the
+# shared app-db cluster. The app also joins app-db-net, to dial `pg`, and
+# traefik-net, so traefik dials it by name. What bites is in AGENTS.md beside
+# this file.
 #
 # A version upgrade. The entrypoint runs `occ upgrade` on first start (one
 # major at a time); the rest is by hand, because it is slow and would block
-# startup. Before a MAJOR: `occ app:list --disabled` — a disabled app whose
-# code still sits in custom_apps can crash 35's post-upgrade schema check and
-# leave maintenance mode on (server#65453); `occ app:remove` it first. Take a
-# `zfs snapshot` of the state dataset and a `pg_dump -Fc nextcloud` (exec in
-# `pg`) — the database is on the shared cluster, so a dataset rollback is not
-# the way back for it. After, each as
+# the start. Before a MAJOR: `occ app:list --disabled`, and `occ app:remove`
+# each one whose code still sits in custom_apps: such an app can crash the
+# schema check after the upgrade and leave maintenance mode on
+# (https://github.com/nextcloud/polls/issues/5147). Take a `zfs snapshot` of the
+# state dataset and a `pg_dump -Fc nextcloud` (exec in `pg`). After, each as
 # `podman exec -u www-data nextcloud-app php occ <cmd>`:
 #   db:add-missing-indices, db:add-missing-columns, db:add-missing-primary-keys
 #   maintenance:repair --include-expensive
 #   db:schema:check -v   (exit 1 is normal: it lists tables of long-removed
 #     apps, migrations of disabled ones — systemtags owns oc_systemtag's
-#     etag/color — and upstream's known false positives, server#64505)
+#     etag/color — and upstream's known false positives,
+#     https://github.com/nextcloud/server/issues/64505)
 
 {
   config,

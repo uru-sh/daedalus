@@ -1162,13 +1162,9 @@ mod tests {
         }
     }
 
-    /// AI › Gateway's and Server › AI' reads against Node's loaders
-    /// (`fixtures/routing.json`, frozen: its recorder, the app's
-    /// `modules/ai/data/routing-parity.test.ts`, went with Node's reads in
-    /// 6.1.6, `git show f5ec0709:app/src/modules/ai/data/routing-parity.test.ts`):
-    /// the tab as the app leaves
-    /// it, filled through the reader's own projection of the same replies,
-    /// is the tab as Node reads it, whole.
+    /// AI › Gateway's and Server › AI' reads on recorded replies
+    /// (`fixtures/routing.json`, frozen): the tab filled through the reader's
+    /// own projection is the recorded tab, whole.
     #[test]
     fn routing_matches_node() {
         let cases: Vec<Value> =

@@ -65,7 +65,7 @@ in
       inherit version;
       src = pkgs.fetchurl {
         url = fill build.url;
-        inherit (print) sha256;
+        hash = print.digest;
       };
       nativeBuildInputs = [
         pkgs.autoPatchelfHook

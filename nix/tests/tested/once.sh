@@ -1,15 +1,15 @@
-# once.sh TREE: the versions in nix/tested/images.json are written there and in
+# once.sh TREE: the versions in nix/tested/list.json are written there and in
 # no other file. One is a real fingerprint within a few lines of an image of the
 # list, a fingerprint of the list anywhere, or its tag beside the image. Zeros
 # stand for "any version" in examples and tests.
 set -euo pipefail
 cd "$1"
-list=nix/tested/images.json
+list=nix/tested/list.json
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-jq -r '(.images + .withoutServer)[] | [.repository, .tag] | @tsv' $list >"$work/images"
-jq -r '(.images + .withoutServer)[] | .digest, .before[]' $list >"$work/digests"
+jq -r ".things[] | select(.from | startswith(\"https:\") | not) | [(.from | sub(\":[^:/]*$\"; \"\")), (.from | sub(\".*:\"; \"\"))] | @tsv" $list >"$work/images"
+jq -r ".things[] | (., .before[]?) | .builds[].digest" $list >"$work/digests"
 cut -f1 "$work/images" >"$work/repositories"
 [ -s "$work/repositories" ] && [ -s "$work/digests" ]
 
@@ -54,7 +54,7 @@ done <"$work/files" >"$work/found"
 jq -r '.. | .before? // empty' website/src/data/two-computers.json \
   | sed -n 's/.*from \([0-9]*\) to \([0-9]*\) MB.*/\1 \2/p' >"$work/says"
 jq -r '.apps[].id' agent/src/controller/home/starters.json \
-  | jq -Rr --slurpfile l $list '($l[0].images + $l[0].withoutServer)[.].download[]' | sort -n >"$work/sizes"
+  | jq -Rr --slurpfile l $list '$l[0].things[.].builds[].size / 1000000 | round' | sort -n >"$work/sizes"
 read -r from to <"$work/says" || { echo "website/src/data/two-computers.json: no sizes" >>"$work/found"; from=0 to=0; }
 least=$(head -1 "$work/sizes") most=$(tail -1 "$work/sizes")
 near() { [ $(($1 * 10)) -ge $(($2 * 9)) ] && [ $(($1 * 10)) -le $(($2 * 11)) ]; }

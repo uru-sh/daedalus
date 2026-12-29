@@ -12,7 +12,7 @@
 #     needs the setuid newuidmap in /run/wrappers). Add other hardening one
 #     directive at a time, with a real build after each.
 #   - /etc/resolv.conf inside the namespace is a bind mount of rootlesskit's
-#     generated file (nameserver 10.0.2.3), so start.sh OVERWRITES it in place
+#     generated file (nameserver 10.0.2.3), so its start OVERWRITES it in place
 #     with pi-hole's LAN address — an `rm` fails "Device or resource busy"
 #     (measured). Steps get the same nameserver from `[dns]`, and their queries
 #     leave slirp4netns for <lanIp>:53, pi-hole's budget for <lanIp>. That is
@@ -63,7 +63,7 @@ rec {
   socketPath = "${runDir}/buildkitd.sock";
 
   # Key names checked against buildkit 0.32.2's docs/buildkitd.toml.md and
-  # cmd/buildkitd/config/config.go. The decoder IGNORES unknown keys, so a typo
+  # buildkit:cmd/buildkitd/config/config.go. The decoder IGNORES unknown keys, so a typo
   # here is silent: re-check the struct tags when editing.
   buildkitdToml = (pkgs.formats.toml { }).generate "buildkitd.toml" {
     root = "${cfg.root}/buildkit";

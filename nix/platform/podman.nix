@@ -266,7 +266,7 @@ let
 in
 {
   imports = [
-    ./workload-policy.nix
+    ./podman/workload-policy.nix
     (import ./lib/bridge-audit.nix {
       inherit
         lib

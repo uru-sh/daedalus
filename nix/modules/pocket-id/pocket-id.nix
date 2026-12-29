@@ -1,40 +1,22 @@
-# pocket-id — OIDC identity provider (passkey-only) for the box-wide SSO.
-# Every service that can speak OIDC authenticates against this; everything
-# else sits behind a reverse-proxy forward-auth middleware that itself
-# authenticates here. The interface it implements — `fleet.sso.*` and
-# `fleet.ssoClients` — is the platform's (platform/identity.nix); this
-# directory is the provider (this file) and the client convergence
-# (clients.nix), two files listed one by one in flake.nix and in a host's
-# import list, in that order.
+# pocket-id — the OIDC identity provider (passkeys only) for every sign-in on the box.
 #
-# Single Go binary. State is split across two places — BOTH matter for
-# recovery:
-#   - DB (users, clients, credentials, audit log) on the shared app-db
-#     cluster (`fleet.appDatabases.pocket_id` below) — covered by the
-#     cluster's backup story.
-#   - /app/data (<stateRoot>/pocket-id/data) holds only the OIDC signing
-#     keys, encrypted at rest with ENCRYPTION_KEY (the host's env file) —
-#     the app refuses to start without it. Rotating ENCRYPTION_KEY requires
-#     re-encrypting stored keys, so treat it as fixed once set.
+# An app that speaks OIDC authenticates against it; everything else sits behind the
+# reverse proxy's forward-auth gate, which authenticates here. The interface it
+# implements, `fleet.sso.*` and `fleet.ssoClients`, is the platform's
+# (platform/identity.nix). This file is the provider, clients.nix the clients. What an
+# operator must know (updates, recovery, rotation) is in AGENTS.md.
 #
-# First-boot setup is INTERACTIVE — open https://<hostname>/setup once to
-# create the admin account and register a passkey; there is no seed/env
-# bootstrap.
+# State is in two places and a restore needs BOTH:
+#   - the database (users, clients, passkeys, audit log) on the shared cluster;
+#   - /app/data (<stateRoot>/pocket-id/data): the signing keys, encrypted with
+#     ENCRYPTION_KEY. The app refuses to start without it.
 #
-# Passkey-only by design: EMAIL_ONE_TIME_ACCESS_* stays unset (off).
-# Recovery if all passkeys are lost: `pocket-id one-time-access-token
-# <user>` inside the container mints a login link from the CLI.
+# The image is distroless and runs as UID 65532, which must own /app/data: it chowns
+# nothing itself and refuses a directory it cannot write. /app/cache stays in the
+# container layer, rebuilt at each start.
 #
-# exposeRemotely (an option, off by default): an app published off-LAN
-# redirects here for its login, so the provider has to be reachable through
-# the tunnel too — the assertion below says so when it is not. APP_URL pins
-# absolute URLs to https regardless of the plain-HTTP tunnel entrypoint.
-#
-# Since v3 the image is distroless and runs as UID 65532 (host
-# hostUid 65532), which must own /app/data: it no longer chowns anything
-# itself and refuses to start on a dir it cannot write. /app/cache (GeoLite,
-# default pictures) stays in the container layer — rebuilt each start, no
-# backup wanted. Listens on 1411.
+# First start, by a person: open https://<hostname>/setup once, make the admin account
+# and register a passkey. There is no seed.
 #
 # The host brings:
 #   fleet.modules.pocket-id.enable          the switch (default off, as every catalog module)

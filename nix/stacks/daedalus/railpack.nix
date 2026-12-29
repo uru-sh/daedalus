@@ -14,9 +14,9 @@
 # mise is the third artifact of that release. `prepare` resolves versions by
 # running mise ON THE HOST, and railpack gets it by downloading
 # github.com/jdx/mise's release tarball with no checksum into a writable cache
-# (v0.46.1 core/mise/install.go). Its `ensureInstalled` only stats
+# (v0.46.1 railpack:core/mise/install.go). Its `ensureInstalled` only stats
 # `<InstallDir>/mise-<Version>` — InstallDir is /tmp/railpack/mise
-# (core/mise/mise.go), Version is core/mise/version.txt — and downloads when
+# (railpack:core/mise/mise.go), Version is core/mise/version.txt — and downloads when
 # the file is absent. So the build agent binds `miseBinary` read-only at
 # `misePath`: the stat succeeds, nothing is downloaded, and nothing a build
 # writes into the cache can replace the binary that runs next time.
@@ -35,7 +35,7 @@
 #   M=$(gh api "repos/railwayapp/railpack/contents/core/mise/version.txt?ref=v$V" --jq .content | base64 -d)
 #   nix store prefetch-file --json \
 #     https://github.com/jdx/mise/releases/download/v$M/mise-v$M-linux-x64-musl.tar.gz
-# and re-read install.go/mise.go at the new tag: if the install path or the
+# and re-read both files at the new tag: if the install path or the
 # asset layout moved, `misePath` and the install phase move with it.
 #
 # A module rather than a callPackage file: it fills the railpack and mise

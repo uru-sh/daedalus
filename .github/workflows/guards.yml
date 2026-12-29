@@ -1,0 +1,40 @@
+# The guards (agent/guards/): what a reader cannot see from one file, over the
+# whole repository. Comments that name a file that is gone, a second place
+# that waits or runs a program, a file that grew too long. Every push, whatever
+# it touches: a file deleted in one folder breaks a comment in another.
+#
+# Convention (same as ci.yml): third-party actions are pinned to full commit
+# SHAs.
+name: Guards
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guards-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    name: The guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # With its history: the list of exceptions is compared with the one
+      # before this push.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Toolchain
+        working-directory: agent
+        run: rustup toolchain install
+      # It also prints how far each app is from being one folder.
+      - run: ./dev check guards
+        env:
+          DAEDALUS_GUARDS_BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}

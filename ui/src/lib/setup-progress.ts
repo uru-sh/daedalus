@@ -1,4 +1,4 @@
-// The shape of a new app's way to its first container (lib/apps/setup.ts
+// The shape of a new app's way to its first container (agent/deploy/src/apps.rs
 // decides it, components/apps/setup-line.tsx draws it). Client-safe.
 
 /** The four steps the app page draws for a new app, in order. */

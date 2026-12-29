@@ -568,6 +568,8 @@ pub struct Registry {
     /// The list of who belongs (controller/who.rs).
     who: Option<Arc<crate::controller::who::Home>>,
     placed: Option<Arc<crate::controller::placed::Places>>,
+    /// The computers that are asked over their line alone.
+    talks: crate::line::Talks,
     /// The home's direct lines, once opened (controller/line.rs).
     line: std::sync::OnceLock<std::sync::Weak<crate::controller::line::HomeLine>>,
     /// One `set_desired` at a time: the allow-list is written and the set
@@ -599,6 +601,7 @@ impl Registry {
             meetings: None,
             who: None,
             placed: None,
+            talks: Default::default(),
             line: std::sync::OnceLock::new(),
             apply: Mutex::new(Vec::new()),
         }
@@ -631,6 +634,25 @@ impl Registry {
     pub fn with_placed(mut self, placed: Arc<crate::controller::placed::Places>) -> Self {
         self.placed = Some(placed);
         self
+    }
+    pub fn with_talks(mut self, talks: crate::line::Talks) -> Self {
+        self.talks = talks;
+        self
+    }
+    /// This computer spoke `line/2`.
+    pub(in crate::controller) fn talks(&self, key: &[u8; 32]) {
+        self.talks.add(key);
+    }
+    /// Whether it may still be asked for its models in the clear: agent 0.50.
+    pub fn in_the_clear(&self, key: &[u8; 32]) -> bool {
+        !self.talks.has(key) && {
+            let reg = self.lock();
+            let hello = reg
+                .nodes
+                .get(&node_id_of(key))
+                .and_then(|e| e.hello.as_ref());
+            hello.is_some_and(|h| !h.line_talks)
+        }
     }
     /// Which app is on which computer.
     pub fn placed(&self) -> Option<&Arc<crate::controller::placed::Places>> {
@@ -1152,6 +1174,10 @@ impl Registry {
                 "this computer is not approved",
             ));
         }
+        // One that was approved while connected.
+        if ask.address.is_some() {
+            self.talks(key);
+        }
         self.line().map_or_else(
             || Ok(Default::default()),
             |line| line.tell(key, &ask).map_err(|e| bad(format!("{e:#}"))),
@@ -1467,6 +1493,7 @@ impl Registry {
             *entry = Entry::new(key);
         }
         entry.public_key = key;
+        let talks = hello.line_talks && state == NodeState::Approved;
         entry.hostname = Some(hello.hostname.clone());
         entry.hello = Some(hello);
         entry.conn = Some(Conn {
@@ -1483,6 +1510,9 @@ impl Registry {
         entry.away = None;
         entry.touch();
         drop(reg);
+        if talks {
+            self.talks(&key);
+        }
         Admission::Welcome {
             welcome: Box::new(Welcome {
                 proto: PROTO,

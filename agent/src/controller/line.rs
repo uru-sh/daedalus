@@ -298,6 +298,11 @@ impl HomeLine {
             }
         };
         tracing::info!(%node, "line: a computer is on its line");
+        if !held.old() {
+            if let Some(registry) = self.place.registry.upgrade() {
+                registry.talks(&peer);
+            }
+        }
         // The newest is its line: it calls again when the last one is lost.
         if let Some(old) = self.now.lock_ok().held.insert(peer, held.clone()) {
             old.end();

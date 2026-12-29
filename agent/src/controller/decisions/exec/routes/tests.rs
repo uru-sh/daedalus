@@ -107,6 +107,7 @@ fn offer(machine: &str, models: &[&str]) -> Read {
             kind: "lemonade".into(),
             base: format!("http://{}.lan:8000", &machine[..1]),
             offered: true,
+            door: None,
         },
         reading: Reading {
             reachable: true,
@@ -144,7 +145,7 @@ struct House {
     file: Bindings,
     reads: Vec<Read>,
     policies: Policies,
-    router: Option<Router>,
+    router: Option<Door>,
     now: i64,
 }
 
@@ -530,7 +531,7 @@ const TO: &str = "http://chooser:8480";
 /// `chat` given to A and B, by way of the router.
 fn on_both(name: &str) -> (House, Fake) {
     let (mut b, gw) = on_a(name);
-    b.router = Some(Router {
+    b.router = Some(Door {
         url: TO.into(),
         key: "word".into(),
     });

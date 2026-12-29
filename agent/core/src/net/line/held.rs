@@ -101,7 +101,8 @@ impl Held {
         String::from_utf8_lossy(self.connection.alpn())
     }
 
-    pub(super) fn old(&self) -> bool {
+    /// Whether the other side is agent 0.50.
+    pub fn old(&self) -> bool {
         self.connection.alpn() == before::LINE_1
     }
 

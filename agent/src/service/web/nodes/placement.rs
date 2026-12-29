@@ -1203,6 +1203,7 @@ mod tests {
                 kind: "lemonade".into(),
                 base: format!("http://{machine}.lan:8000"),
                 offered,
+                door: None,
             },
             reading: Reading {
                 reachable: true,

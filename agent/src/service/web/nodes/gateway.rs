@@ -24,10 +24,10 @@ use crate::api::wire::{ApiRequest, NodeId};
 use crate::controller::decisions::exec::{gateway as slot, routes, sources};
 use anyhow::Context as _;
 use daedalus_controller_core::litellm::{
-    inventory, node_reading, subgen_reading, Gateway, Policies, Provider, Read, Row, Summary,
+    inventory, node_reading, subgen_reading, Door, Gateway, Policies, Provider, Read, Row, Summary,
 };
 use daedalus_controller_core::nodes_file::NODE_PROVIDER_KINDS;
-use daedalus_controller_core::render::nodes::{bindings_of, Bindings};
+use daedalus_controller_core::render::nodes::{bindings_of, Bindings, BOX};
 use daedalus_store::{ownership::machines::FAMILY, Store};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -136,8 +136,9 @@ async fn sync_once() -> Summary {
 /// The house's own computers and this server.
 async fn computers(mut gw: Http, now: i64) -> Summary {
     let export = std::env::var_os("DAEDALUS_CONTROLLER_EXPORT").map(PathBuf::from);
+    let router = super::answers::way_in();
     let (readings, policies) = match inputs(export.as_deref(), now as f64).await {
-        Ok(read) => (read.reads, read.policies),
+        Ok(read) => (through(read.reads, router.as_ref()), read.policies),
         Err(e) => return Summary::failed(now, e),
     };
     let run = tokio::task::spawn_blocking(move || {
@@ -145,7 +146,7 @@ async fn computers(mut gw: Http, now: i64) -> Summary {
         let offers = routes::Offers {
             reads: &readings,
             policies: &policies,
-            router: super::answers::way_in(),
+            router,
         };
         with_store(|store| {
             let file = stored_bindings();
@@ -158,6 +159,17 @@ async fn computers(mut gw: Http, now: i64) -> Summary {
         Ok(Err(e)) => Summary::failed(now, format!("{e:#}")),
         Err(e) => Summary::failed(now, format!("the sync did not finish: {e}")),
     }
+}
+
+/// The other computers of the home are asked through the way in alone: the
+/// gateway's own way there is plain HTTP. Without one they are not asked at all.
+fn through(mut all: Vec<Read>, router: Option<&Door>) -> Vec<Read> {
+    all.retain_mut(|read| {
+        let here = read.provider.machine == BOX;
+        read.provider.door = router.filter(|_| !here).cloned();
+        here || router.is_some()
+    });
+    all
 }
 
 /// `models` of one provider's policy, as the plan reads it; a value it
@@ -250,6 +262,7 @@ pub(super) async fn inputs_for(
             kind: "subgen".into(),
             base: base.clone(),
             offered: subgen.and_then(|s| s.get("offer")) == Some(&Value::Bool(true)),
+            door: None,
         };
         if let Some(p) = policies_of(subgen.and_then(|s| s.get("models"))) {
             policies.insert("box/subgen".to_owned(), p);
@@ -292,6 +305,7 @@ pub(super) async fn inputs_for(
                 kind: (*kind).to_owned(),
                 base: format!("http://{name}.{domain}:{port}"),
                 offered: p.and_then(|p| p.get("offer")) == Some(&Value::Bool(true)),
+                door: None,
             };
             if let Some(m) = policies_of(p.and_then(|p| p.get("models"))) {
                 policies.insert(format!("{}/{kind}", n.id), m);
@@ -397,6 +411,49 @@ impl Http {
 mod tests {
     use super::*;
     use tiny_http::{Header, Response, Server};
+
+    /// Nothing the gateway holds leads to another computer's own address.
+    #[test]
+    fn the_gateway_asks_no_computer_by_itself() {
+        let read = |machine: &str| Read {
+            provider: Provider {
+                machine: machine.into(),
+                kind: "lemonade".into(),
+                base: format!("http://{machine}.lan:13305"),
+                offered: true,
+                door: None,
+            },
+            reading: subgen_reading(true),
+        };
+        let far = "aaaaaaaaaaaaaaaa";
+        let all = || vec![read(BOX), read(far)];
+        let bases = |reads: Vec<Read>| {
+            let none = Default::default();
+            let plan = daedalus_controller_core::litellm::plan;
+            let each = reads.into_iter().flat_map(|r| {
+                let plan = plan(&[r], &|_| None, &[], &none);
+                plan.desired
+                    .into_iter()
+                    .map(|d| d.route["litellm_params"].clone())
+            });
+            each.collect::<Vec<_>>()
+        };
+        let door = Door {
+            url: "http://models:8080".into(),
+            key: "word".into(),
+        };
+        let to = bases(through(all(), Some(&door)));
+        assert_eq!(to.len(), 2);
+        assert_eq!(to[0]["api_base"], "http://box.lan:13305/api/v1");
+        let name = format!("{far}/lemonade/whisper");
+        assert_eq!(to[1]["api_base"], format!("http://models:8080/{name}/v1"));
+        assert_eq!(to[1]["api_key"], "word");
+        assert_eq!(
+            daedalus_controller_core::litellm::offered(&name),
+            Some((far, "lemonade", "whisper"))
+        );
+        assert_eq!(bases(through(all(), None)).len(), 1, "without a way in");
+    }
 
     // Exercise the transport below reconcile's recorded Gateway calls. A
     // redirect must neither be followed nor count as a successful change.

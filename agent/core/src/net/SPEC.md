@@ -118,9 +118,9 @@ The other side answers in the same form, two bytes of length and an object:
 | an answer that says more than one of `ok`, `no` and `wait`, or none | takes it for a no |
 | no answer | after the time its caller has, takes it for silence. After a `wait`, for `asleep` |
 
-`unknown` says that the other side did not even look. For it alone a caller may go a
-way it had before there was this talk: a home on a server then asks for the models at
-the computer's address on its own network. Every other no is the last word.
+`unknown` says that the other side did not even look. Every other no is the last word,
+and on `line/2` so is this one: nothing that a talk carries is sent another way instead.
+What a home on a server still asks of agent 0.50 in the clear is said there.
 
 A caller waits for `ok` before it says anything that not everybody may hear. The
 rest it may send without waiting. More than 8 `wait`s are a no.
@@ -168,6 +168,20 @@ until none is left:
 | protocol | `line/1` | offered last and accepted last: two newer agents never speak it |
 | talk | `link` and `sessions`: one byte of length and the name, and no answer | on such a line these two alone. Any other is answered `unknown` here, at once, and nothing of it is sent; one that comes is dropped |
 
+### What still goes in the clear
+
+Agent 0.50 knows no talk by which a home could ask for its models. So a home **on a
+server** asks them, the question and the answer, at that computer's address on the home's
+network, over plain HTTP, as every version before did. Nothing else goes that way, and a
+home that a computer keeps itself never asks so.
+
+It ends for each computer by itself, with its update: a newer agent says `line_talks` in
+the link's `hello`, and speaks `line/2`. The home writes the key of each approved computer
+that did either into `line-talks.json`, and from then on asks it over its line or not at
+all, also when it says otherwise later or its line is down. A file that cannot be read
+counts for all of them. So a computer that goes back to 0.50 answers no models until it is
+updated again.
+
 The server also ran revisions between 0.50 and 0.51, and those had the other talks on
 `line/1`, each with a beginning of its own. No released agent had them, and nothing
 here reads them. So a computer that is updated before such a server has no visits, no
@@ -181,7 +195,7 @@ Three files called `before.rs` hold it, and go whole, their tests in them:
 |---|---|
 | `core/src/meeting/` | `address.rs` (`open`), `mod.rs`; the agent's `line.rs` (`Mine`) and `controller/meeting.rs` (the card) |
 | `core/src/net/line/` | `net/line.rs` (`PROTOCOLS`), `about.rs` (`Asked::say`), `held.rs` (`old`, `open`, `hear`) |
-| the agent's `src/line/` | `line.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node/line.rs`, `controller/line.rs` (`tell`) |
+| the agent's `src/line/` | `line.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node/line.rs`, `controller/line.rs` (`tell`); of `Talks`, `controller/link/registry.rs` and `service/web/nodes/answers.rs` (`or_in_the_clear`) |
 
 With them go the two tests of 0.50 in `src/controller/line/tests/notes.rs`, and what
 the lab has for it: `older` in `lab.sh` and `src/`, and its step in

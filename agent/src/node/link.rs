@@ -196,7 +196,7 @@ pub fn hello_of(cfg: &Config, id: &Identity, facts: &crate::core::facts::Facts) 
         capabilities: crate::api::capabilities(cfg, crate::api::Serves::default()),
         telemetry: cfg.telemetry,
         kind: None,
-        line_beats: true,
+        line_talks: true,
     }
 }
 

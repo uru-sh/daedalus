@@ -17,7 +17,7 @@ use daedalus_core::meeting::signed::Bytes32;
 use daedalus_core::net::line::{relays, Held, Relay, Why};
 use serde::{Deserialize, Deserializer, Serialize};
 
-pub use self::before::Before;
+pub use self::before::{Before, Talks};
 use crate::identity::Identity;
 use crate::meeting::number;
 use crate::util::{write_atomic, Access};

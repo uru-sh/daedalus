@@ -37,7 +37,7 @@ pub(crate) mod tests {
             capabilities: vec![Capability::ClaudeRemoteControl, Capability::TelemetryFull],
             telemetry: TelemetryLevel::Full,
             kind: None,
-            line_beats: false,
+            line_talks: false,
         }
     }
 

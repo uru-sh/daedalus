@@ -380,12 +380,11 @@ pub struct Hello {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub kind: Option<NodeKind>,
-    /// Its direct line has a beat of its own, so over one it wants no
-    /// heartbeat of the link. An agent of before 0.51 does not say so, and
-    /// drops a link that is silent for `DEAD_AFTER`.
+    /// It speaks `line/2`, so its models are asked over its line alone and never in
+    /// the clear. An agent of before 0.51 does not say so (net/SPEC.md, Agent 0.50).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
-    pub line_beats: bool,
+    pub line_talks: bool,
 }
 
 // ── Integrations ─────────────────────────────────────────────────────────

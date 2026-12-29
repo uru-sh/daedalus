@@ -25,6 +25,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use daedalus_controller_core::litellm::offered;
 use daedalus_controller_core::models::{choose, nobody, Candidate, Not};
 use daedalus_core::net::line::{About, Held, No};
 use serde::Serialize;
@@ -276,6 +277,11 @@ struct Ask<'a> {
     caller: Caller,
 }
 
+/// A name as a person knows it.
+fn plain(name: &str) -> &str {
+    offered(name).map_or(name, |(_, _, alias)| alias)
+}
+
 fn others(all: &[Candidate]) -> Vec<Other> {
     let not = |c: &Candidate| {
         Some(Other {
@@ -494,7 +500,7 @@ impl Router {
     fn answer(&self, app: &mut Sock, ask: &Ask, under: &Under) -> io::Result<()> {
         let Some(found) = self.find(ask.name, under) else {
             let app = app.try_clone()?;
-            let words = format!("No computer answers for \"{}\".", ask.name);
+            let words = format!("No computer answers for \"{}\".", plain(ask.name));
             return refuse(app, 404, "not_found", &words);
         };
         match found {
@@ -532,7 +538,7 @@ impl Router {
                 },
                 Err(all) => all,
             };
-            let mut words = nobody(name, &all);
+            let mut words = nobody(plain(name), &all);
             if seen.wake {
                 match self.wake(name, &all) {
                     Ok(true) => {

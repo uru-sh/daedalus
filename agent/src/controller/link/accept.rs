@@ -387,7 +387,7 @@ fn serve_connection(
         );
     };
     let current = || registry.grants.current(&key, grant);
-    let beat = match (peer, hello.line_beats) {
+    let beat = match (peer, hello.line_talks) {
         (From::Tcp(_), _) => Beat::Link,
         (From::Line(_), true) => Beat::Line,
         (From::Line(_), false) => Beat::Both,

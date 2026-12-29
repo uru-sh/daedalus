@@ -76,6 +76,7 @@ fn a_version_that_keeps_the_data_goes_back_on_it_and_the_copy_to_its_own() {
     r.tested = same('d', "4");
     r.update("a").unwrap();
     assert_eq!(copies(&f), ["a"]);
+    assert!(f.0.borrow().images.contains(&image('a')), "the copy's own");
     r.go_back("a", false).unwrap();
     assert_eq!(f.running()["daedalus-a.web"].0, image('c'));
     assert!(by(&f, &at("a")).starts_with("acd"), "on what it keeps now");

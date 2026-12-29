@@ -33,6 +33,16 @@ describe('how an app on another computer stands', () => {
       sub: 'It goes when studio is back.',
     })
   })
+  it('waits for the internet of a computer, which refused nothing', () => {
+    const said = 'Memos could not be downloaded from ghcr.io: it does not answer now.'
+    const p = at({ now: 'waiting', data: false, said })
+    expect(says(p)).toEqual({
+      dot: 'run',
+      words: 'Waits to start on studio',
+      sub: `${said} It tries again by itself.`,
+    })
+    expect(moving(p) && elsewhere(p)).toBe(true)
+  })
   it('gives the reason the computer gave', () => {
     const p = at({ now: 'refused', data: false, refused: 'studio has 1 GB of free memory.' })
     expect(says(p).sub).toBe('studio has 1 GB of free memory. Nothing of it is there.')

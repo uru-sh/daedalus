@@ -452,8 +452,11 @@ export type PlacementAnswer =
   | { ok: true; already?: boolean }
   | { ok: false; reason: string; incomplete?: boolean }
 
+/** The computer is asleep or off: what was asked waits for it, or was not asked. Nobody refused. */
+export type Asleep = { ok: false; waits: true; reason: string }
+
 /** The request id the outcome will be reported under, or why the verb was not sent. */
-export type ModelActionResult = Result<string>
+export type ModelActionResult = Result<string> | Asleep
 
 export type TokenReplaceOutcome = Result<{ id: string; zones: string[] }>
 

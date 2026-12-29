@@ -11,6 +11,7 @@ struct Fake {
     on_refresh: Option<Box<dyn FnMut()>>,
     on_forward: Option<Box<dyn FnMut()>>,
     asleep: bool,
+    away: bool,
     lost: bool,
 }
 impl Effects for Fake {
@@ -35,6 +36,9 @@ impl Effects for Fake {
     }
     fn forward(&mut self, method: &str, _: &Value) -> Result<Value> {
         self.log.push(format!("forward {method}"));
+        if self.away {
+            return Err(anyhow::Error::new(Asleep));
+        }
         if let Some(meanwhile) = &mut self.on_forward {
             meanwhile();
         }
@@ -264,6 +268,38 @@ fn a_lost_step_waits_for_evidence() -> Result<()> {
     assert_eq!(fx.0.log.len(), 1);
     assert!(store.uncertain(FAMILY, 0)?.is_empty());
     assert_eq!(reconcile(&mut store, &mut seen)?, 0);
+    Ok(())
+}
+
+/// Nothing was sent to a computer that is asleep: no run is left in doubt, so
+/// no alert counts it, and what it follows by itself is kept.
+#[test]
+fn a_forward_to_a_computer_that_is_asleep_leaves_nothing_in_doubt() -> Result<()> {
+    let (_d, mut store) = owned("asleep", &[image(A, "approved")]);
+    let mut fx = Fake {
+        away: true,
+        ..Fake::default()
+    };
+    let command = serde_json::from_value(
+        json!({"m": "nodes.command", "p": {"id": A, "command": "claude_restart"}}),
+    )?;
+    let t = turn("machine.command", A, "k1");
+    let e = run(&mut store, &t, Work::Machine(command), &mut fx).unwrap_err();
+    assert!(e.is::<Asleep>());
+    let power = Work::Provider {
+        machine: A.into(),
+        effect: providers::Effect::Power(serde_json::from_value(
+            json!({"kind": "lemonade", "request": "00112233445566ff", "wanted": "start"}),
+        )?),
+        stored: None,
+    };
+    let t = turn("provider.power", A, "k2");
+    let e = run(&mut store, &t, power, &mut fx).unwrap_err();
+    assert!(e.is::<Asleep>());
+    assert!(store.uncertain(FAMILY, 0)?.is_empty());
+    assert!(store.unknown_runs(8)?.is_empty());
+    let kept = &store.machines()?[0]["policy"]["providers"]["lemonade"];
+    assert_eq!(kept["wanted"], "start");
     Ok(())
 }
 

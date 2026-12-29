@@ -116,6 +116,12 @@ pub fn sample() -> Dashboard {
                     version: "2.0".into(),
                     changes_data: true,
                     waits: None,
+                    notes: Some(daedalus_pins::Notes {
+                        before: vec!["Its folder has another name.".into()],
+                        new: vec!["Downloads go on after a restart.".into()],
+                        of: 12,
+                        all: "https://example.org/notes".into(),
+                    }),
                 }),
                 waiting: None,
                 without: Vec::new(),

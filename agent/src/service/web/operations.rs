@@ -56,7 +56,7 @@ impl From<ErrorCode> for OpError {
         match code {
             ErrorCode::BadRequest | ErrorCode::TooLarge => Self::Invalid,
             ErrorCode::NotFound => Self::Missing,
-            ErrorCode::Busy | ErrorCode::Unavailable => Self::Unavailable,
+            ErrorCode::Busy | ErrorCode::Unavailable | ErrorCode::Asleep => Self::Unavailable,
             ErrorCode::Unsupported
             | ErrorCode::Forbidden
             | ErrorCode::Revoked

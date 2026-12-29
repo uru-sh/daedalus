@@ -1,7 +1,7 @@
 // Daedalus's own releases on the computers. Each updates by itself, unless "Update automatically" is
 // off there; the server can only ask one to move to a version now (its policy's `agentPin`).
 
-import type { StatusDocument } from '../../host/controller/generated'
+import type { Notes, StatusDocument } from '../../host/controller/generated'
 import { AGENT_VERSION, RELEASE } from '../../host/controller/generated/constants'
 import type { Machine } from '../dashboard/machines'
 import { release } from '../format'
@@ -28,6 +28,16 @@ export function called(build: string, ...from: Says[]): string {
     if (name !== undefined) return name
   }
   return release(build)
+}
+
+/** What is new in the version that comes to a computer, or in the one it runs. */
+export function newsOf(s: StatusDocument): { build: string; notes: Notes } | null {
+  for (const build of [s.update_ready, s.update_available, s.version]) {
+    const bare = build?.split('+')[0]
+    const notes = bare === undefined ? undefined : s.notes?.[bare]
+    if (bare !== undefined && notes !== undefined) return { build: bare, notes }
+  }
+  return null
 }
 
 /** Whether `a` is a release newer than `b`. */

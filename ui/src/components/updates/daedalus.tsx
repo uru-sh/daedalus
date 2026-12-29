@@ -12,6 +12,7 @@ import { usePolledStatus } from '../status'
 import { MONO } from '../tokens'
 import { Button } from '../ui/button'
 import { Facts } from '../viz'
+import { WhatsNew } from '../whats-new'
 import { ranSays, Steps, Wrote } from './run'
 
 // Daedalus itself: what runs, what the copy on this server holds, and moving one to the other.
@@ -151,6 +152,12 @@ export function DaedalusUpdate({ e }: { e: EngineFacts }) {
           {refusal}
         </p>
       )}
+      {e.release?.notes != null && (
+        <section className="flex flex-col gap-2">
+          <h3 className="m-0 font-bold text-body">New in {nameOf(e.release)}</h3>
+          <WhatsNew notes={e.release.notes} />
+        </section>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
@@ -172,11 +179,13 @@ export function DaedalusUpdate({ e }: { e: EngineFacts }) {
                 ? 'Update Daedalus'
                 : `Update to ${nameOf(e.release)}`}
         </Button>
-        <Button asChild variant="ghost">
-          <a href={changesOf(e)} target="_blank" rel="noreferrer">
-            What changed <OutIcon />
-          </a>
-        </Button>
+        {e.release?.notes == null && (
+          <Button asChild variant="ghost">
+            <a href={changesOf(e)} target="_blank" rel="noreferrer">
+              What changed <OutIcon />
+            </a>
+          </Button>
+        )}
       </div>
       <p className="m-0 text-muted-foreground text-ui">
         The new version is built first, then started, then asked if it answers. If it does not, the

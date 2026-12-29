@@ -129,10 +129,14 @@ impl<'a> Tested<'a> {
         let keeps = app.folders.values().any(|f| f.kind != Kind::Cache);
         let mut next = app.clone();
         put(&mut next, &to, system);
+        let version = self.version(id, &next).unwrap_or_default();
+        let another = self.version(id, app).as_ref() != Some(&version);
+        let release = main(&next).and_then(|image| self.release(id, image));
         Some(ContainerNewer {
-            version: self.version(id, &next).unwrap_or_default(),
             changes_data: one_way && keeps,
             waits: None,
+            notes: release.filter(|_| another).and_then(|r| r.notes.clone()),
+            version,
         })
     }
 
@@ -249,6 +253,7 @@ fn why_not(name: &str, not: Next<'_>, running: &str, architecture: &str) -> Opti
         version: called(version).to_owned(),
         changes_data: false,
         waits: Some(why),
+        notes: None,
     })
 }
 

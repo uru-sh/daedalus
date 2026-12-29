@@ -422,6 +422,10 @@ pub struct ContainerNewer {
     /// Why it cannot come now, a sentence; none where one press brings it.
     #[serde(default)]
     pub waits: Option<String>,
+    /// What its publisher says is new, made short; none where nobody read it,
+    /// and for the same version built again.
+    #[serde(default)]
+    pub notes: Option<daedalus_pins::Notes>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]

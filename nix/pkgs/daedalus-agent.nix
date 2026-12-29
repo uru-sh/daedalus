@@ -26,6 +26,10 @@ let
     lib.attrNames (builtins.readDir catalog)
   );
   folders = import ../lib/manifest/folders-in.nix { inherit lib; } { root = catalog; };
+  # Of the older ones, the file that takes a name (17.10): build.rs reads it.
+  older = map (id: lib.fileset.maybeMissing (catalog + "/${id}/module.json")) (
+    lib.attrNames (builtins.readDir catalog)
+  );
   ofIntegration =
     id:
     lib.fileset.fileFilter (
@@ -36,6 +40,7 @@ let
     root = ../../.;
     fileset = lib.fileset.unions (
       map ofIntegration integrations
+      ++ older
       ++ import ./workspace-manifests.nix
       ++ [
         (crate + "/build.rs")

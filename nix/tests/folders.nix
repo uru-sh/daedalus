@@ -117,13 +117,27 @@ let
   };
   lampOf =
     { config, ... }:
+    let
+      inherit
+        (import ../lib/manifest/here.nix {
+          inherit lib;
+          inherit (config) fleet;
+        })
+        placeOf
+        ;
+      data =
+        (placeOf "lamp" "data" {
+          kind = "state";
+          owner = "lamp";
+        }).path;
+    in
     {
       systemd.services.podman-lamp.script = "true";
       sops.secrets.lamp-key.sopsFile = ./folders.nix;
       fleet = {
         dnsHosts = [ "192.0.2.7 lamp.${config.fleet.baseDomain}" ];
         appDatabases.lamp = { };
-        statePaths."${config.fleet.stateRoot}/apps/lamp/data/old".uid = 0;
+        statePaths."${data}/old".uid = 0;
         bridgeSubnets.iso-lamp = "10.9.9.0/24";
         ssoClients.lamp.callbackURLs = [ "https://lamp.example.org/" ];
       };

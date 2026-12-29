@@ -19,7 +19,9 @@ in
     # Name on the network -> whose.
     addresses =
       lib.listToAttrs (
-        lib.concatMap (line: map (name: lib.nameValuePair name "another address") (lib.tail (words line))) fleet.dnsHosts
+        lib.concatMap (
+          line: map (name: lib.nameValuePair name "another address") (lib.tail (words line))
+        ) fleet.dnsHosts
       )
       // lib.mapAttrs' (id: w: lib.nameValuePair w.hostname id) (
         lib.filterAttrs (_: w: w.hostname != null) fleet.webApps

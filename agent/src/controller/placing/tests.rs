@@ -48,6 +48,7 @@ pub(crate) fn catalog() -> Placing {
         domains: BTreeMap::new(),
         models: false,
         apps,
+        own: None,
     }
 }
 
@@ -64,6 +65,32 @@ impl Placing {
         let entry = self.apps.get_mut(app).unwrap();
         (entry.enabled, entry.folders) = (enabled, folders);
         self
+    }
+}
+
+/// An app of the home's own folder has a build for each processor, and gets
+/// the one of the computer it goes to.
+#[test]
+fn an_app_of_the_home_gets_the_build_of_that_computer() {
+    let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/tests/folders");
+    let folders = Folders::read(std::iter::once(at.into()));
+    let mut all = catalog();
+    let notes = &folders.index.apps["notes"];
+    let images = daedalus_plan::folder::images(notes, "linux-x64");
+    all.images.extend(images);
+    all.own = Some(folders.versions);
+    let entry = Entry {
+        enabled: true,
+        folders: vec![],
+        settings: Some(Map::new()),
+        files: notes.files.clone(),
+        manifest: folders.manifests["notes"].clone(),
+    };
+    all.apps.insert("notes".into(), entry);
+    for (processor, digit) in [("amd64", "1"), ("arm64", "2")] {
+        let plan = all.plan("notes", "studio", Some(processor), &[]).unwrap();
+        let image = &plan.apps["notes"].runs["notes"].image;
+        assert!(image.ends_with(&digit.repeat(64)), "{processor}: {image}");
     }
 }
 

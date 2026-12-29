@@ -7,6 +7,7 @@
   { "name": "proofs-table", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/proofs-table.sh", "fix": "bash dev.d/proofs-table.sh write" },
   { "name": "toolchains", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh toolchains" },
   { "name": "own-paths", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh own-paths" },
+  { "name": "notes", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/notes.sh check" },
 
   { "name": "lock-agent", "set": "locks", "when": "fast", "needs": "rust", "run": "cd agent && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd agent && cargo metadata --format-version 1 >/dev/null" },
   { "name": "lock-phone", "set": "locks", "when": "fast", "needs": "rust", "run": "cd ios/core && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd ios/core && cargo metadata --format-version 1 >/dev/null" },

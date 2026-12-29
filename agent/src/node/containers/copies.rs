@@ -410,10 +410,13 @@ impl<M: Machine> Containers<M> {
                 self.held.insert(c.app, format!("Daedalus is putting back what it kept before the update, and is not done: {why}. It is tried again, and the app starts by itself."));
                 continue;
             }
-            for one in self.state.copies.iter_mut().filter(|one| one.id == c.id) {
-                one.stage = Stage::Gone;
-            }
-            self.save()?;
+            // What it replaced goes only once this is on the disk: a cut finds
+            // by it that the copy is in its place.
+            self.note(|r| {
+                for one in r.state.copies.iter_mut().filter(|one| one.id == c.id) {
+                    one.stage = Stage::Gone;
+                }
+            })?;
         }
         self.tidy();
         self.save()

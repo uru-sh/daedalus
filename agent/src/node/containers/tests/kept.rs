@@ -135,7 +135,7 @@ fn a_copy_that_goes_on_its_way_back_is_missed() {
 fn a_new_version_that_cannot_be_written_down_is_taken_back_at_once() {
     // For a moment.
     let f = runs_a();
-    f.0.borrow_mut().data.last_jam = Some(false);
+    f.0.borrow_mut().data.jam_at = Some((Stage::Kept, false));
     let why = move_on(&f).unwrap_err();
     let start = "The new version ran, but that could not be written down, so the one before runs again, with everything as it was: ";
     assert!(why.starts_with(start), "{why}");
@@ -147,7 +147,7 @@ fn a_new_version_that_cannot_be_written_down_is_taken_back_at_once() {
     whole(&f);
     // And for longer: nobody saves anything in it that would be lost.
     let f = runs_a();
-    f.0.borrow_mut().data.last_jam = Some(true);
+    f.0.borrow_mut().data.jam_at = Some((Stage::Kept, true));
     let mut r = with_list(&f);
     let why = r.update("a").unwrap_err();
     assert!(why.contains("a is not back yet"), "{why}");
@@ -205,6 +205,18 @@ fn copies_nobody_can_read_of_stop_no_app() {
         let both = |a: char| plan(&[("a", app("a", a)), ("b", app("b", 'a'))]);
         run(&f, &both('a')).unwrap();
         run(&f, &both('c')).unwrap();
+        // One more change: what the copy is of is in no plan any more.
+        let mut more = both('c');
+        let env = &mut more
+            .apps
+            .get_mut("b")
+            .unwrap()
+            .runs
+            .get_mut("web")
+            .unwrap()
+            .environment;
+        env.insert("NEW".into(), serde_json::from_value(json!("1")).unwrap());
+        run(&f, &more).unwrap();
         boot(&f);
         damaged(&f, text, |dir, mut r| {
             r.recover().unwrap();
@@ -425,4 +437,41 @@ fn two_apps_of_two_parts_go_back_one_by_one() {
     };
     let second = |f: &Fake| f.runner().go_back("b", true).unwrap();
     cut_everywhere(&half, &second, &whole);
+}
+
+/// Nothing was there for it to replace, and the power goes at any step.
+#[test]
+fn a_copy_comes_back_where_there_is_nothing_left() {
+    let empty = || {
+        let f = updated();
+        gone(&mut f.0.borrow_mut(), &at("a"));
+        f
+    };
+    cut_everywhere(&empty, &|f| back(f), &|f, step| {
+        let w = f.0.borrow();
+        assert!(w.data.spoiled.is_empty(), "{step}");
+        if w.disk.current == Some(runs('a')) {
+            drop(w);
+            assert_eq!(
+                (a_runs(f), by(f, &at("a"))),
+                (Some('a'), "a".into()),
+                "{step}"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_copy_in_its_place_is_known_there_when_that_could_not_be_written_down() {
+    let f = updated();
+    f.0.borrow_mut().data.jam_at = Some((Stage::Gone, true));
+    let mut r = f.runner();
+    let why = r.go_back("a", true).unwrap_err();
+    assert!(why.starts_with("a is not back yet."), "{why}");
+    assert!(r.recover().is_err());
+    f.0.borrow_mut().data.full = false;
+    boot(&f);
+    look(&f);
+    assert_eq!((a_runs(&f), by(&f, &at("a"))), (Some('a'), "a".into()));
+    sound(&f, "known");
 }

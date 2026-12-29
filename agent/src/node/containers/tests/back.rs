@@ -221,6 +221,11 @@ fn an_older_agent_reads_the_record_while_a_copy_is_kept() {
         assert_eq!(counts(&cut), counts(was));
     }
     let dir = std::env::temp_dir().join(crate::util::mint_id());
+    // The record cannot be written: the copies already are.
+    std::fs::create_dir_all(dir.join("state.json")).unwrap();
+    crate::node::containers::save_at(&dir, &kept).unwrap_err();
+    assert!(dir.join("copies.json").exists());
+    std::fs::remove_dir(dir.join("state.json")).unwrap();
     crate::node::containers::save_at(&dir, &kept).unwrap();
     assert_eq!(crate::node::containers::load(&dir), Ok(kept));
     std::fs::remove_dir_all(dir).unwrap();

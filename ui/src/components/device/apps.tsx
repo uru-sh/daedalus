@@ -97,8 +97,8 @@ const versionOf = (r: ContainerApp | undefined): LineRow[] => [
           sub: (
             <>
               To go back to it, in a terminal on that computer:{' '}
-              <Code copy>sudo daedalus-agent containers undo {r.id} with-copy</Code> What was saved since
-              then is lost.
+              <Code copy>{`sudo daedalus-agent containers undo ${r.id} with-copy`}</Code> What was
+              saved since then is lost.
             </>
           ),
         },

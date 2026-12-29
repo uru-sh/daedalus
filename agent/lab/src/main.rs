@@ -10,6 +10,7 @@
 mod cases;
 mod peer;
 mod run;
+mod wire;
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -24,7 +25,8 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     match args[..] {
-        ["relay", dir] => peer::relay(dir.as_ref()),
+        ["relay", dir] => peer::relay(dir.as_ref(), peer::RELAYS[0]),
+        ["relay2", dir] => peer::relay(dir.as_ref(), peer::RELAYS[1]),
         ["answer", dir] => peer::answer(dir.as_ref()),
         ["dial", dir] => peer::dial(dir.as_ref(), "node"),
         ["dial2", dir] => peer::dial(dir.as_ref(), "second"),

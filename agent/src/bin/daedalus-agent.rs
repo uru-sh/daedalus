@@ -350,8 +350,7 @@ fn install_os(args: &[String]) -> Result<()> {
     // Without --key the machine installs unpaired: it runs and dials nobody
     // until `pair` names the controller (pair.rs).
     let (pairing, controller) = daedalus_agent::node::pair::parse_args(args)?;
-    // Paired with another box: what the last one gave goes before the
-    // service starts again.
+    // Another home: what the last one gave goes before the service starts.
     if pairing.as_ref().is_some_and(|p| {
         daedalus_agent::node::pair::moves_pin(&daedalus_agent::core::paths::config_path(), &p.pin)
     }) {

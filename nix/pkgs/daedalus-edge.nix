@@ -16,6 +16,7 @@ rustPlatform.buildRustPackage {
         (lib.fileset.fileFilter (file: file.name == "module.json") ../modules)
         ../../agent/edge
         ../../agent/edge-protocol
+        ../../agent/folders
         ../../agent/pins/src
         ../../agent/queries
         ../../agent/redact

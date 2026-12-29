@@ -52,7 +52,7 @@ fn tree(rows: Vec<Token>) -> Tree {
     }
     std::fs::write(dir.join("gateway.env"), "MCP_GATEWAY_TOKEN=dmcp_gateway\n").unwrap();
     // The gateway's token for each integration, in a file of its own.
-    let files: std::collections::BTreeMap<&str, PathBuf> = ["aoe", "league", "sample"]
+    let files: std::collections::BTreeMap<&str, PathBuf> = ["aoe", "sample"]
         .into_iter()
         .map(|id| {
             let file = dir.join(format!("{id}.env"));
@@ -210,7 +210,7 @@ async fn each_group_has_its_own_gateway_key() {
         };
         let doors = [
             ("/mcp", "dmcp_gateway", "write", Some("mcp:gateway")),
-            ("/mcp/league", "dmcp_league", "read", None),
+            ("/mcp/sample", "dmcp_sample", "read", None),
             ("/mcp/aoe", "dmcp_aoe", "write", Some("mcp/aoe:gateway")),
         ];
         for (path, _, scope, actor) in doors {
@@ -229,13 +229,13 @@ async fn each_group_has_its_own_gateway_key() {
     })
     .await;
     // Without the list, or with one that does not read, no game opens.
-    for files in [None, Some("{"), Some(r#"{"league":"league.env"}"#)] {
+    for files in [None, Some("{"), Some(r#"{"sample":"sample.env"}"#)] {
         let mut env = t.env.clone();
         env.remove(GROUPS);
         env.extend(files.map(|f| (GROUPS, f.to_owned())));
         *STORE.lock().unwrap() = None;
-        let sent = headers("Bearer dmcp_league");
-        let out = ENV.scope(env, identify("/mcp/league", &sent)).await;
+        let sent = headers("Bearer dmcp_sample");
+        let out = ENV.scope(env, identify("/mcp/sample", &sent)).await;
         assert_eq!(out.err(), Some(Refusal::Unauthorized), "{files:?}");
     }
     *STORE.lock().unwrap() = None;

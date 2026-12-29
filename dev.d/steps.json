@@ -21,7 +21,7 @@
   { "name": "pages-words", "set": "pages", "when": "fast", "needs": "node", "run": "node website/scripts/check-words.mjs" },
   { "name": "pages-build", "set": "pages", "when": "all", "needs": "node", "run": "cd ui && PRIVATE_MODULES= pnpm pages && pnpm build" },
 
-  { "name": "agent-format", "set": "agent", "when": "fast", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo fmt --all --check", "fix": "cd agent && cargo fmt --all" },
+  { "name": "agent-format", "set": "agent", "when": "fast", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo fmt --all --check && find ../nix/modules -name '*.rs' -exec rustfmt --edition 2021 --check {} +", "fix": "cd agent && cargo fmt --all && find ../nix/modules -name '*.rs' -exec rustfmt --edition 2021 {} +" },
   { "name": "lab-format", "set": "agent", "when": "fast", "needs": "rust", "run": "cd agent/lab && rustfmt --edition 2021 --check src/main.rs", "fix": "cd agent/lab && rustfmt --edition 2021 src/main.rs" },
   { "name": "agent-boundaries", "set": "agent", "when": "fast", "needs": "rust", "run": "cd agent && sh check-boundaries.sh" },
   { "name": "agent-generated", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo test --locked -p daedalus-controller-core --test generated && cargo test --locked --lib --features controller ts::the_generated_types_are_current", "fix": "cd agent && export DAEDALUS_TS_WRITE=1 && cargo test -p daedalus-controller-core --test generated && cargo test --lib --features controller ts::the_generated_types_are_current" },

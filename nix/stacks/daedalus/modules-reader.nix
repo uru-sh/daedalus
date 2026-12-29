@@ -593,12 +593,13 @@ let
   # Every page folder this box's UI is built with, the engine's and the
   # host's (module-pages-lib.nix).
   allPages = import ./module-pages-lib.nix { inherit lib config; };
-  # Whether the engine ships this under one of its own modules' folders.
+  # Whether the engine ships this in the page folder of one of its own modules.
   engineShips =
-    path:
-    lib.any (root: builtins.pathExists (root + "/${path}")) [
-      ../../modules
-      ../../stacks
+    id: file:
+    lib.any (page: builtins.pathExists (page + "/${file}")) [
+      (../../modules + "/${id}/page")
+      (../../modules + "/${id}/code/page")
+      (../../stacks + "/${id}/page")
     ];
   # The host's pages and slices that would silently take an engine page's
   # place: a page folder under an engine module's id (module-pages-lib.nix lets
@@ -606,15 +607,13 @@ let
   # controller reads a declared slice before the engine's own, boards.rs).
   shadows =
     map (id: "modules/${id}/page") (
-      builtins.filter (id: engineShips "${id}/page") (
-        builtins.attrNames config.fleet.daedalus.modulePages
-      )
+      builtins.filter (id: engineShips id "") (builtins.attrNames config.fleet.daedalus.modulePages)
     )
     ++ lib.concatLists (
       lib.mapAttrsToList (
         module: tabs:
         map (key: "fleet.daedalus.calls.${module}.tabs.\"${key}\"") (
-          builtins.filter (key: engineShips "${module}/page/${key}.page.tsx") (builtins.attrNames tabs)
+          builtins.filter (key: engineShips module "${key}.page.tsx") (builtins.attrNames tabs)
         )
       ) pageData
     );

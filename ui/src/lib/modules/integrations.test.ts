@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// An integration is one folder (phase 8): its manifest has an `agent`, and
+// An integration is one folder (phase 8): a `code/code.json` or an `agent` in its manifest, and
 // what the shell shows of it comes from its page folder's `service.ts`.
 
 const ui = new URL('../../..', import.meta.url).pathname
@@ -10,6 +10,7 @@ const modules = join(ui, '../nix/modules')
 
 const ids = existsSync(modules)
   ? readdirSync(modules).filter((id) => {
+      if (existsSync(join(modules, id, 'code/code.json'))) return true
       const f = join(modules, id, 'module.json')
       return existsSync(f) && 'agent' in JSON.parse(readFileSync(f, 'utf8'))
     })

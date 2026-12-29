@@ -136,6 +136,23 @@ mod tests {
         }
     }
 
+    /// The build finds the code of a folder by its files, and the reader by its
+    /// code.json: one without the other is a page nothing answers.
+    #[test]
+    fn whose_code_is_told_is_in_this_build() {
+        let all = Folders::read(std::iter::empty()).index.apps;
+        let told = all
+            .values()
+            .filter(|e| e.brings.is_some())
+            .map(|e| e.app.id.as_str());
+        let is = crate::integrations::ALL.iter();
+        let is = is.filter(|i| matches!(i.manifest, crate::integrations::Manifest::Folder { .. }));
+        assert_eq!(
+            told.collect::<Vec<_>>(),
+            is.map(|i| i.id).collect::<Vec<_>>()
+        );
+    }
+
     #[test]
     fn an_unknown_folder_has_its_name_and_its_picture() {
         let all = unknown();

@@ -105,7 +105,9 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
         }
     }
     // A folder of the contract runs anywhere, and one of before says it itself.
-    let folders = Folders::read(std::iter::empty()).manifests;
+    // One that is only code runs nowhere: the computers read for it.
+    let mut folders = Folders::read(std::iter::empty()).manifests;
+    folders.retain(|_, m| m["kind"] == "app");
     can.retain(|id| !folders.contains_key(*id));
     assert_eq!(can, ["memos", "metube", "stirling-pdf"]);
     assert!(folders.keys().all(|id| all.cannot(id).is_empty()));

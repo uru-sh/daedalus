@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -128,6 +128,15 @@ function definitions(roots: string[]): Record<string, Def> {
   const out: Record<string, Def> = {}
   for (const root of roots)
     for (const id of readdirSync(root)) {
+      const own = join(root, id, 'app.json')
+      const code = join(root, id, 'code/code.json')
+      if (existsSync(own) && existsSync(code)) {
+        // A page drawn by the code of a folder.
+        const { name } = JSON.parse(readFileSync(own, 'utf8'))
+        const { order } = JSON.parse(readFileSync(code, 'utf8'))
+        const pages = { [id]: { category: 'gaming', order, label: name } }
+        out[id] = { kind: 'feature', name, icon: `icons/${id}`, pages }
+      }
       let raw: string
       try {
         raw = readFileSync(join(root, id, 'module.json'), 'utf8')

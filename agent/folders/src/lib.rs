@@ -9,6 +9,7 @@
 
 pub mod app;
 pub mod chars;
+pub mod code;
 pub mod group;
 pub mod home;
 pub mod json;
@@ -83,9 +84,11 @@ pub struct Entry {
     /// The texts `files` of app.json names, by the name in the folder.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub files: BTreeMap<String, String>,
-    /// The files under `code/`.
+    /// The files under `code/`, and what code.json says of them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub code: Vec<String>,
+    #[serde(skip)]
+    pub brings: Option<code::Code>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -125,6 +128,7 @@ pub struct Reading<'a> {
     icon: Option<&'static str>,
     page: Option<page::Page>,
     versions: Option<versions::Versions>,
+    code: Option<code::Code>,
     /// It is for a newer Daedalus: nothing else about it is worth saying.
     newer: bool,
 }
@@ -188,7 +192,7 @@ pub const KINDS: &[Kind] = &[
     AGENTS,
     Kind {
         names: &["code/"],
-        read: code,
+        read: code::read,
         required: None,
     },
 ];
@@ -234,6 +238,7 @@ impl Reading<'_> {
             icon: None,
             page: None,
             versions: None,
+            code: None,
             newer: false,
         }
     }
@@ -310,7 +315,7 @@ impl Reading<'_> {
     }
 
     /// It is ours, and brings code.
-    fn code(&self) -> bool {
+    fn brings_code(&self) -> bool {
         self.from == From::Daedalus && self.tree.keys().any(|f| f.starts_with("code/"))
     }
 }
@@ -336,11 +341,5 @@ fn texts(r: &mut Reading, of: &str) {
             let at = At::file(r.folder, file);
             r.said.push(says::NOT_TEXT.with(&[("at", &at)]));
         }
-    }
-}
-
-fn code(r: &mut Reading) {
-    if r.from != From::Daedalus {
-        r.said.push(says::CODE.with(&[("folder", &r.folder)]));
     }
 }

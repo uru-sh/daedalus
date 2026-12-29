@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 #[test]
 fn every_action_is_declared_once_and_well() {
     assert_eq!(
-        DOMAINS.iter().map(|d| d.len()).sum::<usize>(),
+        DOMAINS.iter().chain(FOUND).map(|d| d.len()).sum::<usize>(),
         all().count()
     );
     let (mut functions, mut routes) = (BTreeSet::new(), BTreeSet::new());

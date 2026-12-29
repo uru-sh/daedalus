@@ -7,6 +7,5 @@ export default {
   page: 'gaming/league',
   module: 'league',
   place: 'games',
-  mark: 'league-of-legends',
   words: 'lol',
 } satisfies ModuleService

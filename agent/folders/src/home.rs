@@ -47,7 +47,10 @@ impl Entry {
         }
         let say = |name: &String| says::NOT_HELD.with(&[("name", name)]);
         let page = self.page.iter().map(|_| not_drawn(&self.app.name));
-        let later = needs::LATER.iter().filter_map(|offer| {
+        let later = needs::LATER
+            .iter()
+            .filter(|o| **o != "assistants" || !self.has_tools());
+        let later = later.filter_map(|offer| {
             let lost = self.app.needs.get(*offer)?.optional.as_ref()?;
             Some(says::NOT_GIVEN.with(&[
                 ("name", &self.app.name),
@@ -56,6 +59,11 @@ impl Entry {
             ]))
         });
         who.iter().map(say).chain(page).chain(later).collect()
+    }
+
+    /// Code of ours answers an assistant itself.
+    pub fn has_tools(&self) -> bool {
+        self.brings.as_ref().is_some_and(|c| c.connector.is_some())
     }
 
     /// Nobody said which version works.

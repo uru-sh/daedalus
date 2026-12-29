@@ -33,6 +33,8 @@ lib.setDefaultModuleLocation
       wrong = map (p: p.says) (lib.filter (p: baseNameOf p.folder == id) index.problems);
       entry = index.apps.${id};
       m = entry.manifest;
+      # One whose code is in the agent has a switch here, and what its manifest says.
+      runs = m.kind == "app";
       settings = lib.mapAttrs (name: s: cfg.settings.${name} or s.default) m.settings;
       unknown = lib.attrNames (removeAttrs cfg.settings (lib.attrNames m.settings));
       pins = map (c: c.pin) (lib.attrValues m.components);
@@ -70,9 +72,11 @@ lib.setDefaultModuleLocation
         (lib.mkIf whole (
           lib.mkMerge [
             {
-              fleet.placeable.${id} = {
-                inherit settings;
-                files = { };
+              fleet.placeable = lib.mkIf runs {
+                ${id} = {
+                  inherit settings;
+                  files = { };
+                };
               };
               # Under what a host locked, and under the versions a server proved.
               fleet.images = lib.mapAttrs (_: lib.mkOverride 1100) entry.images;
@@ -82,7 +86,7 @@ lib.setDefaultModuleLocation
                 name: "${m.name} has no setting \"${name}\", so what the site says of it does nothing"
               ) unknown;
             })
-            (lib.mkIf (cfg.enable && !fleet.folders.alone && stops == [ ]) (
+            (lib.mkIf (cfg.enable && runs && !fleet.folders.alone && stops == [ ]) (
               import ./planned.nix { inherit config lib; } {
                 inherit id settings;
                 inherit (m) secrets;

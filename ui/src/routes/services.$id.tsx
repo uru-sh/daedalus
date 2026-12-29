@@ -21,9 +21,10 @@ import { Button } from '../components/ui/button'
 import type { DotState } from '../components/viz'
 import type { Owner, Run } from '../host/controller/generated'
 import { isServiceTab, type ServiceTab } from '../lib/app-items'
+import { notYet } from '../lib/folders'
 import { known } from '../lib/known'
 import type { ModuleSwitch } from '../lib/module-switch'
-import { moduleById } from '../lib/modules/registry'
+import { isDrawn, moduleById } from '../lib/modules/registry'
 import { servicesOf } from '../lib/places'
 import { SERVICES, type Service } from '../lib/services'
 import { useSettled } from '../lib/settled'
@@ -53,7 +54,10 @@ export const Route = createFileRoute('/services/$id')({
       service,
       sw,
       boards:
-        deps.tab === 'settings' ? null : fetchModuleBoards({ data: { module: category, tab } }),
+        // One that is only a folder has nothing of its own to draw.
+        deps.tab === 'settings' || !isDrawn(category, tab)
+          ? null
+          : fetchModuleBoards({ data: { module: category, tab } }),
       updates:
         deps.tab === 'changed' || deps.tab === 'overview'
           ? fetchModuleBoards({ data: { module: 'system', tab: 'updates' } })
@@ -125,7 +129,7 @@ function Shown({ service: s, sw, boards, updates }: Data) {
   const key = `${s.id}/${tab}`
 
   // Only the first page is all its module's: on the others it may have nothing to add.
-  const waits = tab === 'overview' ? <Waits page={s.page} /> : null
+  const waits = tab === 'overview' && boards !== null ? <Waits page={s.page} /> : null
   const own = boards !== null && tab !== 'settings' && (
     <GuardedAwait resetKey={key} slot="boards" promise={boards} fallback={waits}>
       {(payload: ModulePayload) => (
@@ -144,6 +148,11 @@ function Shown({ service: s, sw, boards, updates }: Data) {
   if (tab === 'overview')
     return (
       <ServiceHero s={s} at={at} owner={owner} sw={sw} state={state}>
+        {notYet(s.module).map((says) => (
+          <p key={says} className="explain mb-7">
+            {says}
+          </p>
+        ))}
         <Inside at={at} />
         <Together key={key} fallback={waits}>
           {own}

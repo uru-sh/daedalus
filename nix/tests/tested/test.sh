@@ -46,24 +46,31 @@ jq -n '{apps: [{id: "notes"}, {id: "chat", onServer: "talk"}]}' >engine/agent/sr
 echo '{"id":"notes","components":{"web":{"pin":"notes","repository":"docker.io/a/notes"},"db":{"build":"x"}}}' >engine/nix/modules/notes/module.json
 echo '{"id":"films","components":{"web":{"pin":"films","repository":"ghcr.io/b/films"},"side":{"pin":"side"}}}' >engine/nix/modules/films/module.json
 echo '{"id":"old"}' >engine/nix/modules/old/module.json
+# An app that is a folder, and one with a program beside it in a group.
+cp -r --no-preserve=mode "$APPS"/* engine/nix/modules/
 git init -q config
 echo '{"images":{}}' >config/site/images.lock.json
 lock $old "$(pin notes docker.io/a/notes 1.0 "$(d 1)") | $(pin films ghcr.io/b/films 7 "$(d 7)")
+  | $(pin clock ghcr.io/b/clock 5 "$(d 5)") | $(pin lamp-db ghcr.io/b/db 6 "$(d 6)")
   | $(pin secret-app registry.home.example/me/secret-app 1 "$(d 9)") | $(pin side ghcr.io/me/private-side 1 "$(d 8)")"
 image registry-1.docker.io/a/notes "$(d 1)" amd64 arm64 riscv64
 # The tag has moved on since: the fingerprint of the lock is what counts.
 image registry-1.docker.io/a/notes 1.0 amd64 arm64
 image ghcr.io/b/films "$(d 7)" amd64
+image ghcr.io/b/clock "$(d 5)" amd64
+image ghcr.io/b/db "$(d 6)" amd64
 up() { echo "$1 $((now - ${3:-7200})) Up 2 hours${2:+ ($2)}"; }
 {
   up "docker.io/a/notes@$(d 1)" healthy
   up "ghcr.io/b/films:7@$(d 7)"
+  up "ghcr.io/b/clock@$(d 5)"
+  up "ghcr.io/b/db@$(d 6)"
   up "registry.home.example/me/secret-app@$(d 9)"
   up "ghcr.io/me/private-side@$(d 8)"
 } >web/running
 
 prove || die "$(cat said)"
-is '.things | keys' '["chat","films","mac-linux","notes"]'
+is '.things | keys' '["chat","clock","films","lamp-db","mac-linux","notes"]'
 is '[.made, .until]' '["2033-05-18T03:33:20Z","2033-08-16"]'
 is .things.notes "{\"builds\":{\"linux-arm64\":$(built "$(d 1)-arm64"),\"linux-x64\":$(built "$(d 1)-amd64")},\"from\":\"docker.io/a/notes:1.0\",\"version\":\"1.0\"}"
 is .things.films.builds "{\"linux-x64\":$(built "$(d 7)-amd64")}"
@@ -144,7 +151,8 @@ is .things.notes.builds "{\"linux-arm64\":{\"digest\":\"$(d 3)\",\"size\":300000
 lock $now "$(pin notes registry.home.example/me/notes 4 "$(d 4)")"
 cp $list was && prove && cmp was $list && grep -q 'another image' said || die "another image"
 echo '{"id":"films"}' >engine/nix/modules/films/module.json
-prove && is '.things | keys' '["chat","mac-linux","notes"]'
+rm engine/nix/modules/clock/app.json
+prove && is '.things | keys' '["chat","lamp-db","mac-linux","notes"]'
 is .things.chat "$chat"
 is '.things["mac-linux"]' "$linux"
 echo ok

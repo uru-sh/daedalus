@@ -84,6 +84,7 @@ fn main() {
         }
         "allow" => allow_cmd(rest),
         "tools" => tools_cmd(rest),
+        "check" => check_cmd(rest),
         "containers" => containers_cmd(rest),
         // The agent in the small Linux of a Mac: its unit starts it.
         #[cfg(target_os = "linux")]
@@ -133,6 +134,7 @@ fn print_help() {
          update [--apply]     check the release feed now; --apply installs the release your home asks for, else the newest\n  \
          session              the Claude session without a tray; what the Linux user unit runs\n  \
          allow [on NAME | off NAME]\n                       what your home may use this computer for: nothing until it is\n                       switched on here; without words, the list (Windows: as an administrator)\n  \
+         check FOLDER         an app's folder, before it goes into a home: right, or what is wrong with it\n  \
          tools                the tools of your home's list, as they stand here\n  \
          tools pick NAME FILE | forget NAME\n                       which file a tool is on this computer, when it was not found\n  \
          containers on|off|status\n                       (Linux, macOS) whether this computer runs apps for your home, and which run\n  \
@@ -154,6 +156,18 @@ fn print_help() {
          access invite        (home computer) invite a computer or phone in an SSH terminal\n  \
          version              print the version"
     );
+}
+
+fn check_cmd(args: &[String]) -> Result<()> {
+    let [folder] = args else {
+        bail!("usage: check FOLDER");
+    };
+    let said = daedalus_plan::folder::check(folder.as_ref());
+    let (says, code) = said.map_or_else(|why| (why, 1), |says| (says, 0));
+    for line in says {
+        println!("{line}");
+    }
+    std::process::exit(code)
 }
 
 /// A step of a NixOS host's own units: refused by name anywhere else.

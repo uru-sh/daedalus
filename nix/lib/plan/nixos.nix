@@ -5,6 +5,11 @@
 let
   values = import ./values.nix { inherit lib; };
   inherit (import ../manifest/parts.nix { inherit lib; }) partName;
+  usual = import ../../platform/lib/usual-subnet.nix { inherit lib; };
+  ruleWord = import ../../platform/lib/rule-word.nix { inherit lib; };
+  # Quoted always: escapeShellArg leaves a plain word bare, and `NAME=admin`
+  # is a mistake to shellcheck.
+  quote = word: "'${lib.replaceStrings [ "'" ] [ "'\\''" ] word}'";
 in
 {
   name = "nixos";
@@ -181,6 +186,8 @@ in
       placeOf,
       # the site's sealed files, one folder per app
       vault,
+      # the app's picture, where it has one
+      logo,
       # a file of the catalog entry, by the name the plan gives it
       asset,
       # bridge -> the subnet it has here, else the one asked for
@@ -245,9 +252,9 @@ in
               pkgs.util-linux
             ];
             text = ''
-              NAME='${name}'
+              NAME=${quote name}
               FILE=${lib.escapeShellArg (generated name)}
-              VARIABLE=${secrets.${name}.variable}
+              VARIABLE=${quote secrets.${name}.variable}
               ${builtins.readFile ./assets/made-secret.sh}
             '';
           }
@@ -352,17 +359,19 @@ in
       scraped =
         run: lib.any (a: a ? metrics && a.run == run && !(a ? health)) (lib.attrValues app.addresses);
       gate = app ? signIn && !moved;
-      logo = asset app.icon;
-      quoted = matcher: map (v: "${matcher}(`${v}`)");
+
+      quoted = matcher: map (v: "${matcher}(${ruleWord v})");
       opened =
         let
           open = app.signIn.open or { };
         in
         lib.concatStringsSep " || " (
-          lib.optional (app.signIn.openGet or null != null) "Method(`GET`) && Path(`${app.signIn.openGet}`)"
+          lib.optional (
+            app.signIn.openGet or null != null
+          ) "Method(`GET`) && Path(${ruleWord app.signIn.openGet})"
           ++ quoted "PathPrefix" (open.prefixes or [ ])
           ++ quoted "Path" (open.paths or [ ])
-          ++ map (h: "HeaderRegexp(`${h}`, `.+`)") (open.headers or [ ])
+          ++ map (h: "HeaderRegexp(${ruleWord h}, `.+`)") (open.headers or [ ])
         );
       place = name: (placeOf id name app.folders.${name}).path;
       mount =
@@ -455,8 +464,8 @@ in
         )
       ) (lib.filterAttrs (_: f: f.owner == id) app.folders);
       # The subnet the bridge was made with: an existing one keeps its address.
-      fleet.bridgeSubnets = lib.optionalAttrs (web ? subnet) {
-        "iso-${id}" = lib.mkDefault (subnet "iso-${id}" web.subnet);
+      fleet.bridgeSubnets = lib.optionalAttrs isolated {
+        "iso-${id}" = lib.mkDefault (subnet "iso-${id}" (web.subnet or (usual.of "iso-${id}")));
       };
       fleet.webApps = lib.optionalAttrs routed {
         ${id} = {
@@ -568,8 +577,8 @@ in
               # two minutes at most, so one that is down cannot hold up a boot.
               (lib.mkIf (run ? waitsFor) ''
                 for _ in $(seq 1 60); do
-                  ${pkgs.podman}/bin/podman exec ${run.waitsFor.run} wget -q -O- \
-                    http://localhost:${toString run.waitsFor.port}${run.waitsFor.path} >/dev/null 2>&1 && exit 0
+                  ${pkgs.podman}/bin/podman exec ${lib.escapeShellArg run.waitsFor.run} wget -q -O- \
+                    ${lib.escapeShellArg "http://localhost:${toString run.waitsFor.port}${run.waitsFor.path}"} >/dev/null 2>&1 && exit 0
                   sleep 2
                 done
                 exit 0
@@ -580,7 +589,8 @@ in
       virtualisation.oci-containers.containers = lib.mapAttrs (
         name: run:
         mkRootlessContainer {
-          inherit (run) image;
+          # NixOS quotes every other word of its start script, and not this one.
+          image = lib.escapeShellArg run.image;
           ports = lib.optional (answersHere name) "127.0.0.1:${toString front.${id}}:${toString door.port}";
           environment = lib.mapAttrs (_: filled name) (
             removeAttrs run.environment (lib.attrNames (secretVariables run))

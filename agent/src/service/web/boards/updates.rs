@@ -133,7 +133,6 @@ const LABELS: &[(&str, &str)] = &[
     ("litellm", "LiteLLM"),
     ("logging", "Logging"),
     ("metube", "MeTube"),
-    ("myspeed", "MySpeed"),
     ("nzbget", "NZBGet"),
     ("open-webui", "Open WebUI"),
     ("pocket-id", "Pocket ID"),

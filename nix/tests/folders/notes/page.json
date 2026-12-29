@@ -1,0 +1,16 @@
+{
+  "reads": {
+    "stats": { "get": "/api/stats", "take": { "version": "about.version" } },
+    "all": {
+      "get": "/api/notes",
+      "take": {
+        "late": { "count": "notes", "where": { "due": { "before": "today" } } },
+        "last": { "list": "notes", "fields": { "title": "title" }, "first": 1 }
+      }
+    }
+  },
+  "runningVersion": "stats.version",
+  "boards": [
+    { "title": "Notes", "facts": [{ "name": "Late", "value": "all.late", "warnAbove": 0 }], "rows": "all.last" }
+  ]
+}

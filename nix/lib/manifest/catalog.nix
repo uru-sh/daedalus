@@ -12,10 +12,16 @@ let
         let
           dir = root + "/${id}";
         in
-        lib.optional (kind == "directory" && builtins.pathExists (dir + "/module.json")) {
-          inherit id dir;
-          manifest = reader.load dir;
-        }
+        lib.optional
+          (
+            kind == "directory"
+            && builtins.pathExists (dir + "/module.json")
+            && !builtins.pathExists (dir + "/app.json")
+          )
+          {
+            inherit id dir;
+            manifest = reader.load dir;
+          }
       ) (builtins.readDir root)
     );
   add =

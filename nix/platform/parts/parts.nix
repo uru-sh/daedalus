@@ -17,16 +17,9 @@ let
   several = lib.filterAttrs (_: a: lib.length (lib.attrNames a.parts) > 1) cfg.appParts;
   bridge = app: "parts-${app}";
   podman = config.virtualisation.podman.package;
-  # Its network's addresses, always the same for one app: a rule names them
-  # (../isolation.nix). Two apps at one are refused below; the site's
+  # Its network's addresses. Two at one are refused below; the site's
   # network.json or `fleet.bridgeSubnets` gives one of them another.
-  usual =
-    app:
-    let
-      hash = builtins.hashString "sha256" app;
-      byte = at: lib.fromHexString (lib.substring at 2 hash);
-    in
-    "10.${toString (128 + lib.mod (byte 0) 64)}.${toString (byte 2)}.0/24";
+  usual = import ../lib/usual-subnet.nix { inherit lib; };
   ready = lib.getExe (
     pkgs.writeShellApplication {
       name = "parts-ready";
@@ -106,13 +99,9 @@ in
   };
 
   config = {
-    assertions = lib.mapAttrsToList (app: _: {
-      assertion =
-        lib.count (s: s == cfg.bridgeSubnets.${bridge app}) (lib.attrValues cfg.bridgeSubnets) == 1;
-      message = "The network of ${app}'s parts, ${
-        cfg.bridgeSubnets.${bridge app}
-      }, is another's too. Give it one of its own: fleet.bridgeSubnets.${bridge app}.";
-    }) several;
+    assertions = lib.mapAttrsToList (
+      app: _: usual.says config (bridge app) "of ${app}'s parts" (usual.met config (bridge app))
+    ) several;
     fleet.networkRuns = lib.mkMerge (
       lib.mapAttrsToList (
         app: a:
@@ -123,7 +112,7 @@ in
     );
     fleet.bridgeSubnets = lib.mapAttrs' (
       app: _:
-      lib.nameValuePair (bridge app) (lib.mkDefault (cfg.allocations.subnet (bridge app) (usual app)))
+      lib.nameValuePair (bridge app) (lib.mkDefault (cfg.allocations.subnet (bridge app) (usual.of app)))
     ) several;
     systemd.services = lib.mkMerge (
       # Its last part gone, so is the network.
@@ -163,7 +152,8 @@ in
               Environment = "XDG_RUNTIME_DIR=${cfg.appsUser.runtimeDir}";
               Restart = "on-failure";
               RestartSec = "15s";
-              ExecStart = waitFor [ name ];
+              # systemd reads these two again, inside quotes too.
+              ExecStart = lib.replaceStrings [ "%" "$" ] [ "%%" "$$" ] (waitFor [ name ]);
             };
           };
         }

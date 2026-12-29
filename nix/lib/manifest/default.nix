@@ -4,8 +4,9 @@ let
   fail = path: message: throw "module.json ${path}: ${message}";
   require = path: ok: if ok then true else fail path "invalid value";
   id = v: builtins.isString v && builtins.match "[a-zA-Z0-9][a-zA-Z0-9_-]*" v != null;
-  pathOK =
-    v: builtins.isString v && lib.hasPrefix "/" v && !(builtins.elem ".." (lib.splitString "/" v));
+  # One line: a value becomes a line of a file or a word of a command.
+  line = v: builtins.isString v && builtins.match "[^[:cntrl:]]*" v != null;
+  pathOK = v: line v && lib.hasPrefix "/" v && !(builtins.elem ".." (lib.splitString "/" v));
   subnetOK = v: builtins.match "10(\\.[0-9]{1,3}){2}\\.0/24" v != null;
   variableOK = v: builtins.match "[A-Z][A-Z0-9_]*" v != null;
   # A file of the module's own folder.
@@ -68,9 +69,9 @@ let
         inherit (predicates) boolean;
         integer = number;
         duration = number && value >= 0; # milliseconds
-        string = builtins.isString;
+        string = line;
         enum = x: builtins.elem x (spec.choices or [ ]);
-        stringList = predicates.list;
+        stringList = v: builtins.isList v && lib.all line v;
         path = pathOK;
         reference =
           x:

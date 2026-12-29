@@ -20,9 +20,14 @@ let
     revision = "example";
   };
 in
+# Each directory is a module of one reader or of the other.
 assert
-  builtins.attrNames (removeAttrs catalog [ "daedalus" ])
-  == builtins.attrNames (builtins.readDir ../modules);
+  lib.sort lib.lessThan (
+    builtins.attrNames (removeAttrs catalog [ "daedalus" ])
+    ++
+      map (a: a.group or a.id)
+        (import ../lib/manifest/folders-in.nix { inherit lib; } { root = ../modules; }).apps
+  ) == builtins.attrNames (builtins.readDir ../modules);
 assert catalog.daedalus.manifest.kind == "core";
 assert lib.all (
   m:

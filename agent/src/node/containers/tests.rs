@@ -762,6 +762,12 @@ fn what_it_cannot_do_is_refused_before_a_pull() {
             json!({"B": ["a\0b", {"home": "proxy"}]}),
             "a.runs.web.environment: B",
         ),
+        // It is a line of a file, and what follows would be another variable.
+        (
+            "/runs/web/environment",
+            json!({"B": ["a\nC=b", {"home": "proxy"}]}),
+            "a.runs.web.environment: B",
+        ),
     ] {
         let why = refused(with(path, v));
         assert!(why.contains(&format!("apps.{says}")), "{why}");
@@ -805,7 +811,7 @@ fn the_engine_s_plans_are_carried_or_refused_by_field() {
     f.runner()
         .place("metube", "downloads", Some(given))
         .unwrap();
-    for id in ["metube", "myspeed", "stirling-pdf"] {
+    for id in ["metube", "stirling-pdf"] {
         run(&f, &one(id)).unwrap_or_else(|e| panic!("{id}: {e}"));
     }
     // What is made again is on a shelf of its own.

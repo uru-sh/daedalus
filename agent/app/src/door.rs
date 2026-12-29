@@ -201,7 +201,7 @@ impl Way {
     }
 }
 
-/// The five routes the box draws pictures on, and nothing else under /api.
+/// The six routes the box draws pictures on, and nothing else under /api.
 fn is_picture(route: &str) -> bool {
     let (path, query) = route.split_once('?').unwrap_or((route, ""));
     let word = |s: &str| {
@@ -216,7 +216,7 @@ fn is_picture(route: &str) -> bool {
     query_ok
         && match path.split('/').collect::<Vec<_>>()[..] {
             ["profile-picture"] => true,
-            ["app-icon" | "deploy-shot" | "part-picture", name] => word(name),
+            ["app-icon" | "icons" | "deploy-shot" | "part-picture", name] => word(name),
             ["shot-run", run, file] => word(run) && word(file),
             _ => false,
         }
@@ -341,9 +341,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_five_pictures_are_read() {
+    fn only_pictures_are_read() {
         for ok in [
             "app-icon/iris",
+            "icons/notes",
             "profile-picture?v=3",
             "deploy-shot/iris?v=a1",
             "part-picture/own-1f?v=a1",

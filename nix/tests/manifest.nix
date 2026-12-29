@@ -6,7 +6,7 @@ let
   parts = import ../lib/manifest/parts.nix { inherit lib; };
   pdf = reader.load ../modules/stirling-pdf;
   game = reader.load ../modules/factorio;
-  speed = reader.load ../modules/myspeed;
+  sample = reader.load ../lib/manifest/sample;
   check =
     c:
     let
@@ -20,9 +20,9 @@ let
   reject = changes: fails (reader.read pdf.id (builtins.toJSON (pdf // changes)));
 in
 assert fails (
-  reader.read "myspeed" (
+  reader.read sample.id (
     builtins.toJSON {
-      inherit (speed)
+      inherit (sample)
         version
         id
         kind
@@ -526,7 +526,26 @@ assert
     ];
 # Setup steps (6.6.6): an ordered list of records, a link only of its own
 # or on one of the module's services, done by its vault file or a check.
-assert (builtins.elemAt speed.setup 0).id == "schedule";
+assert
+  (builtins.elemAt
+    (reader.read pdf.id (
+      builtins.toJSON (
+        pdf
+        // {
+          setup = [
+            {
+              id = "schedule";
+              text = "Move the test off the top of the hour.";
+              service = "web";
+              path = "/";
+              verify = "The settings show a schedule whose minute is not 0.";
+            }
+          ];
+        }
+      )
+    )).setup
+    0
+  ).id == "schedule";
 assert reject {
   setup = [ { id = "a"; } ];
 };

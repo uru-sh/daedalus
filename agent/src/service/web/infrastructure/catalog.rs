@@ -205,15 +205,15 @@ mod tests {
                 "impact": {"runs": ["tracker-mcp"], "units": []},
                 "retained": {"state": [], "databases": [], "slots": ["env.sops"]}
             },
-            "myspeed": {
-                "name": "MySpeed", "icon": "myspeed", "kind": "app", "form": "app",
+            "speedtest": {
+                "name": "Speedtest", "icon": "speedtest", "kind": "app", "form": "app",
                 "enabled": false, "needs": [],
                 "setup": [{"id": "schedule", "text": "Move the test off the hour.",
                     "url": null, "values": {"cron": "7 * * * *"}, "slot": null,
                     "verify": "The minute is not 0.", "state": "manual"}],
                 "parts": [],
-                "impact": {"runs": ["myspeed"], "units": []},
-                "retained": {"state": ["myspeed"], "databases": [], "slots": []}
+                "impact": {"runs": ["speedtest"], "units": []},
+                "retained": {"state": ["speedtest"], "databases": [], "slots": []}
             }
         }})
     }
@@ -230,18 +230,18 @@ mod tests {
             out["entries"]["tracker-mcp"]["setup"][0]["state"],
             json!("provided")
         );
-        assert_eq!(out["entries"]["myspeed"]["setup"][0]["url"], Value::Null);
+        assert_eq!(out["entries"]["speedtest"]["setup"][0]["url"], Value::Null);
         assert_eq!(
-            out["entries"]["myspeed"]["retained"]["state"],
-            json!(["myspeed"])
+            out["entries"]["speedtest"]["retained"]["state"],
+            json!(["speedtest"])
         );
     }
 
     #[test]
     fn one_entrys_steps_and_an_unknown_one() {
         let data = parse(&export(sample())).unwrap();
-        let out = serde_json::to_value(steps(&data, "myspeed").unwrap()).unwrap();
-        assert_eq!(out["module"], "myspeed");
+        let out = serde_json::to_value(steps(&data, "speedtest").unwrap()).unwrap();
+        assert_eq!(out["module"], "speedtest");
         assert!(!out["enabled"].as_bool().unwrap());
         assert_eq!(out["setup"][0]["values"]["cron"], "7 * * * *");
         assert!(out.get("impact").is_none());
@@ -255,7 +255,7 @@ mod tests {
         let left = |v: &Value| still_to_do(parse(&export(v.clone())).unwrap());
         assert!(left(&v).is_empty());
         v["entries"]["tracker-mcp"]["setup"][0]["state"] = json!("missing");
-        v["entries"]["myspeed"]["setup"][0]["state"] = json!("missing");
+        v["entries"]["speedtest"]["setup"][0]["state"] = json!("missing");
         let got = left(&v);
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].1, "Tracker");
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn refuses_another_table() {
         let mut other = sample();
-        other["entries"]["myspeed"]["setup"][0]["value"] = json!("secret");
+        other["entries"]["speedtest"]["setup"][0]["value"] = json!("secret");
         assert!(parse(&export(other)).is_err());
         let mut v: Value = serde_json::from_slice(&export(sample())).unwrap();
         v["schemaVersion"] = json!(2);

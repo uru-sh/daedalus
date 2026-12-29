@@ -15,10 +15,10 @@ build = "build.rs"
 # crate and by the iOS app's library (ios/core). A member, so one lock and
 # one target directory serve both, and the gate checks it as a package.
 [workspace]
-members = [".", "app", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "edge", "store", "people", "redact", "updates", "deploy", "names", "meet", "pins", "tools", "guards"]
+members = [".", "app", "core", "folders", "plan", "queries", "controller-core", "init", "edge-protocol", "edge", "store", "people", "redact", "updates", "deploy", "names", "meet", "pins", "tools", "guards"]
 # Its own workspace: what a lab needs is not in our lock file.
 exclude = ["lab"]
-default-members = [".", "core", "plan", "queries", "controller-core", "init", "edge-protocol", "updates", "names", "pins", "tools"]
+default-members = [".", "core", "folders", "plan", "queries", "controller-core", "init", "edge-protocol", "updates", "names", "pins", "tools"]
 
 [lib]
 name = "daedalus_agent"
@@ -76,6 +76,8 @@ base64 = "0.22"
 daedalus-core = { path = "core", features = ["line"] }
 # A machine's plan, the resolver that writes it and what carries it out.
 daedalus-plan = { path = "plan" }
+# The folders apps are, and the only reader of them.
+daedalus-folders = { path = "folders" }
 anyhow = "1"
 ed25519-dalek = { version = "2", features = ["std", "rand_core"] }
 rand_core = { version = "0.6", features = ["getrandom"] }

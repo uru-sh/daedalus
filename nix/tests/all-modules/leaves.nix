@@ -23,8 +23,17 @@ let
       "pg"
     ]
   );
+  folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
 in
 {
+  # An app that is a folder needs nothing said here.
+  imports = [
+    {
+      fleet.modules = lib.genAttrs (map (app: app.id) folders.apps) (_: {
+        enable = lib.mkDefault true;
+      });
+    }
+  ];
   fleet = {
     tools.file = ./tools.json;
     # What a host attaches to the proxy: a mount and an environment another
@@ -137,7 +146,6 @@ in
       };
       metube.enable = true;
       minecraft.enable = true;
-      myspeed.enable = true;
       nextcloud.enable = true;
       recyclarr.enable = true;
       memos.enable = true;

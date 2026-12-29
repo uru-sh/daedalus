@@ -49,6 +49,9 @@ upgrading an existing host, move bundles there with their basenames
 intact and remove the corresponding Nix file options in the same change.
 See the [template](../example-host/site/vault/modules/README.md) for platform filenames.
 
+An app whose folder has an `app.json` has no row: the folder says what it is, and
+its switch is `fleet.modules.<id>.enable`, with `settings` beside it.
+
 | Module | What it is | What the host brings beside the switch |
 |---|---|---|
 | `apps` | The apps platform: every `fleet.apps` entry becomes a container, a route, a database, a deploy loop, scheduled tasks — the control plane's own entry included. | `site/apps.json`; per-app operator secrets in `site/vault/apps/`. The switch is declared in `platform/apps-options.nix`. |
@@ -68,7 +71,6 @@ See the [template](../example-host/site/vault/modules/README.md) for platform fi
 | `meeting` | Where two computers join by a short code, and the relay between two that cannot reach each other. | `homes` (whose computers it serves; none by default), `exposeRemotely` |
 | `metube` | yt-dlp web UI. | `authGroups`, `fleet.images.metube` |
 | `memos` | Short notes, with a database of its own; any computer of the home can run it. | `authGroups`, `fleet.images.memos`, `fleet.images.memos-database` |
-| `myspeed` | Internet speed tracker. | `authGroups`, `fleet.images.myspeed` |
 | `stirling-pdf` | A PDF toolbox — the first leaf, and the template for one. | `authGroups`, `fleet.images.stirling-pdf` |
 | `calibre-web` | Calibre-Web-Automated: the ebook library, its ingest folder and OPDS for e-readers. | `authGroups`, `libraryUser`, `fleet.images.calibre-web` |
 | `home-assistant` | The home-automation hub, in the host network namespace for discovery, its recorder on the shared cluster, SSO through a vendored component. | `env.sops` (location and keys), `exposeRemotely`, `fleet.images.home-assistant-llm` |
@@ -98,7 +100,7 @@ See the [template](../example-host/site/vault/modules/README.md) for platform fi
 | `wg-easy` | A WireGuard server and its admin UI; the tunnel port is forwarded by the router, and a peer reaches the forwarded ports and `tunnelHostPorts` at the LAN address. | `env.sops`, `fleet.images.wg-easy` (15.5.0 beside the control plane: its device patch, `stacks/daedalus/assets/device-keys.mjs`, checks the release and wg-easy does not start on another); `tunnelHostPorts` (optional) |
 
 The spine — everything above but the leaves (factorio, garage, grocy,
-intel-gpu-exporter, memos, metube, myspeed, stirling-pdf, verdaccio, wg-easy) — is
+intel-gpu-exporter, memos, metube, stirling-pdf, verdaccio, wg-easy) — is
 switched on in `example-host/`, with `stirling-pdf` as the one example
 leaf, so a host made from it is a box with a control plane to log
 in to. `nix/tests/all-modules` switches on the other leaves.
@@ -376,7 +378,7 @@ nix run .#prove-images -- /etc/nixos .     # on the server, from a checkout of t
 ```
 
 and a commit of the file. `tested/prove.sh` says what counts as proven; it takes
-only images a public module names in its `module.json` with a `repository`, and
+only images the public catalog names (`module.json` with a `repository`, or `app.json`), and
 says which it left and why. Whether a version opens the data of the one before,
 and from which one it may be reached, is written by hand (`data`, `comesFrom`).
 The first apps of a new home get their version and size from this file too: the

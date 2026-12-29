@@ -30,6 +30,7 @@
 
 let
   cfg = config.fleet;
+  ruleWord = import ../../platform/lib/rule-word.nix { inherit lib; };
 
   # Certificates come from the domain's DNS host. A site with no such account
   # yet is served with Traefik's own certificate, which a browser warns about.
@@ -484,7 +485,7 @@ in
               let
                 parts =
                   lib.optional (w != null && w.authBypassRule != null) "(${w.authBypassRule})"
-                  ++ lib.optional (w != null && w.healthPath != null) "Path(`${w.healthPath}`)";
+                  ++ lib.optional (w != null && w.healthPath != null) "Path(${ruleWord w.healthPath})";
               in
               lib.optionalAttrs (parts != [ ]) {
                 BypassAuthenticationRule = lib.concatStringsSep " || " parts;

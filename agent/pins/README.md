@@ -1,11 +1,13 @@
 # A pin
 
 One version of an app, a program or an image, by its fingerprints. There is one
-format, and three files speak it:
+format, and four files speak it:
 
 - **The list of tested versions** (`nix/tested/list.json`). It is built into every
   Daedalus for its first day, and travels by itself after that.
 - **The tools of a home** (`site/tools.json`, in the home's own repository).
+- **The versions of an app's own folder** (`versions.json` beside its `app.json`), for an
+  app that did not come with Daedalus.
 - **The Linux of the Mac**, which is one thing on the list of tested versions.
 
 A computer may be on a file like this for years. A word here never changes what it
@@ -45,7 +47,7 @@ means. The tests read the examples below, so they are right.
 | Word | What it says | Not said |
 |---|---|---|
 | `version` | It starts with a digit. An image's is its tag from the first digit on. | It must be. |
-| `from` | Where it is: an image's `repository:tag`, or a file's address. | The thing's own file says it (a tool's). |
+| `from` | Where it is: an image's `repository:tag`, or a file's address. | The thing's own file says it: a tool's, or an app's `app.json`, and then the tag is the version. |
 | `builds` | By system (`linux-x64`, `mac-arm64`, …): the fingerprint of the file, or of that system's own image, and what is downloaded, in bytes. `unpacked`: what it takes on the disk. | A system without a line has no build. |
 | `data` | Whether the versions it may come from can open the data once this one has: `none` (it keeps none), `same` (they can), `one-way` (they cannot). | `one-way`. So is a word a reader does not know. |
 | `comesFrom` | The oldest version that may move straight to this one. | Any. |

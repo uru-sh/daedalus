@@ -85,7 +85,7 @@ let
       {
         modules = { };
         platform = { };
-        warnings = [ ];
+        gone = { };
       };
 
   # site.json `modules.enabled` — the switches the control plane flips.
@@ -96,14 +96,16 @@ let
   # host's own files say, so an old document changes nothing. A named id becomes a definition
   # of `fleet.modules.<id>.enable` at priority 60 — stronger than the plain
   # definition in `modules.json`, host Nix or a stack default,
-  # weaker than a `mkForce` a host writes on purpose. Two things are refused
-  # at eval rather than crashing it: an id no imported module declares (a
-  # document from a box that runs a stack this one lacks), and a structural
-  # module switched off (below).
+  # weaker than a `mkForce` a host writes on purpose. Refused at eval: a structural module
+  # switched off (below). An id with no folder here is told and passed over.
   siteSwitches = (siteDoc.modules or { }).enabled or { };
   declaredSwitches = builtins.attrNames options.fleet.modules;
   knownSwitches = lib.filterAttrs (id: _: builtins.elem id declaredSwitches) siteSwitches;
-  unknownSwitches = builtins.attrNames (removeAttrs siteSwitches declaredSwitches);
+  # On in the site, and its folder is not here: its data stays, and whoever had
+  # it on is told. The rest of the home goes on.
+  gone = lib.attrNames (
+    lib.filterAttrs (_: on: on) (policy.gone // removeAttrs siteSwitches declaredSwitches)
+  );
   structuralOff = builtins.attrNames (
     lib.filterAttrs (id: on: !on && builtins.elem id cfg.structuralModules) knownSwitches
   );
@@ -132,7 +134,14 @@ let
   # writer moves, and a value the operator never moved stays in modules.json.
   inherit (policy) platform;
   baseOf = key: lib.mapAttrs (_: s: s.${key}) (lib.filterAttrs (_: s: s ? ${key}) platform);
-  webAll =
+  # What the site says of an app that does not run here waits for it.
+  waits =
+    id:
+    policy.gone ? ${id}
+    ||
+      (options.fleet.modules ? ${id}.settings && lib.isOption options.fleet.modules.${id}.settings)
+      && !(cfg.planned ? ${id});
+  webAll = lib.filterAttrs (id: _: !waits id) (
     siteWeb
     // lib.mapAttrs (
       id: label:
@@ -140,7 +149,8 @@ let
         w = siteWeb.${id} or { };
       in
       w // lib.optionalAttrs (w.label or null == null) { inherit label; }
-    ) (baseOf "label");
+    ) (baseOf "label")
+  );
   webOverride =
     w:
     lib.optionalAttrs (w.label or null != null) {
@@ -487,7 +497,7 @@ in
     })
     {
       fleet.modules = policy.modules;
-      inherit (policy) warnings;
+      warnings = map (id: lib.replaceStrings [ "{name}" ] [ id ] cfg.folders.gone) gone;
       assertions = lib.mapAttrsToList (id: _: {
         assertion = !(builtins.elem id cfg.structuralModules) || cfg.modules.${id}.enable;
         message = "site/modules.json modules.${id}.enabled cannot disable a structural module";
@@ -660,10 +670,6 @@ in
           }
         ) cfg.httpSelections
         ++ [
-          {
-            assertion = unknownSwitches == [ ];
-            message = "site.json modules.enabled names modules this host does not import: ${lib.concatStringsSep ", " unknownSwitches}. Switch them from a host that runs them, or remove the entries.";
-          }
           {
             assertion = structuralOff == [ ];
             message = "site.json modules.enabled switches off structural modules: ${lib.concatStringsSep ", " structuralOff}. These are in fleet.structuralModules; a running box cannot do without them.";

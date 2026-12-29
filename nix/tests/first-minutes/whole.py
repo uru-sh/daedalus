@@ -32,7 +32,7 @@ for run in range(RUNS):
 
 print("TIMES " + json.dumps(took))
 
-# MySpeed is not here: it ends when it does not reach the internet, and this
+# Only an app that lives without the internet can be here: this
 # network has none.
 with subtest("another app beside it"):
     for app in ["stirling-pdf"]:

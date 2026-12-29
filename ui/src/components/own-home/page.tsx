@@ -122,13 +122,14 @@ function AppRow({
       data-app={app.id}
       data-stands={stands}
     >
-      <IconTile src={`/icon-${app.id}.svg`} size={44} className="self-start" />
+      <IconTile src={app.icon} size={44} className="self-start" />
       <div className="min-w-0 flex-1">
         <h3 className="m-0 text-body font-semibold">{app.name}</h3>
         <p className="m-0 mt-0.5 text-pretty text-ui text-muted-foreground">{app.does}</p>
-        {stands === 'offered' && (
+        {stands === 'offered' && app.memory > 0 && (
           <p className="m-0 mt-1 text-note text-muted-foreground tabular-nums">
-            {sizeOf(app.download)} to download, up to {sizeOf(app.memory)} of memory
+            {app.download > 0 && `${sizeOf(app.download)} to download, `}up to {sizeOf(app.memory)}{' '}
+            of memory
           </p>
         )}
         {stands === 'runs' && address === null && (
@@ -141,6 +142,11 @@ function AppRow({
             {home.doing ?? 'Starting'}
           </p>
         )}
+        {app.says.map((s) => (
+          <p key={s} className="m-0 mt-1 text-note text-muted-foreground">
+            {s}.
+          </p>
+        ))}
         {problem !== null && !waits && (
           <p className={`${ERROR_NOTE} mt-2`}>
             {problem}

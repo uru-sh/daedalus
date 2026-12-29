@@ -2,23 +2,25 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import twoComputers from "./src/data/two-computers.json" with { type: "json" };
 
-/** The integrations page is a claim about nix/modules, so the build checks it: every module
+/** The integrations page is a claim about nix/modules, so the build checks it: every other module
  * directory is on the page, and every catalog tile names one that exists. A module that lands, or
  * one that moves out, fails the build until src/data/services.ts says so. */
 function inventory(): Plugin {
   return {
     name: "daedalus-inventory",
     async buildStart() {
-      const { SERVICES, SHOWN } = await import("./src/data/services.ts");
+      const { SERVICES } = await import("./src/data/services.ts");
       const icons = readdirSync(new URL("./src/assets/icons", import.meta.url)).map((f) => f.replace(/\.[^.]+$/, ""));
-      const noIcon = SHOWN.filter((x) => !icons.includes(x.id)).map((x) => x.id);
+      const noIcon = SERVICES.filter((x) => !x.hidden && !icons.includes(x.id)).map((x) => x.id);
       if (noIcon.length > 0) throw new Error(`no vendored icon for: ${noIcon.join(", ")}`);
-      const dirs = readdirSync(new URL("../nix/modules", import.meta.url), { withFileTypes: true })
-        .filter((d) => d.isDirectory())
+      const modules = new URL("../nix/modules/", import.meta.url);
+      // A folder with an app.json says itself what the page shows (src/data/folders.ts).
+      const dirs = readdirSync(modules, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && !existsSync(new URL(`${d.name}/app.json`, modules)))
         .map((d) => d.name);
       const named = new Set(SERVICES.flatMap((s) => (s.module ? [s.module] : [])));
       const missing = dirs.filter((d) => !named.has(d));

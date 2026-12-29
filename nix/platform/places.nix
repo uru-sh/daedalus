@@ -63,7 +63,8 @@ in
       lib.mapAttrsToList (
         id: names:
         lib.mapAttrsToList (name: p: {
-          assertion = fleet.moduleDefinitions ? ${id} && folders fleet.moduleDefinitions.${id} ? ${name};
+          # Of an app that is not here the place is kept, as its data is.
+          assertion = !(fleet.moduleDefinitions ? ${id}) || folders fleet.moduleDefinitions.${id} ? ${name};
           message = "fleet.places.${id}.${name}: no app has this folder";
         }) names
         ++ lib.mapAttrsToList (name: p: {

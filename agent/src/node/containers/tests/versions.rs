@@ -1,7 +1,7 @@
 //! What the list of tested versions does with the apps that run.
 
 use super::*;
-use crate::node::containers::tested::{self, Tested};
+use crate::node::containers::tested::Tested;
 use daedalus_pins::List;
 use std::sync::Arc;
 
@@ -68,7 +68,7 @@ fn an_app_is_brought_by_its_fingerprint_and_never_by_its_tag() {
     let list = crate::node::tested::list();
     let mut all = list.things.values().map(|t| &t.now);
     let shipped = all.find(|r| r.builds.contains_key("linux-x64")).unwrap();
-    let image = tested::reference(shipped, "linux-x64").unwrap();
+    let image = shipped.image("linux-x64").unwrap();
     let mut a = app("a", 'a');
     a["runs"]["web"]["image"] = json!(image);
     let p = plan(&[("a", a)]);

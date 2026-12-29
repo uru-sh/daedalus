@@ -1,0 +1,45 @@
+{
+  "version": 5,
+  "id": "notes",
+  "name": "Notes",
+  "about": "Keeps what you write.",
+  "category": "household",
+  "things": {
+    "notes": {
+      "from": {
+        "kind": "image",
+        "at": "docker.io/example/notes"
+      },
+      "source": {
+        "kind": "github",
+        "at": "example/notes"
+      }
+    },
+    "db": {
+      "from": {
+        "kind": "image",
+        "at": "docker.io/example/notes"
+      },
+      "source": {
+        "kind": "github",
+        "at": "example/notes"
+      }
+    }
+  },
+  "runs": {
+    "notes": {
+      "internet": true
+    },
+    "db": {
+      "internet": true
+    }
+  },
+  "addresses": {
+    "web": {
+      "run": "notes",
+      "port": 8080,
+      "signIn": "home",
+      "health": "/"
+    }
+  }
+}

@@ -98,7 +98,12 @@ let
       inherit (w) hostname;
       healthPath = w.healthPath or null;
     }) config.fleet.webApps;
-    settingOf = id: name: config.fleet.modules.${id}.${name} or null;
+    settingOf =
+      id: name:
+      let
+        cfg = config.fleet.modules.${id};
+      in
+      cfg.${name} or cfg.settings.${name} or definitions.${id}.settings.${name}.default or null;
   };
   # What uses an account: the modules, stacks and platform parts whose files
   # define one of its vault entries, where that definition is live.
@@ -169,6 +174,13 @@ in
     type = lib.types.attrsOf lib.types.raw;
     internal = true;
     default = { };
+  };
+  options.fleet.done = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    internal = true;
+    readOnly = true;
+    description = "The jobs that are done here, by an app that is on or by the platform itself.";
+    default = given ++ lib.attrNames roles;
   };
   options.fleet.offers = lib.mkOption {
     type = lib.types.attrsOf lib.types.raw;

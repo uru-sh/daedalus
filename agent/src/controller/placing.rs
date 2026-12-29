@@ -8,13 +8,16 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
+use daedalus_pins::List;
 use daedalus_plan::document::{Filled, Need, Plan};
 use daedalus_plan::resolve::{resolve, Choices, Input};
 use daedalus_plan::rows::{self, Home, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::controller::folders::folders;
 use crate::node::containers::tested;
 
 /// The export, as the host writes it.
@@ -31,6 +34,13 @@ pub struct Placing {
     #[serde(default)]
     pub models: bool,
     pub apps: BTreeMap<String, Entry>,
+    /// The versions of the home's own folders, which no list has.
+    #[serde(skip, default = "own")]
+    own: Option<Arc<List>>,
+}
+
+fn own() -> Option<Arc<List>> {
+    Some(Arc::clone(&folders().versions))
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -258,15 +268,17 @@ impl Placing {
         if !why.is_empty() {
             return Err(why);
         }
-        let (list, own) = (crate::node::tested::list(), crate::node::tested::built_in());
+        use crate::node::tested::{built_in, list};
+        let lists = [list(), built_in()].into_iter().chain(self.own.clone());
+        let lists: Vec<_> = lists.collect();
+        let lists: Vec<&List> = lists.iter().map(|l| &**l).collect();
         // The app's own files travel in the plan.
         for (app, entry) in &mut plan.apps {
             if let Some(processor) = processor {
                 for run in entry.runs.values_mut() {
-                    run.image =
-                        tested::on(&[&list, &own], &run.image, processor).ok_or_else(|| {
-                            vec![format!("{}.", tested::no_build(&entry.name, processor))]
-                        })?;
+                    run.image = tested::on(&lists, &run.image, processor).ok_or_else(|| {
+                        vec![format!("{}.", tested::no_build(&entry.name, processor))]
+                    })?;
                 }
             }
             for file in entry.files.values_mut() {

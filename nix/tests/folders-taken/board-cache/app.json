@@ -1,0 +1,14 @@
+{
+  "version": 5,
+  "id": "board-cache",
+  "name": "Board cache",
+  "about": "Has a name of the home's own module.",
+  "category": "household",
+  "things": {
+    "board-cache": {
+      "from": { "kind": "image", "at": "docker.io/example/board-cache" },
+      "source": { "kind": "github", "at": "example/board-cache" }
+    }
+  },
+  "runs": { "board-cache": { "internet": true } }
+}

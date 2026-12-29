@@ -1,0 +1,149 @@
+//! Every app this home knows, from its folder: the ones Daedalus comes with,
+//! which the program carries (build.rs `folders`), and the home's own. They are
+//! read once, when it starts. Nothing here or behind it knows an app by name.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
+
+use anyhow::{Context, Result};
+use daedalus_folders::{walk, From, Index, Root, Tree};
+use daedalus_pins::{List, FORMAT};
+use daedalus_plan::folder;
+use serde::Serialize;
+use serde_json::Value;
+
+/// `name length bytes` for each file, compressed.
+static OURS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/folders.bin"));
+/// Where the home's own are, as a PATH: `site/apps` of a home without NixOS
+/// (home.rs), and on NixOS what it evaluated (stacks/daedalus/controller.nix).
+pub const OWN: &str = "DAEDALUS_FOLDERS";
+
+pub struct Folders {
+    pub index: Index,
+    /// What the resolver reads for each, by ID.
+    pub manifests: BTreeMap<String, Value>,
+    /// What the home's own say of their versions, as the tested list says it
+    /// of ours. It is never fetched, so it has no day.
+    pub versions: Arc<List>,
+}
+
+/// What a page needs to name an app: nothing of it is a secret.
+#[derive(Clone, Debug, Serialize)]
+pub struct Named {
+    pub id: String,
+    pub name: String,
+    pub about: String,
+    /// The place it stands in (contract, "category").
+    pub category: String,
+    /// Its name on the network, where it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// What this home does not do for it yet.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub says: Vec<String>,
+}
+
+pub fn folders() -> &'static Folders {
+    static ALL: OnceLock<Folders> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let own = std::env::var_os(OWN).unwrap_or_default();
+        let all = Folders::read(std::env::split_paths(&own));
+        for p in &all.index.problems {
+            tracing::warn!(folder = p.folder, "{}", p.says);
+        }
+        all
+    })
+}
+
+impl Folders {
+    pub(crate) fn read(own: impl Iterator<Item = PathBuf>) -> Self {
+        let ours = packed(OURS).expect("the folders this program carries");
+        let own = own.filter(|at| at.is_absolute());
+        let roots: Vec<_> = std::iter::once(Root::packed(From::Daedalus, ours))
+            .chain(own.map(|at| Root::on_disk(From::Own, &at)))
+            .collect();
+        let mut index = walk(&roots);
+        let manifests = folder::manifests(&mut index);
+        let own = index.apps.values().filter(|e| e.from == From::Own);
+        let versions = List {
+            format: FORMAT,
+            made: String::new(),
+            until: String::new(),
+            things: own.flat_map(folder::versions).collect(),
+        };
+        Self {
+            index,
+            manifests,
+            versions: Arc::new(versions),
+        }
+    }
+
+    pub fn named(&self) -> Vec<Named> {
+        let named = |e: &daedalus_folders::Entry| Named {
+            id: e.app.id.clone(),
+            name: e.app.name.clone(),
+            about: e.app.about.clone(),
+            category: e.app.category.rail().into(),
+            host: None,
+            says: e.not_yet(),
+        };
+        self.index.apps.values().map(named).collect()
+    }
+
+    /// An app's or a group's picture, and what kind it is.
+    pub fn picture(&self, id: &str) -> Option<(&'static str, &[u8])> {
+        let app = self.index.apps.get(id).map(|e| (e.icon, &e.picture));
+        let group = || self.index.groups.get(id).map(|g| (g.icon, &g.picture));
+        let (name, bytes) = app.or_else(group)?;
+        let kind = match name.ends_with(".svg") {
+            true => "image/svg+xml",
+            false => "image/png",
+        };
+        Some((kind, bytes))
+    }
+}
+
+fn packed(bytes: &[u8]) -> Result<Tree> {
+    let mut from = flate2::read::GzDecoder::new(bytes);
+    let mut files = Tree::new();
+    while let Some(name) = super::home::pages::part(&mut from)? {
+        let bytes = super::home::pages::part(&mut from)?.context("a file without its text")?;
+        files.insert(String::from_utf8(name)?, bytes);
+    }
+    Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Beside ours, a folder that nothing in this repository knows by name.
+    pub(crate) fn unknown() -> Folders {
+        let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/tests/folders");
+        Folders::read(std::iter::once(at.into()))
+    }
+
+    #[test]
+    fn ours_are_carried_whole() {
+        let carried = packed(OURS).unwrap();
+        assert!(carried.keys().all(|name| !name.ends_with("AGENTS.md")));
+        let all = Folders::read(std::iter::empty());
+        assert_eq!(all.index.problems, []);
+        assert_eq!(all.manifests.len(), all.index.apps.len());
+        for id in all.index.apps.keys() {
+            assert!(!all.picture(id).unwrap().1.is_empty(), "{id}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_folder_has_its_name_and_its_picture() {
+        let all = unknown();
+        assert_eq!(all.index.problems, []);
+        let named = all.named();
+        let notes = named.iter().find(|n| n.id == "notes").unwrap();
+        assert_eq!(notes.name, "Notes");
+        assert_eq!(all.picture("notes").unwrap().0, "image/svg+xml");
+        assert!(all.picture("nobody").is_none());
+    }
+}

@@ -1017,6 +1017,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// The last is in its folder's own words (folder.rs), and not of the catalog.
     const APPS: [&str; 12] = [
         "calibre-web",
         "cleanuparr",
@@ -1024,12 +1025,12 @@ mod tests {
         "healthchecks",
         "janitorr",
         "metube",
-        "myspeed",
         "n8n",
         "recyclarr",
         "ryot",
         "seerr",
         "stirling-pdf",
+        "notes",
     ];
 
     /// A site with every app of the catalog that is only data.
@@ -1039,8 +1040,13 @@ mod tests {
         let mut images = Map::new();
         let mut apps = Map::new();
         for id in APPS {
-            let source = std::fs::read_to_string(catalog.join(id).join("module.json")).unwrap();
-            let m = manifest::parse(id, &source).unwrap();
+            let m = match id {
+                "notes" => crate::folder::tests::notes(),
+                _ => {
+                    let source = std::fs::read_to_string(catalog.join(id).join("module.json"));
+                    manifest::parse(id, &source.unwrap()).unwrap()
+                }
+            };
             for (_, c) in records(&m["components"]) {
                 let reference = format!(
                     "{}:1.0@sha256:{}",
@@ -1721,7 +1727,7 @@ mod tests {
         ] {
             assert_eq!(file_says(text, &more).unwrap_err(), [format!("seerr: {why}")]);
         }
-        for bad in ["a\"b", "it's", "a\nb", "a\\"] {
+        for bad in ["a\"b", "it's", "a\\"] {
             let more = [
                 ("/modules/seerr/settings", title.clone()),
                 ("/apps/seerr/settings", json!({"title": bad})),
@@ -1735,12 +1741,27 @@ mod tests {
 
     #[test]
     fn a_variable_with_a_secret_is_one_line() {
-        let text = json!({"type": "string", "scope": "box", "label": "x", "default": "a\nA=b"});
-        let more = [("/modules/ryot/settings/note", text)];
-        assert!(asked("@setting.note@", &more).is_ok());
+        assert!(asked("a\nA=b", &[]).is_ok());
         assert_eq!(
-            asked("@setting.note@ @secret.admin@", &more).unwrap_err(),
+            asked("a\nA=b @secret.admin@", &[]).unwrap_err(),
             ["ryot: runs.ryot.environment.A has a secret in it, so it is one line"]
+        );
+    }
+
+    /// Whatever it goes into, what a person chose stays one value.
+    #[test]
+    fn a_setting_is_one_line() {
+        let spec = json!({"type": "string", "scope": "box", "label": "x", "default": "a"});
+        let more = |value: &str| {
+            [
+                ("/modules/ryot/settings/note", spec.clone()),
+                ("/apps/ryot/settings", json!({"note": value})),
+            ]
+        };
+        assert!(asked("@setting.note@", &more("a b")).is_ok());
+        assert_eq!(
+            asked("@setting.note@", &more("a\nA=b")).unwrap_err(),
+            ["ryot: the setting note is not valid: it takes a string"]
         );
     }
 

@@ -164,6 +164,12 @@ impl Release {
         self.builds.values().try_for_each(Build::check)
     }
 
+    /// Its image for `system`, as a plan and a host's lock name it.
+    pub fn image(&self, system: &str) -> Option<String> {
+        let build = self.builds.get(system)?;
+        Some(format!("{}@{}", self.from.as_ref()?, build.digest))
+    }
+
     /// Whether a reader that can do `can` can work with it.
     pub fn known(&self, can: &[&str]) -> bool {
         self.needs.iter().all(|n| can.contains(&n.as_str()))

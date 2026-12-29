@@ -120,7 +120,7 @@ export type SchedulePreset = (typeof SCHEDULE_PRESETS)[number]
  * name, 1..59, and NEVER 0.
  *
  * Never 0 is the whole point, and it is a scar rather than a preference.
- * myspeed runs its speedtest at :00:00, which saturates the uplink and takes
+ * A speed test runs at :00:00, which saturates the uplink and takes
  * house-wide DNS down with it for a couple of minutes; a job that lands there
  * fails to resolve anything and can still report success — that is exactly how
  * the RSS digest failed silently for three days. So the range starts at 1.

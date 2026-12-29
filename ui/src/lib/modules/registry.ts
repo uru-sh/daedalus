@@ -36,6 +36,10 @@ export function moduleById(id: string): ModuleManifest | undefined {
   return MODULES.find((m) => m.id === id)
 }
 
+/** Whether a page of ours or of a module draws this tab; one that none draws is the generic page's. */
+export const isDrawn = (id: string, tab: string): boolean =>
+  moduleById(id)?.tabs.some((t) => t.id === tab) === true || drawnBy(id, tab).length > 0
+
 /** The tab a request for this module resolves to. '' for an unknown module. */
 export function resolveModuleTab(id: string, tab: string | undefined): string {
   const spec: PageSpec | undefined = moduleById(id)

@@ -1,0 +1,7 @@
+{
+  "id": "lamp",
+  "things": {
+    "lamp": { "from": { "kind": "image", "at": "ghcr.io/b/lamp" } },
+    "db": { "from": { "kind": "image", "at": "ghcr.io/b/db" } }
+  }
+}

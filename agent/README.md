@@ -161,7 +161,12 @@ server's (`src/controller/home.rs`, which has the table of its folders).
   the browser makes no passkey.
 - **The first apps** are those of `src/controller/home/starters.json`, carried
   by the runner of every computer (`src/controller/home/apps.rs`). Their versions
-  and sizes are the tested ones, in `nix/tested/list.json` and nowhere else.
+  and sizes are the tested ones, in `nix/tested/list.json` and nowhere else. An
+  app that is a folder with an `app.json` is there by itself with the name, the
+  words and the picture its folder has, and `starters.json` only puts some first.
+  The home's own folders are in `apps/` of its settings
+  (`src/controller/folders.rs`); both are read by the crate `folders`, which
+  `daedalus-plan index` prints for NixOS.
 - **AI models** answer at one address, as OpenAI does, from whichever computer of
   the home allows it ("Run models", asked on each computer). There is no LiteLLM:
   `src/controller/home/models.rs` knows what each computer has, and
@@ -952,6 +957,7 @@ daedalus-agent allow [on NAME | off NAME]
                                     what the server may use this machine for; without words, the list
 daedalus-agent containers on|off|status
                                     (Linux, macOS) whether this machine runs apps for the box, and which run
+daedalus-agent check FOLDER         is this folder an app? What is wrong in it, in words
 daedalus-agent containers check FILE | apply FILE | undo
                                     (Linux, macOS, root) a machine's plan: could it run, run it, go back
 daedalus-agent containers update APP

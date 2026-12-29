@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "scribe",
+  "kind": "app",
+  "name": "Scribe",
+  "icon": "assets/scribe.png",
+  "settings": {
+    "authGroups": {"type": "stringList", "scope": "box", "label": "Who may open it", "default": ["admins"]}
+  },
+  "needs": {
+    "login": {"role": "sign-in", "version": 1, "missing": "block", "reason": "It has no login of its own."},
+    "http": {"role": "ingress", "version": 1, "missing": "block", "reason": "Somebody opens it."}
+  },
+  "resources": {
+    "words": {"kind": "state", "uid": 0, "target": "/words"}
+  },
+  "components": {
+    "server": {"project": "example/scribe", "repository": "docker.io/example/scribe", "pin": "scribe"}
+  },
+  "runs": {
+    "scribe": {"component": "server", "mounts": ["words"], "environment": {}}
+  },
+  "services": {
+    "web": {
+      "run": "scribe", "port": 8080, "healthPath": "/healthz",
+      "reach": "home", "signIn": "box", "groups": "authGroups",
+      "description": "An example"
+    }
+  }
+}

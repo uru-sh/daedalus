@@ -50,11 +50,11 @@ const sw = (id: string, running: boolean, desired = running, switched = false): 
 
 const catalog: Catalog = {
   entries: {
-    myspeed: entry({
-      name: 'MySpeed',
+    speedtest: entry({
+      name: 'Speedtest',
       enabled: false,
-      impact: { runs: ['myspeed'], units: [] },
-      retained: { state: ['myspeed'], databases: [], slots: [] },
+      impact: { runs: ['speedtest'], units: [] },
+      retained: { state: ['speedtest'], databases: [], slots: [] },
       setup: [
         {
           id: 'schedule',
@@ -110,21 +110,21 @@ describe('the catalog', () => {
     expect(s.packages.map((x) => x.id)).toEqual(['media'])
     expect(s.apps.map((x) => x.id)).toEqual([
       'litellm',
-      'myspeed',
       'open-webui',
       'ryot',
       'seerr',
+      'speedtest',
       'tv',
     ])
   })
 
   it('reads the draft over the export', () => {
-    expect(stateOf('myspeed', at('myspeed'), [sw('myspeed', false, true)])).toEqual({
+    expect(stateOf('speedtest', at('speedtest'), [sw('speedtest', false, true)])).toEqual({
       running: false,
       desired: true,
       structural: false,
     })
-    expect(stateOf('myspeed', at('myspeed'), []).desired).toBe(false)
+    expect(stateOf('speedtest', at('speedtest'), []).desired).toBe(false)
   })
 
   it('refuses an install while a blocking need is unmet, unless the draft brings it', () => {
@@ -134,9 +134,9 @@ describe('the catalog', () => {
     expect(p.unmet.map((n) => n.target)).toEqual(['litellm'])
     expect(p.degraded.map((n) => n.target)).toEqual(['pgvector'])
     expect(installPreview(owui, [sw('litellm', false, true)]).refused).toBe(false)
-    const speed = installPreview(at('myspeed'), [])
+    const speed = installPreview(at('speedtest'), [])
     expect(speed.refused).toBe(false)
-    expect(speed.runs).toEqual(['myspeed'])
+    expect(speed.runs).toEqual(['speedtest'])
     expect(speed.setup[0]?.values).toEqual({ cron: '7 * * * *' })
   })
 
@@ -147,9 +147,9 @@ describe('the catalog', () => {
     const tv = removePreview('tv', catalog)
     expect(tv?.refused).toBe(false)
     expect(tv?.degrading.map((d) => d.id)).toEqual(['ryot'])
-    const speed = removePreview('myspeed', catalog)
-    expect(speed?.retained.state).toEqual(['myspeed'])
-    expect(keepsData(at('myspeed').retained)).toBe(true)
+    const speed = removePreview('speedtest', catalog)
+    expect(speed?.retained.state).toEqual(['speedtest'])
+    expect(keepsData(at('speedtest').retained)).toBe(true)
     expect(keepsData(at('tv').retained)).toBe(false)
     expect(removePreview('nope', catalog)).toBeNull()
     expect(dependentsOf('litellm', catalog).map((d) => d.id)).toEqual(['tracker-mcp'])

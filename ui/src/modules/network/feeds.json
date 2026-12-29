@@ -24,9 +24,6 @@
     "repo": "thecfu/gluetun-exporter",
     "notesWhenUnknown": true
   },
-  "myspeed": {
-    "repo": "gnmyt/myspeed"
-  },
   "intercept": {
     "repo": "mitmproxy/mitmproxy"
   },

@@ -17,7 +17,11 @@ let
   # Every app of this home that is no folder, whoever brought it: the engine's,
   # the home's own modules and those its configuration imports itself. Each has
   # its name first.
-  others = lib.foldl' (all: some: all // some) { } options.fleet.moduleDefinitions.definitions;
+  others =
+    let
+      said = options.fleet.moduleDefinitions;
+    in
+    (lib.mergeDefinitions said.loc said.type said.definitionsWithLocations).mergedValue;
   compare = import ../lib/manifest/others.nix { inherit lib; };
   # The computers of today's NixOS homes (agent/folders, `PLATFORMS`).
   platform = if pkgs.stdenv.hostPlatform.isAarch64 then "linux-arm64" else "linux-x64";

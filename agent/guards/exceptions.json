@@ -1233,7 +1233,7 @@
     "metube: nix/tests/first-minutes/whole.py": 2,
     "metube: nix/tests/folder-disk-vm.nix": 8,
     "metube: nix/tests/parts.nix": 2,
-    "metube: nix/tests/plan.nix": 38,
+    "metube: nix/tests/plan.nix": 35,
     "metube: ui/public/icon-metube.svg": 1,
     "metube: ui/src/components/own-home/words.test.ts": 2,
     "metube: ui/src/lib/modules/infrastructure.test.ts": 1,

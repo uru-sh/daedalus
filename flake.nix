@@ -116,6 +116,10 @@
         vmtest-fence = import ./nix/tests/fence-vm { inherit pkgs; };
         vmtest-wg-dns = import ./nix/tests/wg-dns-vm.nix { inherit pkgs; };
         vmtest-observe = import ./nix/tests/observe-vm.nix { inherit pkgs; };
+        vmtest-hung-restart = import ./nix/tests/hung-restart-vm.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/example-host;
+        };
         vmtest-exit-move = import ./nix/tests/exit-move-vm.nix { inherit pkgs; };
         vmtest-exit = import ./nix/tests/exit-vm { inherit pkgs; };
         vmtest-engine-update = import ./nix/tests/engine-update-vm { inherit pkgs; };

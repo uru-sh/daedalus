@@ -18,6 +18,7 @@
   { "name": "engine-update", "days": 14, "release": false, "what": "The update of the engine as its button starts it, on a disposable server: the switch, a control plane that does not come back, and the way back to the version before." },
 
   { "name": "container-unit", "days": 30, "release": false, "what": "The unit every container has: it starts without root, comes back by itself when killed or gone, and stays stopped when stopped. Worth a run after nixpkgs moves." },
+  { "name": "hung-restart", "days": 30, "release": false, "what": "A restart that a program holds up is forced after five minutes, a program that is only slow is waited for, and the limit arrives with a switch that restarts nothing." },
   { "name": "fence", "days": 30, "release": false, "what": "A fenced network of its own: who may join it, and that it comes back after its owner fails. Run it before changing the owner. No request leaves the computer." },
   { "name": "exit", "days": 30, "release": false, "what": "A way out over WireGuard with a DNS resolver, both disposable: source addresses, bridge names, peer ports, control and metrics before and after the tunnel is lost, the exporter restarted and the network renewed. Its storage is a stand-in: check real databases and object stores apart. It pulls images by digest; compare both in `exit-vm/default.nix` with what your server runs." },
   { "name": "exit-move", "days": 30, "release": false, "what": "An app without ports moved to another network under the real NixOS switch." },

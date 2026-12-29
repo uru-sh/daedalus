@@ -67,8 +67,8 @@ fn a_computer_that_joined_with_an_older_agent_is_served_as_before() {
 }
 
 /// The real thing: `OLD_AGENT` names a released binary of before 0.52, which
-/// joins this server from a config.toml of its own, and starts again from one
-/// this release wrote.
+/// joins this server from a config.toml of its own, and starts again from what
+/// an update to this release and back left.
 #[test]
 #[ignore = "needs OLD_AGENT, a released agent"]
 fn a_released_older_agent_joins_and_comes_back() {
@@ -132,8 +132,9 @@ fn a_released_older_agent_joins_and_comes_back() {
         });
         let heard = ctl.registry.get(&n.id, true).unwrap().hello.unwrap();
         assert!(heard.offers("models") && heard.offers("inventory"));
-        // This release was there for a moment and wrote the file its way.
-        let cfg: Config = toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        std::fs::write(&file, toml::to_string_pretty(&cfg).unwrap()).unwrap();
+        // This release was there for a moment, and went back.
+        crate::node::moved::files(&file).unwrap();
+        crate::core::config::load_at(&file).unwrap();
+        crate::node::moved::back(&file).unwrap();
     }
 }

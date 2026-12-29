@@ -22,8 +22,9 @@ if [ "${1:-}" = --set ]; then
     fi
     where="$(where "$(field needs)")"
     # A Nix check reads every host at once and takes 13 GB: one at a time on a computer.
+    # (bash 3.2 calls an empty list unset: hence the + below.)
     turn=(); if [ "$(field needs)" = nix ] && command -v flock >/dev/null; then turn=(flock "$cache/nix.lock"); fi
-    step() { if [ "$where" = here ]; then "${turn[@]}" bash -euo pipefail -c "$(field run)"; else contained "$where" "$set" "$(field run)"; fi; }
+    step() { if [ "$where" = here ]; then ${turn[@]+"${turn[@]}"} bash -euo pipefail -c "$(field run)"; else contained "$where" "$set" "$(field run)"; fi; }
     start=$SECONDS
     if [ -n "${GITHUB_ACTIONS:-}" ]; then
       echo "::group::$name"

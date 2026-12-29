@@ -27,7 +27,10 @@ guard!(
     waits,
     "agent/src/exec.rs waits for a program, with a time limit."
 );
-guard!(clocks, "The time is asked in agent/src/time.rs.");
+guard!(
+    clocks,
+    "The time is asked in agent/src/time.rs, and in agent/core/src/time.rs."
+);
 guard!(systems, "Which system this is, is asked in agent/src/os/.");
 guard!(
     arrows,

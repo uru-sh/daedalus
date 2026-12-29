@@ -1,0 +1,2 @@
+FROM docker.io/library/rust:1.95.0-bookworm
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables iproute2 conntrack iputils-ping tcpdump procps >/dev/null && rm -rf /var/lib/apt/lists/*

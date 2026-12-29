@@ -228,6 +228,11 @@ pub struct NodeSummary {
     pub pairing_code: Option<String>,
     /// The last line heard from it, RFC 3339 UTC.
     pub last_seen: Option<String>,
+    /// Why its direct line is down; absent while it is connected, or never
+    /// had one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub away: Option<crate::link::Away>,
     pub hostname: Option<String>,
     pub os: Option<String>,
     pub arch: Option<String>,
@@ -1585,6 +1590,7 @@ pub(crate) mod tests {
             since: Some("2026-09-27T10:00:00Z".into()),
             pairing_code: None,
             last_seen: Some("2026-09-27T10:00:15Z".into()),
+            away: None,
             hostname: Some("PC".into()),
             os: Some("windows".into()),
             arch: Some("x86_64".into()),

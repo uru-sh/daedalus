@@ -180,7 +180,7 @@ pub fn project(
             .filter(|s| !light && s.kind == NodeKind::Agent)
             .and_then(|s| s.claude.as_ref());
         let device = n.device.filter(|_| light);
-        let row = json!({
+        let mut row = json!({
         "id":n.id,"publicKey":n.public_key,"fingerprint":fp,"state":n.state,
         "hostname":n.hostname,"name":name,"netName":net_name,"namedByHousehold":reserved,
         "os":n.os,"arch":n.arch,"agentVersion":s.and_then(|s|s.agent_version.as_deref()).unwrap_or(&n.agent_version),
@@ -190,6 +190,9 @@ pub fn project(
         "policy":policy,"policyChangedBy":n.policy_changed_by,"policyChangedAt":optional(n.policy_changed_at.as_deref())?,
         "connected":connected,"claude":claude,"lastSeenAgo":age,"light":light,"device":device
         });
+        if let Some(away) = s.and_then(|s| s.away) {
+            row["away"] = json!(away);
+        }
         result.insert((first, n.id), row);
     }
     Ok(result.into_values().collect())
@@ -215,6 +218,7 @@ mod tests {
             connected: true,
             since: None,
             pairing_code: None,
+            away: None,
             last_seen: Some(v["last_seen"].as_str().unwrap().into()),
             hostname: None,
             os: None,

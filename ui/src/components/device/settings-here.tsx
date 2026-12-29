@@ -1,3 +1,4 @@
+import type { LinkStatus } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { bytes, duration, num, pct } from '../../lib/format'
 import type { NodeRow } from '../../lib/repo/nodes'
@@ -94,6 +95,36 @@ const WAY = {
   unknown: { v: 'Not known' },
 } as const
 
+/** Why the line is down, as this computer says it of its home. */
+const HOME_AWAY = {
+  slept: 'This computer slept.',
+  quiet: 'Nothing was heard from your home any more.',
+  left: 'Your home hung up.',
+  'no-answer': 'Your home did not answer the direct line.',
+  unknown: '',
+} as const
+
+/** And as the home says it of the computer. */
+const ITS_AWAY = {
+  slept: 'Your home slept.',
+  quiet: 'Nothing was heard any more. It sleeps, is off or has no network.',
+  left: 'It hung up.',
+  'no-answer': 'It did not answer.',
+  unknown: '',
+} as const
+
+/** How the line goes now: which way, or that it is down and why. */
+export function goes(l: LinkStatus, n: NodeRow, here: boolean): LineRow[] {
+  const row = (v: string, sub: string) => [{ k: 'How it goes', v, ...(sub === '' ? {} : { sub }) }]
+  if (!here && n.connected === false)
+    return n.away === undefined ? [] : row('Not connected', ITS_AWAY[n.away])
+  const sub = l.away == null ? '' : HOME_AWAY[l.away]
+  if (here && !l.connected) return l.state === 'connecting' ? row('Calling your home', sub) : []
+  // One from before the line does not say.
+  if (l.way == null || (!here && n.connected === null)) return []
+  return [{ k: 'How it goes', ...WAY[l.way] }]
+}
+
 /** Everything about how it reaches the server. */
 export function Link({ v: { d, here } }: { v: View }) {
   const s = d.status
@@ -139,8 +170,7 @@ export function Link({ v: { d, here } }: { v: View }) {
           { k: 'Home', code: l.address },
           ...(l.found_via === null ? [] : [{ k: 'Found by', v: FOUND[l.found_via] }]),
           ...(l.since === null || !now ? [] : [{ k: 'Connected', v: <Ago at={l.since} /> }]),
-          // One from before the line does not say.
-          ...(l.way == null || !now ? [] : [{ k: 'How it goes', ...WAY[l.way] }]),
+          ...goes(l, n, here !== null),
           ...(l.error === null ? [] : [{ k: 'Last error', v: l.error }]),
           ...(l.rotated === null ? [] : [{ k: 'Your home’s key changed', v: l.rotated }]),
         ]),

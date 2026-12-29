@@ -24,7 +24,8 @@ hex = "0.4"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
-# iroh's own relay, exactly the version the line has (../core/Cargo.toml).
+# iroh's own relay. A newer 1.x serves computers with an older line, so the
+# server may be updated before them, once the lab (../lab) passes with their line.
 iroh-base = "=1.7.0"
 iroh-relay = { version = "=1.7.0", default-features = false, features = ["server"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "ring"] }

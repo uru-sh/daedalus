@@ -341,6 +341,12 @@ in
         group = "root";
       };
 
+      # A restart that hangs on a program that never stops is forced after this,
+      # whoever asked for it. systemd's own limit is 30 minutes, and a script that
+      # waits to force it is itself stopped by the restart. A server with 80
+      # containers stops in about one minute.
+      systemd.targets.reboot.unitConfig.JobTimeoutSec = "5min";
+
       # Inert unless armed (selfcheck.sh). After basic.target — the default —
       # and deliberately not after multi-user.target, so a boot that stalls
       # before it is still reached by the deadline. Never restarted by a

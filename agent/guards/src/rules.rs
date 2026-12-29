@@ -22,6 +22,7 @@ pub(crate) fn is_test(file: &str, only: &BTreeSet<String>) -> bool {
         || folder("tests")
         || folder("examples")
         || folder("interop")
+        || file.starts_with("agent/lab/")
         || only
             .iter()
             .any(|m| file == format!("{m}.rs") || file.starts_with(&format!("{m}/")))
@@ -79,7 +80,9 @@ pub fn waits(repo: &Repo) -> Files {
     code(repo, r"\.try_wait\(", &|f| f == "agent/src/exec.rs")
 }
 pub fn clocks(repo: &Repo) -> Files {
-    code(repo, r"\bSystemTime::now\(", &|f| f == "agent/src/time.rs")
+    code(repo, r"\bSystemTime::now\(", &|f| {
+        matches!(f, "agent/src/time.rs" | "agent/core/src/time.rs")
+    })
 }
 
 /// Cause 7: which system this is, is asked in `os/`.

@@ -1,12 +1,13 @@
 //! The link: every machine's one connection to the controller, the box's
-//! agent (PLAN, feature 13). A star — machines dial OUT to the controller
-//! and keep the connection; they never contact the app, and only the
-//! controller talks to the app, over its local socket (controller/api/). The link
+//! agent. Machines dial OUT to the controller and keep the connection; they
+//! never contact the app, and only the controller talks to the app, over its
+//! local socket (controller/api/). The link
 //! carries control messages only: who a machine is, how it is, what it
 //! runs, and the box's word back. Data-plane traffic (a model server's
 //! requests) never rides it.
 //!
-//! **Transport.** TLS 1.3 over TCP on every OS (tls.rs, over the pure-Rust
+//! **Transport.** TLS 1.3 on every OS, as a talk over the direct line
+//! (net/line.rs) where one is up and over TCP otherwise (tls.rs, over the pure-Rust
 //! primitives in crypto.rs), with mutual authentication by pinned ed25519
 //! keys: each end presents a self-signed certificate made from its
 //! identity key (cert.rs) and signs the handshake with it. No CA, no
@@ -16,8 +17,9 @@
 //!
 //! **Framing.** Newline-delimited JSON with the local API's envelope
 //! (wire.rs), lines at most `MAX_LINE`; the protocol version rides the
-//! first request. Heartbeats both ways every `HEARTBEAT`; a side that hears
-//! nothing for `DEAD_AFTER` drops the connection. A machine reconnects with
+//! first request. Over TCP, heartbeats both ways every `HEARTBEAT`; a side
+//! that hears nothing for `DEAD_AFTER` drops the connection. A line has a beat
+//! of its own, and the link over it none (`Hello::line_beats`). A machine reconnects with
 //! backoff from `BACKOFF_MIN` to `BACKOFF_MAX`.
 //!
 //! **Trust.** A machine pins the controller's key by its fingerprint
@@ -173,6 +175,24 @@ pub enum Way {
     Unknown,
 }
 
+/// Why the direct line to the other computer is down.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Away {
+    /// The computer that says so slept, and calls again.
+    Slept,
+    /// Nothing came from the other one any more: it sleeps, is off, or one
+    /// of the two has no network.
+    Quiet,
+    /// The other one hung up.
+    Left,
+    /// It was called and did not answer.
+    NoAnswer,
+    #[serde(other)]
+    Unknown,
+}
+
 /// The link as the machine's status page and tray show it (node.rs keeps
 /// it current). Absent on the controller.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -205,6 +225,10 @@ pub struct LinkStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub way: Option<Way>,
+    /// Why its line is down; null while it is up, or never was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub away: Option<Away>,
     /// The machine's own WireGuard tunnel to the box, while a tunnel config
     /// governs it (tunnel/): the link and santree go through it alone.
     /// Null without one.

@@ -184,9 +184,6 @@ echo "$body" | tee "$STATE_DIR/last-result"
 send_mail "upgrade-selfcheck FAILED on $(uname -r)$([ -n "$will_reboot" ] && echo ' — rebooting into the old generation')" <<<"$body"
 disarm
 if [ -n "$will_reboot" ]; then
-  systemctl reboot
-  # A reboot that hangs (a unit that will not stop) is forced after five minutes.
-  sleep 300
-  systemctl reboot --force
+  systemctl reboot || systemctl reboot --force
 fi
 exit 1

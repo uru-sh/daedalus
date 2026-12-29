@@ -108,7 +108,7 @@ in
         upstream = "n0-computer/iroh";
         containers = [ "meeting" ];
         pinnedIn = "agent/meet/Cargo.toml";
-        note = "The relay inside it. It moves together with the computers' own iroh (agent/core/Cargo.toml).";
+        note = "The relay inside it. It serves computers with an older iroh, so it need not wait for them.";
       };
 
       prometheusScrapes = lib.optional monitoring {

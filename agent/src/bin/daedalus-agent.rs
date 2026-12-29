@@ -30,6 +30,7 @@ fn main() {
         "run" => run_as_service(),
         "serve" => serve_foreground(),
         "status" => status_cmd(),
+        "line" => line_cmd(),
         // Read-only: site/nodes.json against the nodes table on stdin.
         #[cfg(feature = "controller")]
         "check-nodes" => check_nodes(rest),
@@ -129,6 +130,7 @@ fn print_help() {
          run                  service entry point; used by the Service Control Manager\n  \
          serve                run in the foreground, in this terminal\n  \
          status               print the running agent's status page\n  \
+         line                 what happened on the direct line to your home: when it was up, which way\n                       it went, and why it ended\n  \
          update [--apply]     check the release feed now; --apply installs the release your home asks for, else the newest\n  \
          session              the Claude session without a tray; what the Linux user unit runs\n  \
          allow [on NAME | off NAME]\n                       what your home may use this computer for: nothing until it is\n                       switched on here; without words, the list (Windows: as an administrator)\n  \
@@ -673,6 +675,18 @@ fn uninstall(args: &[String]) -> Result<()> {
     };
     let out = remove::run(choice)?;
     remove::say(&remove::ended(choice, &before, &out)?);
+    Ok(())
+}
+
+/// `line`: the last events, one a row: when, which line since the start, what.
+fn line_cmd() -> Result<()> {
+    config::load_for_user()?;
+    let story: Vec<daedalus_core::net::line::Event> =
+        daedalus_agent::ipc::local::call(&LocalRequest::LineStory)?;
+    for event in story {
+        let at = daedalus_agent::time::rfc3339_of(event.at / 1000);
+        println!("{at}  {:>3}  {}", event.line, event.what);
+    }
     Ok(())
 }
 

@@ -211,7 +211,8 @@ core/src/
                      node shares it — the hello exchange, and a light node's whole conversation (client.rs)
   tunnel/            the machine's WireGuard tunnel (macOS, Linux, iOS); testbox.rs, a box in the test's process
   who.rs             who belongs: the home's words and its list, both signed
-  net.rs             the Dialer: direct, or through the tunnel alone; net/line.rs, the direct line (feature `line`)
+  net.rs             the Dialer: direct, or through the tunnel alone; net/line.rs, the direct line (feature `line`),
+                     with its clocks and its story in net/line/
   ipc/               the one envelope (rpc.rs), line framing (jsonl.rs), deadlines that do not move (deadline.rs)
 app/                 the desktop app, a crate of its own over this one (see "The app")
 src/
@@ -399,7 +400,7 @@ protected DACL on Windows — set as it is created.
 ## The direct line
 
 One line between a computer and its home for everything the two say to each
-other, over iroh (`core/src/net/line.rs`, the only file that knows it): straight
+other, over iroh (`core/src/net/line.rs` and `line/` beside it, the only place that knows it): straight
 from one to the other where their networks allow it, else through the home's
 relay, which cannot read it. Its maker's servers are never used.
 
@@ -432,10 +433,12 @@ the relay, enough to ask its home for a new one, if its home still knows it.
 anything a caller says and twice a second while its line is open. A computer
 taken out of the home is off within a second.
 
-**Off and back.** Each side says every 3 seconds that it is there. One that
-sleeps or loses its power is known to be off after about 10, and calls by itself
-when it is back. The computer's page says how its link goes: directly, through
-the relay, or to the address.
+**Off and back.** Each side asks every 3 seconds whether the other is there, and
+hangs up without an answer within 8. So one that sleeps or loses its power is
+known to be off after about 11, and every talk that waits for it ends with an
+error. One that slept hangs up by itself and calls again within a second. The
+computer's page says how its link goes, directly, through the relay or to the
+address, and why its line is down. `agent/lab` measures all of this.
 
 A phone has no line: its library is built without it. `src/controller/line/tests.rs`
 runs a home and its computers as processes with a relay that misbehaves;
@@ -948,6 +951,7 @@ daedalus-agent run                  the service's entry point (the SCM, launchd,
 daedalus-agent serve                the same in the foreground, in a terminal
 daedalus-agent session              the Claude session without the app: the Linux user unit
 daedalus-agent status               the running agent's status document, through the local socket
+daedalus-agent line                 what happened on the direct line lately: up or not, which way, why it ended
 daedalus-agent update [--apply]     check the release feed now; --apply installs, with the service stopped
 daedalus-agent allow [on NAME | off NAME]
                                     what the server may use this machine for; without words, the list

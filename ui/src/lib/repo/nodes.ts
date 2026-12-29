@@ -1,4 +1,4 @@
-import type { Summary } from '../../host/controller/generated'
+import type { Away, Summary } from '../../host/controller/generated'
 import type { NodePolicy, NodeState } from '../../host/node-policy'
 import type { DeviceFacts } from '../agent/light'
 
@@ -48,6 +48,8 @@ export type NodeRow = {
    * the machine, which says nothing about the machine.
    */
   connected: boolean | null
+  /** Why its direct line is down; absent while it is connected, or never had one. */
+  away?: Away
   /** Claude Code there, from the controller's summary; null without one. */
   claude: Summary | null
   /** Seconds since the controller last heard from it (resolved on the server; the page streams). */

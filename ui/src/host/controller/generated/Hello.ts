@@ -24,4 +24,10 @@ telemetry: TelemetryLevel,
 /**
  * What kind of node it is; absent means an agent.
  */
-kind?: NodeKind, };
+kind?: NodeKind, 
+/**
+ * Its direct line has a beat of its own, so over one it wants no
+ * heartbeat of the link. An agent of before 0.51 does not say so, and
+ * drops a link that is silent for `DEAD_AFTER`.
+ */
+line_beats?: boolean, };

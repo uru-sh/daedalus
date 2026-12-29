@@ -3,10 +3,14 @@
 //! tunnel or the log-out waiting on it (node/link.rs, enroll.rs).
 
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::link::{LinkKeys, LinkStatus, TunnelStatus};
 use crate::net::Dialer;
 use crate::util::{LockExt, Shutdown};
+
+/// How often a link that waits to try again looks whether it need not.
+const NEWS_CHECK: Duration = Duration::from_millis(250);
 
 /// Where the link answers a log-out's `leave` (`request_leave`): Ok, or the
 /// controller's refusal.
@@ -126,6 +130,27 @@ impl LinkHub {
     pub fn again(&self) {
         self.keys.lock_ok().1 += 1;
         self.stop.nudge();
+    }
+
+    /// Wait `total`, cut short by a stop (true), by the keys moving past
+    /// `seen`, by this computer waking up, or by its relay coming back
+    /// (`NodeLine::news`); other nudges are slept through.
+    pub fn wait(&self, stop: &Shutdown, seen: u64, total: Duration) -> bool {
+        let until = Instant::now() + total;
+        let news = self.line.news();
+        loop {
+            let nudges = stop.nudges();
+            if self.keys().1 != seen || self.line.news() != news {
+                return false;
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return stop.is_stopped();
+            }
+            if stop.wait_nudged(nudges, left.min(NEWS_CHECK)) {
+                return true;
+            }
+        }
     }
 
     /// How this machine reaches the box now (net.rs).

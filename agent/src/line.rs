@@ -9,7 +9,9 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
+use daedalus_core::link::Away;
 use daedalus_core::meeting::signed::Bytes32;
+use daedalus_core::net::line::{Held, Why};
 use serde::{Deserialize, Serialize};
 
 use crate::util::{write_atomic, Access};
@@ -34,6 +36,17 @@ pub mod talk {
     pub const ASK: &str = "ask";
     /// From the home: run this app, or take it off (crate::orders).
     pub const RUN: &str = "run";
+}
+
+/// Why this line is down, for the pages; None while it is up, and where one of
+/// the two ended it on purpose.
+pub fn away(held: &Held) -> Option<Away> {
+    match held.why()? {
+        Why::Slept => Some(Away::Slept),
+        Why::NoWay | Why::Silent | Why::Lost => Some(Away::Quiet),
+        Why::Theirs => Some(Away::Left),
+        Why::Ours | Why::Refused => None,
+    }
 }
 
 /// The link's `line`: a computer asks how to call its home.

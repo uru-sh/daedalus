@@ -1,6 +1,5 @@
-//! How a node reaches the box: the `Dialer`, which every connection to the
-//! controller (link/) and, on an agent, to the session host goes through,
-//! and the `Sock` it hands back.
+//! How a node reaches the box: over its direct line (line.rs) where one is up,
+//! else through the `Dialer`; and the `Sock` that both hand back.
 //!
 //! **The Dialer.** A machine without a tunnel config dials TCP as it always
 //! has (`Direct`). A machine with one (tunnel/, `tunnel.toml`: a Mac signed

@@ -36,8 +36,6 @@
     "agent/src/os/windows/telemetry/services.rs": 1
   },
   "clocks": {
-    "agent/core/src/joining/talk.rs": 1,
-    "agent/core/src/meeting/mod.rs": 1,
     "agent/edge/src/daily.rs": 1,
     "agent/edge/src/deploy.rs": 1,
     "agent/edge/src/feed.rs": 1,

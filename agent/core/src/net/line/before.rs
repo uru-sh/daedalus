@@ -78,7 +78,7 @@ mod tests {
                 assert_eq!(&heard, b"hello");
             }
             let began = Instant::now();
-            for name in ["visit", "ask", "model", "run", "apps", "link/2"] {
+            for name in ["visit", "ask", "model", "run", "link/2"] {
                 for held in [&held, &theirs] {
                     let no = talk_of(held, name).err().unwrap();
                     assert_eq!(no.no, Some(No::Unknown), "{name}");

@@ -188,6 +188,8 @@
         meet = pkgs.callPackage ./nix/pkgs/meet.nix { };
         phone = pkgs.callPackage ./nix/pkgs/phone.nix { };
         session-host = pkgs.callPackage ./nix/pkgs/session-host.nix { };
+        # The container in front of the controller, and the readers beside it.
+        edge = pkgs.callPackage ./nix/pkgs/daedalus-edge.nix { };
         prove-images = pkgs.callPackage ./nix/pkgs/prove-images.nix { };
         # `nix run github:uru-sh/daedalus#init`, on a fresh NixOS.
         init = pkgs.callPackage ./nix/pkgs/daedalus-init.nix { };

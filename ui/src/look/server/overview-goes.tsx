@@ -32,7 +32,7 @@ export function GoesOn() {
   const rows: Going[] = [
     {
       to: ofHome('health'),
-      face: 'check',
+      face: concerns.length === 0 ? 'check' : 'alerts',
       name: 'Health',
       what:
         verdict === null

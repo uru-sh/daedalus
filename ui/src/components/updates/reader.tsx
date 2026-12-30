@@ -1,23 +1,21 @@
 import { ArrowRight, ChevronLeft } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { cn } from '../../lib/cn'
 import { ENGINE_REPO } from '../../lib/engine'
 import { ceremonyArmed, ceremonyFor } from '../../lib/image-ceremony'
 import { errorText } from '../../lib/redact'
 import { breaksOf, dateOf, type Pin, plain, readGap } from '../../lib/updates'
-import { fetchUpdateNotes } from '../../server/updates'
+import { either, LOOK } from '../../look/on'
 import { TypedConfirm } from '../armed-confirm'
 import { IconTile } from '../icon-tile'
 import { MONO, MONO_FACE } from '../tokens'
 import { Button } from '../ui/button'
 import { Picker } from '../ui/picker'
 import { Dot } from '../viz'
-import { Written } from './notes'
+import { NOTE, NOTE_TITLE, Written } from './notes'
+import { type Notes, notesKept, readNotes } from './read-notes'
 
 // One version to move: what it is, what is new, what to read first, and the button.
-
-type Notes = Awaited<ReturnType<typeof fetchUpdateNotes>>
-/** Read once while the page is open: going back to one does not ask again. */
-const read = new Map<string, Notes>()
 
 function useNotes(p: Pin): { notes: Notes | null; error: string | null; again: () => void } {
   const id = p.row.container
@@ -27,11 +25,10 @@ function useNotes(p: Pin): { notes: Notes | null; error: string | null; again: (
   const [n, setN] = useState(0)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `n` asks again.
   useEffect(() => {
-    if (!p.row.hasNotes || read.has(id)) return
+    if (!p.row.hasNotes || notesKept(id) !== undefined) return
     let on = true
-    fetchUpdateNotes({ data: { container: id } })
+    readNotes(id)
       .then((notes) => {
-        read.set(id, notes)
         if (on) set({ id, notes, error: null })
       })
       .catch((e: unknown) => {
@@ -42,7 +39,7 @@ function useNotes(p: Pin): { notes: Notes | null; error: string | null; again: (
     }
   }, [id, n, p.row.hasNotes])
   return {
-    notes: read.get(id) ?? null,
+    notes: notesKept(id) ?? null,
     error: got?.id === id ? got.error : null,
     again: () => {
       set(null)
@@ -71,7 +68,10 @@ export function ReaderHead({
           type="button"
           variant="ghost"
           size="sm"
-          className="-ml-3 hidden self-start @max-[52rem]/page:inline-flex"
+          className={either(
+            '-ml-3 hidden self-start @max-[52rem]/page:inline-flex',
+            '-ml-3 self-start',
+          )}
           onClick={onBack}
         >
           <ChevronLeft />
@@ -81,7 +81,9 @@ export function ReaderHead({
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {icon}
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 text-section [overflow-wrap:anywhere]">{name}</h2>
+          <h2 className={cn('m-0 [overflow-wrap:anywhere]', either('text-section', 'text-detail'))}>
+            {name}
+          </h2>
           <div className="flex min-h-7 flex-wrap items-center gap-x-2 text-body text-muted-foreground tabular-nums">
             {versions}
           </div>
@@ -153,7 +155,13 @@ export function PinReader({
       <ReaderHead
         onBack={onBack}
         icon={
-          p.icon === null ? null : <IconTile src={p.icon} size={52} className="max-rail:size-10!" />
+          p.icon === null ? null : (
+            <IconTile
+              src={p.icon}
+              size={either(52, 64)}
+              className={either('max-rail:size-10!', '')}
+            />
+          )
         }
         name={p.name}
         versions={
@@ -198,18 +206,20 @@ export function PinReader({
         <p className="-mt-1 m-0 text-muted-foreground text-ui">{`${said.join('. ')}.`}</p>
       )}
       {p.held && p.behind && (
-        <section className="rounded-[14px] bg-raised px-[18px] py-4 text-body">
-          <h3 className="m-0 flex items-center gap-2.5 font-bold text-body">
-            <Dot state="warn" />
+        <section className={cn(NOTE, 'text-body')}>
+          <h3 className={NOTE_TITLE}>
+            {!LOOK && <Dot state="warn" />}
             Held on purpose
           </h3>
-          <p className="m-0 mt-1 pl-[17px]">{heldSays(p)}</p>
+          <p className={either('m-0 mt-1 pl-[17px]', 'm-0 mt-1 text-muted-foreground')}>
+            {heldSays(p)}
+          </p>
         </section>
       )}
       {asks && (
         <section
           aria-label="Before it starts"
-          className="flex flex-col gap-3 rounded-[14px] bg-raised px-[18px] py-4 text-body"
+          className={cn(NOTE, 'flex flex-col gap-3 text-body')}
         >
           <p className="m-0 [overflow-wrap:anywhere]">
             <b className="font-semibold">{`Update ${p.name} to ${same ? p.to : plain(to)}? `}</b>

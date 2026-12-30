@@ -24,7 +24,10 @@
 //! never turns them on. What the home put here comes back when they are
 //! turned on again (`Kept::runs`); that goes with the home (`forget`).
 
+mod local;
 mod talk;
+
+pub use local::Local;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -38,7 +41,7 @@ use serde_json::Value;
 
 use crate::core::shared::Shared;
 use crate::list::{step, Answer, Here, Images, Is, Line, List, Seen, Values, Wants, Why, Word};
-use crate::node::containers::{self, Ask, Carry};
+use crate::node::containers::{self, Carry};
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
 /// Its name from when it had one order in it.
@@ -82,53 +85,6 @@ pub trait Runs: Send + Sync {
     fn drop_secret(&self, app: &str, name: &str);
     /// The app has folders here.
     fn keeps(&self, app: &str) -> bool;
-}
-
-/// The containers here.
-pub struct Local(pub Arc<Shared>);
-
-impl Runs for Local {
-    fn on(&self) -> Option<SystemTime> {
-        containers::said_on()
-    }
-    fn free(&self) -> bool {
-        self.0.containers.free()
-    }
-    fn ask(&self, carry: Carry) -> Result<u32, String> {
-        self.0.containers.ask(Ask::Carry(carry))
-    }
-    fn answer(&self, id: u32) -> Option<Did> {
-        let report = self.0.containers.get().filter(|r| r.doing.is_none())?;
-        let last = report.last.filter(|l| l.id >= id)?;
-        Some(match (last.id == id, last.ok, last.waits) {
-            (false, ..) => Did::Unknown,
-            (_, true, _) => Did::Done(last.said),
-            (_, _, true) => Did::Waits(Word::NoInternet.says(last.said)),
-            _ => Did::Not(Word::Failed.says(last.said)),
-        })
-    }
-    fn doing(&self) -> Option<String> {
-        self.0.containers.get()?.doing
-    }
-    fn bare(&self) -> bool {
-        self.free()
-            && (self.0.containers.get()).is_some_and(|r| r.problem.is_none() && r.apps.is_empty())
-    }
-    fn images(&self, app: &str) -> Option<Images> {
-        let report = self.0.containers.get()?;
-        let app = report.apps.into_iter().find(|a| a.id == app)?;
-        Some(app.images())
-    }
-    fn put_secret(&self, app: &str, name: &str, lines: &str) -> Result<bool, String> {
-        let new = containers::secret(app, name)?.is_none();
-        containers::put_secret(app, name, lines).map(|()| new)
-    }
-    fn drop_secret(&self, app: &str, name: &str) {
-        containers::drop_secret(app, name);
-    }
-    fn keeps(&self, app: &str) -> bool {
-        containers::keeps(app)
-    }
 }
 
 /// A line of the list, and how far it is.

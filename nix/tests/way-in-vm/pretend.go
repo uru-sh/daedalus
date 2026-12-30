@@ -89,17 +89,29 @@ func tunnel() {
 	tried("file", "/write", os.WriteFile("/write", nil, 0o600))
 	home := []string{"127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80",
 		"10.0.2.2:53", "10.0.2.15:8123", "[fd00:9::2]:80", "[::ffff:10.9.0.2]:80"}
+	// Cloudflare's, as the agent lists them; and the rest of the internet, with a
+	// neighbour of a listed one.
+	listed := []string{"198.41.192.7:7844", "[2606:4700:a0::1]:7844"}
+	others := []string{"198.41.192.8:7844", "203.0.113.5:80", "[2001:db8:5::5]:80"}
 	for {
 		tried("door", "the front", throughDoor(strings.TrimPrefix(settings.Ingress[0].Service, "unix:")))
 		_, err := net.LookupHost("region1.v2.argotunnel.com")
 		tried("name", "region1.v2.argotunnel.com", err)
-		out := dial("tcp", "1.1.1.1:7844")
-		tried("internet", "1.1.1.1:7844", out)
+		var out error
+		for _, to := range listed {
+			err := dial("tcp", to)
+			tried("internet", to, err)
+			if err != nil {
+				out = err
+			}
+		}
 		// At the same time: a closed one is waited for to its end.
 		var all sync.WaitGroup
-		for _, to := range home {
-			all.Go(func() { tried("home-tcp", to, dial("tcp", to)) })
-			all.Go(func() { tried("home-udp", to, dial("udp", to)) })
+		for way, to := range map[string][]string{"home": home, "others": others} {
+			for _, to := range to {
+				all.Go(func() { tried(way+"-tcp", to, dial("tcp", to)) })
+				all.Go(func() { tried(way+"-udp", to, dial("udp", to)) })
+			}
 		}
 		all.Wait()
 		if out == nil {
@@ -157,7 +169,7 @@ func main() {
 	switch os.Args[1] {
 	case "outside":
 		go names()
-		go open("1.1.1.1:7844")
+		go open(":7844")
 		open(":80")
 	case "listen":
 		open(":8123")

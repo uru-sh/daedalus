@@ -13,6 +13,10 @@ SECRET = "bm90IGEgcmVhbCBvbmU="
 KEY = base64.b64encode(json.dumps({"a": "acc", "t": ID, "s": SECRET}).encode()).decode()
 # What the pretend one tries, and somebody without a wall reaches.
 HOME = ["127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80", "[fd00:9::2]:80"]
+# The internet: what the agent lets it reach, and the rest, where a neighbour of
+# an address on that list is too.
+LISTED = ["198.41.192.7:7844", "[2606:4700:a0::1]:7844"]
+OTHERS = ["198.41.192.8:7844", "203.0.113.5:80", "[2001:db8:5::5]:80"]
 
 at = f"{os.getcwd()}/desk.qcow2"
 subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", DISK, "-f", "qcow2", at], check=True)
@@ -88,13 +92,22 @@ try:
             "ip -n out addr add 10.9.0.2/24 dev eth0 && ip -n out addr add fd00:9::2/64 dev eth0 nodad",
             "ip -n out link set eth0 up && ip -n out link set lo up && ip -n out addr add 1.1.1.1/32 dev lo",
             "ip route add 1.1.1.1/32 via 10.9.0.2",
+            *[
+                line
+                for to in LISTED + OTHERS
+                for ip in [to.rsplit(":", 1)[0].strip("[]")]
+                for line in [
+                    f"ip -n out addr add {ip} dev lo" + (" nodad" if ":" in ip else ""),
+                    f"ip route add {ip} via " + ("fd00:9::2" if ":" in ip else "10.9.0.2"),
+                ]
+            ],
             f"systemd-run --unit=test-outside --collect ip netns exec out {PRETEND} outside",
             f"systemd-run --unit=test-listen --collect {PRETEND} listen",
         )
         # A search in a file that is not there has found nothing (setup.sh: the two lines).
         m.fail("grep -q anything /run/test/not-there")
         # Without a wall every one of them is open, or the test shows nothing.
-        for to in [*HOME, "1.1.1.1:7844"]:
+        for to in HOME + LISTED + OTHERS:
             m.wait_until_succeeds(f"{PRETEND} try {to}", timeout=30)
 
     with subtest("the agent, installed: no address, and nothing of it is here"):
@@ -115,9 +128,9 @@ try:
         m.wait_until_succeeds(f"grep -q 'Starting tunnel' {OURS}/log", timeout=90)
         assert m.succeed(f"systemctl show -p User --value {UNIT}").strip() == "uru-tunnel"
 
-    with subtest("it reaches the front and the internet, and nothing of the home"):
+    with subtest("it reaches the front and Cloudflare, nothing of the home and nothing else"):
         put(PRETEND, PRETEND_NOTE)
-        state("answering")
+        state("connected")
         m.wait_until_succeeds(f"grep -q '\"round\"' {OURS}/log", timeout=120)
         tried = [line for line in log() if line.get("message") == "tried"]
         ways = {}
@@ -127,11 +140,15 @@ try:
         for open_ in ["door", "name", "internet"]:
             assert all(said == "open" for _, said in ways[open_]), ways[open_]
         assert not any(said == "open" for _, said in ways["file"]), ways["file"]
-        for home in ["home-tcp", "home-udp"]:
-            assert {to for to, _ in ways[home]} >= set(HOME), ways[home]
-            assert not any(said == "open" for _, said in ways[home]), ways[home]
+        assert {to for to, _ in ways["internet"]} == set(LISTED), ways["internet"]
+        for closed, those in [("home", HOME), ("others", OTHERS)]:
+            for way in [f"{closed}-tcp", f"{closed}-udp"]:
+                assert {to for to, _ in ways[way]} >= set(those), ways[way]
+                assert not any(said == "open" for _, said in ways[way]), ways[way]
         said = m.succeed("daedalus-agent way-in status")
-        assert "walled: no" not in said, said
+        assert "nothing in your home" in said, said
+        # Connected is all that is known: nobody opened an address.
+        assert "connected to Cloudflare" in said and "lead to this computer" not in said, said
 
     with subtest("its key is its account's, and in no command line and no journal"):
         assert m.succeed(f"stat -c '%a %U' {OURS}/key").strip() == "400 uru-tunnel"
@@ -139,11 +156,15 @@ try:
         # Looked for from a file: a key in the search itself would find the search.
         m.succeed(f"head -c 30 {OURS}/key > /run/test/part && test $(wc -c < /run/test/part) = 30")
         assert not told("commands") and not told("journal")
-        # And it would be found: here is a program that is given it both ways.
-        m.succeed("systemd-run --unit=test-told --collect sh -c 'sleep 600; : $0' \"$(cat /run/test/part)\"")
+        # And it would be found: here is a program that is given it both ways. (exec: up only
+        # once the program itself runs.)
+        m.succeed("systemd-run -p Type=exec --unit=test-told --collect sh -c 'sleep 600; : $0' \"$(cat /run/test/part)\"")
         m.wait_until_succeeds("systemctl is-active test-told", timeout=30)
         assert told("commands") and told("journal")
         m.succeed("systemctl stop test-told")
+        # Nor in what a crash would leave.
+        pid = m.succeed(f"systemctl show -p MainPID --value {UNIT}").strip()
+        assert m.succeed(f"grep 'Max core file size' /proc/{pid}/limits").split()[-3:-1] == ["0", "0"]
 
     with subtest("killed, it comes back"):
         for _ in range(2):
@@ -151,7 +172,7 @@ try:
             m.succeed(f"systemctl kill -s KILL {UNIT}")
             m.wait_until_succeeds(
                 f"now=$(systemctl show -p MainPID --value {UNIT}); [ $now != 0 ] && [ $now != {was} ]", timeout=60)
-            state("answering")
+            state("connected")
 
     with subtest("without the wall it is not started"):
         # What a system without one does: it says nothing, and starts the unit.
@@ -161,16 +182,26 @@ try:
         state("no-wall")
         m.fail("pgrep -x way-in")
         m.succeed(f"rm /run/systemd/system/{UNIT}.d/open.conf && systemctl daemon-reload")
-        state("answering", timeout=400)
+        state("connected", timeout=400)
 
     with subtest("the last address gone, all of it is"):
         m.succeed("daedalus-agent way-in remove")
         nothing_left("the last address")
 
+    with subtest("a disk that was copied opens nothing on another computer"):
+        put(PRETEND, PRETEND_NOTE)
+        state("connected")
+        m.succeed(f"grep -q '\"computer\":' {OURS}/wanted.json"
+                  f" && sed -i 's/\"computer\":\"[0-9a-f]*\"/\"computer\":\"another\"/' {OURS}/wanted.json")
+        nothing_left("a copied disk")
+
     with subtest("and so with uninstall, while it runs"):
         put(PRETEND, PRETEND_NOTE)
-        state("answering")
-        print(m.succeed("daedalus-agent uninstall keep-data --sure 2>&1"))
+        state("connected")
+        said = m.succeed("daedalus-agent uninstall keep-data --sure 2>&1")
+        print(said)
+        assert "stay at Cloudflare" in said, said
+        m.fail(f"test -e {OURS}.lock")
         nothing_left("uninstall")
 finally:
     # The driver waits for ever for a computer it did not start by itself.

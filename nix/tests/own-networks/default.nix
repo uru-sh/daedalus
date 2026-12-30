@@ -279,6 +279,18 @@ assert
   && lib.hasInfix "net link-caller.quiet-net ${
     c.fleet.bridgeSubnets."link-caller.quiet"
   }\n" c.environment.etc."daedalus/own-networks".text;
+# Two that come to one range: what to write is said as Nix reads it.
+assert lib.any (lib.hasInfix "fleet.bridgeSubnets.\"link-caller.quiet\".") (
+  failures (
+    with' (
+      quiet
+      ++ caller [ "quiet" ]
+      ++ [
+        { fleet.bridgeSubnets = lib.genAttrs [ "own-quiet" "link-caller.quiet" ] (_: "10.150.1.0/24"); }
+      ]
+    )
+  )
+);
 # One that offers tools to assistants had a network with who hands them on, and
 # that one has the internet: it comes to the app's own instead.
 assert

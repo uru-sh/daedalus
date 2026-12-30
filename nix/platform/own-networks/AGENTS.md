@@ -1,7 +1,7 @@
 # A network for each app
 
-With `fleet.ownNetworks` (off unless a home turns it on), every app has a network of its own, so `internet: false` is held and no app reaches another by
-name or address. How it works is the header of `own-networks.nix`; the agent does the same in
+With `fleet.ownNetworks` (off unless a home turns it on), every app has a network of its own, so
+`internet: false` is held and no app reaches another by name or address. How it works is the header of `own-networks.nix`; the agent does the same in
 `agent/src/node/containers/` (`render.rs`, `runner.rs`).
 
 ## Traps
@@ -21,6 +21,8 @@ name or address. How it works is the header of `own-networks.nix`; the agent doe
 - **An app's calls are said, not guessed.** `asks` is checked against its environment and its command
   only. A call that is in a file, or that a person typed into the app, is not seen: it stops when the
   networks are turned on, with a name that is not found.
+- **Two networks may draw one range** (`lib/usual-subnet.nix`): with sixty apps, about one home in five. The
+  build stops and says what to write.
 - Where a container runs is in `ownNetworkPlan`; `networkRuns` and `networkPlan` are what was
   declared. Read the first for who meets whom.
 - In podman's own network `/run` is another one: a program is named there by its whole path.

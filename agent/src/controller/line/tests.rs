@@ -110,6 +110,12 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
             Shutdown::new(),
         );
     }
+    // `OWN`: this computer keeps the home by itself, so it has a list too.
+    let own = std::env::var(format!("{ROLE}_OWN")).ok().map(|_| {
+        let (alone, lines) = orders::with_apps(&dir.join("own"), &id, &Shutdown::new());
+        placed.keeps_here(lines.clone());
+        (alone, lines)
+    });
     let allow = |keys: &str| {
         let known = keys.split_whitespace().map(|key| {
             let (key, name) = key.split_once(':').unwrap_or((key, ""));
@@ -166,10 +172,21 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
             let _ = registry.refresh_who();
             who::say_home(registry.who().unwrap());
             orders::say_home(&placed, &registry);
+            if let Some((alone, _)) = &own {
+                say("apps", &alone.say());
+            }
             std::thread::sleep(Duration::from_millis(100));
         });
         for line in std::io::stdin().lines() {
             let line = line.unwrap();
+            if let (Some((alone, lines)), Some((what, app))) = (&own, line.split_once(' ')) {
+                if what == "takes_off" {
+                    lines.taken_off(app).unwrap();
+                }
+                if alone.told(what, app) {
+                    continue;
+                }
+            }
             match line.split_once(' ').unwrap_or((&line, "")) {
                 ("known", keys) => {
                     std::fs::write(&known, keys).unwrap();

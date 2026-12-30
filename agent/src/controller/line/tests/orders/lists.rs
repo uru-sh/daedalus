@@ -1,0 +1,364 @@
+//! The rules of the list that keep an app from running twice and its data from
+//! being lost.
+
+use super::*;
+use crate::list::{Answer, Line, List, Wants, ANSWER};
+
+static ASKED: AtomicUsize = AtomicUsize::new(0);
+
+/// Says a list and gives the last word on it.
+pub fn by_hand(
+    registry: &Registry,
+    keys: &Keys,
+    on: &Computer,
+    number: &str,
+    by: &str,
+    apps: &[&str],
+) -> String {
+    let by = match by {
+        "home" => keys.forward().clone(),
+        seed => Identity::from_seed(hex::decode(seed).unwrap().try_into().unwrap()),
+    };
+    let number = number.parse().unwrap();
+    // `notes=5`: its line is of the list 5.
+    let its = |app: &&str| {
+        let (app, since) = app.split_once('=').unwrap();
+        Line {
+            thing: homes::thing(app),
+            home: 2,
+            since: since.parse().unwrap(),
+            wants: Wants::Plan(serde_json::to_value(notes(app, &on.name)).unwrap()),
+            forget: false,
+            had: None,
+        }
+    };
+    let value = |app: &&str| {
+        let app = app.split_once('=').unwrap().0;
+        (app.to_string(), [("key".into(), VALUE.into())].into())
+    };
+    let list = List {
+        home: Bytes32(*by.public_key().as_bytes()),
+        computer: on.key.clone(),
+        number,
+        heard: 0,
+        lines: apps.iter().map(its).collect(),
+        values: apps.iter().map(value).collect(),
+    };
+    let mut sock = talk_to(registry, on, talk::LIST);
+    writeln!(sock, "{}", list.sign(&by).unwrap()).unwrap();
+    loop {
+        let text = line(&mut sock, ANSWER, Duration::from_secs(30)).unwrap();
+        let answer: Answer = serde_json::from_str(&text).unwrap();
+        if answer.goes_on() {
+            continue;
+        }
+        let why = answer.why.map(|w| format!("{:?}", w.word));
+        let seen = answer.seen.iter().map(|s| format!(" {} {:?}", s.of, s.is));
+        // The harness says a thing once, so the same answer is made another.
+        let nth = ASKED.fetch_add(1, Ordering::SeqCst);
+        return format!("{nth}: {number} {}{}", why.unwrap_or_default(), seen.collect::<String>());
+    }
+}
+
+/// The first computer, which keeps the home by itself.
+fn first(world: &World, more: &[(&str, &str)]) -> Side {
+    let own = world.dir.join("home/own/containers");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("on"), "").unwrap();
+    let all: Vec<_> = more.iter().copied().chain([("OWN", "1")]).collect();
+    world.process("home", "home", &world.home, &world.at(), &all)
+}
+
+/// What the first computer keeps of an app, which has no value to enter.
+fn here(app: &str) -> String {
+    kept(app).replace(&format!(",{app}/key"), "")
+}
+fn here_up() -> String {
+    up("notes", 1).replace(",notes/key", "")
+}
+
+fn quiet(secs: u64) {
+    std::thread::sleep(Duration::from_secs(secs));
+}
+
+/// The home's own computer gets its app like any other: cut anywhere, it is
+/// there once, and what a person takes off there stays away.
+#[test]
+fn the_first_computer_cut_at_any_step_has_its_app_once() {
+    let case = |n: usize| {
+        let world = World::new("cut-own");
+        let mut home = first(&world, &[("STEP", &n.to_string())]);
+        let _ = writeln!(home.tell, "here notes");
+        let until = Instant::now() + Duration::from_secs(60);
+        let mut fell = false;
+        while !home.is("own", "notes Runs ;") {
+            assert!(Instant::now() < until, "step {n}: {:?}", home.all("own"));
+            if home.child.try_wait().unwrap().is_some() {
+                assert!(!fell, "it fell twice");
+                fell = true;
+                home = first(&world, &[]);
+                home.wait("answers", "yes", 30);
+                let said = std::fs::read_to_string(world.dir.join("home/placed.json"));
+                if !said.unwrap_or_default().contains("notes") {
+                    home.tell("here notes");
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        has(&home, APPS, &here("notes"), 5);
+        has(&home, APPS, "runs daedalus-notes.dbx", 5);
+        fell
+    };
+    // Some at a time, until one is past the end.
+    let past = (0..).step_by(6).find(|from| {
+        let all = std::thread::scope(|s| {
+            let all = (*from..from + 6).map(|n| s.spawn(move || case(n)));
+            let all: Vec<_> = all.collect();
+            all.into_iter().map(|t| t.join().unwrap()).collect::<Vec<_>>()
+        });
+        all.contains(&false)
+    });
+    assert!(past > Some(6), "{past:?}");
+}
+
+#[test]
+fn what_is_taken_off_at_the_first_computer_stays_away() {
+    let world = World::new("own-off");
+    let mut home = first(&world, &[]);
+    home.tell("here notes");
+    home.wait("own", "notes Runs ;", 30);
+    home.wait(APPS, &here_up(), 5);
+    // Picked twice it is started once.
+    home.tell("here notes");
+    quiet(3);
+    home.wait("own", "notes Runs ;", 10);
+    home.wait(APPS, &here_up(), 5);
+    home.tell("takes_off notes");
+    nothing_there(&home);
+    home.wait("own", "", 10);
+    home.kill();
+    let mut home = first(&world, &[]);
+    home.wait("answers", "yes", 30);
+    quiet(4);
+    nothing_there(&home);
+    home.tell("here notes");
+    home.wait("own", "notes Runs ;", 30);
+}
+
+/// Its folder is gone from the home: the app stops, and what it kept stays. One
+/// that somebody put there without the home is not the home's to stop.
+#[test]
+fn an_app_without_a_line_stops_and_keeps_its_data() {
+    let world = World::new("own-gone");
+    let mut home = first(&world, &[]);
+    home.tell("by_hand mine");
+    has(&home, APPS, "runs daedalus-mine.db", 10);
+    // The harness says of each name with `gone` that its folder is not there,
+    // which is looked at when the home starts.
+    quiet(3);
+    home.tell("here gone-notes");
+    home.wait("own", "gone-notes Runs ;", 30);
+    home.kill();
+    let home = first(&world, &[]);
+    home.wait("answers", "yes", 30);
+    let started = Instant::now();
+    let ends = |home: &Side| {
+        let all = home.all(APPS);
+        let last = all.last().cloned().unwrap_or_default();
+        let (runs, keeps) = last.split_once(" folders ").unwrap_or_default();
+        !runs.contains("gone-notes") && runs.contains("daedalus-mine.web")
+            && keeps.contains("/d/apps/gone-notes/data")
+    };
+    while !ends(&home) {
+        assert!(started.elapsed() < Duration::from_secs(30), "{:?}", home.all(APPS));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    quiet(3);
+    assert!(ends(&home), "{:?}", home.all(APPS));
+    // It heard that the last one is gone, and is not told again and again.
+    let kept = std::fs::read(world.dir.join("home/placed.json")).unwrap();
+    let kept: serde_json::Value = serde_json::from_slice(&kept).unwrap();
+    let list = &kept["lists"]["first"];
+    assert_eq!(list["done"], list["number"]);
+}
+
+#[test]
+fn a_list_counts_once_and_an_older_one_changes_nothing() {
+    let (_world, mut home, a, node) = two("list-number");
+    let studio = on(&a, "studio");
+    let mut list = |with: &str| {
+        let before = home.all("listed").len();
+        home.tell(&format!("list {studio} {with}"));
+        let said = home.answer("listed", before, 30);
+        said.split_once(": ").unwrap().1.to_string()
+    };
+    let stranger = hex::encode(*one().seed());
+    assert_eq!(list(&format!("100 {stranger} notes=100")), "100 Stranger");
+    assert!(node.is(APPS, NOTHING));
+    assert_eq!(list("100 home notes=100"), "100  100 Runs");
+    runs_there(&node);
+    // Again, and one from before: that would take the app off.
+    assert_eq!(list("100 home notes=100"), "100  100 Runs");
+    assert_eq!(list("99 home"), "99 Old 100 Runs");
+    // A newer list with the same line starts nothing.
+    assert_eq!(list("101 home notes=100"), "101  100 Runs");
+    assert!(node.is(APPS, &up("notes", 1)), "{:?}", node.all(APPS));
+    // And one without it stops it. Its data stays.
+    list("102 home");
+    node.wait(APPS, &format!("runs  {}", kept("notes")), 10);
+}
+
+/// What it cannot read it says, and changes nothing.
+#[test]
+fn a_computer_that_cannot_read_its_record_does_nothing() {
+    let (world, mut home, a, node) = two("list-unread");
+    let studio = on(&a, "studio");
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", RUNS, 30);
+    node.kill();
+    let file = world.dir.join("a/containers/orders.json");
+    let was = std::fs::read(&file).unwrap();
+    std::fs::write(&file, "{").unwrap();
+    let node = world.node("a", &a, &world.at());
+    node.wait("way", "direct", 30);
+    home.tell("delete notes");
+    has(&home, "placed", "cannot be read", 20);
+    has(&home, "placed", "notes Leaving data", 1);
+    has(&node, APPS, "runs daedalus-notes.db", 5);
+    assert_eq!(std::fs::read(&file).unwrap(), b"{");
+    node.kill();
+    std::fs::write(&file, was).unwrap();
+    let _node = world.node("a", &a, &world.at());
+    home.wait("placed", "", 70);
+}
+
+/// Taken off there while the home had something else to say: the person who was
+/// at the computer has the last word, once.
+#[test]
+fn what_a_person_did_there_wins_over_a_list_that_did_not_know_it() {
+    let (world, mut home, a, mut node) = two("list-here");
+    let studio = on(&a, "studio");
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", RUNS, 30);
+    home.kill();
+    node.tell("takes_off notes");
+    nothing_there(&node);
+    node.kill();
+    let mut home = world.home();
+    home.tell(&format!("put notes {studio}"));
+    has(&home, "placed", "notes Coming", 5);
+    let node = world.node("a", &a, &world.at());
+    home.wait("placed", "", 40);
+    nothing_there(&node);
+    // Now the home knows, and a new choice is one.
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", RUNS, 30);
+}
+
+/// What did not start is not tried again by itself, whoever starts anew.
+#[test]
+fn a_line_that_is_stuck_waits_for_a_person() {
+    let (world, mut home, a, mut node) = two("list-stuck");
+    let studio = on(&a, "studio");
+    node.tell("lacks memory");
+    quiet(1);
+    home.tell(&format!("put notes {studio}"));
+    has(&home, "placed", "notes Stuck", 30);
+    std::fs::write(world.dir.join("a/containers/lacks"), "").unwrap();
+    node.kill();
+    home.kill();
+    let mut home = world.home();
+    let node = world.node("a", &a, &world.at());
+    node.wait("way", "direct", 30);
+    // Another app is another list, with the same line for this one.
+    home.tell(&format!("put diary {studio}"));
+    has(&home, "placed", "diary Runs data", 40);
+    has(&home, "placed", "notes Stuck", 1);
+    assert!(!node.all(APPS).last().unwrap().contains("daedalus-notes"));
+    home.tell(&format!("put notes {studio}"));
+    has(&home, "placed", "notes Runs data", 30);
+}
+
+/// It was put somewhere else since: the choice from before does not take it
+/// from there.
+#[test]
+fn a_choice_from_before_a_move_counts_no_more() {
+    let world = World::new("list-moved");
+    let a = one();
+    let mut home = world.home();
+    let studio = on(&a, "studio");
+    home.tell(&format!("known {studio}"));
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", "notes Coming  ;", 10);
+    let file = world.dir.join("home").join(homes::FILE);
+    let moved = r#"{"version": 1, "rows": {"app/notes#web": {"computer": "c9", "number": 4}}}"#;
+    std::fs::write(&file, moved).unwrap();
+    let mut node = world.node("a", &a, &world.at());
+    node.tell("apps_on -");
+    has(&home, "placed", "It moved to another computer since", 40);
+    assert!(node.is(APPS, NOTHING), "{:?}", node.all(APPS));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), moved);
+    // Chosen again, it is a move that somebody saw.
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", RUNS, 40);
+    lives(&world, &a, 5);
+}
+
+/// Away for long: one list with all that changed, and what changed twice is
+/// done once.
+#[test]
+fn a_computer_that_was_away_for_long_gets_one_list() {
+    let (world, mut home, a, node) = two("list-away");
+    let studio = on(&a, "studio");
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", RUNS, 30);
+    node.kill();
+    for what in ["off notes", "put diary {}", "put clock {}", "off clock", "put notes {}", "off notes"] {
+        home.tell(&what.replace("{}", &studio));
+    }
+    has(&home, "placed", "notes Leaving data", 10);
+    let node = world.node("a", &a, &world.at());
+    let end = "diary Runs data ;notes Off data ;";
+    home.wait("placed", end, 40);
+    let apps = node.all(APPS);
+    assert!(apps.iter().all(|l| !l.contains("clock")), "{apps:?}");
+    let last = apps.last().unwrap();
+    assert!(last.starts_with("runs daedalus-diary.dbx1,daedalus-diary.webx1 "), "{last}");
+}
+
+/// A computer of 0.51 has orders, one app at a time, and does the same.
+#[test]
+fn a_computer_that_knows_no_list_is_told_in_its_own_words() {
+    let (world, mut home, a, node) = two("list-before");
+    let studio = on(&a, "studio");
+    node.kill();
+    let mut node = world.process("node", "a", &a, &world.at(), &[("OLDER", "orders")]);
+    node.wait("way", "direct", 30);
+    home.tell(&format!("version {studio} 0.51.0"));
+    home.tell(&format!("put notes {studio}"));
+    home.tell(&format!("put diary {studio}"));
+    home.wait("placed", "diary Runs data ;notes Runs data ;", 40);
+    home.tell("off diary");
+    home.wait("placed", "diary Off data ;notes Runs data ;", 30);
+    home.tell("delete diary");
+    home.wait("placed", RUNS, 30);
+    node.wait(APPS, &up("notes", 1).replace("made 1", "made 2"), 5);
+    node.tell("lacks memory");
+    quiet(1);
+    home.tell(&format!("put clock {studio}"));
+    has(&home, "placed", "clock Stuck  ", 30);
+    // Updated, it has a list: what runs goes on, and nothing starts twice.
+    std::fs::write(world.dir.join("a/containers/lacks"), "").unwrap();
+    node.kill();
+    let mut node = world.node("a", &a, &world.at());
+    node.wait("way", "direct", 30);
+    has(&node, APPS, "runs daedalus-notes.dbx", 20);
+    let before = node.all(APPS).last().cloned().unwrap();
+    home.tell(&format!("version {studio} {NEW}"));
+    home.tell(&format!("put diary {studio}"));
+    has(&home, "placed", "diary Runs data", 30);
+    let after = node.all(APPS).last().cloned().unwrap();
+    let notes = |l: &str| l.split([',', ' ']).filter(|w| w.contains("notes.")).map(String::from).collect::<Vec<_>>();
+    assert_eq!(notes(&before), notes(&after));
+    node.tell("apps_off -");
+}

@@ -394,11 +394,12 @@ fn rows_of(was: &Value) -> Value {
 fn with_picks(all: &mut Value, picks: &Value) {
     for (app, pick) in each(&picks["modules"]) {
         let from = match &pick["from"] {
-            Value::Null if WERE_OURS.contains(&app.as_str()) => json!("daedalus"),
-            Value::Null => json!("own"),
-            from => from.clone(),
+            Value::Null if WERE_OURS.contains(&app.as_str()) => "daedalus",
+            from if from == "daedalus" => "daedalus",
+            // A word nobody knows: ours never takes the place of theirs.
+            _ => "own",
         };
-        all["whose"][app] = from;
+        all["whose"][app] = json!(from);
         if pick["enabled"] == true && all["apps"][app].is_null() {
             all["apps"][app] = json!({
                 "name": app, "wanted": true, "since": 0, "done": 0, "is": Is::Coming,

@@ -521,8 +521,9 @@ impl Places {
                     kept.apps.remove(&app);
                 }
             }
-            let its = || kept.apps.values().filter(|r| r.on.id == on.id);
-            let all = its().all(Row::settled);
+            // One that is gone has no line, so nothing more is heard of it.
+            let mut its = (kept.apps.values()).filter(|r| r.on.id == on.id && !r.gone);
+            let all = its.all(Row::settled);
             let list = kept.lists.entry(on.id.clone()).or_default();
             if all && list.number == number && list.done != number {
                 (list.done, changed) = (number, true);

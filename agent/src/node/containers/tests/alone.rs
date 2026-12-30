@@ -50,6 +50,11 @@ impl Alone {
                 }
                 fake(&self.dir).runner().off().unwrap();
             }
+            // Somebody put it there without the home.
+            "by_hand" => drop(self.ask(Carry {
+                put: own(with, "home"),
+                ..Carry::default()
+            })),
             // A person removes it there, with what it kept.
             "takes_off" => drop(fake(&self.dir).runner().remove_app(with, true).unwrap()),
             // What this computer has too little of, or is not.
@@ -199,5 +204,14 @@ pub(crate) fn notes(id: &str, computer: &str) -> Plan {
     });
     let mut p = plan(&[(id, a)]);
     p.machine = computer.into();
+    p
+}
+
+/// The same with nothing for a person to enter.
+pub(crate) fn own(id: &str, computer: &str) -> Plan {
+    let mut p = notes(id, computer);
+    let a = p.apps.get_mut(id).unwrap();
+    a.secrets.remove("key");
+    a.runs.get_mut("web").unwrap().secrets.retain(|s| s != "key");
     p
 }

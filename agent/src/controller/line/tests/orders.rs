@@ -6,13 +6,15 @@
 use super::*;
 use crate::controller::homes::{self, Homes};
 use crate::controller::placed::{Computer, Folder, Places, Put};
-use crate::node::containers::tests::alone::{notes, Alone};
+use crate::node::containers::tests::alone::{notes, own, Alone};
 use crate::node::front::line;
 use crate::list::before::{Order, Said, Stand, SAID};
 use crate::node::list::Lines;
 use daedalus_core::meeting::signed::Bytes32;
+use daedalus_folders::From as Whose;
 
 mod cut;
+mod lists;
 
 /// What a person enters: it is looked for where it must never be.
 const VALUE: &str = "KEY=the-entered-value";
@@ -34,7 +36,7 @@ pub fn with_apps(dir: &Path, id: &Identity, stop: &Shutdown) -> (Alone, Arc<Line
 pub fn folder(app: &str) -> Folder {
     match app.starts_with("gone") {
         true => Folder::Gone,
-        false => Folder::Right(Box::new(notes(app, "home"))),
+        false => Folder::Right(Box::new(own(app, "home"))),
     }
 }
 
@@ -55,6 +57,27 @@ pub fn say_home(placed: &Places, registry: &Registry) {
         format!("{} {:?} {flags} {why};", p.app, p.is)
     });
     say("placed", &all.collect::<String>());
+    let here = placed.owns().unwrap_or_default().into_iter();
+    let here = here.map(|(app, o)| {
+        let why = o.why.map(|w| w.says).unwrap_or_default();
+        let wanted = if o.wanted { "" } else { "not wanted" };
+        format!("{app} {:?} {wanted}{why};", o.is)
+    });
+    say("own", &here.collect::<String>());
+}
+
+/// A talk by hand. It may just be coming back, and the line before it end.
+fn talk_to(registry: &Registry, on: &Computer, name: &str) -> Sock {
+    let started = Instant::now();
+    loop {
+        let held = registry.line().unwrap().held(&on.key.0);
+        let talk = held.and_then(|held| held.open(name, Duration::from_secs(5)).ok());
+        if let Some(talk) = talk {
+            return Sock::Line(talk);
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "no line");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// What a test tells a home; `computer` is `<key>:<name>`.
@@ -103,6 +126,13 @@ pub fn told(
             registry.says_version(computer(on).key.0, version);
             Ok(())
         }
+        // On the first computer, whose list is said without a line.
+        ("here", [app]) => placed.put_here(app, own(app, "home"), Whose::Own, "ada"),
+        // A list by hand: its number, whose key signs it, and what it names.
+        ("list", [on, number, by, apps @ ..]) => {
+            say("listed", &lists::by_hand(registry, keys, &computer(on), number, by, apps));
+            return true;
+        }
         ("comes_home", [app]) => placed.comes_home(registry, app, "ada"),
         ("off", [app]) => placed.take_off(app, false),
         ("delete", [app]) => placed.take_off(app, true),
@@ -128,20 +158,7 @@ pub fn told(
                 delete: Default::default(),
                 values: [(app.to_string(), [("key".into(), VALUE.into())].into())].into(),
             };
-            // It may just be coming back, and the line before it end.
-            let started = Instant::now();
-            let ready = || {
-                let held = registry.line().unwrap().held(&on.key.0)?;
-                let talk = held.open(talk::RUN, Duration::from_secs(5)).ok()?;
-                Some(Sock::Line(talk))
-            };
-            let mut sock = loop {
-                if let Some(sock) = ready() {
-                    break sock;
-                }
-                assert!(started.elapsed() < Duration::from_secs(20), "no line");
-                std::thread::sleep(Duration::from_millis(20));
-            };
+            let mut sock = talk_to(registry, &on, talk::RUN);
             let text = order.sign(&by, &on.key.0).unwrap();
             writeln!(sock, "{text}").unwrap();
             let said: Said = loop {
@@ -407,6 +424,9 @@ fn what_runs_on_a_computer_gets_its_row_by_itself() {
     started(&home);
     lives(&world, &a, 6);
     // A computer that still has 0.51 is told in its words, and its app goes on.
+    node.kill();
+    let node = world.process("node", "a", &a, &world.at(), &[("OLDER", "orders")]);
+    node.wait("way", "direct", 30);
     home.tell(&format!("version {studio} 0.51.0"));
     home.tell(&format!("put notes {studio}"));
     std::thread::sleep(Duration::from_secs(3));
@@ -652,8 +672,11 @@ fn an_older_computer_is_sent_nothing() {
 /// It would run the app and leave it the internet.
 #[test]
 fn an_app_that_needs_no_internet_goes_to_no_computer_that_cannot_hold_it() {
-    let (_world, mut home, a, node) = two("run-closed");
+    let (world, mut home, a, node) = two("run-closed");
     let studio = on(&a, "studio");
+    node.kill();
+    let node = world.process("node", "a", &a, &world.at(), &[("OLDER", "orders")]);
+    node.wait("way", "direct", 30);
     // Before it says its version nothing is decided.
     home.tell(&format!("version {studio} unknown"));
     home.tell(&format!("put notes {studio} closed"));
@@ -671,6 +694,8 @@ fn an_app_that_needs_no_internet_goes_to_no_computer_that_cannot_hold_it() {
     // Another app does not wait behind it.
     home.tell(&format!("put diary {studio}"));
     has(&home, "placed", "diary Runs data ;", 30);
+    node.kill();
+    let _node = world.node("a", &a, &world.at());
     home.tell(&format!("version {studio} 0.52.0"));
     home.tell(&format!("put notes {studio} closed"));
     has(&home, "placed", RUNS, 30);

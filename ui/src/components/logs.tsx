@@ -193,6 +193,7 @@ export function ServiceLogs({
         onLook={(more) => setLook((was) => ({ ...was, ...more }))}
         live={live}
         onLive={setLive}
+        // The new look has both in its own bar.
         tools={
           <>
             <LiveToggle live={live} onLive={setLive} />

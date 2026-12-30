@@ -1,0 +1,221 @@
+{
+  "chat": {
+    "addresses": {
+      "web": {
+        "health": "/health",
+        "port": 8080,
+        "run": "chat"
+      }
+    },
+    "folders": {
+      "chats": {
+        "kind": "state",
+        "owner": "chat",
+        "user": 0
+      }
+    },
+    "icon": "icon-chat.svg",
+    "models": "models",
+    "name": "Chat",
+    "route": {
+      "address": "web",
+      "name": "chat.localhost"
+    },
+    "runs": {
+      "chat": {
+        "environment": {
+          "ANONYMIZED_TELEMETRY": "false",
+          "BYPASS_EMBEDDING_AND_RETRIEVAL": "true",
+          "DO_NOT_TRACK": "true",
+          "ENABLE_AUTOCOMPLETE_GENERATION": "false",
+          "ENABLE_COMMUNITY_SHARING": "false",
+          "ENABLE_FOLLOW_UP_GENERATION": "false",
+          "ENABLE_OLLAMA_API": "false",
+          "ENABLE_PERSISTENT_CONFIG": "false",
+          "ENABLE_TAGS_GENERATION": "false",
+          "ENABLE_VERSION_UPDATE_CHECK": "false",
+          "OFFLINE_MODE": "true",
+          "OPENAI_API_BASE_URL": "http://127.0.0.1:7790/v1",
+          "OPENAI_API_KEY": [
+            {
+              "secret": "models"
+            }
+          ],
+          "SCARF_NO_ANALYTICS": "true",
+          "WEBUI_AUTH": "false",
+          "WEBUI_URL": "http://chat.localhost"
+        },
+        "image": "",
+        "limits": {
+          "memoryMb": 1024
+        },
+        "mounts": [
+          {
+            "folder": "chats",
+            "target": "/app/backend/data"
+          }
+        ],
+        "secrets": [
+          "session"
+        ]
+      }
+    },
+    "secrets": {
+      "models": {
+        "source": "generated",
+        "variable": "VALUE"
+      },
+      "session": {
+        "source": "generated",
+        "variable": "WEBUI_SECRET_KEY"
+      }
+    }
+  },
+  "metube": {
+    "addresses": {
+      "web": {
+        "health": "/favicon.ico",
+        "port": 8081,
+        "run": "metube"
+      }
+    },
+    "folders": {
+      "downloads": {
+        "kind": "library",
+        "owner": "metube",
+        "user": 0
+      }
+    },
+    "icon": "icon-metube.svg",
+    "name": "MeTube",
+    "route": {
+      "address": "web",
+      "name": "metube.localhost"
+    },
+    "runs": {
+      "metube": {
+        "environment": {
+          "LOGLEVEL": "WARNING",
+          "PGID": "0",
+          "PUID": "0"
+        },
+        "image": "",
+        "limits": {
+          "memoryMb": 512
+        },
+        "mounts": [
+          {
+            "folder": "downloads",
+            "target": "/downloads"
+          }
+        ]
+      }
+    }
+  },
+  "myspeed": {
+    "addresses": {
+      "web": {
+        "health": "/favicon.ico",
+        "port": 5216,
+        "run": "myspeed"
+      }
+    },
+    "folders": {
+      "data": {
+        "kind": "state",
+        "owner": "myspeed",
+        "user": 0
+      }
+    },
+    "icon": "icons/myspeed",
+    "name": "MySpeed",
+    "route": {
+      "address": "web",
+      "mayBePublic": true,
+      "name": "myspeed.localhost"
+    },
+    "runs": {
+      "myspeed": {
+        "environment": {},
+        "image": "",
+        "limits": {
+          "memoryMb": 256
+        },
+        "mounts": [
+          {
+            "folder": "data",
+            "target": "/myspeed/data"
+          }
+        ]
+      }
+    }
+  },
+  "stirling-pdf": {
+    "addresses": {
+      "web": {
+        "health": "/api/v1/info/status",
+        "port": 8080,
+        "run": "stirling-pdf"
+      }
+    },
+    "folders": {
+      "custom-files": {
+        "kind": "state",
+        "owner": "stirling-pdf",
+        "user": 1000
+      },
+      "extra-configs": {
+        "kind": "state",
+        "owner": "stirling-pdf",
+        "user": 1000
+      },
+      "logs": {
+        "kind": "cache",
+        "owner": "stirling-pdf",
+        "user": 1000
+      },
+      "training-data": {
+        "kind": "state",
+        "owner": "stirling-pdf",
+        "user": 0
+      }
+    },
+    "icon": "assets/stirling-pdf.png",
+    "name": "Stirling-PDF",
+    "route": {
+      "address": "web",
+      "name": "stirling-pdf.localhost"
+    },
+    "runs": {
+      "stirling-pdf": {
+        "environment": {
+          "SECURITY_ENABLELOGIN": "false",
+          "SPRINGDOC_APIDOCS_ENABLED": "false",
+          "SPRINGDOC_SWAGGERUI_ENABLED": "false"
+        },
+        "image": "",
+        "limits": {
+          "memoryMb": 1536
+        },
+        "mounts": [
+          {
+            "folder": "training-data",
+            "target": "/usr/share/tessdata"
+          },
+          {
+            "folder": "extra-configs",
+            "target": "/configs"
+          },
+          {
+            "folder": "custom-files",
+            "target": "/customFiles/"
+          },
+          {
+            "folder": "logs",
+            "target": "/logs/"
+          }
+        ]
+      }
+    }
+  }
+}

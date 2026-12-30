@@ -16,8 +16,5 @@
   "folders": { "data": { "keeps": "state" } },
   "addresses": {
     "web": { "run": "myspeed", "port": 5216, "health": "/favicon.ico", "signIn": "home" }
-  },
-  "needs": {
-    "metrics": { "optional": "The Network page shows no speed tests.", "path": "/api/prometheus/metrics" }
   }
 }

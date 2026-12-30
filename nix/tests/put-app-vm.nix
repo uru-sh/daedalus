@@ -46,6 +46,7 @@ let
     in
     {
       reference = "docker.io/${name}:${tag}@${digest}";
+      inherit dir;
       push = "skopeo copy --insecure-policy --preserve-digests --dest-tls-verify=false dir:${dir} docker://localhost:5000/${name}:${tag}";
     };
   # The amd64 half of each: the test runs on nothing else.
@@ -77,7 +78,11 @@ let
     ;
   machines = import ./machines-vm.nix { inherit pkgs config agent; };
 in
-pkgs.testers.runNixOSTest {
+# The other test of an app with a database takes its image from here.
+{
+  inherit database;
+}
+// pkgs.testers.runNixOSTest {
   inherit name;
   skipTypeCheck = true;
   skipLint = true;

@@ -125,7 +125,7 @@ pub const OFFERS: &[Offer] = &[
 ];
 
 /// The offers nobody makes yet, whatever the home has.
-pub const LATER: [&str; 5] = ["files", "assistants", "dashboards", "exit", "graphics"];
+pub const LATER: [&str; 4] = ["files", "dashboards", "exit", "graphics"];
 
 pub fn known(name: &str) -> Option<&'static Offer> {
     OFFERS.iter().find(|o| o.name == name)

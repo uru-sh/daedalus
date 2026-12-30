@@ -289,6 +289,16 @@ impl Effect {
     }
 }
 
+/// The computer is asleep or off: `kept` when what was asked is done once it is
+/// awake. Neither refused nor failed.
+pub fn asleep(kept: bool) -> Value {
+    let then = match kept {
+        true => "It does this when it is awake.",
+        false => "Nothing was asked of it. Try again when it is awake.",
+    };
+    json!({"ok": false, "waits": true, "reason": format!("That computer is asleep or off. {then}")})
+}
+
 /// A refusal Node answers rather than throws.
 pub fn refused(reason: &str) -> Value {
     json!({"ok": false, "reason": reason})

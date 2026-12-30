@@ -2,6 +2,7 @@
 import { operation } from '../lib/operation'
 import type {
   ActionOutcome,
+  Asleep,
   Methods,
   NodeClaudeData,
   SessionAction,
@@ -24,5 +25,5 @@ export const restartClaudeFn = operation<
 
 export const claudeSessionFn = operation<
   { node?: string | null; action: SessionAction; session: string },
-  Methods['claude.session'][1] | Methods['nodes.claude_session'][1]
+  Methods['claude.session'][1] | Methods['nodes.claude_session'][1] | Asleep
 >('claude.session', 'W')

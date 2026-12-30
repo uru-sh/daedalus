@@ -133,6 +133,12 @@
         vmtest-parts-agent = partsTest.agent;
         # The same app, opened through the agent's own front.
         vmtest-front = partsTest.front;
+        # A version that changes what an app kept, and the way back from it.
+        vmtest-copy = import ./nix/tests/copy-vm {
+          inherit pkgs;
+          inherit (self.packages.${system}.vmtest-put-app) database;
+          agent = self.packages.${system}.daedalus-agent;
+        };
         # Daedalus on a clean Debian, and off it again.
         vmtest-remove = import ./nix/tests/remove-vm {
           inherit pkgs;
@@ -341,8 +347,9 @@
           # The declared calls (leaves.nix) reach the table, with their
           # services' addresses.
           assert
-            host.config.fleet.daedalus.callsTable.services."grocy.grocy".address == "grocy:80"
-            && host.config.fleet.daedalus.callsTable.calls.metube ? history
+            host.config.fleet.daedalus.callsTable.services."calibre-web.calibre-web".address
+            == "calibre-web:8083"
+            && host.config.fleet.daedalus.callsTable.calls.memos ? history
             || throw "the declared calls are not in the modules reader's table";
           # The controller checks the shotter's reader token itself.
           assert builtins.any (nixpkgs.lib.hasPrefix "DAEDALUS_READER_TOKEN_FILE=")

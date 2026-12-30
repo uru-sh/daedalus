@@ -1,0 +1,5 @@
+[
+  { "chore_id": 1, "chore_name": "Water the plants", "next_estimated_execution_time": "2026-12-27 10:00:00" },
+  { "chore_id": 2, "chore_name": "Clean the oven", "next_estimated_execution_time": "2027-01-04 10:00:00" },
+  { "chore_id": 3, "chore_name": "Call the plumber", "next_estimated_execution_time": null }
+]

@@ -4,7 +4,6 @@
 
 import { ChevronDownIcon, ClockIcon, FolderGit2Icon, MessagesSquareIcon } from 'lucide-react'
 import { useState } from 'react'
-import type { ActionOutcome } from '../../../host/controller/generated'
 // Pure and client-safe — the whole reason the roster's types, its join and
 // the row's derived facts live in lib/ rather than beside the loader. See the
 // header of claude-roster.ts.
@@ -16,6 +15,7 @@ import { ArmedConfirm } from '../../armed-confirm'
 import { useEsc } from '../../esc'
 import { MONO, ROW, ROW_MAIN, ROW_SIDE } from '../../tokens'
 import { Button } from '../../ui/button'
+import type { VerbOutcome } from '../../verb-request'
 import { Chip } from '../../viz'
 import { working } from '../verdicts'
 import { DOING, STATE_LABEL, STATE_TONE } from './tones'
@@ -102,7 +102,7 @@ export function RosterRow({
   armed: boolean
   busy: boolean
   /** The board's one followed request: how it stands, null before the first. */
-  outcome: ActionOutcome | null
+  outcome: VerbOutcome | null
   onArm: () => void
   onCancel: () => void
   onConfirm: (control: ActiveControl) => void
@@ -350,7 +350,8 @@ function RowMetaLine({ row, all }: { row: RosterEntry; all: boolean }) {
 }
 
 /** What the agent last said about THIS row's verb. */
-function RowOutcome({ outcome, doing }: { outcome: ActionOutcome; doing: string | null }) {
+function RowOutcome({ outcome, doing }: { outcome: VerbOutcome; doing: string | null }) {
+  if (outcome.state === 'asleep') return <p className={CTRL_STATE}>{outcome.detail}</p>
   if (outcome.state === 'running')
     return <p className={CTRL_STATE}>{outcome.detail || (doing ?? 'Working on it')}</p>
   if (outcome.state === 'done') {

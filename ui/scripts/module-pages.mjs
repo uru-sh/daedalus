@@ -29,12 +29,15 @@ const out = join(app, 'src/module-pages')
 const engine = join(app, '../nix/modules')
 const stacks = join(app, '../nix/stacks')
 
-/** `<root>/<id>/page/` for every module under a root, by id. */
+/** `<root>/<id>/page/` for every module under a root, by id; in a folder with an app.json it is with its code. */
 function pagesUnder(root) {
   if (root === undefined || root === '' || !existsSync(root)) return []
   return readdirSync(root, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && existsSync(join(root, e.name, 'page')))
-    .map((e) => ({ id: e.name, dir: join(root, e.name, 'page') }))
+    .filter((e) => e.isDirectory())
+    .flatMap((e) => {
+      const dir = ['code/page', 'page'].map((p) => join(root, e.name, p)).find((d) => existsSync(d))
+      return dir === undefined ? [] : [{ id: e.name, dir }]
+    })
 }
 
 if (existsSync(engine)) {

@@ -1,9 +1,10 @@
 //! The plan of three apps on four computers (computers/README.md). What it cannot do yet is in computers/not-yet.json.
 
+use daedalus_folders::{From, Root};
 use daedalus_plan::document::{Kind, Who};
-use daedalus_plan::manifest;
 use daedalus_plan::places::{self, Place, Places};
 use daedalus_plan::resolve::{resolve, Input};
+use daedalus_plan::{folder, manifest};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,6 +83,11 @@ fn home(name: &str) -> Home {
 }
 
 fn module(id: &str) -> Value {
+    let catalog = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/modules");
+    let mut ours = Root::on_disk(From::Daedalus, &catalog).walk();
+    if let Some(folder) = folder::manifests(&mut ours).remove(id) {
+        return folder;
+    }
     let source = read(&format!("../../nix/modules/{id}/module.json"));
     manifest::parse(id, &source).unwrap()
 }

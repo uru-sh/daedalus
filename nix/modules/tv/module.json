@@ -180,6 +180,10 @@
     "jellyfin": {"category": "media", "order": 10, "probes": ["jellyfin"]},
     "wanted": {"category": "media", "order": 40, "probes": ["seerr", "sonarr", "radarr", "bazarr"]},
     "indexer": {"category": "media", "order": 50, "probes": ["prowlarr"]},
-    "downloaders": {"category": "media", "join": true}
+    "downloaders": {
+      "category": "media",
+      "order": 60,
+      "probes": ["qbittorrent", "nzbget", "shelfmark"]
+    }
   }}
 }

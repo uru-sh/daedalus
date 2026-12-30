@@ -1,10 +1,9 @@
 import { LogBoard } from '@daedalus/ui/components/logs'
-import { Changelog } from '@daedalus/ui/components/release-notes'
+import { Changelog, VersionAside } from '@daedalus/ui/components/release-notes'
 import { Open, ServiceHead } from '@daedalus/ui/components/service-head'
 import { CAPTION, FOOT } from '@daedalus/ui/components/tokens'
 import { Board, BoardGrid } from '@daedalus/ui/components/viz'
 import type { Tone } from '@daedalus/ui/lib/tone'
-import { VersionAside } from '@daedalus/ui/modules/health/view/shared'
 import type { Data } from './health.record.data'
 import { PiecesBoard } from './record-pieces'
 

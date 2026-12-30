@@ -15,7 +15,6 @@ enum Format {
     Build,
     N8n,
     Torrent,
-    Date,
     Hermes,
     /// `CALENDAR_TAG` alone, no title: Lemonade's releases.
     Calendar,
@@ -78,7 +77,6 @@ const CONTAINERS: &[&str] = &[
     include_str!("../../../../ui/src/modules/communications/feeds.json"),
     include_str!("../../../../ui/src/modules/database/feeds.json"),
     include_str!("../../../../ui/src/modules/gaming/feeds.json"),
-    include_str!("../../../../ui/src/modules/health/feeds.json"),
     include_str!("../../../../ui/src/modules/home/feeds.json"),
     include_str!("../../../../ui/src/modules/media/feeds.json"),
     include_str!("../../../../ui/src/modules/monitoring/feeds.json"),
@@ -215,7 +213,7 @@ impl Source {
                 _ if self.tag_prefix.is_some() => self.tag_prefix.as_deref(),
                 Format::N8n => Some("n8n@"),
                 Format::Torrent => Some("release-"),
-                Format::Date | Format::Hermes | Format::Calendar => Some(""),
+                Format::Hermes | Format::Calendar => Some(""),
                 _ => None,
             },
             segments: if self.format == Format::Build { 4 } else { 3 },
@@ -233,11 +231,6 @@ impl Source {
                 let minor = parts.next()?;
                 let patch = parts.next()?.bytes().take_while(u8::is_ascii_digit).count();
                 title.get(..major.len() + minor.len() + 2 + patch)
-            }
-            Format::Date => {
-                let bytes = row.tag_name.as_bytes();
-                (bytes.len() == 10 && bytes[4] == b'.' && bytes[7] == b'.')
-                    .then_some(row.tag_name.as_str())
             }
             _ => Some(&row.tag_name),
         }
@@ -280,15 +273,6 @@ impl Source {
             Format::Build => (bare(tag), 4, 4),
             Format::N8n => (tag.strip_prefix("n8n@")?, 3, 3),
             Format::Torrent => (tag.strip_prefix("release-")?, 3, 3),
-            Format::Date => {
-                let b = tag.as_bytes();
-                let shape = b.len() == 10
-                    && b.iter().enumerate().all(|(i, c)| match i {
-                        4 | 7 => *c == b'.',
-                        _ => c.is_ascii_digit(),
-                    });
-                return shape.then_some(tag);
-            }
             Format::Hermes | Format::Calendar => {
                 // `^v(\d{4}\.\d{1,2}\.\d+)$`
                 let rest = tag.strip_prefix('v')?;

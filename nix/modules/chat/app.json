@@ -1,0 +1,45 @@
+{
+  "version": 5,
+  "id": "chat",
+  "name": "Chat",
+  "about": "Talks with the AI models of your own computers. Nothing you write leaves your home.",
+  "category": "ai",
+  "things": {
+    "chat": {
+      "from": { "kind": "image", "at": "ghcr.io/open-webui/open-webui" },
+      "source": { "kind": "github", "at": "open-webui/open-webui" }
+    }
+  },
+  "runs": {
+    "chat": {
+      "internet": true,
+      "folders": { "chats": "/app/backend/data" },
+      "environment": {
+        "ANONYMIZED_TELEMETRY": "false",
+        "BYPASS_EMBEDDING_AND_RETRIEVAL": "true",
+        "DO_NOT_TRACK": "true",
+        "ENABLE_AUTOCOMPLETE_GENERATION": "false",
+        "ENABLE_COMMUNITY_SHARING": "false",
+        "ENABLE_FOLLOW_UP_GENERATION": "false",
+        "ENABLE_OLLAMA_API": "false",
+        "ENABLE_PERSISTENT_CONFIG": "false",
+        "ENABLE_TAGS_GENERATION": "false",
+        "ENABLE_VERSION_UPDATE_CHECK": "false",
+        "OFFLINE_MODE": "true",
+        "OPENAI_API_BASE_URL": "@need.models.url@/v1",
+        "OPENAI_API_KEY": "@need.models.password@",
+        "SCARF_NO_ANALYTICS": "true",
+        "WEBUI_AUTH": "false",
+        "WEBUI_SECRET_KEY": "@secret.session@",
+        "WEBUI_URL": "@app.url@"
+      },
+      "memoryMb": 1024
+    }
+  },
+  "folders": { "chats": { "keeps": "state" } },
+  "addresses": {
+    "web": { "run": "chat", "port": 8080, "health": "/health", "signIn": "home" }
+  },
+  "needs": { "models": {} },
+  "secrets": { "session": {} }
+}

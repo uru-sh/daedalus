@@ -32,7 +32,7 @@ bring is in the header of `litellm.nix`.
   stored vector is made again.
 - **A key reaches no MCP server until it is granted.** If its holder runs what a model writes,
   narrow it with `mcpToolPermissions` too. A list kept by the client is only a suggestion.
-- **Each MCP server is published on its own** (`exposeRemotely`). `/mcp/`, all of them together,
+- **Each MCP server is published on its own** (`exposeRemotely`, or its name in `fleet.services.remoteConnectors`). `/mcp/`, all of them together,
   is never published: a new server would be on the internet the day it is declared.
 - Making the key values and telling the gateway about them are two units. A consumer needs only
   the first, so it never waits for the gateway.

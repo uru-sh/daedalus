@@ -16,7 +16,7 @@ const pocket: Provider = {
   enabled: true,
   offers: ['sign-in'],
   required: true,
-  dependents: [need('grocy', 'block'), need('immich', 'degrade'), need('metube', 'block', false)],
+  dependents: [need('notes', 'block'), need('immich', 'degrade'), need('music', 'block', false)],
   impact: { runs: ['pocket-id'], units: ['pocket-id-clients'] },
 }
 
@@ -24,7 +24,7 @@ describe('the preview of an offer’s switch', () => {
   it('refuses off while a dependent that is on blocks without it, and names it', () => {
     const p = switchPreview(pocket, false)
     expect(p.refused).toBe(true)
-    expect(p.blocking.map((d) => d.module)).toEqual(['grocy'])
+    expect(p.blocking.map((d) => d.module)).toEqual(['notes'])
     expect(p.degrading.map((d) => d.module)).toEqual(['immich'])
     expect(p.runs).toEqual(['pocket-id'])
     expect(p.units).toEqual(['pocket-id-clients'])

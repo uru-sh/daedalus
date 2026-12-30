@@ -115,8 +115,16 @@ pub fn sample() -> Dashboard {
                 newer: Some(crate::node::containers::ContainerNewer {
                     version: "2.0".into(),
                     changes_data: true,
+                    copy: Some(2_100_000_000),
                     waits: None,
+                    notes: Some(daedalus_pins::Notes {
+                        before: vec!["Its folder has another name.".into()],
+                        new: vec!["Downloads go on after a restart.".into()],
+                        of: 12,
+                        all: "https://example.org/notes".into(),
+                    }),
                 }),
+                copy: None,
                 waiting: None,
                 without: Vec::new(),
                 runs: vec![crate::node::containers::ContainerRun {

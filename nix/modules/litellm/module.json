@@ -6,6 +6,7 @@
   "icon": "icon-litellm.webp",
   "offers": {
     "models": {"run": "litellm", "port": 4000},
+    "assistants": {"run": "litellm", "port": 4000},
     "web-search": {"run": "searxng", "port": 8080}
   },
   "needs": {

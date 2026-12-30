@@ -79,6 +79,32 @@ let
     ];
   };
   met = meeting.config;
+  # Daedalus brings `notes`, and the home has a folder of its own with that name.
+  bothHave =
+    written:
+    (engine.lib.mkHost {
+      hostName = "box";
+      site = ../../example-host/site;
+      modules = ./parts/modules;
+      custom = ../../example-host/custom;
+      hardware = ../../example-host/hardware-configuration.nix;
+      extraModules = [
+        ../../example-host/configuration.nix
+        (folderModule (lib.head (foldersIn { root = ./folders; }).apps))
+        {
+          fleet.folders = {
+            inherit written;
+            ours = lib.mkForce (foldersIn { root = ./folders; }).source;
+            own = lib.mkForce [ (foldersIn { root = ./folders-twice; }).source ];
+          };
+          fleet.modules.notes.enable = true;
+          fleet.images.notes = "docker.io/example/notes:1@sha256:${lib.concatStrings (lib.replicate 64 "1")}";
+        }
+      ];
+    }).config;
+  isTheirs = bothHave { notes = "own"; };
+  isOurs = bothHave { notes = "daedalus"; };
+  nobodySaid = bothHave { };
   # What a home has already, whoever put it there: an app's module its own
   # configuration imports (`board`), and a container, an address, a database, a
   # data folder, a network, a sign-in and a secret that each belong to somebody
@@ -211,6 +237,10 @@ assert notes.fleet.planned.notes.settings.language == "es";
 assert lib.any (
   w: w == "Notes has no setting \"langauge\", so what the site says of it does nothing"
 ) notes.warnings;
+# Its page asks it alone, and gets no more than it takes.
+assert notes.fleet.daedalus.callsTable.services."notes.s0".address == "notes:8080";
+assert notes.fleet.daedalus.callsTable.calls.notes.all.take.late.count == "notes";
+assert !(none.fleet.daedalus.callsTable.calls ? notes);
 # The control plane is told of it as of any other.
 assert notes.fleet.export.domains.catalog.data != none.fleet.export.domains.catalog.data;
 # A wrong one says why. Notes runs as if it were not there.
@@ -240,6 +270,17 @@ assert !(met.fleet.folders.index.apps ? notes-db || met.fleet.folders.index.apps
 assert lib.any (lib.hasInfix "already an app called notes") met.warnings;
 assert lib.any (lib.hasInfix "the name notes-db is already taken by a part of notes") met.warnings;
 assert lib.any (lib.hasInfix "Daedalus itself uses the name settings") met.warnings;
+# What the home wrote down says whose the name is, and the other one waits. When
+# nobody wrote it and the app is on, neither is taken for the other.
+assert refused isTheirs == [ ] && whole isTheirs;
+assert isTheirs.fleet.moduleDefinitions.notes.name == "Their notes";
+assert
+  builtins.readFile isTheirs.fleet.ssoClients.notes.logo
+  == builtins.readFile ./folders-twice/notes/icon.svg;
+assert refused isOurs == [ ] && whole isOurs;
+assert isOurs.fleet.moduleDefinitions.notes.name == "Notes";
+assert lib.length (refused nobodySaid) == 1;
+assert lib.hasInfix "write \"from\": \"own\" to keep yours" (lib.head (refused nobodySaid));
 # A folder that is off never stops the build, whatever its name is: also not one
 # with the name of a module that is on, which goes on as it was.
 assert refused still == [ ] && whole still;

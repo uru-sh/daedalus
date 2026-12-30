@@ -9,6 +9,8 @@
 
 pub mod app;
 pub mod chars;
+pub mod code;
+mod drawn;
 pub mod group;
 pub mod home;
 pub mod json;
@@ -17,13 +19,14 @@ pub mod offers;
 pub mod page;
 mod root;
 pub mod says;
+pub mod take;
 pub mod versions;
 
 pub use root::Root;
 
 use json::At;
 use serde::de::DeserializeOwned;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The newest contract this program reads, and so far the only one.
@@ -37,7 +40,7 @@ pub const DEEP: usize = 8;
 pub const MANY: usize = 20;
 
 /// Whose a folder is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum From {
     /// It comes with Daedalus.
@@ -78,14 +81,22 @@ pub struct Entry {
     pub picture: Vec<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<page::Page>,
+    /// What is wrong with it: then it has none, and the app runs all the same.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub page_says: Vec<String>,
+    /// What page.json takes of its samples.
+    #[serde(skip)]
+    pub shown: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub versions: Option<versions::Versions>,
     /// The texts `files` of app.json names, by the name in the folder.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub files: BTreeMap<String, String>,
-    /// The files under `code/`.
+    /// The files under `code/`, and what code.json says of them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub code: Vec<String>,
+    #[serde(skip)]
+    pub brings: Option<code::Code>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -98,6 +109,8 @@ pub struct GroupEntry {
     pub picture: Vec<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<page::Page>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub page_says: Vec<String>,
 }
 
 /// One folder that is not right, in one sentence.
@@ -120,11 +133,16 @@ pub struct Reading<'a> {
     /// The folders in it, for a group.
     inside: &'a [String],
     pub said: Vec<String>,
+    /// What is wrong with its page alone.
+    page_said: Vec<String>,
+    /// What the page takes of its samples.
+    shown: Option<serde_json::Value>,
     app: Option<app::App>,
     group: Option<group::Group>,
     icon: Option<&'static str>,
     page: Option<page::Page>,
     versions: Option<versions::Versions>,
+    code: Option<code::Code>,
     /// It is for a newer Daedalus: nothing else about it is worth saying.
     newer: bool,
 }
@@ -134,22 +152,27 @@ pub struct Kind {
     pub names: &'static [&'static str],
     pub read: fn(&mut Reading),
     pub required: Option<&'static says::Sentence>,
+    /// It is about the page: a mistake in it takes away only the boards.
+    pub page: bool,
 }
 
 const PICTURE: Kind = Kind {
     names: &["icon.svg", "icon.png"],
     read: picture,
     required: Some(says::NO_PICTURE),
+    page: false,
 };
 const PAGE: Kind = Kind {
     names: &["page.json"],
     read: page::read,
     required: None,
+    page: true,
 };
 const README: Kind = Kind {
     names: &["README.md"],
     read: |r| texts(r, "README.md"),
     required: None,
+    page: false,
 };
 /// What we know of it: traps, decisions, what waits. It may be there, and is
 /// handed to nobody: no page, no phone, no website, no build.
@@ -157,6 +180,7 @@ const AGENTS: Kind = Kind {
     names: &["AGENTS.md"],
     read: |_| (),
     required: None,
+    page: false,
 };
 
 /// All that is read of an app's folder. `app.json` is first: the others are
@@ -166,6 +190,7 @@ pub const KINDS: &[Kind] = &[
         names: &["app.json"],
         read: app::read,
         required: Some(says::NO_APP),
+        page: false,
     },
     PICTURE,
     PAGE,
@@ -173,23 +198,27 @@ pub const KINDS: &[Kind] = &[
         names: &["files/"],
         read: |r| texts(r, "files/"),
         required: None,
+        page: false,
     },
     Kind {
         names: &["samples/"],
         read: page::samples,
         required: None,
+        page: true,
     },
     Kind {
         names: &["versions.json"],
         read: versions::read,
         required: None,
+        page: false,
     },
     README,
     AGENTS,
     Kind {
         names: &["code/"],
-        read: code,
+        read: code::read,
         required: None,
+        page: false,
     },
 ];
 
@@ -199,12 +228,37 @@ pub const GROUP_KINDS: &[Kind] = &[
         names: &["group.json"],
         read: group::read,
         required: None,
+        page: false,
     },
     PICTURE,
     PAGE,
     README,
     AGENTS,
 ];
+
+/// Every folder of a home. A name belongs to who had it first in it: `others`
+/// are no folder, and `written` is what the home wrote down of each app
+/// (`from` beside `enabled` in `site/modules.json`). So its own come before
+/// ours. Nobody gets a name whose folder is gone: its data is still there.
+pub fn home_of(
+    others: Root,
+    ours: Root,
+    own: Vec<Root>,
+    written: &BTreeMap<String, From>,
+) -> Index {
+    let of = |from| {
+        let all = written.iter().filter(move |(_, f)| **f == from);
+        all.map(|(id, _)| id.clone()).collect::<BTreeSet<_>>()
+    };
+    let theirs = of(From::Own);
+    let (mut all, rest): (Vec<_>, Vec<_>) = own.into_iter().map(|r| r.parted(&theirs)).unzip();
+    let gone = Root::reserved(theirs.iter().filter(|id| !all.iter().any(|r| r.has(id))));
+    let not_ours = Root::reserved(of(From::Daedalus).iter().filter(|id| !ours.has(id)));
+    all.insert(0, others);
+    all.extend([gone, ours, not_ours]);
+    all.extend(rest);
+    walk(&all)
+}
 
 /// Reads every folder of every root. A name belongs to the first that has it.
 pub fn walk(roots: &[Root]) -> Index {
@@ -229,11 +283,14 @@ impl Reading<'_> {
             tree,
             inside,
             said: Vec::new(),
+            page_said: Vec::new(),
+            shown: None,
             app: None,
             group: None,
             icon: None,
             page: None,
             versions: None,
+            code: None,
             newer: false,
         }
     }
@@ -260,7 +317,11 @@ impl Reading<'_> {
         }
         for kind in kinds {
             if kind.names.iter().any(|n| tops.contains(n)) {
+                let before = self.said.len();
                 (kind.read)(self);
+                if kind.page {
+                    self.page_said.extend(self.said.drain(before..));
+                }
             } else if let Some(why) = kind.required {
                 self.said.push(why.with(&[("folder", &self.folder)]));
             }
@@ -268,10 +329,18 @@ impl Reading<'_> {
                 return;
             }
         }
-        if self.said.len() > MANY {
-            self.said.truncate(MANY);
-            let more = says::MORE.with(&[("folder", &self.folder)]);
-            self.said.push(more);
+        if !self.page_said.is_empty() {
+            (self.page, self.shown) = (None, None);
+        }
+        if !self.said.is_empty() {
+            // The app does not run, so all of it is one list.
+            self.said.append(&mut self.page_said);
+        }
+        for said in [&mut self.said, &mut self.page_said] {
+            if said.len() > MANY {
+                said.truncate(MANY);
+                said.push(says::MORE.with(&[("folder", &self.folder)]));
+            }
         }
     }
 
@@ -310,7 +379,7 @@ impl Reading<'_> {
     }
 
     /// It is ours, and brings code.
-    fn code(&self) -> bool {
+    fn brings_code(&self) -> bool {
         self.from == From::Daedalus && self.tree.keys().any(|f| f.starts_with("code/"))
     }
 }
@@ -336,11 +405,5 @@ fn texts(r: &mut Reading, of: &str) {
             let at = At::file(r.folder, file);
             r.said.push(says::NOT_TEXT.with(&[("at", &at)]));
         }
-    }
-}
-
-fn code(r: &mut Reading) {
-    if r.from != From::Daedalus {
-        r.said.push(says::CODE.with(&[("folder", &r.folder)]));
     }
 }

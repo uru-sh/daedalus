@@ -13,6 +13,9 @@
 //! A container, network or folder that is there and was not made here is a
 //! refusal, never something to take over.
 //!
+//! **A copy first**, where the new version may change what an app keeps
+//! (copies.rs): going back is to what ran *and* to what it kept.
+//!
 //! **There is room for it, or nothing is brought** (node/checks/): `may_add`
 //! before anything is asked of podman, `prepare` with the size of its images,
 //! and `apply` once more, since a disk may fill in between.
@@ -26,7 +29,7 @@
 //! not the one there, its app waits, stopped, and the other apps run.
 
 use super::render::{self, Here, Rendered, MACHINE, REVISION};
-use super::state::{nothing, Made, State};
+use super::state::{nothing, Copied, Made, Stage, State};
 use super::tested::{self, Tested};
 use super::Carry;
 use crate::node::checks::{self, Added, Layer, MB};
@@ -46,7 +49,7 @@ const QUICK: Duration = Duration::from_secs(120);
 const STOP: Duration = Duration::from_secs(180);
 /// One image over a slow line.
 const PULL: Duration = Duration::from_secs(45 * 60);
-/// How long what just started has to answer.
+/// How long what just started has to answer, but for `patience`.
 pub const SETTLE: Duration = Duration::from_secs(180);
 const LOOK: Duration = Duration::from_secs(3);
 /// Shared with NixOS, so a part is ready by the same rule there.
@@ -200,7 +203,14 @@ pub struct Containers<M> {
     pub state: State,
     /// As it is on disk.
     saved: State,
-    checked: Option<Plan>,
+    pub(super) checked: Option<Plan>,
+    /// Apps whose copy is not back in its place yet, and why (copies.rs).
+    pub(super) held: BTreeMap<String, String>,
+    /// The size of what an app keeps, and when it was looked at.
+    pub(super) weighed: BTreeMap<String, (Instant, Option<u64>)>,
+    /// Closes apps to people, by ID, until the next look opens them.
+    #[allow(clippy::type_complexity)]
+    pub close: Option<Box<dyn Fn(&BTreeSet<String>)>>,
     /// Apps that wait for a folder or a secret, and the words for a person.
     pub waiting: BTreeMap<String, String>,
     /// The versions a server has proven, as of the last look.
@@ -209,6 +219,8 @@ pub struct Containers<M> {
     pids: Vec<u32>,
     /// How often each container ended lately.
     crashes: BTreeMap<String, Crashes>,
+    /// What was asked last could not be downloaded, because nobody answered.
+    pub offline: bool,
 }
 
 /// A container as `podman ps --format json` has it.
@@ -275,22 +287,19 @@ struct Have {
     lost: bool,
 }
 
-/// How an answer ends when a plan did not start and the one before does.
-const AGAIN: &str = " What ran before runs again.";
-
 /// The image of each of an app's runs.
-fn images(app: &App) -> BTreeMap<String, String> {
+pub(super) fn images(app: &App) -> BTreeMap<String, String> {
     let runs = app.runs.iter();
     runs.map(|(run, r)| (run.clone(), r.image.clone()))
         .collect()
 }
 
 /// A refusal of the checks, in their own words.
-fn nothing_started(why: &str) -> String {
+pub(super) fn nothing_started(why: &str) -> String {
     format!("{why} Nothing was started.")
 }
 
-fn words(args: &[&str]) -> Vec<String> {
+pub(super) fn words(args: &[&str]) -> Vec<String> {
     args.iter().map(|a| a.to_string()).collect()
 }
 
@@ -300,7 +309,7 @@ fn run_name(app: &str, run: &str) -> String {
 }
 
 /// `why` with the app's name where it says a field of the plan, for its owner.
-fn in_words(id: &str, app: &App, mut why: String) -> String {
+pub(super) fn in_words(id: &str, app: &App, mut why: String) -> String {
     // The longest name first: `web2` starts as `web` does.
     for run in app.runs.keys().rev() {
         let name = match app.runs.len() {
@@ -349,10 +358,14 @@ impl<M: Machine> Containers<M> {
             saved: state.clone(),
             state,
             checked: None,
+            held: BTreeMap::new(),
+            weighed: BTreeMap::new(),
+            close: None,
             waiting: BTreeMap::new(),
             tested: crate::node::tested::list(),
             pids: Vec::new(),
             crashes: BTreeMap::new(),
+            offline: false,
         }
     }
 
@@ -374,15 +387,9 @@ impl<M: Machine> Containers<M> {
         let plan = self.updated(id)?;
         self.check(&plan)
             .map_err(|e| in_words(id, &plan.apps[id], e))?;
-        self.apply().map_err(|e| {
-            let app = &plan.apps[id];
-            let why = e.strip_suffix(AGAIN).map_or(e.clone(), |why| {
-                format!("The new version did not start, so the one before runs again: {why}")
-            });
-            in_words(id, app, why)
-        })?;
-        self.state.moved.insert(id.into(), images(&plan.apps[id]));
-        self.save()
+        let app = &plan.apps[id];
+        self.change()
+            .map_err(|e| in_words(id, app, e.said(Some(&app.name))))
     }
 
     /// Whether a part that ran at the last look has ended since.
@@ -390,7 +397,7 @@ impl<M: Machine> Containers<M> {
         self.pids.iter().any(|pid| !self.m.alive(*pid))
     }
 
-    fn podman(&mut self, args: &[&str]) -> Result<String, String> {
+    pub(super) fn podman(&mut self, args: &[&str]) -> Result<String, String> {
         self.m.podman(&words(args), None, QUICK)
     }
 
@@ -402,6 +409,27 @@ impl<M: Machine> Containers<M> {
             self.saved = self.state.clone();
         }
         Ok(())
+    }
+
+    /// `change` the record, or leave it as it was when that cannot be saved:
+    /// what is done next is what a power cut would find.
+    pub(super) fn note(&mut self, change: impl FnOnce(&mut Self)) -> Result<(), String> {
+        let was = self.state.clone();
+        change(self);
+        let saved = self.save();
+        if saved.is_err() {
+            self.state = was;
+        }
+        saved
+    }
+
+    /// Part of a `note` after which a cut no longer undoes what was asked: what
+    /// is found of it then.
+    pub(super) fn goes_on(&mut self) {
+        if let Some(last) = &mut self.state.last {
+            last.ok = true;
+            last.said = "It was interrupted, and goes on by itself.".into();
+        }
     }
 
     /// Whose the containers here are: the machine the plan is for.
@@ -449,6 +477,15 @@ impl<M: Machine> Containers<M> {
                 Some((name, have))
             })
             .collect())
+    }
+
+    /// The names of the containers made here.
+    pub(super) fn ours(&mut self) -> Result<Vec<String>, String> {
+        let Some(machine) = self.machine().map(String::from) else {
+            return Ok(Vec::new());
+        };
+        let all = self.containers(&machine)?.into_iter();
+        Ok(all.filter(|(_, c)| c.ours).map(|(name, _)| name).collect())
     }
 
     fn listed_networks(&mut self) -> Result<Vec<ListedNetwork>, String> {
@@ -656,8 +693,12 @@ impl<M: Machine> Containers<M> {
     /// is gone, and why.
     pub fn waits(&mut self, plan: &Plan) -> Result<BTreeMap<String, String>, String> {
         let (root, places) = (self.m.root(), self.m.places()?);
-        let mut waiting = BTreeMap::new();
+        let mut waiting = self.held.clone();
+        waiting.retain(|id, _| plan.apps.contains_key(id));
         for (id, app) in &plan.apps {
+            if waiting.contains_key(id) {
+                continue;
+            }
             for (name, f) in &app.folders {
                 let why = match places::find(&root, &places, id, name, f) {
                     Ok(at) if at.recorded => self.elsewhere(app, name, f, &at).map(|(_, why)| why),
@@ -721,6 +762,13 @@ impl<M: Machine> Containers<M> {
                 }
                 places.retain(|_, p| !p.is_empty());
             }
+        }
+        let back = |c: &Copied| c.app == app && c.stage == Stage::Back;
+        if self.state.copies.iter().any(back) {
+            return Err(format!(
+                "What {} kept is on its way back to its place. Try again once it runs.",
+                self.called(app)
+            ));
         }
         if let Some(plan) = self.state.current.clone() {
             let no = render::refusals(&plan, &root, &places);
@@ -790,7 +838,7 @@ impl<M: Machine> Containers<M> {
     /// The apps of `plan` that are new here, or have another image or more
     /// memory than they had, with the memory they say they need more; and what
     /// was given before and stays.
-    fn added(&self, plan: &Plan) -> (Added, u64) {
+    pub(super) fn added(&self, plan: &Plan) -> (Added, u64) {
         let memory = |a: &App| -> u64 {
             let limits = a.runs.values().filter_map(|r| r.limits.as_ref());
             limits.filter_map(|l| l.memory_mb).sum::<u64>() * MB
@@ -839,6 +887,7 @@ impl<M: Machine> Containers<M> {
             if self.podman(&["image", "exists", image]).is_err() {
                 let layers = self.m.layers(image, architecture).map_err(|e| {
                     let from = image.split('/').next().unwrap_or(image);
+                    self.offline = e == checks::NO_ANSWER;
                     nothing_started(&match e == checks::NO_BUILD {
                         true => format!("{}.", tested::no_build(name, architecture)),
                         false => format!("{name} could not be downloaded from {from}: {e}."),
@@ -853,7 +902,7 @@ impl<M: Machine> Containers<M> {
         self.room_for(plan, &bring.into_iter().collect::<Vec<_>>())
     }
 
-    fn room_for(&mut self, plan: &Plan, bring: &[Layer]) -> Result<(), String> {
+    pub(super) fn room_for(&mut self, plan: &Plan, bring: &[Layer]) -> Result<(), String> {
         let (added, _) = self.added(plan);
         let (here, free) = (self.m.here(), self.m.room());
         let c = checks::fits(&here, &added, bring, free);
@@ -889,7 +938,12 @@ impl<M: Machine> Containers<M> {
         self.m
             .podman(&words(&["pull", "--quiet", reference]), None, PULL)
             .map(|_| ())
-            .map_err(|e| format!("{reference} was not pulled: {e}"))
+            .map_err(|e| {
+                // Podman's words do not say whose fault it was: ask the registry again.
+                let again = self.m.layers(reference, self.m.architecture());
+                self.offline = again.is_err_and(|e| e == checks::NO_ANSWER);
+                format!("{reference} was not pulled: {e}")
+            })
     }
 
     /// The image starts a small init process itself, which has to be the first
@@ -1026,6 +1080,10 @@ impl<M: Machine> Containers<M> {
         self.waiting = self.waits(plan)?;
         // Every folder before any app: one app's may be lent to another.
         for (id, app) in &plan.apps {
+            if self.held.contains_key(id) {
+                // An empty one would be taken for what the app kept.
+                continue;
+            }
             for (name, f) in app.folders.iter().filter(|(_, f)| f.owner == *id) {
                 let at = |e| format!("apps.{id}.folders.{name}: {e}");
                 let found = places::find(&root, &places, id, name, f).map_err(at)?;
@@ -1134,8 +1192,9 @@ impl<M: Machine> Containers<M> {
             if self.m.stopping() {
                 return Err("stopped while it was starting".into());
             }
-            if waited >= SETTLE {
-                return Err(format!("apps.{id}: {held}, and did not in three minutes"));
+            let (limit, words) = self.patience();
+            if waited >= limit {
+                return Err(format!("apps.{id}: {held}, and did not in {words}"));
             }
             self.m.sleep(LOOK);
             waited += LOOK;
@@ -1157,7 +1216,7 @@ impl<M: Machine> Containers<M> {
     }
 
     /// Stopped in the time it asked for, and gone.
-    fn remove(&mut self, container: &str) -> Result<(), String> {
+    pub(super) fn remove(&mut self, container: &str) -> Result<(), String> {
         let args = words(&["rm", "--force", "--volumes", container]);
         if let Some(all) = self.crashes.get_mut(container) {
             all.seen = Some(0);
@@ -1184,12 +1243,23 @@ impl<M: Machine> Containers<M> {
                 self.podman(&["network", "rm", &name])?;
             }
         }
-        let plans: Vec<Plan> = [&self.state.previous, &self.state.current, &self.state.next]
+        let mut plans: Vec<Plan> = [&self.state.previous, &self.state.current, &self.state.next]
             .into_iter()
             .flatten()
             .chain([keep])
             .cloned()
             .collect();
+        for c in self
+            .state
+            .copies
+            .iter()
+            .filter(|c| keep.apps.contains_key(&c.app))
+        {
+            let mut of = nothing(&keep.machine);
+            of.apps
+                .extend(c.was.clone().map(|was| (c.app.clone(), was)));
+            plans.push(of);
+        }
         let (dir, private) = (self.m.files(), self.m.private());
         let (mut files, mut images, mut ports) =
             (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
@@ -1203,7 +1273,8 @@ impl<M: Machine> Containers<M> {
         }
         self.m.keep_files(&files);
         for image in self.state.images.clone() {
-            if !images.contains(&image) {
+            // A copy nobody can read of has one too.
+            if !images.contains(&image) && self.state.unread.is_none() {
                 // One that was never pulled whole is no image to remove.
                 if self.podman(&["image", "exists", &image]).is_ok() {
                     self.podman(&["image", "rm", &image])?;
@@ -1216,7 +1287,11 @@ impl<M: Machine> Containers<M> {
     }
 
     /// Wait until every run in `touched` is up and its addresses answer.
-    fn settle(&mut self, plan: &Plan, touched: &BTreeSet<(String, String)>) -> Result<(), String> {
+    pub(super) fn settle(
+        &mut self,
+        plan: &Plan,
+        touched: &BTreeSet<(String, String)>,
+    ) -> Result<(), String> {
         let mut steady = 0;
         let mut waited = Duration::ZERO;
         loop {
@@ -1246,7 +1321,7 @@ impl<M: Machine> Containers<M> {
             if steady >= 2 {
                 return Ok(());
             }
-            if waited >= SETTLE {
+            if waited >= self.patience().0 {
                 return Err(waiting.unwrap_or_else(|| "it does not stay up".into()));
             }
             self.m.sleep(LOOK);
@@ -1312,8 +1387,10 @@ impl<M: Machine> Containers<M> {
         self.probes(plan).into_iter().map(|(_, _, p)| p).collect()
     }
 
-    /// The current plan running and nothing else, `next` forgotten.
-    fn back(&mut self, wait: bool) -> Result<BTreeSet<(String, String)>, String> {
+    /// The current plan running and nothing else, on what it kept, and `next`
+    /// forgotten.
+    pub(super) fn back(&mut self, wait: bool) -> Result<BTreeSet<(String, String)>, String> {
+        self.put_back()?;
         let Some(machine) = self.machine().map(String::from) else {
             return Ok(BTreeSet::new());
         };
@@ -1335,6 +1412,8 @@ impl<M: Machine> Containers<M> {
         let interrupted = self.state.next.is_some();
         if interrupted {
             self.back(false)?;
+        } else {
+            self.put_back()?;
         }
         Ok(interrupted)
     }
@@ -1367,9 +1446,7 @@ impl<M: Machine> Containers<M> {
     pub fn merged(&self, c: &Carry) -> Plan {
         let mut plan = c.put.clone();
         for (id, app) in &mut plan.apps {
-            let now = self.state.current.as_ref().and_then(|p| p.apps.get(id));
-            let had = now.map(images);
-            if let Some(had) = had.or_else(|| self.state.moved.get(id).cloned()) {
+            if let Some(had) = self.had(id) {
                 Tested(&self.tested).not_back(id, app, &had);
             }
         }
@@ -1411,7 +1488,10 @@ impl<M: Machine> Containers<M> {
         self.recover()?;
         let runs = self.state.current.iter().flat_map(|p| p.apps.keys());
         let runs: BTreeSet<_> = runs.cloned().collect();
-        for id in c.fresh.difference(&runs) {
+        // One that ran here has a key that opens what a person's own disk keeps.
+        let fresh = c.fresh.iter().filter(|id| self.had(id).is_none());
+        let fresh: BTreeSet<_> = fresh.cloned().collect();
+        for id in fresh.difference(&runs) {
             self.empty(id)?;
         }
         if self.state.current.is_some() || !plan.apps.is_empty() {
@@ -1419,7 +1499,7 @@ impl<M: Machine> Containers<M> {
             if did.is_err() && !self.m.stopping() {
                 let runs = self.state.current.iter().flat_map(|p| p.apps.keys());
                 let runs: BTreeSet<_> = runs.cloned().collect();
-                for id in c.fresh.difference(&runs) {
+                for id in fresh.difference(&runs) {
                     let gone = self.empty(id).and_then(|()| self.m.forget_secrets(id));
                     if let Err(e) = gone {
                         tracing::warn!(app = %id, error = %e, "containers: a start that failed left something");
@@ -1470,6 +1550,7 @@ impl<M: Machine> Containers<M> {
     /// the secrets.
     pub fn off(&mut self) -> Result<(), String> {
         self.finish_removing()?;
+        self.put_back()?;
         let machine = match self.machine() {
             Some(m) => m.to_string(),
             // Checked and never applied: its images alone.
@@ -1478,7 +1559,7 @@ impl<M: Machine> Containers<M> {
         };
         let none = nothing(&machine);
         // Saved with a plan that names nothing: interrupted, it goes on.
-        self.state.current = Some(none.clone());
+        self.now_runs(none.clone());
         self.state.previous = None;
         self.state.next = None;
         self.save()?;
@@ -1504,6 +1585,7 @@ pub fn carries(need: Need) -> bool {
         | Need::OpenGet
         | Need::Open
         | Need::Dashboards
+        | Need::Assistants
         | Need::HomeNetwork
         | Need::Models
         | Need::MayBePublic => true,
@@ -1559,6 +1641,8 @@ impl<M: Machine> Runner for Containers<M> {
         }
         let ready = self.m.ready()?;
         self.recover()?;
+        // Before a long download: `apply` asks again.
+        self.copies_for(plan)?;
 
         let containers = self.containers(&plan.machine)?;
         let networks = self.networks(&plan.machine)?;
@@ -1660,43 +1744,7 @@ impl<M: Machine> Runner for Containers<M> {
     }
 
     fn apply(&mut self) -> Result<(), String> {
-        let next = self.checked.take().ok_or("no plan was checked")?;
-        if self.state.current.as_ref() == Some(&next) {
-            return self.keep();
-        }
-        if !self.added(&next).0.names.is_empty() {
-            self.room_for(&next, &[])?;
-        }
-        self.state.next = Some(next.clone());
-        self.save()?;
-        let up = self
-            .up(&next, true)
-            .and_then(|touched| self.settle(&next, &touched))
-            // An image makes its files at its first start and may not see them
-            // onto the disk: half of them after a power cut is broken for good.
-            .and_then(|()| self.m.written());
-        if let Err(why) = up {
-            if self.m.stopping() {
-                return Err(why);
-            }
-            let back = self.back(true).and_then(|touched| {
-                let plan = self.state.current.clone();
-                plan.map_or(Ok(()), |p| self.settle(&p, &touched))
-            });
-            return Err(match back {
-                Ok(()) => format!("{why}.{AGAIN}"),
-                Err(e) => {
-                    format!("{why}. What ran before is not all back: {e}. It is tried again.")
-                }
-            });
-        }
-        let was = self.state.current.take();
-        self.state.previous = Some(was.unwrap_or_else(|| nothing(&next.machine)));
-        self.state.current = Some(next.clone());
-        self.state.next = None;
-        self.save()?;
-        self.prune(&next)
-            .map_err(|e| format!("it runs, but what it replaced is not all removed: {e}"))
+        self.change().map_err(|e| e.said(None))
     }
 
     fn observe(
@@ -1736,19 +1784,6 @@ impl<M: Machine> Runner for Containers<M> {
     }
 
     fn undo(&mut self) -> Result<(), String> {
-        self.recover()?;
-        let back = self
-            .state
-            .previous
-            .take()
-            .ok_or("there is nothing to go back to")?;
-        // Who goes back from a version is not brought to it again by an order.
-        self.state
-            .moved
-            .retain(|id, had| back.apps.get(id).is_none_or(|a| images(a) == *had));
-        self.state.current = Some(back.clone());
-        self.save()?;
-        let touched = self.back(true)?;
-        self.settle(&back, &touched)
+        Err("each app goes back by itself: containers undo APP".into())
     }
 }

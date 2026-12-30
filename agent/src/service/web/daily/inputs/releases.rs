@@ -112,7 +112,6 @@ input!(WANTED, "media.wanted.feeds", "media", "wanted", "WANTED_FEEDS", [
     Named("/seerrMcp/feed") at "/seerrMcp/gap",
 ]);
 input!(DOWNLOADERS, "media.downloaders.feeds", "media", "downloaders", "DOWNLOADERS_FEEDS", [
-    Gap("metube") at "/metube/gap",
     Gap("shelfmark") at "/shelfmark/gap",
     Named("/shelfmarkMcp/feed") at "/shelfmarkMcp/gap",
 ]);
@@ -140,9 +139,6 @@ input!(NUTRITION, "health.nutrition.feeds", "health", "nutrition", "NUTRITION_FE
 ]);
 input!(TRAINING, "health.training.feeds", "health", "training", "TRAINING_FEEDS", [
     Named("/feed") at "/gap",
-]);
-input!(PANTRY, "health.pantry.feeds", "health", "pantry", "PANTRY_FEEDS", [
-    Gap("mcp-grocy") at "/mcp/gap",
 ]);
 input!(GATEWAY, "ai.gateway.feeds", "ai", "gateway", "GATEWAY_FEEDS", [
     CommitsOf("/connector/repo", "/connector/branch") at "/connector/build",
@@ -179,7 +175,6 @@ pub(in crate::service::web::daily) const SPECS: &[Spec] = &[
     SIGNIN,
     NUTRITION,
     TRAINING,
-    PANTRY,
     GATEWAY,
     HERMES,
     CLAUDE,
@@ -671,7 +666,6 @@ mod tests {
             include_str!("../../../../../../ui/src/lib/dashboard/feeds.json"),
             include_str!("../../../../../../ui/src/modules/ai/feeds.json"),
             include_str!("../../../../../../ui/src/modules/communications/feeds.json"),
-            include_str!("../../../../../../ui/src/modules/health/feeds.json"),
             include_str!("../../../../../../ui/src/modules/home/feeds.json"),
             include_str!("../../../../../../ui/src/modules/media/feeds.json"),
             include_str!("../../../../../../ui/src/modules/network/feeds.json"),
@@ -698,10 +692,8 @@ mod tests {
             "sonarr",
             "radarr",
             "recyclarr",
-            "metube",
             "pocket-id",
             "supergateway",
-            "mcp-grocy",
             "hermes-agent",
             "claude-code",
             "playwright",

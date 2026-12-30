@@ -24,6 +24,12 @@ fn table() -> Option<&'static Table> {
         .as_ref()
 }
 
+/// Whether this home asks it: one whose app is off or whose key is missing is
+/// not in the table.
+pub(crate) fn is_a_call(module: &str, call: &str) -> bool {
+    table().is_some_and(|t| t.calls.get(module).is_some_and(|c| c.contains_key(call)))
+}
+
 /// One declared call the controller makes for itself: a host module's
 /// declared page data (`tab.read`, service/web/boards/declared.rs), asked
 /// of the reader. None where it is not declared or not answered.
@@ -31,11 +37,13 @@ pub(crate) fn declared(
     module: String,
     call: String,
     inputs: std::collections::BTreeMap<String, String>,
+    today: Option<String>,
 ) -> Option<serde_json::Value> {
     let request = CallRequest {
         module,
         call,
         inputs,
+        today,
     };
     let (_, service, _, _) = table()?.resolve(&request)?;
     ask(&request, service.on_host)

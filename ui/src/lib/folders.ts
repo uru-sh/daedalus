@@ -12,6 +12,26 @@ export type Folder = {
   host?: string
   /** What this home does not do for it yet. */
   says?: string[]
+  /** What its page shows; the values come after (lib/app-boards.ts). */
+  boards?: FolderBoard[]
+}
+
+/** The words of page.json (agent/folders/src/page.rs). A value is `<read>.<name>`. */
+export type FolderUnit = 'bytes' | 'seconds' | 'percent' | 'ms' | 'mbps'
+export type FolderLine = {
+  name: string
+  rows: string
+  at: string
+  value: string
+  unit?: FolderUnit
+}
+export type FolderBoard = {
+  title: string
+  front?: boolean
+  facts?: { name: string; value: string; warnAbove?: number; unit?: FolderUnit }[]
+  lines?: FolderLine[]
+  rows?: string
+  text?: string
 }
 
 let all: ReadonlyMap<string, Folder> = new Map()
@@ -28,6 +48,16 @@ export function keepFolders(said: unknown): void {
 }
 
 export const folderOf = (id: string): Folder | undefined => all.get(id)
+
+const isBoard = (v: unknown): v is FolderBoard => {
+  if (typeof v !== 'object' || v === null) return false
+  const b = v as Record<string, unknown>
+  const lists = [b.facts, b.lines].every((l) => l === undefined || Array.isArray(l))
+  return typeof b.title === 'string' && lists
+}
+
+export const boardsOf = (id: string): readonly FolderBoard[] =>
+  (folderOf(id)?.boards ?? []).filter(isBoard)
 
 /** The app that answers at a name, by its first word. */
 export const folderAt = (label: string): Folder | undefined =>

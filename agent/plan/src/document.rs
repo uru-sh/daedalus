@@ -76,6 +76,23 @@ pub struct App {
     /// has them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub models: Option<String>,
+    /// What it offers to the assistants of the home. Absent: nothing, or
+    /// nobody here hands them to an assistant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistants: Option<Assistants>,
+}
+
+/// Tools for an assistant (MCP), and who asks for them here.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Assistants {
+    pub name: String,
+    pub about: String,
+    pub run: String,
+    pub port: u16,
+    pub path: String,
+    /// The container that hands them on.
+    pub to: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -499,6 +516,7 @@ pub enum Need<'a> {
     SignedInAs,
     Clients,
     Dashboards,
+    Assistants,
     MayBePublic,
     /// Others than my devices can open it.
     Public,
@@ -762,6 +780,11 @@ impl Plan {
                 "dashboards".into(),
                 Need::Dashboards,
             );
+            need(
+                app.assistants.is_some(),
+                "assistants".into(),
+                Need::Assistants,
+            );
             let route = app.route.as_ref();
             need(
                 route.is_some_and(|r| r.may_be_public),
@@ -903,13 +926,15 @@ mod tests {
 
     #[test]
     fn what_the_resolver_writes_is_read_whole() {
-        let plan = Plan::read(&document()).unwrap();
-        let metube = &plan.apps["metube"];
-        assert_eq!(metube.folders["downloads"].person(), Some("alice"));
+        let mut d = document();
+        d["apps"]["metube"]["signIn"]["openGet"] = json!("/history");
+        let plan = Plan::read(&d).unwrap();
+        let app = &plan.apps["metube"];
+        assert_eq!(app.folders["downloads"].person(), Some("alice"));
         let books = &plan.apps["calibre-web"].folders;
         assert_eq!(books["calibre-library"].kind, Kind::State);
         assert_eq!(books["cwa-book-ingest"].kind, Kind::Library);
-        let gate = metube.sign_in.as_ref().unwrap();
+        let gate = app.sign_in.as_ref().unwrap();
         assert_eq!(gate.open_get.as_deref(), Some("/history"));
         let own = &plan.apps["cleanuparr"];
         assert!(own.sign_in.is_none());
@@ -917,21 +942,22 @@ mod tests {
             own.clients["cleanuparr-app"].logout,
             ["https://cleanuparr.example.org"]
         );
-        assert_eq!(metube.addresses["web"].port, 8081);
-        let needs: Vec<String> = plan.needs().into_iter().map(|(path, _)| path).collect();
+        assert_eq!(app.addresses["web"].port, 8081);
+        let mut needs: Vec<String> = plan.needs().into_iter().map(|(path, _)| path).collect();
+        assert!(needs.contains(&"apps.badge.route.mayBePublic".to_string()));
+        // Every app that is a folder says these two.
+        needs.retain(|n| !n.ends_with(".mayBePublic") && !n.ends_with(".limits"));
         assert_eq!(
             needs,
             [
+                "apps.badge.addresses.web.isolated",
+                "apps.badge.signIn.as",
                 "apps.calibre-web.addresses.web.healthKey",
                 "apps.calibre-web.addresses.web.isolated",
                 "apps.calibre-web.signIn.open",
                 "apps.calibre-web.signIn.as",
                 "apps.cleanuparr.addresses.web.isolated",
                 "apps.cleanuparr.clients",
-                "apps.grocy.files",
-                "apps.grocy.addresses.web.isolated",
-                "apps.grocy.signIn.open",
-                "apps.grocy.signIn.as",
                 "apps.healthchecks.secrets.database",
                 "apps.healthchecks.secrets.env",
                 "apps.healthchecks.secrets.mail",
@@ -941,7 +967,6 @@ mod tests {
                 "apps.janitorr.folders.data.owner",
                 "apps.janitorr.files",
                 "apps.janitorr.secrets.env",
-                "apps.janitorr.runs.janitorr.limits",
                 "apps.janitorr.runs.janitorr.waitsFor",
                 "apps.janitorr.files.config-application-yml.text",
                 "apps.metube.folders.downloads.owner",
@@ -953,9 +978,7 @@ mod tests {
                 "apps.n8n.clients",
                 "apps.notes.files",
                 "apps.notes.secrets.key",
-                "apps.notes.runs.notes.limits",
                 "apps.notes.addresses.web.metrics",
-                "apps.notes.route.mayBePublic",
                 "apps.recyclarr.files",
                 "apps.recyclarr.secrets.api-key",
                 "apps.recyclarr.secrets.env",
@@ -978,29 +1001,27 @@ mod tests {
     #[test]
     fn a_plan_a_runner_cannot_carry_out_is_refused_before_it_starts() {
         let mut runner = Plain::default();
-        let document = || {
+        let document = |limits: Value, native: Value| {
             let mut d = document();
-            d["apps"]
-                .as_object_mut()
-                .unwrap()
-                .retain(|id, _| matches!(id.as_str(), "grocy" | "metube"));
+            let apps = d["apps"].as_object_mut().unwrap();
+            apps.retain(|id, _| matches!(id.as_str(), "badge" | "metube"));
+            apps["metube"]["runs"]["metube"]["limits"] = limits;
+            apps["metube"]["native"] = native;
             d
         };
-        let mut d = document();
-        d["apps"]["metube"]["runs"]["metube"]["limits"] = json!({"memoryMb": 512});
+        let d = document(json!({"memoryMb": 512}), json!({}));
         assert_eq!(
             runner.check(&Plan::read(&d).unwrap()).unwrap_err(),
-            "plan for box: its runner (plain) cannot carry out apps.grocy.signIn.as, apps.metube.runs.metube.limits. Nothing was started."
+            "plan for box: its runner (plain) cannot carry out apps.badge.signIn.as, apps.metube.runs.metube.limits. Nothing was started."
         );
         assert_eq!(runner.prepared, 0);
-        let mut d = document();
-        d["apps"]["metube"]["native"] = json!({"devices": "a disc drive"});
+        let d = document(Value::Null, json!({"devices": "a disc drive"}));
         assert!(runner
             .check(&Plan::read(&d).unwrap())
             .unwrap_err()
             .contains("apps.metube.native.devices"));
-        let mut d = document();
-        d["apps"].as_object_mut().unwrap().remove("grocy");
+        let mut d = document(Value::Null, json!({}));
+        d["apps"].as_object_mut().unwrap().remove("badge");
         assert!(runner.check(&Plan::read(&d).unwrap()).is_ok());
         assert_eq!(runner.prepared, 1);
     }
@@ -1055,8 +1076,8 @@ mod tests {
             refused("/apps/metube/folders/downloads/owner", json!("person:"))
                 .contains("apps.metube.folders.downloads has no name or no owner")
         );
-        assert!(refused("/apps/grocy/files", json!({}))
-            .contains("apps.grocy.runs.grocy mounts the file auth-class"));
+        assert!(refused("/apps/notes/files", json!({}))
+            .contains("apps.notes.runs.notes mounts the file rules"));
         assert!(refused("/apps/recyclarr/secrets", json!({}))
             .contains("apps.recyclarr.runs.recyclarr reads the secret env"));
         assert!(refused("/apps/n8n/clients/n8n/credentials/run", json!("x"))

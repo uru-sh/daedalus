@@ -1,0 +1,26 @@
+{
+  "reads": {
+    "tests": {
+      "get": "/api/speedtests?hours=168&limit=168",
+      "take": {
+        "all": {
+          "list": ".",
+          "first": 168,
+          "where": { "error": { "is": null } },
+          "fields": { "at": "created", "delay": "ping", "down": "download", "up": "upload" }
+        }
+      }
+    }
+  },
+  "boards": [
+    {
+      "title": "What the line can carry",
+      "front": true,
+      "lines": [
+        { "name": "Down", "rows": "tests.all", "at": "at", "value": "down", "unit": "mbps" },
+        { "name": "Up", "rows": "tests.all", "at": "at", "value": "up", "unit": "mbps" },
+        { "name": "Delay", "rows": "tests.all", "at": "at", "value": "delay", "unit": "ms" }
+      ]
+    }
+  ]
+}

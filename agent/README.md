@@ -159,11 +159,15 @@ server's (`src/controller/home.rs`, which has the table of its folders).
 - **The owner** is whoever opens the window: it alone gets the one-time code
   (`home.door`), and the page asks for a name and a passkey, or a password where
   the browser makes no passkey.
-- **The first apps** are those of `src/controller/home/starters.json`, carried
-  by the runner of every computer (`src/controller/home/apps.rs`). Their versions
-  and sizes are the tested ones, in `nix/tested/list.json` and nowhere else. An
-  app that is a folder with an `app.json` is there by itself with the name, the
-  words and the picture its folder has, and `starters.json` only puts some first.
+- **The first apps** are every folder with an `app.json` that a computer without
+  NixOS can run (`src/controller/home/apps.rs`), with the name, the words and the
+  picture of the folder. The versions and sizes of ours are the tested ones, in
+  `nix/tested/list.json` and nowhere else.
+- **Whose an app is** the home writes down once, as `from` beside `enabled` in its
+  `site/modules.json`, when it first sees it. Another folder with that name waits,
+  ours too, so an update never puts our app over a home's data. A home of 0.51.0
+  gets the word at its first start (`apps.rs` `older`). To change it, take the line
+  out or write the other word, with Daedalus stopped.
   The home's own folders are in `apps/` of its settings
   (`src/controller/folders.rs`); both are read by the crate `folders`, which
   `daedalus-plan index` prints for NixOS.
@@ -850,7 +854,18 @@ what it was tried on.
   by itself within seconds of the disk's return.
 - **An apply is a difference**: a run whose revision is the same is not
   touched. One that does not start puts back what ran, as does an agent
-  killed on the way, at its next start. `undo` goes back one plan.
+  killed on the way, at its next start. `undo APP` takes one app
+  back over its last change, and touches no other.
+- **A copy first.** Before a version that may change what an app keeps
+  (`data` in `agent/pins/README.md`; every image that is not on the list), the app
+  stops and its folders of the kind `state` are copied, at once where the file
+  system can. The new version then has half an hour to answer, and no other app is
+  looked after meanwhile; if it stops or does not, the one before comes back *with*
+  the copy. An app that says nowhere when it is ready has answered once it ran for
+  some seconds. Then the copy is kept for a week and only a person goes back to it
+  (`undo APP with-copy`): what was saved since is lost. No room for the copy, an
+  app that waits for a disk, or one that writes in what another app keeps: no
+  update. `copies.rs` holds the rules.
 - **An app may have several parts**, on a network of its own. They start in the
   order `dependsOn` says, each once the ones before it are ready, and one that
   dies comes back alone. A part that is not ready within three minutes fails an
@@ -958,8 +973,10 @@ daedalus-agent allow [on NAME | off NAME]
 daedalus-agent containers on|off|status
                                     (Linux, macOS) whether this machine runs apps for the box, and which run
 daedalus-agent check FOLDER         is this folder an app? What is wrong in it, in words
-daedalus-agent containers check FILE | apply FILE | undo
-                                    (Linux, macOS, root) a machine's plan: could it run, run it, go back
+daedalus-agent containers check FILE | apply FILE
+                                    (Linux, macOS, root) a machine's plan: could it run, run it
+daedalus-agent containers undo APP [with-copy]
+                                    (Linux, macOS, root) an app as it ran before its last change, or with its copy
 daedalus-agent containers update APP
                                     (Linux, macOS) an app on its newer tested version, or back if it does not start
 daedalus-agent containers place APP FOLDER [PATH]
@@ -1201,7 +1218,9 @@ Daedalus itself is too. Updates compare the **build** (`0.47.0`): the
 crate's version and the tag. A release carries both in `about.json`, an
 asset its signed manifest names, so a machine can call a build it does not
 run yet by its name; where nothing says the name, the build is shown. The
-agents from before 0.47.0 leave that asset alone and show builds.
+agents from before 0.47.0 leave that asset alone and show builds. What is new
+is in it too, made short, from the notes that came with each change
+([`notes/README.md`](notes/README.md)).
 
 The version an agent reports names the build exactly. A release is the
 crate's version alone (`0.25.0`), built by CI from the tag. Every other

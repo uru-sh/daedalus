@@ -1,0 +1,5 @@
+[
+  { "id": 1, "name": "Buy batteries", "done": 0, "due_date": "2026-12-20" },
+  { "id": 2, "name": "Fix the lamp", "done": 0, "due_date": null },
+  { "id": 3, "name": "Return the book", "done": 1, "due_date": "2026-12-01" }
+]

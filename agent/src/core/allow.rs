@@ -635,12 +635,12 @@ mod tests {
             "builds",
             "screenshot",
             "screenshot",
-            " league ",
+            " sample ",
         ])));
         assert_eq!(a.unknown(), ["screenshot"]);
         assert_eq!(
             a.entries(),
-            Some(vec![Offer::Builds, Offer::Integration("league")])
+            Some(vec![Offer::Builds, Offer::Integration("sample")])
         );
         assert!(!a.permits(Offer::Screenshots));
     }

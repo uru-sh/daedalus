@@ -276,7 +276,7 @@ mod tests {
         // A release that says what people call it is called that; the click
         // still asks for the build.
         let mut named = ready.clone();
-        named.state.name_release("0.25.1", Some("0.6"));
+        named.state.name_release("0.25.1", Some("0.6"), None);
         assert_eq!(update_line(&named, true), "Update to 0.6");
         assert_eq!(super::ready(&named).as_deref(), Some("0.25.1"));
         let restarting = StatusDocument {

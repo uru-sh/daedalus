@@ -733,7 +733,7 @@ fn residency_verbs_travel_the_link_and_run_on_the_machine() {
         .registry
         .provider_model(&nid.node_id(), params("00112233445566aa"))
         .unwrap_err();
-    assert_eq!(away.code, ErrorCode::Unavailable);
+    assert_eq!(away.code, ErrorCode::Asleep);
     assert!(away.msg.contains("not connected"), "{}", away.msg);
 
     let shared = node_shared();
@@ -788,7 +788,7 @@ fn claude_sessions_travel_the_link() {
         .registry
         .claude_session(&nid.node_id(), SessionAction::Resume, ID)
         .unwrap_err();
-    assert_eq!(away.code, ErrorCode::Unavailable);
+    assert_eq!(away.code, ErrorCode::Asleep);
     assert!(away.msg.contains("not connected"), "{}", away.msg);
 
     let shared = node_shared();

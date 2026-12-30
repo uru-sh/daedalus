@@ -27,10 +27,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::allow::{Offer, Switch};
 
-pub use image::{layers, Layer, NO_BUILD};
+pub use image::{layers, Layer, NO_ANSWER, NO_BUILD};
 #[cfg(target_os = "linux")]
 pub use needs::fix;
-pub use needs::{look, NOT_ON_WINDOWS};
+pub use needs::{look, DISK as KEEP_FREE, NOT_ON_WINDOWS};
 
 pub const MB: u64 = 1 << 20;
 pub const GB: u64 = 1 << 30;

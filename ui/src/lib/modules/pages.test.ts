@@ -10,13 +10,13 @@ const gathered = join(app, 'src/module-pages')
 
 describe('a module page', () => {
   it('is named by its file: module, category and tab; anything else is a helper', () => {
-    expect(pageFile('../../module-pages/grocy/health.pantry.page.tsx')).toEqual({
-      module: 'grocy',
+    expect(pageFile('../../module-pages/notes/health.shelf.page.tsx')).toEqual({
+      module: 'notes',
       category: 'health',
-      tab: 'pantry',
+      tab: 'shelf',
     })
-    expect(pageFile('../../module-pages/grocy/shared.tsx')).toBeNull()
-    expect(pageFile('../../module-pages/grocy/lib/health.pantry.page.tsx')).toBeNull()
+    expect(pageFile('../../module-pages/notes/shared.tsx')).toBeNull()
+    expect(pageFile('../../module-pages/notes/lib/health.shelf.page.tsx')).toBeNull()
   })
 
   it('lists every module that draws a tab, in the order the tab lists its nix modules', () => {
@@ -143,6 +143,9 @@ describe('a page of a module switched off', () => {
   })
 })
 
+/** The rail of each category of an app.json that is not called like it (agent/folders/src/app.rs, `rail`). */
+const RAIL: Record<string, string> = { games: 'gaming' }
+
 /** The page a module's own module.json declares, from the engine's catalog or the host's. */
 function declaredPage(
   module: string,
@@ -150,6 +153,12 @@ function declaredPage(
 ): { category?: string; label?: unknown; join?: unknown } | undefined {
   const dirs = [join(app, '../nix/modules'), process.env.PRIVATE_MODULES ?? '']
   for (const dir of dirs) {
+    const own = join(dir, module, 'app.json')
+    if (dir !== '' && existsSync(own)) {
+      // A folder has one page, called like it.
+      const { id, name, category } = JSON.parse(readFileSync(own, 'utf8'))
+      return tab === id ? { category: RAIL[category] ?? category, label: name } : undefined
+    }
     const file = join(dir, module, 'module.json')
     if (dir === '' || !existsSync(file)) continue
     const def = JSON.parse(readFileSync(file, 'utf8')) as {

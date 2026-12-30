@@ -2319,7 +2319,7 @@ impl Registry {
             .is_some_and(|h| h.offers(offer.name()));
         let Some(conn) = reg.nodes.get_mut(id).and_then(|e| e.conn.as_mut()) else {
             return Err(ApiError::new(
-                ErrorCode::Unavailable,
+                ErrorCode::Asleep,
                 format!("machine {id} is not connected; {what} is never kept for later"),
             ));
         };

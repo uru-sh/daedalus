@@ -2,7 +2,7 @@ import { defineViews, withOptions } from '../../../lib/modules/tabs'
 import type { Tabs } from '../data'
 import { manifest } from '../manifest'
 import { CleanupView } from './cleanup'
-import { DOWNLOADER_OPTIONS, DownloadersView } from './downloaders'
+import { DOWNLOADER_OPTIONS } from './downloaders'
 import { ProwlarrView } from './indexer'
 import { RyotView } from './ryot'
 import { WANTED_OPTIONS, WantedView } from './wanted'
@@ -30,10 +30,7 @@ export const views = defineViews<typeof manifest, Tabs, 'jellyfin' | 'calibre'>(
       WANTED_OPTIONS,
     ),
     indexer: ({ data }) => <ProwlarrView d={data} />,
-    downloaders: withOptions(
-      ({ data, option }) => <DownloadersView d={data} option={option} />,
-      DOWNLOADER_OPTIONS,
-    ),
+    downloaders: withOptions(() => null, DOWNLOADER_OPTIONS),
     cleanup: CleanupView,
   },
   ['jellyfin', 'calibre'],

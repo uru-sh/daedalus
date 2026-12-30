@@ -94,7 +94,7 @@ mod calls;
 mod deploy_effect;
 pub(crate) mod phone;
 mod updates;
-pub(crate) use calls::declared as declared_call;
+pub(crate) use calls::{declared as declared_call, is_a_call};
 pub(crate) use updates::recover as recover_updates;
 
 use std::sync::Arc;

@@ -19,6 +19,9 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - What needs a real computer (the service, the power request, the app, `install`, launchd, ConPTY)
   is only compiled for each system by the checks. `./dev prove --by-hand` is for the rest.
 - A `.md` file under a crate's `src/` is part of the server's build. Write next to the crate instead.
+- **An older agent refuses a record with a word it does not know**, and then looks after no app. What
+  only a newer one says of the apps goes in the second file (`Beside` in
+  `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided
@@ -40,6 +43,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   controller once and is not stored, logged or answered.
 - **A model request that was sent is never sent again.** A computer that stops half way is an error
   in words, never a whole answer.
+- **No app writes in what another keeps** (`state`). Going back to a copy after an update would undo
+  what the other one saved. The catalog refuses it, and the agent such an update.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting

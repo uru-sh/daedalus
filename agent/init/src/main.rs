@@ -73,7 +73,6 @@ fn files(folder: &str, args: &[String]) -> Result<(), String> {
         timezone: take("timezone")?,
     };
     let machine = nixos::Machine {
-        system: daedalus_pins::here().ok_or("Daedalus is not made for this processor yet.")?,
         uid: take("uid")?.parse().map_err(|_| "--uid is not a number.")?,
         machine_key: take("machine-key")?,
         recovery_key: take("recovery-key")?,

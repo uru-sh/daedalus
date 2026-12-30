@@ -152,6 +152,20 @@ fn modules_are_checked_across_owners_even_when_inactive() {
     };
     declare(t.stage.join("modules/other"));
     assert!(t.plan().unwrap().inactive.is_empty());
+    // An app that is a folder, ours or the home's, also while it is wrong.
+    for root in [t.engine.join("nix/modules"), t.stage.join("site/apps")] {
+        let dir = root.join("notes");
+        t.write(
+            SiteFile::Modules,
+            &doc.replace("other", "notes").replace("false", "true"),
+        );
+        assert!(t.plan().is_err());
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("app.json"), "{}").unwrap();
+        assert!(t.plan().unwrap().inactive.is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+    t.write(SiteFile::Modules, &doc.replace("false", "true"));
     declare(t.engine.join("nix/modules/other"));
     assert!(t.plan().is_err());
 }

@@ -192,6 +192,15 @@ fn unsupported(need: Need, server: &str) -> String {
     }
 }
 
+/// What of `plan` a computer without NixOS does not do.
+pub(crate) fn cannot_carry(plan: &Plan, server: &str) -> Vec<String> {
+    let cannot = plan.needs().into_iter().map(|(_, need)| need);
+    let cannot = cannot.filter(|need| !crate::node::containers::carries(*need));
+    let mut why: Vec<String> = cannot.map(|need| unsupported(need, server)).collect();
+    why.dedup();
+    why
+}
+
 impl Placing {
     /// The plan with this app alone, for a computer called `on`; or every
     /// reason there is none. `processor` is that computer's, where it is known;
@@ -262,10 +271,7 @@ impl Placing {
             });
             said.collect::<Vec<_>>()
         })?;
-        let cannot = plan.needs().into_iter().map(|(_, need)| need);
-        let cannot = cannot.filter(|need| !crate::node::containers::carries(*need));
-        let mut why: Vec<String> = cannot.map(|need| unsupported(need, server)).collect();
-        why.dedup();
+        let why = cannot_carry(&plan, server);
         if !why.is_empty() {
             return Err(why);
         }

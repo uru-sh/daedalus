@@ -14,6 +14,9 @@ use daedalus_agent::node::update;
 use daedalus_agent::service::agent_main;
 use daedalus_agent::{os, VERSION};
 
+#[path = "daedalus-agent/containers.rs"]
+mod containers;
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let verb = args.first().map(String::as_str).unwrap_or("help");
@@ -85,7 +88,7 @@ fn main() {
         "allow" => allow_cmd(rest),
         "tools" => tools_cmd(rest),
         "check" => check_cmd(rest),
-        "containers" => containers_cmd(rest),
+        "containers" => containers::run(rest),
         // The agent in the small Linux of a Mac: its unit starts it.
         #[cfg(target_os = "linux")]
         "inside" => os::inside::run(rest),
@@ -138,7 +141,7 @@ fn print_help() {
          tools                the tools of your home's list, as they stand here\n  \
          tools pick NAME FILE | forget NAME\n                       which file a tool is on this computer, when it was not found\n  \
          containers on|off|status\n                       (Linux, macOS) whether this computer runs apps for your home, and which run\n  \
-         containers check FILE | apply FILE | undo\n                       (Linux, macOS; root) a computer's plan: could it run, run it, go back\n  \
+         containers check FILE | apply FILE\n                       (Linux, macOS; root) a computer's plan: could it run, run it\n  containers undo APP [with-copy]\n                       (Linux, macOS; root) an app as it ran before its last change, or with its copy\n  \
          containers update APP\n                       (Linux, macOS) move an app to its newer tested version, or back if it does not start\n  \
          containers place APP FOLDER [PATH]\n                       (Linux, macOS; root) where a folder of an app is kept, and on which disk;\n                       without PATH, with Daedalus again. Nothing is moved\n  \
          containers network APP on|off\n                       (Linux, macOS) whether anyone on your home network can open an app\n  \
@@ -709,13 +712,12 @@ fn status_cmd() -> Result<()> {
 }
 
 /// `engine-release`: the newest release newer than this build as one JSON line,
-/// `{"tag","build","release"}`, or `null`. What a server that follows releases
+/// `{"tag","build","release","notes"}`, or `null`. What a server that follows releases
 /// is moved to (nix/stacks/daedalus/host/{engine-run,engine-release}.sh).
 fn engine_release_cmd() -> Result<()> {
     let newest = update::newest_source()?.map(|r| {
-        serde_json::json!({
-            "tag": r.tag, "build": r.version.to_string(), "release": r.name,
-        })
+        let (name, notes) = r.about.map(|a| (a.release, a.notes)).unzip();
+        serde_json::json!({"tag": r.tag, "build": r.version.to_string(), "release": name, "notes": notes})
     });
     println!("{}", serde_json::json!(newest));
     Ok(())
@@ -764,8 +766,8 @@ fn update_cmd(args: &[String]) -> Result<()> {
     };
 
     // What people call it, then its build.
-    let called = |rel: &update::Release| match &rel.name {
-        Some(name) => format!("{name}, build {}", rel.version),
+    let called = |rel: &update::Release| match &rel.about {
+        Some(about) => format!("{}, build {}", about.release, rel.version),
         None => rel.version.to_string(),
     };
     match update::check(refused.as_deref(), &want)? {
@@ -873,117 +875,6 @@ fn allow_cmd(args: &[String]) -> Result<()> {
         call::<serde_json::Value>(&LocalRequest::AllowSet(AllowParams { entry, on }))?;
     }
     println!("{}: {}", if on { "on" } else { "off" }, entry.label());
-    Ok(())
-}
-
-/// `containers …`: this machine's switch for apps, and a plan given at the
-/// machine (node/containers/). The service does the work; this waits for it.
-fn containers_cmd(args: &[String]) -> Result<()> {
-    use daedalus_agent::core::status::StatusDocument;
-    use daedalus_agent::ipc::local::{call, AppParams, NetworkParams, PlanParams, SwitchParams};
-    use daedalus_agent::node::containers::{ContainersReport, PlaceAsk, RemoveAsk};
-    config::load_for_user()?;
-    let look = || -> Result<ContainersReport> {
-        let doc: StatusDocument = call(&LocalRequest::Status)?;
-        doc.containers
-            .context("this agent runs no apps here (not on Windows, and not on the home computer)")
-    };
-    let wait = |done: &dyn Fn(&ContainersReport) -> bool| -> Result<ContainersReport> {
-        loop {
-            let r = look()?;
-            if done(&r) {
-                return Ok(r);
-            }
-            std::thread::sleep(std::time::Duration::from_millis(500));
-        }
-    };
-    let words: Vec<&str> = args.iter().map(String::as_str).collect();
-    let id: u32 = match words[..] {
-        ["on" | "off"] => {
-            let on = words[0] == "on";
-            call::<serde_json::Value>(&LocalRequest::ContainersSwitch(SwitchParams { on }))?;
-            let r = wait(&|r| r.on == on && r.doing.is_none())?;
-            if let Some(why) = r.problem {
-                bail!("{why}");
-            }
-            println!(
-                "{}",
-                if on {
-                    "on: this computer can run apps for your home"
-                } else {
-                    "off: the apps are gone from this computer, their folders are kept"
-                }
-            );
-            return Ok(());
-        }
-        ["network", app, on @ ("on" | "off")] => {
-            let (app, on) = (app.to_string(), on == "on");
-            call::<serde_json::Value>(&LocalRequest::FrontNetwork(NetworkParams { app, on }))?;
-            println!(
-                "{}",
-                match on {
-                    true => "on: anyone on your home network can open it now, without signing in",
-                    false => "off: only your computers and phones open it",
-                }
-            );
-            return Ok(());
-        }
-        ["remove-all"] => bail!(
-            "this removes every app and all they kept, for good. If that is meant: containers remove-all --sure"
-        ),
-        ["remove", app] | ["remove", app, "keep-data" | "everything"] => {
-            call(&LocalRequest::ContainersApp(RemoveAsk {
-                app: app.into(),
-                data: words.get(2).map(|w| *w == "everything"),
-            }))?
-        }
-        ["remove-all", "--sure"] => {
-            call::<serde_json::Value>(&LocalRequest::ContainersRemove)?;
-            let r = wait(&|r| !r.on && r.doing.is_none())?;
-            if let Some(why) = r.problem {
-                bail!("{why}");
-            }
-            println!("removed: the apps and all they kept are gone from this computer");
-            return Ok(());
-        }
-        ["status"] => {
-            println!("{}", serde_json::to_string_pretty(&look()?)?);
-            return Ok(());
-        }
-        ["check" | "apply", file] => {
-            let text = std::fs::read_to_string(file).with_context(|| file.to_string())?;
-            let plan = serde_json::from_str(&text).with_context(|| file.to_string())?;
-            let apply = words[0] == "apply";
-            call(&LocalRequest::ContainersPlan(Box::new(PlanParams {
-                plan,
-                apply,
-            })))?
-        }
-        ["undo"] => call(&LocalRequest::ContainersUndo)?,
-        ["update", app] => call(&LocalRequest::ContainersUpdate(AppParams { app: app.into() }))?,
-        ["place", app, folder] | ["place", app, folder, _] => {
-            call(&LocalRequest::ContainersPlace(PlaceAsk {
-                app: app.into(),
-                folder: folder.into(),
-                at: words.get(3).map(|at| at.to_string()),
-            }))?
-        }
-        _ => bail!(
-            "usage: daedalus-agent containers on|off|status|check FILE|apply FILE|undo|update APP|remove APP [keep-data|everything]|remove-all --sure|place APP FOLDER [PATH]|network APP on|off"
-        ),
-    };
-    let last = |r: &ContainersReport| r.last.clone().filter(|l| l.id == id);
-    let r = wait(&|r| !r.on || (last(r).is_some() && r.doing.is_none()))?;
-    match last(&r) {
-        Some(l) if l.ok => {
-            println!("{}", l.said);
-            if let ["remove", app] = words[..] {
-                println!("\nNothing was removed. To do it, keeping its data or not:\n  daedalus-agent containers remove {app} keep-data\n  daedalus-agent containers remove {app} everything");
-            }
-        }
-        Some(l) => bail!("{}", l.said),
-        None => bail!("it was switched off"),
-    }
     Ok(())
 }
 

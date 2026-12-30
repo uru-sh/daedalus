@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -17,7 +17,7 @@ describe('composeModules over the legacy answer', () => {
     const tabs: ModuleTabs = {
       categories: {
         home: [
-          { id: 'tools', state: 'on', owners: ['stirling-pdf'], probes: ['stirling-pdf'] },
+          { id: 'signin', state: 'on', owners: ['pocket-id'], probes: ['pocket-id'] },
           { id: 'house', state: 'off', owners: ['home-assistant'], probes: [] },
         ],
         ai: [{ id: 'providers', state: 'on', owners: [], probes: ['lemonade'] }],
@@ -26,7 +26,7 @@ describe('composeModules over the legacy answer', () => {
     const { modules } = composeModules(tabs, MODULES)
     expect(modules.map((m) => m.id)).toEqual(['ai', 'home'])
     const home = modules[1]?.tabs ?? []
-    expect(home.map((t) => t.id)).toEqual(['tools'])
+    expect(home.map((t) => t.id)).toEqual(['signin'])
     expect(modules[0]?.tabs[0]?.nix).toBeUndefined()
   })
 
@@ -34,7 +34,7 @@ describe('composeModules over the legacy answer', () => {
     const tabs: ModuleTabs = {
       categories: {
         home: [
-          { id: 'tools', state: 'on', owners: ['stirling-pdf'], probes: [] },
+          { id: 'signin', state: 'on', owners: ['pocket-id'], probes: [] },
           { id: 'injected', state: 'on', owners: ['evil'], probes: [] },
         ],
         elsewhere: [{ id: 'page', state: 'on', owners: ['evil'], probes: [] }],
@@ -42,17 +42,17 @@ describe('composeModules over the legacy answer', () => {
     }
     const { modules, missing } = composeModules(tabs, MODULES)
     expect(modules.map((m) => m.id)).toEqual(['home'])
-    expect(modules[0]?.tabs.map((t) => t.id)).toEqual(['tools'])
+    expect(modules[0]?.tabs.map((t) => t.id)).toEqual(['signin'])
     expect(missing.sort()).toEqual(['elsewhere/page', 'home/injected'])
   })
 
   it('carries nothing a declaration says beyond the page id into the look', () => {
-    const page = { id: 'tools', state: 'on' as const, owners: ['x'], probes: ['p'] }
+    const page = { id: 'signin', state: 'on' as const, owners: ['x'], probes: ['p'] }
     const tab = composeModules(
       { categories: { home: [{ ...page, label: '<script>' } as never] } },
       MODULES,
     ).modules[0]?.tabs[0]
-    expect(tab?.label).toBe('Tools')
+    expect(tab?.label).toBe('Sign-in')
   })
 
   it('draws a generic page with its manifest’s name and a shipped mark only', () => {
@@ -128,6 +128,15 @@ function definitions(roots: string[]): Record<string, Def> {
   const out: Record<string, Def> = {}
   for (const root of roots)
     for (const id of readdirSync(root)) {
+      const own = join(root, id, 'app.json')
+      const code = join(root, id, 'code/code.json')
+      if (existsSync(own) && existsSync(code)) {
+        // A page drawn by the code of a folder.
+        const { name } = JSON.parse(readFileSync(own, 'utf8'))
+        const { order } = JSON.parse(readFileSync(code, 'utf8'))
+        const pages = { [id]: { category: 'gaming', order, label: name } }
+        out[id] = { kind: 'feature', name, icon: `icons/${id}`, pages }
+      }
       let raw: string
       try {
         raw = readFileSync(join(root, id, 'module.json'), 'utf8')
@@ -215,12 +224,12 @@ describe('the modules’ manifests', () => {
   })
 
   it('lose a page whose modules are all switched off to `off`, and keep the box’s own on', () => {
-    const r = resolve(defs, (id) => id !== 'stirling-pdf')
-    expect(r.categories.home?.find((p) => p.id === 'tools')?.state).toBe('off')
+    const r = resolve(defs, (id) => id !== 'pocket-id')
+    expect(r.categories.home?.find((p) => p.id === 'signin')?.state).toBe('off')
     expect(
       composeModules(r, MODULES)
         .modules.find((m) => m.id === 'home')
-        ?.tabs.some((t) => t.id === 'tools'),
+        ?.tabs.some((t) => t.id === 'signin'),
     ).toBeFalsy()
     expect(r.categories.system?.every((p) => p.state === 'on')).toBe(true)
   })

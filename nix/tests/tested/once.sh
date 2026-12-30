@@ -53,13 +53,13 @@ done <"$work/files" >"$work/found"
 # The page of the documentation says how much an app downloads, in round numbers.
 jq -r '.. | .before? // empty' website/src/data/two-computers.json \
   | sed -n 's/.*from \([0-9]*\) to \([0-9]*\) MB.*/\1 \2/p' >"$work/says"
-jq -r '.apps[].id' agent/src/controller/home/starters.json \
-  | jq -Rr --slurpfile l $list '$l[0].things[.].builds[].size / 1000000 | round' | sort -n >"$work/sizes"
+jq -r .id nix/modules/*/app.json \
+  | jq -Rr --slurpfile l $list '$l[0].things[.].builds[]?.size / 1000000 | round' | sort -n >"$work/sizes"
 read -r from to <"$work/says" || { echo "website/src/data/two-computers.json: no sizes" >>"$work/found"; from=0 to=0; }
 least=$(head -1 "$work/sizes") most=$(tail -1 "$work/sizes")
 near() { [ $(($1 * 10)) -ge $(($2 * 9)) ] && [ $(($1 * 10)) -le $(($2 * 11)) ]; }
 near "$from" "$least" && near "$to" "$most" \
-  || echo "website/src/data/two-computers.json: says $from to $to MB, and the first apps are $least to $most" >>"$work/found"
+  || echo "website/src/data/two-computers.json: says $from to $to MB, and the apps are $least to $most" >>"$work/found"
 
 if [ -s "$work/found" ]; then
   cat "$work/found"

@@ -1,5 +1,6 @@
 import type { EngineLock } from '../../../host/contract/domains/repo'
 import type { NixosFacts } from '../../../host/contract/domains/site'
+import type { Notes } from '../../../host/controller/generated'
 import type { EngineUpdateStatus, ImageUpdateStatus } from '../../../host/update-status'
 import type { Workspace } from '../../../host/workspaces'
 import type { ServiceGroup } from '../../../lib/dashboard/service-groups'
@@ -103,7 +104,7 @@ export type EngineFacts = {
   /** What the update goes by (nix `fleet.daedalus.follow`): the newest release, or `main`'s newest commit. */
   follow: 'releases' | 'main'
   /** Following releases: the newer one that is out, by its build and what people call it. */
-  release: { tag: string; build: string; release: string | null } | null
+  release: { tag: string; build: string; release: string | null; notes: Notes | null } | null
   /** Following releases: when the feed was last asked. */
   checkedAt: string | null
   status: EngineUpdateStatus

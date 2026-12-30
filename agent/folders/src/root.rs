@@ -105,6 +105,30 @@ impl Root {
         }
     }
 
+    /// Without a folder, and nobody else may have them.
+    pub(crate) fn reserved<'a>(ids: impl Iterator<Item = &'a String>) -> Self {
+        let mut all = Self::others(&BTreeMap::new());
+        all.old = ids
+            .map(|id| (id.clone(), BTreeSet::from([id.clone()])))
+            .collect();
+        all
+    }
+
+    /// The folders of these apps, a group whole, and the others.
+    pub(crate) fn parted(self, ids: &BTreeSet<String>) -> (Self, Self) {
+        let from = self.from;
+        let (first, rest) = self.folders.into_iter().partition(|(name, f)| {
+            ids.contains(name) || f.inside.keys().any(|id| ids.contains(id))
+        });
+        let of = |folders, old| Self { from, folders, old };
+        (of(first, BTreeMap::new()), of(rest, self.old))
+    }
+
+    pub(crate) fn has(&self, id: &str) -> bool {
+        let mut inside = self.folders.values().flat_map(|f| f.inside.keys());
+        self.folders.contains_key(id) || self.old.contains_key(id) || inside.any(|i| i == id)
+    }
+
     pub fn walk(self) -> Index {
         walk(&[self])
     }
@@ -294,13 +318,14 @@ pub(crate) fn read(index: &mut Index, from: From, name: &str, found: &Found) {
         r.through(GROUP_KINDS);
     }
     if !index.ids.insert(name.into()) {
-        r.said.push(says::TAKEN.with(&[("id", &name)]));
+        r.said.push(taken(from, name));
     }
     let Reading {
         said,
         group,
         icon,
         page,
+        page_said,
         ..
     } = r;
     match (said.is_empty(), group, icon) {
@@ -312,6 +337,7 @@ pub(crate) fn read(index: &mut Index, from: From, name: &str, found: &Found) {
                 icon,
                 picture: found.tree[icon].clone(),
                 page,
+                page_says: page_said,
             };
             index.groups.insert(name.into(), entry);
         }
@@ -328,6 +354,14 @@ pub(crate) fn read(index: &mut Index, from: From, name: &str, found: &Found) {
     }
 }
 
+/// Somebody here had this name first.
+fn taken(from: From, id: &str) -> String {
+    match from {
+        From::Own => says::TAKEN.with(&[("id", &id)]),
+        From::Daedalus => says::WAITS.with(&[("id", &id), ("name", &id)]),
+    }
+}
+
 fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &Found) {
     let folder = group.map_or(name.to_owned(), |g| format!("{g}/{name}"));
     let mut r = Reading::new(name, from, &found.tree, &[]);
@@ -337,13 +371,13 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
         r.through(KINDS);
     }
     if !index.ids.insert(name.into()) {
-        r.said.push(says::TAKEN.with(&[("id", &name)]));
+        r.said.push(taken(from, name));
     } else if OWN.contains(&name) {
         r.said
             .push(says::CORE.with(&[("folder", &folder), ("id", &name)]));
     } else if let Some(app) = r.app.as_ref().filter(|_| r.said.is_empty()) {
         let names = names_of(app);
-        r.said.extend(index.meets(&folder, &names));
+        r.said.extend(index.meets(from, &folder, name, &names));
         if r.said.is_empty() {
             index.claim(name, &names);
         }
@@ -362,7 +396,10 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
         app,
         icon,
         page,
+        page_said,
+        shown,
         versions,
+        code: brings,
         ..
     } = r;
     let (true, Some(app), Some(icon)) = (said.is_empty(), app, icon) else {
@@ -376,9 +413,12 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
         icon,
         picture: found.tree[icon].clone(),
         page,
+        page_says: page_said,
+        shown,
         versions,
         files,
         code,
+        brings,
     };
     index.apps.insert(name.into(), entry);
 }
@@ -390,7 +430,13 @@ impl Index {
         }
     }
     /// The first of `names` that something else has.
-    fn meets(&self, folder: &str, names: &BTreeSet<String>) -> Option<String> {
+    fn meets(
+        &self,
+        from: From,
+        folder: &str,
+        id: &str,
+        names: &BTreeSet<String>,
+    ) -> Option<String> {
         names.iter().find_map(|name| {
             let whose = match self.names.get(name) {
                 Some(id) if id == name => format!("the app {id}"),
@@ -401,6 +447,9 @@ impl Index {
             };
             let page = name.strip_prefix(PAGE).and_then(|p| p.rsplit('/').next());
             let name = page.or(name.strip_prefix(SECRET)).unwrap_or(name);
+            if from == From::Daedalus {
+                return Some(says::WAITS.with(&[("id", &id), ("name", &name)]));
+            }
             let gaps: [(&str, &dyn std::fmt::Display); 3] =
                 [("folder", &folder), ("name", &name), ("what", &whose)];
             Some(says::MEETS.with(&gaps))

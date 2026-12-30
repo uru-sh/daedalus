@@ -225,7 +225,7 @@ impl List<'_> {
         // The secrets, their notes, and where each folder is.
         self.put("apps-secrets", DATA, Is::Folder(apps.join("secrets")))
             .data = true;
-        let record: &[&str] = &["places.json", "state.json", HALF];
+        let record: &[&str] = &["places.json", "state.json", "copies.json", HALF];
         self.put("apps-record", DATA, Is::Files(apps, record)).data = true;
 
         // The home, where this computer started one (controller/home.rs). Its

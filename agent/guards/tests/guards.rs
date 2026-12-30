@@ -46,6 +46,12 @@ guard!(
     "`#[ignore = \"run by agent/<script>.sh\"]`, and a workflow runs the script."
 );
 
+guard!(
+    code_folders,
+    "Code is the way out of the apps that come with Daedalus for what data cannot say, and their \
+     number only falls. Say it in app.json or page.json."
+);
+
 #[test]
 fn no_rule_has_more_exceptions_than_before() {
     let risen = risen();

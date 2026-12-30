@@ -231,7 +231,7 @@ mod tests {
     fn the_policy_is_taken_under_allow_and_kept_as_sent() {
         let b = book();
         assert!(b.policy().runners.enabled && b.policy().claude_remote_control);
-        b.set_allow(Allow::of(Some(&["league".to_string()])));
+        b.set_allow(Allow::of(Some(&["sample".to_string()])));
         assert!(!b.policy().runners.enabled && !b.policy().claude_remote_control);
         assert!(b.raw_policy().runners.enabled && b.raw_policy().claude_remote_control);
         assert_eq!(

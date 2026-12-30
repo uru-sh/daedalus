@@ -7,6 +7,7 @@ import type {
   ModulePayload,
   ModuleSwitch,
   ModuleTabs,
+  PageValues,
   RootAnswer,
 } from '../lib/operation-types'
 
@@ -69,6 +70,11 @@ export const fetchModuleTabs = operation<
   undefined,
   ModuleTabs
 >('modules.tabs', 'R')
+
+export const fetchPageValues = operation<
+  { module: string },
+  PageValues | null
+>('modules.values', 'R')
 
 export const fetchModuleBoards = operation<
   { module: string; tab: string },

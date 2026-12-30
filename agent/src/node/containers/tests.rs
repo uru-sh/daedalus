@@ -5,6 +5,7 @@ use super::state::{nothing, Made};
 use super::*;
 use crate::node::checks::Layer;
 use crate::orders::step;
+use daedalus_plan::places::Places;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,6 +17,12 @@ use std::time::{Duration, Instant};
 /// the line alone, and built where those are.
 #[cfg(all(feature = "controller", not(windows)))]
 pub(crate) mod alone;
+mod back;
+mod copies;
+mod goes;
+mod kept;
+mod room;
+mod secrets;
 mod versions;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -88,6 +95,8 @@ struct World {
     sizes: BTreeMap<String, Result<u64, String>>,
     /// Bytes the disk has left at the next pull, and whether that one fails.
     fills: Option<(u64, bool)>,
+    /// What the apps wrote, and how the disk copies.
+    data: copies::Data,
     /// The container the step now begun makes.
     making: Option<String>,
     /// The step the power goes at, and whether that step is done first.
@@ -145,6 +154,7 @@ impl Fake {
             let mut w = self.0.borrow_mut();
             let making = std::mem::take(&mut w.making);
             w.half_made.extend(making);
+            copies::cut(&mut w);
             drop(w);
             std::panic::resume_unwind(Box::new(Cut));
         }
@@ -302,9 +312,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 .boxes
                 .values()
                 .any(|b| b.running && b.args.iter().any(|a| a.contains(path))));
-            let inside = format!("{path}/");
-            w.folders
-                .retain(|f, _| f != path && !f.starts_with(&inside));
+            copies::gone(w, path);
             Ok(String::new())
         }
         ["stop", name] => {
@@ -322,6 +330,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 }
             }
             (b.running, b.born) = (true, born);
+            copies::wrote(w, name);
             Ok(String::new())
         }
         ["rm", "--force", ..] => {
@@ -375,10 +384,11 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 running: true,
                 born: w.starts,
             };
-            w.boxes.insert(name, new);
+            w.boxes.insert(name.clone(), new);
+            copies::wrote(w, &name);
             Ok(String::new())
         }
-        _ => panic!("no such podman: {a:?}"),
+        _ => copies::podman(w, &a),
     }
 }
 
@@ -424,6 +434,7 @@ impl Machine for Fake {
         let made = args.iter().filter(|_| args[0] == "run");
         let made = made.filter_map(|a| a.strip_prefix("--name=")).next();
         self.0.borrow_mut().making = made.map(String::from);
+        self.0.borrow_mut().data.copying = copies::copying(args);
         let out = self.step(|w| podman(w, args, env));
         self.0.borrow_mut().making = None;
         out
@@ -476,8 +487,7 @@ impl Machine for Fake {
         self.step(|w| w.files.retain(|p, _| paths.contains(p)));
     }
     fn save(&mut self, state: &State) -> Result<(), String> {
-        self.step(|w| w.disk = state.clone());
-        Ok(())
+        self.step(|w| copies::save(w, state))
     }
     fn written(&mut self) -> Result<(), String> {
         self.step(|w| {
@@ -555,7 +565,9 @@ impl Machine for Fake {
             b.running && !w.broken.contains(&b.image) && !mute && own
         })
     }
-    fn sleep(&mut self, _: Duration) {}
+    fn sleep(&mut self, time: Duration) {
+        copies::slept(&mut self.0.borrow_mut(), time);
+    }
     fn stopping(&self) -> bool {
         false
     }
@@ -605,7 +617,8 @@ fn it_runs_once_what_the_apps_wrote_is_on_the_disk() {
     };
     assert!(last(&f, "written") > last(&f, "run "));
     f.0.borrow_mut().full = true;
-    let why = run(&f, &plan(&[("a", app("a", 'b'))])).unwrap_err();
+    let more = plan(&[("a", app("a", 'a')), ("b", app("b", 'b'))]);
+    let why = run(&f, &more).unwrap_err();
     assert_eq!(why, "the disk is full. What ran before runs again.");
     assert_eq!(f.0.borrow().disk.current.as_ref(), Some(&old));
 }
@@ -662,11 +675,11 @@ fn only_what_changed_is_started_again() {
     assert_eq!(f.0.borrow().starts, starts);
 
     let mut r = f.runner();
-    r.undo().unwrap();
+    r.go_back("a", true).unwrap();
     assert_eq!(f.running()["daedalus-a.web"].0, image('a'));
     assert_eq!(f.born("daedalus-b.web"), was_b);
     assert!(!f.0.borrow().images.contains(&image('c')));
-    assert!(r.undo().unwrap_err().contains("nothing to go back to"));
+    assert!(r.go_back("a", false).is_err());
 }
 
 #[test]
@@ -790,7 +803,7 @@ fn what_it_cannot_do_is_refused_before_a_pull() {
     assert!(!why.contains("memoryMb"), "{why}");
 }
 
-/// The plan nix's own tests write: Grocy needs to be told who signed in.
+/// The plan nix's own tests write, and an app in it that has to be told who signed in.
 #[test]
 fn the_engine_s_plans_are_carried_or_refused_by_field() {
     let doc: Value = serde_json::from_str(include_str!("../../../../nix/tests/plan.json")).unwrap();
@@ -828,8 +841,8 @@ fn the_engine_s_plans_are_carried_or_refused_by_field() {
     assert!(why.contains(&help), "{why}");
     assert_eq!(f.0.borrow().folders[given], "alice");
     let did = f.0.borrow().did.len();
-    let why = run(&f, &one("grocy")).unwrap_err();
-    assert!(why.contains("apps.grocy.signIn.as"), "{why}");
+    let why = run(&f, &one("badge")).unwrap_err();
+    assert!(why.contains("apps.badge.signIn.as"), "{why}");
     assert_eq!(f.0.borrow().did.len(), did);
 }
 
@@ -1461,9 +1474,10 @@ fn a_power_cut_at_any_step_leaves_a_whole_plan() {
         run(&f, &new).unwrap();
         f
     };
-    cut_everywhere(&both, &|f| f.runner().undo().unwrap(), &|f, at| {
+    cut_everywhere(&both, &copies::back, &|f, at| {
         let current = f.0.borrow().disk.current.clone().unwrap();
-        assert!(current == old || current == new, "{at}");
+        let a = |p: &Plan| p.apps["a"] == current.apps["a"];
+        assert!(a(&old) || a(&new), "{at}");
         holds_only(f, &current, at);
     });
     // So does a failed start on its way back.
@@ -1515,21 +1529,21 @@ fn the_switch_and_the_record_are_files() {
 #[test]
 fn one_thing_is_asked_at_a_time_and_only_while_it_is_on() {
     let hub = ContainersHub::default();
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("off"));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("off"));
     hub.publish(ContainersReport::default());
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("off"));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("off"));
     let on = ContainersReport {
         on: true,
         ..Default::default()
     };
     hub.publish(on.clone());
-    assert_eq!(hub.ask(Ask::Undo), Ok(1));
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("busy"));
-    assert_eq!(hub.take(), Some((1, Ask::Undo)));
+    assert_eq!(hub.ask(copies::undo()), Ok(1));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("busy"));
+    assert_eq!(hub.take(), Some((1, copies::undo())));
     hub.doing(Some("Going back"));
-    assert!(hub.ask(Ask::Undo).unwrap_err().contains("busy"));
+    assert!(hub.ask(copies::undo()).unwrap_err().contains("busy"));
     hub.publish(on);
-    assert_eq!(hub.ask(Ask::Undo), Ok(2));
+    assert_eq!(hub.ask(copies::undo()), Ok(2));
 }
 
 #[test]
@@ -1722,7 +1736,7 @@ fn a_part_that_is_never_ready_starts_nothing_after_it_and_goes_back_whole() {
     for (bad, says) in [
         (
             parts('1', '2', 'd'),
-            "apps.a.runs.cache does not answer at /ready on port 6379",
+            "waits for \"cache\", which does not answer at /ready on port 6379",
         ),
         (
             parts('3', 'c', '4'),
@@ -1739,7 +1753,7 @@ fn a_part_that_is_never_ready_starts_nothing_after_it_and_goes_back_whole() {
     ] {
         let why = run(&f, &parts_plan(&[("a", bad), ("b", app("b", 'b'))])).unwrap_err();
         assert!(
-            why.contains(says) && why.ends_with("What ran before runs again."),
+            why.contains(says) && why.ends_with("runs again, with everything as it was."),
             "{why}"
         );
         assert_eq!(f.running(), ran);
@@ -1816,476 +1830,4 @@ fn a_boot_starts_the_parts_in_order_again() {
     holds_only(&f, &p, "after a boot");
     let [page, cache, database] = PARTS.map(|n| f.born(n));
     assert!(page > cache && page > database);
-}
-
-// ── room for it (node/checks/) ────────────────────────────────────────────
-
-/// `app`, which says it needs this much memory.
-fn hungry(id: &str, c: char, mb: u32) -> Value {
-    let mut a = app(id, c);
-    a["runs"]["web"]["limits"] = json!({"memoryMb": mb});
-    a
-}
-
-/// One app runs, and what this computer has is what `spoil` makes of plenty.
-fn one_runs(spoil: impl FnOnce(&mut checks::Here)) -> Fake {
-    let f = Fake::new();
-    run(&f, &plan(&[("a", app("a", '1'))])).unwrap();
-    let mut here = checks::Here::plenty();
-    spoil(&mut here);
-    f.0.borrow_mut().here = Some(here);
-    f.0.borrow_mut().did.clear();
-    f
-}
-
-fn pulled(f: &Fake) -> bool {
-    f.0.borrow().did.iter().any(|d| d.starts_with("pull"))
-}
-
-const MEMORY: u64 = checks::MB;
-
-#[test]
-fn an_app_that_needs_more_than_there_is_is_refused_and_the_others_run_on() {
-    let f = one_runs(|h| h.memory_for_apps = Some(500 * MEMORY));
-    let before = f.running();
-    let mut r = f.runner();
-    let two = plan(&[("a", app("a", '1')), ("b", hungry("b", '2', 768))]);
-    assert_eq!(
-        r.may_add(&two).unwrap_err(),
-        "b needs 768 MB of free memory. This computer has 500 MB free. Turn off another app, \
-         and try again. Nothing was started."
-    );
-    // Not one question to podman for it: on a Mac nothing was downloaded.
-    assert!(f.0.borrow().did.is_empty());
-    assert_eq!(f.running(), before);
-    // What it asks for is there: it runs.
-    let less = plan(&[("a", app("a", '1')), ("b", hungry("b", '2', 400))]);
-    assert_eq!(r.may_add(&less), Ok(()));
-    run(&f, &less).unwrap();
-    // The same app asking for more is asked for the rest alone.
-    let more = |mb| plan(&[("a", app("a", '1')), ("b", hungry("b", '2', mb))]);
-    assert_eq!(f.runner().may_add(&more(900)), Ok(()));
-    let why = f.runner().may_add(&more(1000)).unwrap_err();
-    assert!(why.starts_with("b needs 600 MB of free memory."), "{why}");
-}
-
-/// A disk that is full while apps run says so by name, whatever podman says,
-/// and the words go with the disk's room.
-#[test]
-fn a_disk_that_fills_under_what_runs_is_said_and_forgotten() {
-    let f = one_runs(|h| h.disk = Some(0));
-    let mut r = f.runner();
-    let now = report(&mut r, Some("podman ps: no space left on device".into()));
-    let why = now.problem.clone().unwrap();
-    assert!(
-        why.contains("the apps' data") && why.contains("Make room"),
-        "{why}"
-    );
-    // What runs is still seen, and it is looked at again soon.
-    assert!(now.apps[0].runs[0].running && !now.well());
-    f.0.borrow_mut().here = None;
-    assert_eq!(report(&mut r, None).problem, None);
-}
-
-/// Podman still says it runs, and starting it does nothing: it is made anew.
-#[test]
-fn a_part_whose_process_is_gone_is_seen_and_made_again() {
-    let f = one_runs(|_| {});
-    let mut r = f.runner();
-    r.keep().unwrap();
-    assert!(!r.ended());
-    let was = f.born("daedalus-a.web");
-    f.0.borrow_mut().dead.insert(was);
-    assert!(r.ended());
-    assert!(!report(&mut r, None).apps[0].runs[0].running);
-    r.keep().unwrap();
-    assert!(f.born("daedalus-a.web") > was);
-    assert!(report(&mut r, None).well() && !r.ended());
-}
-
-#[test]
-fn a_part_that_keeps_crashing_rests_between_tries_and_is_said() {
-    let f = Fake::new();
-    let two = plan(&[("a", app("a", '1')), ("b", app("b", '2'))]);
-    run(&f, &two).unwrap();
-    let web = "daedalus-a.web";
-    let podman_did = |times| {
-        f.0.borrow_mut().again.insert(web.into(), times);
-    };
-    // Counted from what it was when the agent came.
-    podman_did(100);
-    let mut r = f.runner();
-    r.keep().unwrap();
-    // A few times is not all the time.
-    podman_did(104);
-    r.keep().unwrap();
-    assert!(r.waiting.is_empty() && f.running().len() == 2);
-    f.0.borrow_mut().later = 299;
-    podman_did(105);
-    r.keep().unwrap();
-    assert!(r.waiting["a"].contains("keeps stopping"), "{:?}", r.waiting);
-    // Gone, or podman would go on starting it.
-    let there = || f.0.borrow().boxes.keys().cloned().collect::<Vec<_>>();
-    assert_eq!(there(), ["daedalus-b.web"]);
-    f.0.borrow_mut().later = 350;
-    r.keep().unwrap();
-    assert!(!f.running().contains_key(web));
-    f.0.borrow_mut().later = 360;
-    r.keep().unwrap();
-    assert!(r.waiting.is_empty() && f.running().contains_key(web));
-    // Once more is enough for the next rest, until it ran for a while.
-    podman_did(1);
-    r.keep().unwrap();
-    assert!(r.waiting.contains_key("a") && there().len() == 1);
-    f.0.borrow_mut().later = 1000;
-    r.keep().unwrap();
-    podman_did(1);
-    r.keep().unwrap();
-    assert!(r.waiting.is_empty() && f.running().contains_key(web));
-    f.0.borrow_mut().later = 2000;
-    // One podman does not start itself is counted by the starts here.
-    let stop = || f.0.borrow_mut().boxes.get_mut(web).unwrap().running = false;
-    for _ in 0..5 {
-        stop();
-        r.keep().unwrap();
-    }
-    stop();
-    r.keep().unwrap();
-    assert!(r.waiting.contains_key("a") && !f.running().contains_key(web));
-    // Asked for by a person, it is started at once.
-    r.up(&two, true).unwrap();
-    assert!(f.running().contains_key(web));
-}
-
-/// One that cannot start is said and tried again; the others are up at once.
-#[test]
-fn an_app_that_cannot_start_keeps_no_other_from_it() {
-    let f = Fake::new();
-    let two = plan(&[("a", app("a", '1')), ("b", app("b", '2'))]);
-    run(&f, &two).unwrap();
-    f.0.borrow_mut().boxes.clear();
-    // Its image went, and the first pull fails.
-    f.0.borrow_mut().images.clear();
-    f.0.borrow_mut().fills = Some((u64::MAX, true));
-    let why = f.runner().keep().unwrap_err();
-    assert!(why.contains("apps.a.runs.web did not start"), "{why}");
-    assert_eq!(f.running().keys().collect::<Vec<_>>(), ["daedalus-b.web"]);
-    f.runner().keep().unwrap();
-    assert_eq!(f.running().len(), 2);
-}
-
-#[test]
-fn a_computer_with_no_room_left_still_takes_an_app_away() {
-    let f = Fake::new();
-    let both = plan(&[("a", app("a", '1')), ("b", app("b", '2'))]);
-    run(&f, &both).unwrap();
-    let mut here = checks::Here::plenty();
-    (here.disk, here.memory, here.memory_for_apps) = (Some(0), Some(0), Some(0));
-    f.0.borrow_mut().here = Some(here);
-    // What runs goes on, and going back and removing are never refused.
-    f.runner().keep().unwrap();
-    let one = plan(&[("a", app("a", '1'))]);
-    assert_eq!(f.runner().may_add(&one), Ok(()));
-    run(&f, &one).unwrap();
-    assert_eq!(f.running().len(), 1);
-    f.runner().undo().unwrap();
-    assert_eq!(f.running().len(), 2);
-}
-
-#[test]
-fn images_that_do_not_fit_are_refused_before_a_pull() {
-    let f = one_runs(|h| h.disk = Some(6 * checks::GB));
-    let two = plan(&[("a", app("a", '1')), ("b", locked("b", '2'))]);
-    f.0.borrow_mut().sizes = [(image('2'), Ok(checks::GB))].into();
-    assert_eq!(
-        run(&f, &two).unwrap_err(),
-        "b needs 7 GB of free disk. This computer has 6 GB free. Make room, and try again. \
-         Nothing was started."
-    );
-    // A size nobody can tell is not taken for a small one.
-    f.0.borrow_mut().sizes = [(image('2'), Err("it answered 503".into()))].into();
-    let why = run(&f, &two).unwrap_err();
-    assert!(
-        why.contains("could not be downloaded from example.org: it answered 503. Nothing"),
-        "{why}"
-    );
-    assert!(!pulled(&f) && f.0.borrow().minted == 0);
-    assert_eq!(f.running().len(), 1);
-    // One that is here already is not brought, so nothing is asked of it.
-    f.0.borrow_mut().images.insert(image('2'));
-    run(&f, &two).unwrap();
-}
-
-#[test]
-fn a_disk_that_fills_between_the_check_and_the_start_stops_it_whole() {
-    let two = plan(&[("a", app("a", '1')), ("b", app("b", '2'))]);
-    let whole = |f: &Fake, why: String| {
-        assert!(why.starts_with("b needs 2 GB of free disk."), "{why}");
-        assert!(why.contains("This computer has 1 GB free."), "{why}");
-        assert!(why.ends_with("Nothing was started."), "{why}");
-        assert_eq!(f.running().len(), 1);
-        assert_eq!(f.0.borrow().disk.next, None);
-        // With room again, the same plan runs.
-        f.0.borrow_mut().here = None;
-        run(f, &two).unwrap();
-        assert_eq!(f.running().len(), 2);
-    };
-    // After it was checked.
-    let f = one_runs(|_| ());
-    let mut r = f.runner();
-    r.check(&two).unwrap();
-    f.0.borrow_mut().here.as_mut().unwrap().disk = Some(checks::GB);
-    whole(&f, r.apply().unwrap_err());
-    // While its image came, which came whole; and one that did not.
-    let f = one_runs(|_| ());
-    f.0.borrow_mut().fills = Some((checks::GB, false));
-    whole(&f, run(&f, &two).unwrap_err());
-    let f = one_runs(|_| ());
-    f.0.borrow_mut().fills = Some((checks::GB, true));
-    let why = run(&f, &two).unwrap_err();
-    assert!(
-        why.starts_with("b needs 3 GB of free disk. This computer has 1 GB free."),
-        "{why}"
-    );
-    // A pull that failed with room to spare says why itself.
-    let f = one_runs(|_| ());
-    f.0.borrow_mut().fills = Some((90 * checks::GB, true));
-    assert!(run(&f, &two).unwrap_err().contains("was not pulled"));
-}
-
-fn order(put: Plan, going: &[&str], delete: &[&str]) -> Carry {
-    let set = |of: &[&str]| of.iter().map(|id| id.to_string()).collect();
-    Carry {
-        put,
-        going: set(going),
-        delete: set(delete),
-        fresh: BTreeSet::new(),
-    }
-}
-
-#[test]
-fn an_order_leaves_what_it_does_not_name() {
-    let f = Fake::new();
-    run(&f, &plan(&[("a", app("a", 'a')), ("b", app("b", 'b'))])).unwrap();
-    // The home calls this computer something else by now.
-    let mut put = plan(&[("c", app("c", 'c'))]);
-    put.machine = "studio".into();
-    f.runner().carry(&order(put, &[], &[])).unwrap();
-    let all = [
-        ("a", app("a", 'a')),
-        ("b", app("b", 'b')),
-        ("c", app("c", 'c')),
-    ];
-    holds_only(&f, &plan(&all), "put");
-    let now = f.0.borrow().disk.current.clone().unwrap();
-    assert_eq!(now.machine, "desk");
-    let was = f.0.borrow().boxes["daedalus-a.web"].clone();
-    f.runner().carry(&order(plan(&[]), &["c"], &[])).unwrap();
-    holds_only(&f, &plan(&all[..2]), "taken off");
-    assert!(f.0.borrow().folders.contains_key("/d/apps/c/data"));
-    assert_eq!(
-        f.0.borrow().boxes["daedalus-a.web"],
-        was,
-        "a noticed nothing"
-    );
-}
-
-#[test]
-fn a_folder_another_app_uses_is_not_deleted_and_nothing_stops() {
-    let f = Fake::new();
-    let mut c = app("c", 'c');
-    c["folders"]["data"] = json!({"kind": "state", "owner": "b"});
-    let p = plan(&[("b", app("b", 'b')), ("c", c)]);
-    run(&f, &p).unwrap();
-    let no = f.runner().carry(&order(plan(&[]), &["b"], &["b"]));
-    assert_eq!(no.unwrap_err(), "c uses its folders. Nothing was removed.");
-    holds_only(&f, &p, "refused");
-    assert!(f.0.borrow().folders.contains_key("/d/apps/b/data"));
-}
-
-#[test]
-fn deleted_is_gone_wherever_the_power_goes() {
-    let both = plan(&[("a", locked("a", 'a')), ("b", locked("b", 'b'))]);
-    let one = plan(&[("b", locked("b", 'b'))]);
-    let before = || {
-        let f = Fake::new();
-        run(&f, &both).unwrap();
-        f
-    };
-    let go = |f: &Fake| {
-        let gone = order(plan(&[]), &["a"], &["a"]);
-        f.runner().carry(&gone).unwrap();
-    };
-    cut_everywhere(&before, &go, &|f, at| {
-        // The order is asked again until it is answered.
-        go(f);
-        holds_only(f, &one, at);
-        let w = f.0.borrow();
-        assert!(!w.folders.contains_key("/d/apps/a/data"), "{at}");
-        assert!(w.folders.contains_key("/d/apps/b/data"), "{at}");
-        let secrets: Vec<_> = w.secrets.keys().cloned().collect();
-        assert_eq!(secrets, ["b/own"], "{at}");
-        assert_eq!(w.notes.len(), 1, "{at}");
-    });
-}
-
-#[test]
-fn a_first_start_that_was_cut_begins_again_from_nothing() {
-    let data = "/d/apps/c/data";
-    let before = || {
-        let f = Fake::new();
-        run(&f, &plan(&[("a", app("a", 'a'))])).unwrap();
-        f
-    };
-    let go = |f: &Fake| {
-        let mut c = order(plan(&[("c", app("c", 'c'))]), &[], &[]);
-        c.fresh = ["c".to_string()].into();
-        f.runner().carry(&c).unwrap();
-    };
-    cut_everywhere(&before, &go, &|f, at| {
-        let (runs, had) = {
-            let mut w = f.0.borrow_mut();
-            let now = w.disk.current.as_ref();
-            let runs = now.is_some_and(|p| p.apps.contains_key("c"));
-            let there = w.folders.get_mut(data);
-            (runs, there.map(|o| std::mem::replace(o, "used".into())))
-        };
-        go(f);
-        let both = [("a", app("a", 'a')), ("c", app("c", 'c'))];
-        holds_only(f, &plan(&both), at);
-        let w = f.0.borrow();
-        // Once it ran, what is in it is somebody's.
-        let used = w.folders[data] == "used";
-        assert_eq!(used, runs && had.is_some(), "{at}");
-        assert_eq!(w.folders["/d/apps/a/data"], "70:70", "{at}");
-    });
-}
-
-#[test]
-fn a_folder_a_person_chose_is_theirs_and_stays() {
-    let f = Fake::new();
-    let films = "/mnt/films/seen";
-    f.0.borrow_mut()
-        .folders
-        .insert(films.into(), "alice".into());
-    f.0.borrow_mut()
-        .disks
-        .insert("/mnt/films".into(), "films-1".into());
-    f.runner().place("a", "data", Some(films)).unwrap();
-    run(&f, &plan(&[("a", app("a", 'a'))])).unwrap();
-    f.runner().carry(&order(plan(&[]), &["a"], &["a"])).unwrap();
-    assert!(f.running().is_empty());
-    assert!(f.0.borrow().folders.contains_key(films));
-}
-
-/// `a` with a secret and a picked folder beside `b`, which share nothing.
-fn two_apps() -> Fake {
-    let f = Fake::new();
-    let mut a = locked("a", 'a');
-    a["folders"]["films"] = json!({"kind": "library", "owner": "a"});
-    f.0.borrow_mut()
-        .folders
-        .insert("/mnt/films".into(), "0:0".into());
-    f.runner().place("a", "films", Some("/mnt/films")).unwrap();
-    run(&f, &plan(&[("a", a), ("b", app("b", 'b'))])).unwrap();
-    f
-}
-
-/// Nothing of `a` but what a person picked for it.
-fn only_b(f: &Fake, at: &str) {
-    holds_only(f, &plan(&[("b", app("b", 'b'))]), at);
-    let w = f.0.borrow();
-    let folders: Vec<&str> = w.folders.keys().map(String::as_str).collect();
-    assert_eq!(folders, ["/d/apps/b/data", "/mnt/films"], "{at}");
-    assert_eq!(w.images.len(), 1, "{at}: its image is nobody else's");
-    assert!(w.secrets.is_empty() && w.notes.is_empty(), "{at}");
-    assert!(w.places.is_empty(), "{at}");
-    assert!(!w.disk.folders.values().any(|made| made.app == "a"), "{at}");
-    assert_eq!((&w.disk.removing, &w.disk.previous), (&None, &None), "{at}");
-}
-
-#[test]
-fn an_app_goes_and_its_data_stays_unless_it_is_said_too() {
-    let f = two_apps();
-    let mut r = f.runner();
-    let said = r.goes("a").unwrap();
-    assert!(said.contains("Its data is 1.0 GB in /d/apps/a."), "{said}");
-    assert!(said.contains("passwords and keys of its own"), "{said}");
-    assert!(said.contains("/mnt/films is yours and stays"), "{said}");
-    assert_eq!(f.running().len(), 2, "to ask changes nothing");
-
-    let was = f.0.borrow().secrets.clone();
-    let said = r.remove_app("a", false).unwrap();
-    assert!(said.contains("Its data is in /d/apps/a"), "{said}");
-    holds_only(&f, &plan(&[("b", app("b", 'b'))]), "kept");
-    assert!(f.0.borrow().folders.contains_key("/d/apps/a/data"));
-    assert_eq!(f.0.borrow().secrets, was);
-    assert_eq!(r.kept(), ["a"]);
-    assert!(r.remove_app("a", false).unwrap_err().contains("was kept"));
-    // It comes back on what it had.
-    r.undo().unwrap();
-    assert_eq!(f.0.borrow().secrets, was);
-    assert_eq!((f.running().len(), f.0.borrow().minted), (2, 1));
-    // Gone, then its data at a later word.
-    r.remove_app("a", false).unwrap();
-    let said = r.remove_app("a", true).unwrap();
-    assert!(said.contains("/mnt/films is yours and was not touched"));
-    only_b(&f, "later");
-    assert!(r.kept().is_empty() && r.goes("a").is_err());
-    assert!(r.undo().is_err(), "there is nothing to go back to");
-}
-
-#[test]
-fn an_app_and_its_data_go_at_once_while_it_runs_wherever_the_power_goes() {
-    let gone = |f: &Fake| drop(f.runner().remove_app("a", true).unwrap());
-    let f = two_apps();
-    gone(&f);
-    only_b(&f, "whole");
-    cut_everywhere(&two_apps, &gone, &|f, at| {
-        // Said and not yet written down is not said; asked again, it goes on.
-        if f.running().len() == 2 {
-            gone(f);
-        }
-        only_b(f, at);
-    });
-    // Without its data, a cut never takes any.
-    let kept = |f: &Fake| drop(f.runner().remove_app("a", false).unwrap());
-    cut_everywhere(&two_apps, &kept, &|f, at| {
-        let w = f.0.borrow();
-        assert!(w.folders.contains_key("/d/apps/a/data"), "{at}");
-        assert_eq!((w.secrets.len(), w.notes.len()), (1, 1), "{at}");
-    });
-}
-
-#[test]
-fn data_that_may_not_go_stops_nothing() {
-    let refused = |f: &Fake, app: &str| {
-        let was = f.0.borrow().disk.clone();
-        let why = f.runner().remove_app(app, true).unwrap_err();
-        assert_eq!(f.0.borrow().disk, was);
-        assert_eq!(f.running().len(), was.current.unwrap().apps.len());
-        why
-    };
-    // What is no app's name is never a path.
-    for no in ["..", ".", "", "a/data", "../b", "a,b", "nobody"] {
-        refused(&two_apps(), no);
-    }
-    // Its folder was made a link to somewhere else.
-    let f = two_apps();
-    f.0.borrow_mut()
-        .folders
-        .insert("/d/apps/a".into(), "link".into());
-    assert!(refused(&f, "a").contains("goes through a link"));
-    // Another disk is connected in it.
-    let f = two_apps();
-    (f.0.borrow_mut().disks).insert("/d/apps/a/data/usb".into(), "x".into());
-    assert!(refused(&f, "a").contains("/d/apps/a/data/usb"));
-    // Another app reads it.
-    let f = Fake::new();
-    let mut b = app("b", 'b');
-    b["folders"]["data"]["owner"] = json!("a");
-    let both = plan(&[("a", app("a", 'a')), ("b", b)]);
-    if run(&f, &both).is_ok() {
-        assert!(refused(&f, "a").contains("remove that one first"));
-    }
 }

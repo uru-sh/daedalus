@@ -39,7 +39,7 @@ let
       // delta
     );
   fails = opts: !(builtins.tryEval (builtins.deepSeq (attempt opts) true)).success;
-  pdf = reader.load ../modules/stirling-pdf;
+  notes = reader.load ../modules/memos;
   login = make "pocket-id" {
     kind = "infrastructure";
     offers.sign-in = { };
@@ -48,7 +48,7 @@ let
     kind = "infrastructure";
     offers.door = { };
   };
-  second = make "second" { needs.login = pdf.needs.login; };
+  second = make "second" { needs.login = notes.needs.login; };
   requirements = [
     "sign-in"
     "mounts"
@@ -56,7 +56,7 @@ let
   ];
   http = {
     definitions = [
-      pdf
+      notes
       login
       ingress
       second
@@ -69,7 +69,7 @@ let
       (select login.id)
       (select ingress.id)
       (select second.id)
-      ((select pdf.id) // { requires = requirements; })
+      ((select notes.id) // { requires = requirements; })
     ];
     available.server = requirements;
   };
@@ -146,7 +146,7 @@ assert fails {
 };
 assert
   (attempt { selected = [ ((select "gone") // { enabled = false; }) ]; }).inactive == [ "gone" ];
-assert (attempt http).facts.stirling-pdf.deps.login.target == login.id;
+assert (attempt http).facts.memos.deps.login.target == login.id;
 assert lib.all (
   missing: fails (http // { available.server = lib.remove missing requirements; })
 ) requirements;

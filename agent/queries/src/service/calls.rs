@@ -11,6 +11,7 @@
 //! fields (`cut`), or a text answer's first bytes: never a header, a key or
 //! a field nobody declared. A call that is not declared, or whose inputs are
 //! not of their declared kind, is never made.
+use daedalus_folders::{chars, page, take, take::Take};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -100,6 +101,10 @@ pub struct Call {
     /// field. Read until they are in, then the connection is closed.
     #[serde(default)]
     pub text: Option<usize>,
+    /// Instead of fields: the values the page of an app's folder takes of it
+    /// (`daedalus_folders::take`). Nothing else of the answer crosses.
+    #[serde(default)]
+    pub take: BTreeMap<String, Take>,
 }
 
 /// The table: every service by its id (`<module>.<name>`), and each
@@ -121,6 +126,9 @@ pub struct CallRequest {
     pub call: String,
     #[serde(default)]
     pub inputs: BTreeMap<String, String>,
+    /// The day it is in this home, `2026-12-28`, for a call that takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub today: Option<String>,
 }
 
 /// The line on the reader's socket: `{"call": …}`.
@@ -158,48 +166,6 @@ pub fn name(s: &str) -> bool {
 /// A service's id: `<module>.<name>`.
 pub fn service_id(s: &str) -> bool {
     s.split_once('.').is_some_and(|(m, n)| name(m) && name(n))
-}
-
-/// A header a module may name: a lowercase token, and never one a proxy or
-/// a sign-in sets, which a header-trusting app would take as a signed-in
-/// user, nor one the connection itself owns.
-pub fn header_allowed(header: &str) -> bool {
-    const OWNED: &[&str] = &[
-        "host",
-        "connection",
-        "cookie",
-        "content-length",
-        "content-type",
-        "transfer-encoding",
-        "te",
-        "upgrade",
-        "forwarded",
-        "x-real-ip",
-        "referer",
-        "origin",
-    ];
-    const PROXY: &[&str] = &[
-        "remote-",
-        "x-remote-",
-        "x-forwarded-",
-        "x-auth",
-        "x-user",
-        "x-email",
-        "x-webauth",
-        "x-authentik",
-        "x-pomerium",
-        "x-vouch",
-        "x-tailscale",
-        "proxy-",
-        "cf-",
-    ];
-    !header.is_empty()
-        && header.len() <= 64
-        && header
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        && !OWNED.contains(&header)
-        && !PROXY.iter().any(|p| header.starts_with(p))
 }
 
 fn value_allowed(v: &str) -> bool {
@@ -247,12 +213,12 @@ impl Table {
                 && s.headers.len() <= 8
                 && s.headers
                     .iter()
-                    .all(|(h, v)| header_allowed(h) && value_allowed(v))
+                    .all(|(h, v)| chars::sent_header(h) && value_allowed(v))
                 && match &s.auth {
                     Auth::None | Auth::Bearer | Auth::Basic => true,
-                    Auth::Header { name } => header_allowed(name),
+                    Auth::Header { name } => chars::sent_header(name),
                     Auth::Template { name, template } => {
-                        (name == "authorization" || header_allowed(name))
+                        (name == "authorization" || chars::sent_header(name))
                             && template.matches("{key}").count() == 1
                             && value_allowed(template)
                     }
@@ -300,7 +266,12 @@ impl Table {
                                 }
                         })
                         && match c.text {
-                            Some(n) => c.fields.is_empty() && (1..=TEXT).contains(&n),
+                            Some(n) => {
+                                c.fields.is_empty() && c.take.is_empty() && (1..=TEXT).contains(&n)
+                            }
+                            None if !c.take.is_empty() => {
+                                c.fields.is_empty() && c.take.len() <= page::TAKES
+                            }
                             None => {
                                 !c.fields.is_empty()
                                     && c.fields.len() <= FIELDS
@@ -315,7 +286,11 @@ impl Table {
     /// in after its kind is checked; `None` for anything not declared.
     pub fn resolve(&self, request: &CallRequest) -> Option<(&str, &Service, &Call, String)> {
         let call = self.calls.get(&request.module)?.get(&request.call)?;
-        if request.inputs.len() != call.inputs.len() {
+        // What is taken can ask for the day, and nothing else has a use for it.
+        let day = request.today.as_deref().map(chars::day);
+        if request.inputs.len() != call.inputs.len()
+            || day != (!call.take.is_empty()).then_some(true)
+        {
             return None;
         }
         let mut path = call.path.clone();
@@ -446,6 +421,23 @@ pub fn cut(body: &[u8], fields: &[String]) -> Option<Value> {
     prune(&value, &trie)
 }
 
+/// What a page takes of an answer, and nothing beside it.
+pub fn taken(body: &[u8], takes: &BTreeMap<String, Take>, today: &str) -> Option<Value> {
+    let answer = serde_json::from_slice(body).ok()?;
+    Some(take::all(takes, &answer, today))
+}
+
+/// Whether `word` stands in any text of it: an app that answers with the key it
+/// was asked with would show it to whoever looks at its page.
+pub fn says(values: &Value, word: &str) -> bool {
+    match values {
+        Value::String(text) => text.contains(word),
+        Value::Array(all) => all.iter().any(|v| says(v, word)),
+        Value::Object(all) => all.values().any(|v| says(v, word)),
+        _ => false,
+    }
+}
+
 /// A text answer's first `n` bytes, as a string (cut at a character).
 pub fn text(body: &[u8], n: usize) -> Value {
     let mut end = body.len().min(n);
@@ -482,6 +474,7 @@ mod tests {
                 .iter()
                 .map(|(a, b)| ((*a).into(), (*b).into()))
                 .collect(),
+            today: None,
         };
         assert!(t
             .resolve(&ask(&[("kind", "tv"), ("id", "42"), ("q", "a/b c")]))
@@ -500,6 +493,7 @@ mod tests {
                 module: "other".into(),
                 call: "title".into(),
                 inputs: BTreeMap::new(),
+                today: None,
             },
         ] {
             assert!(t.resolve(&bad).is_none(), "{bad:?}");
@@ -595,15 +589,49 @@ mod tests {
         assert!(Table::parse(other.as_bytes()).is_none());
     }
 
+    /// An app's page: what it takes crosses, and nothing else of the answer.
+    #[test]
+    fn only_what_a_page_takes_crosses() {
+        let table = |more: &str| {
+            Table::parse(
+                format!(
+                    r#"{{"services":{{"notes.web":{{"address":"notes:80","auth":{{"kind":"none"}}}}}},
+                    "calls":{{"notes":{{"all":{{"service":"notes.web","path":"/api","take":{{
+                      "late":{{"count":".","where":{{"due":{{"before":"today"}}}}}}}}{more}}}}}}}}}"#
+                )
+                .as_bytes(),
+            )
+        };
+        for more in [r#","text":10"#, r#","fields":["/a"]"#] {
+            assert!(table(more).is_none(), "{more}");
+        }
+        let t = table("").unwrap();
+        let ask = |today: Option<&str>| {
+            let request = CallRequest {
+                module: "notes".into(),
+                call: "all".into(),
+                inputs: BTreeMap::new(),
+                today: today.map(Into::into),
+            };
+            t.resolve(&request).map(|(_, _, call, _)| call.clone())
+        };
+        assert!(ask(None).is_none() && ask(Some("yesterday")).is_none());
+        let call = ask(Some("2026-12-28")).unwrap();
+        let body = br#"[{"due":"2020-01-01","who":"private"},{"due":"2999-01-01"}]"#;
+        let got = taken(body, &call.take, "2026-12-28").unwrap();
+        assert_eq!(got, json!({"late": 1}));
+    }
+
     #[test]
     fn requests_round_trip_and_stay_small() {
         let r = CallRequest {
             module: "shelf".into(),
             call: "title".into(),
             inputs: [("id".to_owned(), "1".to_owned())].into(),
+            today: Some("2026-12-28".into()),
         };
         assert_eq!(CallRequest::decode(&r.encode()), Some(r));
         assert!(CallRequest::decode(&vec![b' '; CALL_REQUEST + 1]).is_none());
-        assert!(CallRequest::decode(br#"{"read":"pantry","now":1,"offset":0}"#).is_none());
+        assert!(CallRequest::decode(br#"{"read":"photos","now":1,"offset":0}"#).is_none());
     }
 }

@@ -12,7 +12,7 @@
 //! read the box's day from them. Nothing else crosses: no path, no host, no
 //! argument.
 use super::{
-    ai, downloads, gateway, home, indexer, library, open_webui, pantry, registries, routes, seerr,
+    ai, downloads, gateway, home, indexer, library, open_webui, record, registries, routes, seerr,
     wanted,
 };
 use serde::{Deserialize, Serialize};
@@ -31,9 +31,6 @@ pub const REQUEST: usize = 256;
 /// file's name under `/run/binding`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Service {
-    Grocy,
-    StirlingPdf,
-    Metube,
     GetbasedRag,
     Immich,
     Nextcloud,
@@ -91,10 +88,7 @@ pub enum Auth {
 /// The one write a read makes: qBittorrent's login, which answers a cookie.
 pub const SESSION_LOGIN: &str = "/api/v2/auth/login";
 
-pub const SERVICES: [Service; 25] = [
-    Service::Grocy,
-    Service::StirlingPdf,
-    Service::Metube,
+pub const SERVICES: [Service; 22] = [
     Service::GetbasedRag,
     Service::Immich,
     Service::Nextcloud,
@@ -122,9 +116,6 @@ pub const SERVICES: [Service; 25] = [
 impl Service {
     pub const fn id(self) -> &'static str {
         match self {
-            Self::Grocy => "grocy",
-            Self::StirlingPdf => "stirling-pdf",
-            Self::Metube => "metube",
             Self::GetbasedRag => "getbased-rag",
             Self::Immich => "immich",
             Self::Nextcloud => "nextcloud",
@@ -155,7 +146,6 @@ impl Service {
     /// The credential, as Node's loader sends it (`ui/src/modules/*/data`).
     pub const fn auth(self) -> Auth {
         match self {
-            Self::Grocy => Auth::Header("grocy-api-key"),
             Self::Immich
             | Self::Bazarr
             | Self::Seerr
@@ -172,9 +162,7 @@ impl Service {
             Self::Jellyfin => Auth::MediaBrowser,
             Self::Nextcloud => Auth::NextcloudToken,
             Self::Qbittorrent => Auth::Session,
-            Self::StirlingPdf
-            | Self::Metube
-            | Self::GetbasedRag
+            Self::GetbasedRag
             | Self::Subgen
             | Self::Nzbget
             | Self::Shelfmark
@@ -205,12 +193,6 @@ const fn get(service: Service, operation: &'static str, path: &'static str) -> G
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Read {
-    /// Health › Pantry: Grocy (`health/data/pantry.ts`).
-    Pantry,
-    /// Home › Tools: Stirling-PDF's status (`home/data/index.ts`, loadTools).
-    Tools,
-    /// Media › Downloads: MeTube's history (`media/data/downloaders.ts`).
-    Metube,
     /// Health › Record: the knowledge base's health (`health/data/index.ts`).
     Rag,
     /// Home › Photos: Immich (`home/data/index.ts`).
@@ -267,10 +249,7 @@ pub enum Read {
     Subgen,
 }
 
-pub const READS: [Read; 26] = [
-    Read::Pantry,
-    Read::Tools,
-    Read::Metube,
+pub const READS: [Read; 23] = [
     Read::Rag,
     Read::Photos,
     Read::Files,
@@ -296,24 +275,6 @@ pub const READS: [Read; 26] = [
     Read::Subgen,
 ];
 
-const GROCY: &str = "health.pantry.grocy.v1";
-const PANTRY: [Get; 5] = [
-    get(Service::Grocy, GROCY, "/api/stock/volatile?days=3"),
-    get(Service::Grocy, GROCY, "/api/system/info"),
-    get(Service::Grocy, GROCY, "/api/stock"),
-    get(Service::Grocy, GROCY, "/api/chores"),
-    get(Service::Grocy, GROCY, "/api/tasks"),
-];
-const TOOLS: [Get; 1] = [get(
-    Service::StirlingPdf,
-    "home.tools.stirling.v1",
-    "/api/v1/info/status",
-)];
-const METUBE: [Get; 1] = [get(
-    Service::Metube,
-    "media.downloads.metube.v1",
-    "/history",
-)];
 const RAG: [Get; 1] = [get(Service::GetbasedRag, "health.record.rag.v1", "/health")];
 const IMMICH: &str = "home.photos.immich.v1";
 const PHOTOS: [Get; 2] = [
@@ -547,9 +508,6 @@ impl Read {
     /// The GETs, in the order the projection takes their replies.
     pub const fn gets(self) -> &'static [Get] {
         match self {
-            Self::Pantry => &PANTRY,
-            Self::Tools => &TOOLS,
-            Self::Metube => &METUBE,
             Self::Rag => &RAG,
             Self::Photos => &PHOTOS,
             Self::Files => &FILES,
@@ -711,13 +669,7 @@ impl Read {
     pub fn project(self, request: &Request, replies: &[Option<&[u8]>]) -> Vec<u8> {
         let r = |i: usize| replies.get(i).copied().flatten();
         let projected = match self {
-            Self::Pantry => pantry::grocy(
-                &super::clock::local_day(request.now, request.offset),
-                std::array::from_fn(r),
-            ),
-            Self::Tools => home::stirling(r(0)),
-            Self::Metube => downloads::metube(r(0)),
-            Self::Rag => pantry::rag(r(0)),
+            Self::Rag => record::rag(r(0)),
             Self::Photos => home::immich(r(0), r(1)),
             Self::Files => home::nextcloud(r(0)),
             Self::Jellyfin => library::jellyfin(request.now, std::array::from_fn(r)),
@@ -904,14 +856,14 @@ mod tests {
             assert_eq!(calls[0].service, read.gets()[0].service);
             assert_eq!(calls.len(), read.gets().len() + 1);
         }
-        let pantry = Read::Pantry.calls(&request);
+        let photos = Read::Photos.calls(&request);
         assert_eq!(
-            pantry.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(),
-            PANTRY.iter().map(|g| g.path).collect::<Vec<_>>()
+            photos.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(),
+            PHOTOS.iter().map(|g| g.path).collect::<Vec<_>>()
         );
         assert_eq!(Service::Litellm.head(OPENAPI), Some(gateway::OPENAPI_HEAD));
         assert_eq!(Service::Litellm.head(KEY_LIST), None);
-        assert_eq!(Service::Grocy.head(OPENAPI), None);
+        assert_eq!(Read::Photos.gets()[0].service.head(OPENAPI), None);
     }
 
     /// An *arr read asks its library by kind and the box's next fortnight,
@@ -1006,22 +958,22 @@ mod tests {
     #[test]
     fn requests_are_one_read_at_a_clock() {
         let r = Request {
-            read: Read::Pantry,
+            read: Read::Photos,
             now: 1_765_000_000_000,
             offset: -3 * 3600,
         };
         let line = r.encode();
         assert_eq!(
             line,
-            br#"{"read":"pantry","now":1765000000000,"offset":-10800}
+            br#"{"read":"photos","now":1765000000000,"offset":-10800}
 "#
         );
         assert_eq!(Request::decode(&line), Some(r));
         for bad in [
-            &br#"{"read":"pantry","now":1765000000000,"offset":0,"path":"/x"}"#[..],
+            &br#"{"read":"photos","now":1765000000000,"offset":0,"path":"/x"}"#[..],
             br#"{"read":"grafana","now":1765000000000,"offset":0}"#,
-            br#"{"read":"pantry","now":5,"offset":0}"#,
-            br#"{"read":"pantry","now":1765000000000,"offset":90000}"#,
+            br#"{"read":"photos","now":5,"offset":0}"#,
+            br#"{"read":"photos","now":1765000000000,"offset":90000}"#,
             b"null",
         ] {
             assert_eq!(
@@ -1041,53 +993,13 @@ mod tests {
     #[test]
     fn no_reply_is_every_get_unavailable() {
         let request = Request {
-            read: Read::Pantry,
+            read: Read::Photos,
             now: 1_709_251_200_000,
             offset: 0,
         };
         let reply: Value =
-            serde_json::from_slice(&Read::Pantry.project(&request, &[None; 5])).unwrap();
-        assert_eq!(
-            reply["unavailable"],
-            json!(["volatile", "info", "stock", "chores", "tasks"])
-        );
+            serde_json::from_slice(&Read::Photos.project(&request, &[None; 2])).unwrap();
+        assert_eq!(reply["unavailable"], json!(["statistics", "version"]));
         assert_eq!(reply["data"]["version"], Value::Null);
-        let tools: Value = serde_json::from_slice(
-            &Read::Tools.project(&request, &[Some(br#"{"version":"1.2.3","status":"UP"}"#)]),
-        )
-        .unwrap();
-        assert_eq!(tools["data"], json!({"version":"1.2.3","status":"UP"}));
-        let metube: Value = serde_json::from_slice(&Read::Metube.project(
-            &request,
-            &[Some(br#"{"queue":[{}],"pending":[],"done":[{"title":"a"},{"title":"b","status":"error"}]}"#)],
-        ))
-        .unwrap();
-        assert_eq!(metube["data"]["queued"], 1);
-        assert_eq!(metube["data"]["done"], 2);
-        assert_eq!(
-            metube["data"]["recent"][0],
-            json!({"title":"b","status":"error"})
-        );
-    }
-
-    /// The pantry's day is the box's: 02:00 UTC on 2024-03-01 is still
-    /// 2024-02-29 at UTC−3, so a chore due on the 29th is not yet overdue.
-    #[test]
-    fn the_pantry_counts_in_the_boxs_day() {
-        let chores: &[u8] = br#"[{"next_estimated_execution_time":"2024-02-29 10:00:00"}]"#;
-        let at = |offset| {
-            let request = Request {
-                read: Read::Pantry,
-                now: 1_709_258_400_000,
-                offset,
-            };
-            let reply: Value = serde_json::from_slice(
-                &Read::Pantry.project(&request, &[None, None, None, Some(chores), None]),
-            )
-            .unwrap();
-            reply["data"]["chores"]["overdue"].clone()
-        };
-        assert_eq!(at(0), 1);
-        assert_eq!(at(-3 * 3600), 0);
     }
 }

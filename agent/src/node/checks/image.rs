@@ -32,6 +32,8 @@ struct Platform {
 
 /// What `layers` answers where the maker has no build for this processor.
 pub const NO_BUILD: &str = "there is no build for this processor";
+/// Nobody said no: it can be asked again as it is.
+pub const NO_ANSWER: &str = "it does not answer now";
 
 const KINDS: &str = "application/vnd.oci.image.index.v1+json, \
     application/vnd.docker.distribution.manifest.list.v2+json, \
@@ -144,6 +146,7 @@ fn token(text: &str) -> Result<String, String> {
 
 fn said(e: &ureq::Error) -> String {
     match e {
+        e if crate::http::no_answer(e) => NO_ANSWER.into(),
         ureq::Error::Status(code, _) => format!("it answered {code}"),
         ureq::Error::Transport(t) => t.kind().to_string(),
     }

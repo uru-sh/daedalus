@@ -156,12 +156,12 @@ mod tests {
                 "candidates": ["pocket-id"],
                 "provider": "pocket-id",
                 "required": true,
-                "consumers": [{"module": "grocy", "need": "login", "enabled": true,
+                "consumers": [{"module": "notes", "need": "login", "enabled": true,
                     "missing": "block", "reason": "No local login.", "via": "sign-in"}]
             }},
             "modules": {"pocket-id": {
                 "name": "Pocket ID", "enabled": true, "offers": ["sign-in"], "required": true,
-                "dependents": [{"module": "grocy", "need": "login", "enabled": true,
+                "dependents": [{"module": "notes", "need": "login", "enabled": true,
                     "missing": "block", "reason": "No local login.", "via": "sign-in"}],
                 "impact": {"runs": ["pocket-id"], "units": ["pocket-id-clients"]}
             }},
@@ -177,7 +177,7 @@ mod tests {
         let who = sign_in.provider.as_deref().unwrap();
         assert_eq!(who, "pocket-id");
         assert!(sign_in.required);
-        assert_eq!(data.modules["pocket-id"].dependents[0].module, "grocy");
+        assert_eq!(data.modules["pocket-id"].dependents[0].module, "notes");
         assert_eq!(
             data.modules["pocket-id"].impact.units,
             ["pocket-id-clients"]

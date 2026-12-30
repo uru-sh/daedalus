@@ -1,5 +1,5 @@
 //! The public datasets the integrations read, each named in its folder of
-//! the catalog (`nix/modules/<id>/datasets.rs`) and fetched like any other
+//! the catalog (its `datasets.rs`) and fetched like any other
 //! feed: only from its own hosts, and kept as long as its reading says.
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -30,9 +30,5 @@ pub(super) struct Read {
 /// A reading that failed is tried again after a minute.
 pub(super) const RETRY: u64 = 60;
 
-#[path = "../../../../nix/modules/aoe/datasets.rs"]
-mod aoe;
-#[path = "../../../../nix/modules/league/datasets.rs"]
-mod league;
-
-pub(super) const ALL: &[Datasets] = &[aoe::DATASETS, league::DATASETS];
+// `ALL`, from the folders (build.rs).
+include!(concat!(env!("OUT_DIR"), "/found.rs"));

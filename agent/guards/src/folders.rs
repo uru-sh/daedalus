@@ -37,6 +37,10 @@ const ORDINARY: [&str; 11] = [
     "tv",
 ];
 
+/// Also a kind of model, in every list of models, so quoted it says nothing.
+/// It counts only as part of a path to its folder.
+const A_KIND_OF_MODEL: &str = "chat";
+
 const READ: [&str; 7] = [
     "agent/",
     "ui/src/",
@@ -81,6 +85,12 @@ pub fn apps(repo: &Repo) -> Vec<App> {
     let offers: BTreeSet<_> = all.iter().flat_map(|(_, m)| keys(m, "offers")).collect();
     let app = |(id, m): &(String, Value)| {
         let mut names = keys(m, "runs");
+        // A folder's part is a word inside it, and `<app>-<part>` outside.
+        if m.get("things").is_some() {
+            for part in names.iter_mut().filter(|part| *part != id) {
+                *part = format!("{id}-{part}");
+            }
+        }
         names.extend(
             m["name"]
                 .as_str()
@@ -120,6 +130,12 @@ impl Names {
         let (mut hints, mut text, mut path) = (Vec::new(), Vec::new(), Vec::new());
         for words in names {
             let name = words.join("[-_ ]?");
+            if words == [A_KIND_OF_MODEL] {
+                hints.push(name.clone());
+                text.push(format!(r"\bmodules[./]{name}\b"));
+                path.push(format!(r"(?:/modules/|/icon-){name}[/.]"));
+                continue;
+            }
             if ORDINARY.contains(&words.concat().as_str()) {
                 hints.extend(["\"", "'", "`", "/", "."].map(|c| format!("{c}{name}")));
                 text.push(format!(r#"["'`/](?i:{name})["'`/]|\bmodules\.{name}\b"#));
@@ -166,6 +182,8 @@ fn read(file: &str) -> bool {
         && !name.ends_with(".md")
         && !recorded
         && name != "cases.json"
+        // Written by nix/tested/prove.sh, with the words of each app's maker.
+        && file != "nix/tested/list.json"
 }
 
 /// The text without its comments, line for line.
@@ -290,6 +308,8 @@ mod tests {
     fn an_ordinary_word_counts_quoted_or_in_a_path() {
         assert_eq!(hits(&["tv"], "the tv, a tv_show, tvOS, \"tvos\""), 0);
         assert_eq!(hits(&["tv"], "\"tv\" /modules/tv/x modules.tv.enable"), 3);
+        let chat = "\"mode\": \"chat\", modules.chat.enable, nix/modules/chat/app.json";
+        assert_eq!(hits(&["chat"], chat), 2);
     }
 
     #[test]
@@ -298,6 +318,7 @@ mod tests {
         assert_eq!(hits(&["seerr"], &text), 1);
         assert!(!read("agent/deploy/fixtures/apps.json"));
         assert!(!read("agent/Cargo.lock") && !read("nix/README.md"));
+        assert!(!read("nix/tested/list.json") && read("nix/tested/prove.sh"));
         assert!(read("nix/tests/parts.nix") && read("ui/public/icon-tv.svg"));
     }
 }

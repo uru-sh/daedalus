@@ -49,18 +49,6 @@ async fn general(f: &Facts) -> J {
             ]),
         ),
         (
-            "line",
-            o(vec![
-                ("down", NULL),
-                ("up", NULL),
-                ("ping", NULL),
-                ("url", f.web_app_url("myspeed").await),
-                ("downHistory", arr()),
-                ("upHistory", arr()),
-                ("pingHistory", arr()),
-            ]),
-        ),
-        (
             "hops",
             J::Arr(vec![
                 hop("gateway", "The router"),

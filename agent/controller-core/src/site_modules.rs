@@ -74,6 +74,8 @@ pub struct Facts<'a> {
     /// Every declared module and the switch it runs with
     /// (`/export/modules.json`).
     pub switches: &'a BTreeMap<String, bool>,
+    /// Whose each app is that is a folder: `daedalus` or `own`.
+    pub from: &'a BTreeMap<String, String>,
 }
 
 /// None: `site.json` holds no `modules`, so there is nothing to move (a
@@ -106,7 +108,12 @@ pub fn migrate(files: &Files<'_>, facts: &Facts<'_>) -> Result<Option<Migrated>,
     // the switch the site named.
     for (id, on) in section("enabled").into_iter().flatten() {
         let on = on.as_bool().ok_or(Refusal::Invalid("site.json"))?;
-        entry(&mut modules, id, on)?.insert("enabled".into(), Value::Bool(on));
+        let module = entry(&mut modules, id, on)?;
+        module.insert("enabled".into(), Value::Bool(on));
+        // Written down once: ours never replaces one of theirs with its name.
+        if let Some(from) = facts.from.get(id) {
+            module.entry("from").or_insert_with(|| from.as_str().into());
+        }
         moved.push(format!("modules.enabled.{id}"));
     }
 
@@ -318,6 +325,11 @@ fn without_member(bytes: &[u8], parsed: &Map<String, Value>, key: &str) -> Resul
 mod tests {
     use super::*;
 
+    /// The one that is a folder.
+    fn own() -> BTreeMap<String, String> {
+        [("n8n".to_string(), "own".to_string())].into()
+    }
+
     const MODULES: &str = "{\"managedBy\":\"daedalus\",\"version\":1,\n  \"modules\": {\n    \"stirling-pdf\": {\n      \"enabled\": true,\n      \"parts\": {},\n      \"settings\": {\n        \"authGroups\": [\n          \"admins\"\n        ]\n      }\n    }\n  }\n}\n";
     const NETWORK: &str = "{\"managedBy\":\"daedalus\",\"version\":1,\n  \"exits\": {\"b\": {\"vault\": \"x\"}, \"a\": {\"vault\": \"y\"}},\n  \"overrides\": {}\n}\n";
 
@@ -330,7 +342,7 @@ mod tests {
     /// The modules this test box declares, and the switch each runs with.
     fn switches() -> BTreeMap<String, bool> {
         [
-            ("grocy", true),
+            ("notes", true),
             ("minecraft", true),
             ("n8n", true),
             ("stirling-pdf", true),
@@ -352,6 +364,7 @@ mod tests {
             &Facts {
                 http: &http,
                 switches: &switches(),
+                from: &own(),
             },
         )
     }
@@ -378,8 +391,10 @@ mod tests {
         let modules: Value = serde_json::from_str(&m.modules).unwrap();
         assert_eq!(
             modules["modules"]["n8n"],
-            serde_json::json!({"enabled": false, "parts": {}, "settings": {}})
+            serde_json::json!({"enabled": false, "from": "own", "parts": {}, "settings": {}})
         );
+        // One that is no folder has nobody to be told from.
+        assert_eq!(m.modules.matches("\"from\"").count(), 1);
         // An empty roster moves too: while site.json named it, it won.
         assert_eq!(
             modules["modules"]["minecraft"]["settings"]["players"],
@@ -403,6 +418,7 @@ mod tests {
             &Facts {
                 http: &BTreeSet::new(),
                 switches: &switches(),
+                from: &own(),
             },
         );
         assert_eq!(again, Ok(None));
@@ -414,14 +430,14 @@ mod tests {
             "{\n    \"hiddenProjects\": {\n      \"t3code\": [\n        \"/p/a\"\n      ]\n    },\n",
             "    \"players\": {\n      \"minecraft\": [\n        {\n          \"name\": \"alice\",\n",
             "          \"uuid\": \"u\",\n          \"op\": true\n        }\n      ]\n    },\n",
-            "    \"web\": {\n      \"grocy\": {\n        \"label\": \"food\",\n        \"public\": null\n",
+            "    \"web\": {\n      \"notes\": {\n        \"label\": \"food\",\n        \"public\": null\n",
             "      }\n    }\n  }"
         ));
         let m = run(&s, &[]).unwrap().unwrap();
         assert_eq!(
             m.moved,
             [
-                "modules.web.grocy.label",
+                "modules.web.notes.label",
                 "modules.players.minecraft",
                 "modules.hiddenProjects.t3code"
             ]
@@ -437,7 +453,7 @@ mod tests {
             modules["modules"]["t3code"],
             serde_json::json!({"enabled": false, "parts": {}, "settings": {"hiddenProjects": ["/p/a"]}})
         );
-        assert_eq!(modules["modules"]["grocy"]["settings"]["label"], "food");
+        assert_eq!(modules["modules"]["notes"]["settings"]["label"], "food");
         assert!(m.network.is_none());
         assert!(!m.site.contains("\"modules\""));
     }
@@ -454,18 +470,18 @@ mod tests {
 
     #[test]
     fn reach_moves_into_network_json_for_an_app_that_takes_it() {
-        let s = site("{\n    \"web\": {\n      \"grocy\": {\n        \"label\": null,\n        \"public\": false\n      }\n    }\n  }");
-        let m = run(&s, &["grocy"]).unwrap().unwrap();
+        let s = site("{\n    \"web\": {\n      \"notes\": {\n        \"label\": null,\n        \"public\": false\n      }\n    }\n  }");
+        let m = run(&s, &["notes"]).unwrap().unwrap();
         let net: Value = serde_json::from_str(m.network.as_deref().unwrap()).unwrap();
         assert_eq!(
-            net["overrides"]["http"]["grocy"],
+            net["overrides"]["http"]["notes"],
             serde_json::json!({"reach": "home"})
         );
         assert_eq!(
             net["exits"]["b"]["vault"], "x",
             "the rest of the file is kept"
         );
-        assert_eq!(m.moved, ["modules.web.grocy.public"]);
+        assert_eq!(m.moved, ["modules.web.notes.public"]);
     }
 
     #[test]
@@ -483,11 +499,11 @@ mod tests {
             Err(Refusal::NoDestination("modules.web.grafana.label".into()))
         );
         let reach = site(
-            "{\n    \"web\": {\n      \"grocy\": {\n        \"public\": true\n      }\n    }\n  }",
+            "{\n    \"web\": {\n      \"notes\": {\n        \"public\": true\n      }\n    }\n  }",
         );
         assert_eq!(
             run(&reach, &[]),
-            Err(Refusal::NoDestination("modules.web.grocy.public".into()))
+            Err(Refusal::NoDestination("modules.web.notes.public".into()))
         );
         let unknown = site("{\n    \"colours\": {}\n  }");
         assert_eq!(

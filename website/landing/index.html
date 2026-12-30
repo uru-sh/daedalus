@@ -47,7 +47,6 @@
       <section class="hero">
         <h1><span data-words>Turn a computer you own into a private cloud</span></h1>
         <p class="lead"><span data-words>Uru runs apps on a computer you own, and opens them on your phone.</span></p>
-        {marks}
         <div class="get">
           <div class="split-button">
             <div class="downloads">{downloads}</div>
@@ -56,7 +55,7 @@
               <ul>{systems}</ul>
             </details>
           </div>
-          <p class="muted free"><span data-words class="on-windows">A Windows PC joins a home that runs on a Mac or Linux. Opens GitHub.</span><span data-words class="on-others">Free and open source.<span class="on-linux"> Opens the page on GitHub.</span></span></p>
+          <p class="muted free"><span data-words class="on-windows">A Windows PC joins a home that runs on a Mac or Linux.</span><span data-words class="on-others">Free and open source.</span></p>
           <ul class="phones" aria-label="For the phone">{phones}</ul>
           <p class="muted on-phone"><span data-words>Uru itself is installed on a computer.</span></p>
         </div>
@@ -148,9 +147,9 @@
           <p>It is free, and the source is on <a class="link" href="{repo}">GitHub</a>.</p>
         </div>
         <dl class="rows wide">
-          <div><dt>Mac</dt><dd><a class="button quiet" href="{dmg}">{mark:mac}Download</a><span class="muted">Apple silicon, macOS 26. On the disk it is still called {app}.</span></dd></div>
-          <div><dt>Linux</dt><dd><a class="button quiet" href="{releases}">{mark:linux}Open on GitHub</a><code>curl -fsSL {site}/install.sh | sudo sh</code><span class="muted">Ubuntu 24.04 or newer, or Debian 13 or newer.</span></dd></div>
-          <div><dt>Windows</dt><dd><a class="button quiet" href="{releases}">{mark:windows}Open on GitHub</a><span class="muted">Joins a home that is already there. <a href="/docs#computers">How to add it</a></span></dd></div>
+          <div><dt>Mac</dt><dd><a class="button quiet" href="{dmg}">{icon:mac}Download</a><span class="muted">Apple silicon, macOS 26. On the disk it is still called {app}.</span></dd></div>
+          <div><dt>Linux</dt><dd><a class="button quiet" href="{releases}">{icon:linux}Download</a><code>curl -fsSL {site}/install.sh | sudo sh</code><span class="muted">Ubuntu 24.04 or newer, or Debian 13 or newer.</span></dd></div>
+          <div><dt>Windows</dt><dd><a class="button quiet" href="{releases}">{icon:windows}Download</a><span class="muted">Joins a home that is already there. <a href="/docs#computers">How to add it</a></span></dd></div>
           <div><dt>NixOS server</dt><dd><span>Set up from a repository of your own. <a class="link" href="/docs#box">The setup notes</a></span></dd></div>
         </dl>
       </section>

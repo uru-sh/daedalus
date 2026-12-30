@@ -192,9 +192,6 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
 [data-system="linux"] .for-linux {
   visibility: visible;
 }
-.marks {
-  position: absolute;
-}
 .others summary {
   width: 48px;
   padding: 0;
@@ -238,13 +235,9 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
 .others a:focus-visible {
   background: var(--pick);
 }
-.others small {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--muted);
-}
 /* a tick at the one that was guessed */
 .others a > :last-child {
+  margin-left: auto;
   visibility: hidden;
 }
 [data-system="mac"] .in-mac > :last-child,
@@ -256,13 +249,11 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
   margin-top: 14px;
 }
 .on-windows,
-.on-linux,
 .on-phone,
 [data-system="windows"] .on-others {
   display: none;
 }
-[data-system="windows"] .on-windows,
-[data-system="linux"] .on-linux {
+[data-system="windows"] .on-windows {
   display: inline;
 }
 /* the open menu hides the lines behind it, or their ends show beside it */

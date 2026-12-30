@@ -385,7 +385,6 @@ impl NodeLine {
         match called {
             Ok(up) if digest(&up.held.peer) != *pin => {
                 tracing::info!("line: another key answers");
-                self.hear(&up);
                 now.other = Some(up);
                 now.later();
                 None

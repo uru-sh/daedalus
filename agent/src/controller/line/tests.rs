@@ -27,6 +27,7 @@ mod before;
 mod models;
 mod notes;
 mod orders;
+mod stranger;
 mod visits;
 mod who;
 

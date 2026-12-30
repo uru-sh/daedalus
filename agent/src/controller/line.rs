@@ -366,7 +366,7 @@ impl HomeLine {
                         }
                     }
                     _ => {
-                        tracing::info!(%node, "line: a talk this home does not know");
+                        tracing::debug!(%node, "line: a talk this home does not know");
                         asked.no(No::Unknown, "");
                     }
                 });

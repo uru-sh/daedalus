@@ -88,8 +88,9 @@ card 16.10, and **off, every picture stays the same**.
   `theme.css` its new value. A component that uses the names needs nothing.
 - A page is made of `Part` with `LINES` (`src/look/part.tsx`); a list is lines, not boxes. A question that
   cannot be undone is `Ask`, never a second press in the same place.
-- Pictures: `Icon` (20 px, the menu's), `Mark` and `AppPicture` (32 or 64 px, never scaled), `AccountMark`
-  (the same for an outside account, 20 px too where one was drawn), `ComputerPicture`. What nobody drew has
+- Pictures: `Icon` (20 px, the menu's), `Mark` (from 20 px the small drawing, from 32 the large one, never
+  scaled), `AccountMark` (the same for an outside account), `AppPicture` (32 or 64), `ComputerPicture`. An app of
+  the home's own is asked for with `whose="own"`: it never wears one of ours. What nobody drew has
   its first letter. **No maker's mark**, not of an app, an account or a system.
 - Gold is one button on a page. Two is a mistake of the page.
 - **Red is a fault, nothing else.** `--warning` is red there, so what was amber without being wrong (a newer version,

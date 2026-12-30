@@ -17,8 +17,9 @@ export function OwnerPicture({
   const id = owner.kind === 'module' ? pictureOf(owner.id) : owner.id
   return (
     <AppPicture
-      id={owner.kind === 'app' ? '' : id}
+      id={id}
       name={owner.name}
+      whose={owner.kind === 'app' ? 'own' : undefined}
       size={size}
       {...(className === undefined ? {} : { className })}
     />

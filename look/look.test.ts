@@ -8,20 +8,20 @@ import { type City, hourIn, outside, sunOf, words } from './scene/hour.ts'
 import zones from './scene/zones.json' with { type: 'json' }
 
 const root = new URL('..', import.meta.url).pathname
+/** Every picture of an app or an account, large and small. */
+const DRAWN = '{nix/{modules,providers}/**,look/icons/accounts}/*.dots.txt'
 const PLACES = places as unknown as Record<string, Place>
 
 test('an icon is a square of dots, 32 for apps, accounts, computers and their parts, 20 for the menu', () => {
-  const apps = globSync('nix/{modules,providers}/**/*.dots.txt', { cwd: root })
-  const accounts = globSync('look/icons/accounts/*.dots.txt', { cwd: root })
-  const small = globSync('look/icons/accounts/small/*.dots.txt', { cwd: root })
+  const pictures = globSync(DRAWN, { cwd: root })
   const ours = globSync('look/icons/*.txt', { cwd: root })
-  for (const some of [apps, accounts, small, ours]) assert.ok(some.length > 0)
+  for (const some of [pictures, ours]) assert.ok(some.length > 0)
   const seen = new Map<string, string>()
-  for (const file of [...apps, ...accounts, ...small, ...ours]) {
+  for (const file of [...pictures, ...ours]) {
     const text = readFileSync(root + file, 'utf8').trimEnd()
     const rows = text.split('\n')
-    const big = !file.startsWith('look/') || accounts.includes(file) || /\/(computer|part)-/.test(file)
-    const size = big ? 32 : 20
+    const big = file.endsWith('.dots.txt') || /\/(computer|part)-/.test(file)
+    const size = big && !file.endsWith('.small.dots.txt') ? 32 : 20
     assert.equal(rows.length, size, file)
     for (const row of rows) assert.match(row, new RegExp(`^[#.]{${size}}$`), file)
     assert.equal(seen.get(text), undefined, `${file} is drawn already`)
@@ -29,16 +29,16 @@ test('an icon is a square of dots, 32 for apps, accounts, computers and their pa
   }
 })
 
-test('a picture has one home, and a small one has its large one', () => {
-  const names = globSync('{nix/{modules,providers}/**,look/icons/accounts}/*.dots.txt', { cwd: root }).map(
-    (file) => {
-      const [folder, name] = file.replace('.dots.txt', '').split('/').slice(-2)
-      return name === 'icon' ? folder : name
-    },
-  )
+test('a picture has one home, and a small one beside it', () => {
+  const all = globSync(DRAWN, { cwd: root })
+  const small = all.filter((file) => file.endsWith('.small.dots.txt'))
+  const big = all.filter((file) => !small.includes(file))
+  const names = big.map((file) => {
+    const [folder, name] = file.replace('.dots.txt', '').split('/').slice(-2)
+    return name === 'icon' ? folder : name
+  })
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [])
-  for (const file of globSync('*.dots.txt', { cwd: `${root}look/icons/accounts/small` }))
-    assert.ok(names.includes(file.replace('.dots.txt', '')), file)
+  assert.deepEqual(small.sort(), big.map((file) => file.replace('.dots.txt', '.small.dots.txt')).sort())
 })
 
 test('dots become one path, a run of them one piece', () => {

@@ -25,7 +25,7 @@ export function Face({
   size?: number
 }) {
   if (owner?.kind === 'app') return <AppIcon name={owner.id} hasIcon size={size} />
-  if (LOOK && owner?.kind === 'module' && size >= 32 && hasPicture(pictureOf(owner.id)))
+  if (LOOK && owner?.kind === 'module' && hasPicture(pictureOf(owner.id)))
     return <Mark id={owner.id} size={size} />
   const mark = owner?.kind === 'module' ? markOf(owner.id) : null
   if (mark !== null) return <IconTile src={mark} size={size} />

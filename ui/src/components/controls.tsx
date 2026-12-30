@@ -45,7 +45,7 @@ const ICON_AGAIN = [12_000, 30_000]
  * for one that does not come.
  */
 export const AppIcon = either(OwnIcon, ({ name, size = 22 }: IconProps) => (
-  <Mark id={name} size={size} />
+  <Mark id={name} size={size} whose="own" />
 ))
 
 type IconProps = { name: string; hasIcon: boolean; size?: number }

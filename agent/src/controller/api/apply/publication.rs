@@ -460,7 +460,7 @@ mod settled {
         });
         let api = || {
             let cfg: crate::core::config::Config = toml::from_str(&format!(
-                "mode=\"controller\"\n[controller]\nroot_socket={sock:?}"
+                "mode=\"controller\"\nduties=[\"settings\"]\n[controller]\nroot_socket={sock:?}"
             ))
             .unwrap();
             let shared = std::sync::Arc::new(crate::core::shared::Shared::new(

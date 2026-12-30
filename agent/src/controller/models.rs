@@ -734,7 +734,7 @@ impl Router {
                 let _ = to.cut(&words);
                 // An app that hears of the end together with the last words
                 // may drop the words.
-                std::thread::sleep(self.limits.look);
+                std::thread::sleep(self.limits.look * 4);
                 End::Cut
             }
         };

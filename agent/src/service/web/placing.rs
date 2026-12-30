@@ -477,15 +477,20 @@ pub(super) fn forget_entry(_: &Context, value: Value) -> Boxed<'_> {
 
 /// Why an app cannot be turned on at the server: another computer has it.
 pub(super) async fn elsewhere(app: &str) -> Option<String> {
-    let app = app.to_owned();
-    let found = work(move |registry, record| {
-        let rows = record.all(registry).map_err(|_| OpError::Failed)?;
-        Ok(rows
-            .into_iter()
-            .find(|p| p.app == app && p.now != Now::Refused))
-    });
+    let found = work(|registry, record| Ok(record.all(registry))).await;
     // No record here is a home without other computers.
-    let p = found.await.ok()??;
+    not_here(app, found.ok()?)
+}
+
+/// A record that cannot be read may say anything: then no app is turned on, or
+/// it could run twice, here with no data.
+fn not_here(app: &str, record: Result<Vec<Placed>, String>) -> Option<String> {
+    let p = match record {
+        Err(why) => return Some(why),
+        Ok(all) => all
+            .into_iter()
+            .find(|p| p.app == app && p.now != Now::Refused)?,
+    };
     Some(format!(
         "{} is on {}, and an app is on one computer. Delete it there first.",
         p.name, p.computer_name

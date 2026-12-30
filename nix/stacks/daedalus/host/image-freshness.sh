@@ -64,9 +64,17 @@ declare -A remote_cache error_cache created_cache version_cache tags_cache
 
 # A tag, as an anchored ERE matching tags of the same shape. Everything that
 # is not alphanumeric is escaped first (so `.` cannot match itself by
-# accident), then each digit run becomes the wildcard.
+# accident), then each digit run becomes the wildcard. A commit at the end
+# (searxng's `2026.12.29-66aa12c6f`) is one wildcard of its own: its letters
+# are no part of the shape.
 tag_shape() {
-  printf '%s' "$1" | sed -e 's/[^a-zA-Z0-9_-]/\\&/g' -e 's/[0-9][0-9]*/[0-9]+/g'
+  local tag=$1 commit=""
+  if [[ $tag == *[0-9]*-* && ${tag##*-} =~ ^[0-9a-f]{7,40}$ && ${tag##*-} == *[0-9]* && ${tag##*-} == *[a-f]* ]]; then
+    tag=${tag%-*}-
+    commit='[0-9a-f]{7,40}'
+  fi
+  printf '%s' "$tag" | sed -e 's/[^a-zA-Z0-9_-]/\\&/g' -e 's/[0-9][0-9]*/[0-9]+/g'
+  printf '%s' "$commit"
 }
 
 # Tags of the same shape as $2 in repo $1, newest first, at most MAX_CANDIDATES.
@@ -76,6 +84,9 @@ tag_shape() {
 # "no other tag to offer" rather than as an error. A tag list is a much bigger
 # request than a manifest HEAD, so it is cached per repo and skipped entirely
 # for the channel pins.
+#
+# `list_tags` fills the cache and is called outside `$( )`: what a subshell
+# caches is lost. Open WebUI has 44,000 tags and takes 90 seconds to list.
 MAX_CANDIDATES=12
 
 # Calendar and semantic versions share a shape once digits are blanked
@@ -90,6 +101,16 @@ same_scheme() {
   awk -v cal="$cal" '{ c = ($0 ~ /^[^0-9]*(19|20)[0-9][0-9]([^0-9]|$)/) ? 1 : 0; if (c == cal) print }'
 }
 
+list_tags() {
+  local repo=$1 tag=$2
+  [[ $tag == *[0-9]* ]] || return 0
+  if [[ ! -v "tags_cache[$repo]" ]]; then
+    sleep 2
+    tags_cache[$repo]=$(timeout 300 skopeo list-tags "docker://$repo" 2>/dev/null |
+      jq -r '.Tags[]?' || true)
+  fi
+}
+
 candidates_for() {
   local repo=$1 tag=$2 shape
   shape=$(tag_shape "$tag")
@@ -97,12 +118,6 @@ candidates_for() {
   *'[0-9]+'*) ;;
   *) return 0 ;;
   esac
-
-  if [[ ! -v "tags_cache[$repo]" ]]; then
-    sleep 2
-    tags_cache[$repo]=$(timeout 90 skopeo list-tags "docker://$repo" 2>/dev/null |
-      jq -r '.Tags[]?' || true)
-  fi
 
   printf '%s\n' "${tags_cache[$repo]}" |
     grep -xE -- "$shape" |
@@ -179,6 +194,7 @@ while IFS=$'\t' read -r name image repo tag pinned; do
   # The tags this pin could move to, and which of them sorts highest.
   # `newerTag` is null when the pinned tag IS the highest — a version-pinned
   # image that is genuinely current, which `moved: false` alone cannot say.
+  list_tags "$repo" "$tag"
   cands=$(candidates_for "$repo" "$tag" || true)
   newest=$(printf '%s' "$cands" | head -n 1)
   newer=""

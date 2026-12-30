@@ -312,3 +312,15 @@ fn the_page_says_when_the_catalog_has_another_version() {
     );
     assert!(places("nobody", &catalog(), &all, None, Some(1)).is_none());
 }
+
+#[test]
+fn a_record_nobody_can_read_turns_no_app_on_here() {
+    let there = |now| on("c1", "studio", now);
+    let app = there(Now::Runs).app;
+    let says = |app: &str, now| not_here(app, Ok(vec![there(now)]));
+    assert!(says(&app, Now::Runs).unwrap().contains("on studio"));
+    assert_eq!(says(&app, Now::Refused), None);
+    assert_eq!(says("another", Now::Runs), None);
+    let unread = not_here(&app, Err("It cannot be read.".into()));
+    assert_eq!(unread.as_deref(), Some("It cannot be read."));
+}

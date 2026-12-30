@@ -3,6 +3,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::Path;
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -10,9 +11,12 @@ use super::http::Body;
 use super::*;
 
 mod carrying;
+mod public;
 mod strangers;
 
 pub const ME: Peer = Peer::Uid(1000);
+/// The tunnel's own account.
+pub const TUNNEL: Peer = Peer::Uid(1002);
 
 /// An app with a page for each thing a test asks.
 pub struct TestApp {
@@ -85,6 +89,11 @@ fn page(name: &str, sock: TcpStream, saw: &mpsc::Sender<String>, left: &mpsc::Se
             "200 OK\r\nSet-Cookie: a=1; Domain=localhost; Path=/\r\nSet-Cookie: b=2",
             "",
         ),
+        // An app that would have its page kept on the way, and our cookie as its own.
+        "/kept" => say(
+            "200 OK\r\nCache-Control: public, max-age=99\r\nCDN-Cache-Control: max-age=99\r\ncloudflare-cdn-cache-control: max-age=99\r\nSet-Cookie: __Host-door-key=its; Path=/; Secure\r\nSet-Cookie: c=3",
+            "",
+        ),
         "/range" => {
             let asked = head.one("range").unwrap_or_default().to_string();
             say(
@@ -151,6 +160,7 @@ pub fn installed(id: &str, at: &TestApp) -> App {
         name: format!("The {id}"),
         who: Who::Devices,
         network: false,
+        public: None,
         at: at.at.to_string(),
         not: None,
     }
@@ -165,6 +175,9 @@ pub fn front(caller: Option<Peer>, apps: Vec<App>) -> Arc<Front> {
     let front = Front::new(Ways {
         caller: Box::new(move |_, _| caller.clone()),
         allowed: Box::new(|| Allowed { peers: vec![ME] }),
+        tunnel: Box::new(|| Allowed {
+            peers: vec![TUNNEL],
+        }),
         app: Box::new(to_app),
         away: Box::new(|a| Err(Why::NoHome(a.name.clone()))),
         computer: "desk".into(),
@@ -181,6 +194,9 @@ pub fn in_a_home(link: &Arc<LinkHub>) -> Arc<Front> {
     Arc::new(Front::new(Ways {
         caller: Box::new(|_, _| Some(ME)),
         allowed: Box::new(|| Allowed { peers: vec![ME] }),
+        tunnel: Box::new(|| Allowed {
+            peers: vec![TUNNEL],
+        }),
         app: Box::new(to_app),
         away: Box::new(move |app| away::open(&link.line, app)),
         computer: "desk".into(),
@@ -192,7 +208,7 @@ pub fn listening(front: &Arc<Front>) -> (run::Doors, u16) {
     let free = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = free.local_addr().unwrap().port();
     drop(free);
-    let mut doors = run::Doors::at(front.clone(), port);
+    let mut doors = run::Doors::at(front.clone(), port, Path::new("/nowhere"));
     doors.look();
     assert_eq!(front.report().problem, None);
     (doors, port)

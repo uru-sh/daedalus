@@ -9,6 +9,8 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::http::{Body, Head, Reader};
+use super::page::NOT_KEPT;
+use super::public::{COOKIE, HEADER};
 use crate::net::Sock;
 use crate::util::LockExt;
 
@@ -58,6 +60,9 @@ pub struct Last<'a> {
     /// The app shares its name in the browser with others (an address of the
     /// home network): its cookies carry this in front.
     pub mark: Option<&'a str>,
+    /// It came from the internet: over https, and nobody on the way may keep
+    /// what is answered.
+    pub public: bool,
 }
 
 fn hop(name: &str) -> bool {
@@ -97,10 +102,34 @@ fn clean(head: &mut Head) {
     head.drop(|n| hop(n) || named.iter().any(|w| w.eq_ignore_ascii_case(n)));
 }
 
-/// What nobody but the last computer says to an app.
+/// What nobody but the last computer says to an app, and the key of its address,
+/// which is ours. Many apps read `_` in a name as `-`.
 fn told_by_the_front(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    name.starts_with("x-forwarded-") || ["forwarded", "x-real-ip"].contains(&name.as_str())
+    let name = name.to_ascii_lowercase().replace('_', "-");
+    let ours = [
+        "forwarded",
+        "x-real-ip",
+        "x-client-ip",
+        "x-cluster-client-ip",
+        "true-client-ip",
+        "cdn-loop",
+        HEADER,
+    ];
+    name.starts_with("x-forwarded-") || name.starts_with("cf-") || ours.contains(&name.as_str())
+}
+
+/// Whether `name=value` is the cookie of our own page.
+fn ours(cookie: &[u8]) -> bool {
+    let name = cookie.split(|b| *b == b'=').next().unwrap_or_default();
+    name.trim_ascii() == COOKIE.as_bytes()
+}
+
+/// The cookies of a request without ours.
+fn theirs(value: &[u8]) -> Vec<u8> {
+    let all = value.split(|b| *b == b';').map(<[u8]>::trim_ascii);
+    all.filter(|c| !ours(c))
+        .collect::<Vec<_>>()
+        .join(&b"; "[..])
 }
 
 /// A cookie of the app's answer: for its own name alone, never for every
@@ -132,7 +161,8 @@ pub fn marked(value: &[u8], mark: &str) -> Vec<u8> {
 fn change(head: &Head, body: Body) -> Option<String> {
     let to = head.one("upgrade")?;
     let asks = head.says("connection", "upgrade") && head.first[0] == "GET" && body == Body::None;
-    (asks && !to.eq_ignore_ascii_case("h2c")).then(|| to.to_string())
+    // HTTP/2 inside it would be requests that nobody checked.
+    (asks && !head.says("upgrade", "h2c")).then(|| to.to_string())
 }
 
 /// The request to the app, its answer back. An error only while nothing was
@@ -160,6 +190,18 @@ pub fn carry(
     let method = head.first[0].clone();
     clean(&mut head);
     head.drop(told_by_the_front);
+    if head
+        .all("cookie")
+        .any(|v| v.split(|b| *b == b';').any(ours))
+    {
+        for (_, value) in
+            (head.headers.iter_mut()).filter(|(n, _)| n.eq_ignore_ascii_case("cookie"))
+        {
+            *value = theirs(value);
+        }
+        head.headers
+            .retain(|(n, v)| !n.eq_ignore_ascii_case("cookie") || !v.is_empty());
+    }
     if let Some(last) = last {
         if let Some(mark) = last.mark {
             let own: Vec<Vec<u8>> = head.all("cookie").map(|v| marked(v, mark)).collect();
@@ -170,7 +212,10 @@ pub fn carry(
         let host = head.one("host").unwrap_or_default().to_string();
         head.put("X-Forwarded-For", &last.from);
         head.put("X-Forwarded-Host", &host);
-        head.put("X-Forwarded-Proto", "http");
+        head.put(
+            "X-Forwarded-Proto",
+            if last.public { "https" } else { "http" },
+        );
     }
     match &change {
         Some(to) => {
@@ -226,6 +271,14 @@ pub fn carry(
             }
             clean(&mut head);
             let mark = last.and_then(|l| l.mark);
+            head.headers
+                .retain(|(n, v)| !n.eq_ignore_ascii_case("set-cookie") || !ours(v));
+            if last.is_some_and(|l| l.public) {
+                head.drop(|n| {
+                    n.eq_ignore_ascii_case(NOT_KEPT) || n.eq_ignore_ascii_case("cdn-cache-control")
+                });
+                head.put(NOT_KEPT, "no-store");
+            }
             for (name, value) in &mut head.headers {
                 if name.eq_ignore_ascii_case("set-cookie") {
                     *value = cookie(value, mark);

@@ -352,6 +352,56 @@ pub fn user_name(uid: u32) -> Option<String> {
     passwd_field(uid, |pw| pw.pw_name)
 }
 
+/// This account and nobody else; nobody at all while there is none of that name.
+/// Root's own is no such account.
+pub fn account_allowed(name: &str) -> crate::ipc::door::Allowed {
+    let uid = uid_of(name).filter(|uid| *uid != 0);
+    crate::ipc::door::Allowed {
+        peers: uid.into_iter().map(crate::ipc::door::Peer::Uid).collect(),
+    }
+}
+
+fn uid_of(name: &str) -> Option<u32> {
+    let name = std::ffi::CString::new(name).ok()?;
+    let mut buf = vec![0 as libc::c_char; 4096];
+    // SAFETY: a zeroed passwd is a valid out-parameter; getpwnam_r writes
+    // into it and `buf`, both ours and alive for the call, as is `name`.
+    let mut pw: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut out: *mut libc::passwd = std::ptr::null_mut();
+    // SAFETY: as above; `out` is null or points at `pw`.
+    let rc = unsafe {
+        libc::getpwnam_r(
+            name.as_ptr(),
+            &mut pw,
+            buf.as_mut_ptr(),
+            buf.len(),
+            &mut out,
+        )
+    };
+    (rc == 0 && !out.is_null()).then_some(pw.pw_uid)
+}
+
+/// Room for every visit the front takes at once, from the home and from the
+/// internet: each holds up to eight files, and a Mac gives a service 256.
+pub fn more_files() {
+    const FILES: libc::rlim_t = 8192;
+    let mut now = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: getrlimit fills the struct, setrlimit reads it.
+    let set = unsafe {
+        libc::getrlimit(libc::RLIMIT_NOFILE, &mut now) == 0
+            && (now.rlim_cur >= FILES.min(now.rlim_max) || {
+                now.rlim_cur = FILES.min(now.rlim_max);
+                libc::setrlimit(libc::RLIMIT_NOFILE, &now) == 0
+            })
+    };
+    if !set {
+        tracing::warn!("front: this computer gives no room for more visits");
+    }
+}
+
 /// Where `uid` has its home.
 pub fn home_of(uid: u32) -> Option<std::path::PathBuf> {
     passwd_field(uid, |pw| pw.pw_dir)
@@ -644,21 +694,31 @@ pub fn connect_local(path: &Path, timeout: Duration) -> std::io::Result<crate::i
     })
 }
 
+/// The connections to a `LocalSocket`, for the thread that takes them.
+pub struct Accepts {
+    listener: Arc<std::os::unix::net::UnixListener>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Accepts {
+    /// None when the socket is gone.
+    pub fn next(&self) -> Option<std::io::Result<std::os::unix::net::UnixStream>> {
+        let accepted = self.listener.accept();
+        let over = self.stop.load(Ordering::Relaxed);
+        (!over).then(|| accepted.map(|(stream, _)| stream))
+    }
+}
+
 /// A unix socket as a door's listener (door.rs `Listener`): each stream
 /// with its write timeout and the peer's uid as the kernel states it.
 struct Acceptor {
-    listener: Arc<std::os::unix::net::UnixListener>,
-    stop: Arc<AtomicBool>,
+    accepts: Accepts,
     write_timeout: Duration,
 }
 
 impl crate::ipc::door::Listener for Acceptor {
     fn accept(&self) -> Option<std::io::Result<crate::ipc::door::Accepted>> {
-        let accepted = self.listener.accept();
-        if self.stop.load(Ordering::Relaxed) {
-            return None;
-        }
-        Some(accepted.and_then(|(stream, _)| {
+        Some(self.accepts.next()?.and_then(|stream| {
             // Every write on this socket, the refusals included, gives up
             // after the timeout.
             stream.set_write_timeout(Some(self.write_timeout))?;
@@ -693,12 +753,9 @@ impl crate::ipc::door::Listener for Acceptor {
     }
 }
 
-/// Serve a local socket at `path` as a door (door.rs `serve`) — the agent's
-/// own (ipc/local/: 0711 and 0666, every exchange within its whole
-/// deadline) and, on the controller, the API's (controller/api/): the
-/// directory made if missing (0700) or checked if not (`socket_dir`), a
-/// stale socket removed, another instance refused, the socket 0600 — or,
-/// open to others, 0711 and 0666. Each connection `policy.allow`s, while
+/// Serve a local socket at `path` (`bind_local`) as a door (door.rs `serve`) —
+/// the agent's own (ipc/local/: every exchange within its whole deadline) and,
+/// on the controller, the API's (controller/api/). Each connection `policy.allow`s, while
 /// fewer than `max_connections` are open, is handed to `on_conn` on a
 /// thread of its own; any other peer gets `policy.refusal`, one past the
 /// limit `policy.busy`, and is closed.
@@ -711,13 +768,28 @@ where
     F: Fn(crate::ipc::door::Conn) + Send + Sync + 'static,
 {
     let gate = policy.clone();
+    let (socket, accepts) = bind_local(path, gate.open_to_others)?;
+    let acceptor = Acceptor {
+        accepts,
+        write_timeout: gate.write_timeout,
+    };
+    crate::ipc::door::serve(acceptor, gate, on_conn)
+        .context("spawning a socket's accept thread")?;
+    Ok(socket)
+}
+
+/// A local socket at `path`: the directory made if missing (0700) or checked if
+/// not (`socket_dir`), a stale socket removed, another instance refused, the
+/// socket 0600 — or, open to others, 0711 and 0666: then whoever takes the
+/// connections asks whose each is (`peer_uid`).
+pub fn bind_local(path: &Path, open_to_others: bool) -> Result<(LocalSocket, Accepts)> {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     use std::os::unix::net::UnixListener;
     let dir = path
         .parent()
         .filter(|d| !d.as_os_str().is_empty())
         .with_context(|| format!("{} names no directory", path.display()))?;
-    let (dir_mode, sock_mode) = socket_modes(gate.open_to_others);
+    let (dir_mode, sock_mode) = socket_modes(open_to_others);
     socket_dir(dir, dir_mode)?;
     clear_stale(path)?;
     let listener =
@@ -729,19 +801,17 @@ where
         .ino();
     let stop = Arc::new(AtomicBool::new(false));
     let listener = Arc::new(listener);
-    let acceptor = Acceptor {
+    let accepts = Accepts {
         listener: Arc::clone(&listener),
         stop: Arc::clone(&stop),
-        write_timeout: gate.write_timeout,
     };
-    crate::ipc::door::serve(acceptor, gate, on_conn)
-        .context("spawning a socket's accept thread")?;
-    Ok(LocalSocket {
+    let socket = LocalSocket {
         path: path.to_path_buf(),
         ino,
         stop,
         listener,
-    })
+    };
+    Ok((socket, accepts))
 }
 
 /// No symlink on the way to `path`, and what is there.

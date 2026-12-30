@@ -362,6 +362,7 @@ fn the_home_s_pages_open_for_its_person_and_a_phone_that_joins_only_joins() {
         let f = Front::new(Ways {
             caller: Box::new(move |_, _| caller.clone()),
             allowed: Box::new(|| Allowed { peers: vec![ME] }),
+            tunnel: Box::new(Allowed::default),
             app: Box::new(|at| match at.strip_prefix(SOCKET) {
                 Some(path) => std::os::unix::net::UnixStream::connect(path).map(Sock::Unix),
                 None => to_app(at),
@@ -439,6 +440,7 @@ fn the_home_s_models_answer_its_person_and_no_other() {
         let f = Front::new(Ways {
             caller: Box::new(move |_, _| caller.clone()),
             allowed: Box::new(|| Allowed { peers: vec![ME] }),
+            tunnel: Box::new(Allowed::default),
             app: Box::new(move |at| {
                 assert_eq!(at, MODELS);
                 TcpStream::connect(to).map(Sock::Tcp)

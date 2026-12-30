@@ -483,6 +483,9 @@ pub enum Who {
     /// Only my devices: nothing is public.
     #[default]
     Devices,
+    /// My devices, and whoever brings the app's key from the internet: a public
+    /// address that the agent's own front keeps closed to everybody else.
+    Keyed,
     /// People I invite: a public address, and the sign-in before the app.
     Invited,
     /// Everyone: a public address with no sign-in before the app. One that
@@ -518,7 +521,7 @@ pub enum Need<'a> {
     Dashboards,
     Assistants,
     MayBePublic,
-    /// Others than my devices can open it.
+    /// People without a key of mine can open it.
     Public,
     HomeNetwork,
     /// Visits come in through another computer.
@@ -792,7 +795,7 @@ impl Plan {
                 Need::MayBePublic,
             );
             need(
-                route.is_some_and(|r| r.who != Who::Devices),
+                route.is_some_and(|r| matches!(r.who, Who::Invited | Who::Everyone)),
                 "route.who".into(),
                 Need::Public,
             );

@@ -50,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use daedalus_plan::document::{Plan, Runner};
+use daedalus_plan::document::{Plan, Runner, Who};
 use serde::{Deserialize, Serialize};
 
 use crate::core::allow::Offer;
@@ -522,6 +522,7 @@ fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<f
             name: a.name.clone(),
             who: route.who,
             network: route.home_network,
+            public: (route.who == Who::Keyed).then(|| route.name.clone()),
             at: r.at(id, &x.run, x.port)?,
             not,
         })

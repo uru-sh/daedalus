@@ -78,6 +78,7 @@ pub fn moved(moved: Vec<MovedApp>) -> Arc<Front> {
         // Nobody comes in here but over the line.
         caller: Box::new(|_, _| None),
         allowed: Box::new(|| Allowed { peers: vec![] }),
+        tunnel: Box::new(Allowed::default),
         app: Box::new(|at| match at.strip_prefix(SOCKET) {
             #[cfg(unix)]
             Some(path) => std::os::unix::net::UnixStream::connect(path).map(Sock::Unix),
@@ -97,6 +98,7 @@ pub fn moved(moved: Vec<MovedApp>) -> Arc<Front> {
                 name: m.name,
                 who: Who::Devices,
                 network: false,
+                public: None,
                 at: m.at.to_string(),
                 not: None,
             })

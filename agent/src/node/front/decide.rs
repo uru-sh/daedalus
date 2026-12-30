@@ -14,17 +14,23 @@
 //! own name to this computer still sends that name), the page that asked
 //! (`Origin`) and how (`Sec-Fetch-*`). Another page may only open the app, as
 //! a link does: never send to it, read from it or show it inside itself.
+//!
+//! **From the internet** (public.rs) anybody may ask. A visit counts as such only
+//! on the tunnel's own socket, held by the tunnel's own account; it asks for
+//! exactly the app's name, says from where it comes, and brings the app's key.
+//! It is never one from this computer, whatever it says of itself.
 
 use std::net::IpAddr;
 
 use daedalus_plan::document::Who;
 
 use super::http::Head;
+use super::public::Address;
 use crate::ipc::door::{peer_allowed, Allowed, Peer};
 
 /// How a visit came.
 #[derive(Clone, Debug)]
-pub enum From {
+pub(super) enum From<'a> {
     /// From this computer: whose the connection is, and who may.
     Here {
         caller: Option<Peer>,
@@ -35,6 +41,14 @@ pub enum From {
     Line,
     /// To the port an app has on the home network.
     Network(IpAddr),
+    /// On the tunnel's socket: whose the other end is and who may, the app's
+    /// address, and the key when it was typed on our page.
+    Tunnel {
+        caller: Option<&'a Peer>,
+        allowed: &'a Allowed,
+        address: &'a Address,
+        typed: Option<&'a str>,
+    },
 }
 
 /// The name it has to ask for.
@@ -47,6 +61,8 @@ pub enum Named<'a> {
     Carried { app: &'a str },
     /// This computer's address on the network, or its own name there.
     Address { computer: &'a str },
+    /// Its whole name on the internet, and nothing beside it.
+    Public { name: &'a str },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +99,13 @@ fn at_home(ip: IpAddr) -> bool {
     }
 }
 
+/// Where the visitor of a tunnel is, as Cloudflare says, which lets nobody say
+/// it themselves. An address of a home, or none at all, is nobody's out there.
+pub fn from_afar(head: &Head) -> Option<IpAddr> {
+    let ip = head.one("cf-connecting-ip")?.parse().ok()?;
+    (!at_home(ip) && !ip.to_canonical().is_unspecified()).then_some(ip)
+}
+
 fn asks_for(head: &Head, named: Named) -> Option<No> {
     let Some(text) = head.one("host") else {
         return Some(No::Name);
@@ -111,13 +134,14 @@ fn asks_for(head: &Head, named: Named) -> Option<No> {
             ip.parse::<IpAddr>().is_ok()
                 || (!own.is_empty() && name.strip_suffix(".local").unwrap_or(&name) == own)
         }
+        Named::Public { name } => text.eq_ignore_ascii_case(name),
     };
     (!ok).then_some(No::Name)
 }
 
 /// Whether a page other than the app's own asked, for more than to open it.
-fn another_page(head: &Head) -> bool {
-    let own = format!("http://{}", head.one("host").unwrap_or_default());
+fn another_page(head: &Head, scheme: &str) -> bool {
+    let own = format!("{scheme}://{}", head.one("host").unwrap_or_default());
     let opens = matches!(head.first[0].as_str(), "GET" | "HEAD");
     // Said twice is not said by a browser.
     let twice = |name: &str| head.has(name) && head.one(name).is_none();
@@ -159,14 +183,35 @@ fn another_page(head: &Head) -> bool {
 
 /// Whether this visit gets to an app that is open to `who`, and on the home
 /// network with `network`.
-pub fn decide(from: &From, who: Who, network: bool, head: &Head, named: Named) -> Result<(), No> {
+pub(super) fn decide(
+    from: &From,
+    who: Who,
+    network: bool,
+    head: &Head,
+    named: Named,
+) -> Result<(), No> {
     let known = match (from, who) {
         // Whoever else it is open to later, it is open to the person's own.
-        (From::Here { caller, allowed }, Who::Devices | Who::Invited | Who::Everyone) => {
-            peer_allowed(caller.as_ref(), allowed)
-        }
-        (From::Line, Who::Devices | Who::Invited | Who::Everyone) => true,
+        (
+            From::Here { caller, allowed },
+            Who::Devices | Who::Keyed | Who::Invited | Who::Everyone,
+        ) => peer_allowed(caller.as_ref(), allowed),
+        (From::Line, Who::Devices | Who::Keyed | Who::Invited | Who::Everyone) => true,
         (From::Network(ip), _) => network && at_home(*ip),
+        (
+            From::Tunnel {
+                caller,
+                allowed,
+                address,
+                typed,
+            },
+            Who::Keyed,
+        ) => {
+            peer_allowed(*caller, allowed)
+                && from_afar(head).is_some()
+                && address.opens(head, *typed)
+        }
+        (From::Tunnel { .. }, Who::Devices | Who::Invited | Who::Everyone) => false,
     };
     if !known {
         return Err(No::Stranger);
@@ -174,7 +219,11 @@ pub fn decide(from: &From, who: Who, network: bool, head: &Head, named: Named) -
     if let Some(no) = asks_for(head, named) {
         return Err(no);
     }
-    if another_page(head) {
+    let scheme = match from {
+        From::Tunnel { .. } => "https",
+        _ => "http",
+    };
+    if another_page(head, scheme) {
         return Err(No::Page);
     }
     Ok(())

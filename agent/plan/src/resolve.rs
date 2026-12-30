@@ -219,7 +219,7 @@ impl Resolver<'_> {
         let web = &m["services"]["web"];
         let who = self.who(web);
         let sso = self.issuer().is_some();
-        let front = self.here.front && who == Who::Devices;
+        let front = self.here.front && matches!(who, Who::Devices | Who::Keyed);
         let gate = web["signIn"] == "box" && who != Who::Everyone && !front;
         if gate && !self.home.homes.contains_key(rows::SIGN_IN) {
             self.refuse::<()>(format!(
@@ -353,6 +353,22 @@ impl Resolver<'_> {
                 "{name} has no address on the internet, so only your devices can open it. Give it a name under a domain of yours first"
             );
             return self.refuse(why);
+        }
+        if who == Who::Keyed {
+            if !self.here.front {
+                let why = format!(
+                    "{name} is on {}, where nothing asks for a key. Choose the people you invite",
+                    self.input.machine
+                );
+                return self.refuse(why);
+            }
+            // Never, even with a key.
+            let kept_in = [rows::SIGN_IN, offers::MODELS, "database"];
+            if kept_in.iter().any(|o| self.m["offers"].get(o).is_some()) {
+                let why =
+                    format!("{name} serves the whole home, so it never opens to the internet");
+                return self.refuse(why);
+            }
         }
         if who == Who::Everyone && web.get("signedInAs").is_some() {
             let why = format!(
@@ -1478,6 +1494,37 @@ mod tests {
         // Where the agent's front is the only way in, that is the sign-in.
         s["home"]["computers"]["box"]["front"] = json!(true);
         assert!(answer(s).unwrap().apps["stirling-pdf"].sign_in.is_none());
+    }
+
+    #[test]
+    fn only_the_agent_s_front_opens_an_app_to_whoever_has_its_key() {
+        let mut s = alone("stirling-pdf");
+        s["apps"]["stirling-pdf"]["who"] = json!("keyed");
+        assert_eq!(
+            answer(s.clone()).unwrap_err(),
+            ["stirling-pdf: Stirling-PDF is on box, where nothing asks for a key. Choose the people you invite"]
+        );
+        s["home"]["computers"]["box"]["front"] = json!(true);
+        let plan = answer(s.clone()).unwrap();
+        let app = &plan.apps["stirling-pdf"];
+        assert!(app.sign_in.is_none());
+        let route = app.route.as_ref().unwrap();
+        assert_eq!(serde_json::to_value(route).unwrap()["who"], "keyed");
+        assert!(!plan.needs().iter().any(|(_, n)| *n == Need::Public));
+        // Without a name on the internet there is nothing to open.
+        let mut none = s.clone();
+        moved(&mut none, "stirling-pdf", None);
+        assert!(answer(none).unwrap_err()[0].contains("has no address on the internet"));
+        // Never what the whole home stands on.
+        for offer in ["sign-in", "models", "database"] {
+            let mut s = s.clone();
+            s["modules"]["stirling-pdf"]["offers"][offer] = json!({});
+            assert_eq!(
+                answer(s).unwrap_err(),
+                ["stirling-pdf: Stirling-PDF serves the whole home, so it never opens to the internet"],
+                "{offer}"
+            );
+        }
     }
 
     #[test]

@@ -100,6 +100,7 @@ fn an_upload_whose_app_goes_ends_at_once() {
         name: "Photos".into(),
         who: Who::Devices,
         network: false,
+        public: None,
         at: door.local_addr().unwrap().to_string(),
         not: None,
     };
@@ -280,7 +281,7 @@ fn doors_open_with_the_first_app_and_close_with_the_last() {
     let f = front(Some(ME), vec![]);
     let taken = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = taken.local_addr().unwrap().port();
-    let mut doors = run::Doors::at(f.clone(), port);
+    let mut doors = run::Doors::at(f.clone(), port, Path::new("/nowhere"));
     doors.look();
     assert!(doors.open_at().is_empty(), "no app, and something listens");
 

@@ -946,6 +946,13 @@ header is the reference.
 - **Also on my home network** is a switch of each app, off until someone says
   yes at that computer (`containers network APP on`). That app has a
   port of its own there, from 8501, open to anyone on the network.
+- **From the internet, with a key** (`front/public.rs`). An app whose plan gives it
+  a name and says `keyed` opens there once its owner opened that name on this
+  computer. Visits come in on `run/tunnel.sock` in the data folder, which hears one
+  account alone, `uru-tunnel` (`_uru-tunnel` on a Mac), and is there only while an
+  address is open. A program sends the key as `X-Door-Key`; a browser types it once
+  and has a cookie for 30 days. Whoever is refused sees one page that names nothing.
+  Closing an address, or changing its key, ends the visits that are in.
 
 ## Verbs
 

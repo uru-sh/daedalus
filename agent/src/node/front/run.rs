@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 #[cfg(target_os = "macos")]
 use super::names;
-use super::{away, Came, Front, Switch};
+use super::{away, public, Came, Front, Switch};
 use crate::core::shared::Shared;
 use crate::net::Sock;
 use crate::util::{LockExt, Shutdown};
@@ -109,6 +109,26 @@ where
     }
 }
 
+/// Each connection on the tunnel's socket, with whose it is.
+#[cfg(unix)]
+fn from_tunnel(front: &Arc<Front>, visits: &crate::os::Accepts) {
+    while let Some(next) = visits.next() {
+        let Ok(sock) = next else {
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        };
+        let front = front.clone();
+        let thread = std::thread::Builder::new().name("front-guest".into());
+        let spawned = thread.spawn(move || {
+            let caller = crate::os::peer_uid(&sock).map(crate::ipc::door::Peer::Uid);
+            front.tunnel(Sock::Unix(sock), caller.as_ref());
+        });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "front: no thread for a visit");
+        }
+    }
+}
+
 /// `port` on this computer alone. Some systems let a second program listen
 /// on a port that another one has for every address, so it is asked first.
 fn listen(port: u16) -> io::Result<Vec<TcpListener>> {
@@ -147,10 +167,14 @@ pub struct Doors {
     refused: bool,
     port: u16,
     asked: Option<Instant>,
+    /// Where the tunnel finds the front, and the socket there while an address is open.
+    #[cfg(unix)]
+    tunnel: (std::path::PathBuf, Option<crate::os::LocalSocket>),
 }
 
 impl Doors {
-    pub fn new(front: Arc<Front>) -> Self {
+    /// `dir`: the agent's data folder.
+    pub fn new(front: Arc<Front>, dir: &Path) -> Self {
         Self {
             front,
             here: Vec::new(),
@@ -159,15 +183,17 @@ impl Doors {
             refused: false,
             port: PORT,
             asked: None,
+            #[cfg(unix)]
+            tunnel: (dir.join(public::SOCKET), None),
         }
     }
 
     /// The same with another port than 80, for a test beside others.
     #[cfg(test)]
-    pub fn at(front: Arc<Front>, port: u16) -> Self {
+    pub fn at(front: Arc<Front>, port: u16, dir: &Path) -> Self {
         Self {
             port,
-            ..Self::new(front)
+            ..Self::new(front, dir)
         }
     }
 
@@ -224,6 +250,10 @@ impl Doors {
                 }
             }
         }
+        #[cfg(unix)]
+        if let Err(e) = self.look_tunnel() {
+            problem.get_or_insert(format!("No app can be reached from the internet: {e:#}."));
+        }
         let due = self.asked.is_none_or(|at| at.elapsed() > ADDRESS);
         let ip = (due && !self.network.is_empty()).then(crate::net::primary);
         let mut now = self.front.now.lock_ok();
@@ -238,6 +268,22 @@ impl Doors {
             }
             now.problem = problem;
         }
+    }
+
+    /// The tunnel's socket is there while an address is open.
+    #[cfg(unix)]
+    fn look_tunnel(&mut self) -> anyhow::Result<()> {
+        let (at, door) = &mut self.tunnel;
+        if !self.front.now.lock_ok().any_address() {
+            *door = None;
+        } else if door.is_none() {
+            let (socket, visits) = crate::os::bind_local(at, true)?;
+            let front = self.front.clone();
+            let thread = std::thread::Builder::new().name("front-tunnel".into());
+            thread.spawn(move || from_tunnel(&front, &visits))?;
+            *door = Some(socket);
+        }
+        Ok(())
     }
 
     fn look_here(&mut self, any: bool) -> Option<String> {
@@ -291,14 +337,22 @@ impl Doors {
 
 /// The front, until `stop`.
 pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
-    let doors = Doors::new(shared.front.clone());
-    run(&shared, doors, &crate::core::paths::data_dir(), stop);
+    #[cfg(unix)]
+    crate::os::more_files();
+    let dir = crate::core::paths::data_dir();
+    let doors = Doors::new(shared.front.clone(), &dir);
+    run(&shared, doors, &dir, stop);
 }
 
 /// The same at a port and in a folder of its own, for a test.
 #[cfg(test)]
 pub fn run_at(shared: &Shared, port: u16, dir: &Path, stop: Shutdown) {
-    run(shared, Doors::at(shared.front.clone(), port), dir, stop);
+    run(
+        shared,
+        Doors::at(shared.front.clone(), port, dir),
+        dir,
+        stop,
+    );
 }
 
 fn run(shared: &Shared, mut doors: Doors, dir: &Path, stop: Shutdown) {

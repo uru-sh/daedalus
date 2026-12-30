@@ -33,7 +33,7 @@ path = "src/bin/daedalus-agent.rs"
 # The controller: what keeps a home (controller/). It builds on every system
 # and refuses by name what one cannot do yet. Nix builds it for a server, and
 # the releases for the Mac and Linux carry it, for "Start here".
-controller = ["dep:flate2", "dep:netdev", "dep:daedalus-queries", "dep:chrono", "dep:daedalus-controller-core", "dep:daedalus-edge-protocol", "dep:daedalus-store", "dep:daedalus-people", "dep:daedalus-deploy", "dep:daedalus-updates", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:tokio", "dep:tokio-rustls", "dep:jpeg-decoder", "dep:jpeg-encoder", "dep:webpki-roots", "dep:subtle"]
+controller = ["dep:flate2", "dep:netdev", "dep:daedalus-queries", "dep:chrono", "dep:daedalus-controller-core", "dep:daedalus-edge-protocol", "dep:daedalus-store", "dep:daedalus-people", "dep:daedalus-deploy", "dep:daedalus-updates", "dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:tokio", "dep:tokio-rustls", "dep:jpeg-decoder", "dep:jpeg-encoder", "dep:webpki-roots"]
 # Registries that link machines without an enrollment authority, for a test
 # crate outside this one (session-host/interop). Never in a build that ships.
 testing = []
@@ -53,8 +53,6 @@ chrono = { version = "0.4", default-features = false, features = ["clock"], opti
 hyper = { version = "1", features = ["http1", "server", "client"], optional = true }
 hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 http-body-util = { version = "0.1", optional = true }
-# Its web door: tokens compared in constant time.
-subtle = { version = "2", optional = true }
 tokio = { version = "1", features = ["rt", "net", "time", "sync", "fs", "macros", "io-util"], optional = true }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"], optional = true }
 daedalus-controller-core = { path = "controller-core", optional = true }
@@ -82,6 +80,10 @@ anyhow = "1"
 ed25519-dalek = { version = "2", features = ["std", "rand_core"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 hex = "0.4"
+# The key of an app's address on the internet (node/front/public.rs), and the
+# controller's tokens: compared in constant time.
+hmac = "0.12"
+subtle = "2"
 # Age of Empires II recordings: the header, whose layout moves with every
 # patch (its integration's machine half). Pure Rust: binrw and flate2 on zlib-rs.
 aoe2rec = "0.11"

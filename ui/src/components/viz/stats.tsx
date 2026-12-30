@@ -4,7 +4,7 @@ import { Children, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { type Tone, toneStyle } from '../../lib/tone'
-import { either } from '../../look/on'
+import { either, LOOK } from '../../look/on'
 import { FIGURES, figureSize } from '../../look/viz'
 import { useIn } from '../service/parts'
 import { across } from './across'
@@ -94,6 +94,8 @@ export function Dot({
   title?: string
   className?: string
 }) {
+  // Words stand beside it and say it: what is wrong is written in red (look.css), the rest is plain.
+  if (LOOK && label === undefined && state !== 'run') return <span data-dot={state} hidden />
   return (
     <span
       className={cn(

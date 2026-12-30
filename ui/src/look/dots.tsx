@@ -37,6 +37,7 @@ export type IconName =
   | 'check'
   | 'close'
   | 'computers'
+  | 'database'
   | 'door'
   | 'files'
   | 'grid'
@@ -47,6 +48,7 @@ export type IconName =
   | 'mail'
   | 'more'
   | 'net'
+  | 'out'
   | 'search'
   | 'settings'
   | 'updates'
@@ -72,7 +74,15 @@ export const hasPicture = (app: string): boolean => PICTURES.has(app)
 export const hasSmall = (account: string): boolean => SMALL.has(account)
 
 /** Ink on nothing. A word always stands beside it, so a reader that cannot see it skips it. */
-function Dots({ text, size = 1, className }: { text: string; size?: 1 | 2 | 3; className?: string }) {
+function Dots({
+  text,
+  size = 1,
+  className,
+}: {
+  text: string
+  size?: 1 | 2 | 3
+  className?: string
+}) {
   const { path, w, h } = dots(text)
   return (
     <svg
@@ -97,6 +107,17 @@ export function Icon({ name, className }: { name: IconName; className?: string }
 /** A computer as the machine it is, 32 px, 64 or 96. */
 export function ComputerPicture({ kind, size = 1 }: { kind: ComputerKind; size?: 1 | 2 | 3 }) {
   return <Dots text={ICONS.get(`computer-${kind}`) ?? ''} size={size} className="text-foreground" />
+}
+
+/** What stands in a computer or beside it, 32 px, 64 or 96: a disk that turns, one that does not, a router. */
+export function PiecePicture({
+  kind,
+  size = 1,
+}: {
+  kind: 'disk' | 'stick' | 'router'
+  size?: 1 | 2 | 3
+}) {
+  return <Dots text={ICONS.get(`part-${kind}`) ?? ''} size={size} className="text-foreground" />
 }
 
 /** What a system runs on, as far as its name says. */

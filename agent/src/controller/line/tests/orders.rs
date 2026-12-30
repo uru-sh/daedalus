@@ -58,15 +58,20 @@ pub fn told(
         }
     };
     let done = match (what, &words[..]) {
-        // `private`: person 1's alone; `empty`: nobody entered its value.
+        // `private`: person 1's alone; `empty`: nobody entered its value;
+        // `closed`: it says it needs no internet.
         ("put", [app, on, more @ ..]) => {
             let on = computer(on);
             let value = !more.contains(&"empty");
+            let mut plan = notes(app, &on.name);
+            for run in plan.apps.values_mut().flat_map(|a| a.runs.values_mut()) {
+                run.without_internet = more.contains(&"closed");
+            }
             placed.put(
                 registry,
                 Put {
                     app: app.to_string(),
-                    plan: notes(app, &on.name),
+                    plan,
                     on,
                     values: (value.then(|| ("key".into(), VALUE.into())))
                         .into_iter()
@@ -74,6 +79,10 @@ pub fn told(
                     only: more.contains(&"private").then_some(1),
                 },
             )
+        }
+        ("version", [on, version]) => {
+            registry.says_version(computer(on).key.0, version);
+            Ok(())
         }
         ("off", [app]) => placed.take_off(app, false),
         ("delete", [app]) => placed.take_off(app, true),
@@ -453,6 +462,33 @@ fn an_older_computer_is_sent_nothing() {
     let node = world.node("a", &a, &world.at());
     home.wait("placed", RUNS, 40);
     node.wait("apps", &up("notes", 1), 5);
+}
+
+/// It would run the app and leave it the internet.
+#[test]
+fn an_app_that_needs_no_internet_goes_to_no_computer_that_cannot_hold_it() {
+    let (_world, mut home, a, node) = two("run-closed");
+    let studio = on(&a, "studio");
+    // Before it says its version nothing is decided.
+    home.tell(&format!("version {studio} unknown"));
+    home.tell(&format!("put notes {studio} closed"));
+    std::thread::sleep(Duration::from_secs(2));
+    home.wait("placed", "notes Waiting  ;", 1);
+    home.tell(&format!("version {studio} 0.51.0"));
+    has(
+        &home,
+        "placed",
+        "cannot hold it back yet. Update Daedalus there",
+        30,
+    );
+    has(&home, "placed", "notes Refused", 1);
+    assert!(node.is("apps", NOTHING), "{:?}", node.all("apps"));
+    // Another app does not wait behind it.
+    home.tell(&format!("put diary {studio}"));
+    has(&home, "placed", "diary Runs data ;", 30);
+    home.tell(&format!("version {studio} 0.52.0"));
+    home.tell(&format!("put notes {studio} closed"));
+    has(&home, "placed", RUNS, 30);
 }
 
 #[test]

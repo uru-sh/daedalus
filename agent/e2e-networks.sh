@@ -19,7 +19,7 @@ export E2E_OUTSIDE="${E2E_OUTSIDE:-1.1.1.1:443}"
 
 bin="${E2E_BIN:-}"
 if [ -z "$bin" ]; then
-  bin="$(cd "$root/agent" && cargo test --locked --no-run --message-format=json --bin daedalus-agent |
+  bin="$(cd "$root/agent" && cargo test --locked --no-run --message-format=json -p daedalus-agent --lib |
     jq -r 'select(.executable != null and .profile.test) | .executable' | tail -1)"
 fi
 
@@ -36,6 +36,9 @@ export E2E_PODMAN="$work/podman"
 trap '"$work/podman" rm -fa -t0 >/dev/null 2>&1 || :; podman unshare rm -rf "$work"' EXIT
 
 "$E2E_PODMAN" image exists "$E2E_IMAGE" || "$E2E_PODMAN" pull -q "$E2E_IMAGE"
-"$bin" --ignored --exact --nocapture node::containers::tests::networks::a_closed_app_is_alone_on_a_real_podman
+# A name that matches nothing would pass.
+"$bin" --ignored --exact --nocapture node::containers::tests::networks::a_closed_app_is_alone_on_a_real_podman |
+  tee "$work/said"
+grep -q "^test result: ok. 1 passed" "$work/said"
 "$root/nix/tests/own-networks/scripts.sh"
 echo E2E_OK

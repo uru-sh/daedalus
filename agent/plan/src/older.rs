@@ -23,7 +23,7 @@ impl Plan {
             let held = |a: &&crate::document::App| a.runs.values().any(|r| r.without_internet);
             if let Some(app) = self.apps.values().find(held) {
                 return Err(format!(
-                    "{} says it needs no internet, and the Daedalus on {} cannot hold it back yet. It starts there once Daedalus is updated",
+                    "{} says it needs no internet, and the Daedalus on {} cannot hold it back yet. Update Daedalus there, then start it again",
                     app.name, self.machine
                 ));
             }

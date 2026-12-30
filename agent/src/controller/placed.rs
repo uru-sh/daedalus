@@ -32,8 +32,9 @@ use sha2::{Digest, Sha256};
 
 use super::link::Registry;
 use super::rotation::Keys;
+use crate::api::wire::NodeSummary;
 use crate::line::talk;
-use crate::link::wire::{NodeState, NodeSummary};
+use crate::link::wire::NodeState;
 use crate::meeting::number;
 use crate::net::Sock;
 use crate::node::front::line;
@@ -474,18 +475,25 @@ impl Places {
         };
         let number = order.number;
         let put = order.put.clone().unwrap_or_else(nothing);
-        let put = match put.for_daedalus(version(registry, &row.on).as_deref()) {
+        let theirs = version(registry, &row.on);
+        let put = match put.for_daedalus(theirs.as_deref()) {
             Ok(put) => put,
-            Err(why) => {
-                // It is said once that computer is updated, and until then
-                // its page says what it waits for.
-                if row.said.as_ref() != Some(&why) {
-                    self.change(app, number, |row| {
-                        row.said = Some(why.clone());
-                        true
-                    });
-                }
-                anyhow::bail!("{why}");
+            Err(said) => {
+                // A computer that just came back has not said its version yet.
+                theirs.context("its version is not known yet")?;
+                // Refused and not left waiting: those after it would wait too.
+                let stand = Stand::Refused;
+                let kept = row.data.then(|| app.into()).into_iter().collect();
+                self.settle(
+                    app,
+                    Said {
+                        number,
+                        stand,
+                        said,
+                        kept,
+                    },
+                );
+                return Ok(());
             }
         };
         let line_to = registry.line().context("no line here")?;
@@ -620,18 +628,21 @@ fn foreign(registry: &Registry, only: Option<i64>, on: &Computer) -> Option<Stri
     })
 }
 
-/// What a computer of the home is called today; None when it left.
+/// What the list of computers has of this one.
 fn summary(registry: &Registry, on: &Computer) -> Option<NodeSummary> {
     let mut all = registry.list().into_iter();
     let key = hex::encode(on.key.0);
     all.find(|n| n.public_key.eq_ignore_ascii_case(&key))
 }
 
-/// The Daedalus on that computer, as it last said.
+/// The Daedalus on that computer, once it said a number.
 fn version(registry: &Registry, on: &Computer) -> Option<String> {
-    summary(registry, on)?.agent_version
+    let said = summary(registry, on)?.agent_version?;
+    said.starts_with(|c: char| c.is_ascii_digit())
+        .then_some(said)
 }
 
+/// What a computer of the home is called today; None when it left.
 fn called(registry: &Registry, on: &Computer) -> Option<String> {
     let there = summary(registry, on).filter(|n| matches!(n.state, NodeState::Approved))?;
     Some(registry.node_name(&there.id).unwrap_or(on.name.clone()))

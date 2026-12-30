@@ -61,6 +61,10 @@ let
   lists = changed (with' [ { fleet.ownNetworks = lib.mkForce false; } ]) off;
   door = before.fleet.offers.door.run;
   database = before.fleet.offers.database.run;
+  # Where the apps found it before.
+  databases = lib.findFirst (b: lib.elem database before.fleet.sharedBridges.${b}) null (
+    lib.attrNames before.fleet.sharedBridges
+  );
   # Who is on a network: its app, and who comes.
   onIt =
     c: network:
@@ -149,7 +153,7 @@ assert
       shop-tools = {
         app = "shop";
         internet = false;
-        attachments = [ database ];
+        attachments = [ databases ];
       };
     });
   in

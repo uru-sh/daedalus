@@ -907,6 +907,8 @@ end and `src/node/list.rs` the computer's. Only apps are in it.
   leaving. `next` says what happens now, `why` what is wrong and what helps.
 - **An app without a line stops, and what it kept stays** until a line says
   `forget`. An app the home never put there is not touched.
+- **An app given up with its computer stops if that one ever comes back.** By then
+  another computer may have it. What the old copy kept stays there.
 - **What was chosen is on disk first**: at the home (`placed.json`, for root and
   the home alone) before it is said, at the computer (`containers/orders.json`)
   before it is done. A start that was cut off three times is stuck.

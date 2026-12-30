@@ -55,9 +55,15 @@ export function PageHead({
       {aside !== undefined && (
         <div
           className={cn(
-            'flex flex-none items-center gap-2',
-            sub ? 'pt-0.5' : 'pt-2 max-rail:pt-0.5',
-            long && 'max-rail:order-last max-rail:col-span-full max-rail:pt-4',
+            either(
+              cn(
+                'flex flex-none items-center gap-2',
+                sub ? 'pt-0.5' : 'pt-2 max-rail:pt-0.5',
+                long && 'max-rail:order-last max-rail:col-span-full max-rail:pt-4',
+              ),
+              // At the foot of the head, beside its line; under it on a phone.
+              'row-span-2 flex flex-none items-center gap-2.5 self-end max-rail:order-last max-rail:col-span-full max-rail:row-span-1 max-rail:pt-[18px] empty:hidden',
+            ),
           )}
         >
           {aside}
@@ -67,7 +73,9 @@ export function PageHead({
       {(children !== undefined || everything) && (
         <div
           className={cn(
-            mark === undefined ? 'col-span-full' : 'col-start-1 max-rail:col-span-full',
+            mark === undefined
+              ? either('col-span-full', 'col-start-1 max-rail:col-span-full')
+              : 'col-start-1 max-rail:col-span-full',
             place && either('max-rail:-mr-[100px]', ''),
             // Its line is there before its words are.
             everything && 'min-h-[1lh]',

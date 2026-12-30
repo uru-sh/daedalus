@@ -10,9 +10,11 @@ import { LinkRow, ServiceHead } from '../../../components/service-head'
 import { EMPTY } from '../../../components/tokens'
 import { Days, Dot, Facts, Section } from '../../../components/viz'
 import { called } from '../../../lib/called'
+import { cn } from '../../../lib/cn'
 import { DASH, flagOf, num, pct } from '../../../lib/format'
 import { dated, dayOf } from '../../../lib/home'
-import { LOOK } from '../../../look/on'
+import { Mark } from '../../../look/mark'
+import { either, LOOK } from '../../../look/on'
 import type { NetworkData } from '../data'
 import feeds from '../feeds.json'
 
@@ -133,7 +135,9 @@ const nameOf = (t: Tunnel | undefined): string =>
 /** `🇨🇭 Zurich, Switzerland`. */
 const comesOut = (where: string, country: string | null): string => {
   const said = [where, country].filter((x) => x !== null && x !== DASH).join(', ')
-  return said === '' ? DASH : [flagOf(country), said].filter((x) => x !== null).join(' ')
+  return said === ''
+    ? DASH
+    : [LOOK ? null : flagOf(country), said].filter((x) => x !== null).join(' ')
 }
 
 function Exit({ t }: { t: Tunnel }) {
@@ -149,7 +153,7 @@ function Exit({ t }: { t: Tunnel }) {
       aside={
         where === DASH
           ? undefined
-          : [flagOf(t.exit.country), where].filter((x) => x !== null).join(' ')
+          : [LOOK ? null : flagOf(t.exit.country), where].filter((x) => x !== null).join(' ')
       }
     >
       <div className={TWO}>
@@ -174,13 +178,13 @@ function Exit({ t }: { t: Tunnel }) {
             )}
           </Figure>
           <div>
-            <p className="m-0 mb-3 font-semibold text-ui">Goes out through it</p>
+            <p className="m-0 mb-3 text-ui font-semibold">Goes out through it</p>
             <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-3 p-0">
               {riders.map((c) => {
                 const { name, owner } = who(c.name)
                 return (
                   <li key={c.name} className="inline-flex items-center gap-2 text-ui">
-                    <Face owner={owner} icon={Container} size={24} />
+                    <Face owner={owner} icon={Container} size={either(24, 32)} />
                     {owner?.kind === 'app' ? name : called(name)}
                     {c.up !== true && (
                       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -219,8 +223,19 @@ function Exit({ t }: { t: Tunnel }) {
             {
               k: 'VPN from',
               v: (
-                <span className="inline-flex items-center gap-2 align-top">
-                  {LOOK ? null : t.provider === 'ProtonVPN' ? (
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-2',
+                    either('align-top', '-my-2 align-middle'),
+                  )}
+                >
+                  {LOOK ? (
+                    <Mark
+                      id={t.provider === 'ProtonVPN' ? 'protonvpn' : 'vpn'}
+                      name={t.provider ?? 'VPN'}
+                      size={32}
+                    />
+                  ) : t.provider === 'ProtonVPN' ? (
                     <img src="/icon-protonvpn.svg" alt="" width={16} height={16} />
                   ) : (
                     <Globe size={16} aria-hidden="true" />

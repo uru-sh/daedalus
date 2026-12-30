@@ -16,8 +16,11 @@ import { PageState } from '../../../components/parts'
 import { MONO } from '../../../components/tokens'
 import { Dot, Facts, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
-import { bytes, compact, DASH, num } from '../../../lib/format'
+import { bytes, compact, num } from '../../../lib/format'
 import { dated } from '../../../lib/home'
+import { PiecePicture } from '../../../look/dots'
+import { either, LOOK } from '../../../look/on'
+import { UNKNOWN } from '../../../look/server/none'
 import type { NetworkData } from '../data'
 import { AskedNames, Movers } from './general-tables'
 import { House, useProxy, useVpn } from './house'
@@ -28,8 +31,8 @@ const OUT =
   'relative font-medium text-muted-foreground no-underline before:absolute before:-inset-x-2 before:-inset-y-3 hover:text-foreground hover:no-underline'
 
 /** Under a thousandth of a second at home, single digits to the internet: decimals or nothing. */
-const rtt = (v: number | null) => (v === null ? DASH : `${num(v, v < 10 ? 1 : 0)} ms`)
-const mbps = (v: number | null) => (v === null ? DASH : `${num(v, v < 10 ? 1 : 0)} Mbps`)
+const rtt = (v: number | null) => (v === null ? UNKNOWN : `${num(v, v < 10 ? 1 : 0)} ms`)
+const mbps = (v: number | null) => (v === null ? UNKNOWN : `${num(v, v < 10 ? 1 : 0)} Mbps`)
 
 /**
  * The network at home: who can come in, what crosses the cable, and what the apps of the network show here.
@@ -180,18 +183,23 @@ function TheRouter({ data }: { data: General }) {
     >
       <div className={TWO}>
         <div className="flex items-start gap-5">
-          <img
-            className="h-20 w-[130px] flex-none object-cover"
-            src="/router-axe75.webp"
-            alt=""
-            width={150}
-            height={150}
-          />
+          {either(
+            <img
+              className="h-20 w-[130px] flex-none object-cover"
+              src="/router-axe75.webp"
+              alt=""
+              width={150}
+              height={150}
+            />,
+            <PiecePicture kind="router" size={2} />,
+          )}
           <div className="min-w-0 flex-1">
-            <b className="block text-state">{router.model ?? 'It did not answer'}</b>
+            <b className={either('block text-state', 'block text-section')}>
+              {router.model ?? 'It did not answer'}
+            </b>
             <span className="block text-muted-foreground text-ui">{router.product}</span>
             <span className="mt-1 inline-flex items-center gap-2 text-muted-foreground text-ui">
-              <Router className="size-4" aria-hidden="true" />
+              {!LOOK && <Router className="size-4" aria-hidden="true" />}
               {router.firmware === null
                 ? 'Its version is not known'
                 : `Version ${router.firmware}${router.built === null ? '' : `, of ${dated(router.built.slice(0, 10))}`}`}

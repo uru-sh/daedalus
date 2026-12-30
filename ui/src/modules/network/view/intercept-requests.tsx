@@ -13,7 +13,8 @@ import {
 } from '../../../components/table'
 import { Chip, Section, type Tone } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
-import { bytes, DASH, ms } from '../../../lib/format'
+import { bytes, ms } from '../../../lib/format'
+import { UNKNOWN, ZERO } from '../../../look/server/none'
 import type { InterceptFlow } from '../data/intercept'
 
 const GRID = cn(
@@ -103,13 +104,15 @@ function Line({ f, many }: { f: InterceptFlow; many: boolean }) {
       <span className={cn(CELL_QUIET, WIDE)}>
         <Ago at={f.t * 1000} />
       </span>
-      <span className={cn(CELL_QUIET, WIDE, 'text-right')}>{f.ms === null ? DASH : ms(f.ms)}</span>
       <span className={cn(CELL_QUIET, WIDE, 'text-right')}>
-        {f.respBytes > 0 ? bytes(f.respBytes) : DASH}
+        {f.ms === null ? UNKNOWN : ms(f.ms)}
+      </span>
+      <span className={cn(CELL_QUIET, WIDE, 'text-right')}>
+        {f.respBytes > 0 ? bytes(f.respBytes) : ZERO}
       </span>
       <span className="text-right">
         {end === null ? (
-          <span className={CELL_QUIET}>{f.status ?? DASH}</span>
+          <span className={CELL_QUIET}>{f.status ?? UNKNOWN}</span>
         ) : (
           <Chip tone={end.tone}>{end.label}</Chip>
         )}

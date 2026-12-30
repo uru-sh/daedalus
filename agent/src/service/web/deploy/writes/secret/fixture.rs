@@ -76,7 +76,7 @@ async fn owned_secret_writes() -> Result<()> {
     let sock = dir.join("mock.sock");
     let listener = UnixListener::bind(&sock)?;
     let cfg: Config = toml::from_str(&format!(
-        "mode=\"controller\"\n[controller]\nroot_socket={:?}",
+        "mode=\"controller\"\nduties=[\"settings\"]\n[controller]\nroot_socket={:?}",
         sock
     ))?;
     let shared = Arc::new(Shared::new(

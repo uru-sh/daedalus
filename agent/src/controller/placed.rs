@@ -433,19 +433,14 @@ impl Places {
     }
 
     /// Why an app cannot be turned on at the first computer: another has it.
-    pub fn elsewhere(&self, registry: &Registry, app: &str) -> Result<Option<String>, String> {
-        let mut all = self.all(registry)?.into_iter();
-        let there = all.find(|p| p.app == app && !p.is_nowhere());
-        Ok(there.map(|p| {
-            let (name, on) = (p.name, p.computer_name);
-            format!("{name} is on {on}, and an app is on one computer. Delete it there first.")
-        }))
+    pub fn elsewhere(&self, registry: &Registry, app: &str) -> Option<String> {
+        not_here(app, self.all(registry))
     }
 
     /// `app` is turned on at the first computer: it lives there from now on,
     /// or this is why it cannot.
     pub fn comes_home(&self, registry: &Registry, app: &str, by: &str) -> Result<(), String> {
-        match self.elsewhere(registry, app)? {
+        match self.elsewhere(registry, app) {
             Some(why) => Err(why),
             None => self.homes.moves(app, homes::FIRST, by).map(|_| ()),
         }
@@ -639,6 +634,19 @@ fn settle(row: &mut Row, s: Seen) {
     (row.done, row.is, row.why, row.next) = (row.since, s.is, s.why, s.next);
     row.runs = s.is == Is::Runs;
     row.data = row.runs || s.keeps;
+}
+
+/// A record that cannot be read may say anything: then no app is turned on, or
+/// it could run twice, here with no data.
+pub(crate) fn not_here(app: &str, record: Result<Vec<Placed>, String>) -> Option<String> {
+    let there = match record {
+        Err(why) => return Some(why),
+        Ok(all) => all.into_iter().find(|p| p.app == app && !p.is_nowhere())?,
+    };
+    let (name, on) = (there.name, there.computer_name);
+    Some(format!(
+        "{name} is on {on}, and an app is on one computer. Delete it there first."
+    ))
 }
 
 /// Why this computer may not have an app that is one person's alone.

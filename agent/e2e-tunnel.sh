@@ -40,6 +40,8 @@ TARGET="192.0.2.2" # TEST-NET-1: the box's LAN address, for the tunnel
 
 work="$(mktemp -d)"
 cleanup() {
+  # Whatever stopped this, its own words say more than the number curl got.
+  [ $? = 0 ] || podman logs --tail 30 "$wg" >&2 2>&1 || true
   podman rm -f "$wg" "$box" > /dev/null 2>&1 || true
   podman network rm "$net" > /dev/null 2>&1 || true
   rm -rf "$work"

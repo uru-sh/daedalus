@@ -494,12 +494,10 @@ pub(super) async fn comes_home(app: &str) -> Result<Option<String>, OpError> {
 /// Why an app cannot be turned on at the server: another computer has it.
 pub(super) async fn elsewhere(app: &str) -> Option<String> {
     let app = app.to_owned();
-    let why = work(move |registry, record| {
-        let why = record.elsewhere(registry, &app);
-        why.map_err(|_| OpError::Failed)
-    });
     // No record here is a home without other computers.
-    why.await.ok()?
+    work(move |registry, record| Ok(record.elsewhere(registry, &app)))
+        .await
+        .ok()?
 }
 
 pub(crate) mod lives;

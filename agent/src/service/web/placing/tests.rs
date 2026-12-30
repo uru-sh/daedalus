@@ -1,6 +1,7 @@
 //! The decisions behind the page. The order itself is proven between
 //! processes in controller/line/tests/orders.rs.
 use super::*;
+use crate::controller::placed::not_here;
 use crate::controller::placing::tests::catalog;
 use crate::core::status::StatusDocument;
 use crate::node::containers::{ContainerApp, ContainersReport};
@@ -289,4 +290,16 @@ fn the_page_says_when_the_catalog_has_another_version() {
         (None, None, 0)
     );
     assert!(places("nobody", &catalog(), &all, None, Some(1)).is_none());
+}
+
+#[test]
+fn a_record_nobody_can_read_turns_no_app_on_here() {
+    let there = |now| on("c1", "studio", now);
+    let app = there(Is::Runs).app;
+    let says = |app: &str, now| not_here(app, Ok(vec![there(now)]));
+    assert!(says(&app, Is::Runs).unwrap().contains("on studio"));
+    assert_eq!(says(&app, Is::Stuck), None);
+    assert_eq!(says("another", Is::Runs), None);
+    let unread = not_here(&app, Err("It cannot be read.".into()));
+    assert_eq!(unread.as_deref(), Some("It cannot be read."));
 }

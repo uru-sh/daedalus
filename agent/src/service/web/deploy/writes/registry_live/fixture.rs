@@ -47,7 +47,7 @@ async fn owned_registry_writes() -> Result<()> {
     assert!(std::env::var_os("DAEDALUS_DEPLOY_READER").is_none());
     let sock = dir.join("fixture.sock");
     let cfg: Config = toml::from_str(&format!(
-        "mode=\"controller\"\n[controller]\nroot_socket={sock:?}"
+        "mode=\"controller\"\nduties=[\"settings\"]\n[controller]\nroot_socket={sock:?}"
     ))?;
 
     let shared = Arc::new(Shared::new(

@@ -2,7 +2,7 @@ import { BoxIcon } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '../lib/cn'
 import { pictureAt } from '../lib/folders'
-import { idOf, Mark } from '../look/mark'
+import { idOf, Mark, whoseAt } from '../look/mark'
 import { either } from '../look/on'
 
 /**
@@ -10,7 +10,7 @@ import { either } from '../look/on'
  * icon that is already a tile of its own (an app's), and fills it. A mark that does not come is a box.
  */
 export const IconTile = either(Tile, ({ src, size = 32, className }: TileProps) => (
-  <Mark id={idOf(src)} size={size} className={className ?? ''} />
+  <Mark id={idOf(src)} size={size} whose={whoseAt(src)} className={className ?? ''} />
 ))
 
 type TileProps = { src: string; size?: number; full?: boolean; className?: string }

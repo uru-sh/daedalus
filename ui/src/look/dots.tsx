@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { dots, NAME } from '../../../look/dots'
 import { cn } from '../lib/cn'
+import { ownPicture } from '../lib/own-pictures'
 
 // Pictures in dots (look/AGENTS.md): the menu's, the computers', and one for each app and outside
 // account that has its own. They are ink in the colour of the words around them, one dot is 1 or 2 px and
@@ -19,16 +20,29 @@ const ICONS = files(
   last,
 )
 /** By the folder's name, or by the file's own where it is not `icon`. */
-const PICTURES = files(
+const appOf = (path: string) =>
+  last(path) === 'icon' ? (path.split('/').at(-2) ?? '') : last(path)
+const BIG = files(
   import.meta.glob<string>(
-    ['../../../nix/{modules,providers}/**/*.dots.txt', '../../../look/icons/accounts/*.dots.txt'],
-    {
-      query: '?raw',
-      import: 'default',
-      eager: true,
-    },
+    [
+      '../../../nix/{modules,providers}/**/*.dots.txt',
+      '../../../look/icons/accounts/*.dots.txt',
+      '!**/*.small.dots.txt',
+    ],
+    { query: '?raw', import: 'default', eager: true },
   ),
-  (path) => (last(path) === 'icon' ? (path.split('/').at(-2) ?? '') : last(path)),
+  appOf,
+)
+/** The same thing drawn for 20 px, beside the large one. */
+const SMALL = files(
+  import.meta.glob<string>(
+    [
+      '../../../nix/{modules,providers}/**/*.small.dots.txt',
+      '../../../look/icons/accounts/*.small.dots.txt',
+    ],
+    { query: '?raw', import: 'default', eager: true },
+  ),
+  appOf,
 )
 
 export type IconName =
@@ -58,18 +72,22 @@ export type IconName =
   | 'linux'
 export type ComputerKind = 'laptop' | 'mini' | 'pc' | 'phone' | 'server' | 'tablet'
 
-/** The same at 20 px, for the few that stand small beside a name. */
-const SMALL = files(
-  import.meta.glob<string>('../../../look/icons/accounts/small/*.dots.txt', {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  }),
-  last,
-)
+/**
+ * Whose picture a name asks for. `own`: an app this home made, which never wears one of ours. `ours`: a
+ * program or an account we drew. Neither said: the home's own by that name, or else ours.
+ */
+export type Whose = 'own' | 'ours'
 
-export const hasPicture = (app: string): boolean => PICTURES.has(app)
-export const hasSmall = (account: string): boolean => SMALL.has(account)
+function textOf(id: string, size: 'big' | 'small', whose?: Whose): string | undefined {
+  const own = whose === 'ours' ? undefined : ownPicture(id)
+  if (own !== undefined || whose === 'own') return own?.[size]
+  return (size === 'big' ? BIG : SMALL).get(id)
+}
+
+export const hasPicture = (app: string, whose?: Whose): boolean =>
+  textOf(app, 'big', whose) !== undefined
+export const hasSmall = (app: string, whose?: Whose): boolean =>
+  textOf(app, 'small', whose) !== undefined
 
 /** Ink on nothing. A word always stands beside it, so a reader that cannot see it skips it. */
 function Dots({ text, size = 1, className }: { text: string; size?: 1 | 2; className?: string }) {
@@ -120,14 +138,16 @@ export function AppPicture({
   id,
   name,
   size = 1,
+  whose,
   className,
 }: {
   id: string
   name: string
   size?: 1 | 2
+  whose?: Whose | undefined
   className?: string
 }): ReactNode {
-  const text = PICTURES.get(id)
+  const text = textOf(id, 'big', whose)
   if (text !== undefined)
     return <Dots text={text} size={size} className={cn('text-foreground', className)} />
   return (
@@ -144,10 +164,14 @@ export function AppPicture({
   )
 }
 
-/** An account's small picture, 20 px. Ask `hasSmall` first. */
-export const SmallPicture = ({ id }: { id: string }): ReactNode => (
-  <Dots text={SMALL.get(id) ?? ''} className="text-foreground" />
-)
+/** The small one, 20 px. Ask `hasSmall` first. */
+export const SmallPicture = ({
+  id,
+  whose,
+}: {
+  id: string
+  whose?: Whose | undefined
+}): ReactNode => <Dots text={textOf(id, 'small', whose) ?? ''} className="text-foreground" />
 
 /** The first letter or figure of a name, as a person writes it. */
 export const firstOf = (name: string): string =>

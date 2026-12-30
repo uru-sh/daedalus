@@ -62,6 +62,8 @@ pub(super) async fn bootstrap(
             crate::controller::folders::Named { host, ..app }
         });
         value["apps"] = serde_json::json!(named.collect::<Vec<_>>());
+        let site = env::var_os("DAEDALUS_CONTROLLER_SITE").unwrap_or_default();
+        value["pictures"] = serde_json::json!(crate::controller::pictures::pictures(site.as_ref()));
     }
     if let Some(device) = &device {
         value["offers"] = ids(&|_| true).into();

@@ -26,6 +26,7 @@ pub mod meeting;
 pub mod metrics_page;
 pub mod models;
 pub mod nixos_runner;
+pub mod pictures;
 pub mod placed;
 pub mod placing;
 pub mod providers;

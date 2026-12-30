@@ -55,7 +55,7 @@ export function FoundPicture({ item }: { item: Found }) {
       {item.module !== undefined ? (
         <AppPicture id={pictureOf(item.module)} name={item.label} />
       ) : 'app' in item.icon && !item.id.startsWith('menu:') ? (
-        <AppPicture id="" name={item.icon.app} />
+        <AppPicture id={item.icon.app} name={item.icon.app} whose="own" />
       ) : (
         <Icon name={iconOf(item.id)} />
       )}

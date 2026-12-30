@@ -19,14 +19,20 @@ and `.` paper, drawn at 2 CSS px a dot. It is found by itself; no list here name
 
 A program that only serves another stands in that one's folder (`immich/valkey.dots.txt`). A file is named after what
 runs, not after the folder (`app-db/postgres.dots.txt`): that is the name the pages ask for. One without a folder here
-(Avahi, Wealthfolio) and this home's own, `daedalus`, stand with the accounts. The front page of the website shows the
-first 16 by the order of `website/src/data/services.ts`: a new picture there can push another off.
+(Avahi, Wealthfolio) and this home's own, `daedalus`, stand with the accounts. The website's front
+page names its sixteen itself (`website/src/data/drawn.ts`).
+
+**Every picture has a small one beside it**, 20 lines of 20: `icon.small.dots.txt`, or `<name>.small.dots.txt`.
+The pages use it from 20 to 31 px. The large one is never scaled down, and the small one is not the large one made
+smaller: it is the idea drawn again, one clear shape in outline, with at most one patch of tone.
+
+**A home's own app** brings both itself, never into this repository: in its folder where it has one, else as
+`site/pictures/<id>.dots.txt` and `<id>.small.dots.txt` in the home (`agent/src/controller/pictures.rs`). An own app
+never wears one of ours, also when its name is the same: without a picture it has its letter.
 
 **An outside account's picture** (Cloudflare, GitHub, a mail service, who makes a model, a shop) is
-`icons/accounts/<id>.dots.txt`, 32 lines of 32, found the same way. One with a folder under `nix/modules/`
-or `nix/providers/` keeps it there as `icon.dots.txt`. The few that stand small beside a name have a second
-drawing of 20 by 20 in `icons/accounts/small/`: a large one is never scaled down. The page asks for it with
-`AccountMark`.
+`icons/accounts/<id>.dots.txt`, 32 lines of 32, found the same way. One with a folder under `nix/modules/` or
+`nix/providers/` keeps it there as `icon.dots.txt`. The page asks for it with `AccountMark`.
 
 **The app** wears it behind a switch that is off: `ui/src/look/on.ts`, and how to write a page in it is in
 `.claude/rules/daedalus-ui.md`.

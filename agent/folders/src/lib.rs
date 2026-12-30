@@ -79,6 +79,8 @@ pub struct Entry {
     pub icon: &'static str,
     #[serde(skip)]
     pub picture: Vec<u8>,
+    #[serde(skip)]
+    pub dots: Dots,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<page::Page>,
     /// What is wrong with it: then it has none, and the app runs all the same.
@@ -121,6 +123,26 @@ pub struct Problem {
     pub says: String,
 }
 
+/// How many dots a picture is wide and high, and the small one.
+pub const BIG: usize = 32;
+pub const SMALL: usize = 20;
+
+/// A picture in dots, as text (look/dots.ts).
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Dots {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub big: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub small: Option<String>,
+}
+
+/// `size` lines of `size`: `#` is ink, `.` is paper.
+pub fn drawing(bytes: &[u8], size: usize) -> Option<String> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let right = |l: &str| l.len() == size && l.bytes().all(|b| matches!(b, b'#' | b'.'));
+    (text.lines().count() == size && text.lines().all(right)).then(|| text.into())
+}
+
 /// A folder's files, by their path in it.
 pub type Tree = BTreeMap<String, Vec<u8>>;
 
@@ -140,6 +162,7 @@ pub struct Reading<'a> {
     app: Option<app::App>,
     group: Option<group::Group>,
     icon: Option<&'static str>,
+    dots: Dots,
     page: Option<page::Page>,
     versions: Option<versions::Versions>,
     code: Option<code::Code>,
@@ -162,11 +185,17 @@ const PICTURE: Kind = Kind {
     required: Some(says::NO_PICTURE),
     page: false,
 };
-/// The same picture in dots, as our pages draw it (look/AGENTS.md). Without
-/// it a page draws the first letter of the name.
+/// The same picture in dots, as our pages draw it (look/AGENTS.md), and the
+/// small one. Without them a page draws the first letter of the name.
 const DOTS: Kind = Kind {
     names: &["icon.dots.txt"],
-    read: dots,
+    read: |r| r.dots.big = dots(r, "icon.dots.txt", BIG),
+    required: None,
+    page: false,
+};
+const SMALL_DOTS: Kind = Kind {
+    names: &["icon.small.dots.txt"],
+    read: |r| r.dots.small = dots(r, "icon.small.dots.txt", SMALL),
     required: None,
     page: false,
 };
@@ -202,6 +231,7 @@ pub const KINDS: &[Kind] = &[
     },
     PICTURE,
     DOTS,
+    SMALL_DOTS,
     PAGE,
     Kind {
         names: &["files/"],
@@ -241,6 +271,7 @@ pub const GROUP_KINDS: &[Kind] = &[
     },
     PICTURE,
     DOTS,
+    SMALL_DOTS,
     PAGE,
     README,
     AGENTS,
@@ -298,6 +329,7 @@ impl Reading<'_> {
             app: None,
             group: None,
             icon: None,
+            dots: Dots::default(),
             page: None,
             versions: None,
             code: None,
@@ -408,18 +440,13 @@ fn picture(r: &mut Reading) {
     r.icon = Some(name);
 }
 
-/// 32 lines of 32: `#` is ink, `.` is paper.
-fn dots(r: &mut Reading) {
-    let name = "icon.dots.txt";
-    let right = r.text(name).is_some_and(|t| {
-        t.lines().count() == 32
-            && t.lines()
-                .all(|l| l.len() == 32 && l.bytes().all(|b| matches!(b, b'#' | b'.')))
-    });
-    if !right {
+fn dots(r: &mut Reading, name: &str, size: usize) -> Option<String> {
+    let drawn = drawing(&r.tree[name], size);
+    if drawn.is_none() {
         let at = At::file(r.folder, name);
         r.said.push(says::NOT_A_PICTURE.with(&[("at", &at)]));
     }
+    drawn
 }
 
 /// Texts that are only held against the others' words, or read by people.

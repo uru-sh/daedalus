@@ -7,7 +7,7 @@
 //! | `config.toml` | `holds`, five jobs; before 0.48 `mode`            | `duties`, two of them |
 //! | `config.toml` | `allow` with `runners`, `providers`, `claude_sessions`, `remote_control` | the offers' names |
 //! | `config.toml` | `controller_address`, `controller_pin` (up to 0.48) | `settings_address`, `settings_key` |
-//! | `placed.json`, `containers/orders.json`, `home/site/modules.json` | orders, and a list of names | what is wanted where (list/before.rs) |
+//! | `placed.json`, `containers/orders.json` | orders | what is wanted where (list/before.rs) |
 //! | `jobs.json`   | where each job was, which nothing read             | gone                 |
 //!
 //! The plans on the disk need no step: they are read in any words
@@ -21,8 +21,8 @@
 //! first (`back`): the agent it puts in place reads no others, and a computer
 //! that keeps a home would otherwise wake up without it.
 //!
-//! **Goes** when no computer comes from 0.51 or older, with
-//! core/src/link/before.rs.
+//! **Goes** with all that is for 0.51 and older (core/src/link/before.rs,
+//! `GOES_IN`).
 
 use std::path::Path;
 

@@ -197,7 +197,8 @@ itself it may send 16 KB and open one stream.
 
 ## Agents 0.50 and 0.51
 
-Both were released. Each is spoken to in its own words until none is left.
+Both were released. Each is spoken to in its own words until none is left. All
+that is for them goes in one release: `GOES_IN` in `link/before.rs`, which lists it.
 
 **0.51** differs on the line in one thing. It speaks `line/2`: all of this but the link. There `link`
 is one talk that carries the whole link as over TCP, with its TLS, its lines and its

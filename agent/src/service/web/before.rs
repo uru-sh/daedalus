@@ -2,8 +2,8 @@
 //! files of the phone's and the computer's app, so an app that was not updated
 //! asks a newer home with them. Each answer holds these beside today's words.
 //!
-//! **Goes** with agent/core/src/link/before.rs, and with the pages' own half
-//! (ui/src/lib/before.ts).
+//! **Goes** with all that is for them (agent/core/src/link/before.rs,
+//! `GOES_IN`), the pages' own half (ui/src/lib/before.ts) too.
 
 use super::boards::{arr, items, s, text};
 use super::reports::J;

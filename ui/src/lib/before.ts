@@ -2,8 +2,8 @@
 // answer it kept from a home of 0.51. Some answers had other words then: they
 // get today's here, so no page knows the old ones.
 //
-// Goes with agent/core/src/link/before.rs, and with the home's own half
-// (agent/src/service/web/before.rs).
+// Goes with all that is for 0.51 (agent/core/src/link/before.rs, `GOES_IN`),
+// the home's own half (agent/src/service/web/before.rs) too.
 type Bag = Record<string, unknown>
 
 const bag = (v: unknown): Bag | null =>

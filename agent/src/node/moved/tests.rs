@@ -19,6 +19,16 @@ allow = [\"state\", \"remote_control\"]
 allow_version = 2
 ";
 
+/// What is kept for them does not stay by being forgotten.
+#[test]
+fn nothing_of_before_is_left_when_its_day_comes() {
+    let now = semver::Version::parse(crate::VERSION).unwrap();
+    assert!(
+        (now.major, now.minor) < before::GOES_IN,
+        "take out what core/src/link/before.rs lists, or move GOES_IN"
+    );
+}
+
 fn at(name: &str, config: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("daedalus-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

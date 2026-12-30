@@ -1,6 +1,9 @@
 //! The plans of a Daedalus from before version 4: what it wrote on a disk or
 //! says is read here, and it is told in its own words. All that is translated
-//! is in this file, and goes when no computer needs it.
+//! is in this file.
+//!
+//! **Goes** with all that is for 0.50 and 0.51 (../../core/src/link/before.rs,
+//! `GOES_IN`).
 //!
 //! Before version 4 `homes` had an app under its ID alone, with the number of
 //! the order that put it there, which rose at every choice. Nothing with data

@@ -5,7 +5,7 @@ import type { VersionGap } from '../lib/dashboard/github'
 import type { ImageFreshness, RunningVersion } from '../lib/dashboard/images'
 import { DASH } from '../lib/format'
 import { useSite } from '../lib/site-context'
-import type { Tone } from '../lib/tone'
+import { BEHIND, type Tone } from '../lib/tone'
 import { sameVersion } from '../lib/updates'
 import { IconTile } from './icon-tile'
 import { LinksPart, ServicePart, useFolds } from './parts'
@@ -177,7 +177,7 @@ export function verdictOf(
 ): { label: string; tone: Tone } {
   const probe = freshness !== undefined && freshness !== null && freshness.error === null
   if (probe && freshness.moved && gap.behind.length === 0) {
-    return { label: 'New build', tone: 'warn' }
+    return { label: 'New build', tone: BEHIND }
   }
   if (gap.installed === null || gap.latest === null) {
     if (probe && !freshness.moved) return { label: 'Up to date', tone: 'ok' }
@@ -186,7 +186,7 @@ export function verdictOf(
   if (gap.behind.length === 0) return { label: 'Up to date', tone: 'ok' }
   return {
     label: `${String(gap.behind.length)} behind`,
-    tone: 'warn',
+    tone: BEHIND,
   }
 }
 

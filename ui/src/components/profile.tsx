@@ -1,15 +1,13 @@
-import { ArrowUpRightIcon, PencilIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ArrowUpRightIcon } from 'lucide-react'
+import { type KeyboardEvent, useState } from 'react'
 import type { OperatorAccount, Profile, ProfilePatch, ProfileRead } from '../core/settings/types'
 import { client } from '../lib/client'
-import {
-  lengthError,
-  type PictureType,
-  pictureFileError,
-  usernameError,
-} from '../lib/profile-fields'
+import { lengthError, usernameError } from '../lib/profile-fields'
 import { mailAddressError } from '../lib/site-fields'
-import { resetProfilePictureFn, saveProfileFn, uploadProfilePictureFn } from '../server/profile'
+import { Small } from '../look/face'
+import { Mark } from '../look/mark'
+import { LOOK } from '../look/on'
+import { saveProfileFn } from '../server/profile'
 import { SignIn, useSession } from './access/frame'
 import { OwnPassword } from './access/own-password'
 import { Passkeys } from './access/passkeys'
@@ -17,11 +15,12 @@ import { RecoveryRows } from './access/recovery'
 import { SessionNote } from './access/session-note'
 import { leaveField } from './focus-back'
 import { HAS_SESSION } from './in-browser'
-import { AskFirst } from './settings/ask-first'
-import { Letter, SettingRow, TextField } from './settings/parts'
-import { ERROR_NOTE, Mono, NOTE_SHOWN, SECTIONS } from './settings/shared'
+import { Picture } from './profile-picture'
+import { SettingRow, TextField } from './settings/parts'
+import { Mono, NOTE_SHOWN, SECTIONS } from './settings/shared'
 import { Disc, Bar as Grey } from './skeleton'
 import { Button } from './ui/button'
+import { Input } from './ui/input'
 import { useAction } from './use-action'
 import { Section } from './viz'
 
@@ -61,8 +60,12 @@ export function ProfilePage({
       <Section title="How you sign in" place="settings#Sign-in">
         <div>
           {account !== null && account.accountUrl !== '' && (
-            <SettingRow name="Pocket ID" note="Its passkeys open every app at home.">
-              <Button asChild variant="outline">
+            <SettingRow
+              face={<Mark id="" size={32} name="Pocket ID" />}
+              name="Pocket ID"
+              note="Its passkeys open every app at home."
+            >
+              <Button asChild variant="outline" size={LOOK ? 'sm' : 'default'}>
                 <a href={account.accountUrl} target="_blank" rel="noreferrer">
                   Manage
                   <ArrowUpRightIcon />
@@ -72,6 +75,7 @@ export function ProfilePage({
           )}
           {!HAS_SESSION ? (
             <SettingRow
+              face={<Small name="lock" />}
               name="Password and recovery key"
               note="Only a signed-in browser changes them."
             >
@@ -85,11 +89,16 @@ export function ProfilePage({
               <Passkeys username={me.username} />
               <OwnPassword />
               {me.role === 'owner' && <RecoveryRows />}
-              <SettingRow name="This browser" note={<SessionNote me={me} />} />
+              <SettingRow
+                face={<Small name="computers" />}
+                name="This browser"
+                note={<SessionNote me={me} />}
+              />
             </>
           ) : (
             me !== undefined && (
               <SettingRow
+                face={<Small name="lock" />}
                 name="Password"
                 note={
                   me.state === 'off'
@@ -157,10 +166,14 @@ function Person({ profile: p, role }: { profile: Profile; role: keyof typeof ROL
   const name = p.displayName || fullName || p.username
   const locked = p.managedByLdap
   return (
-    <div className={FACE} data-place="settings#Profile">
+    <div className={LOOK ? '' : FACE} data-place="settings#Profile">
       <Picture profile={p} name={name} locked={locked} />
-      <div className="w-full min-w-0 max-w-[34rem]" data-place="settings#Details">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4 max-rail:grid-cols-1">
+      <div className={LOOK ? '' : 'w-full min-w-0 max-w-[34rem]'} data-place="settings#Details">
+        <div
+          className={
+            LOOK ? 'border-line border-b' : 'grid grid-cols-2 gap-x-4 gap-y-4 max-rail:grid-cols-1'
+          }
+        >
           <Saved
             field="firstName"
             label="First name"
@@ -201,127 +214,12 @@ function Person({ profile: p, role }: { profile: Profile; role: keyof typeof ROL
             />
           </div>
         </div>
-        <p className="m-0 mt-4 text-pretty text-ui text-muted-foreground">
+        <p className="m-0 mt-4 text-pretty text-ui text-muted-foreground max-rail:mt-3">
           {locked
             ? 'This account comes from LDAP. Change it there.'
             : `${standing(p, role)} Saved when you leave a field.`}
         </p>
       </div>
-    </div>
-  )
-}
-
-async function toBase64(file: File): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  let binary = ''
-  // In slices: spreading a whole photo into one call overflows the stack.
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(binary)
-}
-
-function Picture({
-  profile: p,
-  name,
-  locked,
-}: {
-  profile: Profile
-  name: string
-  locked: boolean
-}) {
-  const fileInput = useRef<HTMLInputElement>(null)
-  // The picture's URL carries `pictureVersion`, which the server bumps on a change; the reload after
-  // each call is what fetches it, here and in the bar.
-  const { run, busy, error: refused, what } = useAction()
-  const [asking, setAsking] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const error = problem ?? refused
-  // The version that would not load: the letter stands in until there is another.
-  const [broken, setBroken] = useState<number | null>(null)
-
-  const onFile = (file: File | undefined) => {
-    if (file === undefined) return
-    const bad = pictureFileError(file.type, file.size)
-    setProblem(bad)
-    if (bad !== null) return
-    run(
-      async () =>
-        uploadProfilePictureFn({
-          data: { contentType: file.type as PictureType, base64: await toBase64(file) },
-        }),
-      { what: 'upload' },
-    )
-  }
-
-  return (
-    <div className="flex w-28 flex-none flex-col items-center gap-2" data-place="settings#Actions">
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/png,image/jpeg"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(e) => {
-          onFile(e.target.files?.[0])
-          e.target.value = ''
-        }}
-      />
-      <button
-        type="button"
-        disabled={locked || busy}
-        onClick={() => fileInput.current?.click()}
-        aria-label="Change your picture"
-        title="PNG or JPEG, up to 5 MB"
-        className="group relative size-28 cursor-pointer rounded-full border-0 bg-transparent p-0 disabled:cursor-not-allowed"
-      >
-        {broken === p.pictureVersion ? (
-          <span className="block">
-            <Letter name={name} size={112} />
-          </span>
-        ) : (
-          <img
-            onError={() => setBroken(p.pictureVersion)}
-            src={client.picture(`profile-picture?v=${String(p.pictureVersion)}`)}
-            alt={name}
-            width={112}
-            height={112}
-            className={`size-28 rounded-full object-cover ${busy ? 'opacity-50' : ''}`}
-          />
-        )}
-        {!locked && (
-          <span className="absolute right-0.5 bottom-0.5 grid size-8 place-items-center rounded-full bg-raised text-foreground shadow-[0_0_0_3px_var(--background)] group-hover:bg-lifted">
-            <PencilIcon className="size-4" />
-          </span>
-        )}
-      </button>
-      {!locked && (
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsking(true)}>
-          {busy ? (what === 'upload' ? 'Changing it' : 'Removing it') : 'Remove'}
-        </Button>
-      )}
-      <AskFirst
-        asked={
-          asking
-            ? {
-                title: 'Remove your picture?',
-                detail: 'Pocket ID shows your initials in its place, here and in every app.',
-                yes: 'Remove',
-                go: () => {
-                  setProblem(null)
-                  run(() => resetProfilePictureFn())
-                },
-              }
-            : null
-        }
-        onClose={() => setAsking(false)}
-      />
-      {error !== null && (
-        <p role="alert" className={`${ERROR_NOTE} text-center`}>
-          {error}
-        </p>
-      )}
     </div>
   )
 }
@@ -343,7 +241,7 @@ function Saved(props: SavedProps) {
   return <SavedInner key={props.value} {...props} />
 }
 
-function SavedInner({ field, value, validate, hint, ...rest }: SavedProps) {
+function SavedInner({ field, label, value, validate, hint, ...rest }: SavedProps) {
   const [draft, setDraft] = useState(value)
   const { run, busy: saving, error: refused } = useAction()
   const local = validate(draft)
@@ -356,32 +254,40 @@ function SavedInner({ field, value, validate, hint, ...rest }: SavedProps) {
       await saveProfileFn({ data: patch })
     })
   }
-  return (
-    <TextField
-      {...rest}
-      type={field === 'email' ? 'email' : 'text'}
-      value={draft}
-      onValue={setDraft}
-      aria-invalid={error !== null}
-      hint={
-        error !== null ? (
-          <span role="alert" className="block text-danger-ink first-letter:uppercase">
-            {error}
-          </span>
-        ) : saving ? (
-          'Saving'
-        ) : (
-          hint
-        )
+  const says =
+    error !== null ? (
+      <span role="alert" className="block text-danger-ink first-letter:uppercase">
+        {error}
+      </span>
+    ) : saving ? (
+      'Saving'
+    ) : (
+      hint
+    )
+  const box = {
+    ...rest,
+    type: field === 'email' ? 'email' : 'text',
+    value: draft,
+    'aria-invalid': error !== null,
+    onBlur: commit,
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter' && local === null) leaveField(e.currentTarget)
+      if (e.key === 'Escape' && draft !== value) {
+        e.preventDefault()
+        setDraft(value)
       }
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && local === null) leaveField(e.currentTarget)
-        if (e.key === 'Escape' && draft !== value) {
-          e.preventDefault()
-          setDraft(value)
-        }
-      }}
-    />
-  )
+    },
+  }
+  if (LOOK)
+    return (
+      <SettingRow wide name={label} note={says}>
+        <Input
+          {...box}
+          aria-label={label}
+          className="w-full"
+          onChange={(e) => setDraft(e.target.value)}
+        />
+      </SettingRow>
+    )
+  return <TextField {...box} label={label} onValue={setDraft} hint={says} />
 }

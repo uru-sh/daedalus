@@ -9,6 +9,7 @@ import { SettingRow } from '../components/settings/parts'
 import { Button } from '../components/ui/button'
 import { useAction } from '../components/use-action'
 import { post } from '../lib/browser-sign-in'
+import { either } from '../look/on'
 
 // Who this browser is, outside the frame: for a person who may not open the app's own pages, and for
 // an owner the day those do not open. Settings holds the same rows, and everyone else.
@@ -32,7 +33,7 @@ function AccountPage() {
     return <Gate title="You">{me?.state === 'off' ? <Off reason={me.reason} /> : <Waiting />}</Gate>
   return (
     <Gate title={me.username} lede={MAY[me.role]} wide>
-      <Button asChild size="lg" className="mx-auto min-w-64">
+      <Button asChild size="lg" className={either('mx-auto min-w-64', 'self-start')}>
         <a href="/">Open Daedalus</a>
       </Button>
       <div className="mt-6 text-left">

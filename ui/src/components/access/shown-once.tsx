@@ -1,6 +1,7 @@
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { copyText } from '../../lib/copy-text'
+import { ONCE } from '../settings/shared'
 import { Button } from '../ui/button'
 
 // A recovery key, shown the one time the controller hands it out: a new one, or after a
@@ -31,7 +32,7 @@ export function ShownOnce({
         computer, it lets you back in one time, and gives you the next one. If someone else gets
         hold of your home, your other computers believe this key and not them.
       </p>
-      <div className="flex items-center gap-3 rounded-[14px] bg-raised py-3 pr-3 pl-4">
+      <div className={ONCE}>
         <code className="min-w-0 flex-1 select-all font-mono text-ui leading-6 [overflow-wrap:anywhere]">
           {value}
         </code>

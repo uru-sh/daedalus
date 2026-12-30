@@ -5,6 +5,7 @@ import {
   GateError,
   GateLinks,
   Off,
+  PLAIN_LINK,
   useHost,
   useSession,
   Waiting,
@@ -14,6 +15,7 @@ import { Button } from '../components/ui/button'
 import { useAction } from '../components/use-action'
 import { homeOf, post } from '../lib/browser-sign-in'
 import { askPasskey, TAKES_PASSKEYS } from '../lib/passkey'
+import { either, LOOK } from '../look/on'
 
 // Signing in: a user name and a password the controller checks itself, with no identity provider in
 // the way. Leaving is a full page load, since these pages have no router of the app's behind them.
@@ -23,6 +25,7 @@ export const Route = createFileRoute('/access/sign-in')({ component: SignInPage 
 function SignInPage() {
   const [me] = useSession()
   const host = useHost()
+  const [typed, setTyped] = useState(false)
   useEffect(() => {
     if (me?.state === 'signed-in') window.location.assign('/access')
   }, [me])
@@ -32,7 +35,11 @@ function SignInPage() {
   }, [me])
 
   return (
-    <Gate title="Home" lede={host} place="frame/sign-in#Sign in">
+    <Gate
+      title={either('Home', 'Sign in')}
+      lede={either(host, host === '' ? 'to your home' : `to ${host}`)}
+      place="frame/sign-in#Sign in"
+    >
       {me === undefined || me.state === 'signed-in' ? (
         <Waiting />
       ) : me.state === 'off' ? (
@@ -40,8 +47,15 @@ function SignInPage() {
       ) : (
         <>
           {TAKES_PASSKEYS && me.passkeys && <WithPasskey />}
-          <SignInForm second={TAKES_PASSKEYS && me.passkeys} />
+          {(!LOOK || typed || !(TAKES_PASSKEYS && me.passkeys)) && (
+            <SignInForm second={TAKES_PASSKEYS && me.passkeys} />
+          )}
           <GateLinks>
+            {LOOK && !typed && TAKES_PASSKEYS && me.passkeys && (
+              <button type="button" className={PLAIN_LINK} onClick={() => setTyped(true)}>
+                Use my password
+              </button>
+            )}
             <a href="/access/recover">I lost my password or every phone and computer</a>
           </GateLinks>
         </>
@@ -56,7 +70,7 @@ function WithPasskey() {
     <>
       <Button
         size="lg"
-        className="w-full"
+        className={either('w-full', 'self-start px-[22px] text-body max-rail:self-stretch')}
         disabled={busy}
         onClick={() =>
           run(
@@ -71,7 +85,7 @@ function WithPasskey() {
         {busy ? 'Signing in' : 'Use a passkey'}
       </Button>
       <GateError>{error}</GateError>
-      <p className="m-0 mt-2 text-note text-muted-foreground">or with a password</p>
+      {!LOOK && <p className="m-0 mt-2 text-note text-muted-foreground">or with a password</p>}
     </>
   )
 }
@@ -96,6 +110,7 @@ function SignInForm({ second }: { second: boolean }) {
     >
       <TextField
         label="User name"
+        autoFocus={LOOK && second}
         autoComplete="username"
         autoCapitalize="none"
         value={username}

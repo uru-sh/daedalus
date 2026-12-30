@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 
 const app = resolve(import.meta.dirname, '../ui')
 const root = resolve(app, '..')
-// The tree as it is: ui/ beside look/ and the pictures of nix/modules/.
+// The tree as it is: ui/ beside look/ and the pictures of nix/.
 const tree = mkdtempSync(join(app, '.controller-'))
 const stage = join(tree, 'ui')
 const src = join(stage, 'src')
@@ -16,7 +16,7 @@ const run = (cmd, ...args) =>
 try {
   mkdirSync(stage)
   cpSync(join(root, 'look'), join(tree, 'look'), { recursive: true })
-  for (const picture of globSync('nix/modules/**/*.dots.txt', { cwd: root }))
+  for (const picture of globSync('nix/{modules,providers}/**/*.dots.txt', { cwd: root }))
     cpSync(join(root, picture), join(tree, picture))
   for (const file of ['package.json', 'tsconfig.json', 'tsr.config.json', 'src']) {
     cpSync(join(app, file), join(stage, file), {

@@ -419,8 +419,7 @@ in
           asset f.asset;
       # Memory and swap together, as in agent/src/node/containers/render.rs.
       withSwap =
-        limits:
-        limits.swapMb or (limits.memoryMb + (if compresses then limits.memoryMb / 2 else 0));
+        limits: limits.swapMb or (limits.memoryMb + (if compresses then limits.memoryMb / 2 else 0));
       limitFlags =
         limits:
         lib.optionals (limits ? memoryMb) [

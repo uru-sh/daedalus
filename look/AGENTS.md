@@ -17,6 +17,11 @@ dependencies and without a build: `website/` and `ui/` import them as they are.
 a folder still holds several, `tv` and `monitoring`): 32 lines of 32, `#` ink
 and `.` paper, drawn at 2 CSS px a dot. It is found by itself; no list here names an app.
 
+A program that only serves another stands in that one's folder (`immich/valkey.dots.txt`). A file is named after what
+runs, not after the folder (`app-db/postgres.dots.txt`): that is the name the pages ask for. One without a folder here
+(Avahi, Wealthfolio) and this home's own, `daedalus`, stand with the accounts. The front page of the website shows the
+first 16 by the order of `website/src/data/services.ts`: a new picture there can push another off.
+
 **An outside account's picture** (Cloudflare, GitHub, a mail service, who makes a model, a shop) is
 `icons/accounts/<id>.dots.txt`, 32 lines of 32, found the same way. One with a folder under `nix/modules/`
 or `nix/providers/` keeps it there as `icon.dots.txt`. The few that stand small beside a name have a second
@@ -45,6 +50,9 @@ drawing of 20 by 20 in `icons/accounts/small/`: a large one is never scaled down
 - **An account's picture is ours too**: a thing that does what the service does for the person, never the
   owner's mark, nor its shape, nor near it (no cloud for Cloudflare, no whale for Docker Hub, no padlock for
   Let's Encrypt). Two that do the same have two things: Gmail is a letterbox, plain mail a pillar box.
+- **Told apart in one family**: films are a reel, shows a television, subtitles a stage with its caption, written by
+  ear a microphone; what searches is a box of cards; torrents a magnet, Usenet a parachute; stuck downloads a plunger,
+  what nobody watched a bin.
 - **Gold is the one thing to do on a screen.** What stands beside it has an edge and no fill. Ink with paper
   text is only for what cannot be undone, inside a dialog. Vermilion is the sun, `--bad` is a fault; neither
   is a button.

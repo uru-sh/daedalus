@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import type { ComputerVerdict } from '../host/controller/generated'
 import type { Tile } from '../lib/home-tiles'
@@ -56,6 +56,7 @@ it('shows our own drawing of an app, or the first letter of its name', () => {
   for (const [id, app] of renamed) expect(pictureOf(id)).toBe(app)
   expect(hasPicture(pictureOf('nobody-drew-this'))).toBe(false)
   expect([idOf('/icons/ledger'), idOf('/icon-ledger.svg')]).toEqual(['ledger', 'ledger'])
+  expect(hasPicture(pictureOf(idOf('/icon.svg')))).toBe(true)
   // Outside accounts too, wherever the file is.
   for (const id of ['cloudflare', 'gmail', 'lemonade', 'claude-code'])
     expect(hasPicture(pictureOf(id)), id).toBe(true)
@@ -65,6 +66,14 @@ it('shows our own drawing of an app, or the first letter of its name', () => {
 
 const said = (id: string, status: string, since: number | null = null) =>
   ({ id, name: id, status, says: '', since }) as ComputerVerdict
+
+it('leaves no program of ours to its first letter', () => {
+  // Every file a page asks for by its address, less the systems: those are computers (machines.ts).
+  const systems = ['apple', 'linux', 'windows', 'watch', 'git']
+  const files = readdirSync(`${import.meta.dirname}/../../public`).filter((f) => /^icon[-.]/.test(f))
+  const letters = files.map(idOf).filter((id) => !systems.includes(id) && !hasPicture(pictureOf(id)))
+  expect(letters).toEqual([])
+})
 
 it('has a window for each computer: dark asleep or silent, and none for a phone', () => {
   const nodes = [{ id: 'phone', light: true, os: 'ios' }] as unknown as NodeRow[]

@@ -825,8 +825,9 @@ fn a_relay_that_delays_changes_or_drops_is_no_more_than_a_bad_network() {
 
     // Nothing arrives, and nobody says so: the way of before takes over.
     to(DROP);
+    // The link may still be falling from what was changed: first something is lost.
+    until("dropped", 20, || world.touched.load(Ordering::Relaxed) > 0);
     let fell = node.wait("way", "address", 40);
-    assert!(world.touched.load(Ordering::Relaxed) > 0);
     to(PASS);
     let back = node.wait("way", "relay", 90);
     println!("the way of before after {fell:?}, the relay again after {back:?}");

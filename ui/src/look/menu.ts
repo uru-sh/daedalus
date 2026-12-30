@@ -55,6 +55,8 @@ export function lineOf(open: Open, path: string): MenuId | null {
   if (open.lost === true) return null
   const own = OWN[path]
   if (own !== undefined) return own
+  // Two of its parts are pages of a computer on the map, and stand under Settings all the same.
+  if (path === '/settings') return 'settings'
   if (open.thing?.name === HERE.label && open.thing.rows.find((r) => r.on)?.id === 'updates')
     return 'updates'
   return open.place.id === 'here' ? 'computers' : open.place.id

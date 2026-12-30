@@ -151,7 +151,7 @@ function Processor({ v, on, now, to }: { v: View; on: boolean; now: number; to: 
           <span key={i}>{timeOf(start + i * 5400)}</span>
         ))}
       </div>
-      {cpuSpark.length === 0 && (
+      {(cpuSpark.length === 0 || !on) && (
         <p className="m-0 mt-3 text-muted-foreground text-note">
           {on
             ? 'Nothing was read yet.'

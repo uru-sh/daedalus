@@ -31,7 +31,7 @@ export function LookFrame({
   return (
     <>
       <WayUp at={at} />
-      <header className="mb-7 flex flex-wrap items-center gap-x-6 gap-y-5 max-rail:gap-x-5">
+      <header className="mb-7 flex flex-wrap items-center gap-x-6 gap-y-5 max-rail:items-start max-rail:gap-x-5">
         <span className="max-rail:hidden">
           <ComputerPicture kind={kind} size={3} />
         </span>
@@ -91,7 +91,10 @@ export function lookStanding(v: Pick<View, 'd' | 'here'>): Standing {
     return { dot: bad ? 'bad' : 'off', words: says }
   }
   const s = standing(v)
-  return s.dot === 'ok' && s.sub === undefined ? { ...s, words: 'All is well' } : s
+  // One that has told nothing of itself is only known to be there.
+  return s.dot === 'ok' && s.sub === undefined
+    ? { ...s, words: v.d.telemetry === null ? 'Connected' : 'All is well' }
+    : s
 }
 
 export const lightStanding = (n: NodeRow): Standing => ({ dot: 'off', words: how(n).says })

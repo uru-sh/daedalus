@@ -9,7 +9,7 @@ export const NOTE =
   'mb-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-line border-y py-3.5 text-body [[data-tabs]+&]:border-t-0 [[data-tabs]+&]:pt-0'
 
 /** A form or a question in the page: between two lines, not on a box. */
-export const BETWEEN = 'border-line border-y py-5'
+export const BETWEEN = 'border-line border-y py-5 [[data-tabs]+&]:border-t-0 [[data-tabs]+&]:pt-0'
 
 /** Lines made of rows that open something, the first with its line as well. */
 export const ROWS = cn(LINES, '[&>li]:border-t!')

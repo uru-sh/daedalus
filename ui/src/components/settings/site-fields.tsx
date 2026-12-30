@@ -3,8 +3,8 @@ import type { SiteEdit, SiteField } from '../../core/site'
 import { cn } from '../../lib/cn'
 import { useShown } from '../../lib/shown'
 import { getSiteField, parseUpstreams } from '../../lib/site-fields'
+import { either } from '../../look/on'
 import { saveSiteEditFn } from '../../server/site'
-
 import { Alert, AlertDescription } from '../ui/alert'
 import { Field, FieldError } from '../ui/field'
 import { FIELD, Input } from '../ui/input'
@@ -12,7 +12,6 @@ import { Picker, type PickerGroup } from '../ui/picker'
 import { Switch } from '../ui/switch'
 import { Textarea } from '../ui/textarea'
 import { useAction } from '../use-action'
-
 import { ASIDE } from './shared'
 
 // The settings that live in site.json. Each shows the value an Apply would write and saves on blur,
@@ -20,7 +19,7 @@ import { ASIDE } from './shared'
 // box. While it differs from what is committed the row says what it was; setting it back undoes it.
 
 /** Every control of a settings row has this one width; on a phone, all there is. */
-const BOX = 'w-80 max-w-full max-rail:w-full'
+const BOX = either('w-80 max-w-full max-rail:w-full', 'w-full')
 
 function useSiteSave() {
   // `refused` is why the server refused — a type the decoder would not take.
@@ -73,7 +72,12 @@ function Control({
 }) {
   return (
     <Field invalid={error !== null} className="w-full min-w-0 max-w-full items-start gap-1">
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+      <div
+        className={cn(
+          'flex min-w-0 max-w-full flex-wrap items-center gap-2',
+          either('', 'w-full justify-end'),
+        )}
+      >
         {children}
         {saving && <span className={ASIDE}>Saving</span>}
       </div>
@@ -172,7 +176,8 @@ function TextInner({
           className={cn(
             FIELD,
             BOX,
-            'flex h-9 cursor-text items-center px-3 focus-within:shadow-[inset_0_0_0_2px_var(--ring)] max-rail:h-11',
+            either('h-9', 'h-[38px]'),
+            'flex cursor-text items-center px-3 focus-within:shadow-[inset_0_0_0_2px_var(--ring)] max-rail:h-11',
             error !== null && 'shadow-[inset_0_0_0_1px_var(--danger)]',
             edit.committed === null && 'cursor-not-allowed opacity-50',
           )}

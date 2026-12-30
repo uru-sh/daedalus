@@ -2,6 +2,7 @@ import { PlusIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { type Person, people, post, type Role, type Session } from '../../lib/browser-sign-in'
 import { cn } from '../../lib/cn'
+import { either, LOOK } from '../../look/on'
 import { Letter, TextField } from '../settings/parts'
 import { ERROR_NOTE } from '../settings/shared'
 import { AskDialog, DialogCancel, DialogFoot } from '../settings/side-panel'
@@ -67,12 +68,15 @@ export function People({
               className={cn(
                 GRID,
                 TABLE_ROW,
-                'before:-z-10 before:-inset-x-3 before:-inset-y-px before:absolute before:rounded-lg hover:before:bg-raised',
-                open === p.username && 'before:bg-selected hover:before:bg-selected',
+                either(
+                  'before:-z-10 before:-inset-x-3 before:-inset-y-px before:absolute before:rounded-lg hover:before:bg-raised',
+                  '',
+                ),
+                open === p.username && either('before:bg-selected hover:before:bg-selected', ''),
               )}
             >
               <span className="flex min-w-0 items-center gap-3">
-                <Letter name={p.username} size={28} />
+                <Letter name={p.username} size={either(28, 32)} />
                 <button
                   type="button"
                   aria-expanded={open === p.username}
@@ -179,8 +183,8 @@ function AddPerson({ onClose, onDone }: { onClose: () => void; onDone: () => Pro
 }
 
 export const AddButton = ({ onClick }: { onClick: () => void }) => (
-  <Button variant="outline" onClick={onClick}>
-    <PlusIcon />
+  <Button variant={either('outline', 'default')} onClick={onClick}>
+    {!LOOK && <PlusIcon />}
     Add someone
   </Button>
 )

@@ -1,10 +1,12 @@
-import { Blocks } from 'lucide-react'
+import { Blocks, type LucideIcon } from 'lucide-react'
 import type { Owner } from '../../host/controller/generated'
 import { called } from '../../lib/called'
 import { num } from '../../lib/format'
 import { type ModuleSwitch, structuralWhy } from '../../lib/module-switch'
 import { MODULE_SERVICES } from '../../lib/services'
 import { useShown } from '../../lib/shown'
+import { Mark } from '../../look/mark'
+import { LOOK } from '../../look/on'
 import { setModuleEnabledFn } from '../../server/modules'
 import { useCut } from '../cut'
 import { Face, Row, Rows } from '../home/rows'
@@ -35,6 +37,24 @@ export function nameOf(id: string, owner: Owner | null): string {
     .replace(/\bmcp\b/, 'for Claude')
     .replace(/\bvpn\b/, 'VPN')
   return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/** A module's face: in the new look its picture, or the first letter of its name. */
+export function ModuleFace({
+  owner,
+  id,
+  name,
+  icon,
+  size = 32,
+}: {
+  owner: Owner | null
+  id: string
+  name: string
+  icon: LucideIcon
+  size?: number
+}) {
+  if (!LOOK || owner?.kind === 'app') return <Face owner={owner} icon={icon} size={size} />
+  return <Mark id={owner?.kind === 'module' ? owner.id : id} name={name} size={32} />
 }
 
 /** Helpers and extras, each with its switch. */
@@ -71,7 +91,7 @@ function Other({ m }: { m: ModuleSwitch }) {
         : m.containers.map(called).join(', ')
   return (
     <Row
-      face={<Face owner={who.owner} icon={Blocks} />}
+      face={<ModuleFace owner={who.owner} id={m.id} name={name} icon={Blocks} />}
       name={name}
       what={at}
       {...(error !== null
@@ -118,7 +138,14 @@ export function CannotStop({ rows }: { rows: ModuleSwitch[] }) {
             return (
               <Row
                 key={m.id}
-                face={<Face owner={w.owner} icon={Blocks} />}
+                face={
+                  <ModuleFace
+                    owner={w.owner}
+                    id={m.id}
+                    name={nameOf(m.id, w.owner)}
+                    icon={Blocks}
+                  />
+                }
                 name={nameOf(m.id, w.owner)}
                 what={why.charAt(0).toUpperCase() + why.slice(1)}
                 value={<ServiceSettingsButton ids={[m.id]} size="xs" />}

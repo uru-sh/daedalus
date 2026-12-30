@@ -13,6 +13,8 @@ import type { GithubCallbackNotice } from '../core/settings/types'
 import { known } from '../lib/known'
 import { placeOf } from '../lib/places'
 import { SETTINGS_TABS, type SettingsTab } from '../lib/settings-tabs'
+import { LOOK } from '../look/on'
+import { SettingsFrame } from '../look/settings/frame'
 import { fetchCatalog } from '../server/catalog'
 import { fetchNetworkDraft, fetchNetworkEffective } from '../server/connectivity'
 import { fetchAccounts, fetchOffers } from '../server/infrastructure'
@@ -195,6 +197,17 @@ function SettingsPage() {
       />
     </>
   )
+  if (LOOK)
+    return (
+      <SettingsFrame open={tab}>
+        {tab === 'people' && owner && (
+          <div className="flex">
+            <AddButton onClick={() => setAdding(true)} />
+          </div>
+        )}
+        {body}
+      </SettingsFrame>
+    )
   // Two of these tabs are pages of the Server place, with its head and its width.
   if (placeOf(page)[0].id === 'here') return <PlacePage page={page}>{body}</PlacePage>
   return (

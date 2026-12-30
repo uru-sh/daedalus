@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { cn } from '../../lib/cn'
 import { copyText } from '../../lib/copy-text'
 import type { McpScope, McpTokenRow } from '../../lib/mcp'
+import { LOOK } from '../../look/on'
+import { ALL as QUIET } from '../../look/part'
 import { MCP_TOOLS } from '../../server/mcp-tools'
 import { mintMcpTokenFn, revokeMcpTokenFn } from '../../server/settings'
 import { Ago, DAY, LocalTime } from '../ago'
@@ -12,7 +14,7 @@ import { Picker } from '../ui/picker'
 import { useAction } from '../use-action'
 import { Section } from '../viz'
 import { TextField } from './parts'
-import { ERROR_NOTE, NOTE_SHOWN } from './shared'
+import { ERROR_NOTE, NOTE_SHOWN, ONCE } from './shared'
 import { AskDialog, DialogCancel, DialogFoot } from './side-panel'
 
 // The tokens an assistant shows to use this server's tools. One is shown once, when it is made: the
@@ -62,7 +64,7 @@ export function McpTokens({ tokens }: { tokens: McpTokenRow[] }) {
           <Row key={t.id} t={t} onRevoke={() => setEnding(t)} />
         ))}
         {old && revoked.map((t) => <Row key={t.id} t={t} />)}
-        {revoked.length > 0 && (
+        {!LOOK && revoked.length > 0 && (
           <TableMore
             open={old}
             onToggle={() => setOld(!old)}
@@ -71,6 +73,16 @@ export function McpTokens({ tokens }: { tokens: McpTokenRow[] }) {
           />
         )}
       </ul>
+      {LOOK && revoked.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={old}
+          className={cn(QUIET, 'self-start')}
+          onClick={() => setOld(!old)}
+        >
+          {old ? 'Only the ones that work' : `Show ${String(revoked.length)} revoked`}
+        </button>
+      )}
       <p className={NOTE_SHOWN}>
         {live.length === 0
           ? 'No assistant can use this home now.'
@@ -216,7 +228,7 @@ function Revoke({ t, onClose }: { t: McpTokenRow; onClose: () => void }) {
 function TokenOnce({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="flex items-center gap-3 rounded-[14px] bg-raised py-3 pr-3 pl-4">
+    <div className={ONCE}>
       <code className="min-w-0 flex-1 select-all font-mono text-ui leading-6 [overflow-wrap:anywhere]">
         {value}
       </code>

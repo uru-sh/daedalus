@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { VercelStatus } from '../../core/settings/types'
 import { vercelTokenShapeError } from '../../lib/vercel-token'
+import { either } from '../../look/on'
 import { replaceVercelTokenFn } from '../../server/settings'
 import { SidePanel } from '../parts/panel'
 import { TokenState } from './account-bits'
@@ -68,7 +69,7 @@ export function VercelPanel({
           { k: 'Used by', v: users },
         ]}
       />
-      <p className={`${NOTE_SHOWN} mt-6`}>
+      <p className={`${NOTE_SHOWN} ${either('mt-6', '')}`}>
         It shows each site beside the apps at home: its addresses, versions, visits and firewall. It
         only ever reads, though Vercel has no token that can only read.
       </p>

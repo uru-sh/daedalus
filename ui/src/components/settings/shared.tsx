@@ -2,8 +2,9 @@ import type { ReactNode } from 'react'
 
 import type { SourceMeta } from '../../core/settings/types'
 import { cn } from '../../lib/cn'
+import { hasSmall } from '../../look/dots'
 import { idOf, Mark } from '../../look/mark'
-import { LOOK } from '../../look/on'
+import { either, LOOK } from '../../look/on'
 import { Ago, When } from '../ago'
 import { ExplainToggle } from '../explain'
 import { TABLE } from '../table'
@@ -17,7 +18,7 @@ import { SettingRow } from './parts'
 export const MONO = 'font-mono text-ui [overflow-wrap:anywhere]'
 
 /** A tab's column of sections. */
-export const SECTIONS = 'flex flex-col gap-11'
+export const SECTIONS = either('flex flex-col gap-11', 'flex flex-col gap-10')
 
 /** The sentence under a section: what the rows above it mean, or what to do. Folds behind the ⓘ. */
 export const NOTE = 'explain m-0 max-w-[72ch] text-pretty text-ui text-subdued'
@@ -39,7 +40,16 @@ export const HINT = `explain ${ASIDE} max-w-[64ch]`
 export const CONTROL_H = 'w-full max-w-[20rem]'
 
 /** The filled box a disclosed form or an armed confirm sits in. */
-export const INSET = 'flex flex-col gap-3 rounded-xl bg-raised p-4'
+export const INSET = either(
+  'flex flex-col gap-3 rounded-xl bg-raised p-4',
+  'flex flex-col gap-3 border-line border-y py-4',
+)
+
+/** A key or a token, the one time it is shown. */
+export const ONCE = cn(
+  'flex items-center gap-3',
+  either('rounded-[14px] bg-raised py-3 pr-3 pl-4', 'border-line border-y py-3.5'),
+)
 
 /** The notes and actions under a section's rows. Hidden when it holds only folded prose. */
 export const BAND = cn(
@@ -124,7 +134,8 @@ export function Section({
         ) : (
           <span className="flex items-center gap-2.5">
             {typeof icon === 'string' && LOOK ? (
-              <Mark id={idOf(icon)} size={20} />
+              // Drawn small or not at all: a letter before a heading says nothing.
+              hasSmall(idOf(icon)) && <Mark id={idOf(icon)} size={20} />
             ) : typeof icon === 'string' ? (
               <img
                 src={icon}
@@ -265,7 +276,10 @@ export function SourceNote({
 
 export const ERROR_NOTE = 'm-0 text-note text-danger-ink'
 export const FIELD_LABEL = 'text-body font-semibold'
-export const PANEL = 'flex flex-col gap-2 rounded-xl bg-raised p-4'
+export const PANEL = either(
+  'flex flex-col gap-2 rounded-xl bg-raised p-4',
+  'flex flex-col gap-2 border-line border-y py-4',
+)
 
 /** A service that answered, but not with a yes. */
 export function Bad({ children }: { children: ReactNode }) {

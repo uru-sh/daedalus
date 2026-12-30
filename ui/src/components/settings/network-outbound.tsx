@@ -3,6 +3,9 @@ import { type ReactNode, useId, useState } from 'react'
 import { num } from '../../lib/format'
 import { dated } from '../../lib/home'
 import type { NetworkDraft, NetworkEdit, NetworkEffective } from '../../lib/operation-types'
+import { hasPicture } from '../../look/dots'
+import { Mark } from '../../look/mark'
+import { either, LOOK } from '../../look/on'
 import { saveNetworkEditFn } from '../../server/connectivity'
 import { useCut } from '../cut'
 import { Face, Row, Rows } from '../home/rows'
@@ -15,9 +18,13 @@ import { Input } from '../ui/input'
 import { useAction } from '../use-action'
 import { startHere } from '../use-armed'
 import { Dot, Section } from '../viz'
+import { ModuleFace } from './other-modules'
 
 // Server › Network › Addresses › What goes out: the VPNs, who leaves through each, and who may use a
 // proxy. Each choice is a draft and reaches site/network.json with the next Apply.
+
+/** The picture of an exit whose provider nobody drew. */
+const RENTED = 'vpn'
 
 const SOURCE: Record<string, string> = {
   module: 'its default',
@@ -80,6 +87,12 @@ function RemoveExit({ name }: { name: string }) {
     <>
       <SureButton
         label="Remove"
+        {...(LOOK
+          ? {
+              ask: `After Apply nothing can go out through ${name}. To have it back, you give its key and its dates again.`,
+            }
+          : {})}
+        variant={either('ghost', 'outline')}
         working="Removing"
         busy={busy}
         onSure={() => run(() => saveNetworkEditFn({ data: { kind: 'removeExit', name } }))}
@@ -177,10 +190,10 @@ export function Outbound({ net, draft }: { net: NetworkEffective; draft: Network
   const runs = useCut(Object.entries(net.runs).sort(), 14)
   const proxies = Object.entries(net.proxies).sort()
   return (
-    <div className="flex flex-col gap-11">
+    <div className={either('flex flex-col gap-11', 'flex flex-col gap-10')}>
       <PageState>
         <span className="inline-flex items-center gap-2">
-          <Dot state={exits.length === 0 ? 'off' : 'ok'} />
+          {!LOOK && <Dot state={exits.length === 0 ? 'off' : 'ok'} />}
           {exits.length === 0
             ? 'No VPN for going out'
             : `${num(Object.keys(net.runs).length)} go out through ${num(exits.length)} ${exits.length === 1 ? 'VPN' : 'VPNs'}`}
@@ -210,7 +223,13 @@ export function Outbound({ net, draft }: { net: NetworkEffective; draft: Network
               return (
                 <Row
                   key={id}
-                  face={<Face icon={KeyRound} />}
+                  face={
+                    LOOK ? (
+                      <Mark id={hasPicture(id) ? id : RENTED} name={id} size={32} />
+                    ) : (
+                      <Face icon={KeyRound} />
+                    )
+                  }
                   name={id}
                   what={[
                     free ? 'Nobody goes out through it' : `For ${num(e.tenants.length)}`,
@@ -265,7 +284,9 @@ export function Outbound({ net, draft }: { net: NetworkEffective; draft: Network
               return (
                 <Row
                   key={id}
-                  face={<Face owner={who(id).owner} icon={Container} />}
+                  face={
+                    <ModuleFace owner={who(id).owner} id={id} name={called(id)} icon={Container} />
+                  }
                   name={called(id)}
                   what={
                     r.source === 'module'
@@ -317,7 +338,9 @@ export function Outbound({ net, draft }: { net: NetworkEffective; draft: Network
               return (
                 <Row
                   key={id}
-                  face={<Face owner={who(id).owner} icon={Container} />}
+                  face={
+                    <ModuleFace owner={who(id).owner} id={id} name={called(id)} icon={Container} />
+                  }
                   name={called(id)}
                   what={p.selected === null ? 'Goes out directly' : `Through ${p.selected}`}
                   more={

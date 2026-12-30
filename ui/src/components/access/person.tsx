@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Person, post, type Role } from '../../lib/browser-sign-in'
 import { useShown } from '../../lib/shown'
+import { either } from '../../look/on'
 import { DAY, LocalTime } from '../ago'
 import { SidePanel } from '../parts/panel'
 import { type Asked, AskFirst } from '../settings/ask-first'
@@ -97,7 +98,7 @@ export function PersonPanel({
             </Button>
           )}
           <Button
-            variant="destructive"
+            variant={either('destructive', 'outline')}
             disabled={busy || p.sessions === 0}
             onClick={() =>
               setAsked({

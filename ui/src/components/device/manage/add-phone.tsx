@@ -3,6 +3,7 @@ import { type Person, post, session } from '../../../lib/browser-sign-in'
 import { copyText } from '../../../lib/copy-text'
 import { isRecord } from '../../../lib/is-record'
 import { type Joining, LEVEL_OPTIONS, type Level } from '../../../lib/phones'
+import { either } from '../../../look/on'
 import { FIELD } from '../../access/frame'
 import { proven, useProof } from '../../access/proof'
 import { Until } from '../../ago'
@@ -153,7 +154,7 @@ function Ask({
           />
         </div>
         <Button
-          size="sm"
+          size={either('sm', 'default')}
           variant={quiet ? 'outline' : 'default'}
           disabled={busy || username === ''}
           onClick={add}

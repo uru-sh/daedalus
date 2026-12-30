@@ -158,7 +158,14 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
     quiet(3);
     home.tell("here gone-notes");
     home.wait("own", "gone-notes Runs ;", 30);
+    // And one that waits for the internet, so it is on its way still.
+    let lacks = world.dir.join("home/own/containers/lacks");
+    std::fs::write(&lacks, "internet").unwrap();
+    home.tell("here gone-clock");
+    home.wait("own", "gone-clock Coming ;gone-notes Runs ;", 10);
+    quiet(2);
     home.kill();
+    std::fs::write(&lacks, "").unwrap();
     let home = first(&world, &[]);
     home.wait("answers", "yes", 30);
     let started = Instant::now();
@@ -184,7 +191,7 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
 
 #[test]
 fn a_list_counts_once_and_an_older_one_changes_nothing() {
-    let (_world, mut home, a, node) = two("list-number");
+    let (world, mut home, a, node) = two("list-number");
     let studio = on(&a, "studio");
     let mut list = |with: &str| {
         let before = home.all("listed").len();
@@ -206,6 +213,13 @@ fn a_list_counts_once_and_an_older_one_changes_nothing() {
     // And one without it stops it. Its data stays.
     list("102 home");
     node.wait(APPS, &format!("runs  {}", kept("notes")), 10);
+    // One that did not start is no news in the next list, whatever changed there.
+    let lacks = world.dir.join("a/containers/lacks");
+    std::fs::write(&lacks, "memory").unwrap();
+    assert_eq!(list("103 home notes=103"), "103  103 Stuck");
+    std::fs::write(&lacks, "").unwrap();
+    assert_eq!(list("104 home notes=103"), "104  103 Stuck");
+    assert_eq!(list("105 home notes=105"), "105  105 Runs");
 }
 
 /// What it cannot read it says, and changes nothing.

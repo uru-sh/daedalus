@@ -251,8 +251,8 @@ fn an_order_of_the_home_takes_no_app_back_to_an_older_version() {
 #[test]
 fn a_version_chosen_here_stays_and_the_one_the_home_knows_goes_on() {
     let f = Fake::new();
-    let says = |f: &Fake, put: Plan, had: Option<char>| {
-        let had = had.map(|c| ("a".into(), [("web".into(), image(c))].into()));
+    let says = |f: &Fake, put: Plan, had: Option<Plan>| {
+        let had = had.map(|p| ("a".into(), images(&p.apps["a"])));
         let c = Carry {
             had: had.into_iter().collect(),
             ..order(put, &[], &[])
@@ -262,16 +262,16 @@ fn a_version_chosen_here_stays_and_the_one_the_home_knows_goes_on() {
     };
     assert_eq!(says(&f, runs('a'), None), image('a'));
     // The home has another plan now, for the version that is there.
-    assert_eq!(says(&f, runs('d'), Some('a')), image('d'));
+    assert_eq!(says(&f, runs('d'), Some(runs('a'))), image('d'));
     // It does not know of this one.
     run(&f, &chosen()).unwrap();
-    assert_eq!(says(&f, runs('d'), Some('d')), image('f'));
+    assert_eq!(says(&f, runs('d'), Some(runs('d'))), image('f'));
     // And with what it knows, the next plan is taken.
-    assert_eq!(says(&f, runs('d'), Some('f')), image('d'));
+    assert_eq!(says(&f, runs('d'), Some(chosen())), image('d'));
     // But no older version, whatever it knows.
     run(&f, &runs('a')).unwrap();
     move_on(&f).unwrap();
-    assert_eq!(says(&f, runs('a'), Some('c')), image('c'));
+    assert_eq!(says(&f, runs('a'), Some(moved())), image('c'));
 }
 
 #[test]

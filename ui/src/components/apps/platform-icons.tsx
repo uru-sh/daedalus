@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import type { Platform } from '../../lib/external-apps'
+import { AccountMark } from '../../look/mark'
 import { either } from '../../look/on'
 
-// The marks of GitHub and Vercel, in the ink around them. The new look shows no maker's mark: where one
-// stands before a word, the word is enough.
+// The marks of GitHub and Vercel, in the ink around them. The new look shows no maker's mark but our own
+// picture of the account, drawn at 20.
 const MARKS: Record<Platform, ReactNode> = {
   'GitHub Pages': (
     <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" role="presentation">
@@ -17,4 +18,7 @@ const MARKS: Record<Platform, ReactNode> = {
   ),
 }
 
-export const PLATFORM_ICONS = either(MARKS, { 'GitHub Pages': null, Vercel: null })
+export const PLATFORM_ICONS = either(MARKS, {
+  'GitHub Pages': <AccountMark id="github" size={20} />,
+  Vercel: <AccountMark id="vercel" size={20} />,
+})

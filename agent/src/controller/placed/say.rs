@@ -17,11 +17,12 @@ use crate::controller::link::Registry;
 use crate::controller::rotation::Keys;
 use crate::identity::Identity;
 use crate::line::talk;
-use crate::list::before::{Order, Said, Stand, SAID};
 use crate::list::{step, Line, List, Values, Wants, Why, Word, ANSWER};
 use crate::net::Sock;
 use crate::node::front::line;
 use crate::util::{LockExt, Shutdown};
+
+mod before;
 
 const LOOK: Duration = Duration::from_millis(300);
 /// How long a computer on its line has to take a talk.
@@ -46,8 +47,8 @@ struct Next {
     number: u64,
     heard: u64,
     rows: BTreeMap<String, Row>,
-    /// The apps that have no line any more.
-    gone: BTreeSet<String>,
+    /// The apps that stop there for good (`Told::gone`).
+    gone: BTreeMap<String, u64>,
 }
 
 impl Next {
@@ -113,11 +114,10 @@ impl Places {
 
     /// A choice ends here, before its computer heard it.
     fn ends(&self, next: &Next, app: &str, row: &Row, why: Why) {
-        let ran = row.runs;
         let seen = crate::list::Seen {
             thing: homes::thing(app),
             of: row.since,
-            is: if ran {
+            is: if row.runs() {
                 crate::list::Is::Runs
             } else {
                 crate::list::Is::Stuck
@@ -159,6 +159,14 @@ impl Places {
             }
             lines.push(line_of(app, row, home.number)?);
         }
+        lines.extend(next.gone.iter().map(|(app, since)| Line {
+            thing: homes::thing(app),
+            home: 0,
+            since: *since,
+            wants: Wants::Gone,
+            forget: false,
+            had: None,
+        }));
         Ok(Some(lines))
     }
 
@@ -275,75 +283,6 @@ impl Places {
         Ok(())
     }
 
-    /// The same to a Daedalus that knows no list (list/before.rs): each line
-    /// that changed, the oldest first.
-    fn say_before(
-        &self,
-        registry: &Registry,
-        home: &Identity,
-        held: &Held,
-        next: &Next,
-        mut lines: Vec<Line>,
-    ) -> Result<()> {
-        lines.retain(|l| {
-            let row = daedalus_plan::rows::app_of(&l.thing).and_then(|app| next.rows.get(app));
-            row.is_some_and(|r| !r.settled())
-        });
-        // An order leaves what it does not name, so what has no line is named.
-        lines.extend(next.gone.iter().map(|app| Line {
-            thing: homes::thing(app),
-            home: 0,
-            since: next.number,
-            wants: Wants::Off,
-            forget: false,
-            had: None,
-        }));
-        lines.sort_by_key(|l| l.since);
-        for its in lines {
-            let app = daedalus_plan::rows::app_of(&its.thing).unwrap_or_default();
-            let row = next.rows.get(app);
-            // A computer that just came back has not said its version yet.
-            let theirs = version(registry, &next.on);
-            let theirs = match &its.wants {
-                Wants::Plan(_) => theirs.context("its version is not known yet")?,
-                _ => theirs.unwrap_or_default(),
-            };
-            let by = Bytes32(*home.public_key().as_bytes());
-            let order = match Order::of(&its, by, &theirs, &next.values()) {
-                Ok(order) => order,
-                Err(why) => {
-                    if let Some(row) = row {
-                        self.ends(next, app, row, Word::Failed.says(why));
-                    }
-                    continue;
-                }
-            };
-            let talk = held.open(talk::RUN, OPEN);
-            let mut sock = Sock::Line(talk.context("it takes no orders")?);
-            self.sent(next, Some(app))?;
-            speak(&mut sock, order.sign(home, &next.on.key.0)?)?;
-            loop {
-                let said: Said = serde_json::from_str(&line(&mut sock, SAID, QUIET)?)?;
-                ensure!(said.number == its.since, "an answer to another order");
-                step();
-                let stand = said.stand;
-                self.heard(
-                    &next.on,
-                    next.number,
-                    vec![said.seen(&its, row.is_some_and(|r| r.runs))],
-                );
-                match stand {
-                    Stand::Doing => {}
-                    Stand::Later => bail!("not now"),
-                    _ => break,
-                }
-            }
-        }
-        // Nothing changed for it: an older one is not told what stays.
-        self.heard(&next.on, next.number, vec![]);
-        Ok(())
-    }
-
     /// The first computer takes a list too, in its own loop.
     pub fn keeps_here(&self, own: Arc<crate::node::list::Lines>) {
         let _ = self.own.set(own);
@@ -374,7 +313,9 @@ impl Places {
                     this.hear(&registry);
                 }
                 if Instant::now() >= write.0 {
-                    let mut did = this.written_down();
+                    let mut did = this
+                        .written_down()
+                        .and_then(|()| this.says_again(&registry));
                     // The folders are read once, so this is asked once.
                     if did.is_ok() && !looked && this.own.get().is_some() {
                         did = this.look(folder);
@@ -414,13 +355,39 @@ impl Places {
             return false;
         }
         let waits = talking.tries.lock_ok().get(id).copied();
-        // What is another person's now is not said to it.
-        let mut news = next.rows.values().filter(|r| !r.settled());
         waits.is_none_or(|(at, wait)| at.elapsed() >= wait)
-            && (next.on.is_first()
-                || (!news.any(|r| foreign(registry, r.only, &r.on).is_some())
-                    && registry.may_speak(key)))
+            && (next.on.is_first() || registry.may_speak(key))
             && talking.now.lock_ok().insert(id.clone())
+    }
+
+    /// These are not in the list as it is said now.
+    fn hold_back(&self, next: &Next, apps: &BTreeSet<String>) -> bool {
+        self.change(|kept| {
+            let same = kept.lists.get(&next.on.id).map(|l| l.number) == Some(next.number);
+            let its = kept.apps.iter_mut().filter(|(app, _)| apps.contains(*app));
+            its.for_each(|(_, row)| row.held_back = true);
+            same
+        })
+    }
+
+    /// What was held back and may be said now is in a new list: its computer has
+    /// taken the one without it.
+    fn says_again(&self, registry: &Registry) -> Result<(), String> {
+        let rows = self.held().kept()?.apps.clone();
+        let may = |r: &Row| r.held_back && foreign(registry, r.only, &r.on).is_none();
+        for app in rows.into_iter().filter(|(_, r)| may(r)).map(|(app, _)| app) {
+            let mut held = self.held();
+            let mut kept = held.kept()?.clone();
+            let row = kept.apps.get(&app).filter(|r| r.held_back);
+            let Some(mut row) = row.cloned() else {
+                continue;
+            };
+            row.data = row.is_there();
+            row.choose(self.next(&mut kept, &row.on)?);
+            kept.apps.insert(app, row);
+            self.keep(&mut held, kept)?;
+        }
+        Ok(())
     }
 
     fn speaks(
@@ -431,11 +398,23 @@ impl Places {
         mut next: Next,
     ) {
         let id = next.on.id.clone();
-        for row in next.rows.values_mut() {
-            // It stays as it is there, and its plan is not said again.
-            if foreign(registry, row.only, &row.on).is_some() {
+        let mut back = BTreeSet::new();
+        next.rows.retain(|app, row| {
+            let theirs = foreign(registry, row.only, &row.on).is_some();
+            if theirs {
+                // It stays as it is there, and its plan is not said again.
                 row.plan = None;
             }
+            // A new choice waits, and the other apps do not wait with it.
+            let says = !theirs || row.settled();
+            if !says && !row.held_back {
+                back.insert(app.clone());
+            }
+            says
+        });
+        if !back.is_empty() && !self.hold_back(&next, &back) {
+            talking.now.lock_ok().remove(&id);
+            return;
         }
         let (this, registry) = (self.clone(), registry.clone());
         let (keys, all) = (keys.clone(), talking.clone());

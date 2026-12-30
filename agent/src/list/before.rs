@@ -1,14 +1,16 @@
 //! What 0.50 and 0.51 say and keep, in the words of today and back. There an
-//! app had an order of its own, one at a time, and the computer that keeps the
-//! home had a list of names (`site/modules.json`). No other code knows these
-//! words, and all of it goes when no computer needs it.
+//! app had an order of its own, one at a time. No other code knows these words.
+//!
+//! **Goes** with all that is for them (core/src/link/before.rs, `GOES_IN`).
 //!
 //! | theirs | ours |
 //! |---|---|
 //! | `talk::RUN`: an order, and how it stands | a list with one line, and its answer |
 //! | `placed.json`: a row with its order | a row with what is wanted of it |
 //! | `containers/orders.json`: one order | a line for each app it named |
-//! | `site/modules.json` of a home without NixOS | rows of the first computer |
+//!
+//! A home without NixOS is in none of it: no computer of ours kept one with
+//! 0.51, and 0.50 could not.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -86,7 +88,7 @@ impl Order {
         let only = |yes: bool| yes.then(|| app.clone()).into_iter().collect();
         let (put, goes) = match &line.wants {
             Wants::Plan(plan) => (Plan::read(plan)?, false),
-            Wants::Off => (crate::node::containers::nothing(""), true),
+            Wants::Off | Wants::Gone => (crate::node::containers::nothing(""), true),
             Wants::Stays => return Err("There is nothing to order".into()),
         };
         Ok(Self {
@@ -186,14 +188,10 @@ impl Said {
 
 const PLACED: &str = "placed.json";
 const ORDERS: &str = "containers/orders.json";
-const MODULES: &str = "home/site/modules.json";
 /// The version of `placed.json` that has what is wanted; before it had none.
 pub const VERSION: u32 = 2;
 
 const APPS: &str = "apps";
-/// The ones a home without NixOS had before it wrote down whose an app is.
-/// They were ours; any other was its own.
-const WERE_OURS: [&str; 4] = ["chat", "metube", "myspeed", "stirling-pdf"];
 
 /// None: there is no such file, or it is no JSON, which is for its reader to
 /// refuse.
@@ -225,46 +223,26 @@ pub fn files(data: &Path) -> Result<()> {
     if let Some(was) = read(&file)?.filter(|all| all.get("lines").is_none()) {
         write(&file, &lines(&was))?;
     }
-    let (file, picks) = (data.join(PLACED), data.join(MODULES));
-    let was = read(&file)?;
-    // One that cannot be read says so to its reader, and the picks wait for it.
-    if was.is_none() && file.try_exists()? {
-        return Ok(());
-    }
-    let new = was.as_ref().is_some_and(|all| all["version"].is_u64());
-    let mut all = match was {
-        Some(all) if new => all,
-        was => rows_of(&was.unwrap_or(json!({}))),
-    };
-    let its = read(&picks)?;
-    if let Some(its) = &its {
-        with_picks(&mut all, its);
-    }
-    if its.is_some() || (!new && file.try_exists()?) {
-        write(&file, &all)?;
-    }
-    if its.is_some() {
-        std::fs::remove_file(&picks).context(MODULES)?;
+    let file = data.join(PLACED);
+    if let Some(was) = read(&file)?.filter(|all| !all["version"].is_u64()) {
+        write(&file, &rows_of(&was))?;
     }
     Ok(())
 }
 
-/// The old words again, for the agent an update goes back to.
+/// The old words again, for the agent an update goes back to. A home without
+/// NixOS keeps its record as it is: it never had 0.51 (`whose` is its alone).
 pub fn files_back(data: &Path) -> Result<()> {
     let file = data.join(ORDERS);
     if let Some(all) = read(&file)?.filter(|all| all.get("lines").is_some()) {
         write(&file, &old(order(&all)))?;
     }
     let file = data.join(PLACED);
-    let Some(all) = read(&file)?.filter(|all| all["version"].is_u64()) else {
-        return Ok(());
-    };
-    // Its picks first: the old agent finds them, or this runs again.
-    let picks = data.join(MODULES);
-    if picks.parent().is_some_and(Path::is_dir) {
-        write(&picks, &picks_of(&all))?;
+    let ours = |all: &Value| all["version"].is_u64() && each(&all["whose"]).next().is_none();
+    match read(&file)?.filter(ours) {
+        Some(all) => write(&file, &old(orders_of(&all))),
+        None => Ok(()),
     }
-    write(&file, &old(orders_of(&all)))
 }
 
 fn old(mut all: Value) -> Value {
@@ -383,8 +361,7 @@ fn rows_of(was: &Value) -> Value {
             "values": if waits { order["values"].clone() } else { json!({}) },
             "since": since, "sent": order["sent"] == true, "done": done,
             "is": is, "why": why, "next": row["said"],
-            "runs": runs, "data": data,
-            "entered": row["entered"], "mark": row["mark"],
+            "data": data, "entered": row["entered"], "mark": row["mark"],
         });
         let new = each(&new).filter(|(_, v)| !v.is_null());
         apps.insert(
@@ -407,40 +384,7 @@ fn rows_of(was: &Value) -> Value {
     json!({ "version": VERSION, "lists": lists.collect::<Map<_, _>>(), (APPS): apps, "whose": {} })
 }
 
-/// The apps that were on at the first computer. What they are to run is made
-/// from their folders (controller/placed/own.rs); one that has a row is there.
-fn with_picks(all: &mut Value, picks: &Value) {
-    for (app, pick) in each(&picks["modules"]) {
-        let from = match &pick["from"] {
-            Value::Null if WERE_OURS.contains(&app.as_str()) => "daedalus",
-            from if from == "daedalus" => "daedalus",
-            // A word nobody knows: ours never takes the place of theirs.
-            _ => "own",
-        };
-        all["whose"][app] = json!(from);
-        if pick["enabled"] == true && all[APPS][app].is_null() {
-            all[APPS][app] = json!({
-                "name": app, "wanted": true, "since": 0, "done": 0, "is": Is::Coming,
-                "on": { "id": "first", "key": Bytes32([0; 32]), "name": "" },
-            });
-        }
-    }
-}
-
-fn picks_of(all: &Value) -> Value {
-    let first = |app: &str| {
-        let row = &all[APPS][app];
-        row["on"]["id"] == "first" && row["wanted"] == true
-    };
-    let of = each(&all["whose"]);
-    let of = of.map(|(app, from)| (app.clone(), json!({ "enabled": first(app), "from": from })));
-    json!({
-        "managedBy": daedalus_names::HOME, "version": 1, "modules": of.collect::<Map<_, _>>(),
-    })
-}
-
 fn orders_of(all: &Value) -> Value {
-    let others = each(&all[APPS]).filter(|(_, r)| r["on"]["id"] != "first");
     let row = |(app, r): (&String, &Value)| {
         let waits = r["since"].as_u64() > r["done"].as_u64();
         let order = json!({
@@ -448,7 +392,7 @@ fn orders_of(all: &Value) -> Value {
             "put": if r["wanted"] == true { r["plan"].clone() } else { Value::Null },
         });
         let row = json!({
-            "name": r["name"], "on": r["on"], "only": r["only"], "runs": r["runs"],
+            "name": r["name"], "on": r["on"], "only": r["only"], "runs": r["is"] == "runs",
             "data": r["data"], "done": r["done"], "entered": r["entered"], "mark": r["mark"],
             "order": if waits { order } else { Value::Null },
             "refused": if waits { Value::Null } else { r["why"]["says"].clone() },
@@ -456,7 +400,7 @@ fn orders_of(all: &Value) -> Value {
         });
         (app.clone(), row)
     };
-    Value::Object(others.map(row).collect())
+    Value::Object(each(&all[APPS]).map(row).collect())
 }
 
 #[cfg(all(test, feature = "controller"))]

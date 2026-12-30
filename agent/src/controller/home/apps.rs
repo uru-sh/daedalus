@@ -25,7 +25,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::controller::folders::{folders, Folders};
-use crate::controller::placed::{Folder, Own, Places};
+use crate::controller::placed::{Folder, Places};
 use crate::controller::placing::{cannot_carry, Placing};
 use crate::core::allow::Offer;
 use crate::core::facts::hostname;
@@ -417,8 +417,7 @@ fn unfit(
 
 /// The home, for its page.
 pub fn own(shared: &Shared, places: &Places) -> Result<OwnHome, String> {
-    let mut wanted = places.owns()?;
-    wanted.retain(|_, a| a.wanted);
+    let wanted = places.owns()?;
     let on: BTreeSet<_> = wanted.keys().cloned().collect();
     let report = shared.containers.get().unwrap_or_default();
     let opens = shared.front.report().apps;
@@ -431,20 +430,13 @@ pub fn own(shared: &Shared, places: &Places) -> Result<OwnHome, String> {
         let found = opens.iter().find(|o| o.id == id && o.computer.is_none());
         found.and_then(|o| o.address.clone())
     };
-    // It runs, and does not answer yet.
-    let how = |a: Own| match a.is {
-        Is::Runs => Is::Coming,
-        Is::Off => Is::Stuck,
-        is => is,
-    };
-    let says = |a: &Own| a.why.as_ref().map(|w| w.says.clone());
     let wanted = wanted.into_iter();
     let mut home = page(Stand {
         wanted: wanted
             .filter(|(id, _)| known(id).is_some())
-            .map(|(id, a)| {
-                let why = says(&a).or_else(|| wrong(&id));
-                (id, (how(a), why))
+            .map(|(id, (is, why))| {
+                let why = why.map(|w| w.says).or_else(|| wrong(&id));
+                (id, (is, why))
             })
             .collect(),
         runs: runs.clone(),
@@ -522,13 +514,12 @@ pub fn on_server(of: Server) -> OwnHome {
 /// NixOS has no other, and offers its other computers the same ones.
 pub fn placing(places: &Places) -> Result<Placing> {
     let here = places.owns().map_err(|e| anyhow!(e))?;
-    let here = |id: &str| here.get(id).is_some_and(|a| a.wanted);
     let can = || starters().iter().filter(|s| s.cannot.is_none());
     let all = chosen(can(), &tested::list());
     let images: BTreeMap<_, _> = all.into_iter().flat_map(|(_, i)| i).collect();
     let app = |s: &Starter| {
         let entry = json!({
-            "manifest": s.manifest, "enabled": here(&s.id), "folders": [], "settings": {},
+            "manifest": s.manifest, "enabled": here.contains_key(&s.id), "folders": [], "settings": {},
         });
         (s.id.clone(), entry)
     };
@@ -556,7 +547,7 @@ fn icon_of(id: &str) -> String {
 }
 
 struct Stand<'a> {
-    /// How each stands that does not run, and why.
+    /// How each stands, and why.
     wanted: BTreeMap<String, (Is, Option<String>)>,
     runs: BTreeSet<String>,
     doing: Option<String>,
@@ -585,6 +576,8 @@ fn page(of: Stand<'_>) -> OwnHome {
         let wanted = of.wanted.get(&s.id);
         let is = match of.runs.contains(&s.id) {
             true => Is::Runs,
+            // It does not answer yet.
+            false if wanted.is_some_and(|(is, _)| *is == Is::Runs) => Is::Coming,
             false => wanted.map_or(Is::Off, |(is, _)| *is),
         };
         let why = wanted.and_then(|(_, why)| why.clone());

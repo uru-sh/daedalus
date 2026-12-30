@@ -3,9 +3,10 @@
 //! controller/placed.rs, a computer's node/list.rs. Only apps are in it.
 //!
 //! **One list for each computer**, the home's own among them, signed for that
-//! computer by the key that holds the settings. It is whole: what it does not
-//! name is not wanted, so an app the home had there and has no line for is
-//! stopped. What it kept stays until a line says `forget`.
+//! computer by the key that holds the settings. What it does not name stays as it
+//! is: a home that lost its record, or has an old one back, stops nothing with
+//! its silence. What is to stop has a line that says so, and what it kept stays
+//! until a line says `forget`.
 //!
 //! **One line each way.** The home opens a talk (`talk::LIST`) and says the
 //! list. The computer says how every line stands, each time that changes, until
@@ -78,6 +79,8 @@ pub struct Line {
 #[serde(rename_all = "snake_case")]
 pub enum Wants {
     Off,
+    /// The home has no more to do with it: it stops, and is told of no more.
+    Gone,
     /// As it is there: the home does not know its plan (list/before.rs), or may
     /// not say it any more.
     Stays,

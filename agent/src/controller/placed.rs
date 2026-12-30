@@ -49,7 +49,7 @@ use crate::util::{write_atomic, Access, LockExt};
 
 mod own;
 mod say;
-pub use own::{Folder, Own};
+pub use own::Folder;
 
 pub const FILE: &str = "placed.json";
 const NUMBER: &str = "order-number";
@@ -100,6 +100,9 @@ struct Row {
     /// Its computer may have heard it.
     #[serde(default)]
     sent: bool,
+    /// The list was said without it: its computer is another person's now.
+    #[serde(default)]
+    held_back: bool,
     /// The number of the last choice whose end its computer said, and all
     /// below is how that was.
     #[serde(default)]
@@ -109,8 +112,6 @@ struct Row {
     why: Option<Why>,
     #[serde(default)]
     next: Option<String>,
-    #[serde(default)]
-    runs: bool,
     /// Something it kept may be there.
     #[serde(default)]
     data: bool,
@@ -123,8 +124,8 @@ struct Row {
     /// What it runs, to see that the catalog has another now (`mark`).
     #[serde(default)]
     mark: String,
-    /// Its folder is not in this home any more (own.rs), so the list has no
-    /// line for it.
+    /// Its folder is not in this home any more (own.rs), so its line says no
+    /// more than that.
     #[serde(default)]
     gone: bool,
 }
@@ -133,12 +134,15 @@ impl Row {
     fn settled(&self) -> bool {
         self.done >= self.since
     }
+    fn runs(&self) -> bool {
+        self.is == Is::Runs
+    }
     /// It is at its computer, or may be.
     fn is_there(&self) -> bool {
-        self.runs || self.data || (self.sent && !self.settled())
+        self.runs() || self.data || (self.sent && !self.settled())
     }
     fn choose(&mut self, number: u64) {
-        (self.since, self.sent) = (number, false);
+        (self.since, self.sent, self.held_back) = (number, false, false);
     }
 }
 
@@ -152,9 +156,10 @@ struct Told {
     /// Who it is for, also when nothing is in it.
     #[serde(default)]
     on: Option<Computer>,
-    /// The apps it has no line for any more, until that computer knows.
+    /// The apps the home has no more to do with there, each with the number of
+    /// the list that said so first, until that computer knows.
     #[serde(default)]
-    gone: BTreeSet<String>,
+    gone: BTreeMap<String, u64>,
     /// The last thing done at the computer itself that is in here.
     #[serde(default)]
     heard: u64,
@@ -354,11 +359,11 @@ impl Places {
             home: None,
             since: 0,
             sent: false,
+            held_back: false,
             done: 0,
             is: Is::Off,
             why: None,
             next: None,
-            runs: false,
             data: false,
             images: None,
             entered: BTreeSet::new(),
@@ -401,7 +406,7 @@ impl Places {
             (row.wanted, row.delete) = (false, delete);
             (row.plan, row.values) = (None, BTreeMap::new());
             // Nothing runs there, so there is nothing to wait for.
-            if !row.runs && !delete && !heard {
+            if !row.runs() && !delete && !heard {
                 (row.done, row.is, row.why, row.next) = (row.since, Is::Off, None, None);
             }
             kept.apps.insert(app.into(), row);
@@ -427,8 +432,8 @@ impl Places {
         kept.apps.remove(app);
         // It has the app still, and hears otherwise if it ever comes back: by
         // then another one may have it.
-        self.next(&mut kept, &on)?;
-        (kept.lists.entry(on.id).or_default().gone).insert(app.into());
+        let number = self.next(&mut kept, &on)?;
+        (kept.lists.entry(on.id).or_default().gone).insert(app.into(), number);
         self.keep(&mut held, kept)
     }
 
@@ -534,9 +539,9 @@ impl Places {
                     kept.apps.remove(&app);
                 }
             }
-            // One that is gone has no line, so nothing more is heard of it.
+            // Nothing more is heard of one that is gone.
             let mut its = (kept.apps.values()).filter(|r| r.on.id == on.id && !r.gone);
-            let all = its.all(Row::settled);
+            let all = its.all(|r| r.settled() || r.held_back);
             let list = kept.lists.entry(on.id.clone()).or_default();
             if all && list.number == number && list.done != number {
                 (list.done, changed) = (number, true);
@@ -562,7 +567,7 @@ impl Places {
                     Some(r) if r.wanted && !r.settled() => break,
                     Some(r) if r.wanted && *act >= r.since => {
                         tracing::info!(app, computer = on, "placed: taken off at its computer");
-                        (r.wanted, r.runs, r.is) = (false, false, Is::Off);
+                        (r.wanted, r.is) = (false, Is::Off);
                         (r.why, r.next, r.plan) = (None, None, None);
                         r.data = keeps.contains(app);
                         if !r.data {
@@ -626,14 +631,15 @@ fn settle(row: &mut Row, s: Seen) {
         row.images = app.map(containers::images).or(row.images.take());
     }
     row.values.clear();
-    match s.here {
-        Some(Here::Version(images)) => row.images = Some(images),
-        Some(Here::Off(_)) => (row.wanted, row.plan) = (false, None),
-        None => {}
+    if let Some(Here::Version(images)) = s.here {
+        row.images = Some(images);
+    }
+    // It is off there, whatever an older record of this home says of it.
+    if s.is == Is::Off {
+        (row.wanted, row.plan) = (false, None);
     }
     (row.done, row.is, row.why, row.next) = (row.since, s.is, s.why, s.next);
-    row.runs = s.is == Is::Runs;
-    row.data = row.runs || s.keeps;
+    row.data = row.runs() || s.keeps;
 }
 
 /// A record that cannot be read may say anything: then no app is turned on, or

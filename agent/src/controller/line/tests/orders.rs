@@ -62,10 +62,9 @@ pub fn say_home(placed: &Places, registry: &Registry) {
     });
     say("placed", &all.collect::<String>());
     let here = placed.owns().unwrap_or_default().into_iter();
-    let here = here.map(|(app, o)| {
-        let why = o.why.map(|w| w.says).unwrap_or_default();
-        let wanted = if o.wanted { "" } else { "not wanted" };
-        format!("{app} {:?} {wanted}{why};", o.is)
+    let here = here.map(|(app, (is, why))| {
+        let why = why.map(|w| w.says).unwrap_or_default();
+        format!("{app} {is:?} {why};")
     });
     say("own", &here.collect::<String>());
 }
@@ -104,11 +103,15 @@ pub fn told(
     };
     let done = match (what, &words[..]) {
         // `private`: person 1's alone; `empty`: nobody entered its value;
-        // `closed`: it says it needs no internet.
+        // `closed`: it says it needs no internet; `plain`: it asks for nothing.
         ("put", [app, on, more @ ..]) => {
             let on = computer(on);
             let value = !more.contains(&"empty");
-            let mut plan = notes(app, &on.name);
+            let mut plan = match more.contains(&"plain") {
+                true => own(app, &on.name),
+                false => notes(app, &on.name),
+            };
+            let value = value && !more.contains(&"plain");
             for run in plan.apps.values_mut().flat_map(|a| a.runs.values_mut()) {
                 run.without_internet = more.contains(&"closed");
             }

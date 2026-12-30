@@ -21,22 +21,15 @@ pub enum Folder {
     Gone,
 }
 
-/// How an app of the first computer stands.
-pub struct Own {
-    pub wanted: bool,
-    pub is: Is,
-    pub why: Option<Why>,
-}
-
 impl Places {
-    /// Every app that is or was wanted on the first computer.
-    pub fn owns(&self) -> Result<BTreeMap<String, Own>, String> {
+    /// Every app that is wanted on the first computer, and how it stands.
+    pub fn owns(&self) -> Result<BTreeMap<String, (Is, Option<Why>)>, String> {
         let rows = self.held().kept()?.apps.clone();
-        let own = rows.into_iter().filter(|(_, r)| r.on.is_first());
+        let own = rows.into_iter();
+        let own = own.filter(|(_, r)| r.on.is_first() && r.wanted);
         let own = own.map(|(app, r)| {
             let (is, _, why) = self.stands(&app, &r);
-            let wanted = r.wanted;
-            (app, Own { wanted, is, why })
+            (app, (is, why))
         });
         Ok(own.collect())
     }
@@ -73,7 +66,7 @@ impl Places {
     }
 
     /// The folders of the home against what is wanted here: an app whose folder
-    /// is gone has no line any more, and comes back with it.
+    /// is gone stops, and comes back with it.
     pub(super) fn look(&self, folder: fn(&str) -> Folder) -> Result<(), String> {
         let table = self.homes.table()?;
         let rows = self.held().kept()?.apps.clone();
@@ -90,14 +83,21 @@ impl Places {
                 Folder::Gone if !row.gone => {
                     let mut held = self.held();
                     let mut kept = held.kept()?.clone();
-                    self.next(&mut kept, &row.on)?;
+                    let number = self.next(&mut kept, &row.on)?;
+                    let list = kept.lists.entry(row.on.id.clone()).or_default();
+                    list.gone.insert(app.clone(), number);
                     if let Some(row) = kept.apps.get_mut(&app) {
                         row.gone = true;
                     }
                     self.keep(&mut held, kept)?;
                 }
                 Folder::Right(_) if row.gone => {
-                    self.change(|kept| kept.apps.get_mut(&app).map(|r| r.gone = false).is_some());
+                    self.change(|kept| {
+                        if let Some(list) = kept.lists.get_mut(&row.on.id) {
+                            list.gone.remove(&app);
+                        }
+                        kept.apps.get_mut(&app).map(|r| r.gone = false).is_some()
+                    });
                 }
                 Folder::Wrong(why) => tracing::warn!(app, why, "placed: left as it stands"),
                 _ => {}

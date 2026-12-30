@@ -8,10 +8,11 @@ use super::*;
 use daedalus_core::net::line::Asked;
 
 use crate::line::talk;
-use crate::list::before::{Order, Said, ORDER};
 use crate::list::LIST;
 use crate::net::Sock;
 use crate::node::front::{line, one_line};
+
+mod before;
 
 /// How often a home that waits hears that it is still being done.
 const ALIVE: Duration = Duration::from_secs(5);
@@ -39,38 +40,6 @@ impl Lines {
         };
         self.hear(&text, holder, &mut |answer| {
             sock.write_all(&one_line(answer)).is_ok()
-        });
-    }
-
-    /// The same from a home that knows no list: one order, in its own words
-    /// (list/before.rs).
-    fn talk_before(&self, asked: Asked, holder: Option<[u8; 32]>) {
-        let Ok(talk) = asked.yes() else {
-            return;
-        };
-        let mut sock = Sock::Line(talk);
-        let _ = sock.set_write_timeout(Some(SAY));
-        let Ok(text) = line(&mut sock, ORDER, SAY) else {
-            return;
-        };
-        let mut order = match Order::open(&text, &self.me) {
-            Ok(order) => order,
-            Err(e) => {
-                tracing::warn!(error = format!("{e:#}"), "list: not an order");
-                return;
-            }
-        };
-        let heard = Heard {
-            number: order.number,
-            heard: 0,
-            whole: false,
-            lines: order.lines(),
-            values: std::mem::take(&mut order.values),
-        };
-        let take = || Some(self.hear_from(order.by.0, heard.clone(), holder));
-        self.follow(&take, &mut |answer| {
-            let said = Said::of(&heard.lines, answer);
-            sock.write_all(&one_line(&said)).is_ok()
         });
     }
 

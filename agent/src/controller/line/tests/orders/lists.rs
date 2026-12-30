@@ -20,14 +20,19 @@ pub fn by_hand(
         seed => Identity::from_seed(hex::decode(seed).unwrap().try_into().unwrap()),
     };
     let number = number.parse().unwrap();
-    // `notes=5`: its line is of the list 5.
+    // `notes=5`: its line is of the list 5; `-notes=5`: that one ended it.
     let its = |app: &&str| {
         let (app, since) = app.split_once('=').unwrap();
+        let wants = match app.starts_with('-') {
+            true => Wants::Gone,
+            false => Wants::Plan(serde_json::to_value(notes(app, &on.name)).unwrap()),
+        };
+        let app = app.trim_start_matches('-');
         Line {
             thing: homes::thing(app),
             home: 2,
             since: since.parse().unwrap(),
-            wants: Wants::Plan(serde_json::to_value(notes(app, &on.name)).unwrap()),
+            wants,
             forget: false,
             had: None,
         }
@@ -154,7 +159,7 @@ fn what_is_taken_off_at_the_first_computer_stays_away() {
 /// Its folder is gone from the home: the app stops, and what it kept stays. One
 /// that somebody put there without the home is not the home's to stop.
 #[test]
-fn an_app_without_a_line_stops_and_keeps_its_data() {
+fn an_app_whose_folder_is_gone_stops_and_keeps_its_data() {
     let world = World::new("own-gone");
     let mut home = first(&world, &[]);
     home.tell("by_hand mine");
@@ -222,16 +227,142 @@ fn a_list_counts_once_and_an_older_one_changes_nothing() {
     // A newer list with the same line starts nothing.
     assert_eq!(list("101 home notes=100"), "101  100 Runs");
     assert!(node.is(APPS, &up("notes", 1)), "{:?}", node.all(APPS));
-    // And one without it stops it. Its data stays.
-    list("102 home");
+    // Nor does one that does not name it stop it, nor one that ended it before
+    // it was put there.
+    assert_eq!(list("102 home"), "102  100 Runs");
+    assert_eq!(list("103 home -notes=99"), "103  100 Runs");
+    assert!(node.is(APPS, &up("notes", 1)), "{:?}", node.all(APPS));
+    // One that says it is over does. Its data stays.
+    list("104 home -notes=104");
     node.wait(APPS, &format!("runs  {}", kept("notes")), 10);
     // One that did not start is no news in the next list, whatever changed there.
     let lacks = world.dir.join("a/containers/lacks");
     std::fs::write(&lacks, "memory").unwrap();
-    assert_eq!(list("103 home notes=103"), "103  103 Stuck");
+    assert_eq!(list("105 home notes=105"), "105  105 Stuck");
     std::fs::write(&lacks, "").unwrap();
-    assert_eq!(list("104 home notes=103"), "104  103 Stuck");
-    assert_eq!(list("105 home notes=105"), "105  105 Runs");
+    assert_eq!(list("106 home notes=105"), "106  105 Stuck");
+    assert_eq!(list("107 home notes=107"), "107  107 Runs");
+}
+
+/// One that waits for the internet is tried again when it is said again, and an
+/// older line does not end it.
+#[test]
+fn a_line_that_waits_for_the_internet_is_said_again() {
+    let (world, mut home, a, node) = two("list-waits");
+    let studio = on(&a, "studio");
+    let mut list = |with: &str| {
+        let before = home.all("listed").len();
+        home.tell(&format!("list {studio} {with}"));
+        let said = home.answer("listed", before, 30);
+        said.split_once(": ").unwrap().1.to_string()
+    };
+    let lacks = world.dir.join("a/containers/lacks");
+    std::fs::write(&lacks, "internet").unwrap();
+    assert_eq!(list("100 home notes=100"), "100  100 Coming");
+    assert_eq!(list("101 home -notes=99"), "101  100 Coming");
+    std::fs::write(&lacks, "").unwrap();
+    assert_eq!(list("102 home notes=100"), "102  100 Runs");
+    runs_there(&node);
+}
+
+/// The home's record is gone, or an old one is back: what it does not know any
+/// more runs on.
+#[test]
+fn a_home_that_lost_its_record_stops_nothing() {
+    let (world, mut home, a, node) = two("list-lost");
+    let studio = on(&a, "studio");
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", RUNS, 30);
+    let file = world.dir.join("home/placed.json");
+    let old = std::fs::read(&file).unwrap();
+    home.tell(&format!("put clock {studio}"));
+    has(&home, "placed", "clock Runs", 30);
+    let runs_on = |apps: &[&str]| {
+        quiet(3);
+        let last = node.all(APPS).last().cloned().unwrap();
+        for app in apps {
+            assert!(
+                last.contains(&format!("daedalus-{app}.web")),
+                "{app}: {last}"
+            );
+        }
+    };
+    home.kill();
+    std::fs::remove_file(&file).unwrap();
+    let mut home = world.home();
+    home.tell(&format!("version {studio} {NEW}"));
+    home.tell(&format!("put diary {studio}"));
+    has(&home, "placed", "diary Runs", 40);
+    runs_on(&["notes", "clock", "diary"]);
+    home.kill();
+    std::fs::write(&file, old).unwrap();
+    let mut home = world.home();
+    home.tell(&format!("version {studio} {NEW}"));
+    home.tell(&format!("put radio {studio}"));
+    has(&home, "placed", "radio Runs", 40);
+    runs_on(&["notes", "clock", "diary", "radio"]);
+}
+
+/// The same at the home's own computer.
+#[test]
+fn a_home_that_lost_its_record_stops_nothing_at_its_own_computer() {
+    let world = World::new("own-lost");
+    let mut home = first(&world, &[]);
+    home.tell("here notes");
+    home.wait("own", "notes Runs ;", 30);
+    home.kill();
+    std::fs::remove_file(world.dir.join("home/placed.json")).unwrap();
+    let mut home = first(&world, &[]);
+    home.wait("answers", "yes", 30);
+    home.tell("here diary");
+    home.wait("own", "diary Runs ;", 30);
+    quiet(3);
+    has(&home, APPS, "daedalus-diary.web", 1);
+    has(&home, APPS, "daedalus-notes.web", 1);
+}
+
+/// A record from before the app was given up here and put on another computer:
+/// it does not start here again, with no data. The app asks for nothing, so no
+/// missing value stops it by luck.
+#[test]
+fn an_old_record_starts_no_app_a_second_time() {
+    let (world, mut home, a, node) = two("list-twice");
+    let (b, studio) = (one(), on(&a, "studio"));
+    let laptop = on(&b, "laptop");
+    home.tell(&format!("put notes {studio} plain"));
+    home.wait("placed", RUNS, 30);
+    let file = world.dir.join("home/placed.json");
+    let old = std::fs::read(&file).unwrap();
+    // It leaves the home, and stops its copy when it is back.
+    home.tell(&format!("known {laptop}"));
+    has(&home, "placed", "notes Runs data+gone", 10);
+    home.tell("forget notes");
+    home.wait("placed", "", 5);
+    home.tell(&format!("known {studio} {laptop}"));
+    has(&node, APPS, "runs  folders /d", 40);
+    let mut other = world.node("b", &b, &world.at());
+    other.tell("apps_on -");
+    other.wait("way", "direct", 30);
+    home.tell(&format!("version {laptop} {NEW}"));
+    home.tell(&format!("put notes {laptop} plain"));
+    home.wait("placed", RUNS, 40);
+    home.kill();
+    std::fs::write(&file, old).unwrap();
+    let mut home = world.home();
+    home.tell(&format!("version {studio} {NEW}"));
+    home.tell(&format!("put diary {studio} plain"));
+    has(&home, "placed", "diary Runs", 40);
+    quiet(3);
+    // The home hears that it is not there, instead of what its record says.
+    has(
+        &home,
+        "placed",
+        "notes Stuck data It is not there any more",
+        5,
+    );
+    let last = node.all(APPS).last().cloned().unwrap();
+    assert!(!last.contains("daedalus-notes."), "{last}");
+    has(&other, APPS, "daedalus-notes.web", 1);
 }
 
 /// What it cannot read it says, and changes nothing.
@@ -303,6 +434,32 @@ fn a_line_that_is_stuck_waits_for_a_person() {
     assert!(!node.all(APPS).last().unwrap().contains("daedalus-notes"));
     home.tell(&format!("put notes {studio}"));
     has(&home, "placed", "notes Runs data", 30);
+}
+
+/// The computer is another person's now, so a private app waits. The others
+/// there do not wait with it, and it hears nothing of the private one.
+#[test]
+fn a_private_app_that_waits_holds_up_no_other() {
+    let (world, mut home, a, node) = two("list-private");
+    let studio = on(&a, "studio");
+    home.tell(&format!("put clock {studio}"));
+    has(&home, "placed", "clock Runs", 30);
+    node.kill();
+    home.tell(&format!("put notes {studio} private"));
+    has(&home, "placed", "notes Coming", 10);
+    home.tell(&format!("known {}", on(&a, "bob-studio")));
+    let node = world.node("a", &a, &world.at());
+    node.wait("way", "direct", 30);
+    home.tell("delete clock");
+    // Not marked as sent.
+    home.wait("placed", "notes Coming  ;", 40);
+    nothing_there(&node);
+    let there = std::fs::read_to_string(world.dir.join("a/containers/orders.json"));
+    assert!(!there.unwrap().contains("notes"));
+    // Theirs again, it is in a new list, for the computer took one without it.
+    home.tell(&format!("known {studio}"));
+    home.wait("placed", RUNS, 40);
+    node.wait(APPS, &up("notes", 1).replace("made 1", "made 2"), 5);
 }
 
 /// It was put somewhere else since: the choice from before does not take it

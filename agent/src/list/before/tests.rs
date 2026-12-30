@@ -98,66 +98,28 @@ fn the_record_of_the_home_goes_forward_and_back() {
     assert_eq!(again[APPS]["diary"], new[APPS]["diary"]);
 }
 
-/// The apps of a home without NixOS: whose they are, and which are on.
+/// An update of a home without NixOS that goes back does not lose what is on.
 #[test]
-fn the_picks_of_a_home_become_rows_and_come_back() {
-    let dir = at("picks");
-    let ours = WERE_OURS[1];
-    let was = json!({"managedBy": "x", "version": 1, "modules": {
-        (ours): {"enabled": true}, "mine": {"enabled": true}, "notes": {"enabled": false},
-        "new": {"enabled": true, "from": "daedalus"},
-        "away": {"enabled": true},
-    }});
-    put(&dir, MODULES, &was);
-    let done = json!({"runs": true, "data": true, "done": 5});
-    put(
-        &dir,
-        PLACED,
-        &json!({"away": row("away", Value::Null, done)}),
-    );
-    files(&dir).unwrap();
-    assert!(!dir.join(MODULES).exists());
-    let new = text(&dir, PLACED);
-    let whose = json!({(ours): "daedalus", "mine": "own", "notes": "own", "new": "daedalus",
-        "away": "own"});
-    assert_eq!(new["whose"], whose);
-    let first = |app: &str| new[APPS][app]["on"]["id"] == "first";
-    assert!(first(ours) && first("mine") && first("new"));
-    assert!(new[APPS]["notes"].is_null());
-    // Another computer has it: it is not started here too.
-    assert!(!first("away"));
-
-    // Cut after the record and before the picks went.
-    put(&dir, MODULES, &was);
-    files(&dir).unwrap();
-    assert_eq!(text(&dir, PLACED), new);
-
+fn a_home_that_a_computer_keeps_by_itself_keeps_its_record() {
+    let dir = at("own");
+    let all = json!({"version": VERSION, "lists": {}, "whose": {"mine": "own"},
+        (APPS): {"mine": {"on": {"id": "first"}, "wanted": true, "is": "runs"}}});
+    put(&dir, PLACED, &all);
     files_back(&dir).unwrap();
-    let picks = text(&dir, MODULES);
-    let on = |app: &str| picks["modules"][app]["enabled"] == true;
-    assert!(on(ours) && on("mine") && on("new") && !on("notes") && !on("away"));
-    let placed = text(&dir, PLACED);
-    assert_eq!(each(&placed).map(|(a, _)| a).collect::<Vec<_>>(), ["away"]);
     files(&dir).unwrap();
-    assert_eq!(text(&dir, PLACED)["whose"], new["whose"]);
+    assert_eq!(text(&dir, PLACED), all);
 }
 
-/// A record nobody can read says so to its reader, and the picks wait for it.
+/// A record nobody can read says so to its reader.
 #[test]
 fn a_record_that_cannot_be_read_is_left_alone() {
     let dir = at("unread");
     std::fs::write(dir.join(PLACED), "{").unwrap();
     std::fs::write(dir.join(ORDERS), "{").unwrap();
-    put(
-        &dir,
-        MODULES,
-        &json!({"modules": {"mine": {"enabled": true}}}),
-    );
     files(&dir).unwrap();
     files_back(&dir).unwrap();
     assert_eq!(std::fs::read_to_string(dir.join(PLACED)).unwrap(), "{");
     assert_eq!(std::fs::read_to_string(dir.join(ORDERS)).unwrap(), "{");
-    assert!(dir.join(MODULES).exists());
     assert!(!at("none").join(PLACED).exists());
 }
 

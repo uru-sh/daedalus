@@ -10,8 +10,12 @@
 //! nothing twice (`Containers::carry`). One line is worked on at a time, the
 //! oldest first.
 //!
-//! **What stops.** An app the list has no line for any more, and no other: one
-//! the home never named here is not the home's to stop.
+//! **What stops.** An app whose line says so. One the list does not name stays
+//! as it is, and one the home never put here is not the home's to stop.
+//!
+//! **An old line starts nothing.** A home with an older record back says lines
+//! that ended long ago. One this computer does not know, and that is no newer
+//! than the last list it took, it answers with how things are here.
 //!
 //! **It gives up** at the first no that waiting does not change, and when it was
 //! cut off three times. Then the line is stuck until it changes.
@@ -143,7 +147,7 @@ struct Entry {
     plan: Option<Plan>,
     #[serde(default)]
     forget: bool,
-    /// The list has no line for it any more.
+    /// The home has no more to do with it (`Wants::Gone`).
     #[serde(default)]
     gone: bool,
     #[serde(default)]
@@ -239,9 +243,9 @@ impl Kept {
 #[derive(Clone)]
 struct Heard {
     number: u64,
-    heard: u64,
-    /// It names all there is to be.
-    whole: bool,
+    /// None in an order: it was given by somebody who saw how its app stands
+    /// here.
+    heard: Option<u64>,
     lines: Vec<Line>,
     values: Values,
 }
@@ -378,8 +382,7 @@ impl Lines {
         let from = list.home.0;
         let heard = Heard {
             number: list.number,
-            heard: list.heard,
-            whole: true,
+            heard: Some(list.heard),
             lines: list.lines,
             values: list.values,
         };
@@ -416,7 +419,7 @@ impl Lines {
             let says = "It is still busy with what it was asked before.";
             return no(Word::Busy, says, self.seen(kept));
         }
-        let again = number == kept.number && said.whole;
+        let again = number == kept.number;
         if again && !kept.lines.values().any(Entry::waits_for_internet) {
             let (why, seen) = (None, self.seen(kept));
             return Answer { number, why, seen };
@@ -440,16 +443,14 @@ impl Lines {
         let mut next = kept.clone();
         let mut unused = Vec::new();
         next.number = said.number;
-        next.off.retain(|_, act| *act > said.heard);
-        let mut named = BTreeSet::new();
+        let heard = said.heard.unwrap_or(0);
+        next.off.retain(|_, act| *act > heard);
         for line in &said.lines {
             let Some(app) = rows::app_of(&line.thing).filter(|app| plain(app)) else {
                 tracing::warn!(thing = line.thing, "list: not an app");
                 continue;
             };
-            named.insert(app.to_string());
-            if !said.whole {
-                // An order was given by somebody who saw how it stands here.
+            if said.heard.is_none() {
                 next.off.remove(app);
             }
             if let Some(runs) = next.runs.as_mut().filter(|p| p.apps.contains_key(app)) {
@@ -458,13 +459,27 @@ impl Lines {
                 }
             }
             let had = kept.lines.get(app);
-            // Done here since, or worked on: a line counts once.
-            if had.is_some_and(|h| h.since >= line.since && !h.waits_for_internet()) {
+            // Done here since, or worked on: a line counts once. One that waits is
+            // said again.
+            let same = |h: &Entry| h.since == line.since && h.waits_for_internet();
+            if had.is_some_and(|h| h.since >= line.since && !same(h)) {
                 continue;
             }
-            let mut entry = match next.off.contains_key(app) {
-                true => Entry::new(&line.thing, line.since, Is::Off),
-                false => self.entry(kept, app, line, said.values.get(app)),
+            if matches!(line.wants, Wants::Gone) {
+                // The home never put it here, or nothing of it is left.
+                let Some(had) = had else { continue };
+                if !kept.has(app) && !self.runs.keeps(app) {
+                    unused.extend(had.brought.iter().map(|name| (app.into(), name.clone())));
+                    next.lines.remove(app);
+                    continue;
+                }
+            }
+            let mut entry = if next.off.contains_key(app) {
+                Entry::new(&line.thing, line.since, Is::Off)
+            } else if had.is_none() && line.since <= kept.number {
+                self.forgotten(kept, app, line)
+            } else {
+                self.entry(kept, app, line, said.values.get(app))
             };
             if entry.plan.is_none() {
                 let mut brought = std::mem::take(&mut entry.brought);
@@ -473,22 +488,22 @@ impl Lines {
             }
             next.lines.insert(app.into(), entry);
         }
-        let lost: Vec<_> = match said.whole {
-            true => kept.lines.keys().filter(|a| !named.contains(*a)).collect(),
-            false => vec![],
-        };
-        for app in lost {
-            let had = &kept.lines[app];
-            unused.extend(had.brought.iter().map(|name| (app.clone(), name.clone())));
-            if !kept.has(app) && !self.runs.keeps(app) {
-                next.lines.remove(app);
-            } else if !(had.gone && had.is.moves()) {
-                let mut entry = Entry::new(&had.thing, said.number, Is::Leaving);
-                entry.gone = true;
-                next.lines.insert(app.clone(), entry);
-            }
-        }
         (next, unused)
+    }
+
+    /// An old line of an app that is not known here: how it is, and nothing
+    /// done.
+    fn forgotten(&self, kept: &Kept, app: &str, line: &Line) -> Entry {
+        let mut e = Entry::new(&line.thing, line.since, Is::Off);
+        if matches!(line.wants, Wants::Plan(_)) {
+            e.is = Is::Stuck;
+            let says = "It is not there any more. Put it there again if you want it there.";
+            e.why = Some(Word::Old.says(says));
+        }
+        if kept.has(app) {
+            (e.is, e.why) = (Is::Runs, None);
+        }
+        e
     }
 
     /// What a line of the list that is new here asks.
@@ -507,8 +522,9 @@ impl Lines {
                 e.is = if kept.has(app) { Is::Runs } else { Is::Off };
                 return e;
             }
-            Wants::Off => {
+            Wants::Off | Wants::Gone => {
                 e.is = Is::Leaving;
+                e.gone = matches!(line.wants, Wants::Gone);
                 e.forget = line.forget;
                 return e;
             }
@@ -561,8 +577,8 @@ impl Lines {
         }
     }
 
-    /// How every line stands. One that is gone from the list is not the home's
-    /// any more, so nothing is said of it.
+    /// How every line stands. One that is gone is not the home's any more, so
+    /// nothing is said of it.
     fn seen(&self, kept: &Kept) -> Vec<Seen> {
         let all = kept.lines.iter().filter(|(_, e)| !e.gone);
         let seen = |(app, e): (&String, &Entry)| {

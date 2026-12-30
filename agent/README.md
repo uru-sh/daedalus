@@ -898,15 +898,17 @@ studio"). The home's own computer gets its apps the same way when it has no
 NixOS. `src/list.rs` is what the two say, `src/controller/placed.rs` the home's
 end and `src/node/list.rs` the computer's. Only apps are in it.
 
-- **Each computer has one list**: what the home wants there, whole, signed for
+- **Each computer has one list**: what the home wants there, signed for
   that computer by the key that holds the settings. It has a number that rises
   with each change, and an older one changes nothing. A computer that was away
   for a month gets one list. A line that did not change is not done again, so an
   app that failed does not start by itself.
 - **How each line stands is one of five words**: off, coming, runs, stuck,
   leaving. `next` says what happens now, `why` what is wrong and what helps.
-- **An app without a line stops, and what it kept stays** until a line says
-  `forget`. An app the home never put there is not touched.
+- **An app stops when its line says so, and what it kept stays** until a line says
+  `forget`. An app the list does not name runs on, so a home that lost its record,
+  or has an old one back, stops nothing. A line older than the last list a computer
+  took starts nothing there that it does not know.
 - **An app given up with its computer stops if that one ever comes back.** By then
   another computer may have it. What the old copy kept stays there.
 - **What was chosen is on disk first**: at the home (`placed.json`, for root and
@@ -927,8 +929,9 @@ end and `src/node/list.rs` the computer's. Only apps are in it.
   `private: true` in `module.json` keeps an app to the computers of the person
   who puts it there.
 - An agent from before the list gets one order for each app that changed, and a
-  home from before it still sends those: `src/list/before.rs`, and nothing else,
-  knows their words and the files of then.
+  home from before it still sends those: `src/list/before.rs` knows their words
+  and the files of then. All of it goes at once (`GOES_IN`,
+  `core/src/link/before.rs`).
 
 ## Opening an app
 

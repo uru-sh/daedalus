@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import subprocess
@@ -197,11 +198,13 @@ def case_folder():
     runs(m)
     m.succeed("su - ana -c 'daedalus-agent home start' 2>&1")
     m.wait_until_succeeds("su - ana -c 'daedalus-agent home' 2>&1", timeout=60)
-    # Picked, as a home of 0.51 wrote it down (agent/src/list/before.rs).
+    # Picked, as the home writes it down (agent/src/controller/placed.rs).
     site, kept = "/var/lib/daedalus-agent/home/site", ROWS.replace("board", "shelf")
     folder = f"{site}/apps/shelf"
-    picked = '{"managedBy": "daedalus", "version": 1, "modules": {"shelf": {"enabled": true}}}'
-    m.succeed(f"mkdir $(dirname {folder}) && echo '{picked}' > {site}/modules.json")
+    row = {"name": "shelf", "on": {"id": "first", "key": "A" * 43, "name": ""},
+           "wanted": True, "since": 0, "is": "coming"}
+    picked = json.dumps(dict(version=2, lists={}, whose=dict(shelf="own"), apps=dict(shelf=row)))
+    m.succeed(f"mkdir $(dirname {folder}) && echo '{picked}' > /var/lib/daedalus-agent/placed.json")
 
     def again(running):
         """The home reads its folders when it starts."""

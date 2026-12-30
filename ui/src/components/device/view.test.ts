@@ -24,6 +24,7 @@ it('says a full disk before all else, and what to do', () => {
     dot: 'bad',
     words: '/data is full',
     sub: 'Make room on it, and everything goes on by itself.',
+    at: { tab: 'machine', part: 'storage' },
   })
   expect(of([disk('Photos', 400e9)]).words).toBe('It cannot be kept awake')
 })

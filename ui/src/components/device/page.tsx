@@ -8,6 +8,14 @@ import type { NodeSystemData } from '../../lib/dashboard/node-system'
 import type { DevicePart, DeviceTab } from '../../lib/devices'
 import { since } from '../../lib/format'
 import { appleModel } from '../../lib/hardware/apple'
+import {
+  LookFrame,
+  lightStanding as lookLight,
+  lookStanding,
+  TryAgain,
+} from '../../look/computers/head'
+import { LookOverview } from '../../look/computers/overview'
+import { either, LOOK } from '../../look/on'
 import { later } from '../later'
 import { PageHead } from '../page'
 import { Inside, WayUp } from '../place-head'
@@ -38,24 +46,31 @@ const Setup = later(() => import('./setup'), 'Setup', <Subjects of={[5, 2, 3]} /
 // One device's page. The same parts whether the server says how it is or, on the device itself, its
 // own service does: then it is read live, stands without the server, and has what only it can do.
 
+const howItStands = either(standing, lookStanding)
+const First = either(Overview, LookOverview)
+
 type Shown = { tab: DeviceTab; part: DevicePart; askSantree: boolean }
 
 /** The head every device has: its name, how it is, and what it looks like on its first page. */
-export function Frame({
-  at,
-  state,
-  facts = [],
-  photo,
-  aside,
-  children,
-}: {
+type FrameProps = {
   at: At & { kind: 'device' }
   state: Standing | null
   facts?: string[]
-  photo?: { model?: string | null; hardware?: NodePolicy['hardware']; asleep?: boolean }
+  photo?: {
+    form?: string | null
+    model?: string | null
+    hardware?: NodePolicy['hardware']
+    asleep?: boolean
+  }
   aside?: ReactNode
   children: ReactNode
-}) {
+}
+
+export const Frame = either(OldFrame, ({ photo, facts: _, ...rest }: FrameProps) => (
+  <LookFrame {...rest} {...(photo === undefined ? {} : { shape: photo })} />
+))
+
+function OldFrame({ at, state, facts = [], photo, aside, children }: FrameProps) {
   const first = at.tab === 'overview'
   const how =
     state === null ? (
@@ -114,6 +129,7 @@ const TITLE: Record<DeviceTab, (os: string) => string> = {
 }
 
 const photoFrom = (d: NodeSystemData) => ({
+  form: d.telemetry?.machine.form ?? null,
   model:
     d.telemetry?.machine.board_product ??
     d.telemetry?.machine.model ??
@@ -151,7 +167,13 @@ export function FromServer({
   }
   const v: View = { d, here: null, claude, known: true }
   return (
-    <Frame at={at} state={standing(v)} facts={specs(d.status, d.telemetry)} photo={photoFrom(d)}>
+    <Frame
+      at={at}
+      state={howItStands(v)}
+      facts={specs(d.status, d.telemetry)}
+      photo={photoFrom(d)}
+      {...(LOOK && d.node.away === 'no-answer' ? { aside: <TryAgain /> } : {})}
+    >
       <Body v={v} tab={tab} part={part} askSantree={askSantree} />
     </Frame>
   )
@@ -159,6 +181,7 @@ export function FromServer({
 
 function lightStanding({ node: n }: NodeSystemData): Standing {
   if (n.state !== 'approved') return ENDED
+  if (LOOK) return lookLight(n)
   if (n.connected === null) return { dot: 'off', words: 'Nobody can say how it is now' }
   return n.connected
     ? { dot: 'ok', words: 'Open now' }
@@ -181,7 +204,7 @@ function Body({ v, tab, part, askSantree }: Shown & { v: View }) {
     case 'log':
       return v.here === null ? null : <LogTab lines={v.here.log} />
     default:
-      return <Overview v={v} />
+      return <First v={v} />
   }
 }
 
@@ -222,7 +245,10 @@ function Computers({ here, name, os, server, claude, ...shown }: OwnProps & { he
       !c.controller &&
       tab === 'overview' && (
         <section
-          className="mb-10 max-w-[34rem] rounded-2xl bg-raised p-5"
+          className={either(
+            'mb-10 max-w-[34rem] rounded-2xl bg-raised p-5',
+            'mb-10 max-w-[34rem] border-line border-y py-5',
+          )}
           data-place="device/let in"
         >
           <h2 className="m-0 mb-1 text-detail">See your home here</h2>
@@ -265,7 +291,7 @@ function Computers({ here, name, os, server, claude, ...shown }: OwnProps & { he
   const state: Standing =
     link.tone === 'bad' || link.tone === 'warn'
       ? { dot: link.tone, words: link.title, ...(link.sub === '' ? {} : { sub: link.sub }) }
-      : standing(v)
+      : howItStands(v)
   return (
     <Frame at={at} state={state} facts={specs(d.status, d.telemetry)} photo={photoFrom(d)}>
       {letIn}

@@ -318,20 +318,20 @@ fn the_plan_and_the_owner_both_open_it() {
         &o.send(&from("pictures.example.org", "GET /", &with)),
     );
     // It is not `keyed`, whatever its name says.
+    let o = open();
     for who in [Who::Devices, Who::Invited, Who::Everyone] {
         o.front.here(vec![App {
             who,
             ..keyed("photos", &o.photos)
         }]);
-        let got = o.send(&from(NAME, "GET /", &format!("X-Door-Key: {key}\r\n")));
-        o.refuses(&format!("{who:?}"), &got);
+        o.refuses(&format!("{who:?}"), &o.get("/", ""));
     }
     // An app without a name there cannot be opened, nor one that is not here.
     o.front.here(vec![installed("photos", &o.photos)]);
     assert!(o.front.open_address("photos").is_err());
     assert!(o.front.open_address("nothing").is_err());
     o.front.here(vec![keyed("photos", &o.photos)]);
-    o.refuses("the old key", &o.get("/", ""));
+    o.takes("as it was", &o.get("/", ""));
 }
 
 #[test]

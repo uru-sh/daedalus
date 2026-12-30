@@ -59,9 +59,9 @@ struct Starter {
     /// its other apps.
     on_server: bool,
     manifest: Value,
-    /// The versions of the home's own folders, for one of those. The tested
-    /// list says the others', and it can be another at each look: which image
-    /// an app gets is never kept here.
+    /// The versions the folders say themselves, for one that does and for the
+    /// home's own. The tested list says the others', and it can be another at
+    /// each look: which image an app gets is never kept here.
     own: Option<Arc<List>>,
     /// Why it runs in no home without NixOS as it is.
     cannot: Option<String>,
@@ -153,7 +153,7 @@ impl Starter {
                 .sum(),
             on_server: false,
             manifest: folders.manifests[&app.id].clone(),
-            own: own.then(|| Arc::clone(&folders.versions)),
+            own: (own || entry.versions.is_some()).then(|| Arc::clone(&folders.versions)),
             cannot: None,
             says: folders.says(entry),
         };

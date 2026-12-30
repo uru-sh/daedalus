@@ -19,6 +19,13 @@ pub(crate) fn badge() -> Value {
     manifests(&mut index).remove("badge").unwrap()
 }
 
+/// Two apps as they were once: what a plan is made of is not the catalog's to
+/// change, and either may leave it.
+pub(crate) fn two() -> BTreeMap<String, Value> {
+    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/folders");
+    manifests(&mut Root::on_disk(From::Daedalus, &at).walk())
+}
+
 /// Notes with a part for assistants, which asks for a key and a file.
 pub(crate) fn notes_with_tools() -> Value {
     let mut index = with(|app| {

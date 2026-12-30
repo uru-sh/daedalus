@@ -83,9 +83,10 @@ fn home(name: &str) -> Home {
 }
 
 fn module(id: &str) -> Value {
-    let catalog = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/modules");
-    let mut ours = Root::on_disk(From::Daedalus, &catalog).walk();
-    if let Some(folder) = folder::manifests(&mut ours).remove(id) {
+    // As it was once: the one of the catalog may leave it.
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/folders");
+    let mut kept = Root::on_disk(From::Daedalus, &kept).walk();
+    if let Some(folder) = folder::manifests(&mut kept).remove(id) {
         return folder;
     }
     let source = read(&format!("../../nix/modules/{id}/module.json"));

@@ -25,8 +25,8 @@ put() {
 }
 built() { # what was changed
   echo "== $1"
-  # As whoever takes one out does: what the list says of it goes too.
-  ./dev fix guards knowledge >/dev/null || true
+  # As whoever takes one out does: what is written from the folders is written again.
+  ./dev fix guards knowledge agent-generated >/dev/null || true
   # shellcheck disable=SC2086
   if ./dev check $builds; then echo "ok       $1"; else
     echo "FAILED   $1"

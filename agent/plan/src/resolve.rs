@@ -1044,8 +1044,7 @@ mod tests {
     /// A site with every app of the catalog that is only data.
     fn site() -> Value {
         let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/modules");
-        let ours = daedalus_folders::Root::on_disk(daedalus_folders::From::Daedalus, &catalog);
-        let folders = crate::folder::manifests(&mut ours.walk());
+        let folders = crate::folder::tests::two();
         let mut modules = Map::new();
         let mut images = Map::new();
         let mut apps = Map::new();

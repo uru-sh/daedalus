@@ -179,8 +179,8 @@ let
         version = 4;
         machine = "desk";
         timezone = "Europe/Lisbon";
-        homes = lib.mapAttrs' (
-          id: a: lib.nameValuePair "app/${id}#${lib.head (lib.attrNames a.runs)}" 1
+        homes = lib.concatMapAttrs (
+          id: a: lib.mapAttrs' (run: _: lib.nameValuePair "app/${id}#${run}" 1) a.runs
         ) apps;
         inherit apps;
       }

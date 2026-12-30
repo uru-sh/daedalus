@@ -1,12 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useNow } from '../../components/poll'
 import { MadeOf } from '../../components/server/made-of'
-import {
-  useBroke,
-  useDisks,
-  useHost,
-  usePools,
-} from '../../components/server/reads'
+import { useBroke, useDisks, useHost, usePools } from '../../components/server/reads'
 import { page } from '../../components/server/to'
 import { useModules } from '../../components/tab-status'
 import { Button } from '../../components/ui/button'
@@ -14,6 +9,7 @@ import { Parts } from '../../components/viz'
 import { cn } from '../../lib/cn'
 import { bytes, num, pct } from '../../lib/format'
 import { ownerTo, timeOf, whenOf } from '../../lib/home'
+import { allPages } from '../../lib/places'
 import { FULL, poolName } from '../../lib/pools'
 import { useRestart } from '../../modules/system/view/use-restart'
 import { OwnerPicture } from '../face'
@@ -148,7 +144,11 @@ function Processor() {
     >
       <div className="mt-2.5 mb-3 flex flex-wrap items-baseline justify-between gap-x-6">
         <span className="text-muted-foreground text-ui">
-          <b className={cn(BIG, 'mr-1 text-foreground')}>{pct(host?.cpuPct)}</b>
+          {host === null ? (
+            <Open w={64} h={24} className="my-1.5" />
+          ) : (
+            <b className={cn(BIG, 'mr-1 text-foreground')}>{pct(host.cpuPct)}</b>
+          )}
           {host?.cores != null && `of ${num(host.cores)} threads`}
         </span>
         {high != null && (
@@ -186,7 +186,13 @@ function Processor() {
 function Filled() {
   const { value: d, failed } = usePools()
   if (d === null) {
-    if (!failed) return null
+    if (!failed)
+      return (
+        <Part title="What fills it" place="computers/home#What fills it">
+          <Open w="100%" h={16} className="mt-4" />
+          <Open w={360} h={12} className="mt-3.5" />
+        </Part>
+      )
     return (
       <Part title="What fills it" place="computers/home#What fills it">
         <FailedPart
@@ -221,10 +227,15 @@ function Filled() {
 }
 
 function Disks() {
-  const pools = usePools().value
+  const { value: pools, failed } = usePools()
   const read = useDisks().value
   const now = useNow(true)
-  if (pools === null) return null
+  if (pools === null)
+    return failed ? null : (
+      <Part title="Disks" place="computers/home#Disks">
+        <Open w="100%" h={176} className="mt-3" />
+      </Part>
+    )
   const disks = read?.disks ?? []
   const bad = disks.filter((d) => d.passed === false)
   const last = disks.flatMap((d) => {
@@ -292,12 +303,13 @@ const DISK_LINE = 'flex min-h-11 items-center justify-between gap-5 py-2 text-ui
 function AppsOnIt() {
   const modules = useModules()
   const { tiles } = useTiles(modules)
+  const all = allPages(modules).find((p) => p.key === 'apps:apps')
   if (tiles === null || tiles.length === 0) return null
   return (
     <Part
       title="Apps on it"
       place="computers/home#Apps on it"
-      aside={<All to={{ to: '/apps' }}>{`All ${num(tiles.length)}`}</All>}
+      aside={all && <All to={all.to}>{`All ${num(tiles.length)}`}</All>}
     >
       <ul className="m-0 mt-4 flex list-none flex-wrap gap-x-[22px] gap-y-4 p-0">
         {tiles.map(({ owner, down, href }) => {
@@ -327,4 +339,3 @@ function AppsOnIt() {
     </Part>
   )
 }
-

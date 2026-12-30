@@ -34,8 +34,8 @@ export function RestartButton({
       >
         <p className="m-0">
           Everything on it stops for a couple of minutes.{' '}
-          <b className="font-medium text-foreground">Names stop working in the whole house</b>:
-          Pi-hole runs here, so no phone or computer finds an address until it is back.
+          <b className="font-medium text-foreground">Names stop working in the whole house</b>: they
+          are answered here, so no phone or computer finds an address until it is back.
         </p>
         <p className="m-0 mt-2.5">
           {containers === null ? 'Every app stops' : `All ${num(containers)} containers stop`} and

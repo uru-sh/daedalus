@@ -26,18 +26,24 @@ const mbps = (n: number) => `${num(n, n < 10 ? 1 : 0)} Mbps`
 
 export function Now() {
   const { value: host, failed } = useHost()
-  const memory = useMemory().value
-  const net = useNetwork().value
-  const runs = useRuns().value
+  const { value: memory, failed: noMemory } = useMemory()
+  const { value: net, failed: noNet } = useNetwork()
+  const { value: runs, failed: noRuns } = useRuns()
   const restart = runs?.runs.find((r) => /reboot/.test(r.id) && r.nextAt !== null)?.nextAt ?? null
   const hot = Math.max(0, ...(host?.temps.map((t) => t.value) ?? []))
   const far = net?.hops.filter((h) => h.rttMs !== null).at(-1)
   const rows: Known[] = [
-    ...(hot === 0 ? [] : [{ k: 'Temperature', v: `${hot.toFixed(0)} °C`, bad: hot >= 75 }]),
-    ...(memory?.used == null || memory.total === null
-      ? []
-      : [{ k: 'Memory', v: amount({ used: memory.used, total: memory.total }) }]),
-    ...(host?.pressure.io == null
+    ...(host === null
+      ? [{ k: 'Temperature', v: null }]
+      : hot === 0
+        ? []
+        : [{ k: 'Temperature', v: `${hot.toFixed(0)} °C`, bad: hot >= 75 }]),
+    ...(memory === null && !noMemory
+      ? [{ k: 'Memory', v: null }]
+      : memory?.used == null || memory.total === null
+        ? []
+        : [{ k: 'Memory', v: amount({ used: memory.used, total: memory.total }) }]),
+    ...(host !== null && host.pressure.io === null
       ? []
       : [
           {
@@ -47,15 +53,27 @@ export function Now() {
                 Waiting for the disk
               </Why>
             ),
-            v: pct(host.pressure.io, 1),
+            v: host === null ? null : pct(host.pressure.io, 1),
           },
         ]),
+    ...(net === null && !noNet
+      ? [
+          { k: 'Down', v: null },
+          { k: 'Up', v: null },
+        ]
+      : []),
     ...(net?.wire.inMbps == null ? [] : [{ k: 'Down', v: mbps(net.wire.inMbps) }]),
     ...(net?.wire.outMbps == null ? [] : [{ k: 'Up', v: mbps(net.wire.outMbps) }]),
     ...(far?.rttMs == null ? [] : [{ k: 'Internet answers in', v: `${num(far.rttMs)} ms` }]),
-    ...(host?.uptimeSeconds == null ? [] : [{ k: 'On for', v: long(host.uptimeSeconds) }]),
+    ...(host === null
+      ? [{ k: 'On for', v: null }]
+      : host.uptimeSeconds === null
+        ? []
+        : [{ k: 'On for', v: long(host.uptimeSeconds) }]),
     ...(runs === null
-      ? []
+      ? noRuns
+        ? []
+        : [{ k: 'Restarts by itself', v: null }]
       : [{ k: 'Restarts by itself', v: restart === null ? 'Not planned' : timeOf(restart) }]),
   ]
   return (
@@ -84,7 +102,17 @@ export function Copies() {
     () => (d === null || pools === null ? null : alone(pools.pools, pools.datasets, d.pairs)),
     [d, pools],
   )
-  if (d === null && !failed) return null
+  if (d === null && !failed)
+    return (
+      <Part title="Copies" place="computers/home#Copies">
+        <Knowns
+          rows={[
+            { k: 'Last copy', v: null },
+            { k: 'To', v: null },
+          ]}
+        />
+      </Part>
+    )
   const ends = d?.pairs.map((p) => p.targetAt) ?? []
   const at = ends.length > 0 && ends.every((t) => t !== null) ? Math.min(...ends) : null
   const to = pools?.pools.find((p) => d?.pairs[0]?.target.startsWith(`${p.name}/`))

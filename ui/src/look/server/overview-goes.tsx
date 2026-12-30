@@ -73,7 +73,7 @@ export function GoesOn() {
           ? 'Every app'
           : loud === 0
             ? 'No errors'
-            : `Errors from ${num(loud)} ${loud === 1 ? 'app' : 'apps'}`,
+            : `Errors from ${num(loud)} app${loud === 1 ? '' : 's'}`,
       value: errors === null ? undefined : `${num(errors)} in the last hour`,
     },
     {

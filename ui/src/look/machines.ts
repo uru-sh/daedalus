@@ -2,6 +2,7 @@ import { dots } from '../../../look/dots'
 import laptop from '../../../look/icons/computer-laptop.txt?raw'
 import pc from '../../../look/icons/computer-pc.txt?raw'
 import phone from '../../../look/icons/computer-phone.txt?raw'
+import server from '../../../look/icons/computer-server.txt?raw'
 import tablet from '../../../look/icons/computer-tablet.txt?raw'
 
 // A machine by our own drawing, for the pages that still show it as a file: 32 dots in the middle of
@@ -14,6 +15,7 @@ const file = (text: string) => {
 }
 
 export const MACHINES: Record<string, { src: string; invert: boolean }> = {
+  box: file(server),
   windows: file(pc),
   linux: file(pc),
   macos: file(laptop),

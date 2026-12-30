@@ -147,7 +147,7 @@ export function DotColumns({
   const max = Math.max(...points.map((p) => p.value), 0.0001)
   return (
     // A few columns stay slim; a month of them fills the line.
-    <div className="relative select-none" style={n < 24 ? { maxWidth: n * 34 } : undefined}>
+    <div className="relative select-none" style={n < 10 ? { maxWidth: n * 34 } : undefined}>
       <Drawn
         rows={rows}
         draw={(pen, w) => {

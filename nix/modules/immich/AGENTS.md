@@ -14,6 +14,8 @@ Photo backup, with search by content and faces.
 - **Its sign-in is not made from here.** The client is in the app's own settings. At the identity
   provider it needs three redirect addresses: `app.immich:///oauth-callback` for the phone, and
   `/auth/login` and `/user-settings` of its own address.
+- **Its own nightly copy of the database fails on Postgres 19** with 3.4.3 ("Unsupported PostgreSQL version"), and nothing
+  says so but its log. Immich 4 takes 19 (`database-backup.service.ts`).
 
 ## Decided
 

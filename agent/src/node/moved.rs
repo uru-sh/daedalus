@@ -45,10 +45,13 @@ const FIVE: [&str; 5] = ["settings", "sign-in", "database", "door", "builds"];
 /// had switched off.
 pub fn files(path: &Path) -> Result<()> {
     config(path)?;
-    match std::fs::remove_file(path.with_file_name("jobs.json")) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e).context("removing jobs.json"),
-        _ => Ok(()),
+    let jobs = path.with_file_name("jobs.json");
+    // Asked first: on NixOS the folder is read-only, and there even removing
+    // what is not there is an error (tests/older-computer-vm.py).
+    if !jobs.try_exists()? {
+        return Ok(());
     }
+    std::fs::remove_file(jobs).context("removing jobs.json")
 }
 
 /// The config.toml at `path` alone: what `install` and `pair` ask for too,

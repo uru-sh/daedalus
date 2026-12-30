@@ -19,6 +19,13 @@ pub(crate) fn badge() -> Value {
     manifests(&mut index).remove("badge").unwrap()
 }
 
+#[path = "../../tests/folders/mod.rs"]
+mod once;
+
+pub(crate) fn once() -> BTreeMap<String, Value> {
+    manifests(&mut once::index())
+}
+
 /// Notes with a part for assistants, which asks for a key and a file.
 pub(crate) fn notes_with_tools() -> Value {
     let mut index = with(|app| {

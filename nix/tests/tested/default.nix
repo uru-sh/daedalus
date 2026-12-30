@@ -63,10 +63,11 @@ assert !(builtins.tryEval (one pin (thing // { builds.linux-x64.digest = "sha256
 assert !(builtins.tryEval (read "linux-x64" (list // { format = 2; }))).success;
 # Each is an image the public catalog names.
 assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attrNames shipped);
-# Nothing else is in the list but the Linux of the Mac, and every folder of ours
-# has a version there. A part of one that has none is left out.
-assert lib.all (id: shipped ? ${id} || id == "mac-linux") (lib.attrNames list.things);
-assert lib.all (app: thingsOf app == { } || shipped ? ${app.id}) folders.apps;
+# Every app that is a folder has a version there, or brings its own. A part of one
+# that has none is left out, and what the list says of one that is gone stays.
+assert lib.all (
+  app: thingsOf app == { } || shipped ? ${app.id} || builtins.pathExists (app.dir + "/versions.json")
+) folders.apps;
 # A host's own choice stands; where it made none, the proven one.
 assert lib.all (pin: images.${pin} == locked.${pin} or shipped.${pin}) (lib.attrNames shipped);
 assert lib.all (pin: images.${pin} == locked.${pin}) (lib.attrNames locked);

@@ -10,7 +10,7 @@ shape of the plan must describe all four.
 | `two-homes.json` | Two computers in two places, two domains |
 | `strangers-linux.json` | A Linux with no domain and no router access |
 
-Each has the same three catalog apps: Stirling-PDF needs nothing, Ryot needs a
+Each has the same three catalog apps: one needs nothing, Ryot needs a
 database, Calibre-Web has a large library.
 
 - `computers`: `folder` is the one Daedalus folder on that computer.

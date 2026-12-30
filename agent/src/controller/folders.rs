@@ -24,8 +24,8 @@ pub struct Folders {
     pub index: Index,
     /// What the resolver reads for each, by ID.
     pub manifests: BTreeMap<String, Value>,
-    /// What the home's own say of their versions, as the tested list says it
-    /// of ours. It is never fetched, so it has no day.
+    /// What the folders say themselves of their versions, as the tested list
+    /// says it of the others. It is never fetched, so it has no day.
     pub versions: Arc<List>,
 }
 
@@ -90,12 +90,11 @@ impl Folders {
         let ours = Root::packed(From::Daedalus, ours);
         let mut index = home_of(Root::others(&BTreeMap::new()), ours, own, written);
         let manifests = folder::manifests(&mut index);
-        let own = index.apps.values().filter(|e| e.from == From::Own);
         let versions = List {
             format: FORMAT,
             made: String::new(),
             until: String::new(),
-            things: own.flat_map(folder::versions).collect(),
+            things: index.apps.values().flat_map(folder::versions).collect(),
         };
         Self {
             index,

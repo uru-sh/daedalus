@@ -101,8 +101,8 @@ the switch, and never changes it.
 
 The spine — everything above but the leaves (factorio, garage,
 intel-gpu-exporter, memos, verdaccio, wg-easy) — is
-switched on in `example-host/`, with `stirling-pdf`, a folder with an `app.json`,
-as the one example leaf, so a host made from it is a box with a control plane to log
+switched on in `example-host/`, with one app that is a
+folder with an `app.json` as the example leaf, so a host made from it is a box with a control plane to log
 in to. `nix/tests/all-modules` switches on the other leaves.
 
 ## Importing it

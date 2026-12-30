@@ -5,6 +5,8 @@
 //! What goes with the data: the app's folders in the Daedalus folder with the
 //! copy an update left there, its
 //! secrets and their notes, its networks, and its images no other app uses.
+//! An app whose folder the home has no more leaves its data and its secrets,
+//! and nothing else (`forget`).
 //! A folder a person picked is not Daedalus's: only the record of where it is
 //! goes. It is written down first, so a cut anywhere is finished at the next
 //! look (`recover`).
@@ -68,9 +70,34 @@ impl<M: Machine> Containers<M> {
         all.into_iter().collect()
     }
 
-    /// Why its data cannot go, if so: nothing is stopped then.
-    fn stands(&mut self, app: &str) -> Result<(), String> {
-        for dir in self.own_folders(app)? {
+    /// The apps that do not run and left more than their data.
+    pub(super) fn leaves(&self) -> Vec<String> {
+        let root = self.m.root();
+        let cache = |app: &str| places::home(&root, app, Kind::Cache) + "/";
+        let made = self.state.folders.iter();
+        let made = made.filter(|(at, made)| at.starts_with(&cache(&made.app)));
+        let before = self.state.previous.iter().flat_map(|p| p.apps.keys());
+        let all = made.map(|(_, made)| &made.app).chain(before);
+        let all: BTreeSet<&String> = all.filter(|app| !self.runs(app)).collect();
+        all.into_iter().cloned().collect()
+    }
+
+    /// The home has no such app any more: what it can make again goes, and
+    /// its images. Its data waits for it.
+    pub(super) fn let_go(&mut self, app: &str) -> Result<(), String> {
+        let [_, cache] = self.own_folders(app)?;
+        if self.runs(app) {
+            return Err(format!("{app} runs, so nothing of it was removed"));
+        }
+        self.no_way_back(app)?;
+        self.stands(app, std::slice::from_ref(&cache))?;
+        self.clear(&cache)?;
+        self.save()
+    }
+
+    /// Why one of these folders of it cannot go, if so: nothing is stopped then.
+    fn stands(&mut self, app: &str, dirs: &[String]) -> Result<(), String> {
+        for dir in dirs {
             let user = self
                 .state
                 .current
@@ -80,7 +107,7 @@ impl<M: Machine> Containers<M> {
                     let uses = |name: &String, f| {
                         let places = BTreeMap::new();
                         daedalus_plan::places::find(&self.m.root(), &places, id, name, f)
-                            .is_ok_and(|found| render::overlap(&found.path, &dir))
+                            .is_ok_and(|found| render::overlap(&found.path, dir))
                     };
                     *id != app && a.folders.iter().any(|(name, f)| uses(name, f))
                 });
@@ -90,10 +117,10 @@ impl<M: Machine> Containers<M> {
                     a.name
                 ));
             }
-            if let Look::Other(what) = self.m.look(&dir) {
+            if let Look::Other(what) = self.m.look(dir) {
                 return Err(format!("{dir} {what}, so it is left as it is"));
             }
-            if let Some(at) = self.m.mounted_in(&dir) {
+            if let Some(at) = self.m.mounted_in(dir) {
                 return Err(format!(
                     "another disk is connected at {at}, in its folder: disconnect it first"
                 ));
@@ -133,7 +160,8 @@ impl<M: Machine> Containers<M> {
         for at in self.picked(app)? {
             said += &format!(" {at} is yours and stays in either case.");
         }
-        if let Err(why) = self.stands(app) {
+        let dirs = self.own_folders(app)?;
+        if let Err(why) = self.stands(app, &dirs) {
             said += &format!(" Its data cannot go now: {why}.");
         }
         Ok(said)
@@ -165,7 +193,8 @@ impl<M: Machine> Containers<M> {
         let name = name.map_or(app.to_string(), |a| a.name.clone());
         let picked = self.picked(app)?;
         if data {
-            self.stands(app)?;
+            let dirs = self.own_folders(app)?;
+            self.stands(app, &dirs)?;
         }
         self.state.removing = Some(Removing {
             app: app.into(),
@@ -215,21 +244,50 @@ impl<M: Machine> Containers<M> {
         Ok(true)
     }
 
+    /// One of an app's own folders and all in it, gone.
+    fn clear(&mut self, dir: &str) -> Result<(), String> {
+        if self.m.look(dir) != Look::Nothing {
+            // As the apps' own user, whose files they are: a link an app
+            // left in it is removed, and never followed.
+            let gone = ["unshare", "rm", "-rf", "--one-file-system", "--", dir];
+            self.m
+                .podman(&gone.map(String::from), None, WIPE)
+                .map_err(|e| format!("not all of {dir} is gone: {e}"))?;
+            // What holds every app's, once it is empty; it stays while it is not.
+            let over = dir.rsplit_once('/').map_or("", |(over, _)| over);
+            let _ = self.podman(&["unshare", "rmdir", "--", over]);
+        }
+        let inside = format!("{dir}/");
+        (self.state.folders).retain(|at, _| at != dir && !at.starts_with(&inside));
+        Ok(())
+    }
+
+    /// An app that is off, and all it kept, gone.
+    pub(super) fn delete(&mut self, app: &str) -> Result<(), String> {
+        // Nothing goes back to an app whose data is gone.
+        self.no_way_back(app)?;
+        self.wipe(app)
+    }
+
+    /// The plan before this one goes when it names `app`, and with it the
+    /// images nobody else uses.
+    fn no_way_back(&mut self, app: &str) -> Result<(), String> {
+        let had = self.state.previous.as_ref();
+        if had.is_some_and(|p| p.apps.contains_key(app)) {
+            self.state.previous = None;
+            self.save()?;
+            if let Some(plan) = self.state.current.clone() {
+                self.prune(&plan)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Everything an app that is off kept here.
     pub(super) fn wipe(&mut self, app: &str) -> Result<(), String> {
-        self.stands(app)?;
-        for dir in self.own_folders(app)? {
-            if self.m.look(&dir) != Look::Nothing {
-                // As the apps' own user, whose files they are: a link an app
-                // left in it is removed, and never followed.
-                let gone = ["unshare", "rm", "-rf", "--one-file-system", "--", &dir];
-                self.m
-                    .podman(&gone.map(String::from), None, WIPE)
-                    .map_err(|e| format!("not all of its data is gone: {e}"))?;
-            }
-            let inside = format!("{dir}/");
-            (self.state.folders).retain(|at, _| *at != dir && !at.starts_with(&inside));
-        }
+        let dirs = self.own_folders(app)?;
+        self.stands(app, &dirs)?;
+        dirs.iter().try_for_each(|dir| self.clear(dir))?;
         self.m
             .forget_secrets(app)
             .map_err(|e| format!("its passwords and keys are not gone: {e}"))?;

@@ -135,6 +135,8 @@
         # An app of three parts, as NixOS runs it and as the agent does.
         vmtest-parts-nixos = partsTest.nixos;
         vmtest-parts-agent = partsTest.agent;
+        # An app's folder put in a home on NixOS, and taken out again.
+        vmtest-folder = partsTest.folder;
         # The same app, opened through the agent's own front.
         vmtest-front = partsTest.front;
         # A version that changes what an app kept, and the way back from it.
@@ -277,6 +279,10 @@
         };
         front = import ./nix/tests/front.nix {
           inherit pkgs discover;
+          host = mkTestHost ./nix/tests/all-modules;
+        };
+        apps-gone = import ./nix/tests/apps-gone.nix {
+          inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
         };
         made-secret = import ./nix/tests/made-secret.nix {

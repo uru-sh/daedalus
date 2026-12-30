@@ -290,7 +290,7 @@ this tree has.)
 ## 7. Migrating a stack — `nix/modules/<id>`
 
 A stack leaves the operator's configuration for this tree one at a time.
-A leaf becomes a folder with an `app.json` (`modules/metube`); the spine
+A leaf becomes a folder with an `app.json`; the spine
 (`app-db`, `traefik`, `pocket-id`, `registry`, `logging`, `monitoring`,
 `apps`, `pihole`, `cloudflared`, `gatus`, `healthchecks`) moved the same
 way and shows the harder cases. The gate for every move is §5's: the

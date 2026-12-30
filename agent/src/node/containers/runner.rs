@@ -1507,21 +1507,10 @@ impl<M: Machine> Containers<M> {
             }
             did?;
         }
-        c.delete.iter().try_for_each(|id| self.delete(id))
-    }
-
-    /// An app that is off, and all it kept, gone (goes.rs).
-    fn delete(&mut self, app: &str) -> Result<(), String> {
-        // Nothing goes back to an app whose data is gone.
-        let had = self.state.previous.as_ref();
-        if had.is_some_and(|p| p.apps.contains_key(app)) {
-            self.state.previous = None;
-            self.save()?;
-            if let Some(plan) = self.state.current.clone() {
-                self.prune(&plan)?;
-            }
-        }
-        self.wipe(app)
+        c.delete.iter().try_for_each(|id| self.delete(id))?;
+        // One that is put here after all keeps it.
+        let gone = c.gone.iter().filter(|id| !c.put.apps.contains_key(*id));
+        gone.into_iter().try_for_each(|id| self.let_go(id))
     }
 
     /// The folders made here for an app that never ran, gone.

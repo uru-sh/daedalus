@@ -51,16 +51,25 @@ pub fn save(state: &State) -> Result<(), String> {
 pub(super) fn save_at(dir: &Path, state: &State) -> Result<(), String> {
     let (record, beside) = state.apart();
     let beside_at = dir.join("copies.json");
-    let nothing = beside == Beside::default() && !beside_at.exists();
+    let nothing = beside == Beside::default();
     let text = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
     let beside = serde_json::to_vec_pretty(&beside).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir)
-        .and_then(|()| match nothing || state.unread.is_some() {
-            true => Ok(()),
+        .and_then(|()| match nothing {
+            _ if state.unread.is_some() => Ok(()),
+            true if !beside_at.exists() => Ok(()),
+            true => std::fs::remove_file(&beside_at).map(|()| flush(dir)),
             false => write_atomic(&beside_at, &beside, Access::Private),
         })
         .and_then(|()| write_atomic(&dir.join("state.json"), &text, Access::Private))
         .map_err(|e| e.to_string())
+}
+
+/// What was removed in `dir` stays so when the power goes.
+fn flush(dir: &Path) {
+    if let Ok(d) = std::fs::File::open(dir) {
+        let _ = d.sync_all();
+    }
 }
 
 /// Where the folders that are not in the Daedalus folder are.
@@ -181,9 +190,10 @@ pub(super) fn forget_secrets_at(dir: &Path, app: &str) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         gone => gone.map_err(|e| e.to_string())?,
     }
-    if let Ok(d) = std::fs::File::open(all) {
-        let _ = d.sync_all();
-    }
+    // The last one's: what holds them goes too.
+    flush(&all);
+    let _ = std::fs::remove_dir(&all);
+    flush(dir);
     Ok(())
 }
 

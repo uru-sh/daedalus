@@ -60,9 +60,9 @@ struct Starter {
     /// its other apps.
     on_server: bool,
     manifest: Value,
-    /// The versions of the home's own folders, for one of those. The tested
-    /// list says the others', and it can be another at each look: which image
-    /// an app gets is never kept here.
+    /// The versions the folders say themselves, for one that does and for the
+    /// home's own. The tested list says the others', and it can be another at
+    /// each look: which image an app gets is never kept here.
     own: Option<Arc<List>>,
     /// Why it runs in no home without NixOS as it is.
     cannot: Option<String>,
@@ -154,7 +154,7 @@ impl Starter {
                 .sum(),
             on_server: false,
             manifest: folders.manifests[&app.id].clone(),
-            own: own.then(|| Arc::clone(&folders.versions)),
+            own: (own || entry.versions.is_some()).then(|| Arc::clone(&folders.versions)),
             cannot: None,
             says: folders.says(entry),
         };
@@ -253,6 +253,13 @@ fn on(site: &Path) -> Result<BTreeSet<String>> {
     let all = modules["modules"].as_object().into_iter().flatten();
     let on = all.filter(|(_, m)| m["enabled"] == true);
     Ok(on.map(|(id, _)| id.clone()).collect())
+}
+
+/// Every app the home has or had.
+fn named(site: &Path) -> Result<BTreeSet<String>> {
+    let modules = modules(site)?;
+    let all = modules["modules"].as_object().into_iter().flatten();
+    Ok(all.map(|(id, _)| id.clone()).collect())
 }
 
 fn picked(site: &Path) -> Result<BTreeSet<String>> {
@@ -468,13 +475,15 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     }
     let on = on(&site())?;
     let here: BTreeSet<_> = report.apps.iter().map(|a| a.id.clone()).collect();
-    let mut change = Change::of(&on, &here, &|id| known(id).is_some(), &|id| {
-        wrong(id).is_some()
-    });
+    let ours = named(&site())?;
+    let left = report.leaves.iter().filter(|id| ours.contains(*id));
+    let left = left.cloned().collect();
+    let known = |id: &str| known(id).is_some();
+    let mut change = Change::of(&on, (&here, &left), &known, &|id| wrong(id).is_some());
     // Only what lives here is brought here.
     let table = super::homes().table().map_err(|e| anyhow!(e))?;
     change.put.retain(|id| table.of(id).is_first());
-    if change.put.is_subset(&here) && !change.gone {
+    if change.put.is_subset(&here) && change.gone.is_empty() {
         b.problem = None;
         return Ok(false);
     }
@@ -484,7 +493,7 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     // One that has no version for here waits, and the others come all the same.
     let all = starters().iter().filter(|s| change.put.contains(&s.id));
     let chosen = chosen(all, &tested::list(), &report);
-    if chosen.iter().all(|(s, _)| here.contains(&s.id)) && !change.gone {
+    if chosen.iter().all(|(s, _)| here.contains(&s.id)) && change.gone.is_empty() {
         b.problem = lacks(&change.put, &chosen);
         return Ok(true);
     }
@@ -495,40 +504,11 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
         going: change.going,
         delete: BTreeSet::new(),
         fresh: BTreeSet::new(),
+        gone: change.gone,
     };
     let asked = shared.containers.ask(Ask::Carry(carry));
     b.asked = Some(asked.map_err(|e| anyhow!(e))?);
     Ok(true)
-}
-
-/// What is asked of the runner. An app it does not name stays as it runs: one
-/// whose folder is wrong keeps its last good words, and one somebody put here
-/// by hand is not this home's to take away.
-#[derive(Debug, PartialEq)]
-struct Change {
-    put: BTreeSet<String>,
-    going: BTreeSet<String>,
-    /// The folder of one that is on was taken away, so it stops. Its data stays.
-    gone: bool,
-}
-impl Change {
-    fn of(
-        on: &BTreeSet<String>,
-        here: &BTreeSet<String>,
-        known: &dyn Fn(&str) -> bool,
-        wrong: &dyn Fn(&str) -> bool,
-    ) -> Self {
-        let good = on.iter().filter(|id| known(id) && !wrong(id));
-        let gone = |id: &String| on.contains(id) && !known(id) && !wrong(id);
-        // Off, and its folder is here to say it was ours.
-        let off = |id: &String| !on.contains(id) && known(id);
-        let going = here.iter().filter(|id| gone(id) || off(id));
-        Self {
-            put: good.cloned().collect(),
-            going: going.cloned().collect(),
-            gone: here.iter().any(gone),
-        }
-    }
 }
 
 /// Why the first of `wanted` that is not among `chosen` does not come.
@@ -791,5 +771,7 @@ fn page(of: Stand<'_>) -> OwnHome {
     }
 }
 
+mod change;
+use change::Change;
 #[cfg(test)]
 mod tests;

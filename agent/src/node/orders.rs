@@ -360,6 +360,7 @@ impl Orders {
             put,
             going: order.going.clone(),
             delete: order.delete.clone(),
+            gone: BTreeSet::new(),
         })
     }
 
@@ -483,6 +484,7 @@ impl Orders {
                                 put,
                                 going: Default::default(),
                                 delete: Default::default(),
+                                gone: Default::default(),
                                 fresh: Default::default(),
                             };
                             tracing::info!("orders: the home's apps are started again");

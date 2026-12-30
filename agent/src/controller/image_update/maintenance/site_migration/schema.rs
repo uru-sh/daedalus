@@ -125,11 +125,7 @@ impl Catalog {
             field(name)
         );
         if !self.known.contains(name) {
-            ensure!(
-                on == false,
-                "{path}.{}: unknown enabled module",
-                field(name)
-            );
+            // Also one that is on: NixOS stops it and says so, and keeps its data.
             self.inactive.insert(name.into());
         }
         Ok(())

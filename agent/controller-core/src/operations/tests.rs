@@ -1,6 +1,11 @@
 use super::*;
 use std::collections::BTreeSet;
 
+/// Those no app brings: how many there are is not a folder's to change.
+fn shared() -> impl Iterator<Item = &'static Action> {
+    DOMAINS.iter().copied().flatten()
+}
+
 #[test]
 fn every_action_is_declared_once_and_well() {
     assert_eq!(
@@ -45,10 +50,8 @@ fn every_action_is_declared_once_and_well() {
             "{id}: no command line serves actions yet"
         );
     }
-    assert_eq!(
-        (all().count(), functions.len(), routes.len()),
-        (216, 194, 1)
-    );
+    let shown = shared().filter(|a| a.browser.is_some()).count();
+    assert_eq!((shared().count(), shown, routes.len()), (206, 186, 1));
 }
 
 /// Moving an action in or out of this list changes what an assistant may do.
@@ -83,8 +86,8 @@ fn what_asks_first() {
             "sources.remove",
         ]
     );
-    let of = |m| all().filter(|a| a.mode == m).count();
-    assert_eq!((of(Mode::Read), of(Mode::Write)), (122, 74));
+    let of = |m| shared().filter(|a| a.mode == m).count();
+    assert_eq!((of(Mode::Read), of(Mode::Write)), (113, 73));
 }
 
 #[test]
@@ -135,7 +138,7 @@ fn what_an_app_may_keep_is_a_read_that_says_so() {
             assert!(named || find(id).unwrap().kept.is_none(), "{id}");
         }
     }
-    assert_eq!(kept.len(), 50);
+    assert_eq!(shared().filter(|a| a.kept.is_some()).count(), 46);
 }
 
 #[test]

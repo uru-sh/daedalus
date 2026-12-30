@@ -68,17 +68,14 @@ impl Placing {
     }
 }
 
-/// An app of the home's own folder has a build for each processor, and gets
-/// the one of the computer it goes to.
-#[test]
-fn an_app_of_the_home_gets_the_build_of_that_computer() {
+/// The catalog with the test folder's app, on the server as well.
+fn with_notes() -> Placing {
     let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/tests/folders");
     let folders = Folders::read(std::iter::once(at.into()), &Default::default());
     let mut all = catalog();
     let notes = &folders.index.apps["notes"];
     let images = daedalus_plan::folder::images(notes, "linux-x64");
     all.images.extend(images);
-    all.own = Some(folders.versions);
     let entry = Entry {
         enabled: true,
         folders: vec![],
@@ -87,6 +84,15 @@ fn an_app_of_the_home_gets_the_build_of_that_computer() {
         manifest: folders.manifests["notes"].clone(),
     };
     all.apps.insert("notes".into(), entry);
+    all.own = Some(folders.versions);
+    all
+}
+
+/// An app of the home's own folder has a build for each processor, and gets
+/// the one of the computer it goes to.
+#[test]
+fn an_app_of_the_home_gets_the_build_of_that_computer() {
+    let all = with_notes();
     for (processor, digit) in [("amd64", "1"), ("arm64", "2")] {
         let plan = all.plan("notes", "studio", Some(processor), &[]).unwrap();
         let image = &plan.apps["notes"].runs["notes"].image;
@@ -191,18 +197,11 @@ fn the_plan_is_for_that_computer_alone_and_has_no_value() {
 
 #[test]
 fn the_apps_own_files_travel_in_the_plan() {
-    let page = json!({"asset": "assets/page.conf", "target": "/etc/page.conf"});
-    let mut all = catalog().word("metube", "/resources/page", page).word(
-        "metube",
-        "/runs/metube/mounts",
-        json!(["downloads", "page"]),
-    );
-    let files = &mut all.apps.get_mut("metube").unwrap().files;
-    files.insert("assets/page.conf".into(), "one\ntwo\n".into());
-    let plan = all.plan("metube", "studio", None, &[]).unwrap();
-    let file = plan.apps["metube"].files.values().next().unwrap();
+    let plan = with_notes().plan("notes", "studio", None, &[]).unwrap();
+    let file = plan.apps["notes"].files.values().next().unwrap();
     assert!(file.asset.is_none());
-    assert!(matches!(&file.text, Some(Filled::Text(t)) if t == "one\ntwo\n"));
+    let rules = "The time zone is Europe/Lisbon.\n";
+    assert!(matches!(&file.text, Some(Filled::Text(t)) if t == rules));
 }
 
 #[test]

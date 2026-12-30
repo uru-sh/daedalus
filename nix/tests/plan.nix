@@ -95,27 +95,30 @@ let
   };
   # A real host, with one more module.
   # The app all of this is tried on.
-  subject = "metube";
-  changed = module: (host.extendModules { modules = [ module ]; }).config;
+  # On a host it is one from its folder, which no app of ours has to be there for.
+  with-shelf = import ./with-shelf.nix { inherit lib host; };
+  inherit (with-shelf) config;
+  subject = "shelf";
+  changed = module: (with-shelf.extendModules { modules = [ module ]; }).config;
   image = c: c.virtualisation.oci-containers.containers.${subject}.image;
-  # MeTube's folder: another app's, a person's, on a disk of its own.
+  # A folder of it: another app's, a person's, on a disk of its own.
   lent = changed {
-    fleet.places.metube.downloads = {
+    fleet.places.shelf.rows = {
       owner = "tv";
       at = "/tank/films/videos";
     };
   };
   persons = changed {
-    fleet.places.metube.downloads = {
+    fleet.places.shelf.rows = {
       owner = "person:alice";
       at = "/mnt/films";
       disk = "0b1c-22";
     };
   };
   whoOf = c: c.fleet.plans.${c.networking.hostName}.apps.${subject}.route.who or "devices";
-  rows = import ../lib/plan/rows.nix { inherit lib; } host.config;
+  rows = import ../lib/plan/rows.nix { inherit lib; } config;
   volumes = c: c.virtualisation.oci-containers.containers.${subject}.volumes;
-  start = c: c.systemd.services.podman-metube;
+  start = c: c.systemd.services.podman-shelf;
   stops = module: fails (changed module).system.build.toplevel.drvPath;
   # The same home with a table of what lives where.
   told =
@@ -135,7 +138,7 @@ let
       version = 1;
       inherit rows;
     };
-  numberOf = c: c.fleet.plans.${c.networking.hostName}.homes."app/metube#metube";
+  numberOf = c: c.fleet.plans.${c.networking.hostName}.homes."app/shelf#shelf";
   away = {
     computer = "1f0c1f0c1f0c1f0c";
     number = 2;
@@ -210,14 +213,16 @@ assert lib.elem "tools-${id}" rendered.fleet.networkRuns.${id}.attachments.conte
 assert !stops { };
 assert
   image (changed {
-    fleet.images.metube = lib.mkForce other;
+    fleet.images.shelf = lib.mkForce other;
   }) == other;
 assert stops {
-  fleet.planned.metube = lib.mkForce {
+  fleet.planned.shelf = lib.mkForce {
     settings.colour = "red";
     entered = [ ];
   };
 };
+# An app of one part has no network of its parts.
+assert !(config.systemd.services ? podman-network-parts-shelf-net);
 # A folder is where it was recorded or in the Daedalus folder.
 assert lib.all (
   c:
@@ -234,22 +239,21 @@ assert lib.all (
   else
     !found.success
 ) places.cases;
-assert
-  lib.head (volumes host.config) == "${host.config.fleet.stateRoot}/apps/metube/downloads:/downloads";
-assert host.config.fleet.statePaths ? "${host.config.fleet.stateRoot}/apps/metube/downloads";
-assert lib.head (volumes lent) == "/tank/films/videos:/downloads";
+assert lib.head (volumes config) == "${config.fleet.stateRoot}/apps/shelf/rows:/data";
+assert config.fleet.statePaths ? "${config.fleet.stateRoot}/apps/shelf/rows";
+assert lib.head (volumes lent) == "/tank/films/videos:/data";
 assert !(lent.fleet.statePaths ? "/tank/films/videos");
 # A person's folder is mounted, never made; its disk is looked for first, for
 # as long as it takes, and nothing else waits for it.
-assert lib.head (volumes persons) == "/mnt/films:/downloads";
+assert lib.head (volumes persons) == "/mnt/films:/data";
 assert !(persons.fleet.statePaths ? "/mnt/films");
-assert lib.hasInfix "metube-disks-are-here" (start persons).preStart;
+assert lib.hasInfix "shelf-disks-are-here" (start persons).preStart;
 assert (start persons).unitConfig.WantsMountsFor == [ "/mnt/films" ];
 assert !(lib.elem "/mnt/films" (lib.toList ((start persons).unitConfig.RequiresMountsFor or [ ])));
 assert (start persons).unitConfig.StartLimitIntervalSec == 0;
 assert !((start lent).unitConfig ? WantsMountsFor);
-assert stops { fleet.places.metube.films.at = "/tank/films"; };
-assert stops { fleet.places.metube.downloads.owner = "person:alice"; };
+assert stops { fleet.places.shelf.films.at = "/tank/films"; };
+assert stops { fleet.places.shelf.rows.owner = "person:alice"; };
 # Required or not: without mail Ryot runs and says so, without its database it
 # is not built.
 assert
@@ -261,18 +265,18 @@ assert
   && !(ryot ? SERVER_SMTP_SERVER)
   && ryot ? FRONTEND_URL
   && !(c.systemd.services ? ryot-smtp-env)
-  && !lib.any (lib.hasInfix "runs without mail") host.config.warnings;
+  && !lib.any (lib.hasInfix "runs without mail") config.warnings;
 assert stops { fleet.modules.app-db.enable = lib.mkForce false; };
-assert stops { fleet.webApps.metube.hostname = lib.mkForce "elsewhere.example.org"; };
+assert stops { fleet.webApps.shelf.hostname = lib.mkForce "elsewhere.example.org"; };
 # Who can open an app is what the site chose, and starts as its own devices.
 # Two apps at one name are no plan.
-assert whoOf host.config == "devices";
+assert whoOf config == "devices";
 assert
   whoOf (changed {
     fleet.networkLedger = lib.mkForce (
       builtins.toFile "network.json" (
         builtins.toJSON (
-          lib.recursiveUpdate (lib.importJSON host.config.fleet.networkLedger) {
+          lib.recursiveUpdate (lib.importJSON config.fleet.networkLedger) {
             overrides.http.${subject}.reach = "public";
           }
         )
@@ -296,17 +300,17 @@ assert fails (
 # What lives where is the home's table, site/homes.json: an app has the number
 # of its row, and one that lives on another computer is not built here, planned
 # or with Nix of its own. Without the file nothing moved.
-assert numberOf host.config == 1;
+assert numberOf config == 1;
 assert
   numberOf (lives {
-    "app/metube#before" = {
+    "app/shelf#before" = {
       computer = "first";
       number = 3;
     };
   }) == 3;
 assert fails (
   numberOf (lives {
-    "app/metube#metube" = away;
+    "app/shelf#shelf" = away;
   })
 );
 assert lib.any (lib.hasPrefix "immich lives on another computer") (refusedOf {
@@ -326,9 +330,9 @@ assert fails (
 # data is here. One that is not data alone has no settings, and says why.
 assert
   let
-    inherit (host.config.fleet.export.domains.placing.data) apps computer images;
+    inherit (config.fleet.export.domains.placing.data) apps computer images;
   in
-  computer == host.config.networking.hostName
+  computer == config.networking.hostName
   && images ? memos-database
   && apps.memos.enabled
   && lib.length apps.memos.folders == 2

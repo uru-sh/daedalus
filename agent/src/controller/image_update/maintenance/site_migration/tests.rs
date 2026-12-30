@@ -145,7 +145,7 @@ fn modules_are_checked_across_owners_even_when_inactive() {
     assert_eq!(plan.inactive, ["other"]);
     assert!(plan.changes.is_empty());
     t.write(SiteFile::Modules, &doc.replace("false", "true"));
-    assert!(format!("{:#}", t.plan().err().unwrap()).contains("modules.other"));
+    assert_eq!(t.plan().unwrap().inactive, ["other"]);
     let declare = |dir: PathBuf| {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("module.json"), r#"{"id":"other"}"#).unwrap();
@@ -159,7 +159,7 @@ fn modules_are_checked_across_owners_even_when_inactive() {
             SiteFile::Modules,
             &doc.replace("other", "notes").replace("false", "true"),
         );
-        assert!(t.plan().is_err());
+        assert_eq!(t.plan().unwrap().inactive, ["notes"]);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("app.json"), "{}").unwrap();
         assert!(t.plan().unwrap().inactive.is_empty());

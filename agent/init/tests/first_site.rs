@@ -146,8 +146,8 @@ fn a_site_needs_no_nixos() {
 fn the_first_plan_resolves() {
     let files = files();
     let site: Value = serde_json::from_str(&files["site/site.json"]).unwrap();
-    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/modules");
-    let mut index = Root::on_disk(From::Daedalus, &ours).walk();
+    let any = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/tests/folders");
+    let mut index = Root::on_disk(From::Daedalus, &any).walk();
     let folders = daedalus_plan::folder::manifests(&mut index);
     let manifest = |id: &str| folders[id].clone();
     let input = |app: Option<&str>| -> Input {
@@ -164,7 +164,7 @@ fn the_first_plan_resolves() {
             "home": {
                 "computers": {name: {
                     "timezone": site["identity"]["timezone"],
-                    "images": {"stirling-pdf": "docker.io/stirlingtools/stirling-pdf:1@sha256:00"},
+                    "images": {"notes": "docker.io/example/notes:1@sha256:00"},
                 }},
                 "homes": homes,
             },
@@ -175,8 +175,8 @@ fn the_first_plan_resolves() {
     };
     let empty = serde_json::to_value(resolve(&input(None)).unwrap()).unwrap();
     assert_eq!(empty["apps"], json!({}));
-    let one = serde_json::to_value(resolve(&input(Some("stirling-pdf"))).unwrap()).unwrap();
+    let one = serde_json::to_value(resolve(&input(Some("notes"))).unwrap()).unwrap();
     // It has no domain yet, and opens on this computer.
-    let route = &one["apps"]["stirling-pdf"]["route"];
-    assert_eq!(route["name"], "stirling-pdf.localhost");
+    let route = &one["apps"]["notes"]["route"];
+    assert_eq!(route["name"], "notes.localhost");
 }

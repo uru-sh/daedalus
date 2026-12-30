@@ -5,7 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 WORDS = ["disk", "written", "run", "jobs", "accounts", "programs", "mounts", "firewall", "network"]
 LOOKS = "/var/tmp/looks"
-ROWS = "/var/lib/uru-apps/apps/board/rows/rows"
+BOARD = "/var/lib/uru-apps/apps/board"
+ROWS = f"{BOARD}/rows/rows"
 
 # The copies Debian's own tools make of the lists of accounts when they change one.
 COPIES = re.compile(r" /etc/(passwd|group|shadow|gshadow|subuid|subgid)-$")
@@ -55,7 +56,7 @@ def up(m):
                           " mount -t 9p -o trans=virtio,version=9p2000.L,ro,msize=262144 nix-store /nix/store; }", timeout=60)
     m.succeed(f"systemd-run --unit=test-registry --collect {REGISTRY}")
     m.wait_until_succeeds(f"{CURL} -sf http://127.0.0.1:5000/v2/", timeout=60)
-    m.succeed(f"mkdir -p /run/test/home && HOME=/run/test/home TMPDIR=/run/test {PUSH}")
+    m.succeed("mkdir -p /run/test/home; export HOME=/run/test/home TMPDIR=/run/test; " + PUSH)
     m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
 
 
@@ -111,9 +112,9 @@ def differ(m, was, now, may=None):
     return wrong
 
 
-def same(m, now, what, may=None):
+def same(m, now, what, may=None, was="before"):
     look(m, now)
-    wrong = differ(m, "before", now, may)
+    wrong = differ(m, was, now, may)
     if wrong:
         found.append(f"{what}:\n" + "\n".join(wrong))
         print("NOT THE SAME", found[-1][:6000])
@@ -161,7 +162,7 @@ def case_app():
     m.succeed(f"test -s {ROWS}")
     m.fail("daedalus-agent containers remove nobody everything")
     print(m.succeed("daedalus-agent containers remove board everything 2>&1"))
-    m.fail("test -e /var/lib/uru-apps/apps/board")
+    m.fail(f"test -e {BOARD}")
     m.succeed("grep -q 'a film' /home/ana/Films/one")
     m.shutdown()
 
@@ -176,11 +177,64 @@ def case_everything():
     m.shutdown()
 
 
+def own_log(w, line):
+    """The person's own part of the agent, which goes on writing."""
+    return w == "written" and re.search(r"/session\.log\.[\d-]+$", line) is not None
+
+
+def of_shelf(w, line):
+    """What an app kept, in folders with its name, the key that opens it, and
+    which version last had it (copies.json)."""
+    return own_log(w, line) or (w in ("disk", "written") and re.search(
+        r" /var/lib/(uru-apps/apps|daedalus-agent/\S*)/shelf(/|$)"
+        r"| /var/lib/daedalus-agent/containers/(secrets|copies\.json)$", line) is not None)
+
+
+def case_folder():
+    print("an app nobody has heard of: its folder is put in, and taken out again")
+    m = computer("folder", installed)
+    up(m)
+    runs(m)
+    m.succeed("su - ana -c 'daedalus-agent home start' 2>&1")
+    m.wait_until_succeeds("su - ana -c 'daedalus-agent home' 2>&1", timeout=60)
+    # Picked, as the home writes it down (controller/home/apps.rs).
+    site, kept = "/var/lib/daedalus-agent/home/site", ROWS.replace("board", "shelf")
+    folder = f"{site}/apps/shelf"
+    picked = '{"managedBy": "daedalus", "version": 1, "modules": {"shelf": {"enabled": true}}}'
+    m.succeed(f"mkdir $(dirname {folder}) && echo '{picked}' > {site}/modules.json")
+
+    def again(running):
+        """The home reads its folders when it starts."""
+        m.succeed("systemctl restart daedalus-agent.service")
+        said = "daedalus-agent containers status | grep -oE '\"running\": *true' | wc -l"
+        retry(lambda _: m.execute(said)[1].strip() == str(running), timeout_seconds=300)
+
+    again(1)
+    look(m, "without")
+    m.succeed(f"cp -rL {FOLDER} {folder}")
+    again(2)
+    m.wait_until_succeeds(f"test -s {kept}", timeout=60)
+    row = m.succeed(f"cat {kept}")
+    m.succeed(f"rm -r {folder}")
+    again(1)
+    same(m, "taken", "after a folder was taken out", of_shelf, was="without")
+    assert m.succeed(f"cat {kept}") == row
+    print("put back, it finds what it kept")
+    m.succeed(f"cp -rL {FOLDER} {folder}")
+    again(2)
+    assert m.succeed(f"cat {kept}") == row
+    m.succeed(f"rm -r {folder}")
+    again(1)
+    print(m.succeed("daedalus-agent containers remove shelf everything 2>&1"))
+    same(m, "gone", "after its data was deleted too", own_log, was="without")
+    m.shutdown()
+
+
 def case_link():
     print("a link in the data that leads elsewhere, and a person's file")
     m = computer("link", installed)
     up(m)
-    m.succeed("ln -s /home/ana /var/lib/uru-apps/apps/board/rows/link",
+    m.succeed(f"ln -s /home/ana {BOARD}/rows/link",
               "ln -s /home/ana/Films /var/lib/daedalus-agent/planted",
               "echo mine > /opt/daedalus-agent/mine")
     said = m.succeed(remove("everything"))
@@ -291,7 +345,7 @@ CUTS = [
     "/etc/systemd/system/daedalus-agent.service",
     "/var/lib/systemd/linger/uru-apps",
     "/var/lib/uru-apps/home",
-    "/var/lib/uru-apps/apps/board",
+    BOARD,
     "/var/lib/daedalus-agent/identity.key",
     "/var/lib/daedalus-agent/config.toml",
     "/var/lib/daedalus-agent",
@@ -301,7 +355,7 @@ CUTS = [
 # Two at a time: each has a computer of its own.
 with subtest("everything else, each on its own copy of that computer"), ThreadPoolExecutor(2) as two:
     cases = {c.__name__: two.submit(c) for c in
-             [case_everything, case_keep, case_app, case_link, case_home, case_broken, case_away, case_readonly]}
+             [case_everything, case_keep, case_app, case_folder, case_link, case_home, case_broken, case_away, case_readonly]}
     cases |= {f"cut {at}": two.submit(cut, f"cut{n}", at) for n, at in enumerate(CUTS)}
     for name, case in cases.items():
         if case.exception():

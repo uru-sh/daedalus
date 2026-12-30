@@ -8,6 +8,7 @@ import {
   taskScheduleError,
   taskTimeoutError,
 } from '../../../lib/tasks'
+import { either } from '../../../look/on'
 import { BOX, INPUT_FORM } from '../../tokens'
 import { Button } from '../../ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '../../ui/field'
@@ -100,7 +101,7 @@ export function TaskEditor({
   const commandTouched = args.length > 1 || command.some((a) => a !== '')
 
   return (
-    <li className={cn(BOX, 'px-4 py-4')}>
+    <li className={either(cn(BOX, 'px-4 py-4'), 'border-line border-t py-4')}>
       <form
         onKeyDown={leaveOnEscape(onCancel)}
         onSubmit={(e) => {

@@ -8,7 +8,7 @@ import { DETAIL_ROW, Detail, DetailRow, Details, Reading } from '../service/deta
 import { useCopies, useHealth } from '../service/health'
 import { appTo } from '../shell/open'
 import { Chip, Dot } from '../viz'
-import { buildDot, buildSays, liveBuild, useBuilds } from './build-words'
+import { buildDot, buildSays, buildTo, liveBuild, useBuilds } from './build-words'
 import { DetectionLine } from './builds'
 import { CommitTitle } from './commit-title'
 import type { AppRecord, LoaderData } from './shared'
@@ -64,8 +64,7 @@ function Changed({ app }: { app: AppRecord }) {
           return (
             <Link
               key={b.id}
-              to="/apps/$name/builds/$id"
-              params={{ name: app.name, id: b.id }}
+              {...buildTo(app.name, b.id)}
               className={`${DETAIL_ROW} text-foreground no-underline hover:underline`}
               title={took === null ? undefined : `Built in ${ms(took)}`}
             >

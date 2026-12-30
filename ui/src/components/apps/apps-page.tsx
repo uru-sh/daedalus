@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import { LayoutGridIcon, ListIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import { type GroupId, groupsOf } from '../../lib/app-groups'
-import type { AppListData } from '../../lib/apps/replies'
 import { client } from '../../lib/client'
 import { cn } from '../../lib/cn'
 import type { ModuleSwitch } from '../../lib/module-switch'
@@ -18,9 +17,10 @@ import { Find } from '../ui/find'
 import { Picker } from '../ui/picker'
 import { Section } from '../viz'
 import { Count } from '../viz/stats'
+import { siteTo } from './build-words'
 import { OwnList, SiteNotes } from './own-list'
 import { MiniTile, PictureTile, ServiceFace, State } from './tiles'
-import { type Only, siteSays, useList, useView } from './use-list'
+import { type AppListData, type Only, siteSays, useList, useView } from './use-list'
 
 /** Everything people open: your own apps, and the services by what they are for. */
 export function AppsHead({ tools }: { tools?: ReactNode }) {
@@ -106,7 +106,7 @@ export function AppsPage({
               {sites.map((e) => (
                 <PictureTile
                   key={e.id}
-                  to={{ to: '/apps/offbox/$id', params: { id: e.id } }}
+                  to={siteTo(e.id)}
                   name={e.name}
                   picture={null}
                   face={(size) => <AppIcon name={e.id} hasIcon={e.hasIcon} size={size} />}

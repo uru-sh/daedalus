@@ -1,8 +1,8 @@
 import { Link, type NavigateOptions } from '@tanstack/react-router'
 import { ArrowUpRightIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import type { Says } from '../../lib/app-groups'
-import { cn } from '../../lib/cn'
+import type { Says } from '../../../lib/app-groups'
+import { cn } from '../../../lib/cn'
 
 // One app on the Apps page, as a tile, as what it looks like, or as a line of a list.
 

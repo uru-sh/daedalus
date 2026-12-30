@@ -2,6 +2,8 @@ import { type ReactNode, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { type Tone, toneStyle } from '../../lib/tone'
+import { Level } from '../../look/graph'
+import { LOOK } from '../../look/on'
 import { TableMore } from '../table'
 import { EMPTY } from '../tokens'
 
@@ -44,12 +46,18 @@ export function Bars({
           <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap [&>code]:overflow-hidden [&>code]:text-ellipsis">
             {r.label}
           </span>
-          <span className="h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
-            <span
-              className="block h-full rounded-full bg-(--tone)"
-              style={{ width: `${String(Math.max(2, (r.count / top) * 100))}%` }}
-            />
-          </span>
+          {LOOK ? (
+            <span className="block min-w-0">
+              <Level full={r.count / top} />
+            </span>
+          ) : (
+            <span className="h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+              <span
+                className="block h-full rounded-full bg-(--tone)"
+                style={{ width: `${String(Math.max(2, (r.count / top) * 100))}%` }}
+              />
+            </span>
+          )}
           <span className="text-right text-ui tabular-nums whitespace-nowrap text-subdued">
             {num(r.count)}
             {total > 0 && (

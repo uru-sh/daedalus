@@ -10,6 +10,8 @@ import { useModules } from '../tab-status'
 // says of itself.
 
 export type View = 'grid' | 'list'
+export type { AppListData }
+
 const KEEP = 'daedalus:apps'
 
 export function useView(): [View, (v: View) => void] {

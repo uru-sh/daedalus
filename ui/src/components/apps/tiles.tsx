@@ -2,8 +2,10 @@ import { Link, type NavigateOptions } from '@tanstack/react-router'
 import { ArrowUpRightIcon, BoxIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { Says } from '../../lib/app-groups'
+import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
 import type { Service } from '../../lib/services'
+import { LOOK } from '../../look/on'
 import { Face } from '../home/rows'
 import { IconTile } from '../icon-tile'
 import { TILE } from '../tokens'
@@ -12,8 +14,8 @@ import { Dot } from '../viz'
 export function State({ says }: { says: Says }) {
   return (
     <span className="flex min-w-0 items-center gap-2 text-muted-foreground text-ui">
-      {says.dot !== null && <Dot state={says.dot} />}
-      <span className="truncate">{says.says}</span>
+      {says.dot !== null && !LOOK && <Dot state={says.dot} />}
+      <span className={cn('truncate', LOOK && says.dot === 'bad' && 'text-bad')}>{says.says}</span>
     </span>
   )
 }

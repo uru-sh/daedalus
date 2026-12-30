@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cn } from '../../../lib/cn'
-
+import { either } from '../../../look/on'
 import { saveApp } from '../../../server/registry'
 import { Segmented } from '../../controls'
 import { ServiceLogs } from '../../logs'
@@ -13,6 +13,11 @@ import { type AppRecord, LEDE } from '../shared'
 import { TaskCard } from './card'
 import { TaskEditor } from './editor'
 import type { TaskDraft, TaskRow, TasksData } from './types'
+
+const TASKS = either(
+  'mt-6 mr-0 mb-0 ml-0 flex list-none flex-col gap-3 p-0',
+  'm-0 mt-3 flex list-none flex-col p-0',
+)
 
 /**
  * What this app runs on a clock.
@@ -117,7 +122,7 @@ export function Tasks({ app, td }: { app: AppRecord; td: TasksData }) {
         )}
 
         {tasks.length > 0 && (
-          <ul className="mt-6 mr-0 mb-0 ml-0 flex list-none flex-col gap-3 p-0">
+          <ul className={TASKS}>
             {tasks.map((t) =>
               editor?.kind === 'edit' && editor.id === t.id ? (
                 <TaskEditor
@@ -156,7 +161,7 @@ export function Tasks({ app, td }: { app: AppRecord; td: TasksData }) {
         )}
 
         {editor?.kind === 'add' && (
-          <ul className="mt-6 mr-0 mb-0 ml-0 flex list-none flex-col gap-3 p-0">
+          <ul className={TASKS}>
             <TaskEditor
               app={app.name}
               taken={app.tasks.map((t) => t.id)}
@@ -195,7 +200,7 @@ function EmptyState({
   onAdd: () => void
 }) {
   return (
-    <div className={cn(BOX, 'mt-6 px-5 py-4')}>
+    <div className={either(cn(BOX, 'mt-6 px-5 py-4'), 'mt-3')}>
       <p className="m-0 max-w-[74ch] text-body text-subdued">
         {app} runs nothing on a schedule. A task is a command this app runs by itself: a nightly
         digest, an hourly sync, a weekly clean-up. Its output is kept, and a failed run mails you.
@@ -233,7 +238,7 @@ function TaskLogs({ tasks }: { tasks: TaskRow[] }) {
           value={shown.id}
           onChange={setSelected}
           label="Task logs"
-          className="mb-3 h-auto flex-wrap"
+          className={either('mb-3 h-auto flex-wrap', 'mb-3')}
           options={tasks.map((t) => ({ value: t.id, label: t.id }))}
         />
       )}

@@ -1,33 +1,36 @@
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, useMemo, useRef } from 'react'
-import { OwnList, SiteNotes } from '../../components/apps/own-list'
-import { siteSays, useList, useView } from '../../components/apps/use-list'
-import { useEdges } from '../../components/edges'
-import { FrontBoards } from '../../components/modules/app-boards'
-import { elsewhere, says as stands } from '../../components/placed/says'
-import { usePlaced } from '../../components/placed/use-placed'
-import { appTo, serviceTo } from '../../components/shell/open'
-import { TAB, TAB_ON, TAB_ROW } from '../../components/tabs'
-import { Button } from '../../components/ui/button'
-import { Find } from '../../components/ui/find'
-import { Picker } from '../../components/ui/picker'
-import { GROUPS, type GroupId, groupsOf, isGroup, type Says } from '../../lib/app-groups'
-import type { AppListData } from '../../lib/apps/replies'
-import { client } from '../../lib/client'
-import { cn } from '../../lib/cn'
-import { folderOf } from '../../lib/folders'
-import { homeComputer } from '../../lib/home-computer'
-import { markOf } from '../../lib/marks'
-import type { ModuleSwitch } from '../../lib/module-switch'
-import { AppPicture } from '../dots'
-import { many } from '../facts'
-import { idOf, pictureOf } from '../mark'
-import { NAMED } from '../menu'
-import { ALL, Open, Part } from '../part'
+import { GROUPS, type GroupId, groupsOf, isGroup, type Says } from '../../../lib/app-groups'
+import { client } from '../../../lib/client'
+import { cn } from '../../../lib/cn'
+import { folderOf } from '../../../lib/folders'
+import { homeComputer } from '../../../lib/home-computer'
+import { markOf } from '../../../lib/marks'
+import type { ModuleSwitch } from '../../../lib/module-switch'
+import { AppPicture } from '../../../look/dots'
+import { many } from '../../../look/facts'
+import { idOf, pictureOf } from '../../../look/mark'
+import { NAMED } from '../../../look/menu'
+import { ALL, Open, Part } from '../../../look/part'
+import { useEdges } from '../../edges'
+import { FrontBoards } from '../../modules/app-boards'
+import { elsewhere, says as stands } from '../../placed/says'
+import { usePlaced } from '../../placed/use-placed'
+import { appTo, serviceTo } from '../../shell/open'
+import { TAB, TAB_ON, TAB_ROW } from '../../tabs'
+import { Button } from '../../ui/button'
+import { Find } from '../../ui/find'
+import { Picker } from '../../ui/picker'
+import { siteTo } from '../build-words'
+import { OwnList, SiteNotes } from '../own-list'
+import { type AppListData, siteSays, useList, useView } from '../use-list'
 import { AppRow, AppTile, Shot, type Thing } from './tile'
 
 // Every app of the home: a picture, what it is, and where it runs. A row of groups over them narrows
 // the page, and "As a list" says more of each.
+
+/** Its id on the design map. */
+const placeAt = (group: string) => `apps/${group}#Apps`
 
 const GRID =
   'm-0 grid list-none grid-cols-1 p-0 rail:grid-cols-2 rail:gap-x-6 rail:gap-y-[26px] rail:@min-[44rem]/page:grid-cols-3 rail:@min-[60rem]/page:grid-cols-4'
@@ -60,7 +63,7 @@ export function LookApps({
         where: home,
         says: said(a),
         href: a.stage === 'off' || a.isNew ? null : `https://${a.hostname}`,
-        picture: (size) => <AppPicture id="" name={a.name} size={size} />,
+        picture: (size) => <AppPicture id={a.name} name={a.name} size={size} />,
         shot: a.shot === null ? null : client.picture(`deploy-shot/${a.name}?v=${a.shot}`),
       }),
     ),
@@ -68,7 +71,7 @@ export function LookApps({
       const says = siteSays(e)
       return {
         key: `site ${e.id}`,
-        to: { to: '/apps/offbox/$id', params: { id: e.id } },
+        to: siteTo(e.id),
         name: e.name,
         about: e.description ?? 'Site',
         where: e.platform,
@@ -193,12 +196,7 @@ export function LookApps({
             const its = shown(g.id)
             if (its.length === 0) return null
             return (
-              <Part
-                key={g.id}
-                title={g.label}
-                aside={String(its.length)}
-                place={g.id === 'yours' ? 'apps/yours#Apps' : `apps/${g.id}#Apps`}
-              >
+              <Part key={g.id} title={g.label} aside={String(its.length)} place={placeAt(g.id)}>
                 {g.id === 'yours' ? (
                   <div className="mt-2">
                     <OwnList apps={own} sites={sites} said={said} />
@@ -218,13 +216,13 @@ export function LookApps({
           })}
         </div>
       ) : group === 'yours' && mine.some((t) => t.shot !== null) ? (
-        <ul className={SHOTS} data-place="apps/yours#Apps">
+        <ul className={SHOTS} data-place={placeAt('yours')}>
           {mine.map((t) => (
             <Shot key={t.key} thing={t} />
           ))}
         </ul>
       ) : (
-        <ul className={GRID} data-place={`apps/${group ?? 'yours'}#Apps`}>
+        <ul className={GRID} data-place={placeAt(group ?? 'yours')}>
           {flat.map((t) => (
             <AppTile key={t.key} thing={t} />
           ))}

@@ -3,7 +3,8 @@
 import { useRouter } from '@tanstack/react-router'
 import type { Ref } from 'react'
 import { cn } from '../../../lib/cn'
-
+import { ms } from '../../../lib/format'
+import { either, LOOK } from '../../../look/on'
 import { runTaskNow } from '../../../server/registry'
 import { Until, When } from '../../ago'
 import { useRootAction } from '../../root-action'
@@ -39,7 +40,7 @@ export function TaskCard({
   onRemove: () => void
 }) {
   return (
-    <li className={cn(BOX, 'px-4 py-3.5')}>
+    <li className={either(cn(BOX, 'px-4 py-3.5'), 'border-line border-t py-4')}>
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
         <code className="text-body font-semibold">{task.id}</code>
         <Outcome task={task} />
@@ -89,11 +90,25 @@ export function TaskCard({
       </p>
 
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-note text-muted-foreground">
-        <span>last run {task.lastRunAt === null ? 'never' : <When at={task.lastRunAt} />}</span>
         <span>
-          next {task.nextRunAt === null ? 'not scheduled' : <Until at={task.nextRunAt} />}
+          {LOOK ? 'Last run' : 'last run'}{' '}
+          {task.lastRunAt === null ? 'never' : <When at={task.lastRunAt} />}
         </span>
-        <span>timeout {task.timeoutSec}s</span>
+        <span>
+          {!LOOK ? 'next' : task.nextRunAt === null ? '' : 'Next in'}{' '}
+          {task.nextRunAt === null ? (
+            LOOK ? (
+              'Not planned'
+            ) : (
+              'not scheduled'
+            )
+          ) : (
+            <Until at={task.nextRunAt} />
+          )}
+        </span>
+        <span>
+          {LOOK ? `At most ${ms(task.timeoutSec * 1000)}` : `timeout ${String(task.timeoutSec)}s`}
+        </span>
         <code>{task.unit}</code>
       </div>
 
@@ -117,11 +132,19 @@ export function TaskCard({
  */
 function Outcome({ task }: { task: TaskRow }) {
   if (task.result === null) {
-    return <Chip className="text-subdued">no run yet</Chip>
+    return <Chip className="text-subdued">{LOOK ? 'Not run yet' : 'no run yet'}</Chip>
   }
   if (task.result === 'success') {
-    return <Chip tone="ok">success</Chip>
+    return <Chip tone="ok">{LOOK ? 'Went well' : 'success'}</Chip>
   }
+  if (LOOK)
+    return (
+      <Chip tone="bad">
+        {task.exitStatus === null
+          ? `Failed: ${task.result}`
+          : `Failed, it ended with ${String(task.exitStatus)}`}
+      </Chip>
+    )
   return (
     <Chip tone="bad">
       {task.result}

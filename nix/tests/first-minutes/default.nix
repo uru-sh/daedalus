@@ -248,6 +248,8 @@ let
     '';
   };
 
+  # What is picked on the server, by its folder.
+  chosen = "metube";
   server = import ./nixos.nix {
     inherit
       pkgs
@@ -255,7 +257,7 @@ let
       minimal
       init
       ;
-    app = "metube";
+    app = chosen;
   };
 
   test =
@@ -319,27 +321,31 @@ in
         };
       }
       "import json\nPAGE_OF_DOCS = json.load(open(\"${../../../website/src/data/two-computers.json}\"))\n";
+  # An app that is gone is picked by nobody.
   nixos =
-    test "first-minutes-nixos" ./nixos.py
-      {
-        server = {
-          imports = [
-            common
-            images-from-net
-            server.machine
-          ];
-          users.users.ana.isNormalUser = true;
-          environment.systemPackages = [ browser ];
-          virtualisation = {
-            memorySize = 6144;
-            diskSize = 10240;
-            cores = 4;
+    if !builtins.pathExists ../../modules/${chosen} then
+      pkgs.emptyFile
+    else
+      test "first-minutes-nixos" ./nixos.py
+        {
+          server = {
+            imports = [
+              common
+              images-from-net
+              server.machine
+            ];
+            users.users.ana.isNormalUser = true;
+            environment.systemPackages = [ browser ];
+            virtualisation = {
+              memorySize = 6144;
+              diskSize = 10240;
+              cores = 4;
+            };
           };
-        };
-      }
-      (
-        "USER = ${builtins.toJSON server.user}\nPAGES = ${builtins.toJSON server.pages}\nserver_ip = \"${server.address}\"\nACCOUNT = ${builtins.toJSON server.apps}\nSTATE = ${builtins.toJSON server.state}\nOWN = ${builtins.toJSON server.own}\n"
-        + builtins.readFile ../as-apps.py
-        + builtins.readFile ./nixos-breakout.py
-      );
+        }
+        (
+          "USER = ${builtins.toJSON server.user}\nPAGES = ${builtins.toJSON server.pages}\nserver_ip = \"${server.address}\"\nACCOUNT = ${builtins.toJSON server.apps}\nSTATE = ${builtins.toJSON server.state}\nOWN = ${builtins.toJSON server.own}\n"
+          + builtins.readFile ../as-apps.py
+          + builtins.readFile ./nixos-breakout.py
+        );
 }

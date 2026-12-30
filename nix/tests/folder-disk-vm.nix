@@ -37,8 +37,8 @@ let
     config
     ;
   real = config.systemd.services.podman-shelf;
-  # `mkBefore` puts it first; the rest is podman's, for the real image.
-  check = lib.head (lib.splitString "\n" real.preStart);
+  # Its other lines are its key's and podman's, for the real image.
+  check = lib.findFirst (lib.hasSuffix "-disks-are-here") "" (lib.splitString "\n" real.preStart);
   image = pkgs.dockerTools.buildImage {
     name = "sleeper";
     tag = "latest";

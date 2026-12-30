@@ -7,6 +7,7 @@ import { Dot, Facts, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import { bytes, DASH, num, shortVendor } from '../../../lib/format'
 import { dated, dayOf, timeOf } from '../../../lib/home'
+import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
 
 // Server › System › Motherboard: its firmware, and every newer one with what it changes.
@@ -35,10 +36,10 @@ export function BoardView({ d }: { d: Board }) {
           <Facts
             list
             rows={[
-              { k: 'Installed', v: `${d.bios.version ?? DASH}, from ${dated(d.bios.date)}` },
+              { k: 'Installed', v: `${d.bios.version ?? UNKNOWN}, from ${dated(d.bios.date)}` },
               {
                 k: 'Newest',
-                v: newest === undefined ? DASH : `${newest.version}, from ${dated(newest.date)}`,
+                v: newest === undefined ? UNKNOWN : `${newest.version}, from ${dated(newest.date)}`,
               },
               { k: 'Made by', v: shortVendor(d.bios.vendor) },
               {
@@ -58,9 +59,9 @@ export function BoardView({ d }: { d: Board }) {
           <Facts
             list
             rows={[
-              { k: 'Model', v: d.model ?? DASH },
+              { k: 'Model', v: d.model ?? UNKNOWN },
               { k: 'Made by', v: shortVendor(d.vendor) },
-              { k: 'Revision', v: d.revision ?? DASH },
+              { k: 'Revision', v: d.revision ?? UNKNOWN },
               ...(d.form === null ? [] : [{ k: 'Form', v: d.form }]),
             ]}
           />

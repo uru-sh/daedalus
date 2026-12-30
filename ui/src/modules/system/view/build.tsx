@@ -14,6 +14,7 @@ import type { ChosenKind } from '../../../lib/hardware/kept'
 import type { Parts } from '../../../lib/hardware/parts'
 import type { Piece } from '../../../lib/hardware/piece'
 import { dated } from '../../../lib/home'
+import { UNKNOWN } from '../../../look/server/none'
 import { chooseServerPartFn } from '../../../server/parts'
 import type { SystemData } from '../data'
 import { diskName } from './disk-model'
@@ -70,7 +71,7 @@ export function BuildView({ d }: { d: Hardware }) {
                 },
                 { k: 'At most', v: ghz(hw.cpu.maxMhz) },
                 { k: 'Cores', v: `${num(hw.cpu.cores)}, for ${num(hw.cpu.threads)} at once` },
-                { k: 'Socket', v: hw.cpu.socket ?? DASH },
+                { k: 'Socket', v: hw.cpu.socket ?? UNKNOWN },
               ]}
             />
           </Section>
@@ -78,13 +79,16 @@ export function BuildView({ d }: { d: Hardware }) {
             <Facts
               list
               rows={[
-                { k: 'Chip', v: graphics === undefined ? DASH : `${graphics}, in the processor` },
+                {
+                  k: 'Chip',
+                  v: graphics === undefined ? UNKNOWN : `${graphics}, in the processor`,
+                },
                 { k: 'Used by', v: clients(d.gpu.clients) },
                 {
                   k: 'Busiest part',
                   v:
                     d.gpu.busiestEngine === null
-                      ? DASH
+                      ? UNKNOWN
                       : `${d.gpu.busiestEngine.name}, ${pct(d.gpu.busiestEngine.pct)}`,
                 },
                 {
@@ -150,10 +154,10 @@ export function BuildView({ d }: { d: Hardware }) {
             <Facts
               list
               rows={[
-                { k: 'Model', v: board.model ?? DASH },
+                { k: 'Model', v: board.model ?? UNKNOWN },
                 { k: 'Made by', v: shortVendor(board.vendor) },
-                { k: 'Revision', v: board.version ?? DASH },
-                { k: 'Firmware', v: board.bios.version ?? DASH },
+                { k: 'Revision', v: board.version ?? UNKNOWN },
+                { k: 'Firmware', v: board.bios.version ?? UNKNOWN },
                 { k: 'Firmware from', v: dated(board.bios.date) },
                 { k: 'Firmware by', v: shortVendor(board.bios.vendor) },
               ]}
@@ -178,12 +182,15 @@ export function BuildView({ d }: { d: Hardware }) {
                   k: (m.locator ?? 'Slot').replace(/^Controller\d+-DIMM/, 'Slot '),
                   v: `${num(m.sizeGb)} GB ${m.type ?? ''}, ${num(m.speedMts)} MT/s${m.rank === null ? '' : `, rank ${num(m.rank)}`}`,
                 })),
-                { k: 'Part number', v: <span className={MONO}>{first?.partNumber ?? DASH}</span> },
+                {
+                  k: 'Part number',
+                  v: <span className={MONO}>{first?.partNumber ?? UNKNOWN}</span>,
+                },
                 {
                   k: 'Room for',
                   v:
                     slot.maxCapacityGb === null || slot.totalGb === null
-                      ? DASH
+                      ? UNKNOWN
                       : `${num(slot.maxCapacityGb - slot.totalGb)} GB more`,
                 },
               ]}
@@ -208,10 +215,11 @@ export function BuildView({ d }: { d: Hardware }) {
   )
 }
 
-const ghz = (mhz: number | null) => (mhz === null ? DASH : `${(mhz / 1000).toFixed(1)} GHz`)
-const watts = (w: number | null) => (w === null ? DASH : w === 0 ? 'Nothing' : `${w.toFixed(1)} W`)
+const ghz = (mhz: number | null) => (mhz === null ? UNKNOWN : `${(mhz / 1000).toFixed(1)} GHz`)
+const watts = (w: number | null) =>
+  w === null ? UNKNOWN : w === 0 ? 'Nothing' : `${w.toFixed(1)} W`
 const clients = (n: number | null) =>
-  n === null ? DASH : n === 1 ? '1 program' : `${num(n)} programs`
+  n === null ? UNKNOWN : n === 1 ? '1 program' : `${num(n)} programs`
 
 const CHOSEN = ['case', 'cooler', 'psu'] as const
 const NAMES = { case: 'Case', cooler: 'Cooler', psu: 'Power supply' } as const

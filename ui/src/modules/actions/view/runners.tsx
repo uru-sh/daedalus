@@ -10,6 +10,8 @@ import { Dot, Facts, Section } from '../../../components/viz'
 import { called } from '../../../lib/agent/updates'
 import { cn } from '../../../lib/cn'
 import { num, since } from '../../../lib/format'
+import { ComputerPicture, kindOf } from '../../../look/dots'
+import { either } from '../../../look/on'
 import type { ActionsData } from '../data'
 import { DoneHere, Waiting } from './runners-here'
 import { accessWord, Out, osWord } from './shared'
@@ -105,7 +107,10 @@ function Computers({ d }: { d: Runners }) {
           return (
             <Row
               key={m.id}
-              face={<Face icon={FACE[m.os] ?? Monitor} />}
+              face={either(
+                <Face icon={FACE[m.os] ?? Monitor} />,
+                <ComputerPicture kind={m.os === 'linux' ? 'server' : kindOf(m.os)} />,
+              )}
               name={t?.name ?? m.name}
               what={
                 t === undefined

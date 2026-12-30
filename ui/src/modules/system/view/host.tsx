@@ -10,8 +10,9 @@ import { MONO } from '../../../components/tokens'
 import { BarList, Chip, Facts, Section } from '../../../components/viz'
 import type { Duty } from '../../../host/controller/generated/Duty'
 import { called } from '../../../lib/called'
-import { bytes, DASH, duration, num, pct } from '../../../lib/format'
+import { bytes, duration, num, pct } from '../../../lib/format'
 import type { Tone } from '../../../lib/tone'
+import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
 import { ENROLLMENT } from './enrollment-logs'
 import { CONTROLLER, HOST_READERS } from './shared'
@@ -134,7 +135,7 @@ export function HostView({ d }: { d: Host }) {
             list
             rows={[
               { k: 'On for', v: duration(d.uptimeSeconds) },
-              { k: 'Kernel', v: d.kernel ?? DASH },
+              { k: 'Kernel', v: d.kernel ?? UNKNOWN },
               { k: 'States to go back to', v: num(d.generations.length) },
             ]}
           />
@@ -153,14 +154,14 @@ const TAB = (tab: string) =>
   ({ to: '/c/$category', params: { category: 'system' }, search: { tab } }) as const
 
 const hottest = (d: Host) =>
-  d.temps.length === 0 ? DASH : `${Math.max(...d.temps.map((t) => t.value)).toFixed(0)}°`
+  d.temps.length === 0 ? UNKNOWN : `${Math.max(...d.temps.map((t) => t.value)).toFixed(0)}°`
 
 function share(v: number | null): string {
-  if (v === null) return DASH
+  if (v === null) return UNKNOWN
   return v < 0.05 ? 'Never' : `${pct(v, 1)} of the time`
 }
 const load = (v: number | null, of: number | null) =>
-  v === null ? DASH : `${num(v, 1)} of ${num(of)}`
+  v === null ? UNKNOWN : `${num(v, 1)} of ${num(of)}`
 
 /** Only drawn while something failed: a fault opens the page. */
 function Failed({ d, names }: { d: Host; names: Host['failedUnitsList'] }) {
@@ -226,7 +227,7 @@ function Daedalus({ c }: { c: Host['controller'] }) {
             k: 'Claude',
             v:
               c.claude === null
-                ? DASH
+                ? UNKNOWN
                 : !c.claude.wanted
                   ? 'Off here'
                   : c.claude.reporting

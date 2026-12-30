@@ -8,7 +8,8 @@ import {
   taskScheduleError,
   taskTimeoutError,
 } from '../../../lib/tasks'
-import { either } from '../../../look/on'
+import { Icon } from '../../../look/dots'
+import { either, LOOK } from '../../../look/on'
 import { BOX, INPUT_FORM } from '../../tokens'
 import { Button } from '../../ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '../../ui/field'
@@ -135,13 +136,19 @@ export function TaskEditor({
             ) : (
               <FieldDescription className="text-note">
                 {initial === undefined ? (
-                  <>
-                    Becomes{' '}
-                    <code>
-                      app-{app}-task-{id || '<id>'}
-                    </code>
-                    , and cannot be changed afterwards.
-                  </>
+                  LOOK ? (
+                    'Small letters, numbers and dashes. It cannot be changed later.'
+                  ) : (
+                    <>
+                      Becomes{' '}
+                      <code>
+                        app-{app}-task-{id || '<id>'}
+                      </code>
+                      , and cannot be changed afterwards.
+                    </>
+                  )
+                ) : LOOK ? (
+                  'To change its name, remove it and add it again.'
                 ) : (
                   <>
                     Fixed: this is the unit name{' '}
@@ -160,7 +167,7 @@ export function TaskEditor({
               htmlFor={timeoutField}
               className="text-note font-normal text-muted-foreground"
             >
-              Timeout
+              {either('Timeout', 'Longest it may take')}
             </FieldLabel>
             <Input
               ref={initial === undefined ? undefined : startHere}
@@ -179,8 +186,14 @@ export function TaskEditor({
               <FieldError className="text-note">{timeoutErr}</FieldError>
             ) : (
               <FieldDescription className="text-note">
-                Seconds. <code>TimeoutStartSec</code> on the generated unit: a run still going at{' '}
-                {timeoutText}s is killed and mailed as a failure.
+                {LOOK ? (
+                  'In seconds. One that takes longer is stopped, and you get a mail.'
+                ) : (
+                  <>
+                    Seconds. <code>TimeoutStartSec</code> on the generated unit: a run still going
+                    at {timeoutText}s is killed and mailed as a failure.
+                  </>
+                )}
               </FieldDescription>
             )}
           </Field>
@@ -196,7 +209,7 @@ export function TaskEditor({
 
         <Field className="gap-1.5 py-2">
           <FieldLabel className="text-note font-normal text-muted-foreground">
-            Command (argv)
+            {either('Command (argv)', 'What to run')}
           </FieldLabel>
           <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
             {args.map((a, i) => (
@@ -226,7 +239,7 @@ export function TaskEditor({
                     setArgs((prev) => prev.filter((p) => p.key !== a.key))
                   }}
                 >
-                  ✕
+                  {LOOK ? <Icon name="close" /> : '✕'}
                 </Button>
               </li>
             ))}
@@ -242,15 +255,22 @@ export function TaskEditor({
                 setNextKey((k) => k + 1)
               }}
             >
-              + Argument
+              {either('+ Argument', 'Add a field')}
             </Button>
           </div>
           {commandErr !== null && commandTouched ? (
             <FieldError className="text-note">{commandErr}</FieldError>
           ) : (
             <FieldDescription className="text-note">
-              One argument per box, passed through exactly as typed — no shell, so nothing is split
-              on spaces and nothing in an argument is interpreted. Runs as:{' '}
+              {LOOK ? (
+                'One word or file in each field, passed on exactly as typed.'
+              ) : (
+                <>
+                  One argument per box, passed through exactly as typed — no shell, so nothing is
+                  split on spaces and nothing in an argument is interpreted.
+                </>
+              )}{' '}
+              Runs as:{' '}
               <code className="[overflow-wrap:anywhere]">
                 podman exec app-{app} {command.map((c) => (/\s/.test(c) ? `"${c}"` : c)).join(' ')}
               </code>

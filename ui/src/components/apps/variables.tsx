@@ -3,6 +3,7 @@ import { ENV_NOTE_MAX, type EnvVar, envKeyError, envValueError } from '../../lib
 import type { AppSecretKey } from '../../lib/apps/secret-keys'
 import { cn } from '../../lib/cn'
 
+import { either, LOOK } from '../../look/on'
 import { saveApp } from '../../server/registry'
 import { SureButton } from '../sure-button'
 import { CELL_SUB, TABLE, TABLE_EMPTY, TABLE_HEAD, TABLE_ROW } from '../table'
@@ -32,7 +33,7 @@ import type { AppRecord } from './shared'
 // `driftOf` compares these rows against the nix manifest.
 
 const FIELD = INPUT_ROW
-const SMALL_BTN = 'h-auto px-2.5 py-1 text-note text-subdued'
+const SMALL_BTN = either('h-auto px-2.5 py-1 text-note text-subdued', 'flex-none')
 /** Name · value (its note under it) · the row's actions, in a column of their
     own so they line up down the table. */
 const VAR_GRID = cn(
@@ -122,13 +123,24 @@ export function Variables({
       }
     >
       <p className={SECTION_EXPLAIN}>
-        The app's plain environment: committed in the clear in <code>site/apps.json</code>, merged
-        into the container's environment by nix, and visible in <code>podman inspect</code>.
-        Anything that should not be readable belongs in <b>Secrets</b> instead. A note is worth
-        writing — it travels with the value into git, where it is the only explanation anyone will
-        find. A change is saved here straight away and reaches the container at the next{' '}
-        <b>Apply</b>, which writes <code>site/apps.json</code>, rebuilds and restarts it. Until then
-        the Apps page shows this app as changed.
+        {LOOK ? (
+          <>
+            Anyone who can read the setup can read these: what should stay hidden belongs in{' '}
+            <b>Secrets</b>. A note says why a value is what it is. A change is saved at once, and
+            the app has it after the next <b>Apply</b>, which starts it again.
+          </>
+        ) : (
+          <>
+            The app's plain environment: committed in the clear in <code>site/apps.json</code>,
+            merged into the container's environment by nix, and visible in{' '}
+            <code>podman inspect</code>. Anything that should not be readable belongs in{' '}
+            <b>Secrets</b> instead. A note is worth writing — it travels with the value into git,
+            where it is the only explanation anyone will find. A change is saved here straight away
+            and reaches the container at the next <b>Apply</b>, which writes{' '}
+            <code>site/apps.json</code>, rebuilds and restarts it. Until then the Apps page shows
+            this app as changed.
+          </>
+        )}
       </p>
 
       {readOnly && (
@@ -190,6 +202,7 @@ export function Variables({
                     <SureButton
                       label="Remove"
                       working="Removing"
+                      ask={LOOK ? `The app no longer has ${v.key} when you apply.` : undefined}
                       className={SMALL_BTN}
                       busy={saving && at === v.key}
                       disabled={saving}

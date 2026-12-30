@@ -5,6 +5,7 @@ import {
   type SchedulePreset,
   taskScheduleError,
 } from '../../../lib/tasks'
+import { LOOK } from '../../../look/on'
 import { Segmented } from '../../controls'
 import { INPUT_FORM } from '../../tokens'
 import { Field, FieldDescription, FieldError, FieldLabel } from '../../ui/field'
@@ -86,8 +87,15 @@ export function ScheduleField({
       )}
       {mode !== 'custom' && (
         <FieldDescription className="text-note">
-          The minute is derived from this app’s name, so it is stable across edits and never :00 —
-          that is when the hourly speed test takes house-wide DNS down for a couple of minutes.
+          {LOOK ? (
+            'Each app has a minute of its own, so that not all of them start at once.'
+          ) : (
+            <>
+              The minute is derived from this app’s name, so it is stable across edits and never :00
+              — that is when the hourly speed test takes house-wide DNS down for a couple of
+              minutes.
+            </>
+          )}
         </FieldDescription>
       )}
     </Field>

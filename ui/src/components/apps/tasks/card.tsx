@@ -50,6 +50,9 @@ export function TaskCard({
             <SureButton
               label="Remove"
               working="Removing"
+              ask={
+                LOOK ? `The task ${task.id} is gone when you apply. What it did stays.` : undefined
+              }
               variant="outline"
               busy={removing}
               disabled={busy}
@@ -107,7 +110,9 @@ export function TaskCard({
           )}
         </span>
         <span>
-          {LOOK ? `At most ${ms(task.timeoutSec * 1000)}` : `timeout ${String(task.timeoutSec)}s`}
+          {LOOK
+            ? `At most ${ms(task.timeoutSec * 1000).replace(/ 0 s$/, '')}`
+            : `timeout ${String(task.timeoutSec)}s`}
         </span>
         <code>{task.unit}</code>
       </div>

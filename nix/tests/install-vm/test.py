@@ -17,8 +17,8 @@ INSTALL = f"curl -fsSL http://{HOME_AT}:8000/install.sh"
 PASSWORD = "a long enough passphrase"
 MODEL = "Tiny-Test-Model-GGUF"
 WHO = "uru-apps"
-ROWS = "/var/lib/uru-apps/apps/memos/rows"
-APP = "daedalus-memos"
+APP = "memos"
+ROWS = f"/var/lib/uru-apps/apps/{APP}/rows"
 cookie = None
 machines = []
 here = threading.local()
@@ -178,7 +178,7 @@ def podman(words):
 
 
 def sql(m, words):
-    return m.succeed(podman(f"exec {APP}.database psql -U memos -d memos -tAc {shlex.quote(words)}")).strip()
+    return m.succeed(podman(f"exec daedalus-{APP}.database psql -U memos -d memos -tAc {shlex.quote(words)}")).strip()
 
 
 def swaps(m):
@@ -190,7 +190,7 @@ def out_of_memory(m, system):
     system's podman and as the apps' user: a part that ran out of memory, and
     then ended for another reason."""
     kept = "--events-backend=file"
-    image = m.succeed(podman("container inspect --format={{.ImageName}} " + APP + ".database")).strip()
+    image = m.succeed(podman("container inspect --format={{.ImageName}} daedalus-" + APP + ".database")).strip()
     script = shlex.quote("test -e /tmp/was && exit 7; touch /tmp/was; exec tail /dev/zero")
     since = m.succeed("date +%s").strip()
     m.succeed(podman(f"{kept} run --detach --name=light --network=none --memory=64m --memory-swap=64m "
@@ -288,7 +288,7 @@ def case_whole(system, image, key):
     print(m.succeed("daedalus-agent containers apply /var/tmp/plan.json 2>&1", timeout=900))
     opens(m)
     sql(m, "create table the_test as select 42 as n")
-    may = m.succeed(podman("container inspect --format={{.HostConfig.MemorySwap}} " + APP + ".memos"))
+    may = m.succeed(podman("container inspect --format={{.HostConfig.MemorySwap}} daedalus-" + APP + "." + APP))
     assert int(may) == (768 if zram else 512) << 20, may
     out_of_memory(m, system)
     # Nobody runs a container as root.

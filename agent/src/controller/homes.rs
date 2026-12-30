@@ -370,6 +370,21 @@ mod tests {
         assert_eq!(GIT.lock_ok().0, [text(), text()]);
     }
 
+    /// Nix reads the same tables, and refuses the same (nix/tests/plan.nix).
+    #[test]
+    fn the_table_is_read_as_nix_reads_it() {
+        let all = include_str!("../../../nix/tests/homes-tables.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        let read = |t: &serde_json::Value| Table::read(t.to_string().as_bytes());
+        for one in all["read"].as_array().unwrap() {
+            let its = read(&one["table"]).unwrap().of("shelf");
+            assert_eq!(format!("{} {}", its.computer, its.number), one["row"]);
+        }
+        for one in all["refused"].as_array().unwrap() {
+            assert!(read(one).is_err(), "{one}");
+        }
+    }
+
     #[test]
     fn a_table_that_cannot_be_read_is_never_written() {
         let dir = at("unread");
@@ -378,11 +393,6 @@ mod tests {
             "{",
             "",
             r#"{"version": 2, "rows": {}}"#,
-            r#"{"version": 1, "rows": {}, "more": 1}"#,
-            r#"{"version": 1, "rows": {"photos": {"computer": "aa", "number": 2}}}"#,
-            r#"{"version": 1, "rows": {"app/photos#a": {"computer": "aa", "number": 0}}}"#,
-            r#"{"version": 1, "rows": {"app/photos#a": {"computer": "aa", "number": 2},
-                "app/photos#b": {"computer": "aa", "number": 2}}}"#,
         ] {
             std::fs::write(dir.join(FILE), text).unwrap();
             let why = homes.moves("photos", "cc", 0, "ada").unwrap_err();

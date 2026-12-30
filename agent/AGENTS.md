@@ -49,8 +49,12 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   what the other one saved. The catalog refuses it, and the agent such an update.
 - **Where an app lives is one row of `site/homes.json`**, written by `src/controller/homes.rs` alone just
   before its new computer hears of it. An app without a row lives on the first computer. The number of
-  a row rises only when the app moves, and no row is ever deleted: a lower number is an old copy. The
-  number of an *order* is another one and rises with each choice.
+  a row rises only when the app moves, or to what its computer already has when the table was lost, and
+  no row is ever deleted: a lower number is an old copy. The number of an *order* is another one and
+  rises with each choice.
+- **No home goes back to 0.51 while a choice waits for a computer** (an older system started, an update
+  taken back): 0.51 may not be able to read that choice, takes the app as being nowhere and lets it be
+  turned on at the first computer too. Take the choice back first, or let its computer do it.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting

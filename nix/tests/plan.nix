@@ -143,6 +143,7 @@ let
     computer = "1f0c1f0c1f0c1f0c";
     number = 2;
   };
+  tables = lib.importJSON ./homes-tables.json;
   # Why such a home is not built.
   refusedOf = rows: map (a: a.message) (lib.filter (a: !a.assertion) (lives rows).assertions);
   other = "example.org/other:1@sha256:${lib.concatStrings (lib.replicate 64 "0")}";
@@ -301,31 +302,33 @@ assert fails (
 # of its row, and one that lives on another computer is not built here, planned
 # or with Nix of its own. Without the file nothing moved.
 assert numberOf config == 1;
-assert
-  numberOf (lives {
-    "app/shelf#before" = {
-      computer = "first";
-      number = 3;
-    };
-  }) == 3;
-assert fails (
-  numberOf (lives {
-    "app/shelf#shelf" = away;
-  })
-);
-assert lib.any (lib.hasPrefix "immich lives on another computer") (refusedOf {
-  "app/immich#server" = away;
-});
+# The controller reads the same tables (agent/src/controller/homes.rs), and
+# neither builds or writes anything with one that is wrong, whatever app of it
+# is asked for.
+assert lib.all (
+  t:
+  let
+    row = lib.splitString " " t.row;
+    number = numberOf (told t.table);
+  in
+  if lib.head row == "first" then toString number == lib.last row else fails number
+) tables.read;
+assert lib.all (t: fails (numberOf (told t))) tables.refused;
+# The words lead somewhere: a row changes when Daedalus turns the app on.
+assert lib.any
+  (
+    m:
+    lib.hasPrefix "immich lives on another computer" m
+    && lib.hasInfix "delete it there and turn it on in Daedalus; else switch it off here" m
+  )
+  (refusedOf {
+    "app/immich#server" = away;
+  });
 assert
   refusedOf {
     "app/nobody#web" = away;
     "app/immichframe#web" = away;
   } == [ ];
-assert fails (
-  numberOf (told {
-    version = 2;
-  })
-);
 # What puts an app on another computer: its files, its settings and where its
 # data is here. One that is not data alone has no settings, and says why.
 assert

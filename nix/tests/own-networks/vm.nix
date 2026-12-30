@@ -129,6 +129,9 @@ pkgs.testers.runNixOSTest {
               serviceConfig = {
                 User = apps.user;
                 Group = apps.group;
+                # As the real one: its image may come a moment later.
+                Restart = "always";
+                RestartSec = 1;
                 ExecStartPost = [
                   "${pkgs.coreutils}/bin/sleep 3"
                 ]

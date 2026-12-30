@@ -182,6 +182,12 @@
           host = mkTestHost ./nix/tests/example-host;
           agent = self.packages.${system}.daedalus-agent;
         };
+        # The same app on a computer that is not updated yet, and then is.
+        vmtest-put-app-older = import ./nix/tests/put-app-older-vm.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/example-host;
+          agent = self.packages.${system}.daedalus-agent;
+        };
         # The same two computers through crashes, full disks, sleep and power cuts.
         vmtest-real-life = import ./nix/tests/real-life-vm.nix {
           inherit pkgs;

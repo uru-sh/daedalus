@@ -168,7 +168,9 @@ let
         version = 4;
         machine = "desk";
         timezone = "Europe/Lisbon";
-        homes = lib.mapAttrs (_: _: 1) apps;
+        homes = lib.mapAttrs' (
+          id: a: lib.nameValuePair "app/${id}#${lib.head (lib.attrNames a.runs)}" 1
+        ) apps;
         inherit apps;
       }
     );

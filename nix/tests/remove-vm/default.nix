@@ -73,7 +73,7 @@ let
       version = 4;
       machine = "desk";
       timezone = "Europe/Lisbon";
-      homes.board = 1;
+      homes."app/board#board" = 1;
       apps.board = {
         name = "Board";
         icon = "x";

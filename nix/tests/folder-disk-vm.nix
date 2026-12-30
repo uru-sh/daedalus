@@ -54,8 +54,8 @@ let
       machine = "desk";
       timezone = "Europe/Lisbon";
       homes = {
-        films = 1;
-        notes = 1;
+        "app/films#web" = 1;
+        "app/notes#database" = 1;
       };
       apps =
         let

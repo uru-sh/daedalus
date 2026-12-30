@@ -1,6 +1,7 @@
 # Two kinds of machine for a VM test, as modules: a home, its controller's own
 # unit as `config` (a test host) evaluates it, over empty folders; and any
-# Linux with the agent.
+# Linux with the agent. With `writes` the home's settings are in git, and root
+# commits to them which app lives where.
 {
   pkgs,
   config,
@@ -72,6 +73,46 @@ in
           };
           unitConfig = { inherit (real.unitConfig) StartLimitBurst StartLimitIntervalSec; };
         };
+      };
+    };
+  };
+  writes = {
+    environment.etc."nixos/site".enable = false;
+    systemd = {
+      units =
+        lib.genAttrs
+          [
+            "daedalus-root.socket"
+            "daedalus-root@.service"
+            "daedalus-site-file@.service"
+          ]
+          (n: {
+            inherit (config.systemd.units.${n}) text;
+            wantedBy = lib.mkForce config.systemd.units.${n}.wantedBy;
+          });
+      services.first-site = {
+        wantedBy = [ "multi-user.target" ];
+        before = [ "daedalus-controller.service" ];
+        path = [ pkgs.git ];
+        environment.HOME = "/home/${user}";
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          [ ! -e /etc/nixos/.git ] || exit 0
+          mkdir -p /etc/nixos
+          cp -r --no-preserve=mode ${../../example-host/site} /etc/nixos/site
+          chown -R ${user}:users /etc/nixos
+          run() { ${pkgs.util-linux}/bin/setpriv --reuid=${user} --regid=users --init-groups git -C /etc/nixos "$@"; }
+          run init -q -b main
+          run config user.name Alice
+          run config user.email alice@example.org
+          run add -A
+          run commit -qm "The first settings"
+          # The power goes in these tests.
+          sync
+        '';
       };
     };
   };

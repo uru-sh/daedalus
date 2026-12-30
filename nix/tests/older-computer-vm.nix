@@ -9,18 +9,12 @@
 let
   inherit (pkgs) lib;
   inherit (host) config;
-  names = lib.importJSON ../../agent/names/names.json;
   machines = import ./machines-vm.nix { inherit pkgs config agent; };
-  before = pkgs.fetchurl {
-    url = "https://github.com/${names.repo}/releases/download/agent-v0.50.0/daedalus-agent-x86_64-unknown-linux-musl";
+  older = import ./older-agent.nix {
+    inherit pkgs agent;
+    version = "0.50.0";
     sha256 = "f4fef84baa883e29af178dd92f3d6bcb1e36bc3a08a73d1006960c7541486bda";
   };
-  # 0.50.0 for as long as /var/lib/older is there.
-  either = pkgs.writeShellScriptBin "daedalus-agent" ''
-    [ -e /var/lib/older ] || exec ${lib.getExe' agent "daedalus-agent"} "$@"
-    install -Dm755 ${before} /run/older/daedalus-agent
-    exec /run/older/daedalus-agent "$@"
-  '';
   gateway = 990;
 in
 pkgs.testers.runNixOSTest {
@@ -59,23 +53,17 @@ pkgs.testers.runNixOSTest {
       };
     };
     studio = {
-      imports = [ machines.computer ];
-      environment.systemPackages = [
-        (lib.hiPrio either)
-        pkgs.tcpdump
+      imports = [
+        machines.computer
+        older
       ];
-      systemd = {
-        tmpfiles.rules = [ "f /var/lib/older 0644 root root -" ];
-        services = {
-          agent.serviceConfig.ExecStart = lib.mkForce "${lib.getExe either} run";
-          # Stands in for Lemonade.
-          model-server = {
-            wantedBy = [ "multi-user.target" ];
-            serviceConfig = {
-              ExecStart = "${lib.getExe pkgs.nodejs} ${./first-minutes/model-server.mjs}";
-              StateDirectory = "model-server";
-            };
-          };
+      environment.systemPackages = [ pkgs.tcpdump ];
+      # Stands in for Lemonade.
+      systemd.services.model-server = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          ExecStart = "${lib.getExe pkgs.nodejs} ${./first-minutes/model-server.mjs}";
+          StateDirectory = "model-server";
         };
       };
     };

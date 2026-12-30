@@ -57,6 +57,10 @@ in
           inherit (config.systemd.services.daedalus-export-publish) script serviceConfig;
           wantedBy = [ "multi-user.target" ];
         };
+        # The apps the home builds itself, which every home says.
+        daedalus-registry-snapshot = {
+          inherit (config.systemd.services.daedalus-registry-snapshot) before wantedBy serviceConfig;
+        };
         daedalus-controller = {
           wantedBy = [ "multi-user.target" ];
           after = [

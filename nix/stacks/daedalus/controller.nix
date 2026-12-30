@@ -1555,6 +1555,8 @@ in
           in
           lib.optional (own != [ ]) "DAEDALUS_FOLDERS=${lib.concatStringsSep ":" own}"
         )
+        # An app that says it needs no internet has it all the same: its page says so.
+        ++ lib.optional (!config.fleet.ownNetworks) "DAEDALUS_SHARED_NETWORKS=1"
         ++ map (input: "DAEDALUS_${metricInputs.${input}}_SOCKET=${inputSocket input}") selectedMetrics
         ++ lib.optional metricsReader "DAEDALUS_QUERY_UID=${toString metricsUser.host}"
         # The metrics reader itself, for what the controller asks it outside

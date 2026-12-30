@@ -23,6 +23,7 @@ home on 443 and gives the tunnel a door of its own, `cfweb`.
   it had and did not ask for the new one. Seen in version 3, not tried again since.
 - Traefik is on the network of every app, so their container names must differ: no `web`, `app` or
   `api`. It joins them while it runs ([own-networks](../../platform/own-networks/AGENTS.md)).
+- `/metrics` has a rule of ours where apps have their own networks: `own-networks-rules.nix`.
 - What a middleware holds, the API on 8080 prints. That is why only `apiReaders` can read it.
 
 ## Decided

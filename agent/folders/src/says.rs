@@ -61,6 +61,8 @@ sentences! {
         "{folder}: \"{file}\" is a link to somewhere else. Put the file itself in the folder";
     TOO_BIG: "Too big",
         "{folder}: the folder is larger than 2 MB. Large files belong in the container";
+    NOT_HELD: "Says it needs no internet",
+        "{name} says it needs no internet. {at} does not hold it back yet";
     TOO_MANY: "Too many files",
         "{folder}: the folder has more than 500 files, or folders more than 8 deep. They belong in the container";
     FILE_NAME: "Not a name for a file",

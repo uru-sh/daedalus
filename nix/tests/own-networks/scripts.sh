@@ -4,7 +4,8 @@
 # and a network whose app is gone goes. And what an app reaches meanwhile.
 #
 # Run by agent/e2e-networks.sh, which gives it a podman of its own, an image
-# with python and something outside: E2E_PODMAN, E2E_IMAGE, E2E_OUTSIDE.
+# with python, a Traefik and something outside: E2E_PODMAN, E2E_IMAGE,
+# E2E_TRAEFIK, E2E_OUTSIDE.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 scripts="$here/../../platform/own-networks"
@@ -25,7 +26,6 @@ make() { # NAME FILE, its constants on stdin
 }
 make shut "$scripts/shut.sh" <<<"LIST=$work/list"
 make networks "$scripts/own-networks.sh" <<<"LIST=$work/list PODMAN=$E2E_PODMAN SHUT=$work/shut LOCK=$work/lock"
-make podman "$scripts/podman-on-networks.sh" <<<"WHO=$p-door NETWORKS=$work/networks PODMAN=$E2E_PODMAN"
 
 podman() { "$E2E_PODMAN" "$@"; }
 fail() {
@@ -41,15 +41,21 @@ outside() { python "$1" "import socket; socket.create_connection(('${E2E_OUTSIDE
 send() { python "$1" "import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b'$3', ('$2', 9998))" 2>/dev/null || :; }
 at() { podman inspect --format "{{(index .NetworkSettings.Networks \"$2\").IPAddress}}" "$1"; }
 on() { podman inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$1" | grep . | sort | tr '\n' ' '; }
-start() { # COMMAND NAME WORDS...
-  local by=$1 name=$2
-  shift 2
-  "$by" run -d --name "$name" -v "$here/part.py":/part.py:ro "$@" "$E2E_IMAGE" python3 /part.py >/dev/null
+start() { # NAME WORDS...
+  local name=$1
+  shift
+  podman run -d --name "$name" -v "$here/part.py":/part.py:ro "$@" "$E2E_IMAGE" python3 /part.py >/dev/null
   for _ in $(seq 50); do
     if visit "$name" 127.0.0.1 >/dev/null 2>&1; then return; fi
     sleep 0.2
   done
   fail "$name does not run"
+}
+# What its unit does: nothing of an app is in the command.
+door() {
+  "$work/networks" clean
+  start "$p-door" --network "$p-home-net"
+  "$work/networks" joins "$p-door"
 }
 own() { podman network create --label=daedalus.own=1 "$@" >/dev/null; }
 app() { # NAME SUBNET WORDS...: what its unit does, and its network's
@@ -58,7 +64,7 @@ app() { # NAME SUBNET WORDS...: what its unit does, and its network's
   shift 2
   "$work/networks" joined "$p-$name-net"
   "$work/networks" shut
-  start podman "$p-$name" "$@" --network "$p-$name-net"
+  start "$p-$name" "$@" --network "$p-$name-net"
   "$work/networks" shut
 }
 cat >"$work/list" <<L
@@ -73,7 +79,7 @@ L
 
 echo "- the door starts before any app has a network"
 podman network create "$p-home-net" >/dev/null
-start "$work/podman" "$p-door" --network "$p-home-net"
+door
 [ "$(on "$p-door")" = "$p-home-net " ] || fail "the door is on $(on "$p-door")"
 born=$(podman inspect --format '{{.State.Pid}}' "$p-door")
 
@@ -101,7 +107,7 @@ can outside "$p-loud"
 
 echo "- no app reaches another"
 quiet=$(at "$p-quiet" "$p-quiet-net")
-start podman "$p-plain" --network "$p-home-net"
+start "$p-plain" --network "$p-home-net"
 for who in loud plain; do
   cannot knows "$p-$who" "$p-quiet"
   cannot visit "$p-$who" "$quiet"
@@ -122,7 +128,7 @@ got=$(visit "$p-door" "$p-quiet")
 
 echo "- the door that starts again is on all of them, and one that is not there stops nothing"
 podman rm -f -t0 "$p-door" >/dev/null
-start "$work/podman" "$p-door" --network "$p-home-net"
+door
 [ "$(on "$p-door")" = "$p-home-net $p-loud-net $p-quiet-net " ] || fail "the door is on $(on "$p-door")"
 [ "$(at "$p-door" "$p-quiet-net")" = 10.241.7.254 ] || fail "the door is at $(at "$p-door" "$p-quiet-net")"
 can visit "$p-door" "$p-quiet"
@@ -135,7 +141,124 @@ sed -i "/$p-quiet-net/d" "$work/list"
 can podman network exists "$p-quiet-net"
 can visit "$p-door" "$p-loud"
 podman rm -f -t0 "$p-door" >/dev/null
-start "$work/podman" "$p-door" --network "$p-home-net"
+door
 cannot podman network exists "$p-quiet-net"
 can visit "$p-door" "$p-loud"
+
+echo "- an app that has the door's address, or a network of another range, keeps no door from starting"
+podman rm -f -t0 "$p-door" >/dev/null
+cat >"$work/list" <<L
+net $p-taken-net 10.241.10.0/24
+net $p-moved-net 10.241.11.0/24
+net $p-loud-net 10.241.8.0/24
+join $p-taken-net $p-door 10.241.10.254 -
+join $p-moved-net $p-door 10.241.11.254 -
+join $p-loud-net $p-door 10.241.8.254 -
+L
+own --subnet 10.241.10.0/24 --internal "$p-taken-net"
+start "$p-taken" --network "$p-taken-net:ip=10.241.10.254"
+own --subnet 10.241.21.0/24 --internal "$p-moved-net"
+if "$work/networks" clean && start "$p-door" --network "$p-home-net" && "$work/networks" joins "$p-door" 2>"$work/said"; then
+  fail "it does not say that the door is not on every network"
+fi
+for net in taken moved; do
+  grep -q "$p-door is not on $p-$net-net" "$work/said" || fail "it said: $(cat "$work/said")"
+done
+[ "$(on "$p-door")" = "$p-home-net $p-loud-net " ] || fail "the door is on $(on "$p-door")"
+can visit "$p-door" "$p-loud"
+
+# The rules are the real ones, for a real Traefik in the door's place.
+echo "- the real door gives a closed app the sign-in and nothing else, by IPv6 too"
+podman rm -f -t0 "$p-door" "$p-taken" >/dev/null
+cat >"$work/list" <<L
+net $p-shut-net 10.241.12.0/24
+join $p-shut-net $p-door 10.241.12.254 login.example.org
+L
+mkdir "$work/rules"
+evaluate() { nix --extra-experimental-features nix-command eval --impure "$@"; }
+closed=$(evaluate --raw --expr "import $scripts/from-closed.nix [ \"10.241.12.0/24\" ]")
+CLOSED=$closed evaluate --json --expr "import $scripts/../../modules/traefik/own-networks-rules.nix {
+  fromClosed = builtins.getEnv \"CLOSED\";
+  signIn = \"login.example.org\";
+}" >"$work/rules/closed.yml"
+# The home's own route to its database, with a page in the database's place.
+rule=$(<"$scripts/../../modules/app-db/assets/traefik-tcp.yml")
+rule=${rule//@baseDomain@/example.org}
+rule=${rule//pg:5432/$p-plain:8080}
+# No certificate of a real name: Traefik makes one itself.
+rule=${rule/certResolver: dns-cloudflare/}
+printf "%s\n" "${rule/@notClosed@/" && !($closed)"}" >"$work/rules/database.yml"
+jq -n --arg at "http://$p-plain:8080" '{
+  tls: {options: {"tls-opts": {}}},
+  http: {
+    routers: {
+      pages: {rule: "PathPrefix(`/`)", entryPoints: ["web", "cfweb"], service: "page"},
+      "pages-tls": {rule: "Host(`photos.example.org`) || Host(`login.example.org`)", entryPoints: ["websecure"], service: "page", tls: {options: "tls-opts@file"}}
+    },
+    services: {page: {loadBalancer: {servers: [{url: $at}]}}}
+  }
+}' >"$work/rules/pages.yml"
+podman run -d --name "$p-door" --network "$p-home-net" -p 127.0.0.1::80 -v "$work/rules:/rules:ro" "$E2E_TRAEFIK" \
+  --providers.file.directory=/rules --entrypoints.web.address=:80 --entrypoints.cfweb.address=:8888 \
+  --entrypoints.websecure.address=:443 --entrypoints.postgres.address=:5432 --entrypoints.traefik.address=:8080 \
+  --metrics.prometheus=true --metrics.prometheus.entryPoint=traefik --metrics.prometheus.manualRouting=true >/dev/null
+app shut 10.241.12.0/24
+# WHO AT PORT HOST PATH: the status of the answer, or none.
+asks() {
+  podman exec -i "$1" python3 - "${@:2}" 2>/dev/null <<'P' || echo none
+import http.client, socket, ssl, sys
+at, port, host, path = sys.argv[1:]
+s = socket.create_connection((at, int(port)), 5)
+if port in ("443", "5432"):
+    tls = ssl.create_default_context()
+    tls.check_hostname, tls.verify_mode = False, ssl.CERT_NONE
+    s = tls.wrap_socket(s, server_hostname=host)
+c = http.client.HTTPConnection(host)
+c.sock = s
+c.request("GET", path)
+print(c.getresponse().status)
+P
+}
+gets() { # STATUS WHO AT PORT HOST PATH
+  local got
+  got=$(asks "${@:2}")
+  [ "$got" = "$1" ] || fail "$2 asked $3 on port $4 for $5$6 and got $got, not $1"
+}
+page=$(podman port "$p-door" 80)
+for _ in $(seq 50); do
+  if curl -fsS -o /dev/null "http://$page/" 2>/dev/null; then break; fi
+  sleep 0.2
+done
+# Those who may: this computer by its port, and the home's own.
+can curl -fsS "http://$page/"
+home=$(at "$p-door" "$p-home-net")
+gets 200 "$p-plain" "$home" 80 photos.example.org /
+gets 200 "$p-plain" "$home" 443 photos.example.org /
+gets 200 "$p-plain" "$home" 8080 photos.example.org /metrics
+gets 200 "$p-plain" "$home" 5432 postgres.example.org /
+# The address every network gives the door by itself.
+near=
+# Each waits a second or two before it uses its own.
+for who in door shut; do
+  for _ in $(seq 50); do
+    podman exec "$p-$who" grep -q '^fe80.* c0 ' /proc/net/if_inet6 || break
+    sleep 0.2
+  done
+done
+while read -r hex _; do
+  one=$(sed 's/..../&:/g; s/:$//' <<<"$hex")%eth0
+  [ "$(asks "$p-shut" "$one" 80 login.example.org /)" = none ] || near=$one
+done < <(podman exec "$p-door" grep ^fe80 /proc/net/if_inet6)
+[ -n "$near" ] || fail "the app finds no door by IPv6, so this sees nothing"
+gets 200 "$p-shut" 10.241.12.254 80 login.example.org /
+gets 200 "$p-shut" 10.241.12.254 443 login.example.org /
+for door in 10.241.12.254 "$near"; do
+  gets 403 "$p-shut" "$door" 80 photos.example.org /
+  # Refused by the page's name already: its options are not the rule's.
+  gets 421 "$p-shut" "$door" 443 photos.example.org /
+  gets 403 "$p-shut" "$door" 8888 photos.example.org /
+  gets 403 "$p-shut" "$door" 8080 photos.example.org /metrics
+  # Traefik's own word for no such page, and not the database's.
+  gets 404 "$p-shut" "$door" 5432 postgres.example.org /
+done
 echo OWN_NETWORKS_OK

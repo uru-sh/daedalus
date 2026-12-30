@@ -35,6 +35,7 @@ let
           fleet = {
             moduleDefinitions.board = lib.recursiveUpdate board changes;
             modules.board.enable = true;
+            ownNetworks = true;
             front.apps = front;
             images = {
               board = images.plain.reference;
@@ -114,8 +115,7 @@ let
   itsFolders = more (c: c.fleet.statePaths);
 
   # ── NixOS, the page opened through the agent's own front ──────────────────
-  movedUnits = before ++ [ "daedalus-front-guard" ] ++ parts
-  ++ networks moved;
+  movedUnits = before ++ [ "daedalus-front-guard" ] ++ parts ++ networks moved;
 
   # ── the agent ────────────────────────────────────────────────────────────
   run =

@@ -98,6 +98,8 @@ in
     }) (lib.attrNames (lib.filterAttrs meets own))
     ++ lib.concatMap (bridge: has others.bridges bridge "another network") [
       "iso-${id}"
+      "out-${id}"
+      "own-${id}"
       "parts-${id}"
       "tools-${id}"
     ]

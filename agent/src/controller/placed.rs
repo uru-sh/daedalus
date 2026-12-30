@@ -92,6 +92,10 @@ struct Row {
     /// What it runs, to see that the catalog has another now (`mark`).
     #[serde(default)]
     mark: String,
+    /// What runs there was sent with the word that holds it back. False for all
+    /// that was put there before there was one.
+    #[serde(default)]
+    held: bool,
     order: Option<Waiting>,
     /// Why the last choice was refused, in the computer's words.
     #[serde(default)]
@@ -149,6 +153,9 @@ pub struct Placed {
     pub said: Option<String>,
     pub entered: BTreeSet<String>,
     pub mark: String,
+    /// It was sent with the word that holds back an app without the internet.
+    #[serde(skip)]
+    pub held: bool,
 }
 
 pub struct Places {
@@ -260,6 +267,7 @@ impl Places {
             done: had.map_or(0, |r| r.done),
             entered: had.map(|r| r.entered.clone()).unwrap_or_default(),
             mark: mark(&put.plan, &put.app),
+            held: had.is_some_and(|r| r.held),
             on: put.on,
             order: Some(Waiting {
                 number,
@@ -347,6 +355,7 @@ impl Places {
                 said: at_it.or(r.said),
                 entered: r.entered,
                 mark: r.mark,
+                held: r.held,
                 app,
             }
         };
@@ -404,7 +413,9 @@ impl Places {
                     row.runs = order.put.is_some();
                     row.done = said.number;
                     row.data = row.runs || kept;
-                    if row.runs {
+                    if let Some(plan) = &order.put {
+                        let mut runs = plan.apps.values().flat_map(|a| a.runs.values());
+                        row.held = runs.any(|r| r.without_internet);
                         row.entered.extend(order.values.keys().cloned());
                     }
                     if !row.data {

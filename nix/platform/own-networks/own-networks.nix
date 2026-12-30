@@ -3,33 +3,36 @@
 #
 # **On which networks.** `own-<app>` has no way out: the app's parts are on
 # it, and what was asked of them on a network many share comes to it (the
-# door, the database, whoever reads their numbers). A part that
-# says it needs the internet is on `out-<app>` as well, where nobody else is.
-# Two apps meet only if one says that it asks the other, on `link-<a>-<b>`.
+# door, the database, whoever reads their numbers). A part that has the
+# internet is on `out-<app>` as well, where no other app is. Beside a part that
+# has none, who comes only for the open parts comes there, and the closed one
+# never meets them.
+# Two apps meet only if one says that it asks the other, on `link-<a>.<b>`.
 # lib/own-networks.nix works it out from what each module attaches to.
 # The home's own containers (`fleet.homeRuns`) stay on the networks they share.
 #
 # **The door joins without a restart.** Its unit names no app. The unit that
 # makes an app's network puts the door on it while the door runs (`podman
 # network connect`: what is open stays open), before the app starts. A door
-# that starts is made with every network that is there (podman-on-networks.sh)
-# and asks once more when it runs, for one that was made meanwhile. The ways in
-# (tunnel, VPN, sign-in) are on the door's first network, in its unit as before,
-# so none of this can close one: a join that fails is said and tried again at
-# the app's next start, never a door that does not start.
+# that starts is made as its unit says and nothing more, and joins every
+# network that is there once it runs. So no app's network can keep it from
+# starting: the ways in (tunnel, VPN, sign-in) are on its first network, there
+# from the first moment. A join that fails is said, passed over, and tried again
+# when the door, or the unit of that network, is started again.
 #
 # **An app that goes** leaves its network behind with the door on it, empty.
-# Taking the door off would cut every connection it has, so it goes at the
-# door's next start. One that is gone by then is not in the list, and one that
-# is in the list and not there is passed over.
+# Taking the door off would cut every connection it has, so it goes before the
+# door's next start.
 #
 # **`fleet.ownNetworks = false`** is the shared networks as they were, unit for
 # unit, and says that nothing is held back. Turning it on restarts the door and
 # the database once, with every app: it is for a day with somebody at home.
+# Turned off again, the networks it made go at the computer's next start.
 {
   config,
   lib,
   pkgs,
+  mkRootlessOneshot,
   ...
 }:
 let
@@ -68,8 +71,12 @@ let
   own = lib.mapAttrs' (_: a: lib.nameValuePair a.network a) plan.apps;
   # Nobody but whom it is made for gets into one of these.
   mine = lib.attrNames own ++ plan.links;
-  shut = lib.filterAttrs (_: a: a.closed) plan.apps;
+  # The closed ones the door is on.
+  shut = lib.filterAttrs (_: a: a.closed && comes a.network) plan.apps;
   door = cfg.offers.door.run or "";
+  comes = network: plan.joins ? ${network}.${door};
+  # The other networks it is on, whose range an app is told.
+  told = lib.filter comes plan.open;
   # Where the home's own containers meet it.
   front = lib.findFirst (b: lib.elem door cfg.sharedBridges.${b}) door (
     lib.attrNames cfg.sharedBridges
@@ -131,17 +138,6 @@ let
     '';
   };
   asks = lib.getExe networks;
-  onNetworks =
-    who:
-    pkgs.writeShellApplication {
-      name = "podman";
-      text = ''
-        WHO=${lib.escapeShellArg who}
-        NETWORKS=${asks}
-        PODMAN=${podman}
-        ${builtins.readFile ./podman-on-networks.sh}
-      '';
-    };
 
   # Whoever comes to the apps. The home's own are made ready before the first
   # app, so that one restarts nothing either.
@@ -187,12 +183,13 @@ in
   options.fleet = {
     ownNetworks = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = ''
         Whether each app has a network of its own. Off, the apps share one with
         the door and one with the database as they did before, and nothing holds
-        back an app that says it needs no internet. Turning it on restarts the
-        door, the database and every app once: do it with somebody at home.
+        back an app that says it needs no internet. Off for now: turning it on
+        restarts the door, the database and every app once, so an update must
+        not do it by itself. Do it with somebody at home.
       '';
     };
     homeRuns = lib.mkOption {
@@ -254,10 +251,12 @@ in
       description = "Where the door calls each container from: the range an app is told to believe.";
       default = lib.mapAttrs (
         id: r:
-        if on && plan.joins ? ${"own-${r.app}"}.${door} then
-          cfg.bridgeSubnets."own-${r.app}"
-        else
-          cfg.bridgeSubnets.${front}
+        cfg.bridgeSubnets.${
+          lib.findFirst (n: on && comes n) front [
+            "own-${r.app}"
+            "out-${r.app}"
+          ]
+        }
       ) runs;
     };
     fromClosed = lib.mkOption {
@@ -267,19 +266,11 @@ in
         For a rule of the door: the visit is from an app that says it needs no
         internet. Null where there is none. The door's own module refuses it.
       '';
-      # What comes in by a port of this computer has the door's own address or
-      # the network's first one, on whichever network podman takes.
       default =
         if !on || shut == { } then
           null
         else
-          lib.concatMapStringsSep " || " (
-            a:
-            let
-              subnet = cfg.bridgeSubnets.${a.network};
-            in
-            "(ClientIP(`${subnet}`) && !ClientIP(`${at subnet 254}`) && !ClientIP(`${at subnet 1}`))"
-          ) (lib.attrValues shut);
+          import ./from-closed.nix (map (a: cfg.bridgeSubnets.${a.network}) (lib.attrValues shut));
     };
   };
 
@@ -288,9 +279,17 @@ in
       warnings = lib.optional (silent != [ ]) ''
         ${lib.concatStringsSep ", " silent}: says it needs no internet, and nothing holds it back while fleet.ownNetworks is off.
       '';
+      # What it made while it was on: there is no list, so all of them.
+      systemd.services.own-networks-clean = mkRootlessOneshot {
+        description = "Remove the networks apps had of their own";
+        needsNetwork = false;
+        execStart = "${asks} clean";
+      };
     })
     (lib.mkIf on {
-      fleet.bridgeSubnets = lib.genAttrs mine (n: lib.mkDefault (cfg.allocations.subnet n (usual.of n)));
+      fleet.bridgeSubnets = lib.genAttrs (mine ++ told) (
+        n: lib.mkDefault (cfg.allocations.subnet n (usual.of n))
+      );
 
       environment.etc.${listAt}.text = list;
 
@@ -304,9 +303,11 @@ in
         }) plan.joins
         ++ map (id: {
           "podman-${id}" = {
-            path = lib.mkIf (lib.elem id cfg.homeRuns) (lib.mkBefore [ (onNetworks id) ]);
             # `-`: whoever comes to the apps starts whatever became of theirs.
-            serviceConfig.ExecStartPost = [ "-${asks} joins ${id}" ];
+            serviceConfig = {
+              ExecStartPre = lib.mkAfter [ "-${asks} clean" ];
+              ExecStartPost = [ "-${asks} joins ${id}" ];
+            };
           };
         }) comers
         # Before, so it never runs unguarded; after, for the first container
@@ -323,7 +324,7 @@ in
       );
 
       assertions =
-        map (n: usual.says config n "of the apps in its name" (usual.met config n)) mine
+        map (n: usual.says config n "of the apps in its name" (usual.met config n)) (mine ++ told)
         ++ map (id: {
           assertion =
             runs.${id}.alone

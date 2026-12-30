@@ -1127,12 +1127,24 @@ impl<M: Machine> Containers<M> {
                 todo.push((id.clone(), name, r));
             }
         }
-        if (plan.apps.iter()).any(|(id, a)| render::closes(id, a)) {
+        let closes = |id: &str| render::closes(id, &plan.apps[id]);
+        let mut open = None;
+        if plan.apps.keys().any(|id| closes(id)) {
             // Those that run: podman starts them again by itself.
-            self.shut(plan)?;
+            open = self.shut(plan).err();
+        }
+        if open.is_some() {
+            // Nothing holds them back now. The others go on.
+            for (id, app) in plan.apps.iter().filter(|(id, _)| closes(id)) {
+                for name in app.runs.keys().map(|r| render::container(id, r)) {
+                    if have.get(&name).is_some_and(|c| c.ours && c.running) {
+                        self.m.podman(&words(&["stop", &name]), None, STOP)?;
+                    }
+                }
+            }
         }
         let mut waited = Duration::ZERO;
-        let mut failed = None;
+        let mut failed = open.clone();
         loop {
             let (mut left, mut why) = (Vec::new(), BTreeMap::new());
             for (id, name, r) in std::mem::take(&mut todo) {
@@ -1146,8 +1158,12 @@ impl<M: Machine> Containers<M> {
                     left.push((id, name, r));
                     continue;
                 }
-                let begun = self.start(&r, have.get(&r.name)).and_then(|()| {
-                    if !render::closes(&id, &plan.apps[&id]) {
+                let begun = match &open {
+                    Some(why) if closes(&id) => Err(why.clone()),
+                    _ => self.start(&r, have.get(&r.name)),
+                };
+                let begun = begun.and_then(|()| {
+                    if !closes(&id) {
                         return Ok(());
                     }
                     let shut = self.shut(plan);

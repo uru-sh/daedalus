@@ -69,6 +69,29 @@ fn an_app_without_the_internet_is_on_a_closed_network() {
     assert_eq!(joined(&f, "daedalus-b.web"), ["daedalus-b"]);
 }
 
+/// The computer started again, and the program `ip` is gone from it.
+#[test]
+fn only_the_closed_apps_stop_where_nothing_holds_them_back() {
+    let f = Fake::new();
+    let mut shut = app("a", 'a');
+    shut["runs"]["web"]["withoutInternet"] = json!(true);
+    run(&f, &plan(&[("a", shut), ("b", app("b", 'b'))])).unwrap();
+    let names = |f: &Fake| f.running().into_keys().collect::<Vec<_>>();
+    assert_eq!(names(&f), ["daedalus-a.web", "daedalus-b.web"]);
+    // One that podman had started again by itself.
+    f.0.borrow_mut().no_ip = true;
+    let why = f.runner().keep().unwrap_err();
+    assert!(why.contains("cannot be held back here"), "{why}");
+    assert_eq!(names(&f), ["daedalus-b.web"]);
+    // Nor is it started, and the other one is.
+    f.0.borrow_mut().boxes.clear();
+    f.runner().keep().unwrap_err();
+    assert_eq!(names(&f), ["daedalus-b.web"]);
+    f.0.borrow_mut().no_ip = false;
+    f.runner().keep().unwrap();
+    assert_eq!(names(&f), ["daedalus-a.web", "daedalus-b.web"]);
+}
+
 #[test]
 fn a_computer_that_cannot_hold_an_app_back_does_not_start_it() {
     let f = Fake::new();

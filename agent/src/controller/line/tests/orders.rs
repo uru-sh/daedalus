@@ -32,7 +32,12 @@ pub fn say_home(placed: &Places, registry: &Registry) {
     let all = all.iter().map(|p| {
         let why = p.refused.as_deref().or(p.said.as_deref());
         let why = why.unwrap_or_default();
-        let flags = [(p.data, "data"), (p.gone, "gone"), (p.sent, "sent")];
+        let flags = [
+            (p.data, "data"),
+            (p.gone, "gone"),
+            (p.sent, "sent"),
+            (p.held, "held"),
+        ];
         let flags = flags.iter().filter(|(is, _)| *is).map(|(_, f)| *f);
         let flags = flags.collect::<Vec<_>>().join("+");
         format!("{} {:?} {flags} {why};", p.app, p.now)
@@ -517,7 +522,11 @@ fn an_app_that_needs_no_internet_goes_to_no_computer_that_cannot_hold_it() {
     has(&home, "placed", "diary Runs data ;", 30);
     home.tell(&format!("version {studio} 0.52.0"));
     home.tell(&format!("put notes {studio} closed"));
-    has(&home, "placed", RUNS, 30);
+    has(&home, "placed", "notes Runs data+held ;", 30);
+    // Nor is one taken for held that was there before.
+    home.tell(&format!("version {studio} 0.51.0"));
+    home.tell(&format!("put diary {studio} closed"));
+    has(&home, "placed", "diary Runs data ", 30);
 }
 
 #[test]

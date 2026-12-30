@@ -1,6 +1,6 @@
 # Every app on a network of its own, on a whole computer: the units of the test
-# host word for word, a door in the proxy's place (its unit's own podman, and what
-# it asks after its start), and a second computer that is outside. An app that
+# host word for word, a door in the proxy's place (with what the proxy's unit
+# asks before and after its start), and a second computer that is outside. An app that
 # says it needs no internet, and one that says nothing and comes later.
 #
 # Run it by hand: `./dev prove own-networks`. The scripts alone, without a
@@ -35,7 +35,10 @@ let
               };
             };
           }
-          { fleet.modules = changes; }
+          {
+            fleet.modules = changes;
+            fleet.ownNetworks = true;
+          }
         ];
     }).config;
   quiet = hostWith { quiet.enable = true; };
@@ -127,7 +130,10 @@ pkgs.testers.runNixOSTest {
                 HOME = apps.home;
                 XDG_RUNTIME_DIR = apps.runtimeDir;
               };
-              path = lib.mkForce (itsUnit.path ++ [ "/run/wrappers" ]);
+              path = lib.mkForce [
+                quiet.virtualisation.podman.package
+                "/run/wrappers"
+              ];
               script = "exec podman run --rm --replace --init --name ${door} --network ${door}-net ${images.plain.reference} page";
               serviceConfig = {
                 User = apps.user;
@@ -135,6 +141,7 @@ pkgs.testers.runNixOSTest {
                 # As the real one: its image may come a moment later.
                 Restart = "always";
                 RestartSec = 1;
+                ExecStartPre = lib.filter (lib.hasInfix " clean") (lib.toList itsUnit.serviceConfig.ExecStartPre);
                 ExecStartPost = [
                   "${pkgs.coreutils}/bin/sleep 3"
                 ]

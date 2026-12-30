@@ -56,7 +56,7 @@ in
     asks = mkOption {
       type = types.listOf name;
       default = [ ];
-      description = "The containers of other apps it calls, beside `peers`: they come to its network.";
+      description = "The containers of other apps it calls, beside `peers`: they meet on a network of the two apps. It opens every port, and both ways: the one that is asked can call back.";
     };
     endpoints = mkOption {
       type = keyed {

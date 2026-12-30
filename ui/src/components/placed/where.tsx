@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppPlaces, PlaceAsks } from '../../host/controller/generated'
+import { cn } from '../../lib/cn'
+import { LOOK } from '../../look/on'
+import { LeadDot } from '../../look/shapes'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
 import { OutIcon } from '../out-icon'
 import { usePoll } from '../poll'
@@ -7,7 +10,6 @@ import { TextField } from '../settings/parts'
 import { Button } from '../ui/button'
 import { Textarea } from '../ui/textarea'
 import { useAction } from '../use-action'
-import { Dot } from '../viz'
 import { Choices } from './choices'
 import { moving, says } from './says'
 
@@ -98,11 +100,9 @@ function Now({ at, placed }: { at: AppPlaces; placed: NonNullable<AppPlaces['pla
   const { dot, words, sub } = says(placed)
   return (
     <div className="mb-3 flex items-start gap-3">
-      <span className="mt-2 flex">
-        <Dot state={dot} />
-      </span>
+      <LeadDot state={dot} />
       <div className="min-w-0 flex-1">
-        <p className="m-0">{words}</p>
+        <p className={cn('m-0', LOOK && dot === 'bad' && 'text-bad')}>{words}</p>
         {sub !== null && <p className={`${QUIET} [overflow-wrap:anywhere]`}>{sub}</p>}
         {placed.now === 'runs' && placed.refused !== null && (
           <p className="m-0 text-danger-ink text-ui [overflow-wrap:anywhere]">

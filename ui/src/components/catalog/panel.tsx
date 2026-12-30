@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import type { PlacedApp } from '../../host/controller/generated'
+import { cn } from '../../lib/cn'
 import { homeComputer } from '../../lib/home-computer'
 import { type ModuleSwitch, structuralWhy } from '../../lib/module-switch'
 import {
@@ -11,6 +12,8 @@ import {
 } from '../../lib/modules/catalog'
 import type { Catalog, CatalogNeed, SetupSteps } from '../../lib/operation-types'
 import { errorText } from '../../lib/redact'
+import { LOOK } from '../../look/on'
+import { LeadDot } from '../../look/shapes'
 import { fetchSetupSteps } from '../../server/catalog'
 import { setModuleEnabledFn } from '../../server/modules'
 import { SidePanel } from '../parts/panel'
@@ -20,7 +23,7 @@ import { ServiceSettingsButton } from '../service-settings'
 import { MONO } from '../tokens'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { Dot, type DotState, FACT } from '../viz'
+import { type DotState, FACT } from '../viz'
 import { Setup } from './setup'
 import { EntryFace } from './tile'
 import { lineOf, nameOf, needWords } from './words'
@@ -224,14 +227,19 @@ function Need({ n }: { n: CatalogNeed }) {
   ]
   return (
     <li className="flex items-start gap-3 border-border border-b py-2 last:border-b-0">
-      <span className="mt-2 flex">
-        <Dot state={dot} />
-      </span>
+      <LeadDot state={dot} />
       <span className="min-w-0 flex-1">
         <span className="block">{needWords(n)}</span>
         <span className="block text-muted-foreground text-ui">{n.reason}</span>
       </span>
-      <span className="flex-none text-muted-foreground text-ui">{word}</span>
+      <span
+        className={cn(
+          'flex-none text-ui',
+          LOOK && dot === 'bad' ? 'text-bad' : 'text-muted-foreground',
+        )}
+      >
+        {word}
+      </span>
     </li>
   )
 }

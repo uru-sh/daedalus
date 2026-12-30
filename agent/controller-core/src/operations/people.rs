@@ -49,7 +49,7 @@ pub(super) const ACTIONS: &[Action] = &[
         .browser("shell", "fetchRailBadgesFn")
         .keep(),
     read("shell.shell", Owner)
-        .answers("{ theme: ThemeChoice; modules: ModuleManifest[]; site: Site; engineOverride: boolean; computer: string }")
+        .answers("{ theme: ThemeChoice; modules: ModuleManifest[]; site: Site; engineOverride: boolean; computer: string; timezone: string }")
         .browser("shell", "fetchShell")
         .keep(),
 ];

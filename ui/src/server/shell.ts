@@ -31,5 +31,5 @@ export const fetchRailBadgesFn = operation<
 
 export const fetchShell = operation<
   undefined,
-  { theme: ThemeChoice; modules: ModuleManifest[]; site: Site; engineOverride: boolean; computer: string }
+  { theme: ThemeChoice; modules: ModuleManifest[]; site: Site; engineOverride: boolean; computer: string; timezone: string }
 >('shell.shell', 'R')

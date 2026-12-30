@@ -20,6 +20,11 @@ let
         "ui/public"
         "ui/src"
         "controller-web"
+        "look"
+      ]
+      ++ [
+        # The apps' pictures in dots.
+        (lib.fileset.fileFilter (file: lib.hasSuffix ".dots.txt" file.name) (root + "/nix/modules"))
       ]
     );
   };

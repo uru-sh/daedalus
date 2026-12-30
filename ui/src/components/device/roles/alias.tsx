@@ -12,6 +12,8 @@ import {
   withComputer,
 } from '../../../lib/modules/features'
 import type { AliasView, Placement, Target } from '../../../lib/operation-types'
+import { Ask } from '../../../look/ask'
+import { either, LOOK } from '../../../look/on'
 import { withdrawPlacementFn } from '../../../server/placement'
 import { Ago } from '../../ago'
 import { useEsc } from '../../esc'
@@ -110,6 +112,20 @@ export function AliasRow({
     },
     ...(view.conflict === null ? [] : [{ k: 'Why nobody answers', v: view.conflict }]),
   ]
+  const cost =
+    asked === 'withdraw'
+      ? `Nobody answers for ${view.alias} until you give it to a computer again.`
+      : asked !== null &&
+        `${view.alias} is answered by ${targetWords(asked, names)}, and by no other${placement.gateway.chooses ? ' until you add one' : ''}.`
+  const answer = () => {
+    const done = () => setAsked(null)
+    if (asked !== null && asked !== 'withdraw') {
+      give.assign({ computers: [asked] }, done)
+      return
+    }
+    const data = { alias: view.alias, revision: view.revision }
+    run(() => withdrawPlacementFn({ data }), { onDone: done })
+  }
   return (
     <li className="border-border border-t py-3.5 first:border-t-0">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -142,7 +158,12 @@ export function AliasRow({
         </Button>
       </div>
       {open && (
-        <div className="mt-3 rounded-xl bg-raised px-4 py-1.5">
+        <div
+          className={either(
+            'mt-3 rounded-xl bg-raised px-4 py-1.5',
+            'mt-3 border-line border-t pt-1.5 pl-6 max-rail:pl-0',
+          )}
+        >
           {several ? (
             <Computers view={view} words={(t) => targetWords(t, names)} />
           ) : (
@@ -222,27 +243,27 @@ export function AliasRow({
               </Button>
             </div>
           )}
-          {asked !== null && (
+          {LOOK && (
+            <Ask
+              open={asked !== null}
+              title={
+                asked === 'withdraw'
+                  ? `Stop answering for ${view.alias}?`
+                  : `Use this for ${view.alias}?`
+              }
+              act={asked === 'withdraw' ? 'Stop answering' : 'Use this'}
+              mild={asked !== 'withdraw'}
+              onAct={answer}
+              onClose={() => setAsked(null)}
+            >
+              {cost}
+            </Ask>
+          )}
+          {asked !== null && !LOOK && (
             <div className="flex flex-col gap-3 pt-2 pb-2.5 text-body">
-              <span>
-                {asked === 'withdraw'
-                  ? `Nobody answers for ${view.alias} until you give it to a computer again.`
-                  : `${view.alias} is answered by ${targetWords(asked, names)}, and by no other${placement.gateway.chooses ? ' until you add one' : ''}.`}
-              </span>
+              <span>{cost}</span>
               <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  disabled={busy || give.busy}
-                  onClick={() => {
-                    const done = () => setAsked(null)
-                    if (asked !== 'withdraw') {
-                      give.assign({ computers: [asked] }, done)
-                      return
-                    }
-                    const data = { alias: view.alias, revision: view.revision }
-                    run(() => withdrawPlacementFn({ data }), { onDone: done })
-                  }}
-                >
+                <Button size="sm" disabled={busy || give.busy} onClick={answer}>
                   {asked === 'withdraw'
                     ? busy
                       ? 'Stopping'

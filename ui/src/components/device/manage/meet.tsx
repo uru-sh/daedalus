@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { SITE } from '../../../host/controller/generated/constants'
 import { post } from '../../../lib/browser-sign-in'
+import { cn } from '../../../lib/cn'
 import { until } from '../../../lib/format'
 import {
   type Meeting,
@@ -11,6 +12,10 @@ import {
 } from '../../../lib/meeting'
 import { osName } from '../../../lib/os-name'
 import { LEVEL_OPTIONS, type Level } from '../../../lib/phones'
+import { BETWEEN } from '../../../look/computers/bits'
+import { kindFor } from '../../../look/computers/facts'
+import { ComputerPicture } from '../../../look/dots'
+import { either, LOOK } from '../../../look/on'
 import { FIELD } from '../../access/frame'
 import { proven, useProof } from '../../access/proof'
 import { HAS_SESSION } from '../../in-browser'
@@ -81,7 +86,7 @@ export function Meet({ now, set }: { now: MeetingNow | null; set: Meets['set'] }
 
 export const Panel = ({ children }: { children: ReactNode }) => (
   <section
-    className="mb-11 rounded-2xl bg-raised p-6 max-rail:p-5"
+    className={cn('mb-11', either('rounded-2xl bg-raised p-6 max-rail:p-5', BETWEEN))}
     data-place="computers/manage#Add a computer or a phone"
   >
     {children}
@@ -206,7 +211,11 @@ function Whose({ id, them, set }: { id: string; them: Newcomer; set: Meets['set'
     })
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <DevicePhoto os={them.system} name={them.name} className="size-24 max-rail:size-16" />
+      {LOOK ? (
+        <ComputerPicture kind={kindFor({ os: them.system, name: them.name })} size={2} />
+      ) : (
+        <DevicePhoto os={them.system} name={them.name} className="size-24 max-rail:size-16" />
+      )}
       <form
         className="flex min-w-56 flex-1 flex-col items-start gap-4"
         onSubmit={(e) => {

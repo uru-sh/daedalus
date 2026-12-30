@@ -20,6 +20,7 @@ function HistoryRow({ kept }: { kept: Kept }) {
       what={what}
       wrong={error}
       label="Delete"
+      title={`Delete what is kept of ${kept.name}`}
       doing="Deleting it"
       cost={`Everything kept of ${kept.name} is deleted for good.`}
       busy={busy}

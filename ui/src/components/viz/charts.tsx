@@ -3,6 +3,8 @@ import { type ReactNode, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { type Tone, toneStyle } from '../../lib/tone'
+import { either, LOOK } from '../../look/on'
+import { DotDays, DotParts, DotProgress, DotSpark, DotTrend } from '../../look/viz'
 import { EMPTY } from '../tokens'
 
 /** The colour of a mark: its own for a warning or a failure, the chart's quiet one for the rest. */
@@ -29,6 +31,7 @@ export function Progress({
   active?: boolean
   className?: string
 }) {
+  if (LOOK) return <DotProgress pct={pct} active={active} className={className} />
   const share = pct === null ? 0 : Math.max(0, Math.min(100, pct))
   return (
     <span
@@ -60,6 +63,7 @@ export function Parts({
   const ink = [68, 52, 40, 30, 22, 16]
   // The part pointed at, on the bar or by its name: the others step back.
   const [lit, setLit] = useState<string | null>(null)
+  if (LOOK) return <DotParts parts={parts} whole={whole} rest={rest} />
   const step = (label: string) =>
     cn(
       'transition-opacity duration-[120ms] motion-reduce:transition-none',
@@ -181,10 +185,11 @@ export function RankRow({
             <em
               key={b.text}
               className={cn(
-                'flex-none rounded-sm px-1.5 text-axis font-semibold not-italic',
+                'flex-none not-italic',
+                either('rounded-sm px-1.5 text-axis font-semibold', 'text-note'),
                 b.tone === 'muted'
-                  ? 'bg-lifted text-muted-foreground'
-                  : 'bg-warning/16 text-warning-ink',
+                  ? either('bg-lifted text-muted-foreground', 'text-muted-foreground')
+                  : either('bg-warning/16 text-warning-ink', 'text-warning-ink'),
               )}
               title={b.why ?? note ?? undefined}
             >
@@ -222,6 +227,7 @@ export function Trend({
   say?: (value: number, index: number) => string
 }) {
   if (values.length < 2) return <p className={EMPTY}>{empty}</p>
+  if (LOOK) return <DotTrend values={values} height={height} say={say} />
   const w = 600
   const max = Math.max(...values, 0.0001)
   const step = w / (values.length - 1)
@@ -298,6 +304,7 @@ export function Spark({
   height?: number
 }) {
   if (values.length < 2) return null
+  if (LOOK) return <DotSpark values={values} />
   const lo = Math.min(...values)
   const hi = Math.max(...values)
   const mid = (lo + hi) / 2
@@ -330,6 +337,7 @@ export type Day = { label: string; state: 'ok' | 'warn' | 'bad' | 'none'; note?:
 
 /** Thirty days, one mark each: how it went, oldest first. `inline` is the row's size. */
 export function Days({ days, inline = false }: { days: Day[]; inline?: boolean }) {
+  if (LOOK) return <DotDays days={days} inline={inline} label={dayWords(days)} />
   return (
     <div
       className={cn(

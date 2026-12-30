@@ -126,6 +126,30 @@ fn an_app_the_list_lost_stops_no_other() {
     assert_eq!(is(&images), all);
 }
 
+/// A table that was lost goes on from the numbers of what is here, and an app
+/// that lives elsewhere keeps its own.
+#[test]
+fn a_lost_table_goes_on_from_what_is_here() {
+    let homes = Homes::new(&site(), crate::controller::homes::plainly);
+    homes.moves("photos", "aa", 0, DAEDALUS).unwrap();
+    let app = |id: &str| -> ContainerApp {
+        serde_json::from_value(json!({"id": id, "name": id, "number": 5, "waiting": null, "addresses": [], "runs": []})).unwrap()
+    };
+    let here = ContainersReport {
+        apps: vec![app("notes"), app("photos")],
+        ..nothing()
+    };
+    let read = table(&homes, &here).unwrap();
+    assert_eq!(
+        (read.of("notes").number, read.of("notes").is_first()),
+        (5, true)
+    );
+    assert_eq!(
+        (read.of("photos").number, read.of("photos").is_first()),
+        (2, false)
+    );
+}
+
 /// A server asks its models at LiteLLM and has Open WebUI for that.
 #[test]
 fn a_server_does_not_offer_what_asks_the_home_for_models() {

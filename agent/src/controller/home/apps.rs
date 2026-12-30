@@ -27,7 +27,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::controller::folders::{folders, Folders};
-use crate::controller::homes::{Table, DAEDALUS, FIRST};
+use crate::controller::homes::{Homes, Table, DAEDALUS, FIRST};
 use crate::controller::placing::{cannot_carry, Placing};
 use crate::core::allow::Offer;
 use crate::core::facts::hostname;
@@ -481,7 +481,7 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     let known = |id: &str| known(id).is_some();
     let mut change = Change::of(&on, (&here, &left), &known, &|id| wrong(id).is_some());
     // Only what lives here is brought here.
-    let table = table(&report).map_err(|e| anyhow!(e))?;
+    let table = table(&super::homes(), &report).map_err(|e| anyhow!(e))?;
     change.put.retain(|id| table.of(id).is_first());
     if change.put.is_subset(&here) && change.gone.is_empty() {
         b.problem = None;
@@ -513,8 +513,7 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
 
 /// What lives where. A table that was lost or put back goes on from the numbers
 /// of what is here.
-fn table(here: &ContainersReport) -> Result<Table, String> {
-    let homes = super::homes();
+fn table(homes: &Homes, here: &ContainersReport) -> Result<Table, String> {
     let table = homes.table()?;
     let lower = |app: &&ContainerApp| {
         let row = table.of(&app.id);

@@ -6,9 +6,9 @@
 use super::*;
 use crate::controller::homes::{self, Homes};
 use crate::controller::placed::{Computer, Folder, Places, Put};
+use crate::list::before::{Order, Said, Stand, SAID};
 use crate::node::containers::tests::alone::{notes, own, Alone};
 use crate::node::front::line;
-use crate::list::before::{Order, Said, Stand, SAID};
 use crate::node::list::Lines;
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_folders::From as Whose;
@@ -130,7 +130,10 @@ pub fn told(
         ("here", [app]) => placed.put_here(app, own(app, "home"), Whose::Own, "ada"),
         // A list by hand: its number, whose key signs it, and what it names.
         ("list", [on, number, by, apps @ ..]) => {
-            say("listed", &lists::by_hand(registry, keys, &computer(on), number, by, apps));
+            say(
+                "listed",
+                &lists::by_hand(registry, keys, &computer(on), number, by, apps),
+            );
             return true;
         }
         ("comes_home", [app]) => placed.comes_home(registry, app, "ada"),

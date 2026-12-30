@@ -9,7 +9,7 @@ import { Textarea } from '../ui/textarea'
 import { useAction } from '../use-action'
 import { Dot } from '../viz'
 import { Choices } from './choices'
-import { moving, says } from './says'
+import { moving, nowhere, says } from './says'
 
 const QUIET = 'm-0 text-muted-foreground text-ui'
 
@@ -59,7 +59,7 @@ export function Body({
     )
   if (at.elsewhere !== null)
     return <p className={QUIET}>{`${name} runs on ${at.elsewhere} already. ${stays}`}</p>
-  if (placed === null || (placed.now === 'refused' && !placed.gone))
+  if (placed === null || nowhere(placed))
     return at.cannot.length > 0 ? (
       <>
         <p className={QUIET}>{`Only ${server} can run it.`}</p>
@@ -79,12 +79,12 @@ export function Body({
     <>
       <Now at={at} placed={placed} />
       <Choices p={placed} newer={at.newer} link={page} onChanged={load} />
-      {!page && placed.now === 'runs' && !placed.gone && (
+      {!page && placed.is === 'runs' && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
           {`Open it in Daedalus on your phone, or in the browser of ${placed.computerName}, at http://${placed.app}.localhost`}
         </p>
       )}
-      {!placed.gone && placed.now === 'runs' && at.asks.length > 0 && <Again at={at} load={load} />}
+      {!placed.gone && placed.is === 'runs' && at.asks.length > 0 && <Again at={at} load={load} />}
       {placed.data && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
           {`It is on ${placed.computerName} alone. Daedalus does not copy it yet.`}
@@ -104,12 +104,12 @@ function Now({ at, placed }: { at: AppPlaces; placed: NonNullable<AppPlaces['pla
       <div className="min-w-0 flex-1">
         <p className="m-0">{words}</p>
         {sub !== null && <p className={`${QUIET} [overflow-wrap:anywhere]`}>{sub}</p>}
-        {placed.now === 'runs' && placed.refused !== null && (
+        {placed.is === 'runs' && placed.why !== null && (
           <p className="m-0 text-danger-ink text-ui [overflow-wrap:anywhere]">
-            {`The last change was not made. ${placed.refused}`}
+            {`The last change was not made. ${placed.why.says}`}
           </p>
         )}
-        {placed.now === 'runs' && at.newer && (
+        {placed.is === 'runs' && at.newer && (
           <p className={QUIET}>There is another version of it.</p>
         )}
       </div>

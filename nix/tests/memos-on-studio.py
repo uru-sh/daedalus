@@ -35,7 +35,7 @@ def row():
     return next((p for p in value("apps.placed") if p["app"] == "memos"), None)
 
 
-def stands(now, timeout=300):
+def stands(how, timeout=300):
     """Until it stands so; every change on the way is printed."""
     last = []
 
@@ -44,7 +44,7 @@ def stands(now, timeout=300):
         if [r] != last:
             last[:] = [r]
             print(r)
-        return (r and r["now"]) == now
+        return (r and r["is"]) == how
     retry(well, timeout_seconds=timeout)
     return last[0]
 

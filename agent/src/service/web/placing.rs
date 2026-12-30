@@ -9,6 +9,7 @@
 //!
 //! What a person enters is checked here, handed to the record, and in no
 //! answer and no log.
+use super::before;
 use super::operations::{ignored, input, output, read_bounded, Context, OpError, Reply};
 use super::site::actor;
 use crate::api::wire::{NodeKind, NodeSummary};
@@ -280,7 +281,9 @@ pub(super) fn places_entry(ctx: &Context, value: Value) -> Boxed<'_> {
             let all = known(registry);
             Ok(places(&app, &placing, &all, placed, person(&actor)))
         });
-        output(&found.await?)
+        let mut found = json!(found.await?);
+        before::placed(&mut found["placed"]);
+        output(&found)
     })
 }
 
@@ -288,7 +291,10 @@ pub(super) fn places_entry(ctx: &Context, value: Value) -> Boxed<'_> {
 pub(super) fn placed_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         ignored(value);
-        output(&work(|registry, record| record.all(registry).map_err(|_| OpError::Failed)).await?)
+        let all = work(|registry, record| record.all(registry).map_err(|_| OpError::Failed));
+        let mut all = json!(all.await?);
+        (all.as_array_mut().into_iter().flatten()).for_each(before::placed);
+        output(&all)
     })
 }
 

@@ -61,7 +61,7 @@ async fn answer(ctx: &Context, pick: Option<String>) -> Reply {
         if let Some(id) = pick {
             server::add(ctx, &id).await?;
         }
-        return output(&server::own(ctx).await?);
+        return said(&server::own(ctx).await?);
     }
     let shared = HOME.get().ok_or(OpError::Missing)?;
     // An app is on one computer: one that another has cannot be picked here.
@@ -98,7 +98,14 @@ async fn answer(ctx: &Context, pick: Option<String>) -> Reply {
         }
         Ok(home)
     });
-    output(&home.await?)
+    said(&home.await?)
+}
+
+/// Also in the words the pages of before look for.
+fn said(home: &apps::OwnHome) -> Reply {
+    let mut home = serde_json::json!(home);
+    super::before::own_home(&mut home);
+    output(&home)
 }
 
 type Answer<'a> = Pin<Box<dyn Future<Output = Reply> + Send + 'a>>;

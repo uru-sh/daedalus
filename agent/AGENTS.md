@@ -50,7 +50,10 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **Where an app lives is one row of `site/homes.json`**, written by `src/controller/homes.rs` alone just
   before its new computer hears of it. An app without a row lives on the first computer. The number of
   a row rises only when the app moves, and no row is ever deleted: a lower number is an old copy. The
-  number of an *order* is another one and rises with each choice.
+  number of a computer's *list* is another one and rises with each change.
+- **What the home wants on a computer is one list, and its own computer is no exception** (`src/list.rs`).
+  A second way to start an app is a second way to start it twice. A server that NixOS makes is the one
+  other: there an app is a unit, and Apply starts it.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting

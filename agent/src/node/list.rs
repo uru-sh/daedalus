@@ -33,14 +33,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::core::shared::Shared;
-use crate::net::Sock;
-use crate::node::containers::{self, Ask, Carry};
-use crate::node::front::{line, one_line};
 use crate::line::talk;
 use crate::list::before::{Order, Said, ORDER};
 use crate::list::{
     step, Answer, Here, Images, Is, Line, List, Seen, Values, Wants, Why, Word, LIST,
 };
+use crate::net::Sock;
+use crate::node::containers::{self, Ask, Carry};
+use crate::node::front::{line, one_line};
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
 /// Its name from when it had one order in it.
@@ -406,7 +406,10 @@ impl Lines {
             seen,
         };
         if holder != Some(from) {
-            tracing::warn!(number, "list: signed by a key that does not hold the settings");
+            tracing::warn!(
+                number,
+                "list: signed by a key that does not hold the settings"
+            );
             let says = "It listens to another home, or does not know this one's new key yet.";
             return no(Word::Stranger, says, vec![]);
         }
@@ -668,9 +671,9 @@ impl Lines {
             };
             let Some(answer) = answer else { return };
             busy = answer.why.as_ref().is_some_and(|w| w.word == Word::Busy);
-            let new = last.as_ref().is_none_or(|(said, at)| {
-                *said != answer || at.elapsed() >= ALIVE
-            });
+            let new = last
+                .as_ref()
+                .is_none_or(|(said, at)| *said != answer || at.elapsed() >= ALIVE);
             if new {
                 step();
                 if !tell(&answer) || !answer.goes_on() {
@@ -777,7 +780,10 @@ impl Lines {
                 self.note(app, e.since, |e| (e.why, e.tries) = (why, 0));
             }
         }
-        let due = kept.lines.iter().filter(|(_, e)| e.due() && (on || !waits(e)));
+        let due = kept
+            .lines
+            .iter()
+            .filter(|(_, e)| e.due() && (on || !waits(e)));
         let (app, e) = due.min_by_key(|(_, e)| e.since)?;
         Some((app.clone(), e.clone()))
     }

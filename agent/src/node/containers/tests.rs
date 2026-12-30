@@ -3,8 +3,8 @@
 
 use super::state::{nothing, Made};
 use super::*;
-use crate::node::checks::Layer;
 use crate::list::step;
+use crate::node::checks::Layer;
 use daedalus_plan::places::Places;
 use serde_json::{json, Value};
 use std::cell::RefCell;

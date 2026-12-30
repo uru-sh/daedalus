@@ -181,7 +181,7 @@ pub trait Machine {
     fn with_secrets(&mut self) -> Vec<String>;
     fn forget_secrets(&mut self, app: &str) -> Result<(), String>;
     /// A person takes an app off here: what the home ordered hears it, so that
-    /// it does not come back (node/orders.rs).
+    /// it does not come back (node/list.rs).
     fn left(&mut self, _app: &str) -> Result<(), String> {
         Ok(())
     }

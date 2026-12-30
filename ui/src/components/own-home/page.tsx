@@ -22,14 +22,14 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const home = useLiveValue(
     told,
     () => fetchOwnHomeFn(),
-    (h) => (h.apps.some((a) => a.stands === 'coming') ? SOON_MS : QUIET_MS),
+    (h) => (h.apps.some((a) => a.is === 'coming') ? SOON_MS : QUIET_MS),
     () => true,
   )
   const { m, set } = useMeeting(true)
   // A server is looked at from another computer.
   const here = home.server ? home.computer : home.mac ? 'this Mac' : 'this computer'
   const Page = home.server ? 'div' : 'main'
-  const runs = home.apps.some((a) => a.stands === 'runs')
+  const runs = home.apps.some((a) => a.is === 'runs')
   return (
     <Page
       className={
@@ -112,32 +112,32 @@ function AppRow({
   const { run, busy, error } = useAction()
   const add = () =>
     run(() => addHomeAppFn({ data: { id: app.id } }), { invalidate: false, onDone: onTold })
-  const { stands, problem } = app
+  const { is, problem } = app
   const address = opensAt(app.address, home.server, globalThis.location)
   // One try after another: what went wrong is said until the next one gets somewhere.
-  const waits = stands === 'coming' && home.doing !== null
+  const waits = is === 'coming' && home.doing !== null
   return (
     <li
       className="flex items-center gap-4 border-border border-t py-4 first:border-t-0"
       data-app={app.id}
-      data-stands={stands}
+      data-is={is}
     >
       <IconTile src={app.icon} size={44} className="self-start" />
       <div className="min-w-0 flex-1">
         <h3 className="m-0 text-body font-semibold">{app.name}</h3>
         <p className="m-0 mt-0.5 text-pretty text-ui text-muted-foreground">{app.does}</p>
-        {stands === 'offered' && app.memory > 0 && (
+        {is === 'off' && app.memory > 0 && (
           <p className="m-0 mt-1 text-note text-muted-foreground tabular-nums">
             {app.download > 0 && `${sizeOf(app.download)} to download, `}up to {sizeOf(app.memory)}{' '}
             of memory
           </p>
         )}
-        {stands === 'runs' && address === null && (
+        {is === 'runs' && address === null && (
           <p className="m-0 mt-1 text-note">
             It runs. Open it from Daedalus on your phone, or on a computer you added.
           </p>
         )}
-        {stands === 'coming' && (problem === null || waits) && (
+        {is === 'coming' && (problem === null || waits) && (
           <p className="m-0 mt-1 text-note" role="status">
             {home.doing ?? 'Starting'}
           </p>
@@ -150,12 +150,12 @@ function AppRow({
         {problem !== null && !waits && (
           <p className={`${ERROR_NOTE} mt-2`}>
             {problem}
-            {stands === 'coming' && ' It is tried again by itself.'}
+            {is === 'coming' && ' It is tried again by itself.'}
           </p>
         )}
         {error !== null && <p className={`${ERROR_NOTE} mt-2`}>{error}</p>}
       </div>
-      {stands === 'runs' ? (
+      {is === 'runs' ? (
         address !== null && (
           <Button asChild>
             <a href={address} target="_blank" rel="noreferrer">
@@ -163,7 +163,7 @@ function AppRow({
             </a>
           </Button>
         )
-      ) : stands === 'coming' ? (
+      ) : is === 'coming' || is === 'stuck' ? (
         problem !== null &&
         !waits && (
           <Button variant="outline" disabled={busy} onClick={add}>

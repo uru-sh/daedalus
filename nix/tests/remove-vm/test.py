@@ -197,7 +197,7 @@ def case_folder():
     runs(m)
     m.succeed("su - ana -c 'daedalus-agent home start' 2>&1")
     m.wait_until_succeeds("su - ana -c 'daedalus-agent home' 2>&1", timeout=60)
-    # Picked, as the home writes it down (controller/home/apps.rs).
+    # Picked, as a home of 0.51 wrote it down (agent/src/list/before.rs).
     site, kept = "/var/lib/daedalus-agent/home/site", ROWS.replace("board", "shelf")
     folder = f"{site}/apps/shelf"
     picked = '{"managedBy": "daedalus", "version": 1, "modules": {"shelf": {"enabled": true}}}'

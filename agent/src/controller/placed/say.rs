@@ -105,7 +105,12 @@ impl Places {
     /// Why what is on its way to `on` waits, for the pages.
     fn waits(&self, next: &Next, why: &Why) {
         let mut doing = self.doing.lock_ok();
-        for app in next.rows.iter().filter(|(_, r)| !r.settled()).map(|(a, _)| a) {
+        for app in next
+            .rows
+            .iter()
+            .filter(|(_, r)| !r.settled())
+            .map(|(a, _)| a)
+        {
             doing.insert(app.clone(), (None, Some(why.clone())));
         }
     }
@@ -116,7 +121,11 @@ impl Places {
         let seen = crate::list::Seen {
             thing: homes::thing(app),
             of: row.since,
-            is: if ran { crate::list::Is::Runs } else { crate::list::Is::Stuck },
+            is: if ran {
+                crate::list::Is::Runs
+            } else {
+                crate::list::Is::Stuck
+            },
             next: None,
             why: Some(why),
             here: None,
@@ -201,7 +210,13 @@ impl Places {
         Ok(goes_on && self.is_last(next))
     }
 
-    fn list(&self, next: &Next, lines: Vec<Line>, home: &Identity, to: &[u8; 32]) -> Result<String> {
+    fn list(
+        &self,
+        next: &Next,
+        lines: Vec<Line>,
+        home: &Identity,
+        to: &[u8; 32],
+    ) -> Result<String> {
         List {
             home: Bytes32(*home.public_key().as_bytes()),
             computer: Bytes32(*to),
@@ -417,7 +432,8 @@ impl Places {
             let id = &next.on.id;
             let said = this.say(&registry, &keys, &next);
             // What it does is known while it says so, and why it waits after.
-            (this.doing.lock_ok()).retain(|app, (_, why)| why.is_some() || !next.rows.contains_key(app));
+            (this.doing.lock_ok())
+                .retain(|app, (_, why)| why.is_some() || !next.rows.contains_key(app));
             let mut tries = all.tries.lock_ok();
             if let Err(e) = said {
                 tracing::info!(computer = %id, error = format!("{e:#}"), "placed: said again later");

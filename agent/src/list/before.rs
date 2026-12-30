@@ -308,7 +308,12 @@ fn lines(was: &Value) -> Value {
     }
     json!({ "number": number, "off": was["left"], "lines": all, "runs": was["runs"] })
         .as_object()
-        .map(|m| m.clone().into_iter().filter(|(_, v)| !v.is_null()).collect())
+        .map(|m| {
+            m.clone()
+                .into_iter()
+                .filter(|(_, v)| !v.is_null())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -322,7 +327,8 @@ fn order(all: &Value) -> Value {
     let last = settled.max_by_key(|(_, l)| since(l));
     let doing = begun.map(|(app, line)| {
         let this = |yes: bool| if yes { json!([app]) } else { json!([]) };
-        let nothing = json!({ "version": 4, "machine": "", "homes": {}, "timezone": null, "apps": {} });
+        let nothing =
+            json!({ "version": 4, "machine": "", "homes": {}, "timezone": null, "apps": {} });
         let goes = line["plan"].is_null();
         let brought = line["brought"].as_array().into_iter().flatten();
         json!({
@@ -337,7 +343,11 @@ fn order(all: &Value) -> Value {
         })
     });
     let answer = last.filter(|_| begun.is_none()).map(|(_, line)| {
-        let stand = if line["why"].is_null() { Stand::Done } else { Stand::Refused };
+        let stand = if line["why"].is_null() {
+            Stand::Done
+        } else {
+            Stand::Refused
+        };
         json!([stand, line["why"]["says"].as_str().unwrap_or_default()])
     });
     json!({
@@ -376,14 +386,21 @@ fn rows_of(was: &Value) -> Value {
             "entered": row["entered"], "mark": row["mark"],
         });
         let new = each(&new).filter(|(_, v)| !v.is_null());
-        apps.insert(app.clone(), new.map(|(k, v)| (k.clone(), v.clone())).collect());
+        apps.insert(
+            app.clone(),
+            new.map(|(k, v)| (k.clone(), v.clone())).collect(),
+        );
         let list = lists.entry(row["on"]["id"].as_str().unwrap_or_default().into());
         let (number, due) = list.or_default();
         *number = since.max(*number);
         *due |= waits;
     }
     let lists = lists.into_iter().map(|(id, (number, due))| {
-        let (number, done) = if due { (number + 1, 0) } else { (number, number) };
+        let (number, done) = if due {
+            (number + 1, 0)
+        } else {
+            (number, number)
+        };
         (id, json!({ "number": number, "done": done }))
     });
     json!({ "version": VERSION, "lists": lists.collect::<Map<_, _>>(), "apps": apps, "whose": {} })

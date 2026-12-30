@@ -19,7 +19,9 @@ fn text(dir: &Path, name: &str) -> Value {
 
 /// The plan of `app` as 0.51 writes it, with the order's number.
 fn plan(app: &str, number: u64) -> Value {
-    notes(app, "studio").for_daedalus(Some("0.51.0"), number).unwrap()
+    notes(app, "studio")
+        .for_daedalus(Some("0.51.0"), number)
+        .unwrap()
 }
 
 fn row(app: &str, order: Value, more: Value) -> Value {
@@ -54,9 +56,18 @@ fn the_record_of_the_home_goes_forward_and_back() {
     let new = text(&dir, PLACED);
     let of = |app: &str, what: &str| new["apps"][app][what].clone();
     assert_eq!(of("notes", "is"), "runs");
-    assert_eq!((of("diary", "wanted"), of("diary", "since")), (json!(true), json!(9)));
-    assert_eq!((of("photos", "wanted"), of("photos", "delete")), (json!(false), json!(true)));
-    assert_eq!((of("clock", "is"), of("kept", "is")), (json!("stuck"), json!("off")));
+    assert_eq!(
+        (of("diary", "wanted"), of("diary", "since")),
+        (json!(true), json!(9))
+    );
+    assert_eq!(
+        (of("photos", "wanted"), of("photos", "delete")),
+        (json!(false), json!(true))
+    );
+    assert_eq!(
+        (of("clock", "is"), of("kept", "is")),
+        (json!("stuck"), json!("off"))
+    );
     // Something waits, so the list is said, above each number there was.
     assert_eq!(new["lists"]["c1"], json!({"number": 10, "done": 0}));
     // Again changes nothing.
@@ -98,7 +109,11 @@ fn the_picks_of_a_home_become_rows_and_come_back() {
     }});
     put(&dir, MODULES, &was);
     let done = json!({"runs": true, "data": true, "done": 5});
-    put(&dir, PLACED, &json!({"away": row("away", Value::Null, done)}));
+    put(
+        &dir,
+        PLACED,
+        &json!({"away": row("away", Value::Null, done)}),
+    );
     files(&dir).unwrap();
     assert!(!dir.join(MODULES).exists());
     let new = text(&dir, PLACED);
@@ -132,7 +147,11 @@ fn a_record_that_cannot_be_read_is_left_alone() {
     let dir = at("unread");
     std::fs::write(dir.join(PLACED), "{").unwrap();
     std::fs::write(dir.join(ORDERS), "{").unwrap();
-    put(&dir, MODULES, &json!({"modules": {"mine": {"enabled": true}}}));
+    put(
+        &dir,
+        MODULES,
+        &json!({"modules": {"mine": {"enabled": true}}}),
+    );
     files(&dir).unwrap();
     files_back(&dir).unwrap();
     assert_eq!(std::fs::read_to_string(dir.join(PLACED)).unwrap(), "{");
@@ -155,12 +174,24 @@ fn an_order_that_is_half_done_becomes_a_line_and_comes_back() {
     put(&dir, ORDERS, &was);
     files(&dir).unwrap();
     let new = text(&dir, ORDERS);
-    assert_eq!((&new["number"], &new["off"]), (&json!(7), &json!({"photos": 6})));
+    assert_eq!(
+        (&new["number"], &new["off"]),
+        (&json!(7), &json!({"photos": 6}))
+    );
     let line = |app: &str| new["lines"][app].clone();
-    assert_eq!((line("diary")["is"].clone(), line("photos")["is"].clone()), (json!("runs"), json!("off")));
+    assert_eq!(
+        (line("diary")["is"].clone(), line("photos")["is"].clone()),
+        (json!("runs"), json!("off"))
+    );
     let notes = line("notes");
-    assert_eq!((&notes["is"], &notes["tries"]), (&json!("coming"), &json!(2)));
-    assert_eq!((&notes["brought"], &notes["fresh"]), (&json!(["key"]), &json!(true)));
+    assert_eq!(
+        (&notes["is"], &notes["tries"]),
+        (&json!("coming"), &json!(2))
+    );
+    assert_eq!(
+        (&notes["brought"], &notes["fresh"]),
+        (&json!(["key"]), &json!(true))
+    );
     files_back(&dir).unwrap();
     let mut back = text(&dir, ORDERS);
     back["runs"] = was["runs"].clone();

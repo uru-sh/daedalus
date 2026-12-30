@@ -304,7 +304,9 @@ impl Places {
     fn next(&self, kept: &mut Kept, on: &Computer) -> Result<u64, String> {
         let number = number::next(&self.dir.join(NUMBER)).map_err(|e| format!("{e:#}"))?;
         let list = kept.lists.entry(on.id.clone()).or_default();
-        list.number = number.max(list.number + 1).max(list.heard.saturating_add(1));
+        list.number = number
+            .max(list.number + 1)
+            .max(list.heard.saturating_add(1));
         Ok(list.number)
     }
 

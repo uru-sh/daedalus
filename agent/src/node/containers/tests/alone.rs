@@ -212,6 +212,10 @@ pub(crate) fn own(id: &str, computer: &str) -> Plan {
     let mut p = notes(id, computer);
     let a = p.apps.get_mut(id).unwrap();
     a.secrets.remove("key");
-    a.runs.get_mut("web").unwrap().secrets.retain(|s| s != "key");
+    a.runs
+        .get_mut("web")
+        .unwrap()
+        .secrets
+        .retain(|s| s != "key");
     p
 }

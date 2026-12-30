@@ -24,8 +24,7 @@ fn of(ids: &BTreeSet<String>, list: &List) -> Chosen<'static> {
 fn an_app_gets_what_the_list_says_then() {
     let Some([one, _]) = two() else { return };
     let of = |list: &List| {
-        let plan = plan("Etc/UTC".into(), &of(&[one.into()].into(), list))
-        .unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&[one.into()].into(), list)).unwrap();
         let run = plan.apps[one].runs.values().next().unwrap().image.clone();
         let architecture = architecture(&this_computer());
         let images = known(one).unwrap().images(list, architecture).unwrap();
@@ -86,8 +85,7 @@ fn the_apps_of_a_home_of_0_51_keep_their_data_and_their_names() {
     // One that has no folder any more has no plan.
     for (id, mut had) in had.into_iter().filter(|(id, _)| known(id).is_some()) {
         let set = [id.clone()].into();
-        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list()))
-        .unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list())).unwrap();
         let mut now = serde_json::to_value(&plan.apps[&id]).unwrap();
         for (_, run) in now["runs"].as_object_mut().unwrap() {
             run["image"] = "".into();
@@ -125,8 +123,7 @@ fn each_app_and_all_of_them_have_a_plan() {
     let mut sets: Vec<BTreeSet<String>> = ids.iter().map(|i| [i.clone()].into()).collect();
     sets.push(ids.iter().cloned().collect());
     for set in sets {
-        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list()))
-        .unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list())).unwrap();
         assert_eq!(plan.apps.keys().cloned().collect::<BTreeSet<_>>(), set);
         for (id, app) in &plan.apps {
             // It works alone: nothing it asks of a server, no secret but one

@@ -118,9 +118,7 @@ fn lives(
     }
     for c in &mut others {
         let its = placed.iter().filter(|p| c.id.as_ref() == Some(&p.computer));
-        c.apps = its
-            .map(|p| app(&p.app, &p.name, p.is == Is::Off))
-            .collect();
+        c.apps = its.map(|p| app(&p.app, &p.name, p.is == Is::Off)).collect();
     }
     others.sort_by_key(|c| c.name.to_lowercase());
     computers.extend(others);

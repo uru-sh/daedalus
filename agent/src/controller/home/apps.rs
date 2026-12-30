@@ -30,9 +30,9 @@ use crate::controller::placing::{cannot_carry, Placing};
 use crate::core::allow::Offer;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
+use crate::list::Is;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
 use crate::node::containers::tested::{no_build, system, Tested};
-use crate::list::Is;
 use crate::node::tested;
 use crate::util::LockExt;
 
@@ -260,10 +260,7 @@ fn chosen<'a>(all: impl Iterator<Item = &'a Starter>, list: &List) -> Chosen<'a>
 /// What the plan calls this computer: not its own name, which a person changes.
 const MACHINE: &str = "home";
 
-fn plan(
-    timezone: String,
-    chosen: &[(&Starter, BTreeMap<String, String>)],
-) -> Result<Plan> {
+fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Result<Plan> {
     let row = |thing: String, number| {
         let home = MACHINE.into();
         (thing, rows::Row { home, number })

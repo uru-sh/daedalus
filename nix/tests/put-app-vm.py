@@ -26,12 +26,12 @@ with subtest("the home goes, and the app runs on, through a power cut of its own
 with subtest("taken off while the computer is away: done when it is back, and its data stays"):
     studio.crash()
     off(False)
-    assert row()["now"] == "leaving"
+    assert row()["is"] == "leaving"
     # The choice outlives the home too.
     home.crash()
     home.start()
     up()
-    assert row()["now"] == "leaving"
+    assert row()["is"] == "leaving"
     studio.start()
     stands("off")
     assert there() == []

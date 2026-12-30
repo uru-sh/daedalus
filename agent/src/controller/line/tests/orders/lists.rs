@@ -56,7 +56,11 @@ pub fn by_hand(
         let seen = answer.seen.iter().map(|s| format!(" {} {:?}", s.of, s.is));
         // The harness says a thing once, so the same answer is made another.
         let nth = ASKED.fetch_add(1, Ordering::SeqCst);
-        return format!("{nth}: {number} {}{}", why.unwrap_or_default(), seen.collect::<String>());
+        return format!(
+            "{nth}: {number} {}{}",
+            why.unwrap_or_default(),
+            seen.collect::<String>()
+        );
     }
 }
 
@@ -114,7 +118,9 @@ fn the_first_computer_cut_at_any_step_has_its_app_once() {
         let all = std::thread::scope(|s| {
             let all = (*from..from + 6).map(|n| s.spawn(move || case(n)));
             let all: Vec<_> = all.collect();
-            all.into_iter().map(|t| t.join().unwrap()).collect::<Vec<_>>()
+            all.into_iter()
+                .map(|t| t.join().unwrap())
+                .collect::<Vec<_>>()
         });
         all.contains(&false)
     });
@@ -165,7 +171,6 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
     home.wait("own", "gone-clock Coming ;gone-notes Runs ;", 10);
     quiet(2);
     home.kill();
-    std::fs::write(&lacks, "").unwrap();
     let home = first(&world, &[]);
     home.wait("answers", "yes", 30);
     let started = Instant::now();
@@ -173,11 +178,16 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
         let all = home.all(APPS);
         let last = all.last().cloned().unwrap_or_default();
         let (runs, keeps) = last.split_once(" folders ").unwrap_or_default();
-        !runs.contains("gone-notes") && runs.contains("daedalus-mine.web")
+        !runs.contains("gone-")
+            && runs.contains("daedalus-mine.web")
             && keeps.contains("/d/apps/gone-notes/data")
     };
     while !ends(&home) {
-        assert!(started.elapsed() < Duration::from_secs(30), "{:?}", home.all(APPS));
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "{:?}",
+            home.all(APPS)
+        );
         std::thread::sleep(Duration::from_millis(20));
     }
     quiet(3);
@@ -327,7 +337,14 @@ fn a_computer_that_was_away_for_long_gets_one_list() {
     home.tell(&format!("put notes {studio}"));
     home.wait("placed", RUNS, 30);
     node.kill();
-    for what in ["off notes", "put diary {}", "put clock {}", "off clock", "put notes {}", "off notes"] {
+    for what in [
+        "off notes",
+        "put diary {}",
+        "put clock {}",
+        "off clock",
+        "put notes {}",
+        "off notes",
+    ] {
         home.tell(&what.replace("{}", &studio));
     }
     has(&home, "placed", "notes Leaving data", 10);
@@ -337,7 +354,10 @@ fn a_computer_that_was_away_for_long_gets_one_list() {
     let apps = node.all(APPS);
     assert!(apps.iter().all(|l| !l.contains("clock")), "{apps:?}");
     let last = apps.last().unwrap();
-    assert!(last.starts_with("runs daedalus-diary.dbx1,daedalus-diary.webx1 "), "{last}");
+    assert!(
+        last.starts_with("runs daedalus-diary.dbx1,daedalus-diary.webx1 "),
+        "{last}"
+    );
 }
 
 /// A computer of 0.51 has orders, one app at a time, and does the same.
@@ -372,7 +392,12 @@ fn a_computer_that_knows_no_list_is_told_in_its_own_words() {
     home.tell(&format!("put diary {studio}"));
     has(&home, "placed", "diary Runs data", 30);
     let after = node.all(APPS).last().cloned().unwrap();
-    let notes = |l: &str| l.split([',', ' ']).filter(|w| w.contains("notes.")).map(String::from).collect::<Vec<_>>();
+    let notes = |l: &str| {
+        l.split([',', ' '])
+            .filter(|w| w.contains("notes."))
+            .map(String::from)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(notes(&before), notes(&after));
     node.tell("apps_off -");
 }

@@ -116,7 +116,7 @@ with subtest("asleep for nine hours, and awake on another network"):
     well(5, "awake")
     assert [pid(n) for n in NAMES] == was
     says(None, 20)
-    assert row()["now"] == "runs", row()
+    assert row()["is"] == "runs", row()
 
 with subtest("the power goes on both sides while several things change at once"):
     write = (f"while true; do for s in light dark; do setpriv --reuid={USER} --regid=users --clear-groups curl -sf -o /dev/null --unix-socket /run/daedalus-web/web.sock "

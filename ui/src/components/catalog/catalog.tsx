@@ -5,7 +5,7 @@ import type { ModuleSwitch } from '../../lib/module-switch'
 import { type Shelf, shelves, stateOf } from '../../lib/modules/catalog'
 import type { Catalog } from '../../lib/operation-types'
 import { PLATFORM_ICONS } from '../apps/platform-icons'
-import { elsewhere, says as stands } from '../placed/says'
+import { nowhere, says as stands } from '../placed/says'
 import { usePlaced } from '../placed/use-placed'
 import { EMPTY, TILE } from '../tokens'
 
@@ -36,7 +36,7 @@ export function CatalogPage({
     asked === '' || `${s.id} ${s.entry.name} ${lineOf(s)}`.toLowerCase().includes(asked)
   const here = (s: Shelf) => stateOf(s.id, s.entry, switches).running
   const { placed } = usePlaced()
-  const away = (s: Shelf) => placed.find((p) => p.app === s.id && elsewhere(p))
+  const away = (s: Shelf) => placed.find((p) => p.app === s.id && !nowhere(p))
   const apps = all?.apps.filter(met) ?? []
   const connectors = all?.connectors.filter(met) ?? []
   const parts = [
@@ -110,7 +110,7 @@ export function CatalogPage({
           shelf={open === null || opened === undefined ? null : { id: open, entry: opened }}
           catalog={catalog}
           switches={switches}
-          away={placed.find((p) => p.app === open && elsewhere(p)) ?? null}
+          away={placed.find((p) => p.app === open && !nowhere(p)) ?? null}
           onClose={() => setOpen(null)}
         />
       )}

@@ -136,7 +136,8 @@ A stream that begins with the length 0 is a beat: no talk, and it has no answer.
 | `visit` | computer, phone, home | `to` the app; `at` its computer, none when that one is asked. From a phone neither: its request names the app | the visitor's request |
 | `ask` | computer | `from` the app | a request to the home's models |
 | `model` | home | `to` the kind of model server | a request to it |
-| `run` | home | | a signed order, and how it stands |
+| `list` | home | | the signed list of what it wants on that computer, and how each line stands |
+| `run` | home | | the same for a computer that answers `unknown` to `list`: a signed order for one app, and how it stands |
 
 ### The link
 
@@ -250,6 +251,7 @@ These files hold it, and go whole, their tests in them. All but two are called `
 | `core/src/net/home/` | `net/home.rs` (`Ask`, `Told`, `Known`, `Mine`, `Kept::load`), `node.rs`; the agent's `controller/line.rs` (`tell`) |
 | the agent's `src/line/` | `controller/link/registry.rs` and `service/web/nodes/answers.rs` (`or_in_the_clear`) |
 | `core/src/link/` | `wire.rs` (`Hello::offering`, `heard`; `Hello::capabilities` goes too), the agent's `node/link.rs` (the status document), `controller/link/` and the next two |
+| the agent's `src/list/` | `node/list.rs` (`talk_before`, one order at a time) and `controller/placed/say.rs` (`say_before`); `node/moved.rs` (the files) |
 | the agent's `src/node/moved.rs` | the start of the agent, `install`, `pair`, and `update/` when an update goes back |
 | the agent's `src/service/web/`, and `ui/src/lib/before.ts` | the answers for the pages inside an app that was not updated, and those pages' own half |
 

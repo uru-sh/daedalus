@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AppsHead, AppsPage } from '../components/apps/apps-page'
 import { GuardedAwait } from '../components/error'
+import { fetchList } from '../components/every-app'
 import { type GroupId, isGroup } from '../lib/app-groups'
-import { fetchList } from '../server/list'
 
 // Every app, by what it is for.
 export const Route = createFileRoute('/apps/')({

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { GuardedAwait } from '../components/error'
+import { fetchList } from '../components/every-app'
 import { Computers } from '../components/home/computers'
 import { LatelyRows } from '../components/home/lately'
 import { Maze, mazeOf } from '../components/home/maze'
@@ -19,7 +20,6 @@ import { useLink } from '../lib/client/link'
 import { told, whenOf } from '../lib/home'
 import { LookHome } from '../look/home'
 import { either } from '../look/on'
-import { fetchList } from '../server/list'
 
 // Home: whether everything is fine, what is on, the way into each app, what waits for the owner and
 // what happened.

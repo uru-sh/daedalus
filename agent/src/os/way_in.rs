@@ -4,15 +4,38 @@
 
 use std::path::{Path, PathBuf};
 
-/// Numbers for its account on a Mac.
+use serde::{Deserialize, Serialize};
+
+/// Numbers for its account on a Mac, and which computer this is.
 pub mod ids;
+/// The wall of a Mac.
+pub mod ports;
+pub mod wall;
 
 pub use super::imp::way_in::{
-    can, leave, look_at_wall, mark, networks, program, runs, start, stop, there, SUPPORTED, WALLED,
+    can, computer, leave, look_at_wall, mark, not_in_backups, program, runs, start, stop, there,
+    SUPPORTED, TRIED, WALL,
 };
+
+/// How much of a home the system closes to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Wall {
+    /// It reaches Cloudflare and nothing else.
+    Whole,
+    /// By port (ports.rs): what listens at home on 7844 or 53 stays open.
+    Ports,
+    None,
+}
 
 /// What the look at the wall writes into the program's log.
 pub const NO_WALL: &str = "the wall around the tunnel is not up";
+
+/// That, as a line of the log.
+pub fn no_wall() -> String {
+    let line = serde_json::json!({ "level": "error", "message": NO_WALL });
+    format!("{line}\n")
+}
 
 /// Its files.
 #[derive(Clone, Debug)]

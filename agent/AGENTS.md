@@ -22,10 +22,15 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **An older agent refuses a record with a word it does not know**, and then looks after no app. What
   only a newer one says of the apps goes in the second file (`Beside` in
   `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
-- **`cloudflared` obeys newer settings sent from the Cloudflare account**, over the ones in its file.
-  What it may reach is for the system to say (`src/os/linux/way_in.rs`), never for its settings.
-  systemd says nothing when it cannot make that wall and starts the unit without it, and one
-  `IPAddressAllow` opens every port of that address.
+- **Whoever holds the Cloudflare account can reach everything in the home through `cloudflared`** where
+  no full wall is around it. No newer setting is needed: a private route in the account does it, no flag
+  of the program closes that, and its log says it at no level we read. So the system makes the wall:
+  whole on a Linux (`src/os/linux/way_in.rs`), by port on a Mac (`src/os/way_in/ports.rs`).
+- systemd says nothing when it cannot make that wall and starts the unit without it, so the agent looks
+  first (`src/os/way_in/wall.rs`). An `IPAddressAllow` opens every port of that address.
+- **Cloudflare's tunnel addresses are a list in `src/os/linux/way_in.rs`**, single ones as its page names
+  them. If it adds some, the tunnel may read as "this network blocks it" with nothing wrong at home.
+  Compare the list with the page beside it whenever the program's version moves.
 - `cloudflared`'s release notes give the fingerprint of the unpacked program for a Mac. The tested list
   has the one of the `.tgz`, which is what comes down. They differ, and both are right.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
@@ -51,15 +56,23 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   in words, never a whole answer.
 - **No app writes in what another keeps** (`state`). Going back to a copy after an update would undo
   what the other one saved. The catalog refuses it, and the agent such an update.
-- **On a Mac there is no wall around `cloudflared`**, and `Report.walled` says so to the person. Apple
-  supports none that fits: `sandbox-exec` is deprecated, the packet filter "is not API" (TN3165), the
-  App Sandbox knows no addresses, local network privacy lets every launchd daemon through (TN3179).
-  A Network Extension content filter would do it, and needs a system extension that a person allows.
-  So would running it in the small Linux of a Mac, with the wall it has on a Linux.
+- **On a Mac the wall around `cloudflared` is by port**, with `sandbox-exec`: port 7844, name servers and the
+  front's socket. Open stays a device at home that listens on 7844, and the home's name server;
+  `Report.wall` says so to the person. Its language knows no addresses, and Apple calls it deprecated: if it
+  goes, nothing starts. Not taken: the packet filter "is not API" (TN3165), the App Sandbox knows no
+  addresses, local network privacy lets every launchd daemon through (TN3179), and a Network Extension
+  content filter needs a system extension that a person allows. A whole wall later: the small Linux of a
+  Mac, with the wall it has on a Linux.
+- **"Lead to this computer" is said only once an address was opened from outside** (`way_in::opened`). A line
+  to Cloudflare is "connected": it stands with other rules, a silent front or a deleted name too.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting
 
+- Let people depend on the way in from the internet, with the signed list published (`LIST_PUBLIC_KEYS`, `src/node/tested.rs`). Waits for: the operator. Since: 2026-12-30.
+  Until then **nobody may depend on it**: the list has no key, so a mended `cloudflared` reaches a computer only with a new release of the agent.
+- Let an app on a Mac have an address: `TRIED` in `src/os/macos/way_in.rs` becomes true, and until then `keep` refuses. Waits for: the operator. Since: 2026-12-30.
+  The port wall has to be seen to hold on a real Mac first (`way-in start ID --untried`).
 - Try BBR3 on the line again: it keeps a small message fast beside a copy, and gets stuck on a fast path. Waits for: https://github.com/n0-computer/noq/issues/882. Since: 2026-12-28.
   On Windows also https://github.com/n0-computer/noq/issues/939. How: `.claude/skills/iroh/SKILL.md`, the traps.
 - Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.

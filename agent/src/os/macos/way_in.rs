@@ -1,18 +1,18 @@
 //! `cloudflared` on a Mac: a launchd job of its own in the system's domain,
 //! under an account of its own that nobody can sign in to.
 //!
-//! **There is no wall here.** It obeys newer settings sent from the Cloudflare
-//! account (node/way_in/), so whoever holds that account can aim it at the
-//! home network. What macOS has against that is none that a program like this
-//! may build on: `sandbox-exec` is deprecated and its language was never for
-//! others; the packet filter "is not API" (Apple's TN3165); the App Sandbox
-//! knows no addresses; local network privacy lets every launchd daemon through
-//! (TN3179). A content filter of Network Extension would do it, and needs a
-//! system extension with Apple's leave and a person's.
-//! `WALLED` says so, and a page tells the person.
+//! **The wall is by port alone** (os/way_in/ports.rs). Whoever holds the
+//! Cloudflare account says what the program reaches (node/way_in/), and with no
+//! wall that is everything in the home. Here it is what listens at home on port
+//! 7844 or answers names on port 53. `WALL` says so, and a page tells the person.
 //!
-//! What stands: its account owns nothing, and of ours it can read its key, its
-//! settings and the front's socket.
+//! A whole one would need a content filter of Network Extension, with Apple's
+//! leave and a person's, or the wall of a Linux (the Mac's small one). The packet
+//! filter "is not API" (Apple's TN3165), the App Sandbox knows no addresses, and
+//! local network privacy lets every launchd daemon through (TN3179).
+//!
+//! Its account owns nothing, and of ours it can read its key, its settings and
+//! the front's socket.
 //!
 //! launchd starts nothing again: when, is the agent's to say (keep.rs).
 
@@ -24,11 +24,15 @@ use super::launchd::launchctl_timeout;
 use super::leaving::bootout;
 use crate::exec;
 use crate::jobs::{launchd_label, launchd_plist_as, parse_launchctl_print};
-use crate::os::way_in::{arguments, ids, settings, Files};
+use crate::os::way_in::{arguments, ids, no_wall, ports, settings, wall, Files, Wall};
 use crate::util::{write_atomic, Access};
 
 pub const SUPPORTED: bool = true;
-pub const WALLED: bool = false;
+/// Whether the wall was seen to hold on a real Mac. Until then no address is
+/// made for an app here: `keep` refuses (node/way_in/), and a person at the
+/// keyboard may still try it.
+pub const TRIED: bool = false;
+pub const WALL: Wall = Wall::Ports;
 
 /// Apple's own begin so too: a name that shows nowhere to sign in.
 const USER: &str = "_uru-tunnel";
@@ -37,8 +41,14 @@ pub const LABEL: &str = concat!(daedalus_names::mac_service!(), ".way-in");
 const NOWHERE: &str = "/var/empty";
 const FULL_NAME: &str = "Daedalus tunnel";
 
-pub fn look_at_wall() -> anyhow::Result<()> {
-    anyhow::bail!("there is no wall here to look at")
+/// `way-in-wall PROGRAM …`: this process, inside the wall already, looks at it
+/// and then becomes the program.
+pub fn look_at_wall(then: &[String]) -> anyhow::Result<()> {
+    wall::look()?;
+    let (program, words) = then
+        .split_first()
+        .ok_or_else(|| anyhow::anyhow!("there is no program to start"))?;
+    Err(exec::instead(program, words).into())
 }
 
 pub fn can() -> Result<(), String> {
@@ -54,8 +64,25 @@ pub fn mark(door: &Path) -> Option<String> {
     super::super::unix::socket_mark(door)
 }
 
-pub fn networks() -> Vec<String> {
-    vec![]
+/// This Mac and no copy of its disk.
+pub fn computer() -> Result<String, String> {
+    let args = ["-rd1", "-c", "IOPlatformExpertDevice"];
+    let said = exec::said("/usr/sbin/ioreg", &args, Duration::from_secs(20))
+        .map_err(|e| format!("ioreg: {e}"))?;
+    let id = ids::mac(&said).ok_or("ioreg does not say which Mac this is")?;
+    Ok(ids::named(id))
+}
+
+/// Time Machine leaves the folder out. The mark is on the folder and goes with it.
+pub fn not_in_backups(dir: &Path) -> Result<(), String> {
+    let dir = dir.display().to_string();
+    exec::said(
+        "/usr/bin/tmutil",
+        &["addexclusion", &dir],
+        Duration::from_secs(30),
+    )
+    .map(drop)
+    .map_err(|e| format!("tmutil: {e}"))
 }
 
 fn dscl(args: &[&str]) -> Result<String, String> {
@@ -129,8 +156,13 @@ fn plist(files: &Files) -> PathBuf {
     files.dir.join("job.plist")
 }
 
-pub fn start(files: &Files, _: &[String]) -> Result<(), String> {
+pub fn start(files: &Files) -> Result<(), String> {
     stop()?;
+    if !Path::new(ports::BY).exists() {
+        write_atomic(&files.log(), no_wall().as_bytes(), Access::Private)
+            .map_err(|e| format!("{}: {e}", files.log().display()))?;
+        return Err(format!("{} is not on this Mac", ports::BY));
+    }
     let ids = account()?;
     let program = program(files);
     let text = settings(&files.door);
@@ -151,8 +183,16 @@ pub fn start(files: &Files, _: &[String]) -> Result<(), String> {
     ] {
         super::super::unix::for_one_account(&file, mode, ids)?;
     }
-    let mut command = vec![program.display().to_string()];
-    command.extend(arguments(&files.settings(), &files.key()));
+    let wall = files.dir.join("wall.sb");
+    write_atomic(
+        &wall,
+        ports::profile(&files.door).as_bytes(),
+        Access::Mode(0o644),
+    )
+    .map_err(|x| e(&wall, x))?;
+    let agent = std::env::current_exe().map_err(|x| x.to_string())?;
+    let words = arguments(&files.settings(), &files.key());
+    let command = ports::command(&wall, &agent, &program, words);
     let text = launchd_plist_as(
         Some(USER),
         &label(),

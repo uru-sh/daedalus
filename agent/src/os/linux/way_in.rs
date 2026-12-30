@@ -1,19 +1,18 @@
 //! `cloudflared` on Linux: a unit of its own, under an account of its own, in
 //! a room with nothing in it, and with the home closed to it.
 //!
-//! **The wall.** It obeys newer settings sent from the Cloudflare account
-//! (node/way_in/), so what it may reach is not its own to say. systemd
-//! drops every packet to an address of a home, of this computer or of its
-//! networks, IPv4 and IPv6, and nothing is let through again: an allowed
-//! address would be open on every port of it, and the name server of a Debian
-//! or an Ubuntu is this computer's own 127.0.0.53, where everything else that
-//! listens everywhere answers too. So names are asked of Cloudflare's own
-//! public name servers, in a `resolv.conf` that only this unit sees.
+//! **The wall.** Whoever holds the Cloudflare account says what it reaches, and
+//! needs no new settings for it: a private route in the account is enough
+//! (node/way_in/). So the system lets it out to Cloudflare's tunnel addresses
+//! and to the name servers below, and drops every other packet: this computer,
+//! the home, and the rest of the internet. An allowed address is open on every
+//! port of it, so there is none of a home's among them, and names are not asked
+//! of the home's own name server.
 //!
 //! **systemd says nothing when it cannot make that wall** (a container, a
 //! kernel without it): the unit starts without one. So before each start this
 //! very program, in the same unit, tries to get out to this computer
-//! (`look_at_wall`), and unless the system stops it nothing is started.
+//! (os/way_in/wall.rs), and unless the system stops it nothing is started.
 //!
 //! **The room** has only what is bound into it: no file of the home, and no
 //! socket but the front's. A socket with no file (`@name`) is the one thing it
@@ -23,17 +22,17 @@
 //! power. Never on NixOS, which has the tunnel from its own configuration.
 
 use std::io::ErrorKind;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, UdpSocket};
 use std::path::{Path, PathBuf};
 
 use super::containers::accounts;
 use super::systemd::{systemctl, systemd_quote, INSTALL_DIR};
-use crate::os::way_in::{arguments, settings, Files, NO_WALL};
+use crate::os::way_in::{arguments, ids, settings, wall, Files, Wall};
 use crate::remove::list;
 use crate::util::{write_atomic, Access};
 
 pub const SUPPORTED: bool = true;
-pub const WALLED: bool = true;
+pub const TRIED: bool = true;
+pub const WALL: Wall = Wall::Whole;
 
 pub const UNIT: &str = list::TUNNEL_UNIT;
 const UNITS: &str = "/run/systemd/system";
@@ -41,42 +40,93 @@ const UNITS: &str = "/run/systemd/system";
 pub const PLACE: &str = list::TUNNEL_PROGRAM;
 pub const USER: &str = "uru-tunnel";
 
-/// What a home, this computer and a network's own machinery have for
-/// addresses. The last of each kind lead to IPv4 addresses by another way.
-const CLOSED: &[&str] = &[
-    "0.0.0.0/8",
-    "10.0.0.0/8",
-    "100.64.0.0/10",
-    "127.0.0.0/8",
-    "169.254.0.0/16",
-    "172.16.0.0/12",
-    "192.0.0.0/24",
-    "192.168.0.0/16",
-    "192.88.99.0/24",
-    "198.18.0.0/15",
-    "224.0.0.0/4",
-    "240.0.0.0/4",
-    "::/127",
-    "fc00::/7",
-    "fe80::/10",
-    "fec0::/10",
-    "ff00::/8",
-    "::ffff:0:0/96",
-    "64:ff9b::/96",
-    "64:ff9b:1::/48",
-    "2001::/32",
-    "2002::/16",
+/// Where Cloudflare takes tunnels in: `region1` and `region2.v2.argotunnel.com`,
+/// each address that Cloudflare says a firewall must let out to. It names single
+/// ones and no ranges. With one that is missing here the tunnel may read as
+/// "this network blocks it", so compare when the program gets a later version.
+/// https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/configure-tunnels/tunnel-with-firewall/
+/// (its page of 2026-12-17, and the same from the names on 2026-12-30)
+const CLOUDFLARE: &[&str] = &[
+    "198.41.192.7",
+    "198.41.192.27",
+    "198.41.192.37",
+    "198.41.192.47",
+    "198.41.192.57",
+    "198.41.192.67",
+    "198.41.192.77",
+    "198.41.192.107",
+    "198.41.192.167",
+    "198.41.192.227",
+    "198.41.200.13",
+    "198.41.200.23",
+    "198.41.200.33",
+    "198.41.200.43",
+    "198.41.200.53",
+    "198.41.200.63",
+    "198.41.200.73",
+    "198.41.200.113",
+    "198.41.200.193",
+    "198.41.200.233",
+    "2606:4700:a0::1",
+    "2606:4700:a0::2",
+    "2606:4700:a0::3",
+    "2606:4700:a0::4",
+    "2606:4700:a0::5",
+    "2606:4700:a0::6",
+    "2606:4700:a0::7",
+    "2606:4700:a0::8",
+    "2606:4700:a0::9",
+    "2606:4700:a0::10",
+    "2606:4700:a8::1",
+    "2606:4700:a8::2",
+    "2606:4700:a8::3",
+    "2606:4700:a8::4",
+    "2606:4700:a8::5",
+    "2606:4700:a8::6",
+    "2606:4700:a8::7",
+    "2606:4700:a8::8",
+    "2606:4700:a8::9",
+    "2606:4700:a8::10",
 ];
 
-const NAMES: &str = "nameserver 1.1.1.1\n\
-                     nameserver 1.0.0.1\n\
-                     nameserver 2606:4700:4700::1111\n";
+/// Cloudflare's public name servers.
+/// https://developers.cloudflare.com/1.1.1.1/ip-addresses/
+const NAMES: &[&str] = &["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111"];
+
+fn resolv_conf() -> String {
+    NAMES
+        .iter()
+        .map(|ip| format!("nameserver {ip}\n"))
+        .collect()
+}
 
 pub fn can() -> Result<(), String> {
-    match Path::new("/etc/NIXOS").exists() {
+    can_on(Path::new("/etc/NIXOS"))
+}
+
+fn can_on(nixos: &Path) -> Result<(), String> {
+    match nixos.exists() {
         true => Err("this computer has its tunnel from its own NixOS configuration".into()),
         false => Ok(()),
     }
+}
+
+/// This computer and no copy of its disk: the system's number, and the
+/// machine's own where it says one.
+pub fn computer() -> Result<String, String> {
+    let read = |p: &str| std::fs::read_to_string(p);
+    let system = read("/etc/machine-id").map_err(|e| format!("/etc/machine-id: {e}"))?;
+    let machine = read("/sys/class/dmi/id/product_uuid").unwrap_or_default();
+    match system.trim() {
+        "" => Err("/etc/machine-id is empty".into()),
+        id => Ok(ids::named(&format!("{id} {}", machine.trim()))),
+    }
+}
+
+/// Which copies a person makes of a Linux is theirs to say. A key in one opens
+/// nothing elsewhere (`computer`).
+pub fn not_in_backups(_: &Path) -> Result<(), String> {
+    Ok(())
 }
 
 pub fn program(_: &Files) -> PathBuf {
@@ -88,63 +138,9 @@ pub fn mark(door: &Path) -> Option<String> {
     super::super::unix::socket_mark(door)
 }
 
-/// The networks this computer is on that are open on the internet too: a
-/// home's IPv6 addresses are, and so is a rented server's own.
-pub fn networks() -> Vec<String> {
-    let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
-    networks_in(
-        &read("/proc/net/if_inet6"),
-        &read("/proc/net/route"),
-        &read("/proc/net/fib_trie"),
-    )
-}
-
-fn networks_in(inet6: &str, route: &str, trie: &str) -> Vec<String> {
-    let mut all = Vec::new();
-    // A home is given a /48 at most, and may use all of it.
-    all.extend(inet6.lines().filter_map(|l| {
-        let bits = u128::from_str_radix(l.split_whitespace().next()?, 16).ok()?;
-        let net = Ipv6Addr::from(bits & (u128::MAX << 80));
-        (net.segments()[0] & 0xe000 == 0x2000).then(|| format!("{net}/48"))
-    }));
-    let hex = |s: &str| {
-        Some(Ipv4Addr::from(
-            u32::from_str_radix(s, 16).ok()?.to_le_bytes(),
-        ))
-    };
-    all.extend(route.lines().skip(1).filter_map(|l| {
-        let f: Vec<&str> = l.split_whitespace().collect();
-        let (to, by) = (hex(f.get(1)?)?, hex(f.get(2)?)?);
-        let bits = u32::from(hex(f.get(7)?)?).leading_ones();
-        // A wider one is no network of somebody's, but the way out.
-        (by.is_unspecified() && bits >= 16 && !at_home(to)).then(|| format!("{to}/{bits}"))
-    }));
-    // This computer's own: the line after an address says it is.
-    let lines: Vec<&str> = trie.lines().map(str::trim).collect();
-    all.extend(lines.windows(2).filter_map(|w| {
-        let ip: Ipv4Addr = w[0].strip_prefix("|-- ")?.parse().ok()?;
-        (w[1] == "/32 host LOCAL" && !at_home(ip)).then(|| format!("{ip}/32"))
-    }));
-    all.sort();
-    all.dedup();
-    all
-}
-
-/// Closed already.
-fn at_home(ip: Ipv4Addr) -> bool {
-    CLOSED.iter().any(|net| {
-        let (of, bits) = net.split_once('/').unwrap_or((net, "32"));
-        let (Ok(of), Ok(bits)) = (of.parse::<Ipv4Addr>(), bits.parse::<u32>()) else {
-            return false;
-        };
-        let mask = u32::MAX.checked_shl(32 - bits).unwrap_or(0);
-        u32::from(ip) & mask == u32::from(of)
-    })
-}
-
 /// The unit. What it is given is bound to a short name of its own, so that no
 /// path of this computer is on its command line.
-fn unit(files: &Files, agent: &Path, networks: &[String]) -> String {
+fn unit(files: &Files, agent: &Path) -> String {
     let dir = &files.dir;
     // The quotes end before the colon: inside them it is a part of the name.
     let bind = |from: &Path, to: &str| {
@@ -161,11 +157,10 @@ fn unit(files: &Files, agent: &Path, networks: &[String]) -> String {
         bind(&dir.join("resolv.conf"), "/etc/resolv.conf"),
     ]
     .concat();
-    let closed: String = CLOSED
+    let open: String = CLOUDFLARE
         .iter()
-        .copied()
-        .chain(networks.iter().map(String::as_str))
-        .map(|net| format!("IPAddressDeny={net}\n"))
+        .chain(NAMES)
+        .map(|ip| format!("IPAddressAllow={ip}\n"))
         .collect();
     let command = arguments(Path::new("/settings.json"), Path::new("/key")).join(" ");
     format!(
@@ -184,7 +179,8 @@ fn unit(files: &Files, agent: &Path, networks: &[String]) -> String {
          StandardError=append:{log}\n\
          \n\
          # The wall.\n\
-         {closed}\
+         IPAddressDeny=any\n\
+         {open}\
          \n\
          # The room.\n\
          TemporaryFileSystem=/:ro\n\
@@ -207,6 +203,8 @@ fn unit(files: &Files, agent: &Path, networks: &[String]) -> String {
          ProtectKernelTunables=yes\n\
          ProtectKernelModules=yes\n\
          ProtectControlGroups=yes\n\
+         # Its key is in its memory.\n\
+         LimitCORE=0\n\
          UMask=0077\n",
         // No quotes: this one takes the rest of the line as it is.
         log = files.log().display().to_string().replace('%', "%%"),
@@ -231,8 +229,15 @@ fn account() -> Result<Option<(u32, u32)>, String> {
     account_in(&std::fs::read_to_string("/etc/passwd").map_err(|e| e.to_string())?)
 }
 
-pub fn start(files: &Files, networks: &[String]) -> Result<(), String> {
+/// What only its account reads, and what only its account goes through.
+fn its_own(files: &Files) -> [(PathBuf, u32); 2] {
+    [(files.key(), 0o400), (files.door.clone(), 0o600)]
+}
+
+pub fn start(files: &Files) -> Result<(), String> {
     can()?;
+    // One with an older key may still run: a start would leave it as it is.
+    stop()?;
     let (uid, gid) = match account()? {
         Some(ids) => ids,
         None => {
@@ -246,15 +251,16 @@ pub fn start(files: &Files, networks: &[String]) -> Result<(), String> {
     };
     for (path, text) in [
         (files.settings(), settings(Path::new("/tunnel.sock"))),
-        (files.dir.join("resolv.conf"), NAMES.into()),
+        (files.dir.join("resolv.conf"), resolv_conf()),
     ] {
         write_atomic(&path, text.as_bytes(), Access::Mode(0o644))
             .map_err(|e| format!("{}: {e}", path.display()))?;
     }
-    super::super::unix::for_one_account(&files.key(), 0o400, (uid, gid))?;
-    super::super::unix::for_one_account(&files.door, 0o600, (uid, gid))?;
+    for (file, mode) in its_own(files) {
+        super::super::unix::for_one_account(&file, mode, (uid, gid))?;
+    }
     let agent = Path::new(INSTALL_DIR).join(crate::SERVICE_NAME);
-    let text = unit(files, &agent, networks);
+    let text = unit(files, &agent);
     write_atomic(
         &Path::new(UNITS).join(UNIT),
         text.as_bytes(),
@@ -311,55 +317,9 @@ pub fn leave() -> Result<(), String> {
     gone(std::fs::remove_dir_all(PLACE), PLACE)
 }
 
-/// `way-in-wall`, in the unit, before it starts: can this computer be
-/// reached from in here? An error, and nothing is started.
-pub fn look_at_wall() -> anyhow::Result<()> {
-    let mut to = vec![
-        IpAddr::V4(Ipv4Addr::LOCALHOST),
-        IpAddr::V6(Ipv6Addr::LOCALHOST),
-    ];
-    // The address it goes out by, which is the home's. Nothing is sent to learn it.
-    for (from, out) in [
-        ("0.0.0.0:0", "1.1.1.1:53"),
-        ("[::]:0", "[2606:4700:4700::1111]:53"),
-    ] {
-        let own = UdpSocket::bind(from).and_then(|s| {
-            s.connect(out)?;
-            s.local_addr()
-        });
-        to.extend(own.map(|a| a.ip()));
-    }
-    let tried: Vec<_> = to.iter().map(|ip| (*ip, knock(*ip))).collect();
-    match closed(&tried) {
-        true => Ok(()),
-        false => {
-            eprintln!(
-                "{}",
-                serde_json::json!({ "level": "error", "message": NO_WALL })
-            );
-            anyhow::bail!("{NO_WALL}")
-        }
-    }
-}
-
-/// One byte to a port where nobody listens.
-fn knock(ip: IpAddr) -> std::io::Result<()> {
-    let any: IpAddr = match ip {
-        IpAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
-        IpAddr::V6(_) => Ipv6Addr::UNSPECIFIED.into(),
-    };
-    UdpSocket::bind((any, 0))?.send_to(b"0", (ip, 9)).map(drop)
-}
-
-/// The system itself said no, to this computer by IPv4, which every one has,
-/// and let nothing out to the others either.
-fn closed(tried: &[(IpAddr, std::io::Result<()>)]) -> bool {
-    let no = |r: &std::io::Result<()>| {
-        r.as_ref()
-            .is_err_and(|e| e.kind() == ErrorKind::PermissionDenied)
-    };
-    let home = IpAddr::V4(Ipv4Addr::LOCALHOST);
-    tried.iter().any(|(ip, r)| *ip == home && no(r)) && tried.iter().all(|(_, r)| r.is_err())
+/// `way-in-wall`, in the unit, before it starts.
+pub fn look_at_wall(_: &[String]) -> anyhow::Result<()> {
+    wall::look()
 }
 
 #[cfg(test)]

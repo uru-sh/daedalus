@@ -5,20 +5,31 @@
 //! **What it is given**: a tunnel's ID and its key (`keep`), by whoever made
 //! the tunnel. With that it is brought (bring.rs), started, watched and started
 //! again (keep.rs); with `gone` all of it leaves. Both write files, and the
-//! service's own thread does the rest, so they may be called from anywhere.
+//! service's own thread does the rest, so they may be called from anywhere, and
+//! from another process: one lock is around them and the taking away.
 //!
 //! **Where**, in `<data>/way-in/`:
 //! - `key`: what opens the tunnel, readable by the account it runs under, and
 //!   named to it as a file, never as a word on its command line;
-//! - `wanted.json`: that it is wanted, and which tunnel;
+//! - `wanted.json`: that it is wanted, which tunnel, and on which computer;
 //! - `settings.json`: one rule, to the front's socket;
 //! - `log`: what it says, which is how its state is known (heard.rs);
 //! - `program.json`, `state.json`: which version is here, and how it does.
+//! - `opened`: when an address was last opened from outside.
 //!
-//! **The trap**: whoever holds the Cloudflare account can send it newer
-//! settings, and it obeys them before ours. So on Linux the system closes the
-//! home to it (os/linux/way_in.rs), and it does not start where the
-//! system cannot. A Mac has no such wall that Apple supports: `walled` says so.
+//! **The trap**: whoever holds the Cloudflare account says where it leads, over
+//! our settings, and without any: a private route in the account takes a visit to
+//! any address and port this program can reach. No flag of it closes that, so with
+//! no wall that person **can reach everything in the home**. The system makes the
+//! wall, and nothing is started where it does not hold:
+//! - Linux: Cloudflare and its name servers, and nothing else (os/linux/way_in.rs);
+//! - a Mac: by port alone. A device at home that listens on 7844, and the home's
+//!   name server, stay open (os/way_in/ports.rs). Not tried on a real Mac yet, so
+//!   `keep` refuses there (`os::TRIED`).
+//!
+//! **A copy opens nothing**: `wanted.json` names the computer it was written on. On
+//! another one, or on this one's disk in another machine, key and all are taken
+//! away as if the last address had gone.
 
 mod bring;
 mod heard;
@@ -37,7 +48,7 @@ use keep::{Keeper, Machine, NotBrought, Turn};
 
 use crate::core::shared::Shared;
 use crate::node::tested;
-use crate::os::way_in::{self as os, Files};
+use crate::os::way_in::{self as os, Files, Wall};
 use crate::util::{write_atomic, Access, Shutdown};
 
 /// Between two looks: while something is under way, and while all is well.
@@ -51,7 +62,14 @@ const LOG: u64 = 1 << 20;
 #[serde(rename_all = "kebab-case")]
 pub enum State {
     Starting,
+    /// It has a line to Cloudflare. If an address answers is not known by that.
+    Connected,
+    /// Connected, and an address was opened from outside since (`opened`).
     Answering,
+    /// Connected, by other rules than ours: the account sent them.
+    OtherRules,
+    /// Connected, and the front did not take a visit.
+    FrontSilent,
     /// Nothing gets out on port 7844.
     Blocked,
     Stopped,
@@ -66,9 +84,9 @@ pub struct Report {
     pub said: String,
     /// Of what runs.
     pub version: Option<String>,
-    /// This system can keep it away from the home network, and does not start
-    /// it otherwise.
-    pub walled: bool,
+    /// How much of the home this system closes to it. It is not started where
+    /// that does not hold.
+    pub wall: Wall,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -76,6 +94,19 @@ struct Wanted {
     tunnel: String,
     /// Another with each key.
     turn: String,
+    /// `os::computer` of the one it was given to.
+    computer: String,
+}
+
+/// What a home's own word about its addresses came to on this computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Agreed {
+    /// It was so already.
+    Same,
+    /// No address leads here any more, and one did: the key is gone.
+    Closed,
+    /// One leads here by a tunnel whose key is not here: to be given (`keep`).
+    NeedsKey,
 }
 
 impl Files {
@@ -85,29 +116,73 @@ impl Files {
     fn state(&self) -> PathBuf {
         self.dir.join("state.json")
     }
+    fn opened_path(&self) -> PathBuf {
+        self.dir.join("opened")
+    }
+
+    /// `f` with nobody else at these files: not this service, and not a person at
+    /// a terminal. The lock is beside the folder, which goes and comes.
+    fn locked<T>(&self, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let at = self.dir.with_extension("lock");
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&at)
+            .and_then(|f| f.lock().map(|()| f))
+            .map_err(|e| format!("{}: {e}", at.display()))?;
+        let done = f();
+        drop(file);
+        done
+    }
 
     fn wanted(&self) -> Option<Wanted> {
         serde_json::from_slice(&std::fs::read(self.wanted_path()).ok()?).ok()
     }
 
-    fn keep(&self, tunnel: &str, key: &str) -> Result<(), String> {
+    fn keep(&self, computer: &str, tunnel: &str, key: &str) -> Result<(), String> {
         fits(tunnel, key)?;
+        std::fs::create_dir_all(self.dir.parent().unwrap_or(&self.dir))
+            .map_err(|e| format!("the tunnel's key was not kept: {e}"))?;
+        self.locked(|| self.put(computer, tunnel, key))
+    }
+
+    fn put(&self, computer: &str, tunnel: &str, key: &str) -> Result<(), String> {
         let had = Zeroizing::new(std::fs::read_to_string(self.key()).unwrap_or_default());
-        if self.wanted().is_some_and(|w| w.tunnel == tunnel) && *had == key {
+        if self
+            .wanted()
+            .is_some_and(|w| w.tunnel == tunnel && w.computer == computer)
+            && *had == key
+        {
             return Ok(());
         }
         let e = |e: std::io::Error| format!("the tunnel's key was not kept: {e}");
         std::fs::create_dir_all(&self.dir).map_err(e)?;
+        // Before the key is in it.
+        if let Err(why) = os::not_in_backups(&self.dir) {
+            tracing::warn!(
+                why,
+                "the way in: its folder may be in this computer's backups"
+            );
+        }
         write_atomic(&self.key(), key.as_bytes(), Access::Private).map_err(e)?;
         let wanted = Wanted {
             tunnel: tunnel.into(),
             turn: crate::util::mint_id(),
+            computer: computer.into(),
         };
         let text = serde_json::to_vec(&wanted).unwrap_or_default();
         write_atomic(&self.wanted_path(), &text, Access::Private).map_err(e)
     }
 
     fn gone(&self) -> Result<(), String> {
+        match self.dir.exists() {
+            true => self.locked(|| self.forget()),
+            false => Ok(()),
+        }
+    }
+
+    fn forget(&self) -> Result<(), String> {
         for file in [self.wanted_path(), self.key()] {
             match std::fs::remove_file(&file) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
@@ -117,6 +192,67 @@ impl Files {
             }
         }
         Ok(())
+    }
+
+    fn opened(&self, well: bool, now: u64) -> Result<(), String> {
+        if self.wanted().is_none() {
+            return Ok(());
+        }
+        self.locked(|| {
+            // Gone meanwhile, its folder is not made again.
+            if self.wanted().is_none() {
+                return Ok(());
+            }
+            let text = if well { now.to_string() } else { String::new() };
+            write_atomic(&self.opened_path(), text.as_bytes(), Access::Private)
+                .map_err(|e| format!("{}: {e}", self.opened_path().display()))
+        })
+    }
+
+    fn agree(&self, leads: Option<&str>) -> Result<Agreed, String> {
+        let see = || {
+            let had = self.wanted();
+            if had.as_ref().map(|w| w.tunnel.as_str()) == leads {
+                return Ok(Agreed::Same);
+            }
+            if had.is_some() {
+                self.forget()?;
+            }
+            Ok(leads.map_or(Agreed::Closed, |_| Agreed::NeedsKey))
+        };
+        // Most computers have no address, and then nothing is written.
+        match self.dir.exists() {
+            true => self.locked(see),
+            false => see(),
+        }
+    }
+
+    /// All of it taken away, unless an address was made meanwhile: that one is
+    /// asked for under the same lock it is written under.
+    fn clear(
+        &self,
+        computer: Option<&str>,
+        leave: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.locked(|| {
+            if self.wanted_on(computer).is_some() {
+                return Ok(());
+            }
+            leave()?;
+            match std::fs::remove_dir_all(&self.dir) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    Err(format!("{}: {e}", self.dir.display()))
+                }
+                _ => Ok(()),
+            }
+        })
+    }
+
+    /// What is wanted on this very computer. One that cannot say which it is
+    /// takes nothing away, and `start` refuses.
+    fn wanted_on(&self, computer: Option<&str>) -> Option<Wanted> {
+        self.wanted()
+            .filter(|w| computer.is_none_or(|c| w.computer == c))
     }
 }
 
@@ -143,17 +279,59 @@ fn fits(tunnel: &str, key: &str) -> Result<(), String> {
     }
 }
 
+/// Said where a person would make an address for an app on such a computer.
+const UNTRIED: &str = "An app on a Mac cannot have an address on the internet yet: what keeps the \
+                       tunnel away from your home was not tried on a real Mac. An app on a Linux \
+                       computer can.";
+
+fn may(tried: bool) -> Result<(), String> {
+    match tried {
+        true => Ok(()),
+        false => Err(UNTRIED.into()),
+    }
+}
+
+/// Whether an app on this computer can have an address on the internet, and why
+/// not. For whoever offers one; `keep` asks it again.
+pub fn can() -> Result<(), String> {
+    os::can()?;
+    may(os::TRIED)
+}
+
 /// This computer is to be reached by `tunnel` from now on. `key` is what
 /// Cloudflare calls the tunnel's token; it is kept for the program alone.
 pub fn keep(tunnel: &str, key: &str) -> Result<(), String> {
+    can()?;
+    keep_untried(tunnel, key)
+}
+
+/// `keep` where the wall was never seen to hold: for a person at the keyboard
+/// who is there to see it. Nothing else calls this.
+pub fn keep_untried(tunnel: &str, key: &str) -> Result<(), String> {
     os::can()?;
-    Files::here().keep(tunnel, key)
+    Files::here().keep(&os::computer()?, tunnel, key)
 }
 
 /// The last address is gone: so is the key, at once, and all the rest with the
 /// service's next look.
 pub fn gone() -> Result<(), String> {
     Files::here().gone()
+}
+
+/// The home's word, at each connection to it: the ID of the tunnel by which its
+/// addresses lead to this computer, or that none does. So one that was off when
+/// its last address was closed lets go of the key when it is back.
+///
+/// Only with a word that came. A home that did not say, or a row that could not
+/// be read, is not "none".
+pub fn agree(leads: Option<&str>) -> Result<Agreed, String> {
+    Files::here().agree(leads)
+}
+
+/// An address that leads here was opened from outside, and answered or not. It
+/// counts for as long as this line to Cloudflare stands.
+pub fn opened(well: bool) -> Result<(), String> {
+    Files::here().opened(well, daedalus_core::time::unix().as_secs())
 }
 
 /// How it does. None: no address on the internet leads to this computer.
@@ -167,6 +345,8 @@ pub fn report() -> std::io::Result<Option<Report>> {
 
 struct Here {
     files: Files,
+    /// Which computer this is, if it could say.
+    computer: Option<String>,
     program: bring::Program,
     /// How much of the log was read.
     read: u64,
@@ -178,6 +358,9 @@ struct Here {
 impl Here {
     fn new(system: &'static str, stop: Shutdown) -> Self {
         let files = Files::here();
+        let computer = os::computer()
+            .inspect_err(|why| tracing::warn!(why, "the way in: which computer is this?"))
+            .ok();
         Self {
             program: bring::Program {
                 at: os::program(&files),
@@ -186,6 +369,7 @@ impl Here {
                 http: crate::http::https_downloads(),
             },
             files,
+            computer,
             read: 0,
             perhaps: Cell::new(true),
             stop,
@@ -199,15 +383,18 @@ impl Machine for Here {
     }
 
     fn wanted(&self) -> Option<String> {
-        self.files.wanted().map(|w| w.turn)
+        self.files
+            .wanted_on(self.computer.as_deref())
+            .map(|w| w.turn)
     }
 
     fn door(&self) -> Option<String> {
         os::mark(&self.files.door)
     }
 
-    fn networks(&self) -> Vec<String> {
-        os::networks()
+    fn opened(&self) -> Option<u64> {
+        let text = std::fs::read_to_string(self.files.opened_path());
+        text.ok()?.parse().ok()
     }
 
     fn newer(&self) -> bool {
@@ -224,10 +411,13 @@ impl Machine for Here {
         })
     }
 
-    fn start(&mut self, turn: &Turn) -> Result<(), String> {
+    fn start(&mut self, _: &Turn) -> Result<(), String> {
+        if self.computer.is_none() {
+            return Err("this computer does not say which one it is".into());
+        }
         self.read = 0;
         write_atomic(&self.files.log(), b"", Access::Private).map_err(|e| e.to_string())?;
-        os::start(&self.files, &turn.networks)
+        os::start(&self.files)
     }
 
     fn lines(&mut self) -> Vec<String> {
@@ -251,13 +441,7 @@ impl Machine for Here {
     }
 
     fn clear(&mut self) -> Result<(), String> {
-        os::leave()?;
-        match std::fs::remove_dir_all(&self.files.dir) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                Err(format!("{}: {e}", self.files.dir.display()))
-            }
-            _ => Ok(()),
-        }
+        self.files.clear(self.computer.as_deref(), os::leave)
     }
 }
 
@@ -295,7 +479,7 @@ pub fn run_loop(_: Arc<Shared>, stop: Shutdown) {
         return;
     };
     let mut m = Here::new(system, stop.clone());
-    let mut keeper = Keeper::new(os::WALLED);
+    let mut keeper = Keeper::new(os::WALL);
     let mut was = None;
     loop {
         let now = keeper.look(&mut m);
@@ -309,7 +493,9 @@ pub fn run_loop(_: Arc<Shared>, stop: Shutdown) {
             }
             was = now;
         }
-        let calm = was.as_ref().is_none_or(|r| r.state == State::Answering);
+        let calm = was
+            .as_ref()
+            .is_none_or(|r| [State::Connected, State::Answering].contains(&r.state));
         if stop.wait(if calm { LOOK_CALM } else { LOOK }) {
             break;
         }

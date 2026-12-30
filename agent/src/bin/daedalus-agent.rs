@@ -93,7 +93,7 @@ fn main() {
         "containers" => containers::run(rest),
         "way-in" => way_in::run(rest),
         // Before each start of it, in its own unit: is the home closed to it?
-        "way-in-wall" => os::way_in::look_at_wall(),
+        "way-in-wall" => os::way_in::look_at_wall(rest),
         // The agent in the small Linux of a Mac: its unit starts it.
         #[cfg(target_os = "linux")]
         "inside" => os::inside::run(rest),

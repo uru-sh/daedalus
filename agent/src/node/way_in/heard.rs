@@ -10,12 +10,14 @@ use crate::os::way_in::NO_WALL;
 /// Why it does not answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trouble {
-    /// No name was found: there is no internet, or none yet.
+    /// No name was found: there is no internet, or the name servers are closed.
     Offline,
     /// There is internet, and port 7844 leads nowhere.
     Blocked,
     /// Cloudflare does not take the key: the tunnel is gone, or another's.
     Refused,
+    /// Cloudflare did not let it in this time.
+    NotNow,
     NoWall,
 }
 
@@ -25,6 +27,10 @@ pub struct Heard {
     /// Its lines to Cloudflare that stand, by number. One is enough.
     lines: BTreeSet<u64>,
     names_failed: bool,
+    /// The account sent it other rules: they win over ours.
+    pub other_rules: bool,
+    /// How many visits did not reach the front.
+    pub front_failed: u64,
     pub trouble: Option<Trouble>,
 }
 
@@ -57,8 +63,18 @@ impl Heard {
                 }
                 self.names_failed = false;
             }
-            "Register tunnel error from server side" => self.trouble = Some(Trouble::Refused),
+            // Only this word is about the key: a tunnel that is gone, or another
+            // secret. The rest may pass (too many at once, its own trouble).
+            "Register tunnel error from server side" => {
+                self.trouble = Some(match error.contains("Unauthorized") {
+                    true => Trouble::Refused,
+                    false => Trouble::NotNow,
+                });
+            }
+            "Updated to new configuration" => self.other_rules = true,
             NO_WALL => self.trouble = Some(Trouble::NoWall),
+            // Of one visit, with no message. A target of other rules ends so too.
+            _ if error.starts_with("Unable to reach the origin service") => self.front_failed += 1,
             _ if said.starts_with("edge discovery: error looking up") => {
                 self.trouble = Some(Trouble::Offline);
             }

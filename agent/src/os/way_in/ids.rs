@@ -1,5 +1,5 @@
-//! An account of the tunnel's own on a Mac, where whoever makes one says its
-//! number.
+//! Numbers: of the tunnel's own account on a Mac, where whoever makes one says
+//! its number; and of the computer, so that a key opens nothing on another one.
 
 /// The numbers Apple leaves to accounts nobody signs in to.
 const FROM: std::ops::Range<u32> = 300..400;
@@ -19,4 +19,16 @@ pub fn free(lists: &[&str]) -> Option<u32> {
 pub fn of(name: &str, list: &str) -> Option<u32> {
     let mut lines = list.lines().map(str::split_whitespace);
     lines.find_map(|mut l| (l.next() == Some(name)).then(|| l.next()?.parse().ok())?)
+}
+
+/// Which Mac this is, in what `ioreg -rd1 -c IOPlatformExpertDevice` says.
+pub fn mac(ioreg: &str) -> Option<&str> {
+    let line = ioreg.lines().find(|l| l.contains("\"IOPlatformUUID\""))?;
+    line.rsplit('"').nth(1).filter(|id| id.len() == 36)
+}
+
+/// Names one computer without saying its number.
+pub fn named(number: &str) -> String {
+    use sha2::Digest;
+    hex::encode(&sha2::Sha256::digest(format!("way-in {number}"))[..16])
 }

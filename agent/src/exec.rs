@@ -191,6 +191,14 @@ pub fn said(program: &str, args: &[&str], deadline: Duration) -> Result<String, 
     stdout_or(cmd, deadline, Text::Lossy)
 }
 
+/// This process becomes `program`: same number, same account, same walls. It
+/// comes back only with why it did not.
+#[cfg(unix)]
+pub fn instead(program: &str, args: &[String]) -> std::io::Error {
+    use std::os::unix::process::CommandExt;
+    Command::new(program).args(args).exec()
+}
+
 /// A command's whole stdout and its exit code, whatever the code — for the
 /// tools that answer with it (`dnf check-update` exits 100 when there are
 /// updates, `pacman -Qu` 1 when there are none, `rpm -qf` 1 for a file no

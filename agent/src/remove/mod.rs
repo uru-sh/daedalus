@@ -446,6 +446,9 @@ fn home_with(others: &[crate::who::Kind]) -> String {
     )
 }
 
+/// Daedalus keeps no sign-in to that account, so it cannot do it on the way out.
+const AT_CLOUDFLARE: &str = "The tunnel to this computer and its names stay at Cloudflare, and lead nowhere once Daedalus is gone. Close the addresses in Daedalus first, or delete them on Cloudflare's page.";
+
 /// What Daedalus used and did not make.
 fn stays(w: &Where) -> Vec<String> {
     let mut all = vec![];
@@ -465,6 +468,10 @@ fn stays(w: &Where) -> Vec<String> {
             "Lemonade and its models. It is a program of its own: remove it as any other program."
                 .into(),
         );
+    }
+    // Known by the tunnel itself, not by what is left once the last address went.
+    if w.data.join("way-in/wanted.json").exists() {
+        all.push(AT_CLOUDFLARE.into());
     }
     all.push("Claude Code and the other tools you installed yourself, and the settings and sign-ins of all of them.".into());
     all
@@ -765,6 +772,9 @@ pub fn ended(choice: Choice, p: &Preview, out: &Outcome) -> Result<String> {
     let mut stays = String::new();
     for (at, why) in &out.stays {
         stays.push_str(&format!("\n{at} stays: {why}."));
+    }
+    if p.stays.iter().any(|s| s == AT_CLOUDFLARE) {
+        stays.push_str(&format!("\n{AT_CLOUDFLARE}"));
     }
     if choice == Choice::Everything || p.data.is_empty() {
         return Ok(format!(

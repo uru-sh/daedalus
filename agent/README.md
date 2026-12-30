@@ -984,7 +984,8 @@ daedalus-agent containers place APP FOLDER [PATH]
                                     without PATH, with Daedalus again. Nothing is moved
 daedalus-agent containers remove    (macOS, root) every app and all it kept gone from this Mac
 daedalus-agent way-in start TUNNEL-ID | status | remove
-                                    (Linux, macOS, root) the way in from the internet: its key on standard input
+                                    (Linux, macOS, root) the way in from the internet: its key on standard input.
+                                    A Mac refuses until its wall was tried there: "start TUNNEL-ID --untried" is that trial
 daedalus-agent inside               (the small Linux of a Mac) podman for the Mac's agent
 daedalus-agent claude restart       ask the session to restart `claude remote-control`
 daedalus-agent claude-holder "…"    (Windows) a resumed session's pseudo-console; the app starts it
@@ -1026,7 +1027,7 @@ macOS:
 /Library/Application Support/daedalus-agent/run/{agent,santree}.sock
 /Library/Application Support/daedalus-agent/containers/          apps in containers: the switch (on), state.json, secrets/
 /Library/Application Support/daedalus-agent/linux/               the small Linux: images/, machine.json, own/ (the operator's: data.img is what the apps have)
-/Library/Application Support/daedalus-agent/way-in/         the way in from the internet, while an address leads here: program/, key, settings.json, job.plist, log; the user _uru-tunnel
+/Library/Application Support/daedalus-agent/way-in/         the way in from the internet, while an address leads here: program/, key, wanted.json, settings.json, wall.sb, job.plist, log; the user _uru-tunnel; way-in.lock beside it
 /Library/LaunchDaemons/me.toscanini.daedalus-agent.plist         the service's job
 /Library/LaunchAgents/me.toscanini.daedalus-agent-tray.plist     the app's job
 /Applications/Daedalus Agent.app                                 the user's copy: opening it shows the window, or installs; the app keeps it at the installed version
@@ -1042,7 +1043,7 @@ Linux:
 /var/lib/daedalus-agent/run/{agent,santree}.sock
 /var/lib/daedalus-agent/containers/                   apps in containers: the switch (on), state.json, secrets/
 /var/lib/uru-apps/{data,files,home}/             the apps' folders, the plan's files, podman's store; the user uru-apps
-/var/lib/daedalus-agent/way-in/                  the way in from the internet, while an address leads here: key, settings.json, state.json, log
+/var/lib/daedalus-agent/way-in/                  the way in from the internet, while an address leads here: key, wanted.json, settings.json, state.json, log; way-in.lock beside it
 /opt/daedalus-agent/way-in/                      its program; the user uru-tunnel; its unit is in /run/systemd/system
 /etc/systemd/system/daedalus-agent.service            the service
 /etc/systemd/user/daedalus-agent-session.service      the session, enabled for one user, lingering

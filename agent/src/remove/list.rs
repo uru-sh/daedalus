@@ -115,6 +115,8 @@ pub const LEMONADE: &str = concat!("/opt/", names::service!(), "/lemonade");
 /// `cloudflared` on a Linux (os/linux/way_in.rs): its program and its unit.
 pub const TUNNEL_PROGRAM: &str = concat!("/opt/", names::service!(), "/way-in");
 pub const TUNNEL_UNIT: &str = concat!(names::service!(), "-way-in.service");
+/// Beside its folder: whoever changes that holds it (node/way_in/).
+const TUNNEL_LOCK: &str = "way-in.lock";
 
 /// The files in the data folder.
 const DATA_FILES: &[&str] = &[
@@ -346,6 +348,7 @@ pub fn linux(w: &Where) -> Vec<Thing> {
     }
     let unit = w.at("/run/systemd/system").join(TUNNEL_UNIT);
     l.put("way-in", TUNNEL, Is::File(unit));
+    l.put("way-in", TUNNEL, Is::File(w.data.join(TUNNEL_LOCK)));
 
     let apps = w.at("/var/lib/uru-apps");
     for dir in ["home", "files", "cache"] {
@@ -447,6 +450,7 @@ pub fn macos(w: &Where) -> Vec<Thing> {
     l.system("way-in", TUNNEL);
     let tunnel = w.data.join("way-in");
     l.put("way-in", TUNNEL, Is::Folder(tunnel));
+    l.put("way-in", TUNNEL, Is::File(w.data.join(TUNNEL_LOCK)));
 
     // The small Linux: all of it but the disk, then the disk.
     let linux = w.data.join("linux");

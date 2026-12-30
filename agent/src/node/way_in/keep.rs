@@ -3,6 +3,7 @@
 
 use super::heard::{Heard, Trouble};
 use super::{Report, State};
+use crate::os::way_in::Wall;
 
 /// A start that failed is tried again after this, then twice as long, and so on.
 const FIRST: u64 = 2;
@@ -21,6 +22,8 @@ const PATIENCE_AWAKE: u64 = 30;
 const SLEPT: u64 = 45;
 /// A program that is not the one of the list is not asked for again and again.
 const WRONG_AGAIN: u64 = 3600;
+/// A visit that did not reach the front is spoken of this long.
+const FRONT: u64 = 60;
 
 /// What it was started with. With anything else it is started anew.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,8 +32,6 @@ pub struct Turn {
     pub wanted: String,
     /// The front's socket: one that was made again is another one.
     pub door: String,
-    /// What the wall closes beyond what is closed everywhere.
-    pub networks: Vec<String>,
 }
 
 /// Why the program is not there.
@@ -48,7 +49,8 @@ pub trait Machine {
     /// None: no address leads here.
     fn wanted(&self) -> Option<String>;
     fn door(&self) -> Option<String>;
-    fn networks(&self) -> Vec<String>;
+    /// When an address was opened from outside and answered.
+    fn opened(&self) -> Option<u64>;
     /// The list has a later one than is here.
     fn newer(&self) -> bool;
     /// The program, here and checked. Its version.
@@ -72,6 +74,9 @@ struct Run {
     answers: bool,
     patience: u64,
     version: String,
+    /// Until then the front is said not to answer.
+    front: u64,
+    shows: State,
 }
 
 /// What it does now, in the words of `Report`.
@@ -89,13 +94,26 @@ pub struct Keeper {
     /// When the last look was over.
     last: Option<u64>,
     newer_again: u64,
-    walled: bool,
+    wall: Wall,
 }
 
 pub fn words(state: State) -> &'static str {
     match state {
         State::Starting => "The way in from the internet is starting.",
+        State::Connected => {
+            "This computer is connected to Cloudflare. Nobody has opened an address from outside \
+             yet to see that it answers."
+        }
         State::Answering => "Your addresses on the internet lead to this computer.",
+        State::OtherRules => {
+            "This computer is connected to Cloudflare, but somebody changed there where this \
+             tunnel leads. Daedalus did not do that: look at who can sign in to the Cloudflare \
+             account."
+        }
+        State::FrontSilent => {
+            "This computer is connected to Cloudflare, but Daedalus did not take the last visits. \
+             It tries on."
+        }
         State::Blocked => {
             "This network blocks it: nothing gets out on port 7844, which the way in from the \
              internet needs. It works again on another network, or when this one lets that port out."
@@ -118,11 +136,16 @@ fn why(trouble: Trouble) -> (State, &'static str) {
         Trouble::NoWall => (State::NoWall, words(State::NoWall)),
         Trouble::Offline => (
             State::Stopped,
-            "This computer has no internet now. The way in starts again when it has.",
+            "This computer cannot find Cloudflare: it has no internet now, or this network does \
+             not let it ask for names. The way in starts again when it can.",
         ),
         Trouble::Refused => (
             State::Stopped,
             "Cloudflare does not know this tunnel any more, or its key. Make the address again.",
+        ),
+        Trouble::NotNow => (
+            State::Stopped,
+            "Cloudflare did not let it in. It tries again.",
         ),
     }
 }
@@ -137,14 +160,14 @@ pub fn next_wait(was: u64, longest: u64) -> u64 {
 }
 
 impl Keeper {
-    pub fn new(walled: bool) -> Self {
+    pub fn new(wall: Wall) -> Self {
         Self {
             run: None,
             rest: None,
             wait: 0,
             last: None,
             newer_again: 0,
-            walled,
+            wall,
         }
     }
 
@@ -177,11 +200,7 @@ impl Keeper {
         if slept {
             self.awake(now);
         }
-        let turn = Turn {
-            wanted,
-            door,
-            networks: m.networks(),
-        };
+        let turn = Turn { wanted, door };
         if self.run.as_ref().is_some_and(|r| r.turn != turn) {
             self.end(m);
             self.fresh();
@@ -247,14 +266,27 @@ impl Keeper {
         let Some(r) = &mut self.run else { return };
         // Asked before its last lines are read, so that none is missed.
         let runs = m.runs();
+        let had = r.heard.front_failed;
         m.lines().iter().for_each(|l| r.heard.line(l));
         let answers = runs && r.heard.answers();
+        if r.heard.front_failed != had {
+            r.front = now + FRONT;
+        }
         if answers != r.answers {
             (r.answers, r.since) = (answers, now);
             if answers {
                 r.patience = PATIENCE;
             }
         }
+        // Opened before this line stood, it says nothing of now.
+        let opened = m.opened().is_some_and(|at| at >= r.since);
+        r.shows = match () {
+            () if !answers => State::Starting,
+            () if r.heard.other_rules => State::OtherRules,
+            () if now < r.front => State::FrontSilent,
+            () if opened => State::Answering,
+            () => State::Connected,
+        };
         if answers && now >= r.since + STEADY {
             self.wait = 0;
         }
@@ -334,12 +366,14 @@ impl Keeper {
             answers: false,
             patience: PATIENCE,
             version,
+            front: 0,
+            shows: State::Starting,
         });
     }
 
     fn said(&self) -> Report {
         match (&self.run, &self.rest) {
-            (Some(r), _) if r.answers => self.report(State::Answering, words(State::Answering)),
+            (Some(r), _) if r.answers => self.report(r.shows, words(r.shows)),
             (Some(r), _) => {
                 let (state, said) = match r.heard.trouble {
                     Some(t) => why(t),
@@ -357,7 +391,7 @@ impl Keeper {
             state,
             said: said.into(),
             version: self.run.as_ref().map(|r| r.version.clone()),
-            walled: self.walled,
+            wall: self.wall,
         }
     }
 }

@@ -1,22 +1,28 @@
-use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use daedalus_pins::{Build, List, Release, Thing};
-use sha2::{Digest as _, Sha256};
-
 use super::heard::{Heard, Trouble};
 use super::keep::{next_wait, words, Keeper, Machine, NotBrought, Turn};
-use super::{bring, fits, new_lines, Files, Report, State};
-use crate::os::way_in::{arguments, ids, settings, NO_WALL};
+use super::{fits, may, new_lines, Agreed, Files, Report, State};
+use crate::os::way_in::{arguments, ids, settings, Wall, NO_WALL};
+
+/// The program fetched and checked.
+mod brought;
 
 const REGISTERED: &str =
     r#"{"level":"info","connIndex":0,"message":"Registered tunnel connection"}"#;
 const LOST: &str = r#"{"level":"error","connIndex":0,"message":"Connection terminated"}"#;
-const REFUSED: &str =
-    r#"{"level":"error","connIndex":0,"message":"Register tunnel error from server side"}"#;
+const RULES: &str =
+    r#"{"level":"info","version":3,"config":"{}","message":"Updated to new configuration"}"#;
+const NO_FRONT: &str = r#"{"level":"error","connIndex":0,"error":"Unable to reach the origin service. The service may be down: dial unix /tunnel.sock: connect: connection refused"}"#;
+
+/// The server's answer to a key.
+fn refused(why: &str) -> String {
+    let said = "Register tunnel error from server side";
+    format!(r#"{{"level":"error","connIndex":0,"error":"{why}","message":"{said}"}}"#)
+}
 
 fn precheck(component: &str, status: &str) -> String {
     format!(r#"{{"message":"precheck","component":"{component}","status":"{status}"}}"#)
@@ -36,7 +42,7 @@ struct Pretend {
     now: u64,
     wanted: Option<&'static str>,
     door: Option<&'static str>,
-    networks: Vec<String>,
+    opened: Option<u64>,
     newer: bool,
     brought: Result<String, NotBrought>,
     starts: Result<(), String>,
@@ -52,7 +58,7 @@ impl Pretend {
             now: 1000,
             wanted: Some("one"),
             door: Some("socket"),
-            networks: vec![],
+            opened: None,
             newer: false,
             brought: Ok("1".into()),
             starts: Ok(()),
@@ -78,8 +84,8 @@ impl Machine for Pretend {
     fn door(&self) -> Option<String> {
         self.door.map(String::from)
     }
-    fn networks(&self) -> Vec<String> {
-        self.networks.clone()
+    fn opened(&self) -> Option<u64> {
+        self.opened
     }
     fn newer(&self) -> bool {
         self.newer
@@ -122,11 +128,11 @@ fn state(k: &mut Keeper, m: &mut Pretend) -> Option<State> {
 
 /// One that answers.
 fn up() -> (Keeper, Pretend) {
-    let (mut k, mut m) = (Keeper::new(true), Pretend::new());
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
     assert_eq!(state(&mut k, &mut m), Some(State::Starting));
     m.says = vec![REGISTERED.into()];
     m.now += 2;
-    assert_eq!(state(&mut k, &mut m), Some(State::Answering));
+    assert_eq!(state(&mut k, &mut m), Some(State::Connected));
     (k, m)
 }
 
@@ -143,7 +149,7 @@ fn until_started(k: &mut Keeper, m: &mut Pretend) -> u64 {
 
 #[test]
 fn nothing_is_fetched_until_an_address_leads_here() {
-    let (mut k, mut m) = (Keeper::new(true), Pretend::new());
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
     m.wanted = None;
     assert_eq!(k.look(&mut m), None);
     assert!(m.did.is_empty(), "{:?}", m.did);
@@ -154,16 +160,13 @@ fn nothing_is_fetched_until_an_address_leads_here() {
 
 #[test]
 fn it_waits_for_the_front_and_starts_anew_with_another() {
-    let (mut k, mut m) = (Keeper::new(true), Pretend::new());
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
     m.door = None;
     assert_eq!(state(&mut k, &mut m), Some(State::Starting));
     assert_eq!(m.started(), 0);
 
-    let changes: [fn(&mut Pretend); 3] = [
-        |m| m.door = Some("another"),
-        |m| m.wanted = Some("another"),
-        |m| m.networks = vec!["2001:db8::/48".into()],
-    ];
+    let changes: [fn(&mut Pretend); 2] =
+        [|m| m.door = Some("another"), |m| m.wanted = Some("another")];
     for change in changes {
         let (mut k, mut m) = up();
         change(&mut m);
@@ -227,13 +230,13 @@ fn after_a_sleep_it_comes_back() {
     let (mut k, mut m) = up();
     m.now += 8 * 3600;
     m.says = vec![LOST.into(), REGISTERED.into()];
-    assert_eq!(state(&mut k, &mut m), Some(State::Answering));
+    assert_eq!(state(&mut k, &mut m), Some(State::Connected));
     assert_eq!(m.started(), 1);
 }
 
 #[test]
 fn a_network_that_blocks_the_port_is_said() {
-    let (mut k, mut m) = (Keeper::new(true), Pretend::new());
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
     k.look(&mut m);
     m.says = port_closed();
     m.now += 2;
@@ -247,12 +250,12 @@ fn a_network_that_blocks_the_port_is_said() {
     until_started(&mut k, &mut m);
     m.says = vec![REGISTERED.into()];
     m.now += 2;
-    assert_eq!(state(&mut k, &mut m), Some(State::Answering));
+    assert_eq!(state(&mut k, &mut m), Some(State::Connected));
 }
 
 #[test]
 fn another_file_is_said_and_never_started() {
-    let (mut k, mut m) = (Keeper::new(true), Pretend::new());
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
     m.brought = Err(NotBrought::Wrong);
     assert_eq!(state(&mut k, &mut m), Some(State::WrongFile));
     for _ in 0..100 {
@@ -268,7 +271,7 @@ fn another_file_is_said_and_never_started() {
 
 #[test]
 fn without_the_wall_it_is_not_up() {
-    let (mut k, mut m) = (Keeper::new(true), Pretend::new());
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
     m.starts = Err("the unit failed".into());
     m.says = vec![format!(r#"{{"level":"error","message":"{NO_WALL}"}}"#)];
     let r = k.look(&mut m).unwrap();
@@ -303,7 +306,7 @@ fn a_later_version_comes_while_this_one_goes_on() {
     (m.newer, m.brought) = (true, Err(NotBrought::Wrong));
     m.now += 2;
     m.did.clear();
-    assert_eq!(state(&mut k, &mut m), Some(State::Answering));
+    assert_eq!(state(&mut k, &mut m), Some(State::Connected));
     assert_eq!(m.did, ["bring"]);
 }
 
@@ -321,7 +324,17 @@ fn what_it_says_is_understood() {
         after(&[said(REGISTERED), said(LOST)].concat()),
         (false, None)
     );
-    assert_eq!(after(&said(REFUSED)), (false, Some(Trouble::Refused)));
+    for (why, trouble) in [
+        ("Unauthorized: Invalid tunnel secret", Trouble::Refused),
+        ("Unauthorized: Tunnel not found", Trouble::Refused),
+        (
+            "RateLimitExceeded: tunnel connection limit exceeded",
+            Trouble::NotNow,
+        ),
+        ("the server is busy", Trouble::NotNow),
+    ] {
+        assert_eq!(after(&said(&refused(why))), (false, Some(trouble)), "{why}");
+    }
     assert_eq!(after(&port_closed()), (false, Some(Trouble::Blocked)));
     let mut no_names = port_closed();
     no_names[0] = precheck("DNS Resolution", "fail");
@@ -343,11 +356,15 @@ fn its_settings_have_one_rule_and_its_key_is_never_a_word() {
     assert_eq!(v["ingress"][0]["service"], "unix:/a \"b\"/tunnel.sock");
     assert_eq!(v["no-autoupdate"], true);
 
-    let words = arguments(Path::new("/s"), Path::new("/k"));
-    assert!(words.contains(&"--no-autoupdate".to_string()));
-    let at = words.iter().position(|w| w == "--token-file").unwrap();
-    assert_eq!(words[at + 1], "/k");
-    assert!(!words.iter().any(|w| w == "--token"));
+    // The whole of it: the key is a file, its page of numbers is for this
+    // computer alone, and nobody at the account looks into this computer with it.
+    let words = arguments(Path::new("/s"), Path::new("/k")).join(" ");
+    assert_eq!(
+        words,
+        "tunnel --no-autoupdate --config /s --metrics 127.0.0.1:0 \
+         --management-diagnostics=false --output json --loglevel info \
+         --grace-period 5s run --token-file /k"
+    );
 }
 
 struct Folder(PathBuf);
@@ -383,12 +400,12 @@ fn a_key_is_kept_for_its_tunnel_and_goes_at_once() {
         ("--url", &key("--url", "c2VjcmV0")),
         ("aaaa-1111", &key("aaaa-1111", "")),
     ] {
-        let why = files.keep(tunnel, key).unwrap_err();
+        let why = files.keep("here", tunnel, key).unwrap_err();
         assert!(!why.contains("c2VjcmV0") && (key.is_empty() || !why.contains(key)));
     }
     assert!(files.wanted().is_none());
 
-    files.keep("aaaa-1111", &one).unwrap();
+    files.keep("here", "aaaa-1111", &one).unwrap();
     let first = files.wanted().unwrap();
     assert_eq!(std::fs::read_to_string(files.key()).unwrap(), one);
     #[cfg(unix)]
@@ -398,15 +415,207 @@ fn a_key_is_kept_for_its_tunnel_and_goes_at_once() {
         assert_eq!(mode & 0o077, 0, "{mode:o}");
     }
     // The same again starts nothing anew; another key does.
-    files.keep("aaaa-1111", &one).unwrap();
+    files.keep("here", "aaaa-1111", &one).unwrap();
     assert_eq!(files.wanted().unwrap(), first);
     let other = key("aaaa-1111", "b3RoZXI=");
-    files.keep("aaaa-1111", &other).unwrap();
+    files.keep("here", "aaaa-1111", &other).unwrap();
     assert_ne!(files.wanted().unwrap().turn, first.turn);
 
     files.gone().unwrap();
     assert!(files.wanted().is_none() && !files.key().exists());
     files.gone().unwrap();
+}
+
+/// "Lead to this computer" is said when somebody saw it, and not before.
+#[test]
+fn it_is_connected_and_answers_only_once_it_was_opened_from_outside() {
+    let (mut k, mut m) = up();
+    let r = k.look(&mut m).unwrap();
+    assert!(r.said.contains("connected to Cloudflare"), "{}", r.said);
+    // Of a line that stood before this one.
+    m.opened = Some(m.now - 100);
+    assert_eq!(state(&mut k, &mut m), Some(State::Connected));
+    m.opened = Some(m.now);
+    let r = k.look(&mut m).unwrap();
+    assert_eq!(r.state, State::Answering);
+    assert_eq!(r.said, words(State::Answering));
+    // It lost its line and has another: nobody opened anything by that one.
+    m.now += 10;
+    m.says = vec![LOST.into()];
+    k.look(&mut m);
+    m.now += 2;
+    m.says = vec![REGISTERED.into()];
+    assert_eq!(state(&mut k, &mut m), Some(State::Connected));
+}
+
+#[test]
+fn other_rules_from_the_account_and_a_front_that_is_silent_are_said() {
+    let (mut k, mut m) = up();
+    m.opened = Some(m.now);
+    m.says = vec![NO_FRONT.into()];
+    m.now += 2;
+    assert_eq!(state(&mut k, &mut m), Some(State::FrontSilent));
+    m.now += 30;
+    assert_eq!(state(&mut k, &mut m), Some(State::FrontSilent));
+    m.now += 40;
+    assert_eq!(state(&mut k, &mut m), Some(State::Answering));
+    // Its rules are not taken back while it runs.
+    m.says = vec![RULES.into()];
+    m.now += 2;
+    let r = k.look(&mut m).unwrap();
+    assert_eq!(r.state, State::OtherRules);
+    assert!(r.said.contains("Cloudflare account"), "{}", r.said);
+    m.now += 1000;
+    assert_eq!(state(&mut k, &mut m), Some(State::OtherRules));
+    assert_eq!(m.started(), 1);
+}
+
+/// A person makes an address again only where that helps.
+#[test]
+fn a_refusal_for_a_moment_is_not_the_end_of_the_address() {
+    let said = |line: String| {
+        let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
+        k.look(&mut m);
+        (m.says, m.runs) = (vec![line], false);
+        m.now += 2;
+        k.look(&mut m).unwrap().said
+    };
+    let key = said(refused("Unauthorized: Tunnel not found"));
+    assert!(key.contains("Make the address again"), "{key}");
+    let busy = said(refused(
+        "RateLimitExceeded: tunnel connection limit exceeded",
+    ));
+    assert!(
+        busy.contains("tries again") && !busy.contains("Make"),
+        "{busy}"
+    );
+    let names = precheck("DNS Resolution", "fail");
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
+    k.look(&mut m);
+    m.says = vec![
+        names,
+        r#"{"message":"precheck complete","hard_fail":true}"#.into(),
+    ];
+    m.now += 2;
+    let r = k.look(&mut m).unwrap().said;
+    assert!(r.contains("cannot find Cloudflare"), "{r}");
+}
+
+/// One from before the agent was started again has the front's old door.
+#[test]
+fn one_that_still_runs_is_stopped_at_the_first_look() {
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
+    m.runs = true;
+    k.look(&mut m);
+    assert_eq!(m.did, ["stop", "bring", "start"]);
+}
+
+/// While the last one is taken away somebody makes another: it stays, and
+/// whoever made it is not told "made" for one that is then deleted.
+#[test]
+fn an_address_made_during_a_removal_stays() {
+    let folder = Folder::new();
+    let files = Files::of(&folder.0);
+    let (one, two) = (key("aaaa-1111", "b25l"), key("bbbb-2222", "dHdv"));
+    files.keep("here", "aaaa-1111", &one).unwrap();
+    files.gone().unwrap();
+    let (begun, wait) = std::sync::mpsc::channel();
+    let other = files.clone();
+    let (second, made) = (two.clone(), Arc::new(AtomicUsize::new(0)));
+    let done = made.clone();
+    let person = std::thread::spawn(move || {
+        wait.recv().unwrap();
+        let said = other.keep("here", "bbbb-2222", &second);
+        done.store(1, Ordering::SeqCst);
+        said
+    });
+    let leave = || {
+        begun.send(()).unwrap();
+        // The job stops and the account goes: that takes seconds.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        assert_eq!(made.load(Ordering::SeqCst), 0, "it did not wait");
+        Ok(())
+    };
+    files.clear(Some("here"), leave).unwrap();
+    person.join().unwrap().unwrap();
+    assert_eq!(files.wanted().unwrap().tunnel, "bbbb-2222");
+    assert_eq!(std::fs::read_to_string(files.key()).unwrap(), two);
+
+    // Made after it was decided and before it began: nothing is taken away.
+    files
+        .clear(Some("here"), || {
+            panic!("the job of a new address was taken")
+        })
+        .unwrap();
+    assert!(files.key().exists());
+}
+
+/// A disk that was copied or restored has the key, and opens nothing with it.
+#[test]
+fn on_another_computer_a_key_is_taken_away() {
+    let folder = Folder::new();
+    let files = Files::of(&folder.0);
+    files
+        .keep("here", "aaaa-1111", &key("aaaa-1111", "b25l"))
+        .unwrap();
+    assert!(files.wanted_on(Some("here")).is_some());
+    assert!(files.wanted_on(Some("there")).is_none());
+    // One that cannot say which it is loses nothing by that.
+    assert!(files.wanted_on(None).is_some());
+    files.clear(None, || panic!("taken")).unwrap();
+    files.clear(Some("there"), || Ok(())).unwrap();
+    assert!(!files.dir.exists());
+
+    let uuid = "564D1F2A-0000-1111-2222-333344445555";
+    let serial = "  |   \"IOPlatformSerialNumber\" = \"X\"\n";
+    let said = format!("{serial}  |   \"IOPlatformUUID\" = \"{uuid}\"\n");
+    assert_eq!(ids::mac(&said), Some(uuid));
+    assert_eq!(ids::mac("\"IOPlatformUUID\" = \"\"\n"), None);
+    assert_ne!(ids::named(uuid), ids::named("another"));
+    assert!(!ids::named(uuid).contains("564"));
+}
+
+/// One that was off when its last address was closed hears of it when it is back.
+#[test]
+fn it_holds_to_what_the_home_says_leads_here() {
+    let folder = Folder::new();
+    let files = Files::of(&folder.0);
+    assert_eq!(files.agree(None), Ok(Agreed::Same));
+    assert_eq!(files.agree(Some("aaaa-1111")), Ok(Agreed::NeedsKey));
+    assert_eq!(std::fs::read_dir(&folder.0).unwrap().count(), 0);
+    let keep = || files.keep("here", "aaaa-1111", &key("aaaa-1111", "b25l"));
+    keep().unwrap();
+    assert_eq!(files.agree(Some("aaaa-1111")), Ok(Agreed::Same));
+    assert!(files.key().exists());
+    assert_eq!(files.agree(None), Ok(Agreed::Closed));
+    assert!(!files.key().exists() && files.wanted().is_none());
+    keep().unwrap();
+    assert_eq!(files.agree(Some("bbbb-2222")), Ok(Agreed::NeedsKey));
+    assert!(!files.key().exists() && files.wanted().is_none());
+}
+
+#[test]
+fn an_address_was_opened_for_as_long_as_there_is_one() {
+    let folder = Folder::new();
+    let files = Files::of(&folder.0);
+    files.opened(true, 5).unwrap();
+    assert!(!files.dir.exists());
+    files
+        .keep("here", "aaaa-1111", &key("aaaa-1111", "b25l"))
+        .unwrap();
+    let said = || std::fs::read_to_string(files.opened_path()).unwrap();
+    files.opened(true, 5).unwrap();
+    assert_eq!(said(), "5");
+    files.opened(false, 6).unwrap();
+    assert_eq!(said(), "");
+}
+
+/// Until the wall was seen to hold on a real Mac.
+#[test]
+fn no_address_where_the_wall_was_not_tried() {
+    let why = may(false).unwrap_err();
+    assert!(why.contains("on a Mac cannot have an address"), "{why}");
+    assert!(may(true).is_ok());
 }
 
 #[test]
@@ -441,157 +650,9 @@ fn a_report_is_read_as_it_was_written() {
         state: State::WrongFile,
         said: words(State::WrongFile).into(),
         version: None,
-        walled: true,
+        wall: Wall::Whole,
     };
     let text = serde_json::to_string(&r).unwrap();
     assert!(text.contains("\"wrong-file\""), "{text}");
     assert_eq!(serde_json::from_str::<Report>(&text).unwrap(), r);
-}
-
-/// Its maker, on this computer: gives `body` to whoever asks, and says it is
-/// `says` long.
-fn maker(body: Vec<u8>, says: usize) -> (String, Arc<AtomicUsize>) {
-    let asked = Arc::new(AtomicUsize::new(0));
-    let count = asked.clone();
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let at = format!("http://{}/its-maker/program/", l.local_addr().unwrap());
-    std::thread::spawn(move || {
-        for mut c in l.incoming().flatten() {
-            count.fetch_add(1, Ordering::SeqCst);
-            let _ = c.read(&mut [0; 4096]);
-            let _ = write!(
-                c,
-                "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {says}\r\n\r\n"
-            );
-            let _ = c.write_all(&body);
-        }
-    });
-    (at, asked)
-}
-
-fn list(version: &str, from: &str, system: &str, body: &[u8]) -> List {
-    let digest = format!("sha256:{}", hex::encode(Sha256::digest(body)));
-    let build: Build =
-        serde_json::from_value(serde_json::json!({ "digest": digest, "size": body.len() }))
-            .unwrap();
-    let now = Release {
-        version: version.into(),
-        from: Some(from.into()),
-        builds: BTreeMap::from([(system.to_string(), build)]),
-        data: daedalus_pins::Data::None,
-        ..Default::default()
-    };
-    let thing = Thing {
-        now,
-        ..Default::default()
-    };
-    List {
-        format: 1,
-        made: String::new(),
-        until: String::new(),
-        things: BTreeMap::from([(bring::THING.to_string(), thing)]),
-    }
-}
-
-fn program(folder: &Folder, system: &'static str) -> bring::Program {
-    bring::Program {
-        at: folder.0.join("program").join("way-in"),
-        note: folder.0.join("program.json"),
-        system,
-        http: ureq::Agent::new(),
-    }
-}
-
-#[test]
-fn the_program_is_the_one_of_the_list_or_none() {
-    let folder = Folder::new();
-    let p = program(&folder, "linux-x64");
-    let bring = |l: &List| p.bring(&[l], &|| false);
-    let good = b"the program".to_vec();
-    let wrong = b"a program!!".to_vec();
-
-    // Another file of the same size, a longer one, and one that was cut.
-    let (from, _) = maker(wrong.clone(), good.len());
-    let one = list("1", &from, "linux-x64", &good);
-    assert_eq!(bring(&one), Err(NotBrought::Wrong));
-    let (from, _) = maker(b"the program and more".to_vec(), 20);
-    let one = list("1", &from, "linux-x64", &good);
-    assert_eq!(bring(&one), Err(NotBrought::Wrong));
-    let (from, _) = maker(b"the".to_vec(), 3);
-    let cut = bring(&list("1", &from, "linux-x64", &good));
-    assert!(matches!(cut, Err(NotBrought::Said(_))), "{cut:?}");
-    let left = std::fs::read_dir(folder.0.join("program")).unwrap();
-    assert_eq!(left.count(), 0);
-
-    let (from, asked) = maker(good.clone(), good.len());
-    let one = list("1", &from, "linux-x64", &good);
-    assert_eq!(bring(&one), Ok("1".into()));
-    assert_eq!(std::fs::read(&p.at).unwrap(), good);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&p.at).unwrap().permissions().mode();
-        assert_eq!(mode & 0o111, 0o111, "{mode:o}");
-    }
-    // It is here: nobody is asked.
-    assert_eq!(bring(&one), Ok("1".into()));
-    assert_eq!(asked.load(Ordering::SeqCst), 1);
-    // Somebody changed it: it comes again before it is started.
-    std::fs::write(&p.at, b"the pr0gram").unwrap();
-    assert_eq!(bring(&one), Ok("1".into()));
-    assert_eq!(asked.load(Ordering::SeqCst), 2);
-    assert_eq!(std::fs::read(&p.at).unwrap(), good);
-
-    // A later one that is not right: the tested one that is here goes on.
-    let (from, _) = maker(wrong, good.len());
-    let two = list("2", &from, "linux-x64", b"the 2nd one");
-    assert_eq!(p.next(&[&two]).unwrap().version, "2");
-    assert_eq!(bring(&two), Ok("1".into()));
-    assert_eq!(std::fs::read(&p.at).unwrap(), good);
-}
-
-/// One file in a `.tgz`, as its maker packs it for a Mac.
-fn packed(name: &str, body: &[u8]) -> Vec<u8> {
-    let mut head = [0u8; 512];
-    head[..name.len()].copy_from_slice(name.as_bytes());
-    head[100..107].copy_from_slice(b"0000755");
-    head[124..135].copy_from_slice(format!("{:011o}", body.len()).as_bytes());
-    head[136..147].copy_from_slice(b"00000000000");
-    head[148..156].copy_from_slice(b"        ");
-    head[156] = b'0';
-    head[257..265].copy_from_slice(b"ustar\x0000");
-    let sum: u32 = head.iter().map(|b| u32::from(*b)).sum();
-    head[148..155].copy_from_slice(format!("{sum:06o}\0").as_bytes());
-    let mut tar = [&head[..], body].concat();
-    tar.resize(tar.len().next_multiple_of(512) + 1024, 0);
-    let mut z = flate2::write::GzEncoder::new(vec![], flate2::Compression::fast());
-    z.write_all(&tar).unwrap();
-    z.finish().unwrap()
-}
-
-#[test]
-fn for_a_mac_it_is_unpacked() {
-    let folder = Folder::new();
-    let p = program(&folder, "mac-arm64");
-    let file = packed("program", b"the program");
-    let (from, _) = maker(file.clone(), file.len());
-    let one = list("1", &from, "mac-arm64", &file);
-    assert_eq!(p.bring(&[&one], &|| false), Ok("1".into()));
-    assert_eq!(std::fs::read(&p.at).unwrap(), b"the program");
-    assert_eq!(p.bring(&[&one], &|| false), Ok("1".into()));
-}
-
-#[test]
-fn the_tested_list_has_it_for_each_system_that_runs_apps() {
-    let list = crate::node::tested::built_in();
-    let now = &list.things[bring::THING].now;
-    let from = now.from.as_deref().unwrap();
-    let name = bring::own_name(from).unwrap();
-    let version = &now.version;
-    let makers = format!("https://github.com/cloudflare/{name}/releases/download/{version}/");
-    assert_eq!(from, makers);
-    for system in ["linux-x64", "linux-arm64", "mac-x64", "mac-arm64"] {
-        assert!(bring::file_for(system).is_some());
-        assert!(now.builds[system].size > 1 << 20, "{system}");
-    }
 }

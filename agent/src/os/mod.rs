@@ -53,7 +53,7 @@
 //!   node/containers/) — Linux, and a Mac through the small Linux it brings;
 //!   `containers_none.rs` refuses on Windows;
 //! - way_in: the way in from the internet as a job of the system, its
-//!   account and, on Linux, its wall (`cloudflared`, node/way_in/);
+//!   account and its wall (`cloudflared`, node/way_in/);
 //!   `way_in_none.rs` refuses on Windows;
 //! - telemetry: the `Collector` and the OS-updates reader (telemetry.rs);
 //! - `svc`: installing, removing and running the service, and starting

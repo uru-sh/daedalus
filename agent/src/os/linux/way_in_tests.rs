@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+
 use super::*;
 
 fn files() -> Files {
@@ -7,95 +9,52 @@ fn files() -> Files {
     }
 }
 
-/// Every address this computer or a home can have: the wall is only as good
-/// as this list.
+/// The wall is only as good as this list: single addresses of Cloudflare's, on
+/// its own networks, and the name servers.
 #[test]
-fn the_home_is_closed_and_nothing_is_let_through_again() {
-    let text = unit(
-        &files(),
-        Path::new("/opt/x/agent"),
-        &["203.0.113.0/24".into()],
-    );
-    for net in [
-        "127.0.0.0/8",
-        "10.0.0.0/8",
-        "172.16.0.0/12",
-        "192.168.0.0/16",
-        "169.254.0.0/16",
-        "100.64.0.0/10",
-        "0.0.0.0/8",
-        "224.0.0.0/4",
-        "240.0.0.0/4",
-        "::/127",
-        "fc00::/7",
-        "fe80::/10",
-        "ff00::/8",
-        "::ffff:0:0/96",
-        "64:ff9b::/96",
-        "2002::/16",
-        "203.0.113.0/24",
-    ] {
-        assert!(text.contains(&format!("\nIPAddressDeny={net}\n")), "{net}");
+fn it_gets_out_to_cloudflare_and_nowhere_else() {
+    let text = unit(&files(), Path::new("/opt/x/agent"));
+    let of = |word: &str| -> Vec<String> {
+        let lines = text.lines().filter_map(|l| l.strip_prefix(word));
+        lines.map(String::from).collect()
+    };
+    assert_eq!(of("IPAddressDeny="), ["any"]);
+    let open = of("IPAddressAllow=");
+    assert_eq!(open.len(), 43);
+    for ip in &open {
+        // No range, and no word such as "localhost".
+        assert!(ip.parse::<IpAddr>().is_ok(), "{ip}");
+        let known = [
+            "198.41.192.",
+            "198.41.200.",
+            "2606:4700:a0::",
+            "2606:4700:a8::",
+        ];
+        let names = ["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111"];
+        assert!(
+            known.iter().any(|k| ip.starts_with(k)) || names.contains(&ip.as_str()),
+            "{ip}"
+        );
     }
-    assert!(
-        !text.contains("IPAddressAllow"),
-        "it would open every port of it"
-    );
-    // Names are asked of an address that is open.
-    for ip in NAMES.lines().filter_map(|l| l.strip_prefix("nameserver ")) {
-        if let Ok(ip) = ip.parse::<Ipv4Addr>() {
-            assert!(!at_home(ip), "{ip}");
-        }
+    // Whom it asks for names is open, and nobody else is asked.
+    for line in resolv_conf().lines() {
+        let ip = line.strip_prefix("nameserver ").unwrap();
+        assert!(open.iter().any(|o| o == ip), "{ip}");
     }
 }
 
+/// The whole of it against a copy written down by hand: a line that is changed
+/// or gone is a hole, and must be changed here too, on purpose.
 #[test]
-fn the_unit_looks_at_the_wall_first_and_has_no_rights() {
-    let text = unit(&files(), Path::new("/opt/x/agent"), &[]);
-    let before = text.find("\nExecStartPre=/agent way-in-wall\n").unwrap();
-    assert!(before < text.find("\nExecStart=/way-in tunnel ").unwrap());
-    for line in [
-        "User=uru-tunnel",
-        "NoNewPrivileges=yes",
-        "CapabilityBoundingSet=",
-        "TemporaryFileSystem=/:ro",
-        "Restart=no",
-        "StandardError=append:/data/a b/way-in/log",
-    ] {
-        assert!(text.contains(&format!("\n{line}\n")), "{line}");
-    }
-    // Of the home's folder: its own files and the front's socket.
-    let bound: Vec<&str> = text.lines().filter(|l| l.contains("/data/")).collect();
-    assert_eq!(bound.len(), 5, "{bound:#?}");
-    assert!(bound
-        .iter()
-        .all(|l| l.contains("/way-in/") || l.contains("/tunnel.sock")));
-    assert!(bound.contains(&"BindReadOnlyPaths=\"/data/a b/way-in/key\":/key"));
-    // Its command names the key as a file.
-    let start = text.lines().find(|l| l.starts_with("ExecStart=")).unwrap();
-    assert!(start.ends_with(" run --token-file /key"), "{start}");
+fn the_unit_is_the_one_that_was_written_down() {
+    let text = unit(&files(), Path::new("/opt/x/agent"));
+    assert_eq!(text, include_str!("way_in_unit.txt"));
 }
 
 #[test]
-fn the_networks_it_is_on_are_closed_too() {
-    let inet6 = "20010db800010002021122fffe334455 02 40 00 00 eth0\n\
-                 fe80000000000000021122fffe334455 02 40 20 80 eth0\n\
-                 00000000000000000000000000000001 01 80 10 80 lo\n";
-    // The last is a way out with no gateway (ppp): it is the internet, and
-    // stays open.
-    let route = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n\
-                 eth0\t00000000\t017100CB\t0003\t0\t0\t0\t00000000\n\
-                 eth0\t007100CB\t00000000\t0001\t0\t0\t0\t00FFFFFF\n\
-                 eth1\t0000A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\n\
-                 ppp0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\n";
-    let trie = "Main:\n  +-- 0.0.0.0/0 3 0 5\n\
-                |-- 203.0.113.7\n/32 host LOCAL\n\
-                |-- 203.0.113.255\n/32 link BROADCAST\n\
-                |-- 127.0.0.1\n/32 host LOCAL\n";
-    assert_eq!(
-        networks_in(inet6, route, trie),
-        ["2001:db8:1::/48", "203.0.113.0/24", "203.0.113.7/32"]
-    );
+fn its_key_and_the_front_are_for_its_account_alone() {
+    let f = files();
+    assert_eq!(its_own(&f), [(f.key(), 0o400), (f.door.clone(), 0o600)]);
 }
 
 #[test]
@@ -106,25 +65,8 @@ fn an_account_of_somebody_else_is_not_used() {
     assert!(account_in(&line("/home/x")).is_err());
 }
 
-/// Not "it did not answer": only the system's own no is a wall.
 #[test]
-fn only_a_refusal_by_the_system_is_a_wall() {
-    use std::io::Error;
-    let home = IpAddr::V4(Ipv4Addr::LOCALHOST);
-    let lan: IpAddr = "192.168.1.2".parse().unwrap();
-    let no = || Err(Error::from(ErrorKind::PermissionDenied));
-    let none = || Err(Error::from(ErrorKind::AddrNotAvailable));
-    assert!(closed(&[(home, no()), (lan, no())]));
-    assert!(closed(&[(home, no()), (lan, none())]));
-    assert!(!closed(&[(home, Ok(())), (lan, no())]));
-    assert!(!closed(&[(home, no()), (lan, Ok(()))]));
-    assert!(!closed(&[(home, Err(ErrorKind::ConnectionRefused.into()))]));
-    assert!(!closed(&[(lan, no())]));
-    assert!(!closed(&[]));
-}
-
-/// This test runs with no wall around it, and the look says so.
-#[test]
-fn the_look_finds_that_there_is_no_wall() {
-    assert!(look_at_wall().is_err());
+fn a_nixos_has_its_own_tunnel() {
+    assert!(can_on(Path::new("/proc/self")).is_err());
+    assert!(can_on(Path::new("/nothing/here")).is_ok());
 }

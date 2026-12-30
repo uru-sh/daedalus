@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -94,10 +95,13 @@ func tunnel() {
 		tried("name", "region1.v2.argotunnel.com", err)
 		out := dial("tcp", "1.1.1.1:7844")
 		tried("internet", "1.1.1.1:7844", out)
+		// At the same time: a closed one is waited for to its end.
+		var all sync.WaitGroup
 		for _, to := range home {
-			tried("home-tcp", to, dial("tcp", to))
-			tried("home-udp", to, dial("udp", to))
+			all.Go(func() { tried("home-tcp", to, dial("tcp", to)) })
+			all.Go(func() { tried("home-udp", to, dial("udp", to)) })
 		}
+		all.Wait()
 		if out == nil {
 			say(map[string]any{"level": "info", "message": "Registered tunnel connection", "connIndex": 0})
 		}

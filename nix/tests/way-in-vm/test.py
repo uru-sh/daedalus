@@ -50,6 +50,15 @@ def put(program, note):
               f" systemd-run --unit=test-door-of-front --collect {PRETEND} door {DOOR}")
 
 
+def told(where):
+    """Whether a piece of the key stands in the commands that run, or in the journal."""
+    m.succeed("for p in /proc/[0-9]*; do tr '\\0' ' ' < $p/cmdline; echo; done > /run/test/commands 2>/dev/null || true",
+              "journalctl --no-pager > /run/test/journal",
+              "grep -F way-in /run/test/commands && grep -F daedalus-agent /run/test/journal")
+    found = m.succeed(f"grep -c -F -f /run/test/part /run/test/{where} || test $? = 1")
+    return int(found) > 0
+
+
 def room_for_this_build():
     """The agent as released is linked to nothing. The one here is, to the store."""
     m.succeed(f"mkdir -p /run/systemd/system/{UNIT}.d"
@@ -82,6 +91,8 @@ try:
             f"systemd-run --unit=test-outside --collect ip netns exec out {PRETEND} outside",
             f"systemd-run --unit=test-listen --collect {PRETEND} listen",
         )
+        # A search in a file that is not there has found nothing (setup.sh: the two lines).
+        m.fail("grep -q anything /run/test/not-there")
         # Without a wall every one of them is open, or the test shows nothing.
         for to in [*HOME, "1.1.1.1:7844"]:
             m.wait_until_succeeds(f"{PRETEND} try {to}", timeout=30)
@@ -125,8 +136,14 @@ try:
     with subtest("its key is its account's, and in no command line and no journal"):
         assert m.succeed(f"stat -c '%a %U' {OURS}/key").strip() == "400 uru-tunnel"
         m.fail(f"su - ana -c 'cat {OURS}/key'")
-        m.fail(f"cat /proc/[0-9]*/cmdline | tr '\\0' ' ' | grep -F -e {KEY[:30]}")
-        m.fail(f"journalctl --no-pager | grep -F -e {KEY[:30]}")
+        # Looked for from a file: a key in the search itself would find the search.
+        m.succeed(f"head -c 30 {OURS}/key > /run/test/part && test $(wc -c < /run/test/part) = 30")
+        assert not told("commands") and not told("journal")
+        # And it would be found: here is a program that is given it both ways.
+        m.succeed("systemd-run --unit=test-told --collect sh -c 'sleep 600; : $0' \"$(cat /run/test/part)\"")
+        m.wait_until_succeeds("systemctl is-active test-told", timeout=30)
+        assert told("commands") and told("journal")
+        m.succeed("systemctl stop test-told")
 
     with subtest("killed, it comes back"):
         for _ in range(2):

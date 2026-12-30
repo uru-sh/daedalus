@@ -78,6 +78,8 @@ jobs:
         run: |
           test -w /dev/kvm
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          # A container without root cannot load what the tunnel needs.
+          sudo modprobe -a wireguard nft_compat nft_chain_nat xt_comment xt_conntrack xt_MASQUERADE
           df -h / | cat
       - name: Prove
         env:
@@ -89,4 +91,6 @@ jobs:
         if: always()
         env:
           LOGS: ${{ runner.temp }}/dev
-        run: tail -n 200 "$LOGS"/build/*/proofs/*.log
+        run: |
+          grep -nE "^(== |FAILED|error)" "$LOGS"/build/*/proofs/*.log | head -n 100 || true
+          tail -n 200 "$LOGS"/build/*/proofs/*.log

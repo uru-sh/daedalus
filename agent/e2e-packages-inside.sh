@@ -268,10 +268,15 @@ case_cut() {
   echo "── taken off before that is put right"
   take_off
   said '^PLAN Some'
-  # All of it, or it says why not: never that nothing came.
-  if grep -q '^GONE Ok' /tmp/said; then whole; else said '^GONE Err\(Failed.*install Daedalus again'; fi
-  add | tee /tmp/said
-  said 'finishing what Daedalus left half done'
+  # All of it, and the next one starts afresh; or it says why not: never that nothing came.
+  if grep -q '^GONE Ok' /tmp/said; then
+    whole
+    add >/dev/null
+  else
+    said '^GONE Err\(Failed.*install Daedalus again'
+    add | tee /tmp/said
+    said 'finishing what Daedalus left half done'
+  fi
   there podman "$NEEDS"
   [ -z "$(dpkg --audit)" ] && [ ! -e "$CUT" ] || no "it is not whole"
   for when in prerm postrm; do

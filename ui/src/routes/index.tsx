@@ -17,6 +17,8 @@ import { EMPTY } from '../components/tokens'
 import { Section } from '../components/viz'
 import { useLink } from '../lib/client/link'
 import { told, whenOf } from '../lib/home'
+import { LookHome } from '../look/home'
+import { either } from '../look/on'
 import { fetchModuleSwitches } from '../server/modules'
 import { fetchApps } from '../server/registry'
 
@@ -25,7 +27,7 @@ import { fetchApps } from '../server/registry'
 
 export const Route = createFileRoute('/')({
   loader: () => ({ apps: Promise.all([fetchApps(), fetchModuleSwitches()]) }),
-  component: Home,
+  component: either(Home, LookHome),
 })
 
 const FEW_ROWS = 5

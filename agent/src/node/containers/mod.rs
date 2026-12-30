@@ -66,6 +66,7 @@ mod change;
 mod copies;
 mod files;
 mod goes;
+mod keeps;
 pub mod memory;
 mod render;
 mod runner;

@@ -14,6 +14,7 @@ export function Ask({
   children,
   act,
   keep = 'Cancel',
+  mild = false,
   onAct,
   onClose,
 }: {
@@ -24,6 +25,8 @@ export function Ask({
   /** The verb: "Remove". */
   act: string
   keep?: string
+  /** Nothing is lost by it: an update, not a removal. */
+  mild?: boolean
   onAct: () => void
   onClose: () => void
 }) {
@@ -52,7 +55,7 @@ export function Ask({
             <Button ref={safe} variant="outline" onClick={onClose}>
               {keep}
             </Button>
-            <Button variant="destructive" onClick={onAct}>
+            <Button variant={mild ? 'default' : 'destructive'} onClick={onAct}>
               {act}
             </Button>
           </div>

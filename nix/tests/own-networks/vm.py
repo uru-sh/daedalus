@@ -64,7 +64,8 @@ with subtest("an app that comes is at the door, and the door was not started aga
     runs("board")
     machine.wait_until_succeeds(podman(f"exec {DOOR} wget -q -T 4 -O /dev/null http://board:8080"), timeout=60)
     assert (pid(DOOR), pid("quiet")) == (door, before)
-    assert on("board") == ["out-board-net", "own-board-net", "parts-board-net"], on("board")
+    # Its parts' network has a way out already: no third is made for that.
+    assert on("board") == ["own-board-net", "parts-board-net"], on("board")
     assert visits("board", OUTSIDE)
 
 with subtest("no app reaches another, by its name or its address"):

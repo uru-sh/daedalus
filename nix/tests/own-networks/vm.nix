@@ -89,7 +89,10 @@ pkgs.testers.runNixOSTest {
   skipLint = true;
   nodes.outside = {
     networking.firewall.enable = false;
-    services.nginx.enable = true;
+    services.nginx = {
+      enable = true;
+      virtualHosts.outside.locations."/".return = "200 outside";
+    };
   };
   nodes.machine =
     { config, ... }:
@@ -125,7 +128,7 @@ pkgs.testers.runNixOSTest {
                 XDG_RUNTIME_DIR = apps.runtimeDir;
               };
               path = lib.mkForce (itsUnit.path ++ [ "/run/wrappers" ]);
-              script = "exec podman run --rm --replace --name ${door} --network ${door}-net ${images.plain.reference} page";
+              script = "exec podman run --rm --replace --init --name ${door} --network ${door}-net ${images.plain.reference} page";
               serviceConfig = {
                 User = apps.user;
                 Group = apps.group;

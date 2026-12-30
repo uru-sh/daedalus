@@ -10,6 +10,7 @@ import { CAPTION, SUB } from '@daedalus/ui/components/tokens'
 import { Chip, Measures, Trend } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { compact, duration, num } from '@daedalus/ui/lib/format'
+import { PLAIN } from '@daedalus/ui/look/apps/quiet'
 import { either, LOOK } from '@daedalus/ui/look/on'
 import type { BoardTeam } from './board'
 import { ChampIcon, Items, KdaCell, LEVEL } from './parts'
@@ -145,7 +146,7 @@ function Series({ g }: { g: GameDetail }) {
           {
             k: 'Item lead at the end',
             v: `${finalLead >= 0 ? '+' : ''}${compact(finalLead)}`,
-            tone: finalLead >= 0 ? 'ok' : 'warn',
+            tone: finalLead >= 0 ? 'ok' : PLAIN,
           },
           { k: 'Biggest lead', v: compact(Math.max(0, ...lead)) },
           { k: 'Biggest deficit', v: compact(Math.max(0, ...lead.map((x) => -x))) },

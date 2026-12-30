@@ -91,9 +91,15 @@ export function EconomyBoard({ game }: { game: AoeGame }) {
       title="Economy"
       span={6}
       aside={
-        <span className="flex gap-3">
+        <span className={either('flex gap-3', 'flex min-w-0 flex-wrap gap-x-3')}>
           {a.players.map((p) => (
-            <span key={p.number} className="inline-flex items-center gap-1.5">
+            <span
+              key={p.number}
+              className={either(
+                'inline-flex items-center gap-1.5',
+                'inline-flex min-w-0 items-center gap-1.5 wrap-anywhere',
+              )}
+            >
               <Dot p={p} />
               {p.name}
             </span>

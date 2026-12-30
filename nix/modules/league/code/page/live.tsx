@@ -9,13 +9,19 @@ import {
 } from '@daedalus/ui/components/table'
 import { CAPTION, MONO } from '@daedalus/ui/components/tokens'
 import { Board, Chip, Measures } from '@daedalus/ui/components/viz'
+import { cn } from '@daedalus/ui/lib/cn'
 import { compact, duration, num } from '@daedalus/ui/lib/format'
+import { PLAIN } from '@daedalus/ui/look/apps/quiet'
+import { either } from '@daedalus/ui/look/on'
 import { ChampIcon, Items, KdaCell, LEVEL } from './parts'
 import type { LivePlayer, LiveSummary, LiveTeam } from './summary'
 
 // The game being played, from the game's own API, read every second: both
 // teams as the scoreboard (Tab) shows them, the active player's champion,
 // and the game's event feed.
+
+/** On a phone the two figures touched. */
+const CS = either('', 'pl-3')
 
 export function LiveBoards({
   live,
@@ -55,7 +61,7 @@ export function LiveBoards({
                   {
                     k: 'Item lead',
                     v: `${lead >= 0 ? '+' : ''}${compact(lead)}`,
-                    tone: lead >= 0 ? ('ok' as const) : ('warn' as const),
+                    tone: lead >= 0 ? ('ok' as const) : PLAIN,
                   },
                 ]),
             { k: 'Your gold', v: num(live.me.gold) },
@@ -101,7 +107,7 @@ function TeamTable({
         <tr className={TABLE_HEAD}>
           <th className="text-left">{mine ? 'Your team' : 'Enemy team'}</th>
           <th className={NUM_CELL}>K / D / A</th>
-          <th className={NUM_CELL}>CS</th>
+          <th className={cn(NUM_CELL, CS)}>CS</th>
           <th className="pl-5 text-left">Items</th>
           <th className={NUM_CELL}>Value</th>
         </tr>
@@ -115,7 +121,7 @@ function TeamTable({
             <td className={NUM_CELL}>
               <KdaCell k={p.kills} d={p.deaths} a={p.assists} />
             </td>
-            <td className={NUM_CELL}>{p.cs}</td>
+            <td className={cn(NUM_CELL, CS)}>{p.cs}</td>
             <td className="pl-5">
               <Items ids={slots(p)} patch={patch} />
             </td>

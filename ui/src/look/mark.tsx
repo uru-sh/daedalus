@@ -11,9 +11,11 @@ export const pictureOf = (module: string): string => {
   return hasPicture(base) ? base : runs(base)
 }
 
-/** `/icons/jellyfin` and `/icon-jellyfin.svg` are both Jellyfin's. */
-export const idOf = (src: string): string =>
-  (src.split('/').at(-1) ?? '').replace(/^icon-/, '').replace(/\.\w+$/, '')
+/** `/icons/jellyfin` and `/icon-jellyfin.svg` are both Jellyfin's; `/icon.svg` is this home's own. */
+export const idOf = (src: string): string => {
+  const file = (src.split('/').at(-1) ?? '').replace(/^icon-/, '').replace(/\.\w+$/, '')
+  return file === 'icon' ? 'daedalus' : file
+}
 
 /** An app's, or an outside account's: `github`, `gmail`, `openai`. The size is the place's, the dots keep theirs. */
 export function Mark({

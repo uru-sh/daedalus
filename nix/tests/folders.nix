@@ -16,16 +16,17 @@ let
     all = true;
   };
   ours = foldersIn { root = ./folders-ours; };
-  home =
+  home = extra: (hostOf extra).config;
+  hostOf =
     extra:
-    (engine.lib.mkHost {
+    engine.lib.mkHost {
       hostName = "box";
       site = ../../example-host/site;
       modules = ./folders;
       custom = ../../example-host/custom;
       hardware = ../../example-host/hardware-configuration.nix;
       extraModules = [ ../../example-host/configuration.nix ] ++ extra;
-    }).config;
+    };
   notes = home [
     {
       fleet.modules.notes = {
@@ -61,19 +62,31 @@ let
   );
   # An app that asks whether one of its parts runs.
   asked = foldersIn { root = ./folders-asked; };
-  pictures =
-    settings:
-    home (
+  # The same, and that part asks for a key.
+  locked = foldersIn { root = built lockedFolder; };
+  # What was built, as the path that a folder is given by.
+  built =
+    drv: builtins.seq (builtins.readDir drv) (/. + builtins.unsafeDiscardStringContext "${drv}");
+  lockedFolder = pkgs.runCommand "folders-locked" { nativeBuildInputs = [ pkgs.jq ]; } ''
+    cp -r ${./folders-asked} $out
+    chmod -R u+w $out
+    jq '.secrets.key = {ask: "A key."} | .runs.find.environment.KEY = "@secret.key@"' \
+      ${./folders-asked/pictures/app.json} > $out/pictures/app.json
+  '';
+  pictures = settings: (picturesOf asked settings).config;
+  picturesOf =
+    folder: settings:
+    hostOf (
       [
         {
-          fleet.folders.own = lib.mkAfter [ asked.source ];
+          fleet.folders.own = lib.mkAfter [ folder.source ];
           fleet.modules.pictures = {
             enable = true;
             inherit settings;
           };
         }
       ]
-      ++ map folderModule asked.apps
+      ++ map folderModule folder.apps
     );
   found = pictures { };
   plain = pictures { find = false; };
@@ -271,6 +284,11 @@ assert !(plain.virtualisation.oci-containers.containers ? pictures-find);
 assert lib.attrNames (planOf plain).runs == [ "pictures" ];
 assert lib.attrNames plain.fleet.statePaths == lib.attrNames found.fleet.statePaths;
 assert (planOf plain).folders == (planOf found).folders;
+# What runs is still what the app says it is, and nobody has to enter what only
+# that part asks for.
+assert engine.lib.checkAppWorkloads (picturesOf asked { find = false; });
+assert engine.lib.checkAppWorkloads (picturesOf locked { find = false; });
+assert !((planOf (picturesOf locked { find = false; }).config).secrets or { } ? key);
 # A wrong one says why. Notes runs as if it were not there.
 assert whole beside;
 assert beside.virtualisation.oci-containers.containers ? notes;

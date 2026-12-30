@@ -690,6 +690,9 @@ impl Check<'_, '_> {
         }
         let plain = n.extensions.iter().all(|x| chars::word(x));
         self.must(plain, &place("extensions"), "names of extensions");
+        if let ("metrics", Some((run, _))) = (name, a.answers(n)) {
+            self.stays(run, &["needs", name, "run"]);
+        }
         let missing: &[&str] = match name {
             "sign-in" if n.callbacks.is_empty() => &["callbacks"],
             "exit" | "graphics" if n.runs.is_empty() => &["runs"],

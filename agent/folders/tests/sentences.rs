@@ -251,7 +251,7 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
         (says::NOT_A, own(app("/folders/data/uid", json!(70000))),
             "notes/app.json, folders.data.uid: this must be a whole number, 65535 at most"),
         (says::NOT_A, own(app("/runs/notes/when", json!("language"))), "notes/app.json, runs.notes.when: this must be an optional need, or a setting of yes or no"),
-        (says::NOT_A, own(with(app("/settings/loud", json!({"label": "Loud", "default": true})), "app.json", "/runs/notes/when", json!("loud"))),
+        (says::NOT_A, own(with(with(app("/settings/loud", json!({"label": "Loud", "default": true})), "app.json", "/runs/notes/when", json!("loud")), "app.json", "/needs", Value::Null)),
             "notes/app.json, addresses.web.run: this must be a run that no setting turns off"),
         (says::TWO_OF_ONE_ID, own(app("/settings/metrics", json!({"label": "Count", "default": true}))),
             "notes/app.json: \"metrics\" is both a need and a setting. Give one of the two another id"),

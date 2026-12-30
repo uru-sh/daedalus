@@ -232,10 +232,11 @@ impl Resolver<'_> {
             .map(|(name, r)| (folder_name(name, r).to_string(), self.folder(name, r)))
             .collect();
         let mut without = self.without();
+        let off = self.off();
         self.secrets = records(&m["secrets"])
             .filter_map(|(name, s)| Some((name.clone(), self.secret(name, s)?)))
             .collect();
-        let away = self.waiting(&mut without);
+        let away = self.waiting(off, &mut without);
         let read = |name: &String| {
             let mut runs = records(&m["runs"]);
             away.is_empty()
@@ -255,7 +256,7 @@ impl Resolver<'_> {
             .map(|(name, r)| (name.clone(), self.run(name, r, &folders, &files)))
             .collect();
         for run in runs.values_mut() {
-            run.depends_on.retain(|other| !away.contains(other));
+            run.depends_on = self.starts_after(&run.depends_on, &away);
         }
         self.outside(web, &runs, &files);
         App {
@@ -801,7 +802,7 @@ impl Resolver<'_> {
     }
 
     /// An entered secret the app can do without is left out where it is
-    /// missing. So is what a need brings, where the need is not met.
+    /// missing, and one that only parts behind a no ask for. So is what a need brings, where the need is not met.
     fn secret(&mut self, name: &str, s: &Value) -> Option<Secret> {
         let source = match s["source"].as_str()? {
             "entered" => Source::Entered,
@@ -810,7 +811,7 @@ impl Resolver<'_> {
             _ => Source::Mail,
         };
         if source == Source::Entered && !self.choices.entered.iter().any(|e| e == name) {
-            if s["required"] != false {
+            if s["required"] != false && !self.behind_a_no(name) {
                 self.refuse::<()>(format!(
                     "the secret {name} is missing. Seal it in vault/modules/{}/{name}.sops",
                     self.id
@@ -1029,6 +1030,7 @@ impl Resolver<'_> {
 }
 
 mod waiting;
+pub use waiting::questions_of;
 
 #[cfg(test)]
 mod tests {

@@ -27,8 +27,15 @@ let
       container = run: containerOf id run m;
       # A part for a need it goes without does not run, nor one for a no, and
       # the plan says which are left.
-      planned = (fleet.plans.${config.networking.hostName}.apps.${id} or { inherit (m) runs; }).runs;
-      runs = lib.filterAttrs (name: r: !(r ? when) || planned ? ${name}) m.runs;
+      plan = fleet.plans.${config.networking.hostName}.apps.${id} or m;
+      runs = lib.filterAttrs (name: r: !(r ? when) || plan.runs ? ${name}) m.runs;
+      # What it starts after; through a part that is left, as the plan says.
+      after =
+        key:
+        let
+          own = m.runs.${key}.dependsOn or [ ];
+        in
+        if lib.all (d: runs ? ${d} || !(m.runs ? ${d})) own then own else plan.runs.${key}.dependsOn or [ ];
       generic = m.services ? web;
       # The container behind one of its needs.
       does = need: fleet.offers.${m.needs.${need}.offer}.run;
@@ -37,8 +44,11 @@ let
       # Where the secrets come from that a run's own values have in them.
       within = asked.sources m (fleet.planned.${id}.files or { });
       has = source: named source != [ ] || lib.any (r: lib.elem source (within r)) (names m.runs);
-      # One the app can do without is there or it is not.
-      optional = map (k: "${id}-${k}") (names (lib.filterAttrs (_: s: !(s.required or true)) m.secrets));
+      # One the app can do without is there or it is not. The plan leaves out
+      # one that only a part behind a no asks for.
+      optional = map (k: "${id}-${k}") (
+        names (lib.filterAttrs (k: s: !(s.required or true) || !(plan.secrets or { } ? ${k})) m.secrets)
+      );
       # A folder by its name, or a path that is not the app's folder.
       state = path: if lib.hasPrefix "/" path then path else appFolder id path;
       full = path: if lib.hasPrefix "/" path then path else "${fleet.stateRoot}/${path}";
@@ -141,7 +151,7 @@ let
           ) (names run.environment)
         )
         && require "${key} dependencies" (
-          same (map (d: if m.runs ? ${d} then container d else does d) (run.dependsOn or [ ])) (
+          same (map (d: if m.runs ? ${d} then container d else does d) (after key)) (
             if m ? native then r.dependsOn else fleet.appParts.${id}.parts.${key}.dependsOn
           )
         )

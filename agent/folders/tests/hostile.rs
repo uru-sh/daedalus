@@ -343,3 +343,30 @@ fn camel(word: &str) -> String {
     let first = parts.next().unwrap().to_owned();
     parts.fold(first, |all, p| all + &p[..1].to_uppercase() + &p[1..])
 }
+
+/// What counts for the home's boards is asked at the same run whatever a person
+/// answers, whether the need names it or it is the one with the page.
+#[test]
+fn metrics_are_not_of_a_run_that_an_answer_turns_off() {
+    let loud = json!({"label": "Loud", "default": true});
+    let count = json!({"uses": "notes", "internet": false, "when": "loud"});
+    let need = json!({"optional": "No line.", "run": "count", "port": 9, "path": "/metrics"});
+    let tree = with(
+        app("/settings/loud", loud),
+        "app.json",
+        "/runs/count",
+        count,
+    );
+    let tree = with(tree, "app.json", "/needs/metrics", need);
+    let says = "notes/app.json, needs.metrics.run: this must be a run that no setting turns off";
+    assert_eq!(own(tree.clone()), [says]);
+    // The page's own run, when the need names none.
+    let tree = with(
+        tree,
+        "app.json",
+        "/needs/metrics",
+        json!({"optional": "No line."}),
+    );
+    let tree = with(tree, "app.json", "/addresses/web/run", json!("count"));
+    assert!(own(tree).iter().any(|s| s == says));
+}

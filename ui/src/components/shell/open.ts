@@ -23,11 +23,13 @@ import {
   type ServiceTab,
 } from '../../lib/app-items'
 import { type DevicePart, type DeviceTab, deviceItems, deviceTab } from '../../lib/devices'
+import { folderOf } from '../../lib/folders'
 import { markOf } from '../../lib/marks'
 import type { ModuleManifest } from '../../lib/modules/manifest'
 import { HERE, itemsOf, type Page, PLACES, type Place, placeOf, servicesOf } from '../../lib/places'
 import type { NodeRow } from '../../lib/repo/nodes'
 import { SERVICES } from '../../lib/services'
+import { LOOK } from '../../look/on'
 import { isAlone, ownNow, useOwn } from '../this-computer/own'
 
 // What is open: its place, and below the places the thing the page is inside of, with that thing's
@@ -273,6 +275,14 @@ function pictured(name: string, says: boolean | undefined): boolean {
   return PICTURED.get(name) ?? true
 }
 
+/** The log of one service is that service's page: the menu and the way up say so. */
+function logOf(search: unknown): At | null {
+  const { container: c, stack } = (search ?? {}) as { container?: string; stack?: string }
+  const id = c ?? stack ?? ''
+  const its = SERVICES.find((s) => s.id === id || s.runs?.includes(id))?.id ?? folderOf(id)?.id
+  return its === undefined ? null : { kind: 'service', id: its, tab: 'logs' }
+}
+
 type Match = {
   routeId: string
   params: unknown
@@ -297,8 +307,9 @@ export function atOf(matches: readonly Match[]): At {
     case '/computers/manage':
     case '/catalog':
     case '/profile':
-    case '/logs':
       return { kind: 'page', key: m.routeId }
+    case '/logs':
+      return (LOOK ? logOf(m.search) : null) ?? { kind: 'page', key: '/logs' }
     case '/computers/':
       return { kind: 'page', key: '/computers' }
     case '/computers/$id':

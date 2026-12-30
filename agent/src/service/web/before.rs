@@ -63,9 +63,11 @@ pub(super) fn placed(said: &mut Value) {
     said["refused"] = if moves { Value::Null } else { why };
 }
 
+const APPS: &str = "apps";
+
 /// `stands`: how each app of a home without NixOS does.
 pub(super) fn own_home(said: &mut Value) {
-    for app in said["apps"].as_array_mut().into_iter().flatten() {
+    for app in said[APPS].as_array_mut().into_iter().flatten() {
         let stands = match app["is"].as_str() {
             Some("off") => "offered",
             Some("runs") => "runs",
@@ -138,9 +140,9 @@ mod tests {
             old("leaving", none(), none(), true),
             json!(["leaving", null, null])
         );
-        let mut home = json!({"apps": [{"is": "off"}, {"is": "stuck"}, {"is": "runs"}]});
+        let mut home = json!({(APPS): [{"is": "off"}, {"is": "stuck"}, {"is": "runs"}]});
         own_home(&mut home);
-        let stands: Vec<_> = home["apps"]
+        let stands: Vec<_> = home[APPS]
             .as_array()
             .unwrap()
             .iter()

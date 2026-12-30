@@ -173,7 +173,7 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
             who::say_home(registry.who().unwrap());
             orders::say_home(&placed, &registry);
             if let Some((alone, _)) = &own {
-                say("apps", &alone.say());
+                orders::say_apps(alone);
             }
             std::thread::sleep(Duration::from_millis(100));
         });
@@ -300,7 +300,7 @@ fn node(dir: &Path, id: Identity, at: &str, pin: String) {
                     who::say_node(dir);
                     who = list;
                 }
-                say("apps", &alone.say());
+                orders::say_apps(&alone);
                 if let Some(e) = l.error {
                     say("error", &e);
                 }

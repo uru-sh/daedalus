@@ -213,13 +213,16 @@ impl Placed {
     }
 }
 
+/// By app: what is done now, or why it waits.
+type Doing = BTreeMap<String, (Option<String>, Option<Why>)>;
+
 pub struct Places {
     dir: PathBuf,
     /// Which computer each app lives on.
     pub homes: Arc<Homes>,
     kept: Mutex<Result<Kept, String>>,
     /// What each app's computer does now, or why it waits, as it last said.
-    doing: Mutex<BTreeMap<String, (Option<String>, Option<Why>)>>,
+    doing: Mutex<Doing>,
     /// The loop of this computer, where it keeps the home by itself.
     own: OnceLock<Arc<Lines>>,
 }

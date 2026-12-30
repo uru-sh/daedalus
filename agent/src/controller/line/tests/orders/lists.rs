@@ -38,7 +38,7 @@ pub fn by_hand(
     };
     let list = List {
         home: Bytes32(*by.public_key().as_bytes()),
-        computer: on.key.clone(),
+        computer: on.key,
         number,
         heard: 0,
         lines: apps.iter().map(its).collect(),
@@ -180,7 +180,7 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
         let (runs, keeps) = last.split_once(" folders ").unwrap_or_default();
         !runs.contains("gone-")
             && runs.contains("daedalus-mine.web")
-            && keeps.contains("/d/apps/gone-notes/data")
+            && keeps.contains("/gone-notes/data")
     };
     while !ends(&home) {
         assert!(

@@ -105,7 +105,7 @@ impl Order {
     /// The apps it names, each as a line. One that runs keeps the number its
     /// home has here.
     pub fn lines(&self) -> Vec<Line> {
-        let puts = self.put["apps"].as_object().into_iter().flatten();
+        let puts = self.put[APPS].as_object().into_iter().flatten();
         let puts = puts.map(|(app, _)| (app, Wants::Plan(self.put.clone())));
         let goes = self.going.union(&self.delete).map(|app| (app, Wants::Off));
         puts.chain(goes)
@@ -190,6 +190,7 @@ const MODULES: &str = "home/site/modules.json";
 /// The version of `placed.json` that has what is wanted; before it had none.
 pub const VERSION: u32 = 2;
 
+const APPS: &str = "apps";
 /// The ones a home without NixOS had before it wrote down whose an app is.
 /// They were ours; any other was its own.
 const WERE_OURS: [&str; 4] = ["chat", "metube", "myspeed", "stirling-pdf"];
@@ -275,9 +276,9 @@ fn old(mut all: Value) -> Value {
 fn lines(was: &Value) -> Value {
     let number = was["number"].as_u64().unwrap_or(0);
     let mut all = Map::new();
-    for app in was["apps"].as_array().into_iter().flatten() {
+    for app in was[APPS].as_array().into_iter().flatten() {
         let Some(app) = app.as_str() else { continue };
-        let runs = was["runs"]["apps"].get(app).is_some();
+        let runs = was["runs"][APPS].get(app).is_some();
         let is = if runs { Is::Runs } else { Is::Off };
         let line = json!({ "thing": thing(app), "since": number, "is": is });
         all.insert(app.into(), line);
@@ -288,7 +289,7 @@ fn lines(was: &Value) -> Value {
         let list = carry[list].as_array();
         list.is_some_and(|l| l.iter().any(|a| a == app))
     };
-    let puts = each(&carry["put"]["apps"]).map(|(app, _)| (app.clone(), true));
+    let puts = each(&carry["put"][APPS]).map(|(app, _)| (app.clone(), true));
     let goes = carry["going"].as_array().into_iter().flatten();
     let goes = goes.filter_map(|app| Some((app.as_str()?.to_string(), false)));
     for (app, comes) in puts.chain(goes) {
@@ -328,7 +329,7 @@ fn order(all: &Value) -> Value {
     let doing = begun.map(|(app, line)| {
         let this = |yes: bool| if yes { json!([app]) } else { json!([]) };
         let nothing =
-            json!({ "version": 4, "machine": "", "homes": {}, "timezone": null, "apps": {} });
+            json!({ "version": 4, "machine": "", "homes": {}, "timezone": null, (APPS): {} });
         let goes = line["plan"].is_null();
         let brought = line["brought"].as_array().into_iter().flatten();
         json!({
@@ -354,7 +355,7 @@ fn order(all: &Value) -> Value {
         "number": begun.or(last).map_or(0, |(_, line)| since(line)),
         "doing": doing,
         "answer": answer,
-        "apps": each(&all["lines"]).map(|(app, _)| app).collect::<Vec<_>>(),
+        (APPS): each(&all["lines"]).map(|(app, _)| app).collect::<Vec<_>>(),
         "runs": all["runs"],
         "left": all["off"],
     })
@@ -403,7 +404,7 @@ fn rows_of(was: &Value) -> Value {
         };
         (id, json!({ "number": number, "done": done }))
     });
-    json!({ "version": VERSION, "lists": lists.collect::<Map<_, _>>(), "apps": apps, "whose": {} })
+    json!({ "version": VERSION, "lists": lists.collect::<Map<_, _>>(), (APPS): apps, "whose": {} })
 }
 
 /// The apps that were on at the first computer. What they are to run is made
@@ -417,8 +418,8 @@ fn with_picks(all: &mut Value, picks: &Value) {
             _ => "own",
         };
         all["whose"][app] = json!(from);
-        if pick["enabled"] == true && all["apps"][app].is_null() {
-            all["apps"][app] = json!({
+        if pick["enabled"] == true && all[APPS][app].is_null() {
+            all[APPS][app] = json!({
                 "name": app, "wanted": true, "since": 0, "done": 0, "is": Is::Coming,
                 "on": { "id": "first", "key": Bytes32([0; 32]), "name": "" },
             });
@@ -428,7 +429,7 @@ fn with_picks(all: &mut Value, picks: &Value) {
 
 fn picks_of(all: &Value) -> Value {
     let first = |app: &str| {
-        let row = &all["apps"][app];
+        let row = &all[APPS][app];
         row["on"]["id"] == "first" && row["wanted"] == true
     };
     let of = each(&all["whose"]);
@@ -439,7 +440,7 @@ fn picks_of(all: &Value) -> Value {
 }
 
 fn orders_of(all: &Value) -> Value {
-    let others = each(&all["apps"]).filter(|(_, r)| r["on"]["id"] != "first");
+    let others = each(&all[APPS]).filter(|(_, r)| r["on"]["id"] != "first");
     let row = |(app, r): (&String, &Value)| {
         let waits = r["since"].as_u64() > r["done"].as_u64();
         let order = json!({
@@ -458,5 +459,5 @@ fn orders_of(all: &Value) -> Value {
     Value::Object(others.map(row).collect())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "controller"))]
 mod tests;

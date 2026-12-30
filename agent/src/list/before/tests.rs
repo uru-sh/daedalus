@@ -54,7 +54,7 @@ fn the_record_of_the_home_goes_forward_and_back() {
     put(&dir, PLACED, &was);
     files(&dir).unwrap();
     let new = text(&dir, PLACED);
-    let of = |app: &str, what: &str| new["apps"][app][what].clone();
+    let of = |app: &str, what: &str| new[APPS][app][what].clone();
     assert_eq!(of("notes", "is"), "runs");
     assert_eq!(
         (of("diary", "wanted"), of("diary", "since")),
@@ -95,15 +95,16 @@ fn the_record_of_the_home_goes_forward_and_back() {
     files_back(&dir).unwrap();
     files(&dir).unwrap();
     let again = text(&dir, PLACED);
-    assert_eq!(again["apps"]["diary"], new["apps"]["diary"]);
+    assert_eq!(again[APPS]["diary"], new[APPS]["diary"]);
 }
 
 /// The apps of a home without NixOS: whose they are, and which are on.
 #[test]
 fn the_picks_of_a_home_become_rows_and_come_back() {
     let dir = at("picks");
+    let ours = WERE_OURS[1];
     let was = json!({"managedBy": "x", "version": 1, "modules": {
-        "metube": {"enabled": true}, "mine": {"enabled": true}, "notes": {"enabled": false},
+        (ours): {"enabled": true}, "mine": {"enabled": true}, "notes": {"enabled": false},
         "new": {"enabled": true, "from": "daedalus"},
         "away": {"enabled": true},
     }});
@@ -117,12 +118,12 @@ fn the_picks_of_a_home_become_rows_and_come_back() {
     files(&dir).unwrap();
     assert!(!dir.join(MODULES).exists());
     let new = text(&dir, PLACED);
-    let whose = json!({"metube": "daedalus", "mine": "own", "notes": "own", "new": "daedalus",
+    let whose = json!({(ours): "daedalus", "mine": "own", "notes": "own", "new": "daedalus",
         "away": "own"});
     assert_eq!(new["whose"], whose);
-    let first = |app: &str| new["apps"][app]["on"]["id"] == "first";
-    assert!(first("metube") && first("mine") && first("new"));
-    assert!(new["apps"]["notes"].is_null());
+    let first = |app: &str| new[APPS][app]["on"]["id"] == "first";
+    assert!(first(ours) && first("mine") && first("new"));
+    assert!(new[APPS]["notes"].is_null());
     // Another computer has it: it is not started here too.
     assert!(!first("away"));
 
@@ -134,7 +135,7 @@ fn the_picks_of_a_home_become_rows_and_come_back() {
     files_back(&dir).unwrap();
     let picks = text(&dir, MODULES);
     let on = |app: &str| picks["modules"][app]["enabled"] == true;
-    assert!(on("metube") && on("mine") && on("new") && !on("notes") && !on("away"));
+    assert!(on(ours) && on("mine") && on("new") && !on("notes") && !on("away"));
     let placed = text(&dir, PLACED);
     assert_eq!(each(&placed).map(|(a, _)| a).collect::<Vec<_>>(), ["away"]);
     files(&dir).unwrap();
@@ -166,7 +167,7 @@ fn an_order_that_is_half_done_becomes_a_line_and_comes_back() {
     let dir = at("orders");
     let nothing: &[&str] = &[];
     let was = json!({
-        "number": 7, "answer": null, "apps": ["diary", "notes", "photos"],
+        "number": 7, "answer": null, (APPS): ["diary", "notes", "photos"],
         "runs": plan("diary", 3), "left": {"photos": 6},
         "doing": {"tries": 2, "brought": [["notes", "key"]], "carry": {
             "put": plan("notes", 7), "going": nothing, "delete": nothing, "fresh": ["notes"]}},

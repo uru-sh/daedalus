@@ -45,6 +45,10 @@ pub fn table(dir: &Path) -> Arc<Homes> {
     Homes::new(dir, homes::plainly)
 }
 
+pub fn say_apps(alone: &Alone) {
+    say(APPS, &alone.say());
+}
+
 pub fn say_home(placed: &Places, registry: &Registry) {
     let all = placed.all(registry).unwrap();
     let all = all.iter().map(|p| {

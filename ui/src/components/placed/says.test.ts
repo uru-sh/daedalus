@@ -35,10 +35,10 @@ describe('how an app on another computer stands', () => {
   })
   it('says what its computer does now', () => {
     expect(says(at({ is: 'coming' })).words).toBe('Asking studio')
-    expect(says(at({ is: 'coming', next: 'Downloading Memos' }))).toEqual({
+    expect(says(at({ is: 'coming', next: 'Downloading' }))).toEqual({
       dot: 'run',
       words: 'Starting on studio',
-      sub: 'Downloading Memos',
+      sub: 'Downloading',
     })
   })
   it('waits for the internet of a computer, which refused nothing', () => {

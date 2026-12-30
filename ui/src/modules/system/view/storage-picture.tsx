@@ -10,6 +10,8 @@ import type { ZpoolFacts } from '../../../lib/dashboard/host-facts'
 import { bytes } from '../../../lib/format'
 import type { Parts } from '../../../lib/hardware/parts'
 import { FULL, poolName } from '../../../lib/pools'
+import { either } from '../../../look/on'
+import { StoragePicture as LookPicture } from '../../../look/server/storage-picture'
 import { holds } from './holds'
 import { agoOf, type Pools, useCopied } from './storage'
 
@@ -31,7 +33,7 @@ function photosOf(
   }))
 }
 
-export function StoragePicture({ d }: { d: Pools }) {
+function OldPicture({ d }: { d: Pools }) {
   const now = useNow(true)
   const disks = useDisks().value?.disks ?? []
   const copied = useCopied()
@@ -73,6 +75,8 @@ export function StoragePicture({ d }: { d: Pools }) {
     </div>
   )
 }
+
+export const StoragePicture = either(OldPicture, LookPicture)
 
 function Place({
   picture,

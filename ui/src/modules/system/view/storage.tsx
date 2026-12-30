@@ -11,6 +11,7 @@ import type { ZpoolFacts } from '../../../lib/dashboard/host-facts'
 import { bytes, num } from '../../../lib/format'
 import { dayOf, whenOf } from '../../../lib/home'
 import { FULL, poolName } from '../../../lib/pools'
+import { LOOK } from '../../../look/on'
 import type { SystemData } from '../data'
 import { holds } from './holds'
 
@@ -75,7 +76,7 @@ export function Fills({ d }: { d: Pools }) {
           .filter((x) => x.name.startsWith(`${p.name}/`) && x.name.split('/').length === 2)
           .map((x) => ({ name: holds(x.name), bytes: x.usedBytes }))
           .sort((a, b) => b.bytes - a.bytes)
-        const shown = own.slice(0, 5)
+        const shown = own.slice(0, LOOK ? 4 : 5)
         const other = Math.max(0, p.allocBytes - shown.reduce((n, x) => n + x.bytes, 0))
         const parts =
           other > p.sizeBytes / 500 ? [...shown, { name: 'Other', bytes: other }] : shown

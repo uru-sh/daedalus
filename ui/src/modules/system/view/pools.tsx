@@ -18,6 +18,7 @@ import { cn } from '../../../lib/cn'
 import type { ZpoolFacts } from '../../../lib/dashboard/host-facts'
 import { bytes, DASH, duration, num, pct } from '../../../lib/format'
 import { poolName } from '../../../lib/pools'
+import { either, LOOK } from '../../../look/on'
 import { copyOf, holds } from './holds'
 import { SYSTEM_SNAPSHOT } from './shared'
 import { Fills, KeptAndLately, type Pools, StorageState } from './storage'
@@ -33,6 +34,7 @@ const GRID = cn(
 )
 const WIDE = '@max-[50rem]/table:hidden'
 const MID = '@max-[34rem]/table:hidden'
+const NOTHING = either(DASH, 'Nothing')
 const N = 'text-right tabular-nums'
 
 export function PoolsView({ d }: { d: Pools }) {
@@ -108,7 +110,7 @@ function Folders({ d }: { d: Pools }) {
               {x.snapshots === 0 ? 'None' : num(x.snapshots)}
             </span>
             <span className={cn(CELL_QUIET, N, WIDE)}>
-              {x.snapshots === 0 ? DASH : bytes(x.snapshotBytes)}
+              {x.snapshots === 0 ? NOTHING : bytes(x.snapshotBytes)}
             </span>
             <span className={cn(N, 'text-foreground')}>{bytes(x.usedBytes)}</span>
           </li>
@@ -123,13 +125,17 @@ function Folders({ d }: { d: Pools }) {
   )
 }
 
+/** ZFS writes its states in capitals; the new look says them as words. */
+const stateWord = <T extends string | null>(s: T): T | string =>
+  LOOK && s !== null ? s.charAt(0) + s.slice(1).toLowerCase() : s
+
 function PoolFacts({ p, name }: { p: ZpoolFacts; name: string }) {
   const s = p.scrub
   return (
     <Section
       title={name}
       note={<span className={MONO}>{p.name}</span>}
-      aside={p.health === 'ONLINE' ? undefined : <Chip tone="bad">{p.health}</Chip>}
+      aside={p.health === 'ONLINE' ? undefined : <Chip tone="bad">{stateWord(p.health)}</Chip>}
     >
       <Facts
         list
@@ -143,7 +149,9 @@ function PoolFacts({ p, name }: { p: ZpoolFacts; name: string }) {
               v.state === 'ONLINE' ? (
                 <span title={v.name}>Working</span>
               ) : (
-                <Chip tone="warn">{v.state ?? 'Not known'}</Chip>
+                <Chip tone="warn" className={either('', 'text-ui')}>
+                  {stateWord(v.state) ?? 'Not known'}
+                </Chip>
               ),
           })),
           {
@@ -166,7 +174,9 @@ function PoolFacts({ p, name }: { p: ZpoolFacts; name: string }) {
                     (s.errors ?? 0) === 0 ? (
                       'None'
                     ) : (
-                      <Chip tone="bad">{`${num(s.errors)} errors`}</Chip>
+                      <Chip tone="bad" className={either('', 'text-ui')}>
+                        {`${num(s.errors)} errors`}
+                      </Chip>
                     ),
                 },
                 {

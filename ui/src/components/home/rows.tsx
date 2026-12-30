@@ -9,6 +9,7 @@ import { DOTTED } from '../../look/dotted'
 import { Small } from '../../look/face'
 import { Mark, pictureOf } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
+import { Unread } from '../../look/part'
 import { AppIcon } from '../controls'
 import { IconTile } from '../icon-tile'
 import { Coming } from '../together'
@@ -152,7 +153,17 @@ export function Rows({ children, label }: { children: ReactNode; label: string }
 }
 
 /** A place for rows that were never read, or the word that they could not be. */
-export function NoRows({ failed, n = 3 }: { failed: boolean; n?: number }) {
+export function NoRows({
+  failed,
+  n = 3,
+  again,
+}: {
+  failed: boolean
+  n?: number
+  /** Reads them once more. */
+  again?: () => void
+}) {
+  if (LOOK && failed && again !== undefined) return <Unread again={again} />
   if (failed)
     return <p className="m-0 py-3 text-muted-foreground text-ui">This could not be read now.</p>
   return (

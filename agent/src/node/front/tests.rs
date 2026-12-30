@@ -205,10 +205,15 @@ pub fn in_a_home(link: &Arc<LinkHub>) -> Arc<Front> {
 
 /// It listens, on a port of its own.
 pub fn listening(front: &Arc<Front>) -> (run::Doors, u16) {
+    listening_in(front, Path::new("/nowhere"))
+}
+
+/// The same, with the tunnel's socket in `dir` while an address is open.
+pub fn listening_in(front: &Arc<Front>, dir: &Path) -> (run::Doors, u16) {
     let free = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = free.local_addr().unwrap().port();
     drop(free);
-    let mut doors = run::Doors::at(front.clone(), port, Path::new("/nowhere"));
+    let mut doors = run::Doors::at(front.clone(), port, dir);
     doors.look();
     assert_eq!(front.report().problem, None);
     (doors, port)

@@ -38,13 +38,13 @@ struct Open {
     front: Arc<Front>,
     photos: TestApp,
     notes: TestApp,
-    file: PathBuf,
+    dir: PathBuf,
     key: String,
 }
 
 impl Drop for Open {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.file);
+        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
@@ -60,20 +60,21 @@ fn keyed(id: &str, at: &TestApp) -> App {
 fn open() -> Open {
     static N: AtomicUsize = AtomicUsize::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed);
-    let name = format!("daedalus-public-{}-{n}.json", std::process::id());
-    let file = std::env::temp_dir().join(name);
+    // Short: a socket's whole path has about a hundred bytes.
+    let dir = std::env::temp_dir().join(format!("dt-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
     let (photos, notes) = (app("photos"), app("notes"));
     let front = front(
         Some(ME),
         vec![keyed("photos", &photos), keyed("notes", &notes)],
     );
-    front.open(file.clone());
+    front.open(dir.join("front.json"));
     let key = front.open_address("photos").unwrap();
     Open {
         front,
         photos,
         notes,
-        file,
+        dir,
         key,
     }
 }
@@ -229,7 +230,7 @@ fn the_socket_is_there_while_an_address_is_open() {
 #[test]
 fn the_name_opens_nothing_at_the_other_doors() {
     let o = open();
-    let (_doors, port) = listening(&o.front);
+    let (_doors, port) = listening_in(&o.front, &o.dir);
     // On this computer, by the person themselves.
     let got = raw(port, &from(NAME, "GET /", &o.with()));
     assert!(got.number >= 400, "{got:?}");
@@ -307,6 +308,8 @@ fn the_plan_and_the_owner_both_open_it() {
         ..keyed("photos", &o.photos)
     };
     o.front.here(vec![moved]);
+    #[cfg(unix)]
+    assert!(!o.front.now.lock_ok().any_address(), "a socket for nothing");
     for name in [NAME, "pictures.example.org"] {
         o.refuses(name, &o.send(&from(name, "GET /", &o.with())));
     }
@@ -631,7 +634,7 @@ fn the_page_of_the_refused_names_nothing() {
 fn the_key_and_our_cookie_never_reach_the_app() {
     let o = open();
     let cookie = o.cookie();
-    let (_doors, port) = listening(&o.front);
+    let (_doors, port) = listening_in(&o.front, &o.dir);
     let word = cookie.split_once('=').unwrap().1;
     for cookies in [
         format!("Cookie: {cookie}\r\n"),
@@ -684,7 +687,7 @@ fn nothing_is_kept_on_the_way() {
     let kept = &all[4].head;
     assert!(!kept.contains("door") && kept.contains("c=3"), "{kept}");
     // At home the app's own word stands.
-    let (_doors, port) = listening(&o.front);
+    let (_doors, port) = listening_in(&o.front, &o.dir);
     assert!(get(port, "photos", "/kept", "")
         .head
         .contains("CDN-Cache-Control: max-age=99"));
@@ -698,7 +701,10 @@ fn a_key_is_in_no_message_and_its_file_is_the_agent_s_own() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&o.file).unwrap().permissions().mode();
+        let mode = std::fs::metadata(o.dir.join("front.json"))
+            .unwrap()
+            .permissions()
+            .mode();
         assert_eq!(mode & 0o077, 0, "{mode:o}");
     }
 }
@@ -853,7 +859,11 @@ fn closed_while_the_app_is_reached_asks_it_nothing() {
     assert!(own.set(f.clone()).is_ok());
     let key = f.open_address("photos").unwrap();
     let mut to = knock_as(&f, Some(TUNNEL));
-    let text = from(NAME, "POST /", &format!("X-Door-Key: {key}\r\nContent-Length: 0\r\n"));
+    let text = from(
+        NAME,
+        "POST /",
+        &format!("X-Door-Key: {key}\r\nContent-Length: 0\r\n"),
+    );
     to.write_all(text.as_bytes()).unwrap();
     let mut said = Vec::new();
     let _ = to.read_to_end(&mut said);
@@ -889,7 +899,7 @@ fn a_restart_changes_nothing() {
             Some(ME),
             vec![keyed("photos", &o.photos), keyed("notes", &o.notes)],
         );
-        f.open(o.file.clone());
+        f.open(o.dir.join("front.json"));
         f
     };
     let f = again(&o);
@@ -925,7 +935,7 @@ fn what_cannot_be_kept_is_not_opened_and_is_closed_all_the_same() {
 #[test]
 fn strangers_take_no_place_of_the_home_s_nor_of_whoever_has_the_key() {
     let o = open();
-    let (_doors, port) = listening(&o.front);
+    let (_doors, port) = listening_in(&o.front, &o.dir);
     let wait = |of: &AtomicUsize, n: usize| {
         let at = Instant::now();
         while of.load(Ordering::Acquire) != n {

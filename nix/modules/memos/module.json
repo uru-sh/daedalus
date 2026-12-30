@@ -37,6 +37,23 @@
       "component": "database",
       "mounts": ["rows"],
       "environment": {"POSTGRES_USER": "memos", "POSTGRES_DB": "memos"},
+      "arguments": [
+        "-c", "shared_buffers=32MB",
+        "-c", "max_connections=60",
+        "-c", "io_method=sync",
+        "-c", "jit=off",
+        "-c", "wal_level=minimal",
+        "-c", "max_wal_senders=0",
+        "-c", "max_logical_replication_workers=0",
+        "-c", "max_worker_processes=2",
+        "-c", "max_parallel_workers=0",
+        "-c", "max_parallel_workers_per_gather=0",
+        "-c", "autovacuum_max_workers=1",
+        "-c", "autovacuum_worker_slots=1",
+        "-c", "maintenance_work_mem=32MB",
+        "-c", "max_wal_size=256MB",
+        "-c", "huge_pages=off"
+      ],
       "secrets": ["database"],
       "ready": {"port": 5432},
       "stopSeconds": 60

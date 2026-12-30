@@ -54,7 +54,7 @@ export default defineConfig({
       prerender: {
         enabled: true,
         crawlLinks: false,
-        // Not a page of this app: the landing is the front page (scripts/front-page.mjs).
+        // Not a page of this app: the front page is built after it (vite.landing.ts).
         // The page of two computers is none until it is ready.
         filter: ({ path }) => path !== "/" && (twoComputers.ready || path !== "/docs/two-computers"),
       },

@@ -164,13 +164,15 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
     quiet(3);
     home.tell("here gone-notes");
     home.wait("own", "gone-notes Runs ;", 30);
-    // And one that waits for the internet, so it is on its way still.
-    let lacks = world.dir.join("home/own/containers/lacks");
-    std::fs::write(&lacks, "internet").unwrap();
     home.tell("here gone-clock");
-    home.wait("own", "gone-clock Coming ;gone-notes Runs ;", 10);
-    quiet(2);
+    home.wait("own", "gone-clock Runs ;gone-notes Runs ;", 30);
     home.kill();
+    // Of the other one it had not heard yet that it runs.
+    let file = world.dir.join("home/placed.json");
+    let mut kept: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    kept["apps"]["gone-clock"]["done"] = 0.into();
+    std::fs::write(&file, kept.to_string()).unwrap();
     let home = first(&world, &[]);
     home.wait("answers", "yes", 30);
     let started = Instant::now();
@@ -193,7 +195,7 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
     quiet(3);
     assert!(ends(&home), "{:?}", home.all(APPS));
     // It heard that the last one is gone, and is not told again and again.
-    let kept = std::fs::read(world.dir.join("home/placed.json")).unwrap();
+    let kept = std::fs::read(&file).unwrap();
     let kept: serde_json::Value = serde_json::from_slice(&kept).unwrap();
     let list = &kept["lists"]["first"];
     assert_eq!(list["done"], list["number"]);

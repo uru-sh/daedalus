@@ -17,6 +17,7 @@ import { CAPTION, FOOT, MONO } from '@daedalus/ui/components/tokens'
 import { Chip } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { DASH, num } from '@daedalus/ui/lib/format'
+import { NOTED } from '@daedalus/ui/look/apps/quiet'
 import type { ReactNode } from 'react'
 import type { Data } from './health.record.data'
 
@@ -101,7 +102,7 @@ export function PiecesBoard({ d }: { d: Record_ }) {
         relay.latest === null ? undefined : relay.behind.length === 0 ? (
           <QuietState>Up to date</QuietState>
         ) : (
-          <Chip tone="warn">{relay.latest} available</Chip>
+          <Chip tone={NOTED}>{relay.latest} available</Chip>
         ),
     },
   ]

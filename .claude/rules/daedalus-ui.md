@@ -92,6 +92,8 @@ card 16.10, and **off, every picture stays the same**.
   (the same for an outside account, 20 px too where one was drawn), `ComputerPicture`. What nobody drew has
   its first letter. **No maker's mark**, not of an app, an account or a system.
 - Gold is one button on a page. Two is a mistake of the page.
+- **Red is a fault, nothing else.** `--warning` is red there, so what was amber without being wrong (a newer version,
+  something that waits, a switch that is on) takes `BEHIND` (`lib/tone.ts`), or `PLAIN` and `NOTED` (`look/apps/quiet.ts`).
 
 ## The look
 

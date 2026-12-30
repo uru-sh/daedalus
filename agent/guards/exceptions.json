@@ -1968,7 +1968,6 @@
     "shotter: website/src/data/services.ts": 3,
     "stirling-pdf: agent/controller-core/src/site_modules.rs": 5,
     "stirling-pdf: agent/init/example/site/modules.json": 1,
-    "stirling-pdf: agent/init/tests/first_site.rs": 5,
     "stirling-pdf: agent/plan/computers/one-mac.json": 7,
     "stirling-pdf: agent/plan/computers/strangers-linux.json": 6,
     "stirling-pdf: agent/plan/computers/this-server.json": 11,

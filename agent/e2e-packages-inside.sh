@@ -339,13 +339,15 @@ case_used() {
 case_swap() {
   add
   off "$ZRAM"
-  for theirs in "one that runs" "one for the next start" "a zram of their own" "no zram in this Linux"; do
+  for theirs in "one that runs" "one for the next start" "a zram of their own" "one at /run" "Kubernetes" "no zram in this Linux"; do
     ! (
       swaps=1 units="" modules=0
       case "$theirs" in
         "one that runs") swaps=2 ;;
         "one for"*) units="swapfile.swap generated" ;;
         "a zram"*) echo >/etc/systemd/zram-generator.conf ;;
+        "one at"*) echo >/run/systemd/zram-generator.conf ;;
+        Kub*) kubelet() { :; } ;;
         *) modules=1 ;;
       esac
       wc() { echo "$swaps"; }
@@ -353,7 +355,7 @@ case_swap() {
       modinfo() { return "$modules"; }
       no_swap
     ) || no "it compresses beside: $theirs"
-    rm -f /etc/systemd/zram-generator.conf
+    rm -f /etc/systemd/zram-generator.conf /run/systemd/zram-generator.conf
   done
   wc() { echo 1; }
   systemctl() { :; }

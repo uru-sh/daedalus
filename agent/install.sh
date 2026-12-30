@@ -342,9 +342,11 @@ no_swap() {
   [ "$(wc -l </proc/swaps)" -le 1 ] || return 1
   [ -z "$(systemctl list-unit-files --type=swap --no-legend 2>/dev/null)" ] || return 1
   # They chose how, or that it is not done.
-  for theirs in /etc/systemd/zram-generator.conf*; do
-    [ ! -e "$theirs" ] || return 1
+  for theirs in /etc/systemd /run/systemd /usr/local/lib/systemd; do
+    [ -z "$(ls -d "$theirs"/zram-generator.conf* 2>/dev/null)" ] || return 1
   done
+  # Kubernetes does not start where something swaps.
+  ! command -v kubelet >/dev/null 2>&1 || return 1
   modinfo zram >/dev/null 2>&1
 }
 
@@ -352,7 +354,11 @@ no_swap() {
 compress() {
   case "$(needs)" in *"$ZRAM"*) ;; *) return 0 ;; esac
   ! grep -q "^/dev/zram0 " /proc/swaps || return 0
-  if ! { systemctl daemon-reload && systemctl start dev-zram0.swap; } 2>/dev/null; then
+  if systemctl daemon-reload 2>/dev/null; then
+    # Switched off since, in its settings.
+    [ "$(systemctl show --property=LoadState --value dev-zram0.swap)" != not-found ] || return 0
+  fi
+  if ! systemctl start dev-zram0.swap 2>/dev/null; then
     echo "  memory is not compressed: this computer could not start it. Everything else goes on"
   fi
 }

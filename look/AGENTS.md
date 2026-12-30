@@ -13,7 +13,8 @@ dependencies and without a build: `website/` and `ui/` import them as they are.
   page on a phone.
 - `node --test look/look.test.ts` (`./dev check look-test`).
 
-**An app's picture** is `<app>.dots.txt` in that app's folder under `nix/modules/`: 32 lines of 32, `#` ink
+**An app's picture** is `icon.dots.txt` in that app's folder under `nix/modules/` (`<app>.dots.txt` where
+a folder still holds several, `tv` and `monitoring`): 32 lines of 32, `#` ink
 and `.` paper, drawn at 2 CSS px a dot. It is found by itself; no list here names an app.
 
 ## Traps

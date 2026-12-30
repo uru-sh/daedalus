@@ -130,7 +130,7 @@ echo "E2E_CLIENT_OK"
 
 # ── 5./6. the agent's tunnel ─────────────────────────────────────────────────
 tunnel() {
-  podman run --rm --network "$net" -v "$here":/w -w /w -v "$work":/e2e \
+  podman run --rm --network "$net" -v "$(dirname "$here")":/w:ro -w /w/agent -v "$work":/e2e \
     -v /tmp/agent-cargo:/tmp/agent-cargo -v /tmp/agent-target:/tmp/agent-target \
     -e CARGO_HOME=/tmp/agent-cargo -e CARGO_TARGET_DIR=/tmp/agent-target \
     -e E2E_TUNNEL=/e2e/tunnel.toml -e E2E_EXPECT="$1" \

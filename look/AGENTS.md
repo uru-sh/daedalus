@@ -1,0 +1,38 @@
+# look: what Uru looks like
+
+One place for the website, the app and the phone: colours, type and the dots. Plain files without
+dependencies and without a build: `website/` and `ui/` import them as they are.
+
+- `tokens.css`: colours by day and night, the fonts (Geist, served by us, `fonts/OFL.txt`), the corner.
+- `dots.ts`: pictures in dots as text, the name, the bar. `icons/`: menu (20 x 20), computers (32 x 32).
+- `scene/scene.ts`: the place at the river's mouth, with a window for each computer. How to use it is at its top.
+  `scene/hour.ts`: which hour it is, and the words for a screen reader.
+- `scene/places/`: the painted places, made by `scene/paint/paint.sh`. `home` for Home, `homes` for Home in
+  windows from 701 to 1240 wide, `wide` for a first page, `phone` for Home on a phone, `tall` for a first
+  page on a phone.
+- `node --test look/look.test.ts` (`./dev check look-test`).
+
+**An app's picture** is `<app>.dots.txt` in that app's folder under `nix/modules/`: 32 lines of 32, `#` ink
+and `.` paper, drawn at 2 CSS px a dot. It is found by itself; no list here names an app.
+
+## Traps
+
+- **One dot is 2 x 2 CSS px, always**, and an icon's dot 1, 2 or 3. A picture scaled to fit is a grey mush:
+  show a part of it (`part`), or paint a place for that size.
+- **Gold is a fill, never a text colour** on paper: 1.9 to 1. Its own text is `--on-gold`, by night too.
+- The picture is painted at one width with more river at its left. A place shows its right side, so a wide
+  screen sees more water, not larger dots.
+- `scene/paint/` runs in a browser through `shot` and gives the same bytes each time. Never edit
+  `places.json` or `places/` by hand.
+- `scene/nearer.json` is read by the painter and the page. A change of it needs every place painted again.
+
+## Decided
+
+- **An app's picture is ours and shows what the app does. Never a project's logo, not in dots either**: most
+  owners forbid a changed one. An app that nobody drew has the plain box of `icons/app.txt`; its own logo is
+  not turned into dots, for the same reason.
+- **Gold is the one thing to do on a screen.** What stands beside it has an edge and no fill. Ink with paper
+  text is only for what cannot be undone, inside a dialog. Vermilion is the sun, `--bad` is a fault; neither
+  is a button.
+- Movement stops when the page is hidden or the picture is scrolled away, and does not begin for who asked
+  for less of it.

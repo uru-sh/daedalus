@@ -7,6 +7,8 @@ import type { Trouble } from '../lib/client/types'
 import { WAITS_ID } from '../lib/client/waits'
 import { cn } from '../lib/cn'
 import { look } from '../lib/operation'
+import { GatePage } from '../look/access/gate'
+import { either, LOOK } from '../look/on'
 import { Held, UNDER_TOP } from './held'
 import { OwnTheme, THIS_COMPUTER } from './this-computer/frame'
 import { useOwn } from './this-computer/own'
@@ -95,8 +97,12 @@ function Notice({ words, link }: { words: Words; link: ServerLink }) {
       role="status"
       data-connection={link.trouble ?? link.at}
       className={cn(
-        'sticky top-[calc(var(--inset-top)+0.5rem)] z-30 mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-popover px-4.5 py-3.5 text-ui shadow-[0_0_0_1px_var(--rim),0_4px_14px_color-mix(in_srgb,var(--overlay)_8%,transparent)] max-rail:top-[calc(var(--inset-top)+3.5rem)]',
-        UNDER_TOP,
+        'sticky z-30 flex flex-wrap items-center gap-x-4 gap-y-1 text-ui',
+        either(
+          'top-[calc(var(--inset-top)+0.5rem)] mb-6 rounded-2xl bg-popover px-4.5 py-3.5 shadow-[0_0_0_1px_var(--rim),0_4px_14px_color-mix(in_srgb,var(--overlay)_8%,transparent)] max-rail:top-[calc(var(--inset-top)+3.5rem)]',
+          'top-(--inset-top) mb-7 border-line border-y bg-background py-3.5',
+        ),
+        either(UNDER_TOP, ''),
       )}
     >
       <div className="min-w-0 flex-1 basis-56">
@@ -128,6 +134,11 @@ function Notice({ words, link }: { words: Words; link: ServerLink }) {
   )
 }
 
+const NEVER =
+  'Nothing is kept on this phone or computer yet. Once it has connected, it also opens without your home.'
+/** A quick start says nothing: the words come after a moment. */
+const LATE = 'fade-in animate-in fill-mode-both delay-700 duration-300 motion-reduce:animate-none'
+
 /** The whole window, when there is nothing of the server's to show. */
 export function NothingYet({ failure }: { failure: string | null }) {
   const link = useLink()
@@ -141,6 +152,43 @@ export function NothingYet({ failure }: { failure: string | null }) {
           ? troubleWords(link.trouble)
           : { title: 'Connecting', doing: 'Looking for your home.' }
   const waiting = failure === null && link.at === 'opening'
+  const never = link.at === 'away' && !removed && failure === null && client.kept !== null
+  const acts = (
+    <>
+      {removed && client.phone !== null ? (
+        <Button size="lg" onClick={() => void client.phone?.unpair()}>
+          Pair again
+        </Button>
+      ) : failure !== null || link.at === 'updated' ? (
+        <Button size="lg" onClick={() => window.location.reload()}>
+          Reload
+        </Button>
+      ) : (
+        link.at === 'away' && (
+          <Button size="lg" onClick={() => void look()}>
+            Try now
+          </Button>
+        )
+      )}
+      {link.at === 'away' && !removed && hasOwnPage && (
+        <Button asChild size="lg" variant="outline">
+          <a href={THIS_COMPUTER}>{thisDevice()}</a>
+        </Button>
+      )}
+    </>
+  )
+  if (LOOK)
+    return (
+      <div data-start={failure !== null ? 'failed' : (link.trouble ?? link.at)}>
+        <OwnTheme scheme="system" />
+        <div role="status" className={waiting ? LATE : undefined}>
+          <GatePage title={words.title} lede={words.doing} dark>
+            {never && <p className="m-0 text-ui">{NEVER}</p>}
+            <div className="flex flex-wrap gap-2.5">{acts}</div>
+          </GatePage>
+        </div>
+      </div>
+    )
   return (
     <main
       className="grid min-h-dvh place-items-center bg-background px-6 text-center text-foreground"
@@ -150,45 +198,12 @@ export function NothingYet({ failure }: { failure: string | null }) {
       <div className="grid max-w-[26rem] justify-items-center">
         <img src="/icon.svg" alt="" width={72} height={72} className="size-18" />
         {/* A quick start says nothing: the words come after a moment. */}
-        <div
-          role="status"
-          className={
-            waiting
-              ? 'fade-in animate-in fill-mode-both delay-700 duration-300 motion-reduce:animate-none'
-              : undefined
-          }
-        >
+        <div role="status" className={waiting ? LATE : undefined}>
           <h1 className="m-0 mt-6 text-sub">{words.title}</h1>
           <p className="m-0 mt-1.5 text-balance text-state text-muted-foreground">{words.doing}</p>
-          {link.at === 'away' && !removed && failure === null && client.kept !== null && (
-            <p className="m-0 mt-3 text-balance text-ui text-muted-foreground">
-              Nothing is kept on this phone or computer yet. Once it has connected, it also opens
-              without your home.
-            </p>
-          )}
+          {never && <p className="m-0 mt-3 text-balance text-ui text-muted-foreground">{NEVER}</p>}
         </div>
-        <div className="mt-8 flex min-h-11 flex-wrap justify-center gap-2">
-          {removed && client.phone !== null ? (
-            <Button size="lg" onClick={() => void client.phone?.unpair()}>
-              Pair again
-            </Button>
-          ) : failure !== null || link.at === 'updated' ? (
-            <Button size="lg" onClick={() => window.location.reload()}>
-              Reload
-            </Button>
-          ) : (
-            link.at === 'away' && (
-              <Button size="lg" onClick={() => void look()}>
-                Try now
-              </Button>
-            )
-          )}
-          {link.at === 'away' && !removed && hasOwnPage && (
-            <Button asChild size="lg" variant="outline">
-              <a href={THIS_COMPUTER}>{thisDevice()}</a>
-            </Button>
-          )}
-        </div>
+        <div className="mt-8 flex min-h-11 flex-wrap justify-center gap-2">{acts}</div>
       </div>
     </main>
   )

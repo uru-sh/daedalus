@@ -4,6 +4,7 @@ import type { ContainersReport } from "./ContainersReport";
 import type { FrontReport } from "./FrontReport";
 import type { LinkStatus } from "./LinkStatus";
 import type { MachineSettings } from "./MachineSettings";
+import type { Notes } from "./Notes";
 import type { Policy } from "./Policy";
 import type { Probation } from "./Probation";
 import type { RolledBack } from "./RolledBack";
@@ -145,4 +146,8 @@ rolled_back: RolledBack | null,
  * `"0.47.0": "0.6"` (node/update/feed.rs `about.json`). A build that is
  * not here has no other name.
  */
-releases: { [key in string]: string }, };
+releases: { [key in string]: string }, 
+/**
+ * What is new in those builds, where their release said it.
+ */
+notes: { [key in string]: Notes }, };

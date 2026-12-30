@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::node::orders::Runs;
+use crate::orders::Stand;
 
 #[derive(Clone)]
 pub(crate) struct Alone {
@@ -16,7 +17,7 @@ pub(crate) struct Alone {
 struct Now {
     asked: u32,
     doing: bool,
-    last: Option<(u32, bool, String)>,
+    last: Option<(u32, Stand, String)>,
 }
 
 impl Alone {
@@ -99,10 +100,15 @@ fn world(dir: &Path) -> World {
     w.file = Some(dir.join("world.json"));
     let lacks = std::fs::read_to_string(dir.join("lacks")).unwrap_or_default();
     let mut here = checks::Here::plenty();
+    w.sizes.clear();
     match lacks.as_str() {
         "memory" => here.memory_for_apps = Some(100 << 20),
         "disk" => here.disk = Some(100 << 20),
         "image" => w.foreign.extend(('a'..='f').map(image)),
+        "internet" => {
+            let gone = |c| (image(c), Err(checks::NO_ANSWER.into()));
+            w.sizes = ('a'..='f').map(gone).collect();
+        }
         _ => {}
     }
     w.here = Some(here);
@@ -134,11 +140,16 @@ impl Runs for Alone {
                 .and_then(|()| r.carry(&c));
             let mut now = all.lock_ok();
             now.doing = false;
-            now.last = Some((id, did.is_ok(), did.err().unwrap_or_default()));
+            let stand = match &did {
+                Ok(()) => Stand::Done,
+                Err(_) if r.offline => Stand::Later,
+                Err(_) => Stand::Refused,
+            };
+            now.last = Some((id, stand, did.err().unwrap_or_default()));
         });
         Ok(id)
     }
-    fn answer(&self, id: u32) -> Option<(bool, String)> {
+    fn answer(&self, id: u32) -> Option<(Stand, String)> {
         let last = self.now.lock_ok().last.clone()?;
         (last.0 == id).then_some((last.1, last.2))
     }

@@ -1,5 +1,7 @@
 //! What the list of tested versions does with the apps that run.
 
+use super::goes::order;
+use super::room::pulled;
 use super::*;
 use crate::node::containers::tested::Tested;
 use daedalus_pins::List;
@@ -27,28 +29,28 @@ fn list() -> Arc<List> {
 }
 
 /// `list` with something else said of the newest version of `a`.
-fn list_with(change: impl FnOnce(&mut daedalus_pins::Thing)) -> Arc<List> {
+pub(super) fn list_with(change: impl FnOnce(&mut daedalus_pins::Thing)) -> Arc<List> {
     let mut list = List::clone(&list());
     change(list.things.get_mut("a").unwrap());
     Arc::new(list)
 }
 
-fn with_list(f: &Fake) -> Containers<Fake> {
+pub(super) fn with_list(f: &Fake) -> Containers<Fake> {
     let mut r = f.runner();
     r.tested = list();
     r
 }
 
-fn move_on(f: &Fake) -> Result<(), String> {
+pub(super) fn move_on(f: &Fake) -> Result<(), String> {
     with_list(f).update("a")
 }
 
-fn runs(c: char) -> Plan {
+pub(super) fn runs(c: char) -> Plan {
     plan(&[("a", app("a", c))])
 }
 
 /// `runs`, as a computer that moved on has it: with the list's own tag.
-fn moved() -> Plan {
+pub(super) fn moved() -> Plan {
     let mut a = app("a", 'c');
     a["runs"]["web"]["image"] = json!(image('c').replace("app@", "app:3@"));
     plan(&[("a", a)])
@@ -87,6 +89,33 @@ fn an_app_is_brought_by_its_fingerprint_and_never_by_its_tag() {
     run(&f, &p).unwrap();
     f.runner().keep().unwrap();
     assert_eq!(pulls(&f).len(), 1);
+}
+
+/// What its maker says is new comes with the version it is of, and not where
+/// that version is only built again.
+#[test]
+fn the_newer_version_says_what_is_new() {
+    let notes = daedalus_pins::Notes {
+        new: vec!["Faster search".into()],
+        ..Default::default()
+    };
+    let told = |version: &str, runs: &Plan| {
+        let f = Fake::new();
+        run(&f, runs).unwrap();
+        let mut r = f.runner();
+        r.tested = list_with(|a| {
+            a.now.version = version.into();
+            a.now.notes = Some(notes.clone());
+        });
+        let now = crate::node::containers::report(&mut r, None);
+        let newer = now.apps[0].newer.clone().unwrap();
+        (newer.version, newer.notes)
+    };
+    assert_eq!(told("3", &runs('a')), ("3".into(), Some(notes.clone())));
+    let again = image('f').replace("app@", "app:3@");
+    let mut a = app("a", 'f');
+    a["runs"]["web"]["image"] = json!(again);
+    assert_eq!(told("3+1", &plan(&[("a", a)])), ("3".into(), None));
 }
 
 #[test]
@@ -153,7 +182,7 @@ fn an_update_that_starts_stays_and_one_that_does_not_goes_back() {
     let (ran, born) = (f.running(), f.born("daedalus-b.web"));
     f.0.borrow_mut().broken.insert(image('c'));
     let why = move_on(&f).unwrap_err();
-    let start = "The new version did not start, so the one before runs again: a stops as soon";
+    let start = "The new version did not start, so the one before runs again, with everything as it was: a stops";
     assert!(why.starts_with(start), "{why}");
     assert_eq!(f.running(), ran);
     assert_eq!(f.0.borrow().disk.current, Some(both.clone()));
@@ -171,7 +200,7 @@ fn an_update_that_starts_stays_and_one_that_does_not_goes_back() {
     assert_eq!(f.running()["daedalus-a.web"].0, image('c'));
     // The other app did not notice any of it.
     assert_eq!(f.born("daedalus-b.web"), born);
-    f.runner().undo().unwrap();
+    f.runner().go_back("a", true).unwrap();
     assert_eq!(f.0.borrow().disk.current, Some(both));
 }
 
@@ -210,7 +239,7 @@ fn an_order_of_the_home_takes_no_app_back_to_an_older_version() {
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
     // Its owner went back: so it stays.
     move_on(&f).unwrap();
-    f.runner().undo().unwrap();
+    f.runner().go_back("a", true).unwrap();
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
     ordered(&f, &plan(&[]), &[]);
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
@@ -235,13 +264,21 @@ fn without_the_internet_an_update_touches_nothing() {
     let f = Fake::new();
     run(&f, &runs('a')).unwrap();
     let ran = f.running();
-    let gone = Err("Dns Failed".into());
+    let gone = Err(checks::NO_ANSWER.into());
     f.0.borrow_mut().sizes.insert(image('c'), gone);
-    let why = move_on(&f).unwrap_err();
+    let mut r = with_list(&f);
+    let why = r.update("a").unwrap_err();
     assert_eq!(
         why,
-        "a could not be downloaded from example.org: Dns Failed. Nothing was started."
+        "a could not be downloaded from example.org: it does not answer now. Nothing was started."
     );
+    // It waits, and is not a refusal; a registry that says no is one.
+    assert!(r.offline);
+    f.0.borrow_mut()
+        .sizes
+        .insert(image('c'), Err("it answered 404".into()));
+    let mut r = with_list(&f);
+    assert!(r.update("a").is_err() && !r.offline);
     assert_eq!(f.running(), ran);
     assert!(!f
         .0

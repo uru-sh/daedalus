@@ -159,7 +159,6 @@
         "probes": [
           "qbittorrent",
           "nzbget",
-          "metube",
           "shelfmark"
         ],
         "boardSpans": [
@@ -171,7 +170,6 @@
         ],
         "nix": [
           "tv",
-          "metube",
           "shelfmark",
           "downloads"
         ]
@@ -252,16 +250,6 @@
           12
         ],
         "nix": "pocket-id"
-      },
-      {
-        "id": "tools",
-        "label": "Tools",
-        "probe": "stirling-pdf",
-        "boardSpans": [
-          12,
-          12
-        ],
-        "nix": "stirling-pdf"
       }
     ]
   },
@@ -294,18 +282,6 @@
           12
         ],
         "nix": "getbased"
-      },
-      {
-        "id": "pantry",
-        "label": "Pantry",
-        "probe": "grocy",
-        "boardSpans": [
-          8,
-          4,
-          12,
-          12
-        ],
-        "nix": "grocy"
       }
     ]
   },

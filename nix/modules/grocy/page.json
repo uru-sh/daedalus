@@ -1,0 +1,63 @@
+{
+  "reads": {
+    "info": {
+      "get": "/api/system/info",
+      "key": { "header": "GROCY-API-KEY", "secret": "key" },
+      "take": { "version": "grocy_version.Version" }
+    },
+    "stock": {
+      "get": "/api/stock",
+      "key": { "header": "GROCY-API-KEY", "secret": "key" },
+      "take": { "all": { "count": "." } }
+    },
+    "soon": {
+      "get": "/api/stock/volatile?days=3",
+      "key": { "header": "GROCY-API-KEY", "secret": "key" },
+      "take": {
+        "due": { "count": "due_products" },
+        "overdue": { "count": "overdue_products" },
+        "expired": { "count": "expired_products" },
+        "missing": { "count": "missing_products" }
+      }
+    },
+    "chores": {
+      "get": "/api/chores",
+      "key": { "header": "GROCY-API-KEY", "secret": "key" },
+      "take": {
+        "all": { "count": "." },
+        "late": { "count": ".", "where": { "next_estimated_execution_time": { "before": "today" } } }
+      }
+    },
+    "tasks": {
+      "get": "/api/tasks",
+      "key": { "header": "GROCY-API-KEY", "secret": "key" },
+      "take": {
+        "open": { "count": ".", "where": { "done": { "not": 1 } } },
+        "late": { "count": ".", "where": { "done": { "not": 1 }, "due_date": { "before": "today" } } }
+      }
+    }
+  },
+  "runningVersion": "info.version",
+  "boards": [
+    {
+      "title": "In the house",
+      "facts": [
+        { "name": "Products", "value": "stock.all" },
+        { "name": "Due in 3 days", "value": "soon.due" },
+        { "name": "Past best before", "value": "soon.overdue", "warnAbove": 0 },
+        { "name": "Past use by", "value": "soon.expired", "warnAbove": 0 },
+        { "name": "To buy again", "value": "soon.missing" }
+      ],
+      "text": "Past best before is still fine to eat. Past use by is not. To buy again is what fell below the least you want to have."
+    },
+    {
+      "title": "Chores and tasks",
+      "facts": [
+        { "name": "Chores", "value": "chores.all" },
+        { "name": "Chores late", "value": "chores.late", "warnAbove": 0 },
+        { "name": "Open tasks", "value": "tasks.open" },
+        { "name": "Tasks late", "value": "tasks.late", "warnAbove": 0 }
+      ]
+    }
+  ]
+}

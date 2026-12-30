@@ -198,17 +198,6 @@ pub fn nextcloud(info: Option<&[u8]>) -> Option<Value> {
     }))
 }
 
-pub fn stirling(status: Option<&[u8]>) -> Option<Value> {
-    let mut p = Projection::default();
-    let (version, status) = p
-        .read("status", status, |v| {
-            v.is_object()
-                .then(|| (text(&v["version"]), text(&v["status"])))
-        })
-        .unwrap_or_default();
-    p.finish(json!({"version":version,"status":status}))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,10 +213,6 @@ mod tests {
         assert_eq!(
             nextcloud(Some(b"{}")).unwrap()["unavailable"],
             json!(["info"])
-        );
-        assert_eq!(
-            stirling(Some(b"[]")).unwrap()["unavailable"],
-            json!(["status"])
         );
         assert_eq!(
             immich(Some(br#"{"usageByUser":[[]]}"#), None).unwrap()["unavailable"],

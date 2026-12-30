@@ -113,6 +113,17 @@ fn writes<'a>(m: &'a Value, r: &'a Value) -> Vec<&'a str> {
     words(&r["mounts"]).filter_map(folder).collect()
 }
 
+/// The app writes in what another keeps. An update of either would change it,
+/// and no copy could be put back without undoing the other.
+fn writes_anothers(m: &Value) -> Option<String> {
+    m["resources"].as_object()?.iter().find_map(|(key, r)| {
+        let owner = r["owner"].as_str()?;
+        (r["kind"] == "state" && r["mode"] == "rw").then(|| {
+            format!("resources.{key} writes in what {owner} keeps, and only {owner} may. Say \"mode\": \"ro\"")
+        })
+    })
+}
+
 /// Two parts that write one `state` folder, and are not the same program.
 fn both_write(m: &Value) -> Option<String> {
     let runs = m["runs"].as_object()?;
@@ -171,6 +182,9 @@ pub(crate) fn refusal(m: &Value) -> Option<String> {
         .iter()
         .map(|(name, r)| (name.as_str(), words(&r["dependsOn"]).collect()));
     if let Some(why) = said(&circle(&waits.collect())) {
+        return Some(why);
+    }
+    if let Some(why) = writes_anothers(m) {
         return Some(why);
     }
     if native {

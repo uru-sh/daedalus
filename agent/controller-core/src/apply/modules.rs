@@ -297,6 +297,7 @@ mod tests {
     struct Owned {
         http: BTreeSet<String>,
         switches: BTreeMap<String, bool>,
+        from: BTreeMap<String, String>,
     }
 
     impl Owned {
@@ -304,14 +305,16 @@ mod tests {
             Facts {
                 http: &self.http,
                 switches: &self.switches,
+                from: &self.from,
             }
         }
     }
 
     fn owned() -> Owned {
         Owned {
-            http: BTreeSet::from(["grocy".to_string()]),
-            switches: BTreeMap::from([("n8n".to_string(), true), ("grocy".to_string(), true)]),
+            http: BTreeSet::from(["notes".to_string()]),
+            switches: BTreeMap::from([("n8n".to_string(), true), ("notes".to_string(), true)]),
+            from: BTreeMap::new(),
         }
     }
 
@@ -335,7 +338,7 @@ mod tests {
     #[test]
     fn the_keys_leave_site_json_for_their_files() {
         let o = owned();
-        let s = site(",\n  \"modules\": {\n    \"enabled\": {\n      \"n8n\": false\n    },\n    \"web\": {\n      \"grocy\": {\n        \"public\": true\n      }\n    }\n  }");
+        let s = site(",\n  \"modules\": {\n    \"enabled\": {\n      \"n8n\": false\n    },\n    \"web\": {\n      \"notes\": {\n        \"public\": true\n      }\n    }\n  }");
         let committed: Value = serde_json::from_str(&s).unwrap();
         let out = split_text(
             s.as_bytes(),
@@ -349,12 +352,12 @@ mod tests {
         let modules: Value = serde_json::from_str(out.modules.as_deref().unwrap()).unwrap();
         assert_eq!(modules["modules"]["n8n"]["enabled"], false);
         let network: Value = serde_json::from_str(out.network.as_deref().unwrap()).unwrap();
-        assert_eq!(network["overrides"]["http"]["grocy"]["reach"], "public");
+        assert_eq!(network["overrides"]["http"]["notes"]["reach"], "public");
         assert_eq!(
             out.moved,
             [
                 "n8n switch moves to modules.json",
-                "grocy reach moves to network.json"
+                "notes reach moves to network.json"
             ]
         );
     }
@@ -440,11 +443,11 @@ mod tests {
         );
     }
 
-    /// `modules.json` and `network.json` after the move: grocy's label and
+    /// `modules.json` and `network.json` after the move: notes's label and
     /// reach live there, and the reach row holds nothing else.
-    const MOVED_MODULES: &str = "{\"managedBy\":\"daedalus\",\"version\":1,\n  \"modules\": {\n    \"grocy\": {\n      \"enabled\": true,\n      \"parts\": {},\n      \"settings\": {\n        \"label\": \"food\"\n      }\n    }\n  }\n}\n";
-    const MOVED_NETWORK: &str = "{\"managedBy\":\"daedalus\",\"version\":1,\n  \"overrides\": {\n    \"http\": {\n      \"grocy\": {\n        \"reach\": \"public\"\n      }\n    }\n  }\n}\n";
-    const NULLS: &str = ",\n  \"modules\": {\n    \"web\": {\n      \"grocy\": {\n        \"label\": null,\n        \"public\": null\n      }\n    }\n  }";
+    const MOVED_MODULES: &str = "{\"managedBy\":\"daedalus\",\"version\":1,\n  \"modules\": {\n    \"notes\": {\n      \"enabled\": true,\n      \"parts\": {},\n      \"settings\": {\n        \"label\": \"food\"\n      }\n    }\n  }\n}\n";
+    const MOVED_NETWORK: &str = "{\"managedBy\":\"daedalus\",\"version\":1,\n  \"overrides\": {\n    \"http\": {\n      \"notes\": {\n        \"reach\": \"public\"\n      }\n    }\n  }\n}\n";
+    const NULLS: &str = ",\n  \"modules\": {\n    \"web\": {\n      \"notes\": {\n        \"label\": null,\n        \"public\": null\n      }\n    }\n  }";
 
     #[test]
     fn back_to_the_host_s_word_takes_the_key_out_of_its_file() {
@@ -463,10 +466,10 @@ mod tests {
         assert_eq!(out.site, site("").as_bytes());
         let modules: Value = serde_json::from_str(out.modules.as_deref().unwrap()).unwrap();
         assert_eq!(
-            modules["modules"]["grocy"]["settings"],
+            modules["modules"]["notes"]["settings"],
             serde_json::json!({})
         );
-        assert_eq!(modules["modules"]["grocy"]["enabled"], true);
+        assert_eq!(modules["modules"]["notes"]["enabled"], true);
         let network: Value = serde_json::from_str(out.network.as_deref().unwrap()).unwrap();
         assert_eq!(network["overrides"]["http"], serde_json::json!({}));
         assert!(out
@@ -476,8 +479,8 @@ mod tests {
         assert_eq!(
             out.moved,
             [
-                "grocy hostname label goes back to the host's word",
-                "grocy reach goes back to the host's word"
+                "notes hostname label goes back to the host's word",
+                "notes reach goes back to the host's word"
             ]
         );
         // Nothing left to take out: no file changes, no words.
@@ -512,7 +515,7 @@ mod tests {
         assert!(out.moved.is_empty());
         // A value site.json held, put back to the host's word in the same
         // draft: it leaves with the member, and the bar says so.
-        let held = site(",\n  \"modules\": {\n    \"web\": {\n      \"grocy\": {\n        \"label\": \"pantry\"\n      }\n    }\n  }");
+        let held = site(",\n  \"modules\": {\n    \"web\": {\n      \"notes\": {\n        \"label\": \"films\"\n      }\n    }\n  }");
         let committed: Value = serde_json::from_str(&held).unwrap();
         let out = split_text(
             site(NULLS).as_bytes(),
@@ -524,7 +527,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             out.moved,
-            ["grocy hostname label goes back to the host's word"]
+            ["notes hostname label goes back to the host's word"]
         );
     }
 }

@@ -1,0 +1,8 @@
+{
+  "queue": [{ "title": "A walk in the rain", "status": "downloading", "msg": null }],
+  "pending": [],
+  "done": [
+    { "title": "How bread rises", "status": "finished", "msg": null },
+    { "title": "A film that is gone", "status": "error", "msg": "Video unavailable" }
+  ]
+}

@@ -228,7 +228,7 @@ async fn answer(f: &Facts, module: &str, source: Source<'_>, held: bool) -> Load
         Source::Call(call, inputs) => {
             let (module, call) = (module.to_owned(), call.to_owned());
             tokio::task::spawn_blocking(move || {
-                crate::controller::api::declared_call(module, call, inputs)
+                crate::controller::api::declared_call(module, call, inputs, None)
             })
             .await
             .ok()

@@ -1,6 +1,6 @@
 # The modules reader (agent/edge/src/modules.rs): the tabs of the leaf
-# modules (waves 6.1.4 and 6.1.5: Pantry, Record, Photos, Files, Tools,
-# MeTube, Jellyfin, Calibre, Open WebUI, Seerr, n8n, Home Assistant, the
+# modules (waves 6.1.4 and 6.1.5: Pantry, Record, Photos, Files,
+# Jellyfin, Calibre, Open WebUI, Seerr, n8n, Home Assistant, the
 # VPN group, the gateway's ledger, Sonarr, Radarr, Prowlarr, and the
 # registries' catalog and package counts; 6.1.2: the gateway's routing table
 # and Subgen's status), read from each service's own API, by the registered
@@ -30,7 +30,8 @@
 # holds, and hands back the declared fields
 # (agent/queries/src/service/calls.rs). Their services join, bridge and key
 # as the table's above do; the table itself is one JSON file the reader and
-# the controller read at start.
+# the controller read at start. An app that is a folder says the same in its
+# page.json (agent/plan/src/folder.rs `calls`), with a secret of its own.
 {
   config,
   lib,
@@ -43,6 +44,7 @@
 
 let
   cfg = config.fleet.daedalus;
+  usual = import ../../platform/lib/usual-subnet.nix { inherit lib; };
   uid = cfg.adapterUids.modules;
   host = hostUid uid;
   dir = "/run/daedalus-modules-ipc";
@@ -58,13 +60,6 @@ let
   # read under a second id (one key per input) names the web app it is
   # (`app`).
   serviceTable = {
-    grocy = {
-      module = "grocy";
-      keys = [ "GROCY_API_KEY" ];
-      pin = "10.89.246.0/24";
-    };
-    stirling-pdf.module = "stirling-pdf";
-    metube.module = "metube";
     getbased-rag = {
       module = "getbased";
       pin = "10.89.245.0/24";
@@ -208,18 +203,6 @@ let
   # Each input: its tag, the service it reads, and the modules besides the
   # service's own that it is a tab of (`modules`).
   reads = {
-    "health.pantry.grocy" = {
-      tag = "PANTRY_GROCY";
-      service = "grocy";
-    };
-    "home.tools.stirling" = {
-      tag = "TOOLS_STIRLING";
-      service = "stirling-pdf";
-    };
-    "media.downloaders.metube" = {
-      tag = "DOWNLOADS_METUBE";
-      service = "metube";
-    };
     "health.record.rag" = {
       tag = "RECORD_RAG";
       service = "getbased-rag";
@@ -418,7 +401,11 @@ let
       grep = k: "$(grep -m1 '^${k}=' ${serviceKeys} | cut -d= -f2-)";
       client = config.fleet.services.gatewayClients.${s.gatewayKey};
     in
-    if s.gatewayKey != null then
+    if s.secret or null != null then
+      ''
+        KEY=$(grep -m1 '^VALUE=' ${lib.escapeShellArg (secretFile s)} | cut -d= -f2-)
+      ''
+    else if s.gatewayKey != null then
       ''
         KEY=$(grep -m1 '^${client.envVar}=' ${client.secretsFile} | cut -d= -f2-)
       ''
@@ -435,6 +422,19 @@ let
         KEY=$(printf '%s:%s' "$U" "$P" | base64 -w0)
         unset U P
       '';
+
+  # A secret of the app's own: the site's sealed file, or the one this server made.
+  secretUnit = s: "${s.module}-${s.secret}";
+  generated =
+    s: config.fleet.moduleDefinitions.${s.module}.secrets.${s.secret}.source or null == "generated";
+  # Asked of what the site chose, never of `sops.secrets`: this adds to that.
+  entered = s: lib.elem s.secret (config.fleet.planned.${s.module}.entered or [ ]);
+  secretFile =
+    s:
+    if generated s then
+      "${config.fleet.machineState}/${s.module}/${s.secret}.env"
+    else
+      config.sops.secrets.${secretUnit s}.path;
 
   # The declared services, each with its module, name and id
   # (`<module>.<name>`), kept when its module runs here and it can be
@@ -463,19 +463,15 @@ let
         exitTenant s.app != null
       else
         config.fleet.webApps ? ${s.app}
-        && (
-          if s.onHost then
-            portOf (dWeb s) != null
-          else
-            (dWeb s).serviceName != null && (!(dIsolated s) || s.pin != null)
-        )
+        && (if s.onHost then portOf (dWeb s) != null else (dWeb s).serviceName != null)
     )
-    && (s.keys == [ ] || config.sops.secrets ? daedalus-service-keys);
+    && (s.keys == [ ] || config.sops.secrets ? daedalus-service-keys)
+    && (s.secret == null || generated s || entered s);
   declared = builtins.filter dReachable declaredAll;
   dContainer = builtins.filter (s: !s.onHost) declared;
   dHost = builtins.filter (s: s.onHost) declared;
   dBridged = builtins.filter (s: !s.exit) dContainer;
-  dKeyed = builtins.filter (s: s.keys != [ ] || s.gatewayKey != null) dContainer;
+  dKeyed = builtins.filter (s: s.keys != [ ] || s.gatewayKey != null || s.secret != null) dContainer;
   dHostKeyed = builtins.filter (s: s.keys != [ ]) dHost;
   dBridge = s: if dIsolated s then "daedalus-modules-${s.app}" else "daedalus-modules";
   dPairs = builtins.filter dIsolated dBridged;
@@ -508,8 +504,13 @@ let
         module: d:
         lib.mapAttrs (_: c: {
           service = "${module}.${c.service}";
-          inherit (c) path inputs fields;
-          inherit (c) text;
+          inherit (c)
+            path
+            inputs
+            fields
+            text
+            take
+            ;
         }) (lib.filterAttrs (_: c: builtins.elem "${module}.${c.service}" ids) d.calls)
       ) cfg.calls
     );
@@ -593,12 +594,13 @@ let
   # Every page folder this box's UI is built with, the engine's and the
   # host's (module-pages-lib.nix).
   allPages = import ./module-pages-lib.nix { inherit lib config; };
-  # Whether the engine ships this under one of its own modules' folders.
+  # Whether the engine ships this in the page folder of one of its own modules.
   engineShips =
-    path:
-    lib.any (root: builtins.pathExists (root + "/${path}")) [
-      ../../modules
-      ../../stacks
+    id: file:
+    lib.any (page: builtins.pathExists (page + "/${file}")) [
+      (../../modules + "/${id}/page")
+      (../../modules + "/${id}/code/page")
+      (../../stacks + "/${id}/page")
     ];
   # The host's pages and slices that would silently take an engine page's
   # place: a page folder under an engine module's id (module-pages-lib.nix lets
@@ -606,15 +608,13 @@ let
   # controller reads a declared slice before the engine's own, boards.rs).
   shadows =
     map (id: "modules/${id}/page") (
-      builtins.filter (id: engineShips "${id}/page") (
-        builtins.attrNames config.fleet.daedalus.modulePages
-      )
+      builtins.filter (id: engineShips id "") (builtins.attrNames config.fleet.daedalus.modulePages)
     )
     ++ lib.concatLists (
       lib.mapAttrsToList (
         module: tabs:
         map (key: "fleet.daedalus.calls.${module}.tabs.\"${key}\"") (
-          builtins.filter (key: engineShips "${module}/page/${key}.page.tsx") (builtins.attrNames tabs)
+          builtins.filter (key: engineShips module "${key}.page.tsx") (builtins.attrNames tabs)
         )
       ) pageData
     );
@@ -692,12 +692,17 @@ in
                   pin = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
                     default = null;
-                    description = "An isolated app's pair bridge subnet (a /24 no other bridge uses).";
+                    description = "An isolated app's pair bridge subnet (a /24 no other bridge uses); default one from its name.";
                   };
                   keys = lib.mkOption {
                     type = lib.types.listOf lib.types.str;
                     default = [ ];
                     description = "Its key: one variable of the dashboard's service keys, or a user and a password (sent as their Basic encoding).";
+                  };
+                  secret = lib.mkOption {
+                    type = lib.types.nullOr lib.types.str;
+                    default = null;
+                    description = "Instead of `keys`: a secret of the module's own, by its name there.";
                   };
                   gatewayKey = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
@@ -746,6 +751,11 @@ in
                     type = lib.types.nullOr lib.types.ints.positive;
                     default = null;
                     description = "A text answer instead: its first this many bytes cross, and no field.";
+                  };
+                  take = lib.mkOption {
+                    type = lib.types.raw;
+                    default = { };
+                    description = "The values an app's page.json takes instead (agent/folders/src/take.rs), by name.";
                   };
                 };
               }
@@ -858,6 +868,15 @@ in
         ++ lib.mapAttrsToList (name: value: builtins.toJSON "DAEDALUS_${name}=${value}") pageEnv;
       })
       # The controller reads the table too: which instance serves a call.
+      # A new key is read at the reader's start. Not in the block below: that asks
+      # which secrets there are.
+      {
+        sops.secrets = lib.listToAttrs (
+          map (
+            s: lib.nameValuePair (secretUnit s) { restartUnits = [ "podman-daedalus-modules.service" ]; }
+          ) (lib.filter (s: s.secret != null && !(generated s) && entered s) declaredAll)
+        );
+      }
       (lib.mkIf (declared != [ ]) {
         systemd.services.daedalus-controller.serviceConfig.Environment = [
           "DAEDALUS_MODULES_CALLS=${callsFile}"
@@ -876,7 +895,9 @@ in
           lib.listToAttrs (
             map (s: {
               name = dBridge s;
-              value = config.fleet.allocations.subnet (dBridge s) s.pin;
+              value = config.fleet.allocations.subnet (dBridge s) (
+                if s.pin == null then usual.of (dBridge s) else s.pin
+              );
             }) dPairs
           )
           // lib.genAttrs (map bridge pairs) (
@@ -896,6 +917,9 @@ in
             reader = "daedalus-modules";
             service = (web (lib.removePrefix "daedalus-modules-" b)).serviceName;
           });
+        assertions = map (
+          s: usual.says config (dBridge s) "between ${s.app} and its page" (usual.met config (dBridge s))
+        ) (lib.filter (s: s.pin == null) dPairs);
         # Each service joins after its own memberships: joining recreates it
         # once. A web app read under two ids joins once.
         fleet.networkRuns = lib.mkMerge (
@@ -997,7 +1021,9 @@ in
               podman-daedalus-modules =
                 let
                   units =
-                    map (name: "daedalus-modules-${name}-key.service") keyed ++ map (s: "${dKeyUnit s}.service") dKeyed;
+                    map (name: "daedalus-modules-${name}-key.service") keyed
+                    # One app's own key, missing, is that app's alone.
+                    ++ map (s: "${dKeyUnit s}.service") (lib.filter (s: s.secret == null) dKeyed);
                 in
                 {
                   requires = units;

@@ -40,20 +40,23 @@ export function Figure({
 }
 
 /**
- * A figure read at a steady beat up to now. Its peak stands in the head; under the pointer, the value
+ * A figure read at a steady beat up to now, or at the moments given. Its peak stands in the head; under the pointer, the value
  * and the moment it was read.
  */
 export function Level({
   title,
   values,
-  hours,
+  hours: back = 0,
+  times,
   show = (v) => num(v),
   height = 72,
 }: {
   title: string
   values: number[]
   /** How far back the first value is. */
-  hours: number
+  hours?: number
+  /** When each was read, instead: milliseconds, the oldest first. */
+  times?: readonly number[]
   /** A value in words, with its unit. */
   show?: (v: number) => string
   height?: number
@@ -61,9 +64,11 @@ export function Level({
   const [at, setAt] = useState<number | null>(null)
   const now = useNow(true)
   const last = values.length - 1
+  const first = times?.[0]
+  const hours = first === undefined || now === null ? back : (now - first) / 3_600_000
   const when = (i: number): string => {
     if (now === null) return ''
-    const t = (now - ((last - i) / Math.max(last, 1)) * hours * 3_600_000) / 1000
+    const t = (times?.[i] ?? now - ((last - i) / Math.max(last, 1)) * hours * 3_600_000) / 1000
     return hours <= 24 ? timeOf(t) : `${dayOf(t, now)}, ${timeOf(t)}`
   }
   const on = at === null ? undefined : values[at]
@@ -86,7 +91,7 @@ export function Level({
       from={
         last < 1 || now === null ? undefined : hours <= 24 ? hoursAgo(hours) : when(0).split(',')[0]
       }
-      to={last < 1 ? undefined : 'Now'}
+      to={last < 1 ? undefined : times === undefined ? 'Now' : when(last)}
     >
       <div
         className="relative touch-pan-y"

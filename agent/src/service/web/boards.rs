@@ -26,7 +26,6 @@ mod database;
 mod declared;
 mod facts;
 mod gaming;
-mod health;
 mod home;
 mod media;
 mod monitoring;
@@ -189,7 +188,7 @@ pub(super) const CATEGORIES: &[Category] = &[
     },
     Category {
         id: "health",
-        tabs: &[t("record", &["getbased"]), t("pantry", &["grocy"])],
+        tabs: &[t("record", &["getbased"])],
         aliases: &[],
     },
     Category {
@@ -199,7 +198,6 @@ pub(super) const CATEGORIES: &[Category] = &[
             t("photos", &["immich"]),
             t("files", &["nextcloud"]),
             t("signin", &["pocket-id"]),
-            t("tools", &["stirling-pdf"]),
         ],
         aliases: &[],
     },
@@ -211,7 +209,7 @@ pub(super) const CATEGORIES: &[Category] = &[
             t("ryot", &["ryot"]),
             t("wanted", &["tv", "seerr", "recyclarr"]),
             t("indexer", &["tv", "downloads"]),
-            t("downloaders", &["tv", "metube", "shelfmark", "downloads"]),
+            t("downloaders", &["tv", "shelfmark", "downloads"]),
             t("cleanup", &["cleanuparr", "janitorr"]),
         ],
         aliases: &[],
@@ -681,7 +679,6 @@ async fn loader(f: &Facts, category: &str, tab: &str) -> Load {
         "communications" => communications::load(f, tab).await,
         "database" => database::load(f, tab).await,
         "gaming" => gaming::load(f, tab).await,
-        "health" => health::load(f, tab).await,
         "home" => home::load(f, tab).await,
         "media" => media::load(f, tab).await,
         "monitoring" => monitoring::load(f, tab).await,

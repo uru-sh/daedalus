@@ -2,18 +2,21 @@
 //! that too. Both words are asked for by name: without the second, the data
 //! stays where it is and the app finds it when it comes back.
 //!
-//! What goes with the data: the app's folders in the Daedalus folder, its
+//! What goes with the data: the app's folders in the Daedalus folder with the
+//! copy an update left there, its
 //! secrets and their notes, its networks, and its images no other app uses.
 //! A folder a person picked is not Daedalus's: only the record of where it is
 //! goes. It is written down first, so a cut anywhere is finished at the next
 //! look (`recover`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::render;
-use super::runner::{Containers, Look, Machine};
+use super::runner::{images, Containers, Look, Machine};
 use super::state::{nothing, Removing};
 use crate::remove::room;
+use daedalus_plan::document::{Kind, Plan};
+use daedalus_plan::places;
 use std::time::Duration;
 
 /// A big folder takes its time.
@@ -27,12 +30,34 @@ impl<M: Machine> Containers<M> {
             return Err(format!("{app} is not an app"));
         }
         let root = self.m.root();
-        Ok(["apps", "cache"].map(|part| format!("{root}/{part}/{app}")))
+        Ok([Kind::State, Kind::Cache].map(|kind| places::home(&root, app, kind)))
     }
 
     fn runs(&self, app: &str) -> bool {
         let plan = self.state.current.as_ref();
         plan.is_some_and(|p| p.apps.contains_key(app))
+    }
+
+    /// The images an app has here, or had when it left what it kept here.
+    pub(super) fn had(&self, id: &str) -> Option<BTreeMap<String, String>> {
+        let now = self.state.current.as_ref().and_then(|p| p.apps.get(id));
+        let now = now.map(images);
+        now.or_else(|| self.state.moved.get(id).cloned())
+    }
+
+    /// `plan` runs from now on. Of an app that leaves, and what it kept does
+    /// not, it is noted what can open that.
+    pub(super) fn now_runs(&mut self, plan: Plan) {
+        for (id, app) in self.state.current.take().into_iter().flat_map(|p| p.apps) {
+            let state =
+                |f: &daedalus_plan::document::Folder| f.owner == id && f.kind == Kind::State;
+            let kept = self.state.folders.values().any(|made| made.app == id)
+                || app.folders.values().any(state);
+            if kept && !plan.apps.contains_key(&id) {
+                self.state.moved.insert(id, images(&app));
+            }
+        }
+        self.state.current = Some(plan);
     }
 
     /// The apps that are gone and whose data is still here.
@@ -53,7 +78,7 @@ impl<M: Machine> Containers<M> {
                 .flat_map(|p| &p.apps)
                 .find(|(id, a)| {
                     let uses = |name: &String, f| {
-                        let places = std::collections::BTreeMap::new();
+                        let places = BTreeMap::new();
                         daedalus_plan::places::find(&self.m.root(), &places, id, name, f)
                             .is_ok_and(|found| render::overlap(&found.path, &dir))
                     };
@@ -84,10 +109,8 @@ impl<M: Machine> Containers<M> {
             if self.m.look(&dir) == Look::Nothing {
                 continue;
             }
-            let ask = ["unshare", "du", "-sx", "-B1", "--", &dir].map(String::from);
-            let said = self.m.podman(&ask, None, WIPE)?;
-            let bytes = said.split_whitespace().next().and_then(|n| n.parse().ok());
-            all.push((dir, bytes.ok_or("the size of its data was not said")?));
+            let bytes = self.weigh(&dir, WIPE)?;
+            all.push((dir, bytes));
         }
         Ok(all)
     }
@@ -169,15 +192,15 @@ impl<M: Machine> Containers<M> {
         };
         self.m.left(&app)?;
         if self.runs(&app) {
-            let was = self.state.current.take().unwrap_or_else(|| nothing(""));
+            let was = self.state.current.clone().unwrap_or_else(|| nothing(""));
             let mut plan = was.clone();
             plan.apps.remove(&app);
-            self.state.current = Some(plan);
+            self.now_runs(plan);
             self.state.previous = Some(was);
         }
         if data {
             // Going back to it would start it on nothing.
-            let has = |p: &daedalus_plan::document::Plan| p.apps.contains_key(&app);
+            let has = |p: &Plan| p.apps.contains_key(&app);
             self.state.previous = self.state.previous.take().filter(|p| !has(p));
         }
         self.save()?;
@@ -215,6 +238,8 @@ impl<M: Machine> Containers<M> {
             self.m.save_places(&places)?;
         }
         self.state.moved.remove(app);
+        self.state.copies.retain(|c| c.app != app);
+        self.held.remove(app);
         self.save()
     }
 }

@@ -1,0 +1,25 @@
+{
+  "version": 5,
+  "id": "metube",
+  "name": "MeTube",
+  "about": "Keeps a video from the web: paste its address, and the file is yours.",
+  "category": "media",
+  "things": {
+    "metube": {
+      "from": { "kind": "image", "at": "ghcr.io/alexta69/metube" },
+      "source": { "kind": "github", "at": "alexta69/metube" }
+    }
+  },
+  "runs": {
+    "metube": {
+      "internet": true,
+      "folders": { "downloads": "/downloads" },
+      "environment": { "PUID": "0", "PGID": "0", "LOGLEVEL": "WARNING" },
+      "memoryMb": 512
+    }
+  },
+  "folders": { "downloads": { "keeps": "library" } },
+  "addresses": {
+    "web": { "run": "metube", "port": 8081, "health": "/favicon.ico", "signIn": "home" }
+  }
+}

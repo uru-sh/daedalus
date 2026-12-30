@@ -8,9 +8,6 @@
     "daedalus-modules-calibre-web": {
       "subnet": "10.89.244.0/24"
     },
-    "daedalus-modules-grocy": {
-      "subnet": "10.89.246.0/24"
-    },
     "daedalus-services-hc": {
       "subnet": "10.89.249.0/24"
     },
@@ -151,9 +148,6 @@
     },
     "iso-daedalus-webhook": {
       "subnet": "10.89.248.0/24"
-    },
-    "iso-grocy": {
-      "subnet": "10.89.2.0/24"
     },
     "iso-healthchecks": {
       "subnet": "10.89.6.0/24"

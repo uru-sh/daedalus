@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import type { ContainerApp, Opens, PlacedApp } from '../../host/controller/generated'
+import { bytes } from '../../lib/format'
+import { dayAt } from '../log/times'
 import { OutIcon } from '../out-icon'
 import { Choices } from '../placed/choices'
 import { usePlaced } from '../placed/use-placed'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
+import { WhatsNew } from '../whats-new'
 import { Code, Details, type LineRow, Lines, Nothing, Setting } from './kit'
 import { PlacedHere } from './placed'
 import { KeptData, RemoveApp } from './remove'
@@ -83,8 +86,28 @@ function Address({ of: { address } }: { of: Opens }) {
   )
 }
 
-const versionOf = (r: ContainerApp | undefined): LineRow[] =>
-  r?.version == null ? [] : [{ k: 'Version', v: r.version }]
+/** Its version, and what it kept before an update while that is still here. */
+const versionOf = (r: ContainerApp | undefined): LineRow[] => [
+  ...(r?.version == null ? [] : [{ k: 'Version', v: r.version }]),
+  ...(r?.copy == null
+    ? []
+    : [
+        {
+          k:
+            r.copy.version === null
+              ? 'Copy from before an update'
+              : `Copy of version ${r.copy.version}`,
+          v: `${bytes(r.copy.bytes)}, until ${dayAt(Date.parse(r.copy.until) / 1000)}`,
+          sub: (
+            <>
+              To go back to it, in a terminal on that computer:{' '}
+              <Code copy>{`sudo daedalus-agent containers undo ${r.id} with-copy`}</Code> The
+              version it is of comes back too, and what was saved since then is lost.
+            </>
+          ),
+        },
+      ]),
+]
 
 /** The newer version that is tested: one press, on the computer itself. */
 function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
@@ -92,13 +115,13 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
   const { name, version, newer } = of
   const { doing, last } = d.status?.containers ?? {}
   const updating = doing === `Updating ${name}`
-  const failed = last?.app === of.id && !last.ok && !updating ? last.said : null
+  const ended = last?.app === of.id && !last.ok && !updating ? last : null
   const go = () => here?.ask({ do: 'app_update', app: of.id })
   const press = () =>
     newer?.changes_data === true
       ? setAsking({
           title: `Update ${name} to ${newer.version}?`,
-          detail: `The new version may change what ${name} has kept, and then the one before cannot open it any more. Daedalus makes no copy first. If the new version does not start, the one before comes back by itself.`,
+          detail: `The new version may change what ${name} has kept, so a copy is made first. It may take ${newer.copy === null ? 'as much as it keeps' : bytes(newer.copy)} of free disk, and the larger it is the longer. ${name} is closed until the new version answers. If the new version does not start, the one before comes back with everything as it was.${of.copy === null ? '' : ' The copy there is now is deleted once it runs.'}`,
           yes: 'Update',
           go,
         })
@@ -117,12 +140,13 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
           what={
             newer.waits ??
             (updating
-              ? 'Updating. It is closed until the new version answers.'
-              : here === null
-                ? 'It ran well in another home first. Updated in Daedalus on that computer.'
-                : 'It ran well in another home first.')
+              ? `Updating. ${newer.changes_data ? 'A copy of what it has kept is made first. ' : ''}It is closed until the new version answers.`
+              : ended?.waits === true
+                ? 'Waits for the internet. It tries again by itself.'
+                : `${newer.version === version ? 'The same version, built again. ' : ''}It ran well in another home first.${here === null ? ' Updated in Daedalus on that computer.' : ''}`)
           }
-          {...(failed === null ? {} : { wrong: failed })}
+          {...(ended === null || ended.waits ? {} : { wrong: ended.said })}
+          below={newer.notes != null && <WhatsNew notes={newer.notes} className="mt-3" />}
         >
           {here !== null && newer.waits === null && (
             <Button

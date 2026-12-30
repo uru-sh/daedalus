@@ -99,7 +99,11 @@ in
     ++ lib.concatMap (bridge: has others.bridges bridge "another network") [
       "iso-${id}"
       "parts-${id}"
+      "tools-${id}"
     ]
+    ++ lib.optionals (m ? assistants) (
+      has others.fleet.services.connectors m.assistants.name "other tools for assistants"
+    )
     ++ lib.optionals (web.signIn or null == "box" || m.clients != { }) (
       has others.fleet.ssoClients id "another app's sign-in"
     )

@@ -1,0 +1,6 @@
+{
+  "due_products": [{ "product_id": 1, "amount": 2, "best_before_date": "2026-12-30" }],
+  "overdue_products": [{ "product_id": 3, "amount": 1, "best_before_date": "2026-12-20" }],
+  "expired_products": [],
+  "missing_products": [{ "id": 4, "name": "Coffee", "amount_missing": 1 }, { "id": 5, "name": "Salt", "amount_missing": 1 }]
+}

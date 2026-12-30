@@ -198,6 +198,7 @@ webpki-roots = "0.26"
 # helpers (the in-process WireGuard peer, the link's plain server config)
 # stand behind this crate's.
 daedalus-core = { path = "core", features = ["ts", "testing"] }
+daedalus-pins = { path = "pins", features = ["ts"] }
 ts-rs = { version = "12", default-features = false, features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
 # Another connection holding the store, for the link's test of waiting it out.
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }

@@ -155,9 +155,9 @@ describe('your apps', () => {
 
   it('starts with one service of each kind and your own, and drops none', () => {
     const apps = ['a', 'b', 'c', 'd', 'e'].map((n) => app(n))
-    const services = ['tv', 'ryot', 'immich', 'open-webui', 'grocy'].map((n) => on(n))
+    const services = ['tv', 'ryot', 'immich', 'open-webui'].map((n) => on(n))
     const all = ids(tilesOf(apps, services, null, MODULES))
-    expect(all.slice(0, FEW)).toEqual(['tv', 'immich', 'open-webui', 'grocy', 'a', 'b', 'c', 'd'])
+    expect(all.slice(0, FEW)).toEqual(['tv', 'immich', 'open-webui', 'a', 'b', 'c', 'd', 'e'])
     expect([...all].sort()).toEqual(['a', 'b', 'c', 'd', 'e', ...services.map((s) => s.id)].sort())
   })
   it('leaves out what is off or has no address, and opens nothing of an app that is off', () => {

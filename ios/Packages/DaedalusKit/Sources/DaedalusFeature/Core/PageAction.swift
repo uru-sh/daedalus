@@ -66,6 +66,7 @@ nonisolated enum PageAction {
         "modules.set_module_enabled",
         "modules.set_module_web",
         "modules.tabs",
+        "modules.values",
         "network.draft",
         "network.effective",
         "network.save_network_edit",

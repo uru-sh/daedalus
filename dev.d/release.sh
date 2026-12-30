@@ -21,6 +21,11 @@ $(git status --short)"
 git fetch --quiet origin main
 if [ -n "$(git ls-remote origin "refs/tags/$tag")" ]; then die "$tag is there already: https://github.com/$(repo)/releases/tag/$tag"; fi
 
+if [ ! -f "agent/notes/$version.json" ]; then
+  # Asked before anything is raised.
+  bash dev.d/notes.sh check || die "Put that note right, and commit it"
+  ls agent/notes/next/*.json >/dev/null 2>&1 || die "nothing says what is new. Write it in agent/notes/next (agent/notes/README.md), and commit it"
+fi
 if [ "$(version_now)" != "$version" ]; then
   name="${2:-$(name_now | awk -F. -v OFS=. '{ $NF += 1; print }')}"
   part "Raise to $version, called $name"
@@ -29,8 +34,14 @@ if [ "$(version_now)" != "$version" ]; then
   higher "$name" "$(name_now)" || die "$name is not after $(name_now)"
   git merge-base --is-ancestor origin/main HEAD || die "GitHub has commits that are not here: git pull --rebase"
   version_write "$version" "$name" || die "not every file could be raised. git checkout . takes it back"
-  git commit --quiet --all --message "Build $version, called $name"
 fi
+if [ ! -f "agent/notes/$version.json" ]; then
+  part "What is new"
+  bash dev.d/notes.sh gather "$version"
+  bash dev.d/notes.sh page "$version"
+  git add --all agent/notes
+fi
+[ -z "$(git status --porcelain)" ] || git commit --quiet --all --message "Build $version, called $(name_now)"
 commit="$(git rev-parse HEAD)"
 
 part "Check $(git log -1 --format='%h %s')"

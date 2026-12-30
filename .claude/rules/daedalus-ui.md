@@ -4,6 +4,7 @@ paths:
   - "ui/src/routes/**"
   - "ui/src/modules/**"
   - "nix/modules/*/page/**"
+  - "nix/modules/**/code/page/**"
   - "ui/src/*.css"
 ---
 

@@ -5,8 +5,7 @@ The manifest owns stable run IDs, component references, mount identities,
 literal settings and service intent. Keep credentials, machine paths, selected
 image versions and addresses in the site or runtime.
 
-* Start with Stirling PDF for a private, authenticated HTTP application. MeTube uses an operator-supplied directory
-  and an explicit exception for one unauthenticated GET path. Publication
+* A new application is a folder with an `app.json`, not one of these. Publication
   still needs site policy.
 * An app that is a folder with an `app.json` is not described here: its words are
   the contract's, `agent/folders` reads them, and `folder.nix` hands NixOS the same
@@ -28,17 +27,20 @@ image versions and addresses in the site or runtime.
   existing network plan. Route auth describes the proxy gate only. A value
   of none can mean the app handles authentication itself.
 * An integration reads something on the owner's machines (a game, a player).
-  Its folder holds the manifest, the reader the agent runs (`machine/`), what
-  the Controller does with it (`controller/`), the shapes both sides share and
-  its pages. In the manifest `agent` says which systems it runs on, `tools`
-  the connector the gateway shows for `/mcp/<id>`, and `keeps` its tables:
-  their keys, and for a detail table whose detail it is, for how many days and
-  which field of its owner counts it. A reader may name the game's window
+  What it is stands in its `app.json`, and what data cannot say in `code/`: the
+  reader the agent runs (`reader/`), what the home does with it (`home/`), the
+  shapes both share, its page (`page/`), and in `code.json` the systems it runs
+  on, the name of its connector and its tables. An older one has a
+  `module.json`, `machine/`, `controller/` and `page/` instead,
+  whose `agent`, `tools` and `keeps` say what `code.json` does. A detail table
+  names whose detail it is, for how many days it is kept, and the field of its
+  owner that counts it. A reader may name the game's window
   (`Window`): the shared taker then sends its picture, and any page or tool of
   the module reads the newest one.
-  One line per side registers it: `agent/src/integrations/mod.rs`,
-  `agent/controller-core/src/operations.rs` and
-  `agent/edge/src/feed/datasets.rs`.
+  Nothing registers it: a build finds `mod.rs`, `actions.rs` and `datasets.rs`
+  (`agent/found.rs`). Only a folder that comes with Daedalus may have `code/`,
+  and a guard counts those that bring code: the number only falls
+  (`agent/guards`, `code_folders`).
 
 Before rendering, compare required effects with target support using
 the reader's unsupported function. An empty difference alone cannot prove
@@ -101,7 +103,6 @@ with a secret in it is filled in when the app starts, in memory.
 | `isolated`, `subnet` | Only the proxy reaches it, on a network of its own with this range. |
 | `open` | What passes the gate without a sign-in, because the app checks it: `prefixes`, `paths`, `headers`. |
 | `signedInAs` | The `header` that tells the app who passed: always one `user`, the account a `setting` names, or the person's `claim` (`email`). Needs `isolated`. |
-| `remote` | The boolean setting that opens it to the internet, where the site does not say. |
 | `host` | The name the app asks for, when that is not its ID. The site can choose another. |
 | `healthKey` | The probe's own key: `header`, `scheme`, and the `variable` the prober holds. |
 
@@ -162,7 +163,7 @@ database file is this, however large); `library`, large files written once;
 computer's (`fleet.places`, `platform/places.nix`). `folder` names it, or a
 part of one (`config/data`), where that is not the resource's own ID. `uid` and
 `gid` own it. `owner` is the other app it is borrowed from; such a folder has
-no `uid`. Without a `target` the folder is made and not mounted. Read-only files are `text`, `asset` (a file of the app's folder,
+no `uid`, and is only read (`mode`: `ro`) where it is `state`. Without a `target` the folder is made and not mounted. Read-only files are `text`, `asset` (a file of the app's folder,
 with the values it names), or `repository`
 with `path` (one file of a public repository, at the commit the setting in
 `option` names).

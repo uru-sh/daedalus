@@ -32,10 +32,24 @@ lib.setDefaultModuleLocation
       another = fleet.folders.others ? ${id};
       wrong = map (p: p.says) (lib.filter (p: baseNameOf p.folder == id) index.problems);
       entry = index.apps.${id};
+      # Ours and one of theirs have the name, and nobody said which it is.
+      which =
+        whole
+        && !(fleet.folders.written ? ${id})
+        && entry.from == "daedalus"
+        && lib.any (p: p.from == "own" && baseNameOf p.folder == id) index.problems;
+      # This module may be ours, and the app theirs.
+      its = lib.findFirst (at: at != null && builtins.pathExists "${at}/${entry.folder}/app.json") root (
+        lib.optionals (entry.from == "own") fleet.folders.own
+      );
       m = entry.manifest;
+      # One whose code is in the agent has a switch here, and what its manifest says.
+      runs = m.kind == "app";
       settings = lib.mapAttrs (name: s: cfg.settings.${name} or s.default) m.settings;
       unknown = lib.attrNames (removeAttrs cfg.settings (lib.attrNames m.settings));
-      pins = map (c: c.pin) (lib.attrValues m.components);
+      # A part that waits for a need waits for a version too.
+      always = lib.filterAttrs (_: r: !(r ? when)) m.runs;
+      pins = map (r: m.components.${r.component}.pin) (lib.attrValues always);
       unmet = removeAttrs entry.unmet fleet.done;
       # Why it does not run here, though its folder is right.
       stops =
@@ -65,14 +79,20 @@ lib.setDefaultModuleLocation
               assertion = another || !cfg.enable || stops == [ ];
               message = "${id} is on and cannot run, so nothing was changed. ${lib.concatStringsSep ". " stops}. Mend it, or switch the app off.";
             }
+            {
+              assertion = another || !cfg.enable || !which;
+              message = "${id} is on, and both Daedalus and your home have an app called that. Nothing was changed. In site/modules.json, beside \"enabled\" of ${id}, write \"from\": \"own\" to keep yours, or \"from\": \"daedalus\" for ours.";
+            }
           ];
         }
         (lib.mkIf whole (
           lib.mkMerge [
             {
-              fleet.placeable.${id} = {
-                inherit settings;
-                files = { };
+              fleet.placeable = lib.mkIf runs {
+                ${id} = {
+                  inherit settings;
+                  files = { };
+                };
               };
               # Under what a host locked, and under the versions a server proved.
               fleet.images = lib.mapAttrs (_: lib.mkOverride 1100) entry.images;
@@ -82,12 +102,15 @@ lib.setDefaultModuleLocation
                 name: "${m.name} has no setting \"${name}\", so what the site says of it does nothing"
               ) unknown;
             })
-            (lib.mkIf (cfg.enable && !fleet.folders.alone && stops == [ ]) (
+            (lib.mkIf (cfg.enable && !fleet.folders.alone && stops == [ ] && m ? calls) {
+              fleet.daedalus.calls.${id} = m.calls;
+            })
+            (lib.mkIf (cfg.enable && runs && !fleet.folders.alone && stops == [ ]) (
               import ./planned.nix { inherit config lib; } {
                 inherit id settings;
                 inherit (m) secrets;
                 files = { };
-                logo = "${root}/${entry.folder}/${entry.icon}";
+                logo = "${its}/${entry.folder}/${entry.icon}";
                 asset = file: throw "${id}: ${file} is not in its app.json";
               }
             ))

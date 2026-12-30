@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AGENT_VERSION, RELEASE } from '../../host/controller/generated/constants'
 import type { Machine } from '../dashboard/machines'
 import type { NodeRow } from '../repo/nodes'
-import { called, newer, updateAllOf, versionOf, waiting, waitsForPress } from './updates'
+import { called, newer, newsOf, updateAllOf, versionOf, waiting, waitsForPress } from './updates'
 
 const machine = (
   id: string,
@@ -60,6 +60,22 @@ describe('what people call a version', () => {
   it('is the build where nobody says, as an agent from before names does not', () => {
     expect(called('90.46.0', mac)).toBe('90.46.0')
     expect(called('90.46.0', {})).toBe('90.46.0')
+  })
+})
+
+describe('what is new on a computer', () => {
+  const of = (text: string) => ({ before: ['Read this.'], new: [text], of: 1, all: 'https://x' })
+  const notes = { '90.47.0': of('Now.'), '90.48.0': of('Next.') }
+  const at = { version: '90.47.0', update_available: null, update_ready: null, notes }
+  it('is of the version that comes, with what to know before', () => {
+    expect(newsOf({ ...at, update_available: '90.48.0' })).toEqual({
+      build: '90.48.0',
+      notes: notes['90.48.0'],
+    })
+  })
+  it('is of the one that runs once nothing comes, and there is no before any more', () => {
+    expect(newsOf(at)?.notes).toEqual({ ...notes['90.47.0'], before: [] })
+    expect(newsOf({ ...at, notes: {} })).toBeNull()
   })
 })
 

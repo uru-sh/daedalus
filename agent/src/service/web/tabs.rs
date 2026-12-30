@@ -281,11 +281,11 @@ mod tests {
             "seerr": {"kind": "app", "enabled": false, "pages": {
                 "wanted": {"category": "media", "join": true}
             }},
-            "metube": {"kind": "app", "enabled": false, "pages": {
+            "music": {"kind": "app", "enabled": false, "pages": {
                 "downloaders": {"category": "media", "order": 60}
             }},
-            "stirling-pdf": {"kind": "app", "enabled": false, "pages": {
-                "tools": {"category": "home", "order": 60, "probes": ["stirling-pdf"]}
+            "photos": {"kind": "app", "enabled": false, "pages": {
+                "pictures": {"category": "home", "order": 60, "probes": ["photos"]}
             }}
         }));
         let body = serde_json::to_string(&resolve(&bytes).unwrap()).unwrap();
@@ -294,7 +294,7 @@ mod tests {
             concat!(
                 r#"{"categories":{"media":[{"id":"jellyfin","state":"on","owners":["tv"],"probes":["jellyfin"]},"#,
                 r#"{"id":"wanted","state":"on","owners":["seerr","tv"],"probes":["seerr","sonarr"]},"#,
-                r#"{"id":"downloaders","state":"on","owners":["metube","tv"],"probes":[]}],"#,
+                r#"{"id":"downloaders","state":"on","owners":["music","tv"],"probes":[]}],"#,
                 r#""system":[{"id":"host","state":"on","owners":[],"probes":[]},"#,
                 r#"{"id":"memory","state":"on","owners":[],"probes":[]}]}}"#
             )

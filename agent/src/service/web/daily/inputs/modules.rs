@@ -71,51 +71,6 @@ fn copy(data: &mut Value, at: &str, projection: &mut Value, fields: &[&str]) {
     }
 }
 
-const PANTRY: &[&str] = &[
-    "version",
-    "releaseDate",
-    "missing",
-    "due",
-    "overdue",
-    "expired",
-    "inStock",
-    "chores",
-    "tasks",
-];
-
-/// Health › Pantry's Grocy half (`loadPantry`): the counts, the version and
-/// its gap (`versionGap('grocy/grocy')`, the `grocy` binding).
-async fn pantry(data: &mut Value, socket: &Path) -> Result<()> {
-    let mut p = read(socket, Read::Pantry).await?;
-    let gap = gap("grocy", &p["version"]).await?;
-    copy(data, "", &mut p, PANTRY);
-    put(data, "/gap", gap);
-    Ok(())
-}
-
-/// Home › Tools (`loadTools`): Stirling-PDF's version and status, and the
-/// version's gap (the `stirling-pdf` binding).
-async fn tools(data: &mut Value, socket: &Path) -> Result<()> {
-    let mut p = read(socket, Read::Tools).await?;
-    let gap = gap("stirling-pdf", &p["version"]).await?;
-    copy(data, "", &mut p, &["version", "status"]);
-    put(data, "/gap", gap);
-    Ok(())
-}
-
-/// Media › Downloads' MeTube section (`loadDownloads`): its history's
-/// counts and newest titles. Its version is the image's, and stays the app's.
-async fn metube(data: &mut Value, socket: &Path) -> Result<()> {
-    let mut p = read(socket, Read::Metube).await?;
-    copy(
-        data,
-        "/metube",
-        &mut p,
-        &["queued", "pending", "done", "recent"],
-    );
-    Ok(())
-}
-
 /// One read whose projection lands on the tab's own fields, with the
 /// version's gap from the feed reader when the tab carries one.
 async fn fields(
@@ -548,49 +503,6 @@ fn apply_providers(data: &mut Value, routing: Option<&Value>, subgen: Option<boo
 }
 
 pub(in super::super) const SPECS: &[Spec] = &[
-    Spec {
-        id: "health.pantry.grocy",
-        module: "health",
-        tab: "pantry",
-        tag: "PANTRY_GROCY",
-        fields: &[
-            "/version",
-            "/releaseDate",
-            "/gap",
-            "/missing",
-            "/due",
-            "/overdue",
-            "/expired",
-            "/inStock",
-            "/chores",
-            "/tasks",
-        ],
-        source: "modules+feed",
-        fill: |data, path| Box::pin(pantry(data, path)),
-    },
-    Spec {
-        id: "home.tools.stirling",
-        module: "home",
-        tab: "tools",
-        tag: "TOOLS_STIRLING",
-        fields: &["/version", "/status", "/gap"],
-        source: "modules+feed",
-        fill: |data, path| Box::pin(tools(data, path)),
-    },
-    Spec {
-        id: "media.downloaders.metube",
-        module: "media",
-        tab: "downloaders",
-        tag: "DOWNLOADS_METUBE",
-        fields: &[
-            "/metube/queued",
-            "/metube/pending",
-            "/metube/done",
-            "/metube/recent",
-        ],
-        source: "modules",
-        fill: |data, path| Box::pin(metube(data, path)),
-    },
     Spec {
         id: "health.record.rag",
         module: "health",
@@ -1055,24 +967,18 @@ mod tests {
 
     #[test]
     fn a_projection_lands_on_the_tabs_fields() {
-        let mut tab = json!({"tab":"downloaders","metube":{"version":"2025.01.01","queued":null}});
-        let mut p = json!({"queued":1,"pending":0,"done":3,"recent":[{"title":"a","status":"finished"}],"extra":1});
-        copy(
-            &mut tab,
-            "/metube",
-            &mut p,
-            &["queued", "pending", "done", "recent"],
-        );
+        let mut tab = json!({"tab":"cleanup","cleaner":{"version":"1.2.0","last":null}});
+        let mut p = json!({"last":1,"days":0,"extra":1});
+        copy(&mut tab, "/cleaner", &mut p, &["last", "days"]);
         assert_eq!(
             tab,
-            json!({"tab":"downloaders","metube":{"version":"2025.01.01","queued":1,"pending":0,"done":3,
-                "recent":[{"title":"a","status":"finished"}]}})
+            json!({"tab":"cleanup","cleaner":{"version":"1.2.0","last":1,"days":0}})
         );
-        let mut tab = json!({"tab":"pantry"});
+        let mut tab = json!({"tab":"files"});
         let mut p = json!({"version":"4.5.0"});
-        copy(&mut tab, "", &mut p, PANTRY);
+        copy(&mut tab, "", &mut p, &["version", "status"]);
         assert_eq!(tab["version"], "4.5.0");
-        assert_eq!(tab["chores"], Value::Null);
+        assert_eq!(tab["status"], Value::Null);
     }
 
     /// What a fill copies is a field the projection writes, even when every

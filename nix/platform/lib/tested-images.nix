@@ -20,7 +20,7 @@ let
     lib.mapAttrsToList (name: thing: {
       pin = if name == app.id then name else "${app.id}-${name}";
       repository = thing.from.at;
-    }) (lib.importJSON (app.dir + "/app.json")).things;
+    }) (lib.importJSON (app.dir + "/app.json")).things or { };
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = modules; };
   public = lib.genAttrs' (
     lib.concatMap things folders.apps

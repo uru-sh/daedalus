@@ -89,19 +89,24 @@ in
         };
       }
     );
-    connectors = registry {
-      options = {
-        url = field types.str;
-        transport = mkOption {
-          type = types.str;
-          default = "http";
+    # Those that answer from outside, by name. An app that is a folder offers
+    # its tools itself, and only this says that they leave the home.
+    remoteConnectors = list;
+    connectors = registry (
+      { name, ... }: {
+        options = {
+          url = field types.str;
+          transport = mkOption {
+            type = types.str;
+            default = "http";
+          };
+          description = field types.str;
+          authType = optional types.str;
+          authValue = optional types.str;
+          logoUrl = optional types.str;
+          exposeRemotely = flag (lib.elem name config.fleet.services.remoteConnectors);
         };
-        description = field types.str;
-        authType = optional types.str;
-        authValue = optional types.str;
-        logoUrl = optional types.str;
-        exposeRemotely = flag false;
-      };
-    };
+      }
+    );
   };
 }

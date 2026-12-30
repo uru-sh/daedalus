@@ -263,30 +263,6 @@
       "health.record.feeds"
     ]
   },
-  "health.pantry": {
-    "pages": [
-      "grocy"
-    ],
-    "off": false,
-    "keys": [
-      "chores",
-      "due",
-      "expired",
-      "gap",
-      "inStock",
-      "mcp",
-      "missing",
-      "overdue",
-      "releaseDate",
-      "tasks",
-      "version"
-    ],
-    "metric": "inputs",
-    "inputs": [
-      "health.pantry.grocy",
-      "health.pantry.feeds"
-    ]
-  },
   "home.house": {
     "pages": null,
     "off": true,
@@ -364,21 +340,6 @@
     "inputs": [
       "home.signin.idp",
       "home.signin.feeds"
-    ]
-  },
-  "home.tools": {
-    "pages": [
-      "stirling-pdf"
-    ],
-    "off": false,
-    "keys": [
-      "gap",
-      "status",
-      "version"
-    ],
-    "metric": "inputs",
-    "inputs": [
-      "home.tools.stirling"
     ]
   },
   "media.jellyfin": {
@@ -559,7 +520,6 @@
       "dns",
       "historyState",
       "hops",
-      "line",
       "proxy",
       "router",
       "services",

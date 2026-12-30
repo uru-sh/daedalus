@@ -58,21 +58,13 @@ let
   webuiSecretFile = "${secretsDir}/webui-env";
   litellmKeyFile = "/run/open-webui-litellm/env";
 
-  # The gateway's MCP servers the chat connects to, by their fleet.services.connectors
-  # alias. Only those the box declares count, so the stack behind one can be
+  # Only those the box declares count, so the stack behind one can be
   # switched off: it drops out of the key's grant and the tool-server list
   # together instead of failing eval. The price is that a misspelt alias
-  # vanishes quietly — check the Tools list after adding one. Getbased grants
-  # itself to this key (the getbased module's mcp.nix) but has no connection here;
-  # adding one would put the health record in reach of every Pocket ID
-  # account, since any of them may use this chat.
-  toolServers = lib.filter (alias: config.fleet.services.connectors ? ${alias}) [
-    "TickTick"
-    "Grocy"
-    "Yazio"
-    "Wealthfolio"
-    "Hevy"
-  ];
+  # vanishes quietly — check the Tools list after adding one.
+  toolServers = lib.filter (
+    alias: config.fleet.services.connectors ? ${alias}
+  ) config.fleet.modules.open-webui.tools;
   # `$KEY` is expanded by the render below, so the key stays out of the store.
   toolServerConnections = builtins.toJSON (
     map (alias: {
@@ -107,7 +99,21 @@ in
     default = [ "admins" ];
     description = "Identity-provider groups its sign-in client admits; an empty list admits every account.";
   };
+  options.fleet.modules.open-webui.tools = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    description = ''
+      The gateway's tools this chat may use, by their name in
+      `fleet.services.connectors`. Everybody with an account here may use the
+      chat, and so whatever is on this list. What a host says is added.
+    '';
+  };
   config = lib.mkIf config.fleet.modules.open-webui.enable {
+    fleet.modules.open-webui.tools = [
+      "TickTick"
+      "Yazio"
+      "Wealthfolio"
+      "Hevy"
+    ];
 
     fleet.networkRuns.open-webui.attachments = [
       "app-db"

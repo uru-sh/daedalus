@@ -19,7 +19,6 @@ pub enum Chart {
     Library,
     Host,
     Vitals,
-    Line,
     Wire,
     Proxy,
     Hops,
@@ -76,16 +75,6 @@ impl Chart {
                         "requests",
                         "sum(increase(cloudflared_tunnel_total_requests[1d]))",
                     ),
-                ],
-            ),
-            Line => (
-                b"LINE001\n",
-                7 * 86400,
-                3600,
-                &[
-                    ("downHistory", "myspeed_download"),
-                    ("upHistory", "myspeed_upload"),
-                    ("pingHistory", "myspeed_ping"),
                 ],
             ),
             Wire => (
@@ -212,8 +201,8 @@ impl History {
     }
     pub fn decode(frame: [u8; 16], now: u64) -> Option<Self> {
         [
-            Players, Library, Metrics, Hermes, Proton, Matrix, Host, Vitals, Line, Wire, Proxy,
-            Hops, Inbound, Outbound, Intercept,
+            Players, Library, Metrics, Hermes, Proton, Matrix, Host, Vitals, Wire, Proxy, Hops,
+            Inbound, Outbound, Intercept,
         ]
         .into_iter()
         .find_map(|chart| {
@@ -359,7 +348,7 @@ mod tests {
     #[test]
     fn accepts_gaps_but_no_duplicate_streams_or_arbitrary_labels() {
         let end = 1800000000;
-        let q = History::new(Line, Daily::now(end).unwrap());
+        let q = History::new(Wire, Daily::now(end).unwrap());
         assert!(History::decode(q.encode(), end + 31).is_none());
         let encode = |rows| {
             serde_json::to_vec(
@@ -367,18 +356,18 @@ mod tests {
             )
             .unwrap()
         };
-        let row = json!({"metric":{"projection":"upHistory","extra":"private"},"values":[[end-7200,"0"],[end,"NaN"]]});
+        let row = json!({"metric":{"projection":"outHistory","extra":"private"},"values":[[end-600,"0"],[end,"NaN"]]});
         let raw = q.project(&encode(json!([row]))).unwrap();
         let lines = q.reply(&raw).unwrap();
-        assert_eq!(lines["upHistory"], [Some(0.), None]);
-        assert!(lines["downHistory"].is_empty());
+        assert_eq!(lines["outHistory"], [Some(0.), None]);
+        assert!(lines["inHistory"].is_empty());
         assert!(q.project(&encode(json!([row, row]))).is_none());
         assert!(q
             .project(&encode(
-                json!([{"metric":{"projection":"upHistory"},"values":[[end-1,"1"]]}])
+                json!([{"metric":{"projection":"outHistory"},"values":[[end-1,"1"]]}])
             ))
             .is_none());
-        assert!(History::new(Wire, Daily::now(end).unwrap())
+        assert!(History::new(Hops, Daily::now(end).unwrap())
             .reply(&raw)
             .is_none());
     }

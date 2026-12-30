@@ -81,9 +81,9 @@ export const manifest = {
     {
       id: 'downloaders',
       label: 'Downloaders',
-      probes: ['qbittorrent', 'nzbget', 'metube', 'shelfmark'],
+      probes: ['qbittorrent', 'nzbget', 'shelfmark'],
       boardSpans: [8, 4, 12, 4, 8],
-      nix: ['tv', 'metube', 'shelfmark', 'downloads'],
+      nix: ['tv', 'shelfmark', 'downloads'],
     },
     // Only Cleanuparr answers HTTP; Janitorr is a timer with nothing to
     // probe, and carries its health inside on the switch instead.

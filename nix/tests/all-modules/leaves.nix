@@ -24,14 +24,16 @@ let
     ]
   );
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
+  # NixOS gives no folder the home's models yet, so one that needs them stays off.
+  models = app: (lib.importJSON (app.dir + "/app.json")).needs or { } ? models;
 in
 {
   # An app that is a folder needs nothing said here.
   imports = [
     {
-      fleet.modules = lib.genAttrs (map (app: app.id) folders.apps) (_: {
-        enable = lib.mkDefault true;
-      });
+      fleet.modules = lib.listToAttrs (
+        map (app: lib.nameValuePair app.id { enable = lib.mkDefault (!models app); }) folders.apps
+      );
     }
   ];
   fleet = {
@@ -44,40 +46,14 @@ in
     daedalus.sessionHost.enable = true;
     # The deploy reader: its sealed container, grants and Vercel render.
     daedalus.deployReader.enable = true;
-    # A module's declared calls (D19): a keyed service read beside the
-    # table's own read of it (one pair bridge), and a keyless one.
+    # A module's declared calls (D19), beside the ones the catalog declares.
     daedalus.calls = {
-      grocy = {
-        services.grocy = {
-          pin = "10.89.246.0/24";
-          keys = [ "GROCY_API_KEY" ];
-          auth = {
-            kind = "header";
-            name = "grocy-api-key";
-          };
-        };
-        calls = {
-          info = {
-            service = "grocy";
-            path = "/api/system/info";
-            fields = [ "/grocy_version/Version" ];
-          };
-          volatile = {
-            service = "grocy";
-            path = "/api/stock/volatile?due_soon_days={days}";
-            inputs.days.kind = "int";
-            fields = [
-              "/due_products/*/amount"
-              "/expired_products/*/amount"
-            ];
-          };
-        };
-      };
-      metube = {
-        services.metube = { };
+      memos = {
+        services.memos = { };
         calls.history = {
-          service = "metube";
-          path = "/history";
+          service = "memos";
+          path = "/history?days={days}";
+          inputs.days.kind = "int";
           fields = [ "/done/*/status" ];
         };
       };
@@ -113,7 +89,6 @@ in
       aoe.enable = true;
       cleanuparr.enable = true;
       downloads.enable = true;
-      league.enable = true;
       factorio = {
         enable = true;
         version = "0.0.0";
@@ -123,7 +98,6 @@ in
         enable = true;
         console.enable = true;
       };
-      grocy.enable = true;
       home-assistant = {
         enable = true;
         components = lib.genAttrs [ "auth_oidc" "local_openai" "ember_mug" ] (_: {
@@ -306,7 +280,6 @@ in
       shelfmark = "ghcr.io/calibrain/shelfmark:v1.8.0@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       sonarr = "docker.io/linuxserver/sonarr:4.0.20.3014-ls329@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       subgen = "docker.io/mccloud/subgen:2026.12.14-cpu@sha256:0000000000000000000000000000000000000000000000000000000000000000";
-      grocy = "docker.io/linuxserver/grocy:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       intel-gpu-exporter = "ghcr.io/clambin/intel-gpu-exporter:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       verdaccio-openid = "docker.io/verdaccio/verdaccio:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       verdaccio-openid-builder = "docker.io/library/node:0-alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000";

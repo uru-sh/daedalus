@@ -22,6 +22,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **An older agent refuses a record with a word it does not know**, and then looks after no app. What
   only a newer one says of the apps goes in the second file (`Beside` in
   `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
+- **An app that says it needs no internet does not start where `ip` (iproute2) is missing**, and says so.
+  The Mac's small Linux has it from the image after `mac-linux-v3` on.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided

@@ -894,6 +894,7 @@ impl Resolver<'_> {
             stop_seconds: number(&r["stopSeconds"]),
             waits_for: r.get("waitsFor").and_then(|w| self.wait(name, w)),
             waits_for_sign_in: r["waitsForSignIn"] == true && self.issuer().is_some(),
+            without_internet: r["withoutInternet"] == true,
         }
     }
 

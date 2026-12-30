@@ -177,6 +177,7 @@ in
 
         fleet.sso.issuerUrl = "https://${hostname}";
 
+        fleet.homeRuns = [ "pocket-id" ];
         fleet.networkRuns.pocket-id.attachments = [
           "traefik"
           "app-db"

@@ -539,6 +539,10 @@ in
       loki.attachments = [ "monitoring" ];
       alloy.attachments = [ "monitoring" ];
     };
+    fleet.homeRuns = [
+      "loki"
+      "alloy"
+    ];
 
     fleet.logStacks.logging = [
       "loki"

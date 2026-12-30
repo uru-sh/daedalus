@@ -1,1 +1,6 @@
-{ imports = [ ./traefik.nix ]; }
+{
+  imports = [
+    ./own-networks.nix
+    ./traefik.nix
+  ];
+}

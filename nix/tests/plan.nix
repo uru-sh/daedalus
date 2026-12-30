@@ -121,7 +121,7 @@ let
 in
 assert check nixos document == document;
 assert fails (check nixos (document // { version = 1; }));
-assert fails (check nixos (document // { version = 4; }));
+assert fails (check nixos (document // { version = 3; }));
 assert fails (check nixos (document // { extra = true; }));
 assert lib.all (c: fails (check nixos (with' c))) [
   { devices = [ ]; }
@@ -177,6 +177,7 @@ assert
       description = "What to watch.";
     };
   };
+assert rendered.fleet.privateBridges == { "tools-${id}" = id; };
 assert rendered.fleet.networkRuns.gateway.attachments == [ "tools-${id}" ];
 assert lib.elem "tools-${id}" rendered.fleet.networkRuns.${id}.attachments.content;
 # NixOS builds what the plan says, and stops where there is none or where the

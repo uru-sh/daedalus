@@ -191,7 +191,7 @@ in
         # Honor X-Forwarded-For from traefik (correct IPs in audit logs).
         # Traefik dials immich over traefik-net, so the trusted peer is
         # that bridge's subnet (pinned in stacks/traefik).
-        IMMICH_TRUSTED_PROXIES = config.fleet.bridgeSubnets.traefik;
+        IMMICH_TRUSTED_PROXIES = config.fleet.proxyRange.immich;
         # /metrics on :8081 (api) + :8082 (microservices).
         # Bind explicitly to IPv4. Immich's default host is `::`, and from
         # v3.4.2 (@opentelemetry/exporter-prometheus 0.300.0) the metrics

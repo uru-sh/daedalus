@@ -126,6 +126,8 @@ in
   config = lib.mkIf config.fleet.modules.intercept.enable (
     lib.mkMerge [
       {
+        fleet.homeRuns = [ "intercept" ];
+        fleet.sharedBridges.intercept = [ "intercept" ];
         fleet.networkRuns.intercept.priority = [
           "iso-mitm"
           "intercept"

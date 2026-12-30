@@ -226,8 +226,6 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "Notes brings a page.json. This home does not draw it yet, and shows the page every app has"),
         (says::NOT_GIVEN, plain(app("/needs/graphics", json!({"runs": ["notes"], "optional": "Pictures take longer."}))),
             "Notes asks for a graphics chip. This home cannot give it yet. Pictures take longer"),
-        (says::NOT_HELD, plain(app("/runs/notes/internet", json!(false))),
-            "Notes says it needs no internet. This home does not hold it back yet"),
         (says::NOT_A, own(app("/addresses/web/open", json!({"headers": ["Accept"]}))),
             "notes/app.json, addresses.web.open.headers: this must be headers that carry a key and say so, like X-Api-Key or Authorization"),
         (says::TOO_MANY, disk("many", |dir| {

@@ -32,6 +32,7 @@ use sha2::{Digest, Sha256};
 
 use super::link::Registry;
 use super::rotation::Keys;
+use crate::api::wire::NodeSummary;
 use crate::line::talk;
 use crate::link::wire::NodeState;
 use crate::meeting::number;
@@ -465,11 +466,40 @@ impl Places {
     /// Says one order, and hears what becomes of it.
     fn say(&self, registry: &Registry, keys: &Keys, app: &str, row: &Row) -> Result<()> {
         let order = row.order.as_ref().context("no order")?;
+        let nothing = || Plan {
+            version: daedalus_plan::document::VERSION,
+            machine: row.on.name.clone(),
+            homes: BTreeMap::new(),
+            timezone: None,
+            apps: BTreeMap::new(),
+        };
+        let number = order.number;
+        let put = order.put.clone().unwrap_or_else(nothing);
+        let theirs = version(registry, &row.on);
+        let put = match put.for_daedalus(theirs.as_deref()) {
+            Ok(put) => put,
+            Err(said) => {
+                // A computer that just came back has not said its version yet.
+                theirs.context("its version is not known yet")?;
+                // Refused and not left waiting: those after it would wait too.
+                let stand = Stand::Refused;
+                let kept = row.data.then(|| app.into()).into_iter().collect();
+                self.settle(
+                    app,
+                    Said {
+                        number,
+                        stand,
+                        said,
+                        kept,
+                    },
+                );
+                return Ok(());
+            }
+        };
         let line_to = registry.line().context("no line here")?;
         let held = line_to.held(&row.on.key.0).context("not on its line")?;
         let talk = held.open(talk::RUN, OPEN);
         let mut sock = Sock::Line(talk.context("it takes no orders")?);
-        let number = order.number;
         if !order.sent {
             let sent = self.change(app, number, |row| {
                 if let Some(order) = &mut row.order {
@@ -482,19 +512,12 @@ impl Places {
         }
         let only = |app: &str| BTreeSet::from([app.to_string()]);
         let none = BTreeSet::new;
-        let nothing = || Plan {
-            version: daedalus_plan::document::VERSION,
-            machine: row.on.name.clone(),
-            homes: BTreeMap::new(),
-            timezone: None,
-            apps: BTreeMap::new(),
-        };
         let home = keys.forward();
         let values = Some((app.to_string(), order.values.clone()));
         let text = Order {
             by: Bytes32(*home.public_key().as_bytes()),
             number,
-            put: serde_json::to_value(order.put.clone().unwrap_or_else(nothing))?,
+            put,
             going: if order.put.is_none() {
                 only(app)
             } else {
@@ -605,11 +628,22 @@ fn foreign(registry: &Registry, only: Option<i64>, on: &Computer) -> Option<Stri
     })
 }
 
-/// What a computer of the home is called today; None when it left.
-fn called(registry: &Registry, on: &Computer) -> Option<String> {
+/// What the list of computers has of this one.
+fn summary(registry: &Registry, on: &Computer) -> Option<NodeSummary> {
     let mut all = registry.list().into_iter();
     let key = hex::encode(on.key.0);
-    let there = all.find(|n| n.public_key.eq_ignore_ascii_case(&key));
-    let there = there.filter(|n| matches!(n.state, NodeState::Approved))?;
+    all.find(|n| n.public_key.eq_ignore_ascii_case(&key))
+}
+
+/// The Daedalus on that computer, once it said a number.
+fn version(registry: &Registry, on: &Computer) -> Option<String> {
+    let said = summary(registry, on)?.agent_version?;
+    said.starts_with(|c: char| c.is_ascii_digit())
+        .then_some(said)
+}
+
+/// What a computer of the home is called today; None when it left.
+fn called(registry: &Registry, on: &Computer) -> Option<String> {
+    let there = summary(registry, on).filter(|n| matches!(n.state, NodeState::Approved))?;
     Some(registry.node_name(&there.id).unwrap_or(on.name.clone()))
 }

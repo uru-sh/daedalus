@@ -128,6 +128,10 @@
           host = mkTestHost ./nix/tests/all-modules;
           agent = self.packages.${system}.daedalus-agent;
         };
+        vmtest-own-networks = import ./nix/tests/own-networks/vm.nix {
+          inherit pkgs discover;
+          host = mkTestHost ./nix/tests/all-modules;
+        };
         # An app of three parts, as NixOS runs it and as the agent does.
         vmtest-parts-nixos = partsTest.nixos;
         vmtest-parts-agent = partsTest.agent;
@@ -259,6 +263,10 @@
         parts = import ./nix/tests/parts.nix {
           inherit pkgs discover;
           inherit (self.lib) checkAppWorkloads;
+          host = mkTestHost ./nix/tests/all-modules;
+        };
+        own-networks = import ./nix/tests/own-networks {
+          inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
         };
         front = import ./nix/tests/front.nix {

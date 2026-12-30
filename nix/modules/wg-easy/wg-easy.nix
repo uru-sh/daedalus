@@ -129,6 +129,7 @@ in
     };
 
     # `traefik` first and eth0: the tunnel's egress (AGENTS.md).
+    fleet.homeRuns = [ "wg-easy" ];
     fleet.networkRuns.wg-easy.attachments = [ "traefik" ] ++ lib.optional controlPlane "wg-easy-api";
     fleet.internalBridges = lib.optional controlPlane "wg-easy-api";
 

@@ -4,8 +4,10 @@ import type { ReactNode } from 'react'
 import type { Owner } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
+import { hasPicture } from '../../look/dots'
 import { DOTTED } from '../../look/dotted'
 import { Small } from '../../look/face'
+import { Mark, pictureOf } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
 import { AppIcon } from '../controls'
 import { IconTile } from '../icon-tile'
@@ -22,6 +24,8 @@ export function Face({
   size?: number
 }) {
   if (owner?.kind === 'app') return <AppIcon name={owner.id} hasIcon size={size} />
+  if (LOOK && owner?.kind === 'module' && size >= 32 && hasPicture(pictureOf(owner.id)))
+    return <Mark id={owner.id} size={size} />
   const mark = owner?.kind === 'module' ? markOf(owner.id) : null
   if (mark !== null) return <IconTile src={mark} size={size} />
   const dotted = DOTTED.get(Icon)

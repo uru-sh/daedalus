@@ -6,7 +6,7 @@ import { compareOf, Open, ServiceHead, verdictOf } from '../../../../components/
 import { Board, BoardGrid, Measures } from '../../../../components/viz'
 import { cn } from '../../../../lib/cn'
 import { bytes, daysAgo, inDays, num } from '../../../../lib/format'
-import { PLAIN } from '../../../../look/apps/quiet'
+import { PLAIN } from '../../../../look/catalog/quiet'
 import {
   CELL_QUIET,
   EMPTY,

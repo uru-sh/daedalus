@@ -7,7 +7,7 @@ import { useAddress } from '../../../components/server/addresses'
 import { Chip, Dot, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import { compact, DASH, daysAgo, ms, num } from '../../../lib/format'
-import { NOTED } from '../../../look/apps/quiet'
+import { NOTED } from '../../../look/catalog/quiet'
 import { either } from '../../../look/on'
 import type { LitellmData } from '../data/litellm'
 import {

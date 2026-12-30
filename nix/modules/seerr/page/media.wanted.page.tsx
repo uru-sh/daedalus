@@ -7,7 +7,7 @@ import { Board, BoardGrid, Chip, Measures, RankRow } from '@daedalus/ui/componen
 import { cn } from '@daedalus/ui/lib/cn'
 import { daysAgo, num } from '@daedalus/ui/lib/format'
 import type { PageOption } from '@daedalus/ui/lib/modules/pages'
-import { PLAIN } from '@daedalus/ui/look/apps/quiet'
+import { PLAIN } from '@daedalus/ui/look/catalog/quiet'
 import {
   CELL_NAME,
   CELL_QUIET,

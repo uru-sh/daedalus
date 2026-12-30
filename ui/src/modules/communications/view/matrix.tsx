@@ -10,7 +10,7 @@ import { Board, BoardGrid, Chip, Facts, Pulse, Stat, StatStrip } from '../../../
 import type { AppResources } from '../../../lib/apps/metrics'
 import { num } from '../../../lib/format'
 import type { Tone } from '../../../lib/tone'
-import { NOTED } from '../../../look/apps/quiet'
+import { NOTED } from '../../../look/catalog/quiet'
 import { either } from '../../../look/on'
 import { fetchMatrixReportFn } from '../../../server/communications'
 import type { BridgeLogin, BridgeStatus, LoginState, MatrixReport } from '../data/matrix'

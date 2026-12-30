@@ -17,7 +17,7 @@ import { CAPTION, FOOT, MONO } from '@daedalus/ui/components/tokens'
 import { Chip } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { DASH, num } from '@daedalus/ui/lib/format'
-import { NOTED } from '@daedalus/ui/look/apps/quiet'
+import { NOTED } from '@daedalus/ui/look/catalog/quiet'
 import type { ReactNode } from 'react'
 import type { Data } from './health.record.data'
 

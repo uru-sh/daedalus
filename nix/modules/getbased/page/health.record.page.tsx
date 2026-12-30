@@ -4,7 +4,7 @@ import { Open, ServiceHead } from '@daedalus/ui/components/service-head'
 import { CAPTION, FOOT } from '@daedalus/ui/components/tokens'
 import { Board, BoardGrid } from '@daedalus/ui/components/viz'
 import type { Tone } from '@daedalus/ui/lib/tone'
-import { NOTED } from '@daedalus/ui/look/apps/quiet'
+import { NOTED } from '@daedalus/ui/look/catalog/quiet'
 import type { Data } from './health.record.data'
 import { PiecesBoard } from './record-pieces'
 

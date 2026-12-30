@@ -11,7 +11,7 @@ import {
 import { Board, BoardGrid, Chip, Measures } from '../../../components/viz'
 import { num } from '../../../lib/format'
 import { withOptions } from '../../../lib/modules/tabs'
-import { NOTED, PLAIN } from '../../../look/apps/quiet'
+import { NOTED, PLAIN } from '../../../look/catalog/quiet'
 import type { MediaData } from '../data'
 import { EMPTY, FOOT, MONO, NOTE, PROV, PROVS, VERSION_SNAPSHOT } from './shared'
 

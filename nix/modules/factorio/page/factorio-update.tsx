@@ -5,7 +5,7 @@ import { Button } from '@daedalus/ui/components/ui/button'
 import { Board, Chip } from '@daedalus/ui/components/viz'
 import type { VersionUpdateStatus } from '@daedalus/ui/host/update-status'
 import { cn } from '@daedalus/ui/lib/cn'
-import { MoveButton } from '@daedalus/ui/look/apps/move'
+import { MoveButton } from '@daedalus/ui/look/catalog/move'
 import { either, LOOK } from '@daedalus/ui/look/on'
 import type { FactorioOption } from '@daedalus/ui/modules/gaming/data/factorio'
 import {

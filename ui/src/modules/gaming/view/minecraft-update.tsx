@@ -8,8 +8,8 @@ import { Button } from '../../../components/ui/button'
 import { Board, Chip, type Tone } from '../../../components/viz'
 import type { VersionUpdateStatus } from '../../../host/update-status'
 import { cn } from '../../../lib/cn'
-import { MoveButton } from '../../../look/apps/move'
-import { NOTED } from '../../../look/apps/quiet'
+import { MoveButton } from '../../../look/catalog/move'
+import { NOTED } from '../../../look/catalog/quiet'
 import { either, LOOK } from '../../../look/on'
 import { fetchVersionUpdateStatus, requestVersionUpdateFn } from '../../../server/versions'
 import type { MinecraftUpdate, VersionOption } from '../data/minecraft-update'
@@ -23,6 +23,8 @@ import { CONFIRM, OPTION, OPTION_ON, OPTIONS, VersionProgress } from './version-
 // GAME converts the world one way, and a build short of STABLE is one Paper
 // itself warns about. Either asks for the version typed before it arms —
 // the same "make the interruption deliberate" idiom as a ceremony image.
+
+const GAME = 'Minecraft'
 
 const CHANNEL_TONE: Record<string, Tone> = {
   RECOMMENDED: 'ok',
@@ -101,8 +103,7 @@ export function VersionBoard({
       {update.mojangAhead && latest !== null && (
         <Alert variant="warning">
           <AlertTitle>
-            Minecraft {latest} is out, and this server runs {version}. Players on {latest} cannot
-            join.
+            {GAME} {latest} is out, and this server runs {version}. Players on {latest} cannot join.
           </AlertTitle>
           <AlertDescription>
             <p className="m-0">
@@ -184,7 +185,7 @@ export function VersionBoard({
           <div className="flex flex-wrap items-center gap-2.5">
             {LOOK ? (
               <MoveButton
-                game="Minecraft"
+                game={GAME}
                 to={`${chosen.version} build ${chosen.build}`}
                 label={label}
                 running={running}

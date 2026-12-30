@@ -12,8 +12,10 @@ let
   real = config.systemd.services.daedalus-controller;
   inherit (config.fleet.operator) user uid;
   store = "${config.fleet.machineState}/controller";
-  # What a root verb keeps of a file before it writes it.
-  prev = "${config.fleet.stateRoot}/apps/daedalus/prev";
+  # Where a root verb keeps a file before it writes it.
+  prev = lib.findFirst (lib.hasSuffix "/daedalus/prev") (throw "no such folder") (
+    lib.attrNames config.fleet.statePaths
+  );
   assets = pkgs.runCommand "assets-1" { } "mkdir $out && echo shell > $out/index.html";
 in
 {

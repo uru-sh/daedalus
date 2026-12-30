@@ -6,7 +6,8 @@ dependencies and without a build: `website/` and `ui/` import them as they are.
 - `tokens.css`: colours by day and night, the fonts (Geist, served by us, `fonts/OFL.txt`), the corner.
 - `dots.ts`: pictures in dots as text, the name, the bar. `icons/`: menu (20 x 20), computers (32 x 32).
 - `scene/scene.ts`: the place at the river's mouth, with a window for each computer. How to use it is at its top.
-  `scene/hour.ts`: which hour it is, and the words for a screen reader.
+  `scene/hour.ts`: which hour it is, from a time zone (`zones.json`: each zone's main city, from the public
+  `zone.tab`), and the words for a screen reader.
 - `scene/places/`: the painted places, made by `scene/paint/paint.sh`. `home` for Home, `homes` for Home in
   windows from 701 to 1240 wide, `wide` for a first page, `phone` for Home on a phone, `tall` for a first
   page on a phone.

@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
+import { either } from '../../look/on'
 import { Section } from '../viz'
 
 // The last block of a page, "Parts and logs". A page's boards say what they are made of where they
@@ -61,7 +62,7 @@ export function PartsBlock() {
       place="parts"
       className="mt-11 [&:not(:has(li))]:hidden"
     >
-      <div className="[clip-path:inset(1px_-12px_0_-12px)]">
+      <div className={either('[clip-path:inset(1px_-12px_0_-12px)]', '')}>
         {GROUPS.map((g) => (
           <Group key={g} of={g} />
         ))}

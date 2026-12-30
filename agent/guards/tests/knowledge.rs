@@ -248,13 +248,22 @@ fn a_wait_is_one_line_in_the_form() {
 
 #[test]
 fn notes_go_with_their_app() {
-    let engine = Folder::new("nobody-engine", &[("nix/modules/tv/module.json", "{}")]);
+    let engine = Folder::new(
+        "nobody-engine",
+        &[
+            ("nix/modules/tv/module.json", "{}"),
+            ("nix/modules/desk/group.json", "{}"),
+            ("nix/modules/desk/lamp/app.json", "{}"),
+        ],
+    );
     let home = Folder::new(
         "nobody",
         &[
             ("modules/own/module.json", "{}"),
             ("custom/own/AGENTS.md", ""),
             ("custom/tv/AGENTS.md", ""),
+            ("custom/desk/AGENTS.md", ""),
+            ("custom/lamp/AGENTS.md", ""),
             ("custom/gone/AGENTS.md", ""),
             ("custom/more/AGENTS.md", ""),
             ("custom/more/default.nix", ""),

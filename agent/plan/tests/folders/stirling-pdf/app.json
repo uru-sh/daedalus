@@ -1,0 +1,39 @@
+{
+  "version": 5,
+  "id": "stirling-pdf",
+  "name": "Stirling-PDF",
+  "about": "Joins, splits, signs and shrinks PDF files, without sending them to a website.",
+  "category": "work",
+  "things": {
+    "stirling-pdf": {
+      "from": { "kind": "image", "at": "docker.io/stirlingtools/stirling-pdf" },
+      "source": { "kind": "github", "at": "Stirling-Tools/Stirling-PDF" }
+    }
+  },
+  "runs": {
+    "stirling-pdf": {
+      "internet": true,
+      "folders": {
+        "training-data": "/usr/share/tessdata",
+        "extra-configs": "/configs",
+        "custom-files": "/customFiles/",
+        "logs": "/logs/"
+      },
+      "environment": {
+        "SECURITY_ENABLELOGIN": "false",
+        "SPRINGDOC_APIDOCS_ENABLED": "false",
+        "SPRINGDOC_SWAGGERUI_ENABLED": "false"
+      },
+      "memoryMb": 1536
+    }
+  },
+  "folders": {
+    "training-data": { "keeps": "state" },
+    "extra-configs": { "keeps": "state", "uid": 1000 },
+    "custom-files": { "keeps": "state", "uid": 1000 },
+    "logs": { "keeps": "cache", "uid": 1000 }
+  },
+  "addresses": {
+    "web": { "run": "stirling-pdf", "port": 8080, "health": "/api/v1/info/status", "signIn": "home" }
+  }
+}

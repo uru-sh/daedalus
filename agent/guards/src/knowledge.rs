@@ -9,6 +9,7 @@ use regex_automata::meta::Regex;
 use serde_json::Value;
 
 use crate::exceptions::Files;
+use crate::folders::folder_of;
 use crate::read::{split, Repo};
 
 /// The repository that is read, and what it is read with.
@@ -353,8 +354,8 @@ fn ids(tree: &Tree) -> BTreeSet<&str> {
         .flatten()
     {
         for root in ["nix/modules/", "nix/stacks/", "modules/"] {
-            let app = |id: &&str| repo.files.contains(&format!("{root}{id}/module.json"));
-            all.extend(folders(repo, root).into_iter().filter(app));
+            let dirs = repo.files.iter().filter_map(|f| folder_of(root, f));
+            all.extend(dirs.map(|dir| dir.rsplit('/').next().unwrap_or(dir)));
         }
     }
     all

@@ -13,8 +13,8 @@
  * Marks are trademarks of their owners and appear only to say which service is meant. A service with
  * no official mark found is left out (Mojang, GitHub Pages), never given a monogram. The reference box's
  * download stack (the *arrs, their clients and the VPN they ride) is left out on purpose: the page is
- * about what daedalus is, and the downloads one house runs beside it are no part of that. MeTube, the
- * catalog's one downloader, has no tile for the same reason. Vercel has none either: the
+ * about what daedalus is, and the downloads one house runs beside it are no part of that. The
+ * catalog's own downloader has no tile for the same reason. Vercel has none either: the
  * landing says the one-click move to it is not built yet, and a tile among the services the box talks
  * to would say otherwise.
  *

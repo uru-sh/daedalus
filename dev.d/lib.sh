@@ -72,6 +72,9 @@ contained() { # rust|node, set, command: run it in the container, from the root
   if [ -n "${DEV_HOST_CONFIG:-}" ]; then
     more+=(-v "$DEV_HOST_CONFIG/modules:/host-modules:ro" -e PRIVATE_MODULES=/host-modules)
   fi
+  # A tree beside the first one keeps its commits there.
+  local git; git="$(realpath "$(git rev-parse --git-common-dir)")"
+  [ "$git" = "$(realpath "$PWD")/.git" ] || more+=(-v "$git:$git:ro")
   "$engine" run --rm --init "${more[@]}" -v "$PWD:/w" -w /w -v "$cache/$1:/cache" -v "$build/$2:/build" \
     -e CARGO_BUILD_JOBS="$((($(nproc) + jobs - 1) / jobs))" "$(image "$1")" bash -euo pipefail -c "$3"
 }

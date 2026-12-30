@@ -5,7 +5,7 @@
 # changed in the person's folder; and it starts by itself when the disk is back.
 #
 # Twice, as a computer runs apps in one of two ways: a NixOS host's own
-# check and unit words (platform/podman.nix) around a stand-in for MeTube, and
+# check and unit words (platform/podman.nix) around a stand-in for the app, and
 # the agent's rootless podman (agent/src/node/containers/) with a plan given to
 # it by root and an image from a registry inside the VM.
 #
@@ -22,10 +22,10 @@ let
   other = "0b1c2d3e-0000-4000-8000-000000000002";
   inherit
     (
-      (host.extendModules {
+      ((import ./with-shelf.nix { inherit lib host; }).extendModules {
         modules = [
           {
-            fleet.places.metube.downloads = {
+            fleet.places.shelf.rows = {
               owner = "person:alice";
               at = "/mnt/films/seen";
               inherit disk;
@@ -36,9 +36,9 @@ let
     )
     config
     ;
-  real = config.systemd.services.podman-metube;
-  # `mkBefore` puts it first; the rest is podman's, for the real image.
-  check = lib.head (lib.splitString "\n" real.preStart);
+  real = config.systemd.services.podman-shelf;
+  # Its other lines are its key's and podman's, for the real image.
+  check = lib.findFirst (lib.hasSuffix "-disks-are-here") "" (lib.splitString "\n" real.preStart);
   image = pkgs.dockerTools.buildImage {
     name = "sleeper";
     tag = "latest";
@@ -128,7 +128,7 @@ pkgs.testers.runNixOSTest {
       }
     ];
     systemd.services = {
-      podman-metube = {
+      podman-shelf = {
         wantedBy = [ "multi-user.target" ];
         preStart = check;
         script = "exec sleep infinity";
@@ -185,9 +185,9 @@ pkgs.testers.runNixOSTest {
     detach()
 
     def nixos_waits(words):
-        machine.succeed("systemctl restart --no-block podman-metube; journalctl --rotate; journalctl --vacuum-time=1s")
-        machine.wait_until_succeeds(f"journalctl -u podman-metube | grep -F '{words}'", timeout=30)
-        machine.fail("systemctl is-active podman-metube")
+        machine.succeed("systemctl restart --no-block podman-shelf; journalctl --rotate; journalctl --vacuum-time=1s")
+        machine.wait_until_succeeds(f"journalctl -u podman-shelf | grep -F '{words}'", timeout=30)
+        machine.fail("systemctl is-active podman-shelf")
 
     with subtest("NixOS: the app waits for its disk and nothing else does"):
         machine.wait_for_unit("multi-user.target")
@@ -207,7 +207,7 @@ pkgs.testers.runNixOSTest {
         nixos_waits(GONE)
         nothing_made()
         machine.succeed(f"mv /mnt/films/away {AT}")
-        machine.wait_until_succeeds("systemctl is-active podman-metube", timeout=30)
+        machine.wait_until_succeeds("systemctl is-active podman-shelf", timeout=30)
 
     def containers():
         return json.loads(machine.succeed("daedalus-agent containers status"))
@@ -248,7 +248,7 @@ pkgs.testers.runNixOSTest {
         assert running("films") and running("notes")
 
     with subtest("agent: the app waits while its disk is away or is not the one"):
-        machine.succeed("systemctl stop podman-metube", "umount --lazy /mnt/films")
+        machine.succeed("systemctl stop podman-shelf", "umount --lazy /mnt/films")
         waits(AWAY)
         nothing_made()
         machine.succeed("losetup --detach-all", "udevadm settle")

@@ -28,6 +28,11 @@ notes: Array<string>, apps: Array<ContainerApp>,
  */
 kept: Array<string>, 
 /**
+ * Apps that do not run and left what is not their data: a cache, or an
+ * image to go back to.
+ */
+leaves: Array<string>, 
+/**
  * Apps the home put here that a person took off here, each with the last
  * order this computer had then (node/orders.rs).
  */

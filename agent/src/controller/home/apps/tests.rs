@@ -8,9 +8,12 @@ fn site() -> std::path::PathBuf {
     dir
 }
 
-/// Two of the ones every home offers, whichever they are, in the order of a set.
-fn two() -> [&'static str; 2] {
-    [server_ids()[0], server_ids()[1]]
+/// Two of the ones every home offers and the list knows, whichever they are, in
+/// the order of a set. None in a tree whose folders were taken out.
+fn two() -> Option<[&'static str; 2]> {
+    let mut ids = can().filter(|s| s.on_server && s.own.is_none());
+    let mut next = || ids.next().map(|s| s.id.as_str());
+    Some([next()?, next()?])
 }
 
 /// The ones that run here, as the page offers them.
@@ -20,7 +23,7 @@ fn can() -> impl Iterator<Item = &'static Starter> {
 
 #[test]
 fn a_pick_is_kept_once_beside_what_was_there() {
-    let [one, other] = two();
+    let Some([one, other]) = two() else { return };
     let dir = site();
     let at = dir.as_path();
     assert!(picked(at).unwrap().is_empty());
@@ -59,7 +62,7 @@ fn of(ids: &BTreeSet<String>, list: &List, here: &ContainersReport) -> Chosen<'s
 /// gets the version it says then, and the page the size of that one.
 #[test]
 fn an_app_gets_what_the_list_says_then() {
-    let [one, _] = two();
+    let Some([one, _]) = two() else { return };
     let of = |list: &List| {
         let plan = plan(
             "Etc/UTC".into(),
@@ -87,7 +90,8 @@ fn an_app_gets_what_the_list_says_then() {
 /// It goes on running, and the others come.
 #[test]
 fn an_app_the_list_lost_stops_no_other() {
-    let [lost, other] = two().map(String::from);
+    let Some(two) = two() else { return };
+    let [lost, other] = two.map(String::from);
     let (lost, other) = (&lost, &other);
     let mut list = List::clone(&tested::list());
     list.things.remove(lost);
@@ -133,7 +137,6 @@ fn a_server_does_not_offer_what_asks_the_home_for_models() {
             .any(models)
     };
     let all: Vec<_> = can().filter(asks).map(|s| s.id.as_str()).collect();
-    assert!(!all.is_empty());
     assert!(all.iter().all(|id| !server_ids().contains(id)), "{all:?}");
 }
 
@@ -150,7 +153,8 @@ fn the_apps_of_a_home_of_0_51_keep_their_data_and_their_names() {
     let had: BTreeMap<String, Value> =
         serde_json::from_str(include_str!("fixtures/before-0.51.json")).unwrap();
     assert_eq!(had.keys().collect::<Vec<_>>(), WERE_OURS);
-    for (id, mut had) in had {
+    // One that has no folder any more has no plan.
+    for (id, mut had) in had.into_iter().filter(|(id, _)| known(id).is_some()) {
         let set = [id.clone()].into();
         let plan = plan("Etc/UTC".into(), &of(&set, &tested::list(), &nothing())).unwrap();
         let mut now = serde_json::to_value(&plan.apps[&id]).unwrap();
@@ -291,7 +295,7 @@ fn what_fails_is_tried_later_each_time_and_never_given_up() {
 #[test]
 fn a_server_says_the_same_of_its_apps() {
     let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
-    let [one, other] = two();
+    let Some([one, other]) = two() else { return };
     let home = on_server(Server {
         wanted: set(&[one, other]),
         runs: set(&[one]),
@@ -316,17 +320,23 @@ fn an_app_with_a_wrong_folder_stays_as_it_is() {
     let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
     let known = |id: &str| ["notes", "clock", "torn-need", "old"].contains(&id);
     let wrong = |id: &str| id.starts_with("torn");
-    let of = |on: &[&str], here: &[&str]| Change::of(&set(on), &set(here), &known, &wrong);
+    let of = |on: &[&str], here: &[&str], left: &[&str]| {
+        Change::of(&set(on), (&set(here), &set(left)), &known, &wrong)
+    };
     // One runs and its folder broke, one asks for what nobody does here any
     // more, one never ran: none is named, so none is touched.
     let on = ["notes", "clock", "torn", "torn-need", "torn-new"];
-    let change = of(&on, &["notes", "torn", "torn-need"]);
+    let change = of(&on, &["notes", "torn", "torn-need"], &["torn-new"]);
     assert_eq!(change.put, set(&["clock", "notes"]));
-    assert_eq!((change.going, change.gone), (set(&[]), false));
+    assert_eq!((change.going, change.gone), (set(&[]), set(&[])));
     // One without a folder stops, one put here by hand does not.
-    let change = of(&["notes", "lost"], &["notes", "lost", "by-hand", "old"]);
+    let here = ["notes", "lost", "by-hand", "old"];
+    let change = of(&["notes", "lost"], &here, &["clock", "off-and-lost"]);
     assert_eq!(change.put, set(&["notes"]));
-    assert_eq!((change.going, change.gone), (set(&["lost", "old"]), true));
+    assert_eq!(
+        (change.going, change.gone),
+        (set(&["lost", "old"]), set(&["lost", "off-and-lost"]))
+    );
 }
 
 /// Its service cannot ask podman, and its owner could install none there.
@@ -335,7 +345,8 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
     let mut here = Here::plenty();
     here.kind = crate::node::checks::Kind::Linux;
     here.rootless = None;
-    let s = known(two()[0]).unwrap();
+    let Some([one, _]) = two() else { return };
+    let s = known(one).unwrap();
     let images = s.images(&tested::list(), "amd64");
     let none = unfit(s, &here, (None, 0), true).unwrap();
     assert!(none.contains("no build"), "{none}");

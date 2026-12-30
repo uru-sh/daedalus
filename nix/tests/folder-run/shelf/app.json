@@ -1,0 +1,25 @@
+{
+  "version": 5,
+  "id": "shelf",
+  "name": "Shelf",
+  "about": "Keeps one row, and shows it.",
+  "category": "household",
+  "things": {
+    "shelf": {
+      "from": { "kind": "image", "at": "example.org/part-own-init" },
+      "source": { "kind": "image", "at": "example.org/part-own-init" }
+    }
+  },
+  "runs": {
+    "shelf": {
+      "internet": false,
+      "folders": { "rows": "/data", "seen": "/seen" },
+      "environment": { "SHELF_KEY": "@secret.key@" },
+      "arguments": ["rows"],
+      "memoryMb": 64
+    }
+  },
+  "folders": { "rows": { "keeps": "state" }, "seen": { "keeps": "cache" } },
+  "addresses": { "web": { "run": "shelf", "port": 5432, "health": "/rows", "signIn": "home" } },
+  "secrets": { "key": {} }
+}

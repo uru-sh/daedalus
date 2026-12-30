@@ -10,7 +10,8 @@ import type { ZpoolFacts } from '../../../lib/dashboard/host-facts'
 import { bytes } from '../../../lib/format'
 import type { Parts } from '../../../lib/hardware/parts'
 import { FULL, poolName } from '../../../lib/pools'
-import { agoOf, holds, type Pools, useCopied } from './storage'
+import { holds } from './holds'
+import { agoOf, type Pools, useCopied } from './storage'
 
 // Where everything is and where its copy goes: each disk, the way between them, and the one that is missing.
 

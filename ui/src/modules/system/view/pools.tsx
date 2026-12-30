@@ -18,8 +18,9 @@ import { cn } from '../../../lib/cn'
 import type { ZpoolFacts } from '../../../lib/dashboard/host-facts'
 import { bytes, DASH, duration, num, pct } from '../../../lib/format'
 import { poolName } from '../../../lib/pools'
+import { copyOf, holds } from './holds'
 import { SYSTEM_SNAPSHOT } from './shared'
-import { copyOf, Fills, holds, KeptAndLately, type Pools, StorageState } from './storage'
+import { Fills, KeptAndLately, type Pools, StorageState } from './storage'
 import { StoragePicture } from './storage-picture'
 
 // Server › Storage: where everything is and what fills it, then each folder and each disk in full.

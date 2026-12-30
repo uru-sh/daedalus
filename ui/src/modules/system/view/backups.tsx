@@ -20,8 +20,9 @@ import type { ReplicationPair } from '../../../lib/dashboard/host-facts'
 import { bytes, DASH, num } from '../../../lib/format'
 import { whenOf } from '../../../lib/home'
 import type { SystemData } from '../data'
+import { copyOf, holds } from './holds'
 import { SYSTEM_SNAPSHOT } from './shared'
-import { agoOf, copyOf, holds, LATE } from './storage'
+import { agoOf, LATE } from './storage'
 
 // Server › Storage › Backups: what is copied and when, what is not, and how far back each place goes.
 

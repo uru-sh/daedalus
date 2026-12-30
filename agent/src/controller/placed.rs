@@ -126,6 +126,10 @@ struct Row {
     /// What it runs, to see that the catalog has another now (`mark`).
     #[serde(default)]
     mark: String,
+    /// What runs there was sent with the word that holds it back. False for all
+    /// that was put there before there was one.
+    #[serde(default)]
+    held: bool,
     /// Its folder is not in this home any more (own.rs), so its line says no
     /// more than that.
     #[serde(default)]
@@ -217,6 +221,9 @@ pub struct Placed {
     pub sent: bool,
     pub entered: BTreeSet<String>,
     pub mark: String,
+    /// It was sent with the word that holds back an app without the internet.
+    #[serde(skip)]
+    pub held: bool,
 }
 
 impl Placed {
@@ -377,6 +384,7 @@ impl Places {
             images: None,
             entered: BTreeSet::new(),
             mark: String::new(),
+            held: false,
             gone: false,
         });
         row.data = row.is_there();
@@ -483,6 +491,7 @@ impl Places {
                 name: r.name,
                 entered: r.entered,
                 mark: r.mark,
+                held: r.held,
                 app,
             }
         };
@@ -625,6 +634,7 @@ fn settle(row: &mut Row, s: Seen) {
         row.entered.extend(row.values.keys().cloned());
         let plan = row.plan.as_ref();
         let app = plan.and_then(|p| p.apps.values().next());
+        row.held = app.map_or(row.held, |a| a.runs.values().any(|r| r.without_internet));
         row.images = app.map(containers::images).or(row.images.take());
     }
     row.values.clear();

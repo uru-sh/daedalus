@@ -4,35 +4,32 @@
 { config, lib, ... }:
 let
   cfg = config.fleet;
-  signIn = lib.head (lib.splitString "/" (lib.removePrefix "https://" cfg.sso.issuerUrl) ++ [ "" ]);
-  router = {
-    rule = "(${cfg.fromClosed})${lib.optionalString (signIn != "") " && !Host(`${signIn}`)"}";
-    priority = 1000000;
-    service = "noop@internal";
-    middlewares = [ "own-networks-nobody" ];
-  };
 in
 {
-  fleet.traefikRawRules."own-networks.yml" =
-    lib.mkIf (cfg.modules.traefik.enable && cfg.fromClosed != null)
-      (
-        builtins.toJSON {
-          http = {
-            routers = {
-              own-networks = router // {
-                entryPoints = [
-                  "web"
-                  "cfweb"
-                  "traefik"
-                ];
-              };
-              own-networks-tls = router // {
-                entryPoints = [ "websecure" ];
-                tls.options = "tls-opts@file";
-              };
-            };
-            middlewares.own-networks-nobody.ipAllowList.sourceRange = [ "255.255.255.255/32" ];
-          };
-        }
-      );
+  config = lib.mkIf (cfg.modules.traefik.enable && cfg.ownNetworks) {
+    # Traefik's own route to its numbers comes before every rule. So they get
+    # one of ours, which the rule for closed apps comes before.
+    virtualisation.oci-containers.containers.traefik.cmd = [
+      "--metrics.prometheus.manualRouting=true"
+    ];
+    # The last name, so the last one copied: when it is read, the others are.
+    assertions = [
+      {
+        assertion =
+          lib.last (
+            lib.sort lib.lessThan (
+              lib.attrNames cfg.traefikRawRules ++ map (n: "${n}.yml") (lib.attrNames cfg.traefikRoutes)
+            )
+          ) == "zz-own-networks.yml";
+        message = "A rule of Traefik has a name that comes after zz-own-networks.yml, which has to be the last. Give it another name.";
+      }
+    ];
+    fleet.traefikRawRules."zz-own-networks.yml" = builtins.toJSON (
+      import ./own-networks-rules.nix {
+        inherit (cfg) fromClosed;
+        inherit (cfg.ownNetworkPlan) refused;
+        signIn = lib.head (lib.splitString "/" (lib.removePrefix "https://" cfg.sso.issuerUrl) ++ [ "" ]);
+      }
+    );
+  };
 }

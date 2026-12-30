@@ -53,10 +53,27 @@ impl Entry {
         page.chain(later).collect()
     }
 
+    /// That one or more of its parts say they need no internet and have it all
+    /// the same, `at` a home or a computer that does not hold them back.
+    pub fn not_held(&self, at: &str) -> Vec<String> {
+        let runs = &self.app.runs;
+        let without = runs.iter().filter(|(_, r)| !r.internet);
+        let mut who: Vec<_> = without.map(|(run, _)| format!("The part {run}")).collect();
+        if !who.is_empty() && who.len() == runs.len() {
+            who = vec![self.app.name.clone()];
+        }
+        who.iter().map(|name| not_held(name, at)).collect()
+    }
+
     /// Nobody said which version works.
     pub fn no_version(&self) -> String {
         says::NO_VERSION.with(&[("folder", &self.app.id)])
     }
+}
+
+/// It says it needs no internet, and `at` lets it have it.
+pub fn not_held(name: &str, at: &str) -> String {
+    says::NOT_HELD.with(&[("name", &name), ("at", &at)])
 }
 
 /// A page that is the app's own, or a group's.

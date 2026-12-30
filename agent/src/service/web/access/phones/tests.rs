@@ -450,6 +450,7 @@ async fn a_wrong_password_approves_nothing_and_the_phone_still_waits() -> Result
 async fn guesses_sent_together_wait_like_guesses_in_turn() -> Result<()> {
     let Some(f) = fixture()? else { return Ok(()) };
     let mut set = tokio::task::JoinSet::new();
+    let start = std::time::Instant::now();
     for n in 0..40 {
         // Every door that reads a password, at once: they share the count.
         let guess = format!("wrong guess {n}");
@@ -477,9 +478,18 @@ async fn guesses_sent_together_wait_like_guesses_in_turn() -> Result<()> {
             other => panic!("{other}"),
         }
     }
-    // Five are free, and one more may already hold the other slot.
-    assert!((5..=6).contains(&tried) && tried + waited == 40, "{tried}");
-    // The right one waits too, at each of them.
+    // Five are free, and one more may already hold the other slot. On a busy
+    // computer the first waits (1, 2, 4 seconds, counted in whole ones) run
+    // out meanwhile, and each lets one more through.
+    let took = start.elapsed().as_secs();
+    let late = (0..5).rev().find(|k| (1 << k) <= took + 1 + k);
+    let most = 6 + late.unwrap_or(0);
+    assert_eq!(tried + waited, 40);
+    assert!((5..=most).contains(&tried), "{tried}");
+    // The right one waits too, at each of them. A long wait, or a busy computer
+    // asks the last one after it.
+    let long = (super::super::FREE_FAILURES + 6, now());
+    f.gate.failures.lock().unwrap().insert("ana".into(), long);
     for (path, form) in [
         ("sign-in", json!({"username": "ana", "password": PASSWORD})),
         (

@@ -5,6 +5,8 @@
 # networks many share, and what was asked of it there comes to it: the door,
 # the database, whoever reads its numbers. An app that asks another one meets it
 # on a network of the two, so those that one app asks do not meet each other.
+# Where some parts of an app have the internet and some have not, whoever comes
+# only for the first is on the network those have, and never meets the others.
 { lib }:
 let
   inherit (import ./fleet-lib.nix { inherit lib; }) bridgeOf;
@@ -64,15 +66,21 @@ let
     else if !moves id then
       still
     else
-      # The first open one carries the way out.
-      kept ++ lib.optional (r.internet && !open) (outOf r.app) ++ [ (join own names) ]
+      # The first open one carries the way out. Beside a part that has none it
+      # is always there, for whoever comes to this one alone.
+      kept
+      ++ lib.optional (r.internet && (!open || isClosed r.app)) (
+        join (outOf r.app) (lib.optionals (isClosed r.app) names)
+      )
+      ++ [ (join own names) ]
   ) runs;
 
   meet = a: b: lib.intersectLists (map bridgeOf placed.${a}) (map bridgeOf placed.${b}) != [ ];
   linkOf =
     a: b:
+    # A dot: no app has one in its name, so no other two come to the same.
     "link-${
-      lib.concatStringsSep "-" (
+      lib.concatStringsSep "." (
         lib.sort lib.lessThan [
           a
           b
@@ -108,15 +116,15 @@ let
     ) (lib.attrNames runs)
   );
 
-  # Who was on a closed app's old network from outside it: they come to its own.
+  # Who was on a closed app's old networks from outside it: they come to its own.
   visitors =
     app:
     lib.optionals (isClosed app) (
       lib.filter (id: lib.any (b: (private.${b} or null) == app) on.${id}) (lib.attrNames runs)
     );
 
-  # Whoever has to be on a network of its own besides the app: run -> the
-  # names it is called by there.
+  # Whoever has to be on a network of the app besides its parts: network ->
+  # run -> the names it is called by there.
   comes =
     app:
     let
@@ -129,10 +137,12 @@ let
           map (host: {
             inherit host;
             bridge = b;
+            part = id;
           }) shared.${b}
         ) (shares id);
       called = map (h: {
         name = h.host;
+        for = [ h.part ];
         value = lib.concatMap aliases (lib.filter (s: bridgeOf s == h.bridge) (specs.${h.host} or [ ]));
       }) (lib.concatMap hostsOf moved);
       # Another app is met on a link.
@@ -142,17 +152,47 @@ let
       askers = lib.filter (id: lib.any (p: lib.elem p moved) runs.${id}.peers) (
         lib.filter (id: !moves id) (lib.attrNames runs)
       );
+      # The parts it asks, or that ask it, or that it was beside on a network of
+      # the app.
+      with' =
+        id:
+        lib.filter (
+          part:
+          lib.elem id runs.${part}.peers
+          || lib.elem part runs.${id}.peers
+          || lib.any (b: (private.${b} or null) == app && lib.elem b on.${part}) on.${id}
+        ) moved;
       plain = map (id: {
         name = runs.${id}.owner;
         value = [ ];
+        for = with' id;
       }) (lib.filter (id: runs ? ${id}) (visitors app ++ asked ++ askers));
       # Those that already meet on a network that stays.
       met = id: lib.any (meet id) moved;
       all = lib.filter (h: runs ? ${h.name} && runs.${h.name}.alone && !lib.elem h.name mine) (
         called ++ lib.filter (h: !met h.name) plain
       );
+      hosts = lib.mapAttrs (
+        _: hs:
+        let
+          parts = lib.concatMap (h: h.for) hs;
+        in
+        {
+          names = lib.unique (lib.concatMap (h: h.value) hs);
+          # A closed part it is there for is on the own network alone.
+          network =
+            if isClosed app && parts != [ ] && lib.all (id: runs.${id}.internet) parts then
+              outOf app
+            else
+              ownOf app;
+        }
+      ) (lib.groupBy (h: h.name) all);
     in
-    lib.mapAttrs (_: hs: lib.unique (lib.concatMap (h: h.value) hs)) (lib.groupBy (h: h.name) all);
+    lib.filterAttrs (network: there: network == ownOf app || there != { }) (
+      lib.genAttrs [ (ownOf app) (outOf app) ] (
+        network: lib.mapAttrs (_: h: h.names) (lib.filterAttrs (_: h: h.network == network) hosts)
+      )
+    );
 
   # The home's containers on an app's `iso-` or `parts-` network.
   stay = lib.concatMapAttrs (
@@ -167,21 +207,22 @@ in
   inherit attachments;
   # Of two apps, one of which asks the other: closed.
   links = lib.attrNames links;
-  # app -> is it closed: no part of it has the internet
   apps = lib.mapAttrs (app: ids: {
     network = ownOf app;
     runs = lib.filter moves ids;
-    # Not one part has the internet.
-    closed = lib.all (id: !runs.${id}.internet) ids;
+    # A part of it has no internet, and this is all it has.
+    closed = isClosed app;
   }) own;
   # network -> container -> its names there: those that join it while they run.
   joins =
     lib.zipAttrsWith (_: lib.foldl' (a: b: a // b) { }) (
       lib.mapAttrsToList (id: all: stay { ${id} = all; }) on
     )
-    // lib.mapAttrs' (app: _: lib.nameValuePair (ownOf app) (comes app)) own
+    // lib.concatMapAttrs (app: _: comes app) own
     // links;
   open = map outOf (
-    lib.filter (app: lib.any (id: lib.elem (outOf app) placed.${id}) apps.${app}) (lib.attrNames own)
+    lib.filter (app: lib.any (id: lib.elem (outOf app) (map bridgeOf placed.${id})) apps.${app}) (
+      lib.attrNames own
+    )
   );
 }

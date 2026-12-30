@@ -5,7 +5,7 @@
 # podman has a store, a state and a network of its own under one folder, so
 # nothing that runs on this computer is seen or touched.
 #
-# Needs podman, ip (iproute2) and the network. Prints E2E_OK.
+# Needs podman, ip (iproute2), nix, jq, curl and the network. Prints E2E_OK.
 #
 # Usage: agent/e2e-networks.sh
 #   E2E_BIN      the agent's tests, already built (cargo test --no-run)

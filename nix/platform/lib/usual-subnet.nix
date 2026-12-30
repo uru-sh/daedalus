@@ -55,6 +55,6 @@ in
     assertion = with' == [ ];
     message = "The network ${whose}, ${
       config.fleet.bridgeSubnets.${bridge}
-    }, is another's too (${lib.concatStringsSep ", " with'}). Give it one of its own: fleet.bridgeSubnets.${bridge}.";
+    }, is another's too (${lib.concatStringsSep ", " with'}). Give it one of its own: fleet.bridgeSubnets.${lib.strings.escapeNixIdentifier bridge}.";
   };
 }

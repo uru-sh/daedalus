@@ -35,6 +35,7 @@ let
           fleet = {
             moduleDefinitions.board = lib.recursiveUpdate board changes;
             modules.board.enable = true;
+            ownNetworks = true;
             front.apps = front;
             images = {
               board = images.plain.reference;

@@ -28,6 +28,7 @@ fn row(app: &str, order: Value, more: Value) -> Value {
     let mut row = json!({
         "name": app, "on": {"id": "c1", "key": Bytes32([1; 32]), "name": "studio"},
         "only": null, "runs": false, "data": false, "done": 0, "entered": [], "mark": "m",
+        "held": false,
         "order": order, "refused": null, "said": null,
     });
     for (k, v) in each(&more) {
@@ -45,7 +46,7 @@ fn the_record_of_the_home_goes_forward_and_back() {
     let goes = json!({"number": 8, "sent": false, "put": null, "delete": true, "values": {}});
     let was = json!({
         "notes": row("notes", Value::Null, json!({"runs": true, "data": true, "done": 5,
-            "entered": ["key"], "said": "It runs."})),
+            "entered": ["key"], "held": true, "said": "It runs."})),
         "diary": row("diary", waits, json!({"data": true})),
         "photos": row("photos", goes, json!({"runs": true, "data": true, "done": 4})),
         "clock": row("clock", Value::Null, json!({"refused": "No room.", "done": 0})),
@@ -56,6 +57,7 @@ fn the_record_of_the_home_goes_forward_and_back() {
     let new = text(&dir, PLACED);
     let of = |app: &str, what: &str| new[APPS][app][what].clone();
     assert_eq!(of("notes", "is"), "runs");
+    assert_eq!(of("notes", "held"), true);
     assert_eq!(
         (of("diary", "wanted"), of("diary", "since")),
         (json!(true), json!(9))

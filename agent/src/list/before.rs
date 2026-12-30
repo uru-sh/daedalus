@@ -362,6 +362,7 @@ fn rows_of(was: &Value) -> Value {
             "since": since, "sent": order["sent"] == true, "done": done,
             "is": is, "why": why, "next": row["said"],
             "data": data, "entered": row["entered"], "mark": row["mark"],
+            "held": row["held"],
         });
         let new = each(&new).filter(|(_, v)| !v.is_null());
         apps.insert(
@@ -394,6 +395,7 @@ fn orders_of(all: &Value) -> Value {
         let row = json!({
             "name": r["name"], "on": r["on"], "only": r["only"], "runs": r["is"] == "runs",
             "data": r["data"], "done": r["done"], "entered": r["entered"], "mark": r["mark"],
+            "held": r["held"] == true,
             "order": if waits { order } else { Value::Null },
             "refused": if waits { Value::Null } else { r["why"]["says"].clone() },
             "said": r["next"],

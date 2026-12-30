@@ -673,6 +673,8 @@ in
     # `noNewPrivileges = false` (the key is stripped before reaching
     # oci-containers) for the rare image that legitimately needs to escalate.
     _module.args.mkRootlessContainer = mkRootlessContainer;
+    # A step of the containers' account that runs once at each start.
+    _module.args.mkRootlessOneshot = mkRootlessOneshot;
 
     # A locally built image and its build oneshot (lib/local-image-lib.nix).
     _module.args.mkLocalImage = import ./lib/local-image-lib.nix {

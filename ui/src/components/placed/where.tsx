@@ -109,6 +109,7 @@ function Now({ at, placed }: { at: AppPlaces; placed: NonNullable<AppPlaces['pla
             {`The last change was not made. ${placed.why.says}`}
           </p>
         )}
+        {at.notHeld !== null && <p className={QUIET}>{at.notHeld}</p>}
         {placed.is === 'runs' && at.newer && (
           <p className={QUIET}>There is another version of it.</p>
         )}

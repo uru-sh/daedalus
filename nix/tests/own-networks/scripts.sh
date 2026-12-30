@@ -24,8 +24,8 @@ make() { # NAME FILE, its constants on stdin
   chmod +x "$work/$1"
 }
 make shut "$scripts/shut.sh" <<<"LIST=$work/list"
-make networks "$scripts/own-networks.sh" <<<"LIST=$work/list PODMAN=$E2E_PODMAN SHUT=$work/shut LOCK=$work/lock"
-make podman "$scripts/podman-on-networks.sh" <<<"WHO=$p-door NETWORKS=$work/networks PODMAN=$E2E_PODMAN"
+make networks "$scripts/own-networks.sh" <<<"LIST=$work/list PODMAN=$E2E_PODMAN SHUT=$work/shut LOCK=$work/lock
+CURL=$(readlink -f "$(command -v curl)") LIMIT=\${LIMIT:-60}"
 
 podman() { "$E2E_PODMAN" "$@"; }
 fail() {
@@ -41,15 +41,23 @@ outside() { python "$1" "import socket; socket.create_connection(('${E2E_OUTSIDE
 send() { python "$1" "import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b'$3', ('$2', 9998))" 2>/dev/null || :; }
 at() { podman inspect --format "{{(index .NetworkSettings.Networks \"$2\").IPAddress}}" "$1"; }
 on() { podman inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$1" | grep . | sort | tr '\n' ' '; }
-start() { # COMMAND NAME WORDS...
-  local by=$1 name=$2
-  shift 2
-  "$by" run -d --name "$name" -v "$here/part.py":/part.py:ro "$@" "$E2E_IMAGE" python3 /part.py >/dev/null
+# The address its visits outside come from.
+way() { python "$1" "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('${E2E_OUTSIDE%:*}', 9)); print(s.getsockname()[0])"; }
+start() { # NAME WORDS...
+  local name=$1
+  shift
+  podman run -d --name "$name" -v "$here/part.py":/part.py:ro "$@" "$E2E_IMAGE" python3 /part.py >/dev/null
   for _ in $(seq 50); do
     if visit "$name" 127.0.0.1 >/dev/null 2>&1; then return; fi
     sleep 0.2
   done
   fail "$name does not run"
+}
+# What its unit does: nothing of an app is in the command.
+door() {
+  "$work/networks" clean
+  start "$p-door" --network "$p-home-net"
+  "$work/networks" joins "$p-door"
 }
 own() { podman network create --label=daedalus.own=1 "$@" >/dev/null; }
 app() { # NAME SUBNET WORDS...: what its unit does, and its network's
@@ -58,7 +66,7 @@ app() { # NAME SUBNET WORDS...: what its unit does, and its network's
   shift 2
   "$work/networks" joined "$p-$name-net"
   "$work/networks" shut
-  start podman "$p-$name" "$@" --network "$p-$name-net"
+  start "$p-$name" "$@" --network "$p-$name-net"
   "$work/networks" shut
 }
 cat >"$work/list" <<L
@@ -68,13 +76,15 @@ net $p-out-net -
 net $p-late-net 10.241.9.0/24
 join $p-loud-net $p-door 10.241.8.254 -
 join $p-late-net $p-door 10.241.9.254 -
+join $p-out-net $p-door - -
 join $p-quiet-net $p-door 10.241.7.254 login.example.org
 L
 
 echo "- the door starts before any app has a network"
 podman network create "$p-home-net" >/dev/null
-start "$work/podman" "$p-door" --network "$p-home-net"
+door
 [ "$(on "$p-door")" = "$p-home-net " ] || fail "the door is on $(on "$p-door")"
+way=$(way "$p-door")
 born=$(podman inspect --format '{{.State.Pid}}' "$p-door")
 
 echo "- it joins theirs while it runs, and what is open stays open"
@@ -83,13 +93,16 @@ podman run --rm --network "$p-home-net" "$E2E_IMAGE" python3 -c \
 open=$!
 sleep 1
 app quiet 10.241.7.0/24
-own --opt=isolate=true "$p-out-net"
+own --opt=isolate=true --opt=metric=200 "$p-out-net"
+"$work/networks" joined "$p-out-net"
 app loud 10.241.8.0/24 --network "$p-out-net"
 wait "$open"
 [ "$(cat "$work/open")" = 20 ] || fail "the open visit was cut: $(cat "$work/open") of 20"
 [ "$(podman inspect --format '{{.State.Pid}}' "$p-door")" = "$born" ] || fail "the door was started again"
 can visit "$p-door" "$p-quiet"
 can visit "$p-door" "$p-loud"
+[[ "$(on "$p-door")" = *"$p-out-net "* ]] || fail "the door is on $(on "$p-door")"
+[ "$(way "$p-door")" = "$way" ] || fail "the door goes outside from $(way "$p-door"), an app's network, and not from $way"
 can "$work/networks" joins "$p-door"
 
 echo "- a closed app has the sign-in at the door, and nothing outside"
@@ -101,7 +114,7 @@ can outside "$p-loud"
 
 echo "- no app reaches another"
 quiet=$(at "$p-quiet" "$p-quiet-net")
-start podman "$p-plain" --network "$p-home-net"
+start "$p-plain" --network "$p-home-net"
 for who in loud plain; do
   cannot knows "$p-$who" "$p-quiet"
   cannot visit "$p-$who" "$quiet"
@@ -122,8 +135,8 @@ got=$(visit "$p-door" "$p-quiet")
 
 echo "- the door that starts again is on all of them, and one that is not there stops nothing"
 podman rm -f -t0 "$p-door" >/dev/null
-start "$work/podman" "$p-door" --network "$p-home-net"
-[ "$(on "$p-door")" = "$p-home-net $p-loud-net $p-quiet-net " ] || fail "the door is on $(on "$p-door")"
+door
+[ "$(on "$p-door")" = "$p-home-net $p-loud-net $p-out-net $p-quiet-net " ] || fail "the door is on $(on "$p-door")"
 [ "$(at "$p-door" "$p-quiet-net")" = 10.241.7.254 ] || fail "the door is at $(at "$p-door" "$p-quiet-net")"
 can visit "$p-door" "$p-quiet"
 can visit "$p-quiet" login.example.org
@@ -135,7 +148,43 @@ sed -i "/$p-quiet-net/d" "$work/list"
 can podman network exists "$p-quiet-net"
 can visit "$p-door" "$p-loud"
 podman rm -f -t0 "$p-door" >/dev/null
-start "$work/podman" "$p-door" --network "$p-home-net"
+door
 cannot podman network exists "$p-quiet-net"
 can visit "$p-door" "$p-loud"
+
+echo "- an app that has the door's address, or a network of another range, keeps no door from starting"
+podman rm -f -t0 "$p-door" >/dev/null
+cat >"$work/list" <<L
+net $p-taken-net 10.241.10.0/24
+net $p-moved-net 10.241.11.0/24
+net $p-loud-net 10.241.8.0/24
+join $p-taken-net $p-door 10.241.10.254 -
+join $p-moved-net $p-door 10.241.11.254 -
+join $p-loud-net $p-door 10.241.8.254 -
+L
+own --subnet 10.241.10.0/24 --internal "$p-taken-net"
+start "$p-taken" --network "$p-taken-net:ip=10.241.10.254"
+own --subnet 10.241.21.0/24 --internal "$p-moved-net"
+if "$work/networks" clean && start "$p-door" --network "$p-home-net" && "$work/networks" joins "$p-door" 2>"$work/said"; then
+  fail "it does not say that the door is not on every network"
+fi
+for net in taken moved; do
+  grep -q "$p-door is not on $p-$net-net" "$work/said" || fail "it said: $(cat "$work/said")"
+done
+[ "$(on "$p-door")" = "$p-home-net $p-loud-net " ] || fail "the door is on $(on "$p-door")"
+can visit "$p-door" "$p-loud"
+
+# A door that has rules for a closed app tries them itself, in the door's place.
+for its in "$scripts"/../../modules/*/own-networks-test.sh; do
+  # shellcheck source=/dev/null
+  . "$its"
+done
+
+echo "- turned off again, the networks it made go"
+podman rm -fa -t0 >/dev/null
+can podman network exists "$p-loud-net"
+rm "$work/list"
+"$work/networks" clean
+[ -z "$(podman network ls -q --filter label=daedalus.own)" ] || fail "some stay: $(podman network ls)"
+can podman network exists "$p-home-net"
 echo OWN_NETWORKS_OK

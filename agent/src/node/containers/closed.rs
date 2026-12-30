@@ -1,8 +1,8 @@
 //! What holds back an app that says it needs no internet, beside its closed
 //! network (render.rs).
 
-use super::render;
-use super::runner::{Containers, Machine};
+use super::render::{self, Rendered};
+use super::runner::{words, Containers, Have, Machine, STOP};
 use daedalus_plan::document::Plan;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -72,6 +72,51 @@ impl<M: Machine> Containers<M> {
             self.rules(&args)?;
         }
         Ok(())
+    }
+
+    /// Before any start: podman starts by itself those that ran. Where nothing
+    /// holds them back the closed ones stop, and the others go on. Says why.
+    pub(super) fn hold(
+        &mut self,
+        plan: &Plan,
+        have: &BTreeMap<String, Have>,
+    ) -> Result<Option<String>, String> {
+        let closed = plan.apps.iter().filter(|(id, app)| render::closes(id, app));
+        let closed = closed.flat_map(|(id, app)| app.runs.keys().map(|r| render::container(id, r)));
+        let closed: Vec<String> = closed.collect();
+        if closed.is_empty() {
+            return Ok(None);
+        }
+        let open = self.shut(plan).err();
+        if open.is_some() {
+            for name in closed {
+                if have.get(&name).is_some_and(|c| c.ours && c.running) {
+                    self.m.podman(&words(&["stop", &name]), None, STOP)?;
+                }
+            }
+        }
+        Ok(open)
+    }
+
+    /// Starts a part: one of a closed app only while it is held back.
+    pub(super) fn start_held(
+        &mut self,
+        plan: &Plan,
+        id: &str,
+        r: &Rendered,
+        was: Option<&Have>,
+        open: Option<&String>,
+    ) -> Result<(), String> {
+        if !render::closes(id, &plan.apps[id]) {
+            return self.start(r, was);
+        }
+        if let Some(why) = open {
+            return Err(why.clone());
+        }
+        self.start(r, was)?;
+        self.shut(plan).inspect_err(|_| {
+            let _ = self.remove(&r.name);
+        })
     }
 
     pub(super) fn rules(&mut self, args: &[&str]) -> Result<String, String> {

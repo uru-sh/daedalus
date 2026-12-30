@@ -220,6 +220,9 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             let id = with(notes(), "app.json", "/id", json!("settings"));
             said(read(From::Own, &[("settings", id)]))
         }, "settings: Daedalus itself uses the name settings. Give this folder and its id another name, for example settings-2"),
+        (says::NOT_HELD, read(From::Own, &[("notes", app("/runs/notes/internet", json!(false)))])
+            .apps["notes"].not_held("This home"),
+            "Notes says it needs no internet. This home does not hold it back yet"),
         (says::NOT_DRAWN, {
             let mut tree = without("samples/");
             tree.insert("page.json".into(), br#"{"own": "web"}"#.to_vec());

@@ -1294,14 +1294,14 @@ fn a_boot_starts_what_ran_and_a_hand_is_put_right() {
 fn an_older_copy_never_replaces_a_newer_one() {
     let f = Fake::new();
     let mut p = plan(&[("a", app("a", 'a'))]);
-    p.homes.insert("a".into(), 3);
+    p.lives("a", 3);
     run(&f, &p).unwrap();
     let did = f.0.borrow().did.len();
-    p.homes.insert("a".into(), 2);
+    p.lives("a", 2);
     let why = run(&f, &p).unwrap_err();
     assert!(why.contains("this computer already had copy 3"), "{why}");
     assert_eq!(f.0.borrow().did.len(), did);
-    p.homes.insert("a".into(), 4);
+    p.lives("a", 4);
     run(&f, &p).unwrap();
 }
 

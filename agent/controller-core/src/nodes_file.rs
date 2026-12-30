@@ -5,7 +5,7 @@
 //! the hostname's slug, every node provider kind with its port and offer),
 //! renders the bytes with `render::nodes`, and plans the commit against the
 //! committed file's digest. The git half runs under the shared rebuild lock
-//! in the root helper's `nodes-file` verb, which checks the base again.
+//! in the root helper's `site-file` verb, which checks the base again.
 //!
 //! A committed file is never authority for enrollment or providers: it is
 //! read for its digest (the base) and for the words of a change, and a file

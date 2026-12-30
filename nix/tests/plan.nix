@@ -117,6 +117,31 @@ let
   volumes = c: c.virtualisation.oci-containers.containers.${subject}.volumes;
   start = c: c.systemd.services.podman-metube;
   stops = module: fails (changed module).system.build.toplevel.drvPath;
+  # The same home with a table of what lives where.
+  told =
+    table:
+    changed {
+      fleet.site.source = lib.mkForce (
+        pkgs.runCommand "site" { table = builtins.toJSON table; } ''
+          cp -r ${host.config.fleet.site.source} $out
+          chmod u+w $out
+          printf %s "$table" >$out/homes.json
+        ''
+      );
+    };
+  lives =
+    rows:
+    told {
+      version = 1;
+      inherit rows;
+    };
+  numberOf = c: c.fleet.plans.${c.networking.hostName}.homes."app/metube#metube";
+  away = {
+    computer = "1f0c1f0c1f0c1f0c";
+    number = 2;
+  };
+  # Why such a home is not built.
+  refusedOf = rows: map (a: a.message) (lib.filter (a: !a.assertion) (lives rows).assertions);
   other = "example.org/other:1@sha256:${lib.concatStrings (lib.replicate 64 "0")}";
 in
 assert check nixos document == document;
@@ -268,19 +293,35 @@ assert fails (
     ]
   )
 );
-# The rows the control plane reads: every name leads to something with a home.
+# What lives where is the home's table, site/homes.json: an app has the number
+# of its row, and one that lives on another computer is not built here, planned
+# or with Nix of its own. Without the file nothing moved.
+assert numberOf host.config == 1;
 assert
-  let
-    homes = host.config.fleet.export.domains.homes.data;
-  in
-  homes.homes.metube == {
-    home = host.config.networking.hostName;
-    number = 1;
-  }
-  && homes.addresses."metube.${host.config.fleet.baseDomain}".app == "metube"
-  && lib.all (a: homes.homes ? ${a.app} && homes.homes ? "door/${a.door}") (
-    lib.attrValues homes.addresses
-  );
+  numberOf (lives {
+    "app/metube#before" = {
+      computer = "first";
+      number = 3;
+    };
+  }) == 3;
+assert fails (
+  numberOf (lives {
+    "app/metube#metube" = away;
+  })
+);
+assert lib.any (lib.hasPrefix "immich lives on another computer") (refusedOf {
+  "app/immich#server" = away;
+});
+assert
+  refusedOf {
+    "app/nobody#web" = away;
+    "app/immichframe#web" = away;
+  } == [ ];
+assert fails (
+  numberOf (told {
+    version = 2;
+  })
+);
 # What puts an app on another computer: its files, its settings and where its
 # data is here. One that is not data alone has no settings, and says why.
 assert

@@ -1,20 +1,44 @@
-# The home in rows (agent/plan/src/rows.rs), made from what this machine has:
-# it is the only computer that runs apps, so everything lives here, and nothing
-# has moved yet. Nothing in this file may come from what a plan becomes.
+# The home in rows (agent/plan/src/rows.rs), made from what this machine has
+# and from the home's table of what lives where, site/homes.json. This machine
+# keeps the settings, so it is that table's `first`. Nothing in this file may
+# come from what a plan becomes.
 { lib }:
 config:
 let
   inherit (config) fleet;
   machine = config.networking.hostName;
-  # Nothing has moved, so every number is the first.
-  at = home: {
-    inherit home;
+  # The controller writes it (agent/src/controller/homes.rs), and a home where
+  # nothing moved has none.
+  file = "${fleet.site.source}/homes.json";
+  table =
+    if !builtins.pathExists file then
+      { }
+    else
+      let
+        read = builtins.fromJSON (builtins.readFile file);
+      in
+      if read.version or null == 1 then
+        read.rows
+      else
+        throw "site/homes.json is version ${
+          toString (read.version or "unknown")
+        }, and this Daedalus reads 1. Update Daedalus first";
+  # An app's row, whichever part it is named by.
+  rowOf =
+    id:
+    lib.foldl' (a: b: if b.number > a.number then b else a) {
+      computer = "first";
+      number = 1;
+    } (lib.attrValues (lib.filterAttrs (thing: _: lib.hasPrefix "app/${id}#" thing) table));
+  # What the machine itself has never moves.
+  own = {
+    home = machine;
     number = 1;
   };
   offers = name: (fleet.offers.${name}.run or null) != null;
 in
 rec {
-  inherit machine at;
+  inherit machine;
   hasDoor = offers "door";
 
   # A domain and the account that answers for it.
@@ -27,7 +51,28 @@ rec {
     ++ lib.optional (fleet.sso.issuerUrl != "") "sign-in"
     ++ lib.optional (offers "database") "database/${machine}"
     ++ lib.optional hasDoor "door/${machine}"
-  ) (_: at machine);
+  ) (_: own);
+
+  # The name of the computer an app lives on, when that is not this one.
+  elsewhere =
+    id:
+    let
+      inherit (rowOf id) computer;
+      node = lib.findFirst (n: n.id == computer) { name = "another computer"; } fleet.nodes;
+    in
+    if computer == "first" then null else node.name;
+
+  # An app of this machine, with the number of its home.
+  app =
+    id: part:
+    if elsewhere id == null then
+      {
+        "app/${id}#${part}" = own // {
+          inherit (rowOf id) number;
+        };
+      }
+    else
+      throw "${id} lives on ${elsewhere id}, so ${machine} does not run it. Take it off there first, or switch it off here";
 
   # Where the home's sign-in answers.
   signIn = lib.optional (fleet.sso.issuerUrl != "" && hasDoor) {

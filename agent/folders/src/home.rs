@@ -36,7 +36,7 @@ impl Index {
 }
 
 impl Entry {
-    /// What it is told of, and no home does yet: a page of its own, and some jobs.
+    /// What it is told of, and no home does yet: a page of its own, and some offers.
     /// And what is wrong with its page, which is not a reason to stop it.
     pub fn not_yet(&self) -> Vec<String> {
         let page = self.page.iter().filter(|p| p.own.is_some());

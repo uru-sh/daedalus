@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 
+use crate::controller::homes::{self, Homes};
 use crate::controller::{line, link, metrics_page, placed, rotation, session_host, who};
 use crate::core::config::Config;
 use crate::core::paths;
@@ -64,7 +65,11 @@ pub fn start_controller(cfg: &Config, shared: &Shared, stop: &Shutdown) -> Resul
     if cfg.keeps_own_home() {
         registry = registry.with_models_by_line();
     }
-    registry = registry.with_placed(placed::Places::open(&paths::data_dir()));
+    let homes = match cfg.keeps_own_home() {
+        true => crate::controller::home::homes(),
+        false => Homes::new(&site(), by_root),
+    };
+    registry = registry.with_placed(placed::Places::open(&paths::data_dir(), homes));
     registry = registry.with_talks(crate::line::Talks::open(&paths::data_dir()));
     // Joining by a code needs to say where the home is.
     let host = std::env::var("DAEDALUS_WEB_HOST").ok();
@@ -127,6 +132,18 @@ pub fn start_controller(cfg: &Config, shared: &Shared, stop: &Shutdown) -> Resul
     }
     parts.nodes = Some(registry);
     Ok(ControllerStart { parts, listen })
+}
+
+/// The site as NixOS says it (stacks/daedalus/controller.nix).
+fn site() -> std::path::PathBuf {
+    let site = std::env::var_os("DAEDALUS_CONTROLLER_SITE");
+    site.unwrap_or_default().into()
+}
+
+/// The table of what lives where is in the git of the site: root commits it.
+fn by_root(w: homes::Write<'_>) -> Result<(), String> {
+    let api = super::web::machines::api().ok_or("Daedalus is still starting")?;
+    api.homes_write(&w)
 }
 
 /// Signs who belongs again within a second of any change (link/registry.rs).

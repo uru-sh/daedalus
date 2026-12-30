@@ -448,7 +448,7 @@ pub(in crate::service::web) fn set_module_enabled_entry(ctx: &Context, input: Va
             return raw_j(&not_ok(&format!("{id} stays on: {why}")));
         }
         if enabled && !m.running {
-            if let Some(why) = crate::service::web::placing::elsewhere(id).await {
+            if let Some(why) = crate::service::web::placing::comes_home(id).await? {
                 return raw_j(&not_ok(&why));
             }
         }

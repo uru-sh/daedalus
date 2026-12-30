@@ -57,6 +57,11 @@ fn dir() -> PathBuf {
     crate::core::paths::data_dir().join("home")
 }
 
+/// The table of what lives on which computer, of a home without NixOS.
+pub fn homes() -> std::sync::Arc<super::homes::Homes> {
+    super::homes::Homes::new(&dir().join("site"), super::homes::plainly)
+}
+
 /// Where the pages answer: the front's way to them.
 pub fn socket() -> PathBuf {
     dir().join("private/web.sock")

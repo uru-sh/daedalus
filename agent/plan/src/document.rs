@@ -12,12 +12,12 @@
 //! something. What no runner knows fails the parse; what this runner cannot
 //! do is refused in `Runner::check`, before it has started anything.
 
-use crate::parts;
+use crate::{older, parts, rows};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Not;
 
-/// 4: a run may be `withoutInternet`.
+/// 4: a run may be `withoutInternet`, and `homes` names a part of an app.
 pub const VERSION: u32 = 4;
 
 /// Where an app that may ask the models of the home finds them: this port of
@@ -25,12 +25,12 @@ pub const VERSION: u32 = 4;
 pub const MODELS: u16 = 7790;
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "older::Written")]
 pub struct Plan {
     pub version: u32,
     pub machine: String,
-    /// What lives on it, with the number of its home there: its apps, and the
-    /// duties it has in the home. The number rises each time a home changes.
+    /// What lives on it, with the number of its home there (rows.rs): each part
+    /// of its apps, and the duties it has in the home.
     pub homes: BTreeMap<String, u32>,
     /// The time its apps go by, unless one says its own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -568,7 +568,7 @@ impl Plan {
     pub fn read(document: &serde_json::Value) -> Result<Self, String> {
         // First, so a newer document is called that and not a bad field.
         match document["version"].as_u64() {
-            // Each version so far only added words to the one before.
+            // What an older one says otherwise is translated (older.rs).
             Some(v) if (1..=VERSION.into()).contains(&v) => {}
             Some(v) if v > VERSION.into() => {
                 return Err(format!(
@@ -580,9 +580,10 @@ impl Plan {
         let plan =
             Plan::deserialize(document).map_err(|e| format!("the plan is not valid: {e}"))?;
         for (id, app) in &plan.apps {
-            if !plan.homes.contains_key(id) {
+            let away = |run: &&String| !plan.homes.contains_key(&rows::app(id, run));
+            if let Some(run) = app.runs.keys().find(away) {
                 return Err(format!(
-                    "the plan is not valid: apps.{id} does not live here"
+                    "the plan is not valid: apps.{id}.runs.{run} does not live here"
                 ));
             }
             let address = |field: &str, name: &str| {
@@ -681,10 +682,54 @@ impl Plan {
         Ok(plan)
     }
 
+    /// The number of an app's home here.
+    pub fn home_of(&self, id: &str) -> Option<u32> {
+        let its = self.homes.iter();
+        let its = its.filter(|(thing, _)| rows::app_of(thing) == Some(id));
+        its.map(|(_, number)| *number).max()
+    }
+
+    /// The app lives here with this number, every part it has now.
+    pub fn lives(&mut self, id: &str, number: u32) {
+        self.leaves(id);
+        let parts = self.apps.get(id).into_iter().flat_map(|a| a.runs.keys());
+        let parts = parts.map(|part| (rows::app(id, part), number));
+        self.homes.extend(parts.collect::<Vec<_>>());
+    }
+
+    /// The app lives here no more.
+    pub fn leaves(&mut self, id: &str) {
+        self.homes
+            .retain(|thing, _| rows::app_of(thing) != Some(id));
+    }
+
+    /// And all that lives in `now`, but for the apps that go and what this names.
+    pub fn stays(&mut self, now: &Plan, going: &BTreeSet<String>) {
+        for (id, app) in &now.apps {
+            if going.contains(id) || self.apps.contains_key(id) {
+                continue;
+            }
+            self.apps.insert(id.clone(), app.clone());
+            let its = now.homes.iter();
+            let its = its.filter(|(thing, _)| rows::app_of(thing) == Some(id));
+            self.homes.extend(its.map(|(t, n)| (t.clone(), *n)));
+        }
+        for (thing, number) in &now.homes {
+            if rows::app_of(thing).is_none() {
+                self.homes.entry(thing.clone()).or_insert(*number);
+            }
+        }
+    }
+
     /// What in this plan is an older copy than what the computer already had.
     pub fn older_than(&self, had: &Self) -> Vec<String> {
         let older = |(thing, had): (&String, &u32)| {
-            let now = self.homes.get(thing).filter(|now| *now < had)?;
+            // A newer version may name its parts otherwise.
+            let now = match rows::app_of(thing) {
+                Some(id) => self.home_of(id),
+                None => self.homes.get(thing).copied(),
+            };
+            let now = now.filter(|now| now < had)?;
             Some(format!(
                 "homes.{thing}: this is copy {now}, and this computer already had copy {had}. The newer one stays"
             ))

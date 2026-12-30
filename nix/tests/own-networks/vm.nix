@@ -75,7 +75,7 @@ let
     };
     environment.etc."daedalus/own-networks".text = c.environment.etc."daedalus/own-networks".text;
   };
-  door = quiet.fleet.offers.ingress.run;
+  door = quiet.fleet.offers.door.run;
   # The network the home's own containers share with it.
   home = "podman-network-${door}-net.service";
   itsUnit = quiet.systemd.services."podman-${door}";

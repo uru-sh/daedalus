@@ -106,6 +106,13 @@ impl Entry {
         self.manifest["private"] == true
     }
 
+    /// Its parts, by name.
+    pub fn parts(&self) -> Vec<String> {
+        records(&self.manifest["runs"])
+            .map(|(part, _)| part.clone())
+            .collect()
+    }
+
     /// What a person enters for it.
     pub fn asks(&self) -> Vec<Asks> {
         let m = &self.manifest;
@@ -239,7 +246,7 @@ impl Placing {
                 domains: self.domains.clone(),
                 addresses: BTreeMap::new(),
                 homes: [
-                    (id.to_string(), at(on)),
+                    (rows::app(id, rows::main_part(&app.manifest)), at(on)),
                     (rows::SIGN_IN.to_string(), at(server)),
                 ]
                 .into(),

@@ -27,6 +27,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::controller::folders::{folders, Folders};
+use crate::controller::homes::Table;
 use crate::controller::placing::{cannot_carry, Placing};
 use crate::core::allow::Offer;
 use crate::core::facts::hostname;
@@ -211,7 +212,7 @@ impl Starter {
             let digest = "0".repeat(64);
             let image = |pin: &str| (pin.to_owned(), format!("{pin}:1@sha256:{digest}"));
             let images = self.programs().into_keys().map(image).collect();
-            match plan("Etc/UTC".into(), &[(self, images)]) {
+            match plan("Etc/UTC".into(), &[(self, images)], &Table::default()) {
                 Ok(plan) => why = cannot_carry(&plan, "a server with NixOS"),
                 Err(no) => why.push(no.to_string()),
             }
@@ -339,11 +340,16 @@ fn chosen<'a>(
 /// What the plan calls this computer: not its own name, which a person changes.
 const MACHINE: &str = "home";
 
-fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Result<Plan> {
-    let row = || rows::Row {
-        home: MACHINE.into(),
-        number: 1,
+fn plan(
+    timezone: String,
+    chosen: &[(&Starter, BTreeMap<String, String>)],
+    table: &Table,
+) -> Result<Plan> {
+    let row = |thing: String, number| {
+        let home = MACHINE.into();
+        (thing, rows::Row { home, number })
     };
+    let app = |s: &Starter| rows::app(&s.id, rows::main_part(&s.manifest));
     let home = rows::Home {
         computers: BTreeMap::from([(
             MACHINE.into(),
@@ -356,9 +362,12 @@ fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Re
         )]),
         domains: BTreeMap::new(),
         addresses: BTreeMap::new(),
-        homes: std::iter::once("settings".to_owned())
-            .chain(chosen.iter().map(|(s, _)| s.id.clone()))
-            .map(|thing| (thing, row()))
+        homes: std::iter::once(row("settings".into(), 1))
+            .chain(
+                chosen
+                    .iter()
+                    .map(|(s, _)| row(app(s), table.of(&s.id).number)),
+            )
             .collect(),
         mail: None,
     };
@@ -459,9 +468,12 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     }
     let on = on(&site())?;
     let here: BTreeSet<_> = report.apps.iter().map(|a| a.id.clone()).collect();
-    let change = Change::of(&on, &here, &|id| known(id).is_some(), &|id| {
+    let mut change = Change::of(&on, &here, &|id| known(id).is_some(), &|id| {
         wrong(id).is_some()
     });
+    // Only what lives here is brought here.
+    let table = super::homes().table().map_err(|e| anyhow!(e))?;
+    change.put.retain(|id| table.of(id).is_first());
     if change.put.is_subset(&here) && !change.gone {
         b.problem = None;
         return Ok(false);
@@ -476,7 +488,7 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
         b.problem = lacks(&change.put, &chosen);
         return Ok(true);
     }
-    let mut put = plan(timezone(), &chosen)?;
+    let mut put = plan(timezone(), &chosen, &table)?;
     stay(&mut put, &report);
     let carry = Carry {
         put,

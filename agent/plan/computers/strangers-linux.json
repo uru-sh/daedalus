@@ -9,9 +9,9 @@
     "settings": {"home": "box", "number": 1},
     "sign-in": {"home": "box", "number": 1},
     "database/box": {"home": "box", "number": 1},
-    "stirling-pdf": {"home": "box", "number": 1},
-    "ryot": {"home": "box", "number": 1},
-    "calibre-web": {"home": "box", "number": 1}
+    "app/stirling-pdf#stirling-pdf": {"home": "box", "number": 1},
+    "app/ryot#ryot": {"home": "box", "number": 1},
+    "app/calibre-web#calibre-web": {"home": "box", "number": 1}
   },
   "apps": {
     "stirling-pdf": {

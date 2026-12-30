@@ -9,7 +9,7 @@ pub mod document;
 pub mod folder;
 pub mod manifest;
 pub mod names;
-mod older;
+pub mod older;
 pub mod parts;
 pub mod places;
 pub mod resolve;

@@ -71,7 +71,15 @@ async fn answer(ctx: &Context, pick: Option<String>) -> Reply {
             elsewhere.insert(id, why);
         }
     }
-    let pick = pick.filter(|id| !elsewhere.contains_key(id.as_str()));
+    let mut pick = pick.filter(|id| !elsewhere.contains_key(id.as_str()));
+    if let Some(id) = &pick {
+        let known = apps::ids().into_iter().find(|i| i == id);
+        let known = known.ok_or(OpError::Failed)?;
+        if let Some(why) = super::placing::comes_home(known).await? {
+            elsewhere.insert(known, why);
+            pick = None;
+        }
+    }
     let ran = tokio::task::spawn_blocking(move || {
         if let Some(id) = pick {
             apps::add(&id)?;

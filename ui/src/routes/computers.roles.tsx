@@ -6,6 +6,7 @@ import { PlaceHead } from '../components/place-head'
 import { fetchModuleSwitches } from '../server/modules'
 import { fetchMachinesFn } from '../server/nodes'
 import { fetchPlacement } from '../server/placement'
+import { fetchHomesFn } from '../server/placing'
 
 // What each device does for the others.
 
@@ -16,6 +17,7 @@ export const Route = createFileRoute('/computers/roles')({
       fetchModuleSwitches(),
       // Only for what a computer last said it was asked.
       fetchMachinesFn().catch(() => null),
+      fetchHomesFn().catch(() => null),
     ]),
   }),
   component: () => (
@@ -26,8 +28,8 @@ export const Route = createFileRoute('/computers/roles')({
         promise={Route.useLoaderData().roles}
         fallback={<RolesWaiting />}
       >
-        {([placement, switches, machines]) => (
-          <Roles placement={placement} switches={switches} machines={machines} />
+        {([placement, switches, machines, where]) => (
+          <Roles placement={placement} switches={switches} machines={machines} where={where} />
         )}
       </GuardedAwait>
     </>

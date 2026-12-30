@@ -1465,13 +1465,7 @@ impl<M: Machine> Containers<M> {
         }
         plan.machine = now.machine.clone();
         plan.timezone = now.timezone.clone();
-        let stays = |id: &String| !c.going.contains(id);
-        for (id, app) in now.apps.iter().filter(|(id, _)| stays(id)) {
-            plan.apps.entry(id.clone()).or_insert_with(|| app.clone());
-        }
-        for (thing, number) in now.homes.iter().filter(|(id, _)| stays(id)) {
-            plan.homes.entry(thing.clone()).or_insert(*number);
-        }
+        plan.stays(now, &c.going);
         plan
     }
 

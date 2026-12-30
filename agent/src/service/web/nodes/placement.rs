@@ -17,7 +17,7 @@
 //!   assignment itself is stored: `site/nodes.json` holds each
 //!   alias's binding (its computers in order, its two switches, its revision;
 //!   specs/1-site-files.md),
-//!   committed by the controller's nodes-file writer in the same way as
+//!   committed by the controller's site-file writer in the same way as
 //!   every other change to that file, so it rides the next Apply. An
 //!   assignment names the stored revision it was chosen from, and is refused
 //!   if the binding moved since. It checks each newly chosen machine:
@@ -998,7 +998,7 @@ fn table_rows(rows: Vec<super::NodeRec>) -> Vec<NodesTableRow> {
         .collect()
 }
 
-/// Record `bind` in site/nodes.json through the controller's nodes-file
+/// Record `bind` in site/nodes.json through the controller's site-file
 /// writer, which checks the revision and commits under the rebuild lock:
 /// the same writer and commit as any other change to that file, so the
 /// binding rides the next Apply. Three tries while another write lands.

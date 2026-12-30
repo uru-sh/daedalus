@@ -61,7 +61,7 @@ const BASE_FILES: [&str; 5] = [
 /// The names an Apply may write, in the order the commit subject relies on:
 /// site.json before every vault entry, the app secrets after the vault root
 /// entries, README.md and daedalus.json last. nodes.json is never one: the
-/// controller writes it (the nodes-file verb, wave 6.3.3). modules.json is
+/// controller writes it (the site-file verb, wave 6.3.3). modules.json is
 /// one, beside site.json, since the module keys left it (wave 6.5.5).
 fn managed(app_secrets: &[String]) -> Vec<String> {
     let mut m: Vec<String> = [
@@ -1053,9 +1053,10 @@ mod tests {
     }
 
     #[test]
-    fn only_managed_names_are_written_and_nodes_json_never() {
+    fn only_managed_names_are_written_and_what_the_home_writes_never() {
         let mut p = payload();
         p["files"]["nodes.json"] = json!("[]");
+        p["files"]["homes.json"] = json!("{}");
         p["files"]["../etc/passwd"] = json!("x");
         p["files"]["vault/apps/iris-env.sops"] = json!("c");
         p["files"]["vault/apps/ghost-env.sops"] = json!("c");

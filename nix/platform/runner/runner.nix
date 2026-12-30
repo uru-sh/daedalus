@@ -70,7 +70,7 @@ let
       addresses = rows.addresses (
         map rows.toAddress (rows.signIn ++ lib.optionals rows.hasDoor (lib.concatMap addressOf planned))
       );
-      homes = rows.has // lib.genAttrs planned (_: rows.at machine);
+      homes = lib.mergeAttrsList ([ rows.has ] ++ map (id: rows.app id (webOf id).run or id) planned);
       mail =
         if fleet.mail.enable then
           {
@@ -152,24 +152,30 @@ in
   };
 
   config.assertions =
-    lib.mapAttrsToList
-      (
-        id: app:
-        let
-          inherit (app) route;
-          web = fleet.webApps.${id};
-          public = route.who or "devices" != "devices";
-        in
-        {
-          assertion = !(route ? door) || web.hostname == route.name && web.exposeRemotely == public;
-          message =
-            if web.hostname != route.name then
-              "${id} answers at ${web.hostname}, and the plan says ${route.name}. Choose its name in the site (`label`), not in Nix."
-            else
-              "${id} is ${
-                lib.optionalString (!web.exposeRemotely) "not "
-              }open to the internet, and the plan says otherwise. Choose who can open it in the site, not in Nix.";
-        }
-      )
-      (lib.filterAttrs (id: app: app ? route && !(fleet.front.apps ? ${id})) fleet.plans.${machine}.apps);
+    # Every app that is on, planned or with Nix of its own.
+    map (id: {
+      assertion = rows.elsewhere id == null;
+      message = "${id} lives on ${toString (rows.elsewhere id)}, so ${machine} does not run it. Take it off there first, or switch it off here.";
+    }) (lib.filter (id: fleet.modules.${id}.enable or false) (lib.attrNames fleet.moduleDefinitions))
+    ++
+      lib.mapAttrsToList
+        (
+          id: app:
+          let
+            inherit (app) route;
+            web = fleet.webApps.${id};
+            public = route.who or "devices" != "devices";
+          in
+          {
+            assertion = !(route ? door) || web.hostname == route.name && web.exposeRemotely == public;
+            message =
+              if web.hostname != route.name then
+                "${id} answers at ${web.hostname}, and the plan says ${route.name}. Choose its name in the site (`label`), not in Nix."
+              else
+                "${id} is ${
+                  lib.optionalString (!web.exposeRemotely) "not "
+                }open to the internet, and the plan says otherwise. Choose who can open it in the site, not in Nix.";
+          }
+        )
+        (lib.filterAttrs (id: app: app ? route && !(fleet.front.apps ? ${id})) fleet.plans.${machine}.apps);
 }

@@ -16,9 +16,9 @@
     "sign-in": {"home": "server", "number": 1},
     "database/server": {"home": "server", "number": 1},
     "door/server": {"home": "server", "number": 1},
-    "stirling-pdf": {"home": "server", "number": 1},
-    "ryot": {"home": "server", "number": 1},
-    "calibre-web": {"home": "server", "number": 1}
+    "app/stirling-pdf#stirling-pdf": {"home": "server", "number": 1},
+    "app/ryot#ryot": {"home": "server", "number": 1},
+    "app/calibre-web#calibre-web": {"home": "server", "number": 1}
   },
   "apps": {
     "stirling-pdf": {

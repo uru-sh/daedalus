@@ -132,6 +132,12 @@ impl Known {
     fn processor(&self) -> Option<&str> {
         self.node.arch.as_deref().filter(|a| *a != "unknown")
     }
+
+    /// Its person lets it run apps.
+    fn runs_apps(&self) -> bool {
+        let status = self.node.status.as_ref();
+        status.is_some_and(|s| s.containers.as_ref().is_some_and(|c| c.on))
+    }
 }
 
 fn processor<'a>(all: &'a [Known], id: &str) -> Option<&'a str> {
@@ -409,6 +415,7 @@ fn decide(
     };
     let only = only.flatten();
     Ok(Put {
+        by: String::new(),
         app,
         on,
         plan,
@@ -432,7 +439,7 @@ pub(super) fn put_entry(ctx: &Context, value: Value) -> Boxed<'_> {
             let had = rows.into_iter().find(|p| p.app == asked.app);
             let (all, person) = (known(registry), person(&actor));
             let put = decide(asked, &placing, &all, had, person, wanted);
-            Ok(put.and_then(|put| record.put(registry, put)))
+            Ok(put.and_then(|put| record.put(registry, Put { by: actor, ..put })))
         });
         done(did.await?)
     })
@@ -465,22 +472,29 @@ pub(super) fn forget_entry(_: &Context, value: Value) -> Boxed<'_> {
     })
 }
 
+/// `app` is turned on at the first computer: it lives there from now on, or
+/// this is why it cannot.
+pub(super) async fn comes_home(app: &str) -> Result<Option<String>, OpError> {
+    let (app, by) = (app.to_owned(), actor()?);
+    let moved = work(move |registry, record| Ok(record.comes_home(registry, &app, &by).err()));
+    match moved.await {
+        // No record here is a home without other computers.
+        Err(OpError::Unavailable) => Ok(None),
+        said => said,
+    }
+}
+
 /// Why an app cannot be turned on at the server: another computer has it.
 pub(super) async fn elsewhere(app: &str) -> Option<String> {
     let app = app.to_owned();
-    let found = work(move |registry, record| {
-        let rows = record.all(registry).map_err(|_| OpError::Failed)?;
-        Ok(rows
-            .into_iter()
-            .find(|p| p.app == app && p.now != Now::Refused))
+    let why = work(move |registry, record| {
+        let why = record.elsewhere(registry, &app);
+        why.map_err(|_| OpError::Failed)
     });
     // No record here is a home without other computers.
-    let p = found.await.ok()??;
-    Some(format!(
-        "{} is on {}, and an app is on one computer. Delete it there first.",
-        p.name, p.computer_name
-    ))
+    why.await.ok()?
 }
 
+pub(crate) mod lives;
 #[cfg(test)]
 mod tests;

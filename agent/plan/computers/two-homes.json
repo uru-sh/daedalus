@@ -18,9 +18,9 @@
     "database/flat": {"home": "flat", "number": 1},
     "door/flat": {"home": "flat", "number": 1},
     "door/cabin": {"home": "cabin", "number": 1},
-    "stirling-pdf": {"home": "flat", "number": 1},
-    "ryot": {"home": "flat", "number": 1},
-    "calibre-web": {"home": "cabin", "number": 2}
+    "app/stirling-pdf#stirling-pdf": {"home": "flat", "number": 1},
+    "app/ryot#ryot": {"home": "flat", "number": 1},
+    "app/calibre-web#calibre-web": {"home": "cabin", "number": 2}
   },
   "apps": {
     "stirling-pdf": {

@@ -200,7 +200,7 @@ fn without(kept: &Kept, app: &str) -> Option<Kept> {
     let mut next = kept.clone();
     let plan = next.runs.as_mut()?;
     plan.apps.remove(app)?;
-    plan.homes.remove(app);
+    plan.leaves(app);
     next.left.insert(app.into(), kept.number);
     Some(next)
 }
@@ -294,7 +294,7 @@ impl Orders {
             runs: kept.runs.clone(),
             left: kept.left.clone(),
         };
-        let asks = self.may(&order);
+        let asks = self.may(&order, kept.runs.as_ref());
         if let Ok(carry) = &asks {
             let all = carry.put.apps.keys().chain(&carry.going);
             next.apps = all.chain(&carry.delete).cloned().collect();
@@ -340,8 +340,8 @@ impl Orders {
     }
 
     /// What the order asks, when it is one that can be asked at all.
-    fn may(&self, order: &Order) -> Result<Carry, String> {
-        let put = Plan::read(&order.put)
+    fn may(&self, order: &Order, here: Option<&Plan>) -> Result<Carry, String> {
+        let put = Plan::heard(&order.put, here)
             .map_err(|e| format!("{e}. Daedalus there may be older than at home."))?;
         let of_values = order.values.iter();
         let of_values = of_values.flat_map(|(app, v)| std::iter::once(app).chain(v.keys()));
@@ -545,15 +545,8 @@ impl Orders {
 /// What the home has here once `carry` is done.
 fn after(runs: Option<Plan>, carry: &Carry) -> Option<Plan> {
     let mut all = carry.put.clone();
-    for (id, app) in runs.iter().flat_map(|p| &p.apps) {
-        if !carry.going.contains(id) {
-            all.apps.entry(id.clone()).or_insert_with(|| app.clone());
-        }
-    }
-    for (thing, number) in runs.iter().flat_map(|p| &p.homes) {
-        if !carry.going.contains(thing) {
-            all.homes.entry(thing.clone()).or_insert(*number);
-        }
+    if let Some(runs) = &runs {
+        all.stays(runs, &carry.going);
     }
     (!all.apps.is_empty()).then_some(all)
 }

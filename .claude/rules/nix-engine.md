@@ -118,6 +118,7 @@ the key fails eval):
 - `site.json` `modules.enabled` (optional, id → bool) defines `fleet.modules.<id>.enable` at `mkOverride 60` — the control plane's "Switch off" on a service's page lands there; `fleet.structuralModules` (engine default: the spine) is what it refuses, and `/export/switches.json` tells the page which those are and which containers a stack owns.
 - `site.json` `modules.players` (optional, id → `[{ name, uuid, op }]`) defines `fleet.site.players.<id>` — a game server's whole roster, written from its page after the vendor resolved each name; the stack reads it (the reference host's Minecraft hands it to the running server without a restart). An id no imported module declares fails evaluation.
 - `site/apps.json` must exist (`fleet.registry.file`); `site/nodes.json` is optional and becomes `fleet.nodes` (`platform/nodes.nix`: the approved machines by id, name and what each offers; never a MAC or an address — the control plane binds MAC to name at runtime through the `nodes-dhcp` root verb and the resolver's `dhcp-hostsdir`).
+- `site/homes.json` is optional: which app lives on another computer (`nix/lib/plan/rows.nix`, `agent/src/controller/homes.rs`). An app without a row lives on this one; one whose row names another computer fails evaluation while it is on here. The control plane writes it, never by hand.
 
 Optional, null/empty by default, host-defined when wanted:
 `site/vault/modules/claude/mcp.json.sops`, `fleet.claude.mcpServers`, `site/vault/modules/hc-ping/ping-key.sops`,

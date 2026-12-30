@@ -31,7 +31,7 @@ fn report(apps: &[&str]) -> ContainersReport {
     }
 }
 
-fn computer(n: u8, name: &str, containers: Option<ContainersReport>) -> Known {
+pub(super) fn computer(n: u8, name: &str, containers: Option<ContainersReport>) -> Known {
     let status = StatusDocument {
         containers,
         ..Default::default()
@@ -50,11 +50,11 @@ fn computer(n: u8, name: &str, containers: Option<ContainersReport>) -> Known {
     }
 }
 
-fn studio() -> Known {
+pub(super) fn studio() -> Known {
     computer(1, "studio", Some(report(&[])))
 }
 
-fn on(id: &str, name: &str, now: Now) -> Placed {
+pub(super) fn on(id: &str, name: &str, now: Now) -> Placed {
     Placed {
         app: "memos".into(),
         name: "Memos".into(),

@@ -453,6 +453,7 @@ const HANDLERS: &[(&str, Handler)] = &[
     ("apps.put", super::placing::put_entry),
     ("apps.take_off", super::placing::take_off_entry),
     ("apps.forget_place", super::placing::forget_entry),
+    ("homes.list", super::placing::lives::entry),
     ("roles.list", super::infrastructure::offers_entry),
     ("accounts.list", super::infrastructure::accounts_entry),
     ("network.effective", super::connectivity::effective_entry),

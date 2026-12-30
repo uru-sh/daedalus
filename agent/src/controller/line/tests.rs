@@ -99,7 +99,7 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
     let keys = Arc::new(Keys::load(dir).unwrap());
     let registry = Registry::new(Arc::default(), Limits::default());
     let registry = registry.with_who(Arc::new(belongs::Home::open(dir, keys.clone())));
-    let placed = crate::controller::placed::Places::open(dir);
+    let placed = crate::controller::placed::Places::open(dir, orders::table(dir));
     let registry = Arc::new(registry.with_placed(placed.clone()));
     // An older home knows no such talk.
     if std::env::var(format!("{ROLE}_OLDER")).is_err() {

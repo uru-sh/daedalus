@@ -9,6 +9,9 @@
 //! | `config.toml` | `controller_address`, `controller_pin` (up to 0.48) | `settings_address`, `settings_key` |
 //! | `jobs.json`   | where each job was, which nothing read             | gone                 |
 //!
+//! The plans on the disk need no step: they are read in any words
+//! (daedalus_plan::older), and are of today when they are next written.
+//!
 //! `config.toml` is written whole beside itself and takes its place in one step,
 //! so a cut leaves all of the old or all of the new. The next start does what is
 //! left, and one more changes nothing.
@@ -25,9 +28,11 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use daedalus_core::duties::Duty;
 use daedalus_core::link::before;
+use daedalus_plan::older;
 use toml_edit::{value, Array, DocumentMut, Item};
 
 use crate::core::config::{Config, ALLOW_VERSION};
+use crate::util::{write_atomic, Access};
 
 /// `allow_version` of 0.47 to 0.51.
 const BEFORE: i64 = 2;
@@ -52,9 +57,28 @@ pub fn config(path: &Path) -> Result<()> {
     rewrite(path, forward)
 }
 
-/// The old words again, for the agent an update goes back to.
-pub fn back(path: &Path) -> Result<()> {
-    rewrite(path, backward)
+/// The old words again, for the agent an update goes back to: the config.toml
+/// at `path`, and the plans in the files beside it.
+pub fn back(path: &Path, data: &Path) -> Result<()> {
+    rewrite(path, backward)?;
+    older::FILES.iter().try_for_each(|name| {
+        let file = data.join(name);
+        plans(&file).with_context(|| format!("{}", file.display()))
+    })
+}
+
+fn plans(file: &Path) -> Result<()> {
+    let text = match std::fs::read(file) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        text => text?,
+    };
+    // One that is no JSON is for its reader to refuse.
+    let Ok(mut all) = serde_json::from_slice(&text) else {
+        return Ok(());
+    };
+    older::back(&mut all, 1);
+    write_atomic(file, &serde_json::to_vec(&all)?, Access::Private)?;
+    Ok(())
 }
 
 fn rewrite(path: &Path, change: impl Fn(&mut DocumentMut) -> bool) -> Result<()> {

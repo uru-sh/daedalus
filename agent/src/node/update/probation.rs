@@ -103,8 +103,8 @@ pub fn on_start() -> Start {
             going.save();
             // The agent that comes back reads the words it wrote.
             let config = crate::core::paths::config_path();
-            if let Err(e) = crate::node::moved::back(&config) {
-                tracing::warn!("config.toml keeps the words of today: {e:#}");
+            if let Err(e) = crate::node::moved::back(&config, &crate::core::paths::data_dir()) {
+                tracing::warn!("something here keeps the words of today: {e:#}");
             }
             let done = roll_back();
             if done.is_err() {

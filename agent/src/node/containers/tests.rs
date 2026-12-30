@@ -21,6 +21,7 @@ mod back;
 mod copies;
 mod goes;
 mod kept;
+mod memory;
 mod room;
 mod secrets;
 mod versions;
@@ -52,6 +53,9 @@ struct World {
     files: BTreeMap<String, String>,
     /// A Mac's small Linux.
     published: bool,
+    /// What it has, and the MB it does not start with any more.
+    memory: Option<AppsMemory>,
+    too_much: Option<u64>,
     places: Places,
     /// The disk mounted at a path.
     disks: BTreeMap<String, String>,
@@ -570,6 +574,20 @@ impl Machine for Fake {
     }
     fn stopping(&self) -> bool {
         false
+    }
+    fn memory(&self) -> Option<AppsMemory> {
+        self.0.borrow().memory.clone()
+    }
+    fn resize(&mut self, mb: u64) -> Result<Resized, String> {
+        self.step(|w| {
+            w.did.push(format!("linux {mb}"));
+            down(w);
+            if w.too_much.is_some_and(|no| mb >= no) {
+                return Ok(Resized::No("it did not answer".into()));
+            }
+            w.memory.as_mut().unwrap().now = mb;
+            Ok(Resized::Yes)
+        })
     }
 }
 
@@ -1350,7 +1368,10 @@ fn an_app_waits_for_the_disk_its_folder_is_on() {
 
 /// Everything stopped, and what was in memory gone.
 fn boot(f: &Fake) {
-    let mut w = f.0.borrow_mut();
+    down(&mut f.0.borrow_mut());
+}
+
+fn down(w: &mut World) {
     w.boxes.values_mut().for_each(|b| b.running = false);
     w.files.retain(|p, _| !p.starts_with("/run/"));
 }

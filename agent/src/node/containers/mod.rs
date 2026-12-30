@@ -66,12 +66,14 @@ mod change;
 mod copies;
 mod files;
 mod goes;
+pub mod memory;
 mod render;
 mod runner;
 mod state;
 pub mod tested;
 
 pub use files::*;
+pub use memory::{needs_mb, AppsMemory, Resized};
 pub use render::PORTS;
 pub use runner::{carries, Containers, Look, Machine, Ready};
 pub use state::{ContainersLast, State};
@@ -239,6 +241,9 @@ pub struct ContainersReport {
     /// What to know of apps on this computer, a sentence each.
     #[serde(default)]
     pub notes: Vec<String>,
+    /// A Mac alone: what its apps have together.
+    #[serde(default)]
+    pub memory: Option<AppsMemory>,
     pub apps: Vec<ContainerApp>,
     /// Apps that are gone, and whose data is still here.
     #[serde(default)]
@@ -269,6 +274,10 @@ pub struct ContainerApp {
     /// What it kept before an update, while that is here.
     #[serde(default)]
     pub copy: Option<ContainerCopy>,
+    /// The MB it says it needs.
+    #[cfg_attr(test, ts(type = "number"))]
+    #[serde(default)]
+    pub memory: u64,
     /// What it waits for before it starts, in a person's words.
     pub waiting: Option<String>,
     /// What it runs without here, one sentence for each.
@@ -441,6 +450,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         on: true,
         problem,
         notes: notes(),
+        memory: r.memory(),
         can_undo: r.state.previous.is_some(),
         kept: r.kept(),
         leaves: r.leaves(),
@@ -448,6 +458,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         ..Default::default()
     };
     out.notes.extend(r.state.unread.clone());
+    out.notes.extend(r.short.clone());
     if let Some(why) = full(r) {
         out.problem = Some(why);
     }
@@ -471,6 +482,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
                 bytes: c.bytes,
                 until: copies::until(c),
             }),
+            memory: needs_mb(a),
             waiting: r.waiting.get(id).cloned(),
             without: a.goes_without(),
             runs: a

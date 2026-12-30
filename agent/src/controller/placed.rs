@@ -36,6 +36,7 @@ use crate::line::talk;
 use crate::link::wire::NodeState;
 use crate::meeting::number;
 use crate::net::Sock;
+use crate::node::containers::needs_mb;
 use crate::node::front::line;
 use crate::orders::{step, Order, Said, Stand, SAID};
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
@@ -91,6 +92,9 @@ struct Row {
     /// What it runs, to see that the catalog has another now (`mark`).
     #[serde(default)]
     mark: String,
+    /// The MB it says it needs.
+    #[serde(default)]
+    memory: u64,
     order: Option<Waiting>,
     /// Why the last choice was refused, in the computer's words.
     #[serde(default)]
@@ -139,6 +143,8 @@ pub struct Placed {
     pub now: Now,
     /// Its data is there.
     pub data: bool,
+    /// The other apps there are away for a moment when it leaves, or comes back.
+    pub others_wait: bool,
     /// What it kept goes with it.
     pub deleting: bool,
     /// The computer may have heard the last choice: it can be changed, not
@@ -259,6 +265,7 @@ impl Places {
             done: had.map_or(0, |r| r.done),
             entered: had.map(|r| r.entered.clone()).unwrap_or_default(),
             mark: mark(&put.plan, &put.app),
+            memory: needs_mb(app),
             on: put.on,
             order: Some(Waiting {
                 number,
@@ -321,6 +328,7 @@ impl Places {
         let rows = self.held().rows()?.clone();
         let doing = self.doing.lock_ok().clone();
         let line = registry.line();
+        let nodes = registry.list();
         let row = |(app, r): (String, Row)| {
             let name = called(registry, &r.on);
             let at_it = doing.get(&app).cloned();
@@ -332,7 +340,13 @@ impl Places {
                 None if r.data => Now::Off,
                 None => Now::Refused,
             };
+            let key = hex::encode(r.on.key.0);
+            let there = nodes
+                .iter()
+                .find(|n| n.public_key.eq_ignore_ascii_case(&key));
+            let there = there.and_then(|n| n.status.as_ref()?.containers.as_ref());
             Placed {
+                others_wait: there.is_some_and(|c| c.others_wait(&app, r.memory)),
                 gone: name.is_none(),
                 computer_name: name.unwrap_or_else(|| r.on.name.clone()),
                 reached: line.as_ref().is_some_and(|l| l.held(&r.on.key.0).is_some()),

@@ -38,6 +38,15 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 - **The clock** is given on waking and every minute.
 - **One image runs or the one before it does.** Another fingerprint is another
   image. One that does not come up is refused and the last one runs again.
+- **Its memory follows the apps**: what they say they need (`memoryMb`) and 0.5 GB, never
+  less than a quarter of the Mac (2 to 4 GB), never more than half. Apple's library gives
+  a running Linux no more, so another size is another start and every app is away for it: the
+  pages say so before the yes. Images are downloaded first. It grows for an app that
+  needs it and shrinks when one leaves, never because an app did not start: that one
+  is tried again, and would take the others away each time.
+- **The size that worked is kept** (`size.json`), written only once the Linux is up with it. A
+  size that does not start is given up, with the reason, for the one before, and is not tried
+  again until Daedalus starts again.
 
 ## Remove
 

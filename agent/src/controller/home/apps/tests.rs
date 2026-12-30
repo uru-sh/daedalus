@@ -1,6 +1,7 @@
 use super::whose::{older, theirs, WERE_OURS};
 use super::*;
 use crate::node::containers::tested::on;
+use crate::node::containers::AppsMemory;
 
 fn site() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
@@ -311,6 +312,41 @@ fn a_server_says_the_same_of_its_apps() {
     assert_eq!(runs.problem, None);
     assert_eq!((coming.stands, &coming.address), (Stands::Coming, &None));
     assert_eq!(coming.problem.as_deref(), Some("It did not work"));
+}
+
+/// Before the yes: a Mac that needs more memory for one more starts the others again.
+#[test]
+fn an_app_says_that_the_others_are_away_for_it() {
+    let Some([one, other]) = two() else { return };
+    let app = serde_json::from_value(json!({
+        "id": one, "name": one, "waiting": null, "addresses": [], "runs": [],
+    }));
+    let mut here = ContainersReport {
+        apps: vec![app.unwrap()],
+        ..nothing()
+    };
+    let said = |here: &ContainersReport| {
+        let home = page(Stand {
+            wanted: [one.to_string()].into(),
+            runs: [one.to_string()].into(),
+            doing: None,
+            problem: None,
+            report: here,
+            stops: None,
+            server: false,
+            address: &|_| None,
+        });
+        let of = |id: &str| home.apps.iter().find(|a| a.id == id).unwrap().others_wait;
+        (of(one), of(other))
+    };
+    assert_eq!(said(&here), (false, false), "no Mac");
+    here.memory = Some(AppsMemory {
+        apps: 2048,
+        ..AppsMemory::of(8 << 30)
+    });
+    assert_eq!(said(&here), (false, true));
+    here.apps.clear();
+    assert_eq!(said(&here), (false, false), "nobody is there");
 }
 
 /// A wrong folder holds nobody up: its app stays as it runs, and the runner is

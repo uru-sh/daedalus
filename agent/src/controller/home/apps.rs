@@ -110,6 +110,8 @@ pub struct HomeApp {
     pub problem: Option<String>,
     /// What this home does not do for it yet.
     pub says: Vec<String>,
+    /// The other apps are away for a moment while it is added (containers/memory.rs).
+    pub others_wait: bool,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -594,8 +596,9 @@ pub fn own(shared: &Shared) -> Result<OwnHome> {
     let mut home = page(Stand {
         wanted,
         runs: runs.clone(),
-        doing: report.doing,
-        problem: problem.or(report.problem),
+        doing: report.doing.clone(),
+        problem: problem.or(report.problem.clone()),
+        report: &report,
         stops: checks::stops(Offer::Apps),
         server: false,
         address: &address,
@@ -635,6 +638,7 @@ fn unread(
             says: Vec::new(),
             download: 0,
             memory: 0,
+            others_wait: false,
             stands: if runs { Stands::Runs } else { Stands::Offered },
             address: address(&id).filter(|_| runs),
             id,
@@ -657,6 +661,7 @@ pub fn on_server(of: Server) -> OwnHome {
         runs: of.runs,
         doing: of.doing,
         problem: of.problem,
+        report: &ContainersReport::default(),
         stops: None,
         server: true,
         address: &|id| Some(format!("http://{id}.localhost")),
@@ -704,6 +709,8 @@ struct Stand<'a> {
     runs: BTreeSet<String>,
     doing: Option<String>,
     problem: Option<String>,
+    /// What runs here; empty on a server.
+    report: &'a ContainersReport,
     stops: Option<String>,
     server: bool,
     address: &'a dyn Fn(&str) -> Option<String>,
@@ -744,6 +751,7 @@ fn page(of: Stand<'_>) -> OwnHome {
             says: s.says.clone(),
             icon: icon_of(&s.id),
             download: sizes.sum::<u64>().div_ceil(1_000_000),
+            others_wait: stands == Stands::Offered && of.report.others_wait(&s.id, s.memory_mb),
             memory: s.memory_mb,
             stands,
         }

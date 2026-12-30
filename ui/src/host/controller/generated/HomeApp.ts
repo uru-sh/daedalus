@@ -21,4 +21,8 @@ problem: string | null,
 /**
  * What this home does not do for it yet.
  */
-says: Array<string>, };
+says: Array<string>, 
+/**
+ * The other apps are away for a moment while it is added (containers/memory.rs).
+ */
+othersWait: boolean, };

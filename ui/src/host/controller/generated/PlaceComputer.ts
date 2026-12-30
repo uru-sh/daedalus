@@ -11,4 +11,8 @@ reached: boolean,
 /**
  * Why it cannot have the app.
  */
-why: string | null, };
+why: string | null, 
+/**
+ * Its other apps are away for a moment while this one is added.
+ */
+othersWait: boolean, };

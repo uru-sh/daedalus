@@ -413,7 +413,36 @@ fn an_app_that_needs_more_memory_than_there_is_is_told_so() {
     assert_eq!(wrong(&adding(&m, &janitorr(GB), GB)), None);
     assert!(wrong(&adding(&m, &janitorr(GB), GB + MB))
         .unwrap()
-        .contains("1023 MB free"));
+        .contains("2 GB for all its apps, and 1.1 GB of it is taken"));
+}
+
+/// A Mac says what its apps can have at most, whatever they have now.
+#[test]
+fn an_app_too_big_for_a_mac_is_told_the_numbers() {
+    let of = |gb| {
+        let mut m = mac(M1, TAHOE, 100 * GB);
+        let all = crate::node::containers::AppsMemory::of(gb * GB);
+        m.memory_for_apps = Some(all.for_apps() * MB);
+        m
+    };
+    let photos = |mb| Added {
+        names: vec!["Photos".into()],
+        memory: mb * MB,
+    };
+    let why = |gb, mb, kept| wrong(&adding(&of(gb), &photos(mb), kept * MB));
+    assert_eq!(why(8, 3200, 384), None);
+    assert_eq!(
+        why(8, 3200, 385).unwrap(),
+        "Photos needs 3.2 GB of memory. This Mac has 3.5 GB for all its apps, and 385 MB of it is \
+         taken. Turn off another app, and try again."
+    );
+    assert_eq!(
+        why(8, 5760, 0).unwrap(),
+        "Photos needs 5.7 GB of memory. This Mac has 3.5 GB for all its apps. Use a computer with \
+         more memory."
+    );
+    assert_eq!((why(16, 5760, 1920), why(48, 5760, 18_304)), (None, None));
+    assert!(why(16, 5760, 1921).is_some() && why(48, 5760, 18_305).is_some());
 }
 
 #[test]

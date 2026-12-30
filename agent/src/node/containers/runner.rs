@@ -31,8 +31,8 @@
 use super::render::{self, Here, Rendered, MACHINE, REVISION};
 use super::state::{nothing, Copied, Made, Stage, State};
 use super::tested::{self, Tested};
-use super::Carry;
-use crate::node::checks::{self, Added, Layer, MB};
+use super::{AppsMemory, Carry, Resized};
+use crate::node::checks::{self, Layer};
 use daedalus_pins::List;
 use daedalus_plan::document::{
     App, Checked, Filled, Folder, Need, Observed, Plan, Probe, Run, Runner, Source,
@@ -193,6 +193,15 @@ pub trait Machine {
     }
     /// A GET of `path` came back under 500 (`Containers::at`).
     fn answers(&mut self, at: &str, path: &str) -> bool;
+    /// What the small Linux of a Mac has and can have; None where there is none.
+    fn memory(&self) -> Option<AppsMemory> {
+        None
+    }
+    /// Start it again with `mb`, or as it was. Every app is down then. An error:
+    /// it does not run at all.
+    fn resize(&mut self, _mb: u64) -> Result<Resized, String> {
+        Ok(Resized::Yes)
+    }
     fn sleep(&mut self, time: Duration);
     /// The service stops, or the switch went off: leave everything as it is.
     fn stopping(&self) -> bool;
@@ -219,6 +228,11 @@ pub struct Containers<M> {
     pids: Vec<u32>,
     /// How often each container ended lately.
     crashes: BTreeMap<String, Crashes>,
+    /// A size a Mac's small Linux did not start with, and why: not tried again
+    /// before Daedalus starts again.
+    pub(super) refused: Option<(u64, String)>,
+    /// The apps have less memory than they ask for, and why.
+    pub short: Option<String>,
     /// What was asked last could not be downloaded, because nobody answered.
     pub offline: bool,
 }
@@ -365,6 +379,8 @@ impl<M: Machine> Containers<M> {
             tested: crate::node::tested::list(),
             pids: Vec::new(),
             crashes: BTreeMap::new(),
+            refused: None,
+            short: None,
             offline: false,
         }
     }
@@ -835,29 +851,6 @@ impl<M: Machine> Containers<M> {
         self.save()
     }
 
-    /// The apps of `plan` that are new here, or have another image or more
-    /// memory than they had, with the memory they say they need more; and what
-    /// was given before and stays.
-    pub(super) fn added(&self, plan: &Plan) -> (Added, u64) {
-        let memory = |a: &App| -> u64 {
-            let limits = a.runs.values().filter_map(|r| r.limits.as_ref());
-            limits.filter_map(|l| l.memory_mb).sum::<u64>() * MB
-        };
-        let images =
-            |a: &App| -> BTreeSet<String> { a.runs.values().map(|r| r.image.clone()).collect() };
-        let (mut added, mut kept) = (Added::default(), 0);
-        for (id, app) in &plan.apps {
-            let had = self.state.current.as_ref().and_then(|p| p.apps.get(id));
-            let (now, before) = (memory(app), had.map_or(0, memory));
-            kept += now.min(before);
-            if had.is_none_or(|h| images(h) != images(app)) || now > before {
-                added.names.push(app.name.clone());
-                added.memory += now.saturating_sub(before);
-            }
-        }
-        (added, kept)
-    }
-
     /// Whether this computer has what the apps `plan` adds need, before
     /// anything of them is here. One that only takes apps away is not asked.
     pub fn may_add(&mut self, plan: &Plan) -> Result<(), String> {
@@ -1065,6 +1058,7 @@ impl<M: Machine> Containers<M> {
         plan: &Plan,
         wait: bool,
     ) -> Result<BTreeSet<(String, String)>, String> {
+        self.follow(plan, wait)?;
         let mut touched = BTreeSet::new();
         let mut todo = Vec::new();
         if wait {
@@ -1408,7 +1402,9 @@ impl<M: Machine> Containers<M> {
     /// Finish what an interruption left: a plan half applied is taken back.
     /// True when there was one.
     pub fn recover(&mut self) -> Result<bool, String> {
-        self.finish_removing()?;
+        if self.finish_removing()? {
+            self.smaller();
+        }
         let interrupted = self.state.next.is_some();
         if interrupted {
             self.back(false)?;

@@ -98,7 +98,8 @@ pub struct Here {
     /// A Mac alone: macOS lets it run a small Linux.
     pub virtualization: Option<bool>,
     pub memory: Option<u64>,
-    /// What apps may still take: on a Mac, all its small Linux gets.
+    /// What apps may still take: on a Mac, all they can have
+    /// together.
     pub memory_for_apps: Option<u64>,
     /// Free where apps are kept.
     pub disk: Option<u64>,
@@ -123,6 +124,19 @@ fn size(n: u64, up: bool) -> String {
     let (unit, word) = if n >= GB { (GB, "GB") } else { (MB, "MB") };
     let whole = if up { n.div_ceil(unit) } else { n / unit };
     format!("{whole} {word}")
+}
+
+/// The same with one digit after the point, for a Mac: it has little to share.
+pub fn tenths(n: u64, up: bool) -> String {
+    if n < GB {
+        return size(n, up);
+    }
+    let all = n * 10;
+    let tenths = if up { all.div_ceil(GB) } else { all / GB };
+    match tenths % 10 {
+        0 => format!("{} GB", tenths / 10),
+        some => format!("{}.{some} GB", tenths / 10),
+    }
 }
 
 /// What is asked of a check: who asks, what for, and what to do when it fails.
@@ -232,27 +246,51 @@ impl Added {
 }
 
 /// Before anything of it is here: all that apps need, and the memory these say
-/// they do. `kept` is what the apps that stay were given; on a Mac all of them
-/// share one part of its memory, which nothing outside can look into.
+/// they do. `kept` is what the apps that stay were given. On a Mac all of them
+/// share what its small Linux can get (containers/memory.rs).
 pub fn adding(here: &Here, added: &Added, kept: u64) -> Vec<Check> {
     let mut all = look(Offer::Apps, here);
     if added.memory > 0 {
-        let taken = if here.kind == Kind::Mac { kept } else { 0 };
-        let free = here.memory_for_apps.map(|m| m.saturating_sub(taken));
-        all.push(check(
-            here,
-            Ask {
-                id: "memory",
-                name: "Memory",
-                who: &added.who(),
-                needs: format!("{} of free memory", size(added.memory, true)),
-                found: free.map(|f| format!("{} free", size(f, false))),
-                ok: free.is_some_and(|f| f >= added.memory),
-                todo: "Turn off another app, and try again.",
-            },
-        ));
+        all.push(match here.kind {
+            Kind::Mac => shared(here, added, kept),
+            Kind::Linux | Kind::Windows => check(
+                here,
+                Ask {
+                    id: "memory",
+                    name: "Memory",
+                    who: &added.who(),
+                    needs: format!("{} of free memory", size(added.memory, true)),
+                    found: (here.memory_for_apps).map(|f| format!("{} free", size(f, false))),
+                    ok: here.memory_for_apps.is_some_and(|f| f >= added.memory),
+                    todo: "Turn off another app, and try again.",
+                },
+            ),
+        });
     }
     all
+}
+
+fn shared(here: &Here, added: &Added, kept: u64) -> Check {
+    let all = here.memory_for_apps;
+    let taken = match kept {
+        0 => String::new(),
+        kept => format!(", and {} of it is taken", tenths(kept, true)),
+    };
+    check(
+        here,
+        Ask {
+            id: "memory",
+            name: "Memory",
+            who: &added.who(),
+            needs: format!("{} of memory", tenths(added.memory, true)),
+            found: all.map(|all| format!("{} for all its apps{taken}", tenths(all, false))),
+            ok: all.is_some_and(|all| all >= added.memory + kept),
+            todo: match all.is_some_and(|all| all < added.memory) {
+                true => "Use a computer with more memory.",
+                false => "Turn off another app, and try again.",
+            },
+        },
+    )
 }
 
 /// The disk an added app takes: what its images download, unpacked beside it,

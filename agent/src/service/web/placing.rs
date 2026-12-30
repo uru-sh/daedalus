@@ -16,6 +16,7 @@ use crate::controller::link::Registry;
 use crate::controller::placed::{mark, Computer, Now, Placed, Places, Put};
 use crate::controller::placing::{Asks, Placing, There};
 use crate::link::wire::NodeState;
+use crate::node::containers::{needs_mb, ContainersReport};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_store::Store;
 use serde::{Deserialize, Serialize};
@@ -93,6 +94,8 @@ pub(crate) struct Offered {
     reached: bool,
     /// Why it cannot have the app.
     why: Option<String>,
+    /// Its other apps are away for a moment while this one is added.
+    others_wait: bool,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -131,6 +134,10 @@ impl Known {
     /// None while the computer has not said it.
     fn processor(&self) -> Option<&str> {
         self.node.arch.as_deref().filter(|a| *a != "unknown")
+    }
+
+    fn apps(&self) -> Option<&ContainersReport> {
+        self.node.status.as_ref()?.containers.as_ref()
     }
 }
 
@@ -185,10 +192,7 @@ fn why_not(k: &Known, only: Option<Option<i64>>) -> Option<String> {
 
 /// A computer that runs the app without the home having put it there.
 fn runs_at(all: &[Known], app: &str, placed: Option<&Placed>) -> Option<String> {
-    let has = |k: &&Known| {
-        let apps = k.node.status.as_ref().and_then(|s| s.containers.as_ref());
-        apps.is_some_and(|c| c.apps.iter().any(|a| a.id == app))
-    };
+    let has = |k: &&Known| k.apps().is_some_and(|c| c.apps.iter().any(|a| a.id == app));
     let mut there = all.iter().filter(has);
     let other = there.find(|k| placed.is_none_or(|p| p.computer != k.node.id))?;
     Some(other.name.clone())
@@ -219,6 +223,19 @@ fn places(
         _ => false,
     };
     let only = entry.private().then_some(person);
+    let mb = plan
+        .as_ref()
+        .ok()
+        .and_then(|p| p.apps.get(app))
+        .map_or(0, needs_mb);
+    let computers = all.iter().map(|k| Offered {
+        id: k.node.id.clone(),
+        name: k.name.clone(),
+        reached: k.reached,
+        why: why_not(k, only),
+        others_wait: k.apps().is_some_and(|c| c.others_wait(app, mb)),
+    });
+    let computers = computers.collect();
     Some(AppPlaces {
         app: app.into(),
         name: entry.name().into(),
@@ -231,15 +248,7 @@ fn places(
         asks,
         placed,
         newer,
-        computers: all
-            .iter()
-            .map(|k| Offered {
-                id: k.node.id.clone(),
-                name: k.name.clone(),
-                reached: k.reached,
-                why: why_not(k, only),
-            })
-            .collect(),
+        computers,
     })
 }
 

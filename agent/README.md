@@ -837,7 +837,8 @@ what it was tried on.
 - **Added only where there is room.** Before anything is pulled, a new or
   changed app is held against the memory it says it needs (its parts'
   `memoryMb`) and the disk its images take, which their registry says. The
-  disk is asked again before it starts.
+  disk is asked again before it starts. A Mac is asked for what its small Linux
+  could have, not for what it has.
 - **Refused before anything is pulled**, by field: what a plan asks that this
   cannot do (a header that says who signed in, an isolated address, a
   database, mail, another app to wait for), a person's folder nobody has
@@ -887,7 +888,8 @@ what it was tried on.
   with no build for this processor is refused before anything is downloaded.
 - **On a Mac** podman is in one small Linux the agent brings, updates and removes
   by itself ([macos/linux/README.md](macos/linux/README.md)); all of the above
-  holds there. Apple silicon and macOS 26. "Start here" switches
+  holds there. Apple silicon and macOS 26. Its memory follows the apps
+  (`src/node/containers/memory.rs`). "Start here" switches
   apps on with the rest of the home; elsewhere `containers on` does.
 - `containers remove` (Mac) removes what the apps kept too.
 - **Root gives it a plan** with `containers check` and `containers apply`, or the
@@ -1023,7 +1025,7 @@ macOS:
 /Library/Application Support/daedalus-agent/tunnel.toml          its WireGuard config (root's, 0600); absent: no tunnel
 /Library/Application Support/daedalus-agent/run/{agent,santree}.sock
 /Library/Application Support/daedalus-agent/containers/          apps in containers: the switch (on), state.json, secrets/
-/Library/Application Support/daedalus-agent/linux/               the small Linux: images/, machine.json, own/ (the operator's: data.img is what the apps have)
+/Library/Application Support/daedalus-agent/linux/               the small Linux: images/, machine.json, size.json, own/ (the operator's: data.img is what the apps have)
 /Library/LaunchDaemons/me.toscanini.daedalus-agent.plist         the service's job
 /Library/LaunchAgents/me.toscanini.daedalus-agent-tray.plist     the app's job
 /Applications/Daedalus Agent.app                                 the user's copy: opening it shows the window, or installs; the app keeps it at the installed version

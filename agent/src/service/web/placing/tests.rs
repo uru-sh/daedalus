@@ -3,7 +3,7 @@
 use super::*;
 use crate::controller::placing::tests::catalog;
 use crate::core::status::StatusDocument;
-use crate::node::containers::{ContainerApp, ContainersReport};
+use crate::node::containers::{AppsMemory, ContainerApp, ContainersReport};
 
 fn report(apps: &[&str]) -> ContainersReport {
     let app = |id: &&str| ContainerApp {
@@ -12,6 +12,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         copy: None,
         id: id.to_string(),
         name: id.to_string(),
+        memory: 0,
         waiting: None,
         without: vec![],
         runs: vec![],
@@ -23,6 +24,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         problem: None,
         doing: None,
         notes: vec![],
+        memory: None,
         apps: apps.iter().map(app).collect(),
         kept: vec![],
         leaves: vec![],
@@ -65,6 +67,7 @@ fn on(id: &str, name: &str, now: Now) -> Placed {
         reached: true,
         now,
         data: now != Now::Refused,
+        others_wait: false,
         deleting: false,
         sent: true,
         refused: None,
@@ -270,6 +273,11 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
     );
 }
 
+/// The computers an app that is nowhere yet, or is `had`, can be on.
+fn offered(all: &[Known], had: Option<Placed>) -> AppPlaces {
+    places("memos", &catalog(), all, had, Some(1)).unwrap()
+}
+
 #[test]
 fn the_page_says_when_the_catalog_has_another_version() {
     let all = [studio()];
@@ -278,7 +286,7 @@ fn the_page_says_when_the_catalog_has_another_version() {
             mark,
             ..on("c1", "studio", Now::Runs)
         };
-        places("memos", &catalog(), &all, Some(had), Some(1)).unwrap()
+        offered(&all, Some(had))
     };
     let same = catalog().plan("memos", "studio", None, &[]).unwrap();
     assert!(!had(mark(&same, "memos")).newer);
@@ -301,4 +309,27 @@ fn a_record_nobody_can_read_turns_no_app_on_here() {
     assert_eq!(says("another", Now::Runs), None);
     let unread = not_here(&app, Err("It cannot be read.".into()));
     assert_eq!(unread.as_deref(), Some("It cannot be read."));
+}
+
+/// Before the yes: a Mac that needs more memory for it starts the others again.
+#[test]
+fn the_page_says_when_the_other_apps_are_away_for_it() {
+    let said = |apps: &[&str], now| {
+        let memory = AppsMemory {
+            least: 2048,
+            most: 4096,
+            now,
+            apps: now,
+        };
+        let containers = ContainersReport {
+            memory: Some(memory),
+            ..report(apps)
+        };
+        let all = [computer(1, "studio", Some(containers)), studio()];
+        let at = offered(&all, None);
+        (at.computers[0].others_wait, at.computers[1].others_wait)
+    };
+    assert_eq!(said(&["notes"], 2048), (true, false));
+    assert_eq!(said(&["notes"], 4096), (false, false), "it cannot grow");
+    assert_eq!(said(&[], 2048), (false, false), "nobody is there");
 }

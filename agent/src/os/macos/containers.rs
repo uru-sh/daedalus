@@ -21,8 +21,8 @@ use crate::net::Sock;
 use crate::node::containers::calls::{Call, COMES, WAITS};
 use crate::node::containers::{
     answers, dir, forget_secrets, load, made, mint_secret, note_made, places, save, save_places,
-    secret, secret_path, switched_on, with_secrets, Look, Machine, Ready, State, BASE, FILES,
-    PRIVATE,
+    secret, secret_path, switched_on, with_secrets, AppsMemory, Look, Machine, Ready, Resized,
+    State, BASE, FILES, PRIVATE,
 };
 use crate::os::unix::look_at;
 use crate::util::{LockExt, Shutdown};
@@ -106,9 +106,9 @@ pub struct Podman {
 
 /// What a person should know of apps on this Mac.
 pub fn notes() -> Vec<String> {
-    let gb = super::linux::memory_mb(super::memory_bytes().unwrap_or(0)) / 1024;
+    let most = Linux::new().memory().for_apps_said();
     vec![
-        format!("Apps on this Mac use up to {gb} GB of memory together. macOS has it back when the last one is off."),
+        format!("Apps on this Mac get the memory they ask for, up to {most} together. macOS has it back when the last one is off."),
         "Apps stop while this Mac sleeps. After a restart, sign in once.".into(),
     ]
 }
@@ -126,13 +126,13 @@ impl Podman {
     /// The Linux up, with the folders picked and the ports in use.
     pub fn setup(&mut self) -> Result<(), String> {
         self.leaving = false;
-        self.raise()
+        self.raise(None)
     }
 
-    fn raise(&mut self) -> Result<(), String> {
+    fn raise(&mut self, tried: Option<u64>) -> Result<(), String> {
         let stopping = || self.stop.is_stopped() || (!self.leaving && !switched_on());
         let folders = shared(&places()?);
-        let up = self.linux.raise(&folders, self.leaving, &stopping);
+        let up = self.linux.raise(&folders, tried, self.leaving, &stopping);
         // One that never answered was not met: `ask` waits for it.
         self.start = up.is_ok().then(|| self.linux.start_of()).flatten();
         let folders = up?;
@@ -154,12 +154,12 @@ impl Podman {
     ) -> Result<T, String> {
         // Switched off just as it starts: its socket is there before it answers.
         if self.leaving && self.linux.running() && self.linux.start_of() != self.start {
-            self.raise()?;
+            self.raise(None)?;
         }
         for _ in 0..2 {
             let stopping = || self.stop.is_stopped() || (!self.leaving && !switched_on());
             match self.linux.call(call, limit, &stopping) {
-                Err(Off::NotThere) => self.raise()?,
+                Err(Off::NotThere) => self.raise(None)?,
                 Err(Off::Said(why)) => return Err(why),
                 Ok(v) => return Ok(v),
             }
@@ -170,6 +170,7 @@ impl Podman {
     /// Nothing is to run: the Linux stops.
     pub fn resting(&mut self) -> Result<bool, String> {
         self.linux.stop()?;
+        self.linux.least()?;
         Ok(true)
     }
 
@@ -324,7 +325,7 @@ impl Machine for Podman {
     fn save_places(&mut self, places: &Places) -> Result<(), String> {
         save_places(places)?;
         if self.linux.running() {
-            self.raise()?;
+            self.raise(None)?;
         }
         Ok(())
     }
@@ -430,6 +431,21 @@ impl Machine for Podman {
 
     fn answers(&mut self, at: &str, path: &str) -> bool {
         answers(at, path)
+    }
+
+    fn memory(&self) -> Option<AppsMemory> {
+        Some(self.linux.memory())
+    }
+
+    fn resize(&mut self, mb: u64) -> Result<Resized, String> {
+        let up = self.raise(Some(mb));
+        let Err(why) = up.and_then(|()| self.linux.works_with(mb)) else {
+            return Ok(Resized::Yes);
+        };
+        if self.stopping() {
+            return Err(why);
+        }
+        self.raise(None).map(|()| Resized::No(why))
     }
 
     fn sleep(&mut self, time: Duration) {

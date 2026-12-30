@@ -140,6 +140,11 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                   {c.why ?? 'Asleep or off. It starts there when it is back.'}
                 </span>
               )}
+              {c.why === null && c.othersWait && (
+                <span className="block text-ui">
+                  Your other apps there are away for a moment while it is added.
+                </span>
+              )}
             </span>
             {c.why === null && (
               <Button

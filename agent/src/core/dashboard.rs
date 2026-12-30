@@ -125,6 +125,7 @@ pub fn sample() -> Dashboard {
                     }),
                 }),
                 copy: None,
+                memory: 512,
                 waiting: None,
                 without: Vec::new(),
                 runs: vec![crate::node::containers::ContainerRun {

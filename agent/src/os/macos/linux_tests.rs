@@ -1,10 +1,23 @@
 use super::*;
 
+/// The size that worked is the one it starts with; a Mac with none kept, and
+/// one from before sizes were kept, has the least.
 #[test]
-fn the_memory_is_modest() {
-    for (mac, linux) in [(8, 2), (12, 3), (16, 4), (48, 4), (512, 4)] {
-        assert_eq!(memory_mb(mac * GB), linux * 1024, "{mac} GB");
-    }
+fn the_size_that_worked_is_kept_and_forgotten() {
+    let dir = std::env::temp_dir().join(format!("daedalus-size-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let linux = Linux { dir: dir.clone() };
+    let all = AppsMemory::of(crate::os::memory_bytes().unwrap());
+    assert_eq!(linux.memory(), all);
+    linux.works_with(all.most).unwrap();
+    assert_eq!(linux.memory().now, all.most);
+    // From a Mac with more.
+    linux.works_with(all.most * 2).unwrap();
+    assert_eq!(linux.memory().now, all.most);
+    linux.least().unwrap();
+    linux.least().unwrap();
+    assert_eq!(linux.memory(), all);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

@@ -24,6 +24,9 @@ export function Choices({
   const { run, busy, error, what } = useAction()
   const [asked, setAsked] = useState<Asked | null>(null)
   const { app, name, computerName: on } = p
+  // A Mac starts its other apps again to give them more memory, or less.
+  const away =
+    p.now === 'runs' && p.othersWait ? ` Your other apps on ${on} are away for a moment.` : ''
   const put = () =>
     run(() => putAppFn({ data: { app, computer: p.computer, values: {} } }), {
       onDone: onChanged,
@@ -42,7 +45,7 @@ export function Choices({
   const deleting = () =>
     setAsked({
       title: `Delete ${name} and its data?`,
-      detail: `Everything ${name} keeps on ${on} goes with it. There is no copy, and it cannot be brought back.`,
+      detail: `Everything ${name} keeps on ${on} goes with it. There is no copy, and it cannot be brought back.${away}`,
       yes: 'Delete it',
       go: () => off(true),
     })
@@ -81,7 +84,7 @@ export function Choices({
               p.sent || p.data
                 ? setAsked({
                     title: `Take ${name} off ${on}?`,
-                    detail: `It stops there. Its data stays on ${on}, and ${name} has it again when you run it there again.`,
+                    detail: `It stops there. Its data stays on ${on}, and ${name} has it again when you run it there again.${away}`,
                     yes: 'Take it off',
                     go: () => off(false),
                   })
@@ -91,6 +94,11 @@ export function Choices({
           </>
         )}
       </div>
+      {p.now === 'off' && p.othersWait && (
+        <p className="mt-2 mb-0 text-ui">
+          {`Your other apps on ${on} are away for a moment when you run it again.`}
+        </p>
+      )}
       {error !== null && (
         <p role="alert" className="mt-2 mb-0 text-danger-ink text-ui">
           {error}

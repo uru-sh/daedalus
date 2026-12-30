@@ -132,6 +132,11 @@ function AppRow({
             of memory
           </p>
         )}
+        {stands === 'offered' && app.othersWait && problem === null && (
+          <p className="m-0 mt-1 text-note">
+            Your other apps are away for a moment while it is added.
+          </p>
+        )}
         {stands === 'runs' && address === null && (
           <p className="m-0 mt-1 text-note">
             It runs. Open it from Daedalus on your phone, or on a computer you added.

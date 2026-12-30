@@ -13,10 +13,16 @@ const BAYER = [
 export const bayer = (x: number, y: number): number =>
   ((BAYER[(y % 8) * 8 + (x % 8)] ?? 0) + 0.5) / 64
 
-type Pen = (ink: 'ink' | 'gold' | 'muted', x: number, y: number, w?: number, h?: number) => void
+export type Pen = (
+  ink: 'ink' | 'gold' | 'muted' | 'bad',
+  x: number,
+  y: number,
+  w?: number,
+  h?: number,
+) => void
 
 /** Drawn again when its place gets another width and when the page turns light or dark. */
-function Drawn({
+export function Drawn({
   rows,
   label,
   draw,
@@ -46,7 +52,7 @@ function Drawn({
     c.height = rows
     const said = getComputedStyle(document.documentElement)
     const of = (name: string) => resolve(c, said.getPropertyValue(name))
-    const inks = { ink: of('--ink'), gold: of('--gold'), muted: of('--muted') }
+    const inks = { ink: of('--ink'), gold: of('--gold'), muted: of('--muted'), bad: of('--bad') }
     draw((ink, x, y, w = 1, h = 1) => {
       g.fillStyle = inks[ink]
       g.fillRect(x, y, w, h)

@@ -28,7 +28,7 @@ export const badOf = (r: Told): boolean => r.level === 'error' || r.level === 'f
 
 const MONO = 'font-mono text-[12.5px] leading-[18px]'
 const ROW =
-  '-mx-2 grid w-[calc(100%+16px)] cursor-pointer items-baseline gap-x-2.5 rounded border-0 bg-transparent px-2 py-0.5 text-left text-foreground hover:bg-pick max-rail:mx-0 max-rail:w-full max-rail:grid-cols-[auto_minmax(0,1fr)_auto] max-rail:gap-y-0.5 max-rail:rounded-none max-rail:border-line max-rail:border-t max-rail:px-0 max-rail:py-[9px]'
+  '-mx-2 grid w-[calc(100%+16px)] cursor-pointer items-baseline gap-x-2.5 rounded border-0 bg-transparent px-2 py-0.5 outline-offset-0! text-left text-foreground hover:bg-pick max-rail:mx-0 max-rail:w-full max-rail:grid-cols-[auto_minmax(0,1fr)_auto] max-rail:gap-y-0.5 max-rail:rounded-none max-rail:border-line max-rail:border-t max-rail:px-0 max-rail:py-[9px]'
 const ON =
   'bg-pick shadow-edge max-rail:-mx-5 max-rail:w-[calc(100%+40px)] max-rail:px-5 max-rail:shadow-none'
 

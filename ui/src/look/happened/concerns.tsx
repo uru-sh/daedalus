@@ -19,7 +19,7 @@ export function Concerns({
   return (
     <ul className={LINES}>
       {verdict.home.concerns.map((c, i) => {
-        const { to, label } = concernTo(c, verdict, modules)
+        const { to, place, label } = concernTo(c, verdict, modules)
         return (
           <li
             key={`${c.kind} ${c.name}`}
@@ -40,7 +40,9 @@ export function Concerns({
               variant={gold && i === 0 ? 'default' : 'outline'}
               className="max-rail:col-start-2 max-rail:justify-self-start"
             >
-              <Link {...to}>{label}</Link>
+              <Link {...to}>
+                {place === 'computers' && label === 'See Overview' ? 'See the computer' : label}
+              </Link>
             </Button>
           </li>
         )

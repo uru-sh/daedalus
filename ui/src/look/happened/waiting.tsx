@@ -96,8 +96,8 @@ const ICON: Record<WaitingKind, IconName> = {
   setup: 'check',
 }
 const Picture = ({ w }: { w: Waiting }) =>
-  w.kind === 'restart' ? (
-    <ComputerPicture kind="server" />
+  w.kind === 'restart' || w.kind === 'computer' ? (
+    <ComputerPicture kind={w.kind === 'restart' ? 'server' : 'pc'} />
   ) : w.owner !== null && w.owner.kind !== 'os' && w.kind !== 'updates' ? (
     <OwnerPicture owner={w.owner} />
   ) : (

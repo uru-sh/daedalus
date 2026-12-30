@@ -273,10 +273,10 @@ real disk.
 ## Light nodes
 
 A node need not run this agent. The iOS app is a **light node**
-(`core/src/link/wire.rs` `NodeKind`): its own key, the same link through
-its own tunnel, on it only while the app is open. Its hello says `kind:
-"light"` with `os` "ios" or "ipados" (either makes it light), offers
-`telemetry.minimal` alone, and carries its model. It pushes `telemetry`
+(`core/src/link/wire.rs` `NodeKind`): its own key, the same link over
+the direct line or through its own tunnel, on it only while the app is open.
+Its hello says `kind: "light"` with `os` "ios" or "ipados" (either makes it
+light), offers nothing, and carries its model. It pushes `telemetry`
 (the same document, the fields a device has, with `battery.low_power`) and
 a `status` that repeats its hello's facts; it may `leave`. The controller
 (`src/controller/link/registry.rs` `Reg::light`) approves, holds pending

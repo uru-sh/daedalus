@@ -72,7 +72,15 @@ export const hasPicture = (app: string): boolean => PICTURES.has(app)
 export const hasSmall = (account: string): boolean => SMALL.has(account)
 
 /** Ink on nothing. A word always stands beside it, so a reader that cannot see it skips it. */
-function Dots({ text, size = 1, className }: { text: string; size?: 1 | 2; className?: string }) {
+function Dots({
+  text,
+  size = 1,
+  className,
+}: {
+  text: string
+  size?: 1 | 2 | 3
+  className?: string
+}) {
   const { path, w, h } = dots(text)
   return (
     <svg
@@ -94,8 +102,8 @@ export function Icon({ name, className }: { name: IconName; className?: string }
   return <Dots text={ICONS.get(name) ?? ''} {...(className === undefined ? {} : { className })} />
 }
 
-/** A computer as the machine it is, 32 px or 64. */
-export function ComputerPicture({ kind, size = 1 }: { kind: ComputerKind; size?: 1 | 2 }) {
+/** A computer as the machine it is, 32 px, 64 or 96. */
+export function ComputerPicture({ kind, size = 1 }: { kind: ComputerKind; size?: 1 | 2 | 3 }) {
   return <Dots text={ICONS.get(`computer-${kind}`) ?? ''} size={size} className="text-foreground" />
 }
 
@@ -113,7 +121,7 @@ export function kindOf(os: string): ComputerKind {
 }
 
 /**
- * An app, 32 px or 64: its picture, or the first letter of its name where nobody drew one. Never a
+ * An app, 32 px, 64 or 96: its picture, or the first letter of its name where nobody drew one. Never a
  * project's logo.
  */
 export function AppPicture({
@@ -124,7 +132,7 @@ export function AppPicture({
 }: {
   id: string
   name: string
-  size?: 1 | 2
+  size?: 1 | 2 | 3
   className?: string
 }): ReactNode {
   const text = PICTURES.get(id)
@@ -135,7 +143,11 @@ export function AppPicture({
       aria-hidden="true"
       className={cn(
         'grid flex-none place-items-center font-light text-foreground tracking-[-0.04em]',
-        size === 1 ? 'size-8 text-[28px] leading-8' : 'size-16 text-[56px] leading-[64px]',
+        size === 1
+          ? 'size-8 text-[28px] leading-8'
+          : size === 2
+            ? 'size-16 text-[56px] leading-[64px]'
+            : 'size-24 text-[84px] leading-[96px]',
         className,
       )}
     >

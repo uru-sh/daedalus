@@ -1,6 +1,8 @@
 import { ChevronRightIcon, GitBranchIcon } from 'lucide-react'
 import type { Repo } from '../../lib/apps/replies'
 import { daysAgo } from '../../lib/format'
+import { Mark } from '../../look/mark'
+import { LOOK } from '../../look/on'
 import { AppIcon } from '../controls'
 import { Face } from '../home/rows'
 import { Chip } from '../viz'
@@ -9,7 +11,9 @@ import { Chip } from '../viz'
 export function RepoCells({ repo, taken }: { repo: Repo; taken: boolean }) {
   return (
     <>
-      {taken ? (
+      {LOOK ? (
+        <Mark id={repo.name} size={32} />
+      ) : taken ? (
         <AppIcon name={repo.name} hasIcon size={32} />
       ) : (
         <Face icon={GitBranchIcon} size={32} />

@@ -1,7 +1,8 @@
 import type { SetupStep } from '../../lib/operation-types'
+import { LeadDot } from '../../look/shapes'
 import { OutIcon } from '../out-icon'
 import { MONO } from '../tokens'
-import { Dot, type DotState } from '../viz'
+import type { DotState } from '../viz'
 
 const DONE: Record<SetupStep['state'], readonly [DotState, string]> = {
   provided: ['ok', 'Done'],
@@ -20,9 +21,7 @@ export function Setup({ steps }: { steps: readonly SetupStep[] }) {
             key={s.id}
             className="flex items-baseline gap-3 border-border border-b py-2.5 last:border-b-0"
           >
-            <span className="mt-2 flex self-start">
-              <Dot state={dot} />
-            </span>
+            <LeadDot state={dot} />
             <div className="grid min-w-0 flex-1 gap-1">
               <span>
                 {String(i + 1)}. {s.text}

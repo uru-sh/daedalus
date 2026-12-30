@@ -4,6 +4,8 @@ import { useState } from 'react'
 import type { ModuleSwitch } from '../../lib/module-switch'
 import { type Shelf, shelves, stateOf } from '../../lib/modules/catalog'
 import type { Catalog } from '../../lib/operation-types'
+import { AccountMark } from '../../look/mark'
+import { LOOK } from '../../look/on'
 import { PLATFORM_ICONS } from '../apps/platform-icons'
 import { elsewhere, says as stands } from '../placed/says'
 import { usePlaced } from '../placed/use-placed'
@@ -53,16 +55,20 @@ export function CatalogPage({
     <div className="flex flex-col gap-11 pb-24">
       <div className={GRID}>
         <Link to="/apps/new" className={TILE}>
-          <span className="grid size-10 flex-none place-items-center [&_svg]:size-6">
-            {PLATFORM_ICONS['GitHub Pages']}
-          </span>
+          {LOOK ? (
+            <AccountMark id="github" size={32} />
+          ) : (
+            <span className="grid size-10 flex-none place-items-center [&_svg]:size-6">
+              {PLATFORM_ICONS['GitHub Pages']}
+            </span>
+          )}
           <span className="min-w-0 flex-1">
             <b className="block font-semibold text-body">An app you made</b>
             <span className="block truncate text-muted-foreground text-ui">
               From your code on GitHub
             </span>
           </span>
-          <ChevronRightIcon className="size-4 flex-none text-faint" />
+          {!LOOK && <ChevronRightIcon className="size-4 flex-none text-faint" />}
         </Link>
       </div>
       {all === null ? (

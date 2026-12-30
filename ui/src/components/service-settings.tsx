@@ -5,6 +5,8 @@ import { called } from '../lib/called'
 import { cn } from '../lib/cn'
 import type { ModuleSwitch } from '../lib/module-switch'
 import { errorText } from '../lib/redact'
+import { Icon } from '../look/dots'
+import { LOOK } from '../look/on'
 import { fetchModuleSwitchFn } from '../server/modules'
 import { ServiceForm } from './service/settings'
 import { DIALOG_OVERLAY, DIALOG_PANEL, FOOT, NOTE } from './tokens'
@@ -52,7 +54,11 @@ export function ServiceSettingsButton({
             aria-label={`Settings of ${ids.map(called).join(', ')}`}
             title={`Settings of ${ids.map(called).join(', ')}`}
           >
-            <SettingsIcon className={size === 'xs' ? 'size-[0.95rem]' : 'size-[1.05rem]'} />
+            {LOOK ? (
+              <Icon name="settings" />
+            ) : (
+              <SettingsIcon className={size === 'xs' ? 'size-[0.95rem]' : 'size-[1.05rem]'} />
+            )}
           </Button>
         )}
       </Dialog.Trigger>

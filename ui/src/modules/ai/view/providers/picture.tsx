@@ -7,6 +7,9 @@ import { Dot } from '../../../../components/viz'
 import { cn } from '../../../../lib/cn'
 import { num } from '../../../../lib/format'
 import type { NodeRow } from '../../../../lib/repo/nodes'
+import { Wires } from '../../../../look/apps/wires'
+import { ComputerPicture, kindOf } from '../../../../look/dots'
+import { either, LOOK } from '../../../../look/on'
 import type { Answerer, Job } from './jobs'
 import { SourceMark } from './source-mark'
 import { kindOfPrefix, stateOf } from './sources'
@@ -94,43 +97,68 @@ export function Picture({
             )),
           )}
         </ul>
-        <svg
-          viewBox={`0 0 100 ${String(height)}`}
-          preserveAspectRatio="none"
-          className="h-full w-full select-none fill-none"
-          aria-hidden="true"
-        >
-          {at.flatMap(({ a, first, mid }) =>
-            a.jobs.map((j, i) => {
-              const y = first + (i + 0.5) * ROW
-              const d = `M0 ${String(y)} C55 ${String(y)} 45 ${String(mid)} 100 ${String(mid)}`
-              const near = lit !== null && !off(a.key, j.key)
-              return (
-                <g key={`${a.key} ${j.key}`} {...on(a.key, j.key)}>
-                  <path
-                    d={d}
-                    vectorEffect="non-scaling-stroke"
-                    strokeLinecap="round"
-                    className={cn(
-                      STEP,
-                      a.awake ? 'stroke-(--chart-1)' : near ? 'stroke-foreground' : 'stroke-faint',
-                      off(a.key, j.key) && FAR,
-                    )}
-                    strokeWidth={a.awake ? 1.5 + ((j.asked ?? 0) / most) * 5 : near ? 1.5 : 1}
-                    strokeDasharray={a.awake ? undefined : '3 4'}
-                  />
-                  {/* Wide enough for a pointer to stay on. */}
-                  <path
-                    d={d}
-                    vectorEffect="non-scaling-stroke"
-                    strokeWidth={14}
-                    className="stroke-transparent [pointer-events:stroke]"
-                  />
-                </g>
-              )
-            }),
+        <div className="relative">
+          {LOOK && (
+            <div className="absolute inset-0" aria-hidden="true">
+              <Wires
+                height={height}
+                of={at.flatMap(({ a, first, mid }) =>
+                  a.jobs.map((j, i) => ({
+                    from: first + (i + 0.5) * ROW,
+                    to: mid,
+                    awake: a.awake,
+                    much: (j.asked ?? 0) / most,
+                    far: off(a.key, j.key),
+                    near: lit !== null && !off(a.key, j.key),
+                  })),
+                )}
+              />
+            </div>
           )}
-        </svg>
+          <svg
+            viewBox={`0 0 100 ${String(height)}`}
+            preserveAspectRatio="none"
+            className={cn('h-full w-full select-none fill-none', LOOK && 'relative')}
+            aria-hidden="true"
+          >
+            {at.flatMap(({ a, first, mid }) =>
+              a.jobs.map((j, i) => {
+                const y = first + (i + 0.5) * ROW
+                const d = `M0 ${String(y)} C55 ${String(y)} 45 ${String(mid)} 100 ${String(mid)}`
+                const near = lit !== null && !off(a.key, j.key)
+                return (
+                  <g key={`${a.key} ${j.key}`} {...on(a.key, j.key)}>
+                    {!LOOK && (
+                      <path
+                        d={d}
+                        vectorEffect="non-scaling-stroke"
+                        strokeLinecap="round"
+                        className={cn(
+                          STEP,
+                          a.awake
+                            ? 'stroke-(--chart-1)'
+                            : near
+                              ? 'stroke-foreground'
+                              : 'stroke-faint',
+                          off(a.key, j.key) && FAR,
+                        )}
+                        strokeWidth={a.awake ? 1.5 + ((j.asked ?? 0) / most) * 5 : near ? 1.5 : 1}
+                        strokeDasharray={a.awake ? undefined : '3 4'}
+                      />
+                    )}
+                    {/* Wide enough for a pointer to stay on. */}
+                    <path
+                      d={d}
+                      vectorEffect="non-scaling-stroke"
+                      strokeWidth={14}
+                      className="stroke-transparent [pointer-events:stroke]"
+                    />
+                  </g>
+                )
+              }),
+            )}
+          </svg>
+        </div>
         <div className="relative">
           {at.map(({ a, mid }) => (
             <div
@@ -176,11 +204,12 @@ function JobLine({ job: j, awake }: { job: Job; awake: boolean }) {
     <div className="flex w-full min-w-0 items-center gap-3" title={j.title}>
       <span
         className={cn(
-          'grid size-8 flex-none place-items-center rounded-[23%] bg-raised',
+          'grid size-8 flex-none place-items-center',
+          !LOOK && 'rounded-[23%] bg-raised',
           awake ? 'text-foreground' : 'text-muted-foreground',
         )}
       >
-        <j.icon size={17} strokeWidth={1.75} aria-hidden="true" />
+        <j.icon size={either(17, 20)} strokeWidth={either(1.75, 1.5)} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1 leading-[1.35]">
         <b className="block truncate text-ui font-semibold text-foreground">{j.name}</b>
@@ -195,8 +224,10 @@ function JobLine({ job: j, awake }: { job: Job; awake: boolean }) {
 }
 
 /* All of it is pressed: a computer leads to its models below, a source opens beside the page. */
-const PRESSED =
-  'relative isolate block w-full min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left text-inherit no-underline outline-none hover:no-underline before:absolute before:-inset-x-3 before:-inset-y-2.5 before:-z-10 before:rounded-xl before:transition-colors before:duration-[120ms] hover:before:bg-raised active:before:bg-press focus-visible:before:ring-2 focus-visible:before:ring-ring'
+const PRESSED = either(
+  'relative isolate block w-full min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left text-inherit no-underline outline-none hover:no-underline before:absolute before:-inset-x-3 before:-inset-y-2.5 before:-z-10 before:rounded-xl before:transition-colors before:duration-[120ms] hover:before:bg-raised active:before:bg-press focus-visible:before:ring-2 focus-visible:before:ring-ring',
+  'group/spot relative block w-full min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left text-inherit no-underline outline-offset-8 hover:no-underline before:absolute before:-inset-y-2.5 before:inset-x-0',
+)
 
 function Spot({
   a,
@@ -240,7 +271,7 @@ function Spot({
       className={cn(
         PRESSED,
         'scroll-my-8',
-        opened && 'before:bg-selected hover:before:bg-selected',
+        opened && !LOOK && 'before:bg-selected hover:before:bg-selected',
       )}
       onClick={() => onOpen(source.id)}
     >
@@ -267,7 +298,11 @@ function Computer({ a, seen }: { a: Answerer; seen: Seen | undefined }) {
   return (
     <span className="flex min-w-0 items-center gap-5">
       <span className="grid w-[96px] flex-none place-items-center max-rail:w-16">
-        {photo !== null ? (
+        {LOOK && m !== null ? (
+          <span className={cn('max-rail:[&_svg]:size-16', !a.awake && 'opacity-45')}>
+            <ComputerPicture kind={m.machine === 'box' ? 'server' : kindOf(m.os)} size={2} />
+          </span>
+        ) : photo !== null ? (
           <img
             src={photo.src}
             width={photo.width}
@@ -296,7 +331,12 @@ function Computer({ a, seen }: { a: Answerer; seen: Seen | undefined }) {
         )}
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[1.0625rem] font-semibold text-foreground">
+        <span
+          className={either(
+            'block truncate text-[1.0625rem] font-semibold text-foreground',
+            'block truncate text-section text-foreground decoration-2 decoration-gold underline-offset-4 group-hover/spot:underline group-aria-expanded/spot:underline',
+          )}
+        >
           {a.name}
         </span>
         <span className="mt-0.5 flex items-center gap-2 text-muted-foreground text-ui">

@@ -7,6 +7,7 @@ import { useAddress } from '../../../components/server/addresses'
 import { Chip, Dot, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import { compact, DASH, daysAgo, ms, num } from '../../../lib/format'
+import { either } from '../../../look/on'
 import type { LitellmData } from '../data/litellm'
 import {
   CELL_NAME,
@@ -119,14 +120,16 @@ export function WhoAsks({
   )
 }
 
+const FACE = either(26, 32)
+
 /** Who holds a key, as a person says it. */
 export const callerName = (key: string): string => CALLED[key] ?? key
 
 export function CallerFace({ name }: { name: string }) {
   const who = useAddress()(name)
-  if (name.startsWith('claude')) return <IconTile src="/icon-claude.svg" size={26} />
-  if (name === 'health check') return <IconTile src="/icon-litellm.webp" size={26} />
-  return <Face owner={who.owner} icon={KeyRound} size={26} />
+  if (name.startsWith('claude')) return <IconTile src="/icon-claude.svg" size={FACE} />
+  if (name === 'health check') return <IconTile src="/icon-litellm.webp" size={FACE} />
+  return <Face owner={who.owner} icon={KeyRound} size={FACE} />
 }
 
 function CallerRow({ c, today }: { c: Caller; today: string }) {

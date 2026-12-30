@@ -92,21 +92,10 @@ let
 
   # ── NixOS, an app's folder put in and taken out ──────────────────────────
   home = host.config;
-  put = import ../lib/manifest/folders-in.nix { inherit lib; } {
-    root = ./folder-run;
-    all = true;
-  };
   withFolder =
-    (host.extendModules {
-      modules = map (app: import ../lib/manifest/folder.nix app lib) put.apps ++ [
-        {
-          fleet = {
-            folders.own = lib.mkAfter [ put.source ];
-            modules.shelf.enable = true;
-            images.shelf = images.own.reference;
-          };
-        }
-      ];
+    (import ./with-shelf.nix {
+      inherit lib host;
+      image = images.own.reference;
     }).config;
   # All that the folder brings: every unit and data folder the home has not.
   more = of: lib.subtractLists (lib.attrNames (of home)) (lib.attrNames (of withFolder));

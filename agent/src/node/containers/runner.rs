@@ -274,7 +274,7 @@ struct Have {
 }
 
 /// The image of each of an app's runs.
-pub(super) fn images(app: &App) -> BTreeMap<String, String> {
+pub fn images(app: &App) -> BTreeMap<String, String> {
     let runs = app.runs.iter();
     runs.map(|(run, r)| (run.clone(), r.image.clone()))
         .collect()
@@ -1451,8 +1451,15 @@ impl<M: Machine> Containers<M> {
     pub fn merged(&self, c: &Carry) -> Plan {
         let mut plan = c.put.clone();
         for (id, app) in &mut plan.apps {
-            if let Some(had) = self.had(id) {
-                Tested(&self.tested).not_back(id, app, &had);
+            let Some(here) = self.had(id) else { continue };
+            if c.had.get(id).is_some_and(|had| *had != here) {
+                for (run, image) in here {
+                    if let Some(run) = app.runs.get_mut(&run) {
+                        run.image = image;
+                    }
+                }
+            } else {
+                Tested(&self.tested).not_back(id, app, &here);
             }
         }
         let Some(now) = self.state.current.as_ref().filter(|p| !p.apps.is_empty()) else {
@@ -1469,7 +1476,7 @@ impl<M: Machine> Containers<M> {
         plan
     }
 
-    /// Carry out what the home ordered. Done again, it changes nothing.
+    /// Carry out what the home's list asks. Done again, it changes nothing.
     pub fn carry(&mut self, c: &Carry) -> Result<(), String> {
         let plan = self.merged(c);
         for id in &c.delete {

@@ -103,7 +103,12 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
     let registry = Arc::new(registry.with_placed(placed.clone()));
     // An older home knows no such talk.
     if std::env::var(format!("{ROLE}_OLDER")).is_err() {
-        placed.start(Arc::downgrade(&registry), keys.clone(), Shutdown::new());
+        placed.start(
+            Arc::downgrade(&registry),
+            keys.clone(),
+            orders::folder,
+            Shutdown::new(),
+        );
     }
     let allow = |keys: &str| {
         let known = keys.split_whitespace().map(|key| {
@@ -295,7 +300,7 @@ fn node(dir: &Path, id: Identity, at: &str, pin: String) {
                 continue;
             }
             if what == "takes_off" {
-                ordered.left(n).unwrap();
+                ordered.taken_off(n).unwrap();
             }
             if alone.told(what, n) || apps.told(&shared.front, what, n) {
                 continue;

@@ -53,13 +53,10 @@ pub fn folders() -> &'static Folders {
     ALL.get_or_init(|| {
         let own = std::env::var_os(OWN).unwrap_or_default();
         let site = std::env::var_os("DAEDALUS_CONTROLLER_SITE").unwrap_or_default();
-        let written = match super::home::apps::modules(site.as_ref()) {
-            Ok(all) => whose(&all),
-            Err(why) => {
-                tracing::warn!(error = format!("{why:#}"), "whose the apps are");
-                Written::new()
-            }
-        };
+        let written = written(site.as_ref()).unwrap_or_else(|why| {
+            tracing::warn!(error = why, "whose the apps are");
+            Written::new()
+        });
         let all = Folders::read(std::env::split_paths(&own), &written);
         for p in &all.index.problems {
             tracing::warn!(folder = p.folder, "{}", p.says);
@@ -70,6 +67,20 @@ pub fn folders() -> &'static Folders {
 
 /// Whose each app is, as this home wrote it down (contract, 9).
 pub(crate) type Written = BTreeMap<String, From>;
+
+/// NixOS has it in the site, and a home without it in its own record.
+fn written(site: &std::path::Path) -> Result<Written, String> {
+    let mut all = super::placed::whose(&crate::core::paths::data_dir())?;
+    match std::fs::read(site.join("modules.json")) {
+        Ok(text) => {
+            let site = serde_json::from_slice(&text);
+            all.extend(whose(&site.map_err(|e| format!("modules.json: {e}"))?));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("modules.json: {e}")),
+    }
+    Ok(all)
+}
 
 /// A word it does not know keeps ours away as well.
 fn whose(site: &Value) -> Written {

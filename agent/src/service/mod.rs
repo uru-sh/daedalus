@@ -95,6 +95,7 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
     };
     // The words of an agent of before, once (node/moved.rs).
     crate::node::moved::files(&paths::config_path()).context("the config of an older version")?;
+    crate::node::moved::records(&paths::data_dir())?;
     let cfg = config::load_or_default().context("reading config")?;
     #[cfg(feature = "controller")]
     let own_home = crate::controller::home::here(&cfg);

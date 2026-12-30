@@ -55,7 +55,7 @@ pub(super) fn studio() -> Known {
     computer(1, "studio", Some(report(&[])))
 }
 
-pub(super) fn on(id: &str, name: &str, now: Now) -> Placed {
+pub(super) fn on(id: &str, name: &str, is: Is) -> Placed {
     Placed {
         app: "memos".into(),
         name: "Memos".into(),
@@ -63,12 +63,12 @@ pub(super) fn on(id: &str, name: &str, now: Now) -> Placed {
         computer_name: name.into(),
         gone: false,
         reached: true,
-        now,
-        data: now != Now::Refused,
+        is,
+        next: None,
+        why: None,
+        data: is != Is::Stuck,
         deleting: false,
         sent: true,
-        refused: None,
-        said: None,
         entered: Default::default(),
         mark: "old".into(),
     }
@@ -141,7 +141,7 @@ fn an_app_stays_where_it_is() {
     assert_eq!(why(did), format!("Memos runs on attic already. {stays}"));
     // Where it is, it may be put again.
     let all = [computer(1, "studio", Some(report(&["memos"])))];
-    let had = Some(on("c1", "studio", Now::Runs));
+    let had = Some(on("c1", "studio", Is::Runs));
     assert!(decide(ask("memos", &[]), &catalog(), &all, had, Some(1), false).is_ok());
 }
 
@@ -258,11 +258,11 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
     assert_eq!(sent.values["more"], "A=1\nB=2\n");
     assert!(!serde_json::to_string(&sent.plan).unwrap().contains("k=1"));
     // The computer has it already: it is not asked for twice.
-    let mut had = on("c1", "studio", Now::Runs);
+    let mut had = on("c1", "studio", Is::Runs);
     had.entered = ["key".to_string()].into();
     assert!(put(&[], Some(had)).is_ok());
     // Another computer had it: that one's is not this one's.
-    let mut had = on("c2", "attic", Now::Refused);
+    let mut had = on("c2", "attic", Is::Stuck);
     had.entered = ["key".to_string()].into();
     assert_eq!(
         why(put(&[], Some(had))),
@@ -276,7 +276,7 @@ fn the_page_says_when_the_catalog_has_another_version() {
     let had = |mark: String| {
         let had = Placed {
             mark,
-            ..on("c1", "studio", Now::Runs)
+            ..on("c1", "studio", Is::Runs)
         };
         places("memos", &catalog(), &all, Some(had), Some(1)).unwrap()
     };

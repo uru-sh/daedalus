@@ -86,7 +86,7 @@ const MADE: &[(&str, usize, &str)] = &[
     ("src/node/front/hosts.rs", 1, "app-names"),
     ("src/node/front/mod.rs", 1, "data"),
     ("src/node/moved.rs", 1, "apps-record orders"),
-    ("src/node/orders.rs", 2, "orders"),
+    ("src/node/list.rs", 2, "orders"),
     ("src/node/providers/install.rs", 3, "providers"),
     ("src/node/providers/power.rs", 2, "providers"),
     ("src/node/runners/mod.rs", 4, "runners"),

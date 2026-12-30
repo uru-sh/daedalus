@@ -7,6 +7,7 @@
 //! | `config.toml` | `holds`, five jobs; before 0.48 `mode`            | `duties`, two of them |
 //! | `config.toml` | `allow` with `runners`, `providers`, `claude_sessions`, `remote_control` | the offers' names |
 //! | `config.toml` | `controller_address`, `controller_pin` (up to 0.48) | `settings_address`, `settings_key` |
+//! | `placed.json`, `containers/orders.json`, `home/site/modules.json` | orders, and a list of names | what is wanted where (list/before.rs) |
 //! | `jobs.json`   | where each job was, which nothing read             | gone                 |
 //!
 //! The plans on the disk need no step: they are read in any words
@@ -32,6 +33,7 @@ use daedalus_plan::older;
 use toml_edit::{value, Array, DocumentMut, Item};
 
 use crate::core::config::{Config, ALLOW_VERSION};
+use crate::list::before as lists;
 use crate::util::{write_atomic, Access};
 
 /// `allow_version` of 0.47 to 0.51.
@@ -54,6 +56,12 @@ pub fn files(path: &Path) -> Result<()> {
     std::fs::remove_file(jobs).context("removing jobs.json")
 }
 
+/// What the home and this computer keep of what runs where, in `data`. Once the
+/// config is read: it can say where that folder is.
+pub fn records(data: &Path) -> Result<()> {
+    lists::files(data).context("what runs where")
+}
+
 /// The config.toml at `path` alone: what `install` and `pair` ask for too,
 /// which may come before the service's first start.
 pub fn config(path: &Path) -> Result<()> {
@@ -64,6 +72,7 @@ pub fn config(path: &Path) -> Result<()> {
 /// at `path`, and the plans in the files beside it.
 pub fn back(path: &Path, data: &Path) -> Result<()> {
     rewrite(path, backward)?;
+    lists::files_back(data).context("what runs where")?;
     older::FILES.iter().try_for_each(|name| {
         let file = data.join(name);
         plans(&file).with_context(|| format!("{}", file.display()))

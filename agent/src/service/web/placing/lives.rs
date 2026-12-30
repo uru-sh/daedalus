@@ -5,8 +5,9 @@ use super::super::operations::{ignored, output, Context, OpError};
 use super::super::{deploy, infrastructure, own_home};
 use super::{known, placing, work, Boxed, Known};
 use crate::controller::homes::Table;
-use crate::controller::placed::{Now, Placed};
+use crate::controller::placed::Placed;
 use crate::controller::placing::{Placing, There};
+use crate::list::Is;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -80,7 +81,7 @@ fn lives(
         moved: table.of(app).number.saturating_sub(1),
     };
     // What was refused is not there.
-    let placed: Vec<&Placed> = placed.iter().filter(|p| p.now != Now::Refused).collect();
+    let placed: Vec<&Placed> = placed.iter().filter(|p| !p.is_nowhere()).collect();
     let is_away = |id: &str| placed.iter().any(|p| p.app == id);
     let here = placing.apps.iter().filter(|(id, _)| !is_away(id));
     let here = here.filter_map(|(id, entry)| {
@@ -118,7 +119,7 @@ fn lives(
     for c in &mut others {
         let its = placed.iter().filter(|p| c.id.as_ref() == Some(&p.computer));
         c.apps = its
-            .map(|p| app(&p.app, &p.name, p.now == Now::Off))
+            .map(|p| app(&p.app, &p.name, p.is == Is::Off))
             .collect();
     }
     others.sort_by_key(|c| c.name.to_lowercase());
@@ -191,9 +192,9 @@ mod tests {
     #[test]
     fn every_app_is_under_the_computer_it_lives_on() {
         let all = [studio(), computer(2, "Attic", None)];
-        let mut gone = on("c9", "old laptop", Now::Off);
+        let mut gone = on("c9", "old laptop", Is::Off);
         (gone.app, gone.gone) = ("notes".into(), true);
-        let placed = [on("c1", "studio", Now::Runs), gone];
+        let placed = [on("c1", "studio", Is::Runs), gone];
         let app = placed[0].app.as_str();
         let rows = format!(r#"{{"app/{app}#{app}": {{"computer": "c1", "number": 3}}}}"#);
         let said = lives(&catalog(), first(), &all, &placed, table(&rows));
@@ -214,14 +215,14 @@ mod tests {
 
     #[test]
     fn what_a_computer_refused_is_not_there() {
-        let placed = [on("c1", "studio", Now::Refused)];
+        let placed = [on("c1", "studio", Is::Stuck)];
         let said = lives(&catalog(), first(), &[studio()], &placed, table("{}"));
         assert!(said.computers[1].apps.is_empty());
     }
 
     #[test]
     fn a_table_that_cannot_be_read_is_said() {
-        let placed = [on("c1", "studio", Now::Runs)];
+        let placed = [on("c1", "studio", Is::Runs)];
         let said = lives(&catalog(), first(), &[studio()], &placed, Err("no".into()));
         assert_eq!(said.problem.as_deref(), Some("no"));
         assert_eq!(names(&said.computers[1]), [&placed[0].app]);

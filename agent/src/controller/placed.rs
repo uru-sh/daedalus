@@ -1,67 +1,63 @@
-//! Which app a person put on which computer, and the orders that make it so
-//! (crate::orders, Daedalus 1.0 card 11.6).
+//! Which app a person wants on which computer, how it stands there, and the
+//! list each computer gets of it (crate::list, Daedalus 1.0 card 18.7).
 //!
 //! **One home.** An app is on one computer, the one a person picked. While it
-//! runs there, or its data is there, or an order is on its way that nobody
-//! answered, it is put on no other (`put`). Nothing here moves an app.
+//! runs there, or its data is there, or its computer may have heard of it and
+//! not answered, it is put on no other (`put`). Nothing here moves an app.
 //!
 //! **Where it lives** is a row of the home's table (homes.rs), and only what
-//! that says is ordered: just before a computer hears for the first time that
-//! it gets an app, the row says so. A choice nobody heard moves nothing. What
-//! runs or keeps its data somewhere has its row there too: this record knows
-//! it first, and `written_down` sees to it.
+//! that says is asked for: just before a computer hears for the first time that
+//! it gets an app, the row says so. A choice nobody heard moves nothing, and
+//! one that was made before the app moved elsewhere counts no more
+//! (`Row::home`). What runs or keeps its data somewhere has its row there too:
+//! this record knows it first, and `written_down` sees to it.
 //!
-//! **What is kept** is one private file of the home's, `placed.json`: a row
-//! for each app, and in it the last thing a person chose until its computer
-//! has done or refused it. A newer choice takes the older one's place, so
-//! there is never more than one order for an app. It is on disk before
-//! anything is said, and marked as sent before it is: a home cut anywhere
-//! says it again, with the same number, and the computer answers it once.
+//! **What is kept** is one private file of the home's, `placed.json`: for each
+//! app what is wanted of it and what its computer last said of it, for each
+//! computer the number of its list, and whose each app is. A choice is on disk
+//! before anything is said, and marked as sent before it is: a home cut
+//! anywhere says the list again, with the same number, and the computer acts
+//! on it once. A row is settled once its computer said how that choice ended.
 //!
-//! **What a person entered** for an app is in that file from the choice until
-//! the computer has it, and then here no more.
+//! **What a person entered** for an app is in that file until the app runs with
+//! it at the computer, and then here no more.
 //!
-//! **When.** As soon as the computer is on its line. Who may speak is asked
-//! before each order, and the order is signed then, by today's key.
+//! **The computer that keeps the home** has a list like any other. It is said
+//! to its own loop without a line (say.rs), and what it is to run is made from
+//! the home's folders (own.rs). NixOS makes its own computer, so there is no
+//! such list there.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use anyhow::{Context, Result};
 use daedalus_core::meeting::signed::Bytes32;
+use daedalus_folders::From as Whose;
 use daedalus_plan::document::Plan;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::homes::{self, Homes};
 use super::link::Registry;
-use super::rotation::Keys;
 use crate::api::wire::NodeSummary;
-use crate::line::talk;
 use crate::link::wire::NodeState;
+use crate::list::{before, step, Answer, Here, Images, Is, Seen, Why};
 use crate::meeting::number;
-use crate::net::Sock;
-use crate::node::front::line;
-use crate::orders::{step, Order, Said, Stand, SAID};
-use crate::util::{write_atomic, Access, LockExt, Shutdown};
+use crate::node::containers;
+use crate::node::list::Lines;
+use crate::util::{write_atomic, Access, LockExt};
+
+mod own;
+mod say;
+pub use own::{Folder, Own};
 
 pub const FILE: &str = "placed.json";
 const NUMBER: &str = "order-number";
-const LOOK: Duration = Duration::from_millis(300);
-/// How long a computer on its line has to take a talk.
-const OPEN: Duration = Duration::from_secs(5);
-/// One that works on it says so every few seconds.
-const QUIET: Duration = Duration::from_secs(30);
-/// Between two tries, the shortest and the longest.
-const AGAIN: Duration = Duration::from_secs(2);
-const AGAIN_MAX: Duration = Duration::from_secs(60);
 /// Who moved an app when no person did now.
 const DAEDALUS: &str = "daedalus";
 
-/// The computer a person picked.
+/// The computer a person picked. The one that keeps the home is `first`
+/// (homes.rs).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Computer {
     pub id: String,
@@ -69,21 +65,14 @@ pub struct Computer {
     pub name: String,
 }
 
-/// The last choice for an app, until it is done or refused. No `Debug`: it
-/// has what a person entered.
-#[derive(Clone, Serialize, Deserialize)]
-struct Waiting {
-    number: u64,
-    sent: bool,
-    /// None: it goes.
-    put: Option<Plan>,
-    delete: bool,
-    values: BTreeMap<String, String>,
-    /// Who chose it.
-    #[serde(default)]
-    by: String,
+impl Computer {
+    fn is_first(&self) -> bool {
+        self.id == homes::FIRST
+    }
 }
 
+/// What is wanted of an app, and how it stands. No `Debug`: it has what a
+/// person entered.
 #[derive(Clone, Serialize, Deserialize)]
 struct Row {
     name: String,
@@ -91,47 +80,99 @@ struct Row {
     /// The person whose computers alone it may be on.
     #[serde(default)]
     only: Option<i64>,
-    /// It was started there and not taken off.
-    runs: bool,
-    /// Something it kept may be there.
-    data: bool,
-    /// The last order it carried out.
+    /// It is to run there.
+    wanted: bool,
+    /// As this. None where only the computer knows it (list/before.rs).
+    #[serde(default)]
+    plan: Option<Plan>,
+    /// What it kept goes with it.
+    #[serde(default)]
+    delete: bool,
+    #[serde(default)]
+    values: BTreeMap<String, String>,
+    /// Who chose it, and the number of its home then.
+    #[serde(default)]
+    by: String,
+    #[serde(default)]
+    home: Option<u32>,
+    /// The number of the list this was chosen in.
+    since: u64,
+    /// Its computer may have heard it.
+    #[serde(default)]
+    sent: bool,
+    /// The number of the last choice whose end its computer said, and all
+    /// below is how that was.
     #[serde(default)]
     done: u64,
+    is: Is,
+    #[serde(default)]
+    why: Option<Why>,
+    #[serde(default)]
+    next: Option<String>,
+    #[serde(default)]
+    runs: bool,
+    /// Something it kept may be there.
+    #[serde(default)]
+    data: bool,
+    /// What runs there.
+    #[serde(default)]
+    images: Option<Images>,
     /// Which of its secrets a person entered and the computer has.
     #[serde(default)]
     entered: BTreeSet<String>,
     /// What it runs, to see that the catalog has another now (`mark`).
     #[serde(default)]
     mark: String,
-    order: Option<Waiting>,
-    /// Why the last choice was refused, in the computer's words.
+    /// Its folder is not in this home any more (own.rs), so the list has no
+    /// line for it.
     #[serde(default)]
-    refused: Option<String>,
-    /// What the computer said beside a yes, or why it is not done yet.
-    #[serde(default)]
-    said: Option<String>,
+    gone: bool,
 }
 
-type Rows = BTreeMap<String, Row>;
+impl Row {
+    fn settled(&self) -> bool {
+        self.done >= self.since
+    }
+    /// It is at its computer, or may be.
+    fn is_there(&self) -> bool {
+        self.runs || self.data || (self.sent && !self.settled())
+    }
+    fn choose(&mut self, number: u64) {
+        (self.since, self.sent) = (number, false);
+    }
+}
 
-/// What a person wants of an app, and how it stands.
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[cfg_attr(test, ts(rename = "PlacedNow"))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Now {
-    /// Chosen, and its computer does not know it yet.
-    Waiting,
-    /// Its computer is at it.
-    Starting,
-    Runs,
-    /// Being taken off; waiting for its computer, or at it.
-    Leaving,
-    /// Off, and what it kept is still there.
-    Off,
-    /// It was not started, and nothing of it is there.
-    Refused,
+/// The list of one computer.
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct Told {
+    number: u64,
+    /// The last number it did all of.
+    #[serde(default)]
+    done: u64,
+    /// The last thing done at the computer itself that is in here.
+    #[serde(default)]
+    heard: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Kept {
+    version: u32,
+    /// By the computer's ID.
+    lists: BTreeMap<String, Told>,
+    apps: BTreeMap<String, Row>,
+    /// Whose each app is that this home has or had.
+    whose: BTreeMap<String, Whose>,
+}
+
+impl Default for Kept {
+    fn default() -> Self {
+        Self {
+            version: before::VERSION,
+            lists: BTreeMap::new(),
+            apps: BTreeMap::new(),
+            whose: BTreeMap::new(),
+        }
+    }
 }
 
 /// A row as the pages read it.
@@ -149,7 +190,11 @@ pub struct Placed {
     pub gone: bool,
     /// It is on its line now.
     pub reached: bool,
-    pub now: Now,
+    /// How it stands. A choice its computer did not hear yet is coming or
+    /// leaving, and has no `next`.
+    pub is: Is,
+    pub next: Option<String>,
+    pub why: Option<Why>,
     /// Its data is there.
     pub data: bool,
     /// What it kept goes with it.
@@ -157,19 +202,26 @@ pub struct Placed {
     /// The computer may have heard the last choice: it can be changed, not
     /// taken back.
     pub sent: bool,
-    pub refused: Option<String>,
-    pub said: Option<String>,
     pub entered: BTreeSet<String>,
     pub mark: String,
+}
+
+impl Placed {
+    /// It was not started, and nothing of it is there.
+    pub fn is_nowhere(&self) -> bool {
+        self.is == Is::Stuck && !self.data
+    }
 }
 
 pub struct Places {
     dir: PathBuf,
     /// Which computer each app lives on.
     pub homes: Arc<Homes>,
-    rows: Mutex<Result<Rows, String>>,
-    /// What each app's computer does now, from its last line.
-    doing: Mutex<BTreeMap<String, String>>,
+    kept: Mutex<Result<Kept, String>>,
+    /// What each app's computer does now, or why it waits, as it last said.
+    doing: Mutex<BTreeMap<String, (Option<String>, Option<Why>)>>,
+    /// The loop of this computer, where it keeps the home by itself.
+    own: OnceLock<Arc<Lines>>,
 }
 
 /// An app to put on a computer.
@@ -192,57 +244,68 @@ pub fn mark(plan: &Plan, app: &str) -> String {
     hex::encode(&Sha256::digest(text)[..8])
 }
 
-fn read(dir: &Path) -> Result<Rows, String> {
+fn read(dir: &Path) -> Result<Kept, String> {
+    let no = |e: String| {
+        format!("Which app is on which computer cannot be read, so nothing is changed: {e}.")
+    };
     match std::fs::read(dir.join(FILE)) {
-        Ok(text) => serde_json::from_slice(&text).map_err(|e| {
-            format!("Which app is on which computer cannot be read, so nothing is changed: {e}.")
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Rows::new()),
-        Err(e) => Err(format!(
-            "Which app is on which computer cannot be read, so nothing is changed: {e}."
-        )),
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| no(e.to_string())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kept::default()),
+        Err(e) => Err(no(e.to_string())),
     }
 }
 
-/// The rows, where they could be read.
-struct Held<'a>(MutexGuard<'a, Result<Rows, String>>);
+/// Whose each app is, as the home that has its record in `dir` wrote it down.
+pub fn whose(dir: &Path) -> Result<BTreeMap<String, Whose>, String> {
+    read(dir).map(|kept| kept.whose)
+}
+
+/// What is kept, where it could be read.
+struct Held<'a>(MutexGuard<'a, Result<Kept, String>>);
 impl Held<'_> {
-    fn rows(&self) -> Result<&Rows, String> {
+    fn kept(&self) -> Result<&Kept, String> {
         self.0.as_ref().map_err(Clone::clone)
     }
 }
 
+const NOT_THERE: &str = "This app is on no other computer.";
+
 impl Places {
     pub fn open(dir: &Path, homes: Arc<Homes>) -> Arc<Self> {
-        let rows = read(dir);
-        if let Err(e) = &rows {
+        let kept = read(dir);
+        if let Err(e) = &kept {
             tracing::error!(error = %e, "placed");
         }
         Arc::new(Self {
             dir: dir.into(),
             homes,
-            rows: Mutex::new(rows),
+            kept: Mutex::new(kept),
             doing: Mutex::default(),
+            own: OnceLock::new(),
         })
     }
 
     fn held(&self) -> Held<'_> {
-        Held(self.rows.lock_ok())
+        Held(self.kept.lock_ok())
     }
 
     /// On disk, and then so.
-    fn keep(&self, held: &mut Held, rows: Rows) -> Result<(), String> {
+    fn keep(&self, held: &mut Held, kept: Kept) -> Result<(), String> {
         step();
-        let text = serde_json::to_vec(&rows).map_err(|e| e.to_string())?;
+        let text = serde_json::to_vec(&kept).map_err(|e| e.to_string())?;
         write_atomic(&self.dir.join(FILE), &text, Access::Private)
             .map_err(|e| format!("The choice was not kept: {e}."))?;
         step();
-        *held.0 = Ok(rows);
+        *held.0 = Ok(kept);
         Ok(())
     }
 
-    fn next(&self) -> Result<u64, String> {
-        number::next(&self.dir.join(NUMBER)).map_err(|e| format!("{e:#}"))
+    /// The next number of the list of `on`: above each that computer knows.
+    fn next(&self, kept: &mut Kept, on: &Computer) -> Result<u64, String> {
+        let number = number::next(&self.dir.join(NUMBER)).map_err(|e| format!("{e:#}"))?;
+        let list = kept.lists.entry(on.id.clone()).or_default();
+        list.number = number.max(list.number + 1).max(list.heard.saturating_add(1));
+        Ok(list.number)
     }
 
     /// Put an app on a computer, or again on the one it is on.
@@ -250,95 +313,111 @@ impl Places {
         if let Some(why) = foreign(registry, put.only, &put.on) {
             return Err(why);
         }
+        self.chosen(put, None)
+    }
+
+    fn chosen(&self, put: Put, whose: Option<Whose>) -> Result<(), String> {
         let app = put.plan.apps.get(&put.app).ok_or("no such app")?;
         // What cannot be written down is not begun.
-        self.homes.table()?;
+        let home = self.homes.table()?.of(&put.app).number;
         let mut held = self.held();
-        let mut rows = held.rows()?.clone();
-        let had = rows.get(&put.app);
-        if let Some(had) = had.filter(|r| r.on.key != put.on.key) {
-            let on = &had.on.name;
-            let on_its_way = had.order.as_ref().is_some_and(|o| o.sent);
-            if had.runs || had.data || on_its_way {
-                return Err(format!(
-                    "{} is on {on}, and so is its data. It stays there: Daedalus cannot move it yet.",
-                    had.name
-                ));
-            }
+        let mut kept = held.kept()?.clone();
+        let had = kept.apps.get(&put.app);
+        if let Some(had) = had.filter(|r| r.on.id != put.on.id && r.is_there()) {
+            return Err(format!(
+                "{} is on {}, and so is its data. It stays there: Daedalus cannot move it yet.",
+                had.name, had.on.name
+            ));
         }
-        let had = had.filter(|r| r.on.key == put.on.key);
-        let number = self.next()?;
-        let row = Row {
-            name: app.name.clone(),
-            only: put.only,
-            runs: had.is_some_and(|r| r.runs),
-            data: had.is_some_and(|r| r.data),
-            done: had.map_or(0, |r| r.done),
-            entered: had.map(|r| r.entered.clone()).unwrap_or_default(),
-            mark: mark(&put.plan, &put.app),
-            on: put.on,
-            order: Some(Waiting {
-                number,
-                sent: false,
-                put: Some(put.plan),
-                delete: false,
-                values: put.values,
-                by: put.by,
-            }),
-            refused: None,
-            said: None,
-        };
-        rows.insert(put.app, row);
-        self.keep(&mut held, rows)
+        let had = had.filter(|r| r.on.id == put.on.id).cloned();
+        let mut row = had.unwrap_or_else(|| Row {
+            name: String::new(),
+            on: put.on.clone(),
+            only: None,
+            wanted: true,
+            plan: None,
+            delete: false,
+            values: BTreeMap::new(),
+            by: String::new(),
+            home: None,
+            since: 0,
+            sent: false,
+            done: 0,
+            is: Is::Off,
+            why: None,
+            next: None,
+            runs: false,
+            data: false,
+            images: None,
+            entered: BTreeSet::new(),
+            mark: String::new(),
+            gone: false,
+        });
+        row.data = row.is_there();
+        row.choose(self.next(&mut kept, &put.on)?);
+        (row.name, row.on, row.only) = (app.name.clone(), put.on, put.only);
+        (row.wanted, row.delete, row.gone) = (true, false, false);
+        (row.by, row.home) = (put.by, Some(home));
+        row.mark = mark(&put.plan, &put.app);
+        (row.plan, row.values) = (Some(put.plan), put.values);
+        if row.on.is_first() {
+            // None that it has: the ones that are there stay (`Carry::had`).
+            row.images = Some(Images::new());
+        }
+        if let Some(whose) = whose {
+            kept.whose.insert(put.app.clone(), whose);
+        }
+        self.doing.lock_ok().remove(&put.app);
+        kept.apps.insert(put.app, row);
+        self.keep(&mut held, kept)
     }
 
     /// Take an app off its computer; with `delete`, what it kept goes too.
     /// A choice that no computer heard is only taken back.
     pub fn take_off(&self, app: &str, delete: bool) -> Result<(), String> {
         let mut held = self.held();
-        let mut rows = held.rows()?.clone();
-        let row = rows
-            .get_mut(app)
-            .ok_or("This app is on no other computer.")?;
-        let heard = row.order.as_ref().is_some_and(|o| o.sent);
-        (row.refused, row.said) = (None, None);
-        if row.runs || heard || (row.data && delete) {
-            row.order = Some(Waiting {
-                number: self.next()?,
-                sent: false,
-                put: None,
-                delete,
-                values: BTreeMap::new(),
-                by: String::new(),
-            });
-        } else if row.data {
-            row.order = None;
+        let mut kept = held.kept()?.clone();
+        let row = kept.apps.get(app).filter(|r| !r.on.is_first());
+        let mut row = row.ok_or(NOT_THERE)?.clone();
+        let heard = row.sent && !row.settled();
+        row.data = row.is_there();
+        if !row.data {
+            kept.apps.remove(app);
         } else {
-            rows.remove(app);
+            row.choose(self.next(&mut kept, &row.on)?);
+            (row.wanted, row.delete) = (false, delete);
+            (row.plan, row.values) = (None, BTreeMap::new());
+            // Nothing runs there, so there is nothing to wait for.
+            if !row.runs && !delete && !heard {
+                (row.done, row.is, row.why, row.next) = (row.since, Is::Off, None, None);
+            }
+            kept.apps.insert(app.into(), row);
         }
-        self.keep(&mut held, rows)
+        self.doing.lock_ok().remove(app);
+        self.keep(&mut held, kept)
     }
 
     /// Forget an app whose computer left the home: it can be put on another
     /// one, where it starts empty.
     pub fn forget(&self, registry: &Registry, app: &str) -> Result<(), String> {
         let mut held = self.held();
-        let mut rows = held.rows()?.clone();
-        let row = rows.get(app).ok_or("This app is on no other computer.")?;
+        let mut kept = held.kept()?.clone();
+        let row = kept.apps.get(app).filter(|r| !r.on.is_first());
+        let row = row.ok_or(NOT_THERE)?;
         if called(registry, &row.on).is_some() {
             return Err(format!(
                 "{} is still one of your computers. Take {} off it instead.",
                 row.on.name, row.name
             ));
         }
-        rows.remove(app);
-        self.keep(&mut held, rows)
+        kept.apps.remove(app);
+        self.keep(&mut held, kept)
     }
 
     /// Why an app cannot be turned on at the first computer: another has it.
     pub fn elsewhere(&self, registry: &Registry, app: &str) -> Result<Option<String>, String> {
         let mut all = self.all(registry)?.into_iter();
-        let there = all.find(|p| p.app == app && p.now != Now::Refused);
+        let there = all.find(|p| p.app == app && !p.is_nowhere());
         Ok(there.map(|p| {
             let (name, on) = (p.name, p.computer_name);
             format!("{name} is on {on}, and an app is on one computer. Delete it there first.")
@@ -356,146 +435,151 @@ impl Places {
 
     /// Every app that is, or is to be, on another computer.
     pub fn all(&self, registry: &Registry) -> Result<Vec<Placed>, String> {
-        let rows = self.held().rows()?.clone();
-        let doing = self.doing.lock_ok().clone();
+        let rows = self.held().kept()?.apps.clone();
         let line = registry.line();
         let row = |(app, r): (String, Row)| {
             let name = called(registry, &r.on);
-            let at_it = doing.get(&app).cloned();
-            let now = match &r.order {
-                Some(o) if o.put.is_none() => Now::Leaving,
-                Some(_) if at_it.is_some() => Now::Starting,
-                Some(_) => Now::Waiting,
-                None if r.runs => Now::Runs,
-                None if r.data => Now::Off,
-                None => Now::Refused,
-            };
+            let (is, next, why) = self.stands(&app, &r);
             Placed {
                 gone: name.is_none(),
                 computer_name: name.unwrap_or_else(|| r.on.name.clone()),
                 reached: line.as_ref().is_some_and(|l| l.held(&r.on.key.0).is_some()),
+                is,
+                next,
+                why,
+                data: r.data,
+                deleting: !r.settled() && r.delete,
+                sent: !r.settled() && r.sent,
                 computer: r.on.id,
                 name: r.name,
-                now,
-                data: r.data,
-                deleting: r.order.as_ref().is_some_and(|o| o.delete),
-                sent: r.order.as_ref().is_some_and(|o| o.sent),
-                refused: r.refused,
-                said: at_it.or(r.said),
                 entered: r.entered,
                 mark: r.mark,
                 app,
             }
         };
-        Ok(rows.into_iter().map(row).collect())
+        let others = rows.into_iter().filter(|(_, r)| !r.on.is_first());
+        Ok(others.map(row).collect())
     }
 
-    /// The first order of each computer that has one: an older one is said
-    /// before a newer one, or it would never be taken.
-    fn due(&self) -> Vec<(String, Row)> {
-        let held = self.held();
-        let mut due: BTreeMap<[u8; 32], (u64, String, Row)> = BTreeMap::new();
-        for (app, row) in held.rows().into_iter().flatten() {
-            let Some(order) = &row.order else { continue };
-            let first = due.get(&row.on.key.0);
-            if first.is_none_or(|(number, ..)| order.number < *number) {
-                due.insert(row.on.key.0, (order.number, app.clone(), row.clone()));
-            }
+    /// How an app stands: as its computer said, or on its way since.
+    fn stands(&self, app: &str, row: &Row) -> (Is, Option<String>, Option<Why>) {
+        if row.settled() {
+            return (row.is, row.next.clone(), row.why.clone());
         }
-        due.into_values().map(|(_, app, row)| (app, row)).collect()
+        let is = if row.wanted { Is::Coming } else { Is::Leaving };
+        let said = self.doing.lock_ok().get(app).cloned();
+        let (next, why) = said.unwrap_or_default();
+        (is, next, why)
     }
 
-    /// Change the row whose order has this number, if it still is its order.
-    fn change(&self, app: &str, number: u64, how: impl FnOnce(&mut Row) -> bool) -> bool {
+    /// Changes what is kept, if it can be read.
+    fn change(&self, how: impl FnOnce(&mut Kept) -> bool) -> bool {
         let mut held = self.held();
-        let Ok(mut rows) = held.rows().cloned() else {
+        let Ok(mut kept) = held.kept().cloned() else {
             return false;
         };
-        let Some(row) = rows.get_mut(app) else {
-            return false;
-        };
-        if row.order.as_ref().map(|o| o.number) != Some(number) {
+        if !how(&mut kept) {
             return false;
         }
-        if !how(row) {
-            rows.remove(app);
-        }
-        match self.keep(&mut held, rows) {
-            Ok(()) => true,
-            Err(e) => {
-                tracing::warn!(error = %e, "placed");
-                false
-            }
-        }
+        let did = self.keep(&mut held, kept);
+        did.map_err(|e| tracing::warn!(error = %e, "placed"))
+            .is_ok()
     }
 
-    /// The computer's last word on an order.
-    fn settle(&self, app: &str, said: Said) {
-        let kept = said.kept.contains(app);
-        self.change(app, said.number, |row| {
-            let words = Some(said.said).filter(|s| !s.is_empty());
-            match (said.stand, &row.order) {
-                (Stand::Doing, _) => {}
-                (Stand::Later, _) => row.said = words,
-                (Stand::Done, Some(order)) => {
-                    row.runs = order.put.is_some();
-                    row.done = said.number;
-                    row.data = row.runs || kept;
-                    if row.runs {
-                        row.entered.extend(order.values.keys().cloned());
-                    }
-                    if !row.data {
-                        return false;
-                    }
-                    (row.order, row.said, row.refused) = (None, words, None);
+    /// What the computer said of the list with this number. Of a line that
+    /// changed since, it says nothing here.
+    fn heard(&self, on: &Computer, number: u64, seen: Vec<Seen>) {
+        self.change(|kept| {
+            let mut changed = false;
+            for s in seen {
+                let Some(app) = daedalus_plan::rows::app_of(&s.thing).map(String::from) else {
+                    continue;
+                };
+                let row = kept.apps.get(&app).filter(|r| r.on.id == on.id);
+                let Some(mut row) = row.cloned() else {
+                    continue;
+                };
+                if let Some(Here::Off(act)) = s.here {
+                    let list = kept.lists.entry(on.id.clone()).or_default();
+                    changed |= act > list.heard;
+                    list.heard = act.max(list.heard);
                 }
-                (Stand::Refused | Stand::Old, _) => {
-                    if said.stand == Stand::Refused {
-                        row.data = row.runs || kept;
-                    }
-                    (row.order, row.said, row.refused) = (None, None, words);
+                if s.of < row.since {
+                    continue;
                 }
-                (Stand::Done, None) => {}
+                if s.is.moves() {
+                    self.doing.lock_ok().insert(app, (s.next, s.why));
+                    continue;
+                }
+                self.doing.lock_ok().remove(&app);
+                let was = (row.done, row.is, row.wanted, row.data, row.images.clone());
+                settle(&mut row, s);
+                changed |= was != (row.done, row.is, row.wanted, row.data, row.images.clone());
+                if row.wanted || row.data {
+                    kept.apps.insert(app, row);
+                } else {
+                    kept.apps.remove(&app);
+                }
             }
-            true
+            let its = || kept.apps.values().filter(|r| r.on.id == on.id);
+            let all = its().all(Row::settled);
+            let list = kept.lists.entry(on.id.clone()).or_default();
+            if all && list.number == number && list.done != number {
+                (list.done, changed) = (number, true);
+            }
+            changed
         });
     }
 
     /// What a person took off at the computer itself: `left`, each app with the
-    /// last order that computer had then, and those whose data is still there.
-    pub fn left_there(&self, computer: &[u8; 32], left: &BTreeMap<String, u64>, kept: &[String]) {
-        let mut held = self.held();
-        let Ok(mut rows) = held.rows().cloned() else {
-            return;
-        };
-        let mut changed = false;
-        rows.retain(|app, row| {
-            let since = left.get(app).is_some_and(|number| *number >= row.done);
-            if !since || !row.runs || row.order.is_some() || row.on.key.0 != *computer {
-                return true;
+    /// number of the list that computer had then or a higher one, and those
+    /// whose data is still there. One with a newer choice waits for the talk
+    /// about that: there the computer has the last word.
+    pub fn left_there(&self, on: &str, left: &BTreeMap<String, u64>, keeps: &[String]) {
+        self.change(|kept| {
+            let mut changed = false;
+            let mut heard = 0;
+            let mut acts: Vec<_> = left.iter().collect();
+            acts.sort_by_key(|(_, act)| **act);
+            for (app, act) in acts {
+                let row = kept.apps.get_mut(app).filter(|r| r.on.id == on);
+                match row {
+                    Some(r) if r.wanted && !r.settled() => break,
+                    Some(r) if r.wanted && *act >= r.since => {
+                        tracing::info!(app, computer = on, "placed: taken off at its computer");
+                        (r.wanted, r.runs, r.is) = (false, false, Is::Off);
+                        (r.why, r.next, r.plan) = (None, None, None);
+                        r.data = keeps.contains(app);
+                        if !r.data {
+                            kept.apps.remove(app);
+                        }
+                        changed = true;
+                    }
+                    _ => {}
+                }
+                heard = *act;
             }
-            tracing::info!(app, computer = %row.on.id, "placed: taken off at its computer");
-            (row.runs, row.data, row.said) = (false, kept.contains(app), None);
-            changed = true;
-            row.data
+            let list = kept.lists.entry(on.into()).or_default();
+            changed |= heard > list.heard;
+            list.heard = heard.max(list.heard);
+            changed
         });
-        if changed {
-            if let Err(e) = self.keep(&mut held, rows) {
-                tracing::warn!(error = %e, "placed");
-            }
-        }
     }
 
     /// What the computers say was taken off at them.
     fn hear(&self, registry: &Registry) {
         for node in registry.list() {
             let apps = node.status.as_ref().and_then(|s| s.containers.as_ref());
-            let Some(apps) = apps.filter(|c| !c.left.is_empty()) else {
-                continue;
-            };
-            let key = hex::decode(&node.public_key).ok();
-            if let Some(key) = key.and_then(|k| k.try_into().ok()) {
-                self.left_there(&key, &apps.left, &apps.kept);
+            if let Some(apps) = apps.filter(|c| !c.left.is_empty()) {
+                self.left_there(&node.id, &apps.left, &apps.kept);
+            }
+        }
+        if let Some(own) = self.own.get() {
+            let left = own.off();
+            let keeps = left.keys().filter(|app| containers::keeps(app));
+            let keeps: Vec<_> = keeps.cloned().collect();
+            if !left.is_empty() {
+                self.left_there(homes::FIRST, &left, &keeps);
             }
         }
     }
@@ -505,196 +589,36 @@ impl Places {
     /// was put back to an older one has an old row.
     fn written_down(&self) -> Result<(), String> {
         let table = self.homes.table()?;
-        let rows = self.held().rows()?.clone();
+        let rows = self.held().kept()?.apps.clone();
         for (app, row) in rows {
-            let sent = row.order.is_some_and(|o| o.sent);
-            if (row.runs || row.data || sent) && table.of(&app).computer != row.on.id {
+            if !row.on.is_first() && row.is_there() && table.of(&app).computer != row.on.id {
                 self.homes.moves(&app, &row.on.id, DAEDALUS)?;
             }
         }
         Ok(())
     }
+}
 
-    /// Says one order, and hears what becomes of it.
-    fn say(&self, registry: &Registry, keys: &Keys, app: &str, row: &Row) -> Result<()> {
-        let order = row.order.as_ref().context("no order")?;
-        let nothing = || Plan {
-            version: daedalus_plan::document::VERSION,
-            machine: row.on.name.clone(),
-            homes: BTreeMap::new(),
-            timezone: None,
-            apps: BTreeMap::new(),
-        };
-        let number = order.number;
-        let mut put = order.put.clone().unwrap_or_else(nothing);
-        let theirs = version(registry, &row.on);
-        if let Err(said) = put.for_daedalus(theirs.as_deref(), number) {
-            // A computer that just came back has not said its version yet.
-            theirs.context("its version is not known yet")?;
-            // Refused and not left waiting: those after it would wait too.
-            let stand = Stand::Refused;
-            let kept = row.data.then(|| app.into()).into_iter().collect();
-            self.settle(
-                app,
-                Said {
-                    number,
-                    stand,
-                    said,
-                    kept,
-                },
-            );
-            return Ok(());
-        }
-        let line_to = registry.line().context("no line here")?;
-        let held = line_to.held(&row.on.key.0).context("not on its line")?;
-        if order.put.is_some() {
-            let by = Some(order.by.as_str()).filter(|by| !by.is_empty());
-            match self.homes.moves(app, &row.on.id, by.unwrap_or(DAEDALUS)) {
-                Ok(home) => put.lives(app, home.number),
-                Err(why) => {
-                    // The page says what it waits for.
-                    if row.said.as_ref() != Some(&why) {
-                        let said = Some(why.clone());
-                        self.change(app, number, |row| {
-                            row.said = said;
-                            true
-                        });
-                    }
-                    anyhow::bail!(why);
-                }
-            }
-        }
-        let put = put.for_daedalus(theirs.as_deref(), number);
-        let put = put.map_err(anyhow::Error::msg)?;
-        let talk = held.open(talk::RUN, OPEN);
-        let mut sock = Sock::Line(talk.context("it takes no orders")?);
-        if !order.sent {
-            let sent = self.change(app, number, |row| {
-                if let Some(order) = &mut row.order {
-                    order.sent = true;
-                }
-                row.data |= order.put.is_some();
-                true
-            });
-            anyhow::ensure!(sent, "it was changed meanwhile");
-        }
-        let only = |app: &str| BTreeSet::from([app.to_string()]);
-        let none = BTreeSet::new;
-        let home = keys.forward();
-        let values = Some((app.to_string(), order.values.clone()));
-        let text = Order {
-            by: Bytes32(*home.public_key().as_bytes()),
-            number,
-            put,
-            going: if order.put.is_none() {
-                only(app)
-            } else {
-                none()
-            },
-            delete: if order.delete { only(app) } else { none() },
-            values: values.filter(|(_, v)| !v.is_empty()).into_iter().collect(),
-        }
-        .sign(&home, &row.on.key.0)?;
-        sock.set_write_timeout(Some(QUIET))?;
-        step();
-        sock.write_all(text.as_bytes())?;
-        sock.write_all(b"\n")?;
-        drop(text);
-        step();
-        loop {
-            let said: Said = serde_json::from_str(&line(&mut sock, SAID, QUIET)?)?;
-            anyhow::ensure!(said.number == number, "an answer to another order");
-            step();
-            if said.stand == Stand::Doing {
-                self.doing.lock_ok().insert(app.into(), said.said);
-                continue;
-            }
-            tracing::info!(app, number, stand = ?said.stand, computer = %row.on.id, "placed");
-            let later = said.stand == Stand::Later;
-            self.settle(app, said);
-            anyhow::ensure!(!later, "not now");
-            return Ok(());
-        }
+/// The computer's last word on a choice.
+fn settle(row: &mut Row, s: Seen) {
+    // The word on a choice that has ended is another only with what was done
+    // there.
+    let ran = s.is == Is::Runs && s.why.is_none();
+    if ran && !row.settled() {
+        row.entered.extend(row.values.keys().cloned());
+        let plan = row.plan.as_ref();
+        let app = plan.and_then(|p| p.apps.values().next());
+        row.images = app.map(containers::images).or(row.images.take());
     }
-
-    /// Says what is due, until `stop`.
-    pub fn start(self: &Arc<Self>, registry: Weak<Registry>, keys: Arc<Keys>, stop: Shutdown) {
-        type Tries = BTreeMap<[u8; 32], (Instant, Duration)>;
-        /// A computer that is being spoken to is not spoken to twice.
-        struct Talking {
-            now: Mutex<BTreeSet<[u8; 32]>>,
-            tries: Mutex<Tries>,
-        }
-        let talking = Arc::new(Talking {
-            now: Mutex::default(),
-            tries: Mutex::default(),
-        });
-        let this = self.clone();
-        let run = move || {
-            let mut heard = Instant::now();
-            // When the table is looked at next, and how long after that.
-            let mut write = (Instant::now(), AGAIN);
-            while !stop.wait(LOOK) {
-                let Some(registry) = registry.upgrade() else {
-                    return;
-                };
-                if heard.elapsed() >= AGAIN {
-                    heard = Instant::now();
-                    this.hear(&registry);
-                }
-                if Instant::now() >= write.0 {
-                    let wait = match this.written_down() {
-                        Ok(()) => AGAIN,
-                        Err(e) => {
-                            tracing::warn!(error = %e, "placed");
-                            (write.1 * 2).min(AGAIN_MAX)
-                        }
-                    };
-                    write = (Instant::now() + wait, wait);
-                }
-                for (app, row) in this.due() {
-                    let key = row.on.key.0;
-                    let line = registry.line();
-                    if line.is_none_or(|l| l.held(&key).is_none()) {
-                        // Back on its line, it hears it at once.
-                        talking.tries.lock_ok().remove(&key);
-                        continue;
-                    }
-                    let waits = talking.tries.lock_ok().get(&key).copied();
-                    if waits.is_some_and(|(at, wait)| at.elapsed() < wait)
-                        || foreign(&registry, row.only, &row.on).is_some()
-                        || !registry.may_speak(&key)
-                        || !talking.now.lock_ok().insert(key)
-                    {
-                        continue;
-                    }
-                    let (this, registry) = (this.clone(), registry.clone());
-                    let (keys, all) = (keys.clone(), talking.clone());
-                    let say = move || {
-                        let said = this.say(&registry, &keys, &app, &row);
-                        this.doing.lock_ok().remove(&app);
-                        let mut tries = all.tries.lock_ok();
-                        if let Err(e) = said {
-                            tracing::info!(app, computer = %row.on.id, error = format!("{e:#}"), "placed: said again later");
-                            let wait = tries.get(&key).map_or(AGAIN, |(_, w)| *w * 2);
-                            tries.insert(key, (Instant::now(), wait.min(AGAIN_MAX)));
-                        } else {
-                            tries.remove(&key);
-                        }
-                        drop(tries);
-                        all.now.lock_ok().remove(&key);
-                    };
-                    let spawned = std::thread::Builder::new().name("order".into()).spawn(say);
-                    if spawned.is_err() {
-                        talking.now.lock_ok().remove(&key);
-                    }
-                }
-            }
-        };
-        if let Err(e) = std::thread::Builder::new().name("orders".into()).spawn(run) {
-            tracing::error!(error = %e, "placed: no thread, so no app is sent anywhere");
-        }
+    row.values.clear();
+    match s.here {
+        Some(Here::Version(images)) => row.images = Some(images),
+        Some(Here::Off(_)) => (row.wanted, row.plan) = (false, None),
+        None => {}
     }
+    (row.done, row.is, row.why, row.next) = (row.since, s.is, s.why, s.next);
+    row.runs = s.is == Is::Runs;
+    row.data = row.runs || s.keeps;
 }
 
 /// Why this computer may not have an app that is one person's alone.

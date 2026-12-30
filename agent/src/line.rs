@@ -40,7 +40,9 @@ pub mod talk {
     /// To the home: a request to its models, from an app the home put on this
     /// computer (node/asks.rs).
     pub const ASK: &str = "ask";
-    /// From the home: run this app, or take it off (crate::orders).
+    /// From the home: what this computer is to have (crate::list).
+    pub const LIST: &str = "list";
+    /// The same from a home of 0.50 or 0.51: one app (list/before.rs).
     pub const RUN: &str = "run";
 }
 

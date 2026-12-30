@@ -27,7 +27,7 @@ use daedalus_plan::rows;
 use serde::{Deserialize, Serialize};
 
 use super::folders::folders;
-use crate::orders::step;
+use crate::list::step;
 use crate::util::{write_atomic, Access, LockExt};
 
 pub const FILE: &str = "homes.json";
@@ -124,10 +124,15 @@ impl Table {
             had = true;
         }
         if !had {
-            self.rows.insert(rows::app(app, part(app)), row);
+            self.rows.insert(thing(app), row);
         }
         true
     }
+}
+
+/// The name of an app's row.
+pub fn thing(app: &str) -> String {
+    rows::app(app, part(app))
 }
 
 /// The part an app's row is named by. The files of an app say it; a name that

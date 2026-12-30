@@ -113,6 +113,7 @@ pub fn start_controller(cfg: &Config, shared: &Shared, stop: &Shutdown) -> Resul
         placed.start(
             Arc::downgrade(&registry),
             Arc::clone(&parts.keys),
+            crate::controller::home::apps::folder,
             stop.clone(),
         );
     }
@@ -343,10 +344,20 @@ impl ControllerDoors {
                 .front
                 .home(daedalus_names::HOME, daedalus_names::PRODUCT, &socket);
             super::web::own_home::provide(shared);
-            if let Some(nodes) = shared.controller.as_ref().and_then(|c| c.nodes.as_ref()) {
+            let home = shared.controller.as_ref();
+            if let Some((home, nodes)) = home.and_then(|c| Some((c, c.nodes.as_ref()?))) {
                 crate::controller::home::models::start(shared, nodes);
+                if let Some(placed) = nodes.placed() {
+                    placed.theirs(&crate::controller::home::apps::theirs());
+                    // Its list is said here, not on a line: any key of its own does.
+                    let me = *home.keys.forward().public_key().as_bytes();
+                    let lines = crate::node::list::Lines::here(shared, me);
+                    placed.keeps_here(Arc::clone(&lines));
+                    workers
+                        .spawn("list", move |_, stop| lines.run(&stop))
+                        .context("spawning the list's loop")?;
+                }
             }
-            crate::controller::home::apps::keep(shared, &shared.stop)?;
         } else if crate::controller::home::no_domain() {
             super::web::own_home::server::keep(cfg.controller.front.clone(), &shared.stop)?;
         }

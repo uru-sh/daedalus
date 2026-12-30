@@ -2,8 +2,8 @@
 //! process of a test has for its containers (controller/line/tests/orders.rs).
 
 use super::*;
-use crate::node::orders::Runs;
-use crate::orders::Stand;
+use crate::list::{Images, Word};
+use crate::node::list::{Did, Runs};
 
 #[derive(Clone)]
 pub(crate) struct Alone {
@@ -17,7 +17,7 @@ pub(crate) struct Alone {
 struct Now {
     asked: u32,
     doing: bool,
-    last: Option<(u32, Stand, String)>,
+    last: Option<(u32, Did)>,
 }
 
 impl Alone {
@@ -140,18 +140,22 @@ impl Runs for Alone {
                 .and_then(|()| r.carry(&c));
             let mut now = all.lock_ok();
             now.doing = false;
-            let stand = match &did {
-                Ok(()) => Stand::Done,
-                Err(_) if r.offline => Stand::Later,
-                Err(_) => Stand::Refused,
+            let did = match did {
+                Ok(()) => Did::Done(String::new()),
+                Err(why) if r.offline => Did::Waits(Word::NoInternet.says(why)),
+                Err(why) => Did::Not(Word::Failed.says(why)),
             };
-            now.last = Some((id, stand, did.err().unwrap_or_default()));
+            now.last = Some((id, did));
         });
         Ok(id)
     }
-    fn answer(&self, id: u32) -> Option<(Stand, String)> {
+    fn answer(&self, id: u32) -> Option<Did> {
         let last = self.now.lock_ok().last.clone()?;
-        (last.0 == id).then_some((last.1, last.2))
+        (last.0 == id).then_some(last.1)
+    }
+    fn images(&self, app: &str) -> Option<Images> {
+        let current = world(&self.dir).disk.current?;
+        current.apps.get(app).map(images)
     }
     fn doing(&self) -> Option<String> {
         self.now.lock_ok().doing.then(|| "Starting".into())

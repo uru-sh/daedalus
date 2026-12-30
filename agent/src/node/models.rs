@@ -1,6 +1,6 @@
 //! What the home opens on this computer's line: a visit to an app here
-//! (front/), a request to the models here (`talk::MODEL`, card 11.8), or an
-//! order to run one (`talk::RUN`, node/orders.rs).
+//! (front/), a request to the models here (`talk::MODEL`, card 11.8), or its
+//! list of what is to run here (`talk::LIST`, node/list.rs).
 //!
 //! The models' way leads to this computer's own model server and nowhere
 //! else: the home names a kind of provider, never an address. The owner's
@@ -29,8 +29,8 @@ const LOOK: Duration = Duration::from_millis(500);
 pub const LEMONADE: &str = "lemonade";
 
 /// Set before the first call home, so that no line is up without it.
-/// `ordered` takes the orders.
-pub fn answer(shared: &Arc<Shared>, ordered: impl Fn(Asked) + Send + Sync + 'static) {
+/// `listed` takes the home's list, in today's words or those of before.
+pub fn answer(shared: &Arc<Shared>, listed: impl Fn(Asked) + Send + Sync + 'static) {
     let here = Arc::downgrade(shared);
     shared.link.line.answer(Arc::new(move |asked| {
         let Some(shared) = here.upgrade() else {
@@ -38,7 +38,7 @@ pub fn answer(shared: &Arc<Shared>, ordered: impl Fn(Asked) + Send + Sync + 'sta
         };
         match asked.about.talk.as_str() {
             talk::VISIT => front::heard(&shared.front, asked),
-            talk::RUN => ordered(asked),
+            talk::LIST | talk::RUN => listed(asked),
             talk::MODEL => {
                 let port = lemonade_port(&shared.settings.policy().providers);
                 let at = SocketAddr::from(([127, 0, 0, 1], port));

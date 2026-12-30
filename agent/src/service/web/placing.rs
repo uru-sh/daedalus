@@ -1,6 +1,6 @@
 //! "Run it on this computer" (Daedalus 1.0 card 11.6): where an app of the
 //! catalog is, which computers can have it and why the others cannot, and the
-//! orders a person gives for it. What is known of an app comes from its own
+//! choices a person makes for it. What is known of an app comes from its own
 //! files (controller/placing.rs); where it is, from the home's record
 //! (controller/placed.rs).
 //!
@@ -13,9 +13,10 @@ use super::operations::{ignored, input, output, read_bounded, Context, OpError, 
 use super::site::actor;
 use crate::api::wire::{NodeKind, NodeSummary};
 use crate::controller::link::Registry;
-use crate::controller::placed::{mark, Computer, Now, Placed, Places, Put};
+use crate::controller::placed::{mark, Computer, Placed, Places, Put};
 use crate::controller::placing::{Asks, Placing, There};
 use crate::link::wire::NodeState;
+use crate::list::Is;
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_store::Store;
 use serde::{Deserialize, Serialize};
@@ -40,7 +41,7 @@ struct Export {
 
 async fn placing(ctx: &Context) -> Option<Placing> {
     if super::own_home::here() {
-        let read = tokio::task::spawn_blocking(crate::controller::home::apps::placing);
+        let read = work(|_, record| Ok(crate::controller::home::apps::placing(record)));
         return read
             .await
             .ok()?
@@ -61,7 +62,7 @@ fn registry() -> Result<Arc<Registry>, OpError> {
 }
 
 /// One piece of work with the record, off the page's own thread.
-async fn work<T: Send + 'static>(
+pub(super) async fn work<T: Send + 'static>(
     f: impl FnOnce(&Registry, &Arc<Places>) -> Result<T, OpError> + Send + 'static,
 ) -> Result<T, OpError> {
     let registry = registry()?;
@@ -221,7 +222,7 @@ fn places(
             .ok()
     });
     let newer = match (&placed, today) {
-        (Some(p), Some(plan)) => p.now == Now::Runs && p.mark != mark(&plan, app),
+        (Some(p), Some(plan)) => p.is == Is::Runs && p.mark != mark(&plan, app),
         _ => false,
     };
     let only = entry.private().then_some(person);

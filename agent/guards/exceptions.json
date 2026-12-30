@@ -1983,6 +1983,7 @@
     "stirling-pdf: agent/plan/tests/computers.rs": 1,
     "stirling-pdf: agent/src/controller/home/apps/whose.rs": 1,
     "stirling-pdf: agent/src/node/containers/tests.rs": 2,
+    "stirling-pdf: example-host/site/modules.json": 1,
     "stirling-pdf: nix/platform/podman.nix": 2,
     "stirling-pdf: nix/tests/first-minutes/default.nix": 1,
     "stirling-pdf: nix/tests/first-minutes/page.py": 1,

@@ -148,13 +148,9 @@ export function PutLive({ app, deploys }: { app: AppRecord; deploys: readonly De
                 title={d.httpCode === null ? undefined : `Its page answered ${d.httpCode}`}
               >
                 {d.result !== 'ok' ? (
-                  <>
-                    <Is state="bad">Failed</Is>
-                  </>
+                  <Is state="bad">Failed</Is>
                 ) : d === current ? (
-                  <>
-                    <Is state="ok">Live</Is>
-                  </>
+                  <Is state="ok">Live</Is>
                 ) : (
                   <span className="text-muted-foreground">Went well</span>
                 )}

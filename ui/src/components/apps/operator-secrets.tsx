@@ -83,18 +83,16 @@ export function OperatorSecrets({ app, keys }: { app: string; keys: AppSecretKey
       title="Your secrets"
       note={<>Written once and sealed: nothing here can show a value again.</>}
       aside={
-        <>
-          <Button
-            type="button"
-            size="sm"
-            className="h-8"
-            ref={at === '' ? opener : undefined}
-            disabled={busy || form === ''}
-            onClick={() => open('')}
-          >
-            Add a secret
-          </Button>
-        </>
+        <Button
+          type="button"
+          size="sm"
+          className="h-8"
+          ref={at === '' ? opener : undefined}
+          disabled={busy || form === ''}
+          onClick={() => open('')}
+        >
+          Add a secret
+        </Button>
       }
     >
       <p className={SECTION_EXPLAIN}>

@@ -118,17 +118,13 @@ export function BuildsTable({
               </span>
               <span className="inline-flex items-center gap-2 text-ui">
                 {b === live ? (
-                  <>
-                    <Is state="ok">Live</Is>
-                  </>
+                  <Is state="ok">Live</Is>
                 ) : b.state === 'succeeded' ? (
                   <span className="text-muted-foreground">
                     {b.publish === 'candidate' ? 'Tried' : 'Built'}
                   </span>
                 ) : (
-                  <>
-                    <Is state={buildDot(b.state)}>{buildSays(b.state)}</Is>
-                  </>
+                  <Is state={buildDot(b.state)}>{buildSays(b.state)}</Is>
                 )}
               </span>
               <span className={cn(CELL_MONO, WIDE)}>{sha7(b.sha)}</span>

@@ -70,8 +70,12 @@ const said = (id: string, status: string, since: number | null = null) =>
 it('leaves no program of ours to its first letter', () => {
   // Every file a page asks for by its address, less the systems: those are computers (machines.ts).
   const systems = ['apple', 'linux', 'windows', 'watch', 'git']
-  const files = readdirSync(`${import.meta.dirname}/../../public`).filter((f) => /^icon[-.]/.test(f))
-  const letters = files.map(idOf).filter((id) => !systems.includes(id) && !hasPicture(pictureOf(id)))
+  const files = readdirSync(`${import.meta.dirname}/../../public`).filter((f) =>
+    /^icon[-.]/.test(f),
+  )
+  const letters = files
+    .map(idOf)
+    .filter((id) => !systems.includes(id) && !hasPicture(pictureOf(id)))
   expect(letters).toEqual([])
 })
 

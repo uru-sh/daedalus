@@ -46,6 +46,8 @@ struct Next {
     number: u64,
     heard: u64,
     rows: BTreeMap<String, Row>,
+    /// The apps that have no line any more.
+    gone: BTreeSet<String>,
 }
 
 impl Next {
@@ -82,17 +84,11 @@ impl Places {
         let due = kept.lists.iter().filter(|(_, l)| l.done < l.number);
         let next = |(id, list): (&String, &super::Told)| {
             let its = kept.apps.iter().filter(|(_, r)| r.on.id == *id);
-            let on = its.clone().next().map(|(_, r)| r.on.clone());
+            let on = || its.clone().next().map(|(_, r)| r.on.clone());
             Some(Next {
-                // The first computer hears that its last app is gone too.
-                on: on.or_else(|| {
-                    (id == homes::FIRST).then(|| Computer {
-                        id: id.clone(),
-                        key: Bytes32([0; 32]),
-                        name: String::new(),
-                    })
-                })?,
+                on: list.on.clone().or_else(on)?,
                 number: list.number,
+                gone: list.gone.clone(),
                 heard: list.heard,
                 rows: (its.filter(|(_, r)| !r.gone))
                     .map(|(app, r)| (app.clone(), r.clone()))
@@ -293,10 +289,19 @@ impl Places {
             let row = daedalus_plan::rows::app_of(&l.thing).and_then(|app| next.rows.get(app));
             row.is_some_and(|r| !r.settled())
         });
+        // An order leaves what it does not name, so what has no line is named.
+        lines.extend(next.gone.iter().map(|app| Line {
+            thing: homes::thing(app),
+            home: 0,
+            since: next.number,
+            wants: Wants::Off,
+            forget: false,
+            had: None,
+        }));
         lines.sort_by_key(|l| l.since);
         for its in lines {
             let app = daedalus_plan::rows::app_of(&its.thing).unwrap_or_default();
-            let row = &next.rows[app];
+            let row = next.rows.get(app);
             // A computer that just came back has not said its version yet.
             let theirs = version(registry, &next.on);
             let theirs = match &its.wants {
@@ -307,7 +312,9 @@ impl Places {
             let order = match Order::of(&its, by, &theirs, &next.values()) {
                 Ok(order) => order,
                 Err(why) => {
-                    self.ends(next, app, row, Word::Failed.says(why));
+                    if let Some(row) = row {
+                        self.ends(next, app, row, Word::Failed.says(why));
+                    }
                     continue;
                 }
             };
@@ -320,7 +327,11 @@ impl Places {
                 ensure!(said.number == its.since, "an answer to another order");
                 step();
                 let stand = said.stand;
-                self.heard(&next.on, next.number, vec![said.seen(&its, row.runs)]);
+                self.heard(
+                    &next.on,
+                    next.number,
+                    vec![said.seen(&its, row.is_some_and(|r| r.runs))],
+                );
                 match stand {
                     Stand::Doing => {}
                     Stand::Later => bail!("not now"),

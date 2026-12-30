@@ -149,6 +149,12 @@ struct Told {
     /// The last number it did all of.
     #[serde(default)]
     done: u64,
+    /// Who it is for, also when nothing is in it.
+    #[serde(default)]
+    on: Option<Computer>,
+    /// The apps it has no line for any more, until that computer knows.
+    #[serde(default)]
+    gone: BTreeSet<String>,
     /// The last thing done at the computer itself that is in here.
     #[serde(default)]
     heard: u64,
@@ -307,6 +313,7 @@ impl Places {
     fn next(&self, kept: &mut Kept, on: &Computer) -> Result<u64, String> {
         let number = number::next(&self.dir.join(NUMBER)).map_err(|e| format!("{e:#}"))?;
         let list = kept.lists.entry(on.id.clone()).or_default();
+        list.on = Some(on.clone());
         list.number = number
             .max(list.number + 1)
             .max(list.heard.saturating_add(1));
@@ -360,6 +367,7 @@ impl Places {
         });
         row.data = row.is_there();
         row.choose(self.next(&mut kept, &put.on)?);
+        (kept.lists.entry(put.on.id.clone()).or_default().gone).remove(&put.app);
         (row.name, row.on, row.only) = (app.name.clone(), put.on, put.only);
         (row.wanted, row.delete, row.gone) = (true, false, false);
         (row.by, row.home) = (put.by, Some(home));
@@ -415,7 +423,12 @@ impl Places {
                 row.on.name, row.name
             ));
         }
+        let on = row.on.clone();
         kept.apps.remove(app);
+        // It has the app still, and hears otherwise if it ever comes back: by
+        // then another one may have it.
+        self.next(&mut kept, &on)?;
+        (kept.lists.entry(on.id).or_default().gone).insert(app.into());
         self.keep(&mut held, kept)
     }
 
@@ -532,6 +545,7 @@ impl Places {
             let list = kept.lists.entry(on.id.clone()).or_default();
             if all && list.number == number && list.done != number {
                 (list.done, changed) = (number, true);
+                list.gone.clear();
             }
             changed
         });

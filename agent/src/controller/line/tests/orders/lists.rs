@@ -401,3 +401,46 @@ fn a_computer_that_knows_no_list_is_told_in_its_own_words() {
     assert_eq!(notes(&before), notes(&after));
     node.tell("apps_off -");
 }
+
+/// Its computer was given up and another one has the app now. When the first
+/// one wakes, its copy stops, and what that kept stays there.
+#[test]
+fn an_old_copy_that_wakes_is_stopped() {
+    let case = |name: &str, more: &[(&str, &str)]| {
+        let (world, mut home, a, node) = two(name);
+        node.kill();
+        let node = world.process("node", "a", &a, &world.at(), more);
+        node.wait("way", "direct", 30);
+        let studio = on(&a, "studio");
+        home.tell(&format!("put notes {studio}"));
+        home.wait("placed", RUNS, 40);
+        runs_there(&node);
+        node.kill();
+        let b = one();
+        let laptop = on(&b, "laptop");
+        home.tell(&format!("known {laptop}"));
+        has(&home, "placed", "notes Runs data+gone", 10);
+        home.tell("forget notes");
+        home.wait("placed", "", 5);
+        let mut other = world.node("b", &b, &world.at());
+        other.tell("apps_on -");
+        other.wait("way", "direct", 30);
+        home.tell(&format!("version {laptop} {NEW}"));
+        home.tell(&format!("put notes {laptop}"));
+        home.wait("placed", RUNS, 40);
+
+        home.tell(&format!("known {studio} {laptop}"));
+        let node = world.process("node", "a", &a, &world.at(), more);
+        node.wait(APPS, &format!("runs  {}", kept("notes")), 40);
+        quiet(2);
+        node.wait(APPS, &format!("runs  {}", kept("notes")), 1);
+        runs_there(&other);
+        home.wait("placed", RUNS, 1);
+        lives(&world, &b, 3);
+    };
+    std::thread::scope(|s| {
+        s.spawn(|| case("list-woke", &[]));
+        // And one that knows no list.
+        s.spawn(|| case("list-woke-before", &[("OLDER", "orders")]));
+    });
+}

@@ -160,51 +160,71 @@ impl<'a> Tested<'a> {
     }
 
     /// Whether what `had` kept is still open to it once `app` ran: `app` is the
-    /// same version, or a later one whose list says so. What no list says
-    /// may have changed everything.
+    /// same version, or a later one whose list says so. What no list says may
+    /// have changed everything, and so may a part it had not; one less may not.
     pub fn opens_again(&self, id: &str, had: &BTreeMap<String, String>, app: &App) -> bool {
-        had.len() == app.runs.len()
-            && app.runs.iter().all(|(run, r)| {
-                let Some(had) = had.get(run) else {
-                    return false;
-                };
-                if *had == r.image {
-                    return true;
-                }
-                let (from, to) = (self.version_of(id, had), self.version_of(id, &r.image));
-                let listed = self.release(id, &r.image);
-                match from.zip(to).and_then(|(from, to)| compare(to, from)) {
-                    Some(Ordering::Equal) => listed.or_else(|| self.release(id, had)).is_some(),
-                    Some(Ordering::Greater) => listed.is_some_and(|r| {
-                        let far = r.comes_from.as_deref().zip(from);
-                        let far = far.and_then(|(least, from)| compare(from, least));
-                        r.data != Data::OneWay && far != Some(Ordering::Less)
-                    }),
-                    _ => false,
-                }
-            })
+        app.runs.iter().all(|(run, r)| {
+            let Some(had) = had.get(run) else {
+                return false;
+            };
+            if *had == r.image {
+                return true;
+            }
+            let (from, to) = (self.version_of(id, had), self.version_of(id, &r.image));
+            let listed = self.release(id, &r.image);
+            match from.zip(to).and_then(|(from, to)| compare(to, from)) {
+                Some(Ordering::Equal) => listed.or_else(|| self.release(id, had)).is_some(),
+                Some(Ordering::Greater) => listed.is_some_and(|r| {
+                    let far = r.comes_from.as_deref().zip(from);
+                    let far = far.and_then(|(least, from)| compare(from, least));
+                    r.data != Data::OneWay && far != Some(Ordering::Less)
+                }),
+                _ => false,
+            }
+        })
     }
 
     /// Leave `app`, as a home orders it, on the versions it `had` here where
-    /// those are the newer ones. What the list does not know is the home's to say.
-    pub fn not_back(&self, id: &str, app: &mut App, had: &BTreeMap<String, String>) {
-        let mut newer = false;
+    /// those are the newer ones. A part it had not comes in the version of the
+    /// part it was ordered beside. What the list does not know is the home's to say.
+    pub fn not_back(
+        &self,
+        id: &str,
+        app: &mut App,
+        had: &BTreeMap<String, String>,
+        architecture: &str,
+    ) {
+        // The version ordered of each part that has a newer one, and that one.
+        let mut newer = Vec::new();
         for (run, r) in &app.runs {
-            let order = had.get(run).and_then(|had| {
+            let Some(had) = had.get(run) else { continue };
+            let versions = || {
                 self.of(id, &r.image)
                     .filter(|_| self.of(id, had).is_some())?;
-                compare(self.version_of(id, had)?, self.version_of(id, &r.image)?)
-            });
-            match order {
-                Some(Ordering::Greater) => newer = true,
+                Some((self.version_of(id, &r.image)?, self.version_of(id, had)?))
+            };
+            let Some((to, is)) = versions() else { return };
+            match compare(is, to) {
+                Some(Ordering::Greater) => newer.push((to.to_owned(), is.to_owned())),
                 Some(Ordering::Equal) => {}
                 _ => return,
             }
         }
-        if newer && had.len() == app.runs.len() {
-            for (run, r) in &mut app.runs {
-                r.image = had[run].clone();
-            }
+        if newer.is_empty() {
+            return;
+        }
+        let beside = |image: &str| {
+            let to = self.version_of(id, image)?;
+            let (_, is) = newer
+                .iter()
+                .find(|(ordered, _)| called(ordered) == called(to))?;
+            let mut all = self.of(id, image)?.all();
+            let same = all.find(|r| called(&r.version) == called(is))?;
+            same.image(system(architecture))
+        };
+        for (run, r) in &mut app.runs {
+            let image = had.get(run).cloned().or_else(|| beside(&r.image));
+            r.image = image.unwrap_or_else(|| r.image.clone());
         }
     }
 
@@ -246,6 +266,15 @@ pub fn on(lists: &[&List], image: &str, architecture: &str) -> Option<String> {
         return Some(image.to_owned());
     }
     its.find_map(|r| r.image(system(architecture)))
+}
+
+/// What an image of one of `lists` is downloaded in, in bytes.
+#[cfg(feature = "controller")]
+pub fn size(lists: &[&List], image: &str) -> Option<u64> {
+    let (_, _, digest) = parts(image)?;
+    let things = lists.iter().flat_map(|l| l.things.values());
+    let mut builds = things.flat_map(Thing::all).flat_map(|r| r.builds.values());
+    builds.find(|b| b.digest == digest).map(|b| b.size)
 }
 
 /// The images of `to` in `app`, in the order of its parts.

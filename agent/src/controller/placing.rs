@@ -6,14 +6,14 @@
 //! server (daedalus_plan), and what cannot be a plan for a computer without
 //! NixOS and without this home's other apps is said in words here.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use daedalus_folders::offers;
 use daedalus_pins::List;
 use daedalus_plan::document::{Filled, Need, Plan};
-use daedalus_plan::resolve::{resolve, Choices, Input};
+use daedalus_plan::resolve::{questions_of, resolve, Choices, Input};
 use daedalus_plan::rows::{self, Home, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -68,9 +68,20 @@ pub struct Asks {
     /// The one line that is meant; none when it is a file of several.
     pub variable: Option<String>,
     pub required: bool,
+    /// The settings it hangs on: with a no to each of them nothing asks for it.
+    /// None: it is asked for either way.
+    pub questions: Vec<String>,
     /// What to do for it, and where, as the app's setup says.
     pub text: Option<String>,
     pub url: Option<String>,
+}
+
+impl Asks {
+    /// Whether the app does not start without it, with these answers.
+    pub fn needed(&self, answers: &Answers) -> bool {
+        let mut on = self.questions.iter();
+        self.required && (self.questions.is_empty() || on.any(|q| answers.get(q) == Some(&true)))
+    }
 }
 
 /// What it needs of NixOS, for the words a manifest has for it.
@@ -133,6 +144,7 @@ impl Entry {
                     id: id.clone(),
                     variable: s["variable"].as_str().map(str::to_owned),
                     required: s["required"] != false,
+                    questions: questions_of(m, &self.files, id),
                     text: word("text"),
                     url: word("url"),
                 }
@@ -289,9 +301,7 @@ impl Placing {
         if !why.is_empty() {
             return Err(why);
         }
-        use crate::node::tested::{built_in, list};
-        let lists = [list(), built_in()].into_iter().chain(self.own.clone());
-        let lists: Vec<_> = lists.collect();
+        let lists = self.lists();
         let lists: Vec<&List> = lists.iter().map(|l| &**l).collect();
         // The app's own files travel in the plan.
         for (app, entry) in &mut plan.apps {
@@ -310,6 +320,22 @@ impl Placing {
             }
         }
         Ok(plan)
+    }
+
+    fn lists(&self) -> Vec<Arc<List>> {
+        use crate::node::tested::{built_in, list};
+        let lists = [list(), built_in()].into_iter();
+        lists.chain(self.own.clone()).collect()
+    }
+
+    /// The bytes that what `plan` runs is downloaded in, of those a list knows.
+    pub fn download(&self, plan: &Plan) -> u64 {
+        let lists = self.lists();
+        let lists: Vec<&List> = lists.iter().map(|l| &**l).collect();
+        let runs = plan.apps.values().flat_map(|a| a.runs.values());
+        let images: BTreeSet<&str> = runs.map(|r| r.image.as_str()).collect();
+        let sizes = images.iter().filter_map(|i| tested::size(&lists, i));
+        sizes.sum()
     }
 
     /// Why no other computer can run it, with a no to each question; none when

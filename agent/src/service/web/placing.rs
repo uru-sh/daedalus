@@ -167,6 +167,14 @@ fn questions(placing: &Placing, app: &str, k: &Known, placed: Option<&Placed>) -
     let mut all = asked.ask(&now, not);
     for q in &mut all {
         q.yes |= runs && now[&q.id];
+        let size = |a: &Answers| {
+            let plan = placing.plan(app, &k.name, k.processor(), &every, a).ok()?;
+            Some(placing.download(&plan))
+        };
+        let (none, with) = (asked.none(), asked.whole(|id| Some(id == q.id)));
+        // A fingerprint of the list is of one processor.
+        let sizes = k.processor().and_then(|_| size(&with).zip(size(&none)));
+        q.download = sizes.map_or(0, |(with, none)| with.saturating_sub(none) / 1_000_000);
     }
     all
 }
@@ -254,7 +262,7 @@ fn places(
                 &p.computer_name,
                 processor(all, &p.computer),
                 &entered,
-                &p.answers,
+                &entry.answers(&p.answers),
             )
             .ok()
     });
@@ -453,7 +461,7 @@ fn decide(
     if let Some(a) = now
         .asks
         .iter()
-        .find(|a| a.required && !entered.contains(&a.id))
+        .find(|a| a.needed(&answers) && !entered.contains(&a.id))
     {
         let what = a.variable.as_deref().unwrap_or(&a.id);
         return Err(format!("{name} needs {what}. Enter it first."));

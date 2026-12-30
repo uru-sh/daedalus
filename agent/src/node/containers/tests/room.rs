@@ -248,3 +248,30 @@ fn a_disk_that_fills_between_the_check_and_the_start_stops_it_whole() {
     f.0.borrow_mut().fills = Some((90 * checks::GB, true));
     assert!(run(&f, &two).unwrap_err().contains("was not pulled"));
 }
+
+/// A part turned off takes no room, so nothing is asked of a disk that is
+/// nearly full: neither for what stays, nor for a copy of what it keeps.
+#[test]
+fn a_part_is_turned_off_on_a_disk_that_is_nearly_full() {
+    let two = |more: bool| {
+        let mut a = hungry("a", '1', 300);
+        if more {
+            a["runs"]["find"] = hungry("a", '2', 900)["runs"]["web"].clone();
+        }
+        plan(&[("a", a)])
+    };
+    let f = Fake::new();
+    run(&f, &two(true)).unwrap();
+    let mut here = checks::Here::plenty();
+    here.disk = Some(checks::GB);
+    f.0.borrow_mut().here = Some(here);
+    assert_eq!(f.running().len(), 2);
+    let off = f.runner().may_add(&two(false));
+    assert_eq!(off, Ok(()));
+    run(&f, &two(false)).unwrap();
+    assert_eq!(f.running().len(), 1);
+    assert_eq!(super::copies::copies(&f), [""; 0]);
+    // On again it is an image to bring, and that has no room.
+    let on = f.runner().may_add(&two(true)).unwrap_err();
+    assert!(on.contains("free disk"), "{on}");
+}

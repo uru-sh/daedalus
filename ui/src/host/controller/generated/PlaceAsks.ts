@@ -9,6 +9,11 @@ export type PlaceAsks = { id: string,
  */
 variable: string | null, required: boolean, 
 /**
+ * The settings it hangs on: with a no to each of them nothing asks for it.
+ * None: it is asked for either way.
+ */
+questions: Array<string>, 
+/**
  * What to do for it, and where, as the app's setup says.
  */
 text: string | null, url: string | null, };

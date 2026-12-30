@@ -835,8 +835,8 @@ impl<M: Machine> Containers<M> {
         self.save()
     }
 
-    /// The apps of `plan` that are new here, or have another image or more
-    /// memory than they had, with the memory they say they need more; and what
+    /// The apps of `plan` that are new here, or have an image they had not or more
+    /// memory, with the memory they say they need more; and what
     /// was given before and stays.
     pub(super) fn added(&self, plan: &Plan) -> (Added, u64) {
         let memory = |a: &App| -> u64 {
@@ -850,7 +850,7 @@ impl<M: Machine> Containers<M> {
             let had = self.state.current.as_ref().and_then(|p| p.apps.get(id));
             let (now, before) = (memory(app), had.map_or(0, memory));
             kept += now.min(before);
-            if had.is_none_or(|h| images(h) != images(app)) || now > before {
+            if had.is_none_or(|h| !images(app).is_subset(&images(h))) || now > before {
                 added.names.push(app.name.clone());
                 added.memory += now.saturating_sub(before);
             }
@@ -1447,7 +1447,7 @@ impl<M: Machine> Containers<M> {
         let mut plan = c.put.clone();
         for (id, app) in &mut plan.apps {
             if let Some(had) = self.had(id) {
-                Tested(&self.tested).not_back(id, app, &had);
+                Tested(&self.tested).not_back(id, app, &had, self.m.architecture());
             }
         }
         let Some(now) = self.state.current.as_ref().filter(|p| !p.apps.is_empty()) else {

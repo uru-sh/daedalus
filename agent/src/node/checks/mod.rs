@@ -239,6 +239,10 @@ pub fn free(here: &Here, kept: u64) -> Option<u64> {
     here.memory_for_apps.map(|m| m.saturating_sub(taken))
 }
 
+/// The steps in which a computer says to the home what is free: it must not be
+/// another at every look.
+pub const FREE_STEP: u64 = 256 * MB;
+
 /// Before anything of it is here: all that apps need, and the memory these say
 /// they do. `kept` is what the apps that stay were given.
 pub fn adding(here: &Here, added: &Added, kept: u64) -> Vec<Check> {
@@ -262,12 +266,13 @@ pub fn adding(here: &Here, added: &Added, kept: u64) -> Vec<Check> {
 }
 
 /// Why what an app takes does not fit on another computer of the home, which
-/// says how much it has free.
+/// says how much it has free: in whole steps, so it may have up to one more,
+/// and then the computer itself says it when it is asked.
 #[cfg(feature = "controller")]
 pub fn short_of(app: &str, needs: u64, on: &str, free: u64) -> Option<String> {
     let (needed, there) = (size(needs, true), size(free, false));
     let says = || format!("{app} needs {needed} of free memory. {on} has {there} free.");
-    (needs > free).then(says)
+    (needs >= free + FREE_STEP).then(says)
 }
 
 /// The disk an added app takes: what its images download, unpacked beside it,

@@ -532,3 +532,43 @@ fn a_yes_that_does_not_fit_is_said_and_stands_at_no() {
     let waits = ask(1000, &own, Some(&no));
     assert!(waits.yes && waits.why.is_some());
 }
+
+/// While a yes is on its way its memory is not there yet: its own question
+/// counts what runs, and those of other apps what it will take.
+#[test]
+fn a_yes_on_its_way_is_counted_once() {
+    let s = pictures();
+    let (yes, no) = (s.asked().whole(|_| Some(true)), s.asked().none());
+    let kept = |will: &Answers, had: Option<&Answers>, of: &str| {
+        let (will, had) = (|_: &Starter| will.clone(), |_: &Starter| had.cloned());
+        asking::kept(std::iter::once(&s), &will, &had, of) / MB
+    };
+    assert_eq!(kept(&yes, Some(&no), "pictures"), 512);
+    assert_eq!(kept(&yes, Some(&no), "another"), 2560);
+    // On its way out it is still there.
+    assert_eq!(kept(&no, Some(&yes), "pictures"), 2560);
+    assert_eq!(kept(&no, Some(&yes), "another"), 2560);
+    assert_eq!(kept(&yes, None, "another"), 2560);
+}
+
+/// What only a yes needs entered stops the yes and not the app.
+#[test]
+fn a_yes_that_needs_a_secret_is_shut_where_none_can_be_entered() {
+    let mut s = pictures();
+    s.manifest["secrets"] = json!({"key": {"source": "entered", "variable": "KEY"}});
+    s.manifest["runs"]["find"]["secrets"] = json!(["key"]);
+    let (yes, no) = (s.asked().whole(|_| Some(true)), s.asked().none());
+    assert_eq!(s.stuck(&no, false), None);
+    let why = s.stuck(&yes, false).unwrap();
+    assert!(why.contains("KEY"), "{why}");
+    let list = tested::list();
+    let asks = |server| questions(&s, &Here::plenty(), (&yes, None), (&list, 0), server);
+    assert_eq!(
+        (asks(false)[0].yes, &asks(false)[0].why),
+        (false, &Some(why))
+    );
+    assert!(asks(true)[0].yes);
+    // Asked for either way, it is the app that is stopped elsewhere.
+    s.manifest["runs"]["pictures"]["secrets"] = json!(["key"]);
+    assert_eq!(s.stuck(&yes, false), None);
+}

@@ -1,6 +1,7 @@
 //! What an app asks before it comes, and what of it is there with which answers.
 
 use super::*;
+use daedalus_plan::resolve::questions_of as questions_of_secret;
 
 impl Starter {
     pub(super) fn asked(&self) -> Asked<'_> {
@@ -16,6 +17,24 @@ impl Starter {
         let runs = runs.filter(|(name, _)| self.asked().runs_with(name, answers));
         runs.filter_map(|(name, r)| Some((pin(&r["component"])?, name.as_str())))
             .collect()
+    }
+
+    /// Why it does not run here with these answers, whatever fits. Only a
+    /// `server` has a place where a secret is entered.
+    pub(super) fn stuck(&self, answers: &Answers, server: bool) -> Option<String> {
+        let entered = self.manifest["secrets"].as_object().into_iter().flatten();
+        let mut needed = entered.filter(|(id, s)| {
+            let on = questions_of_secret(&self.manifest, &BTreeMap::new(), id);
+            let must = s["source"] == "entered" && s["required"] != false;
+            must && on.iter().any(|q| answers.get(q) == Some(&true))
+        });
+        self.cannot.clone().or_else(|| {
+            let (id, s) = needed.next().filter(|_| !server)?;
+            let what = s["variable"].as_str().unwrap_or(id);
+            Some(format!(
+                "It needs {what}, and there is no place to enter that here yet."
+            ))
+        })
     }
 
     /// A part that is for a need the app can go without.
@@ -68,6 +87,26 @@ impl Starter {
     }
 }
 
+/// What the apps that are wanted were given or will be, for a question of the
+/// app `of`: that one as it runs, for what another answer takes is counted
+/// beside that. Of the others the larger, while an answer is on its way.
+pub(super) fn kept<'a>(
+    wanted: impl Iterator<Item = &'a Starter>,
+    answers: &dyn Fn(&Starter) -> Answers,
+    had: &dyn Fn(&Starter) -> Option<Answers>,
+    of: &str,
+) -> u64 {
+    let given = |s: &Starter| {
+        let will = s.asked().memory(&answers(s));
+        match had(s).map(|h| s.asked().memory(&h)) {
+            Some(is) if s.id == of => is,
+            Some(is) => is.max(will),
+            None => will,
+        }
+    };
+    wanted.map(given).sum()
+}
+
 /// Why `s` does not fit here now with these answers, in the words of the
 /// checks. `had`: those it runs with, so only what it takes beside that is
 /// asked. `kept`: what the apps that are here were given. `server`: NixOS
@@ -79,8 +118,9 @@ pub(super) fn unfit(
     (list, kept): (&List, u64),
     server: bool,
 ) -> Option<String> {
-    if s.cannot.is_some() {
-        return s.cannot.clone();
+    let stuck = s.stuck(answers, server);
+    if stuck.is_some() {
+        return stuck;
     }
     let Some(mut images) = s.images(list, architecture(here), answers) else {
         return Some(format!("{}.", no_build(&s.name, architecture(here))));

@@ -282,9 +282,6 @@ fn pick(site: &Path, id: &str, said: &Answers) -> Result<()> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock_ok();
     let of = known(id).context("there is no such app to start with")?;
-    if let Some(why) = &of.cannot {
-        anyhow::bail!("{why}");
-    }
     if let Some(what) = of.asked().unknown(said) {
         anyhow::bail!("{} does not ask \"{what}\"", of.name);
     }
@@ -297,6 +294,9 @@ fn pick(site: &Path, id: &str, said: &Answers) -> Result<()> {
     if its["enabled"] != true {
         its["enabled"] = true.into();
         its["from"] = json!(of.from);
+    }
+    if let Some(why) = of.stuck(&answers(&new, of), false) {
+        anyhow::bail!("{why}");
     }
     if new == all {
         return Ok(());
@@ -486,8 +486,10 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     let ours = named(&site())?;
     let left = report.leaves.iter().filter(|id| ours.contains(*id));
     let left = left.cloned().collect();
+    let stuck = |s: &Starter| s.stuck(&answers(&modules, s), false).is_some();
+    let wrong = |id: &str| known(id).map_or_else(|| wrong(id).is_some(), stuck);
     let known = |id: &str| known(id).is_some();
-    let change = Change::of(&on, (&here, &left), &known, &|id| wrong(id).is_some());
+    let change = Change::of(&on, (&here, &left), &known, &wrong);
     let mut all = starters().iter().filter(|s| change.put.contains(&s.id));
     if all.all(is_as) && change.gone.is_empty() {
         b.problem = None;
@@ -729,8 +731,7 @@ struct Stand<'a> {
 }
 fn page(of: Stand<'_>) -> OwnHome {
     let here = this_computer();
-    let kept = of.wanted.iter().filter_map(|id| known(id));
-    let kept: u64 = kept.map(|s| s.asked().memory(&(of.answers)(s))).sum();
+    let wanted = || of.wanted.iter().filter_map(|id| known(id));
     let (list, architecture) = (tested::list(), architecture(&here));
     let is_shown = |s: &&Starter| match of.server {
         true => s.on_server,
@@ -746,6 +747,7 @@ fn page(of: Stand<'_>) -> OwnHome {
         let none = s.asked().none();
         let (answers, had) = ((of.answers)(s), (of.had)(s));
         let said = (&answers, had.as_ref());
+        let kept = asking::kept(wanted(), of.answers, of.had, &s.id);
         let stands = match (of.runs.contains(&s.id), of.wanted.contains(&s.id)) {
             (true, _) => Stands::Runs,
             (false, true) => Stands::Coming,
@@ -756,10 +758,10 @@ fn page(of: Stand<'_>) -> OwnHome {
             address: (of.address)(&s.id).filter(|_| stands == Stands::Runs),
             problem: match stands {
                 Stands::Offered => unfit(s, &here, (&none, None), (&list, kept), of.server),
-                Stands::Coming => of.problem.clone(),
+                Stands::Coming => of.problem.clone().or_else(|| s.stuck(&answers, of.server)),
                 Stands::Runs if changing => of.problem.clone(),
                 // It runs as it was before its folder asked for that.
-                Stands::Runs => s.cannot.clone(),
+                Stands::Runs => s.stuck(&answers, of.server),
             },
             id: s.id.clone(),
             name: s.name.clone(),

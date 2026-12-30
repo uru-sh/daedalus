@@ -431,3 +431,38 @@ fn runs_tagged(tag: &str) -> Plan {
     a["runs"]["web"]["image"] = json!(image('a').replace("app@", &format!("app:{tag}@")));
     plan(&[("a", a)])
 }
+
+/// A home that knows an older version orders another answer: the parts that run
+/// stay on the newer one, and a part that comes is of that version too.
+#[test]
+fn another_answer_takes_no_app_back_to_an_older_version() {
+    let tagged = |tag: &str, c: char| json!(image(c).replace("app@", &format!("app:{tag}@")));
+    let of = |tag: &str, c: char, more: bool| {
+        let mut a = app("a", c);
+        a["runs"]["web"]["image"] = tagged(tag, c);
+        if more {
+            let mut find = a["runs"]["web"].clone();
+            find["mounts"] = json!([]);
+            a["runs"]["find"] = find;
+        }
+        plan(&[("a", a)])
+    };
+    for (had, asked) in [(false, false), (false, true), (true, false), (true, true)] {
+        let f = Fake::new();
+        run(&f, &of("3", 'c', had)).unwrap();
+        let after = with_list(&f).merged(&order(of("2", 'b', asked), &[], &[]));
+        let images: Vec<_> = after.apps["a"]
+            .runs
+            .values()
+            .map(|r| json!(r.image))
+            .collect();
+        let parts = 1 + usize::from(asked);
+        assert_eq!(images, vec![tagged("3", 'c'); parts], "{had} {asked}");
+    }
+    // A newer order is carried out as it stands.
+    let f = Fake::new();
+    run(&f, &of("2", 'b', false)).unwrap();
+    let newer = of("3", 'c', true);
+    let after = with_list(&f).merged(&order(newer.clone(), &[], &[]));
+    assert_eq!(after.apps, newer.apps);
+}

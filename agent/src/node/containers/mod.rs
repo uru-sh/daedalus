@@ -438,12 +438,11 @@ fn notes() -> Vec<String> {
     all
 }
 
-/// What an app may still take. In steps of 256 MB: it is said to the home, and
-/// must not be another at every look.
+/// What an app may still take, as it is said to the home.
 fn memory_free<M: Machine>(r: &mut Containers<M>) -> Option<u64> {
     let kept = r.state.current.as_ref().map(|p| r.added(p).1);
     let free = checks::free(&r.m.here(), kept.unwrap_or(0))?;
-    Some(free >> 28 << 28)
+    Some(free - free % checks::FREE_STEP)
 }
 
 /// What the runner holds, and how it is.

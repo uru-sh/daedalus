@@ -363,3 +363,88 @@ fn a_record_nobody_can_read_turns_no_app_on_here() {
     let unread = not_here(&app, Err("It cannot be read.".into()));
     assert_eq!(unread.as_deref(), Some("It cannot be read."));
 }
+
+fn find(yes: bool) -> Answers {
+    Answers::from([("find".into(), yes)])
+}
+
+/// An answer to a question that the app does not have any more is no other
+/// version of it: there would be a button that changes nothing.
+#[test]
+fn an_answer_nobody_asks_for_any_more_is_no_newer_version() {
+    let catalog = with("folders-asked", "pictures").here("pictures", false, vec![]);
+    let plan = catalog.plan("pictures", "studio", None, &[], &find(true));
+    let mark = mark(&plan.unwrap(), "pictures");
+    let newer = |answers: Answers, mark: &str| {
+        let had = Placed {
+            app: "pictures".into(),
+            mark: mark.into(),
+            answers,
+            ..on("c1", "studio", Now::Runs)
+        };
+        let page = places("pictures", &catalog, &[studio()], Some(had), Some(1));
+        page.unwrap().newer
+    };
+    let renamed = Answers::from([("find".into(), true), ("gone".into(), true)]);
+    for answers in [find(true), renamed] {
+        assert!(!newer(answers.clone(), &mark), "{answers:?}");
+        assert!(newer(answers.clone(), "old"), "{answers:?}");
+    }
+}
+
+/// A computer says what is free in steps: one that may have enough is asked.
+#[test]
+fn what_is_free_is_said_in_steps_and_no_yes_is_lost_to_that() {
+    let short = |real: u64| {
+        let says = (real << 20) - (real << 20) % crate::node::checks::FREE_STEP;
+        short_of("Pictures", 2600 << 20, "studio", says).is_some()
+    };
+    assert_eq!(
+        [2600, 2815, 2560, 2559, 1024].map(short),
+        [false, false, false, true, true]
+    );
+}
+
+/// What a yes brings to another computer is of that computer's processor.
+#[test]
+fn a_yes_for_another_computer_says_what_it_downloads() {
+    let catalog = with("folders-asked", "pictures").here("pictures", false, vec![]);
+    let says = |arch: Option<&str>| {
+        let mut k = studio();
+        k.node.arch = arch.map(str::to_owned);
+        questions(&catalog, "pictures", &k, None)[0].download
+    };
+    assert_eq!(
+        [Some("arm64"), Some("amd64"), None].map(says),
+        [700, 700, 0]
+    );
+}
+
+/// Only a yes asks for what its part needs entered.
+#[test]
+fn a_secret_of_a_part_that_is_off_is_not_asked_for() {
+    let key = json!({"key": {"source": "entered", "variable": "KEY"}});
+    let catalog = with("folders-asked", "pictures")
+        .here("pictures", false, vec![])
+        .word("pictures", "/secrets", key)
+        .word("pictures", "/runs/find/secrets", json!(["key"]));
+    let put = |yes, values: &[(&str, &str)], had: Option<Placed>| {
+        let asked = PutIn {
+            answers: find(yes),
+            ..ask("pictures", values)
+        };
+        decide(asked, &catalog, &[studio()], had, Some(1), false)
+    };
+    let page = places("pictures", &catalog, &[studio()], None, Some(1)).unwrap();
+    assert_eq!(page.asks[0].questions, ["find"]);
+    assert_eq!(put(false, &[], None).ok().unwrap().answers, find(false));
+    let needs = "Pictures needs KEY. Enter it first.";
+    assert_eq!(why(put(true, &[], None)), needs);
+    assert!(put(true, &[("key", "x")], None).is_ok());
+    let had = Placed {
+        app: "pictures".into(),
+        answers: find(false),
+        ..on("c1", "studio", Now::Runs)
+    };
+    assert_eq!(why(put(true, &[], Some(had))), needs);
+}

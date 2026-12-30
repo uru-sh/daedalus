@@ -4,6 +4,7 @@ import { Open, ServiceHead } from '@daedalus/ui/components/service-head'
 import { CAPTION, FOOT } from '@daedalus/ui/components/tokens'
 import { Board, BoardGrid } from '@daedalus/ui/components/viz'
 import type { Tone } from '@daedalus/ui/lib/tone'
+import { NOTED } from '@daedalus/ui/look/apps/quiet'
 import type { Data } from './health.record.data'
 import { PiecesBoard } from './record-pieces'
 
@@ -17,7 +18,7 @@ type Record_ = Data
 function commitVerdict(build: Record_['build']): { label: string; tone: Tone } {
   if (build.running === null || build.note !== null) return { label: 'unknown', tone: 'muted' }
   const n = build.behind.length
-  return n === 0 ? { label: 'current', tone: 'ok' } : { label: `${String(n)} behind`, tone: 'warn' }
+  return n === 0 ? { label: 'current', tone: 'ok' } : { label: `${String(n)} behind`, tone: NOTED }
 }
 
 const short = (sha: string | null): string | null => sha?.slice(0, 7) ?? null

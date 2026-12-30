@@ -9,6 +9,7 @@ import { Board, Chip, type Tone } from '../../../components/viz'
 import type { VersionUpdateStatus } from '../../../host/update-status'
 import { cn } from '../../../lib/cn'
 import { MoveButton } from '../../../look/apps/move'
+import { NOTED } from '../../../look/apps/quiet'
 import { either, LOOK } from '../../../look/on'
 import { fetchVersionUpdateStatus, requestVersionUpdateFn } from '../../../server/versions'
 import type { MinecraftUpdate, VersionOption } from '../data/minecraft-update'
@@ -26,7 +27,7 @@ import { CONFIRM, OPTION, OPTION_ON, OPTIONS, VersionProgress } from './version-
 const CHANNEL_TONE: Record<string, Tone> = {
   RECOMMENDED: 'ok',
   STABLE: 'ok',
-  BETA: 'warn',
+  BETA: NOTED,
   ALPHA: 'bad',
 }
 

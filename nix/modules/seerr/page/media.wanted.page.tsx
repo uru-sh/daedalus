@@ -7,6 +7,7 @@ import { Board, BoardGrid, Chip, Measures, RankRow } from '@daedalus/ui/componen
 import { cn } from '@daedalus/ui/lib/cn'
 import { daysAgo, num } from '@daedalus/ui/lib/format'
 import type { PageOption } from '@daedalus/ui/lib/modules/pages'
+import { PLAIN } from '@daedalus/ui/look/apps/quiet'
 import {
   CELL_NAME,
   CELL_QUIET,
@@ -129,7 +130,7 @@ export function SeerrPage({ d }: { d: Data['seerr'] }) {
               {
                 k: 'Waiting for you',
                 v: num(counts.pending),
-                tone: (counts.pending ?? 0) > 0 ? 'warn' : undefined,
+                tone: (counts.pending ?? 0) > 0 ? PLAIN : undefined,
               },
               { k: 'Approved', v: num(counts.approved) },
               { k: 'On their way', v: num(counts.processing) },

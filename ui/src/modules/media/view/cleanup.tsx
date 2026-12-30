@@ -11,6 +11,7 @@ import {
 import { Board, BoardGrid, Chip, Measures } from '../../../components/viz'
 import { num } from '../../../lib/format'
 import { withOptions } from '../../../lib/modules/tabs'
+import { NOTED, PLAIN } from '../../../look/apps/quiet'
 import type { MediaData } from '../data'
 import { EMPTY, FOOT, MONO, NOTE, PROV, PROVS, VERSION_SNAPSHOT } from './shared'
 
@@ -65,7 +66,7 @@ function CleanuparrPage({ d }: { d: Cleanup }) {
               {
                 k: 'Blocked, they kept coming back',
                 v: num(cleanuparr.blocked),
-                tone: (cleanuparr.blocked ?? 0) > 0 ? 'warn' : undefined,
+                tone: (cleanuparr.blocked ?? 0) > 0 ? PLAIN : undefined,
               },
               { k: 'Searches for another', v: num(cleanuparr.searches) },
             ]}
@@ -120,7 +121,7 @@ function JanitorrPage({ d }: { d: Cleanup }) {
           </>
         }
         state={
-          <Chip tone={armed === 0 ? 'muted' : 'warn'}>
+          <Chip tone={armed === 0 ? 'muted' : NOTED}>
             {armed === 0 ? 'Only tries, deletes nothing' : `${String(armed)} armed`}
           </Chip>
         }
@@ -138,7 +139,7 @@ function JanitorrPage({ d }: { d: Cleanup }) {
             <ul className={PROVS}>
               {janitorr.schedules.map((s) => (
                 <li key={s.name} className={PROV}>
-                  <Chip tone={s.enabled ? 'warn' : 'muted'}>{s.enabled ? 'On' : 'Off'}</Chip>
+                  <Chip tone={s.enabled ? NOTED : 'muted'}>{s.enabled ? 'On' : 'Off'}</Chip>
                   <span className="first-letter:uppercase">{s.name} cleanup</span>
                 </li>
               ))}

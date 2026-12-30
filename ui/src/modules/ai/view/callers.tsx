@@ -7,6 +7,7 @@ import { useAddress } from '../../../components/server/addresses'
 import { Chip, Dot, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import { compact, DASH, daysAgo, ms, num } from '../../../lib/format'
+import { NOTED } from '../../../look/apps/quiet'
 import { either } from '../../../look/on'
 import type { LitellmData } from '../data/litellm'
 import {
@@ -142,7 +143,7 @@ function CallerRow({ c, today }: { c: Caller; today: string }) {
         <div className="min-w-0">
           <span className="flex min-w-0 items-center gap-2">
             <span className={CELL_NAME}>{callerName(c.name)}</span>
-            {!c.live && <Chip tone="warn">Taken away</Chip>}
+            {!c.live && <Chip tone={NOTED}>Taken away</Chip>}
           </span>
           <p className={PHONE_SUB}>
             {[

@@ -5,6 +5,7 @@ import { In } from '../../../components/service/parts'
 import { ServiceHead } from '../../../components/service-head'
 import { FOOT, MONO, NOTE } from '../../../components/tokens'
 import { Board, BoardGrid, Chip, Stat, StatStrip } from '../../../components/viz'
+import { NOTED } from '../../../look/apps/quiet'
 import type { GamingData } from '../data'
 import { VersionBoard } from './minecraft-update'
 import { RosterBoard } from './roster'
@@ -37,7 +38,7 @@ export function MinecraftView({ data }: { data: Extract<GamingData, { tab: 'mine
           mc.version === null
             ? { label: 'Not known', tone: 'muted' }
             : stale
-              ? { label: 'A newer game is out', tone: 'warn' }
+              ? { label: 'A newer game is out', tone: NOTED }
               : { label: 'Up to date', tone: 'ok' }
         }
         compare={[

@@ -6,6 +6,7 @@ import { compareOf, Open, ServiceHead, verdictOf } from '../../../../components/
 import { Board, BoardGrid, Measures } from '../../../../components/viz'
 import { cn } from '../../../../lib/cn'
 import { bytes, daysAgo, inDays, num } from '../../../../lib/format'
+import { PLAIN } from '../../../../look/apps/quiet'
 import {
   CELL_QUIET,
   EMPTY,
@@ -132,7 +133,7 @@ function TheLibraryBoard({ f }: { f: ArrFacts }) {
           {
             k: 'Still wanted',
             v: num(counts.wanted),
-            tone: (counts.wanted ?? 0) > 0 ? 'warn' : undefined,
+            tone: (counts.wanted ?? 0) > 0 ? PLAIN : undefined,
           },
           { k: 'On disk', v: bytes(counts.sizeBytes) },
           ...d.disk.map((disk) => ({

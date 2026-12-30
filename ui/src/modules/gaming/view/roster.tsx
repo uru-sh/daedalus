@@ -12,6 +12,7 @@ import { Chip } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import { DASH } from '../../../lib/format'
 import { useShown } from '../../../lib/shown'
+import { NOTED } from '../../../look/apps/quiet'
 import { either } from '../../../look/on'
 import { addPlayerFn, removePlayerFn, setPlayerOpFn } from '../../../server/players'
 import type { GamingData } from '../data'
@@ -112,7 +113,7 @@ function PlayerRow({ r, historyUnavailable }: { r: Row; historyUnavailable: bool
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn(CELL_NAME, removing && 'line-through')}>{r.name}</span>
             {r.state === 'adding' && <Chip tone="info">Joins after Apply</Chip>}
-            {removing && <Chip tone="warn">Leaves after Apply</Chip>}
+            {removing && <Chip tone={NOTED}>Leaves after Apply</Chip>}
             {r.opPending && !removing && (
               <Chip tone="info">
                 {r.op ? 'Runs it after Apply' : 'No longer runs it after Apply'}

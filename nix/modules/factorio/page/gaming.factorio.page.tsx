@@ -17,6 +17,7 @@ import { EMPTY, FOOT, MONO } from '@daedalus/ui/components/tokens'
 import { BoardGrid, Chip, Stat, StatStrip } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { dated } from '@daedalus/ui/lib/home'
+import { NOTED } from '@daedalus/ui/look/apps/quiet'
 import type { GamingData } from '@daedalus/ui/modules/gaming/data'
 import { EventsSection, NewerGame, Unknown } from '@daedalus/ui/modules/gaming/view/shared'
 import { FactorioVersionBoard } from './factorio-update'
@@ -40,7 +41,7 @@ export default function FactorioView({ data }: { data: Extract<GamingData, { tab
         verdict={
           current
             ? { label: 'current', tone: 'ok' }
-            : { label: `${String(behind)} behind`, tone: 'warn' }
+            : { label: `${String(behind)} behind`, tone: NOTED }
         }
         compare={[
           {

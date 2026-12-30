@@ -26,6 +26,7 @@ export function Wires({ of, height }: { of: readonly Wire[]; height: number }) {
         for (const wire of of) {
           const wide = wire.awake ? 1 + Math.round(wire.much * 2) : 1
           let was: number | null = null
+          let dot = 0
           for (let x = 0; x < w; x++) {
             const y = Math.round(
               (wire.from + (wire.to - wire.from) * ease(x / Math.max(1, w - 1))) / 2,
@@ -34,7 +35,7 @@ export function Wires({ of, height }: { of: readonly Wire[]; height: number }) {
             const tall = Math.abs(y - (was ?? y)) + wide
             was = y
             for (let k = top; k < top + tall; k++) {
-              if (wire.awake ? !wire.far || bayer(x, k) < 0.25 : (x + k) % 4 === 0 && !wire.far)
+              if (wire.awake ? !wire.far || bayer(x, k) < 0.25 : dot++ % 3 === 0 && !wire.far)
                 pen(wire.awake ? 'gold' : wire.near ? 'ink' : 'muted', x, k)
             }
           }

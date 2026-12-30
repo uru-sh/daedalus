@@ -17,6 +17,7 @@ import {
   runWhen,
   STATE,
 } from '../../lib/runs'
+import { either } from '../../look/on'
 import { Segmented } from '../controls'
 import { Find, useCut } from '../cut'
 import { Face, NoRows } from '../home/rows'
@@ -202,7 +203,7 @@ function RunPanel({
   return (
     <SidePanel
       title={runName(r)}
-      face={<Face owner={r.owner} icon={Settings2} size={40} />}
+      face={<Face owner={r.owner} icon={Settings2} size={either(40, 32)} />}
       state={<Now r={r} />}
       onClose={onClose}
       onStep={onStep}

@@ -47,7 +47,9 @@ export function Running({
               key={m.container}
               className="flex min-h-11 items-center gap-4 border-border border-t py-2"
             >
-              <b className="min-w-0 flex-1 truncate font-semibold">{called(m.container)}</b>
+              <b className="min-w-0 flex-1 truncate font-semibold">
+                {either(m.container, called(m.container))}
+              </b>
               <span className="text-muted-foreground tabular-nums">
                 {m.changed
                   ? m.fromTag === m.toTag

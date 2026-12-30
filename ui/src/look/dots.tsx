@@ -72,7 +72,15 @@ export const hasPicture = (app: string): boolean => PICTURES.has(app)
 export const hasSmall = (account: string): boolean => SMALL.has(account)
 
 /** Ink on nothing. A word always stands beside it, so a reader that cannot see it skips it. */
-function Dots({ text, size = 1, className }: { text: string; size?: 1 | 2 | 3; className?: string }) {
+function Dots({
+  text,
+  size = 1,
+  className,
+}: {
+  text: string
+  size?: 1 | 2 | 3
+  className?: string
+}) {
   const { path, w, h } = dots(text)
   return (
     <svg

@@ -1399,7 +1399,6 @@
     "monitoring: nix/stacks/daedalus/tools-update.nix": 3,
     "monitoring: nix/stacks/daedalus/verbs-lib.nix": 7,
     "monitoring: nix/stacks/daedalus/version-update.nix": 3,
-    "monitoring: nix/tests/all-modules/leaves.nix": 1,
     "monitoring: nix/tests/allocations.nix": 2,
     "monitoring: nix/tests/container-names.nix": 2,
     "monitoring: nix/tests/engine-update-vm/default.nix": 1,
@@ -2101,7 +2100,6 @@
     "traefik: nix/stacks/daedalus/daedalus.nix": 3,
     "traefik: nix/stacks/daedalus/enrollment-vpn.nix": 1,
     "traefik: nix/stacks/daedalus/host/grafana-lib.sh": 1,
-    "traefik: nix/tests/all-modules/leaves.nix": 1,
     "traefik: nix/tests/container-names.sh": 1,
     "traefik: nix/tests/daedalus-minimal/default.nix": 1,
     "traefik: nix/tests/front-vm.py": 1,
@@ -2619,6 +2617,7 @@
     "nix/modules/aoe/machine/source.rs": 6,
     "nix/modules/league/code/reader/source.rs": 8
   },
+  "temporary": {},
   "unrun": {
     "agent/src/controller/link/tests/load.rs": 2,
     "agent/src/controller/link/tests/older.rs": 1,

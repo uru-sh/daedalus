@@ -1,0 +1,30 @@
+# What should be gone by now: temporary.json, and every day under a Waiting
+# heading. Alone in its file and never on a push: a day that comes must be
+# seen, and must stop no change, no release and no home's update. A home that
+# reads GitHub's checks before it updates leaves this one out by its name.
+#
+# Convention (same as ci.yml): third-party actions are pinned to full commit
+# SHAs.
+name: Temporary
+
+on:
+  schedule:
+    - cron: "17 6 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  temporary:
+    name: What should be gone
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        working-directory: agent
+        run: rustup toolchain install
+      - run: ./dev check temporary

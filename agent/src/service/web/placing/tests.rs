@@ -25,6 +25,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         notes: vec![],
         apps: apps.iter().map(app).collect(),
         kept: vec![],
+        leaves: vec![],
         left: Default::default(),
         can_undo: false,
         last: None,

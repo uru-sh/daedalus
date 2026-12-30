@@ -200,17 +200,23 @@ fn an_app_with_a_wrong_folder_stays_as_it_is() {
     let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
     let known = |id: &str| ["notes", "clock", "torn-need", "old"].contains(&id);
     let wrong = |id: &str| id.starts_with("torn");
-    let of = |on: &[&str], here: &[&str]| Change::of(&set(on), &set(here), &known, &wrong);
+    let of = |on: &[&str], here: &[&str], left: &[&str]| {
+        Change::of(&set(on), (&set(here), &set(left)), &known, &wrong)
+    };
     // One runs and its folder broke, one asks for what nobody does here any
     // more, one never ran: none is named, so none is touched.
     let on = ["notes", "clock", "torn", "torn-need", "torn-new"];
-    let change = of(&on, &["notes", "torn", "torn-need"]);
+    let change = of(&on, &["notes", "torn", "torn-need"], &["torn-new"]);
     assert_eq!(change.put, set(&["clock", "notes"]));
-    assert_eq!((change.going, change.gone), (set(&[]), false));
+    assert_eq!((change.going, change.gone), (set(&[]), set(&[])));
     // One without a folder stops, one put here by hand does not.
-    let change = of(&["notes", "lost"], &["notes", "lost", "by-hand", "old"]);
+    let here = ["notes", "lost", "by-hand", "old"];
+    let change = of(&["notes", "lost"], &here, &["clock", "off-and-lost"]);
     assert_eq!(change.put, set(&["notes"]));
-    assert_eq!((change.going, change.gone), (set(&["lost", "old"]), true));
+    assert_eq!(
+        (change.going, change.gone),
+        (set(&["lost", "old"]), set(&["lost", "off-and-lost"]))
+    );
 }
 
 /// Its service cannot ask podman, and its owner could install none there.

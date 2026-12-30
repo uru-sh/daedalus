@@ -200,6 +200,10 @@ pub struct Carry {
     /// them is nothing anybody made, and goes.
     #[serde(default)]
     pub fresh: BTreeSet<String>,
+    /// Those whose folder the home has no more: what they can make again and
+    /// their images go, and what they kept stays.
+    #[serde(default)]
+    pub gone: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -239,6 +243,10 @@ pub struct ContainersReport {
     /// Apps that are gone, and whose data is still here.
     #[serde(default)]
     pub kept: Vec<String>,
+    /// Apps that do not run and left what is not their data: a cache, or an
+    /// image to go back to.
+    #[serde(default)]
+    pub leaves: Vec<String>,
     /// Apps the home put here that a person took off here, each with the last
     /// order this computer had then (node/orders.rs).
     #[serde(default)]
@@ -435,6 +443,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         notes: notes(),
         can_undo: r.state.previous.is_some(),
         kept: r.kept(),
+        leaves: r.leaves(),
         last: r.state.last.clone(),
         ..Default::default()
     };

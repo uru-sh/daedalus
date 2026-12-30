@@ -265,7 +265,7 @@
     "apps: agent/src/line.rs": 1,
     "apps: agent/src/node/checks/tests.rs": 3,
     "apps: agent/src/node/containers/tests.rs": 12,
-    "apps: agent/src/node/containers/tests/goes.rs": 14,
+    "apps: agent/src/node/containers/tests/goes.rs": 9,
     "apps: agent/src/os/linux/containers.rs": 1,
     "apps: agent/src/os/windows/telemetry/apps.rs": 1,
     "apps: agent/src/remove/list.rs": 1,

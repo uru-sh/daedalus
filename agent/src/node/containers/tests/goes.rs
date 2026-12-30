@@ -9,6 +9,7 @@ pub(super) fn order(put: Plan, going: &[&str], delete: &[&str]) -> Carry {
         going: set(going),
         delete: set(delete),
         fresh: BTreeSet::new(),
+        gone: BTreeSet::new(),
     }
 }
 
@@ -31,7 +32,7 @@ fn an_order_leaves_what_it_does_not_name() {
     let was = f.0.borrow().boxes["daedalus-a.web"].clone();
     f.runner().carry(&order(plan(&[]), &["c"], &[])).unwrap();
     holds_only(&f, &plan(&all[..2]), "taken off");
-    assert!(f.0.borrow().folders.contains_key("/d/apps/c/data"));
+    assert!(f.0.borrow().folders.contains_key(&data("c")));
     assert_eq!(
         f.0.borrow().boxes["daedalus-a.web"],
         was,
@@ -49,7 +50,7 @@ fn a_folder_another_app_uses_is_not_deleted_and_nothing_stops() {
     let no = f.runner().carry(&order(plan(&[]), &["b"], &["b"]));
     assert_eq!(no.unwrap_err(), "c uses its folders. Nothing was removed.");
     holds_only(&f, &p, "refused");
-    assert!(f.0.borrow().folders.contains_key("/d/apps/b/data"));
+    assert!(f.0.borrow().folders.contains_key(&data("b")));
 }
 
 #[test]
@@ -70,8 +71,8 @@ fn deleted_is_gone_wherever_the_power_goes() {
         go(f);
         holds_only(f, &one, at);
         let w = f.0.borrow();
-        assert!(!w.folders.contains_key("/d/apps/a/data"), "{at}");
-        assert!(w.folders.contains_key("/d/apps/b/data"), "{at}");
+        assert!(!w.folders.contains_key(&data("a")), "{at}");
+        assert!(w.folders.contains_key(&data("b")), "{at}");
         let secrets: Vec<_> = w.secrets.keys().cloned().collect();
         assert_eq!(secrets, ["b/own"], "{at}");
         assert_eq!(w.notes.len(), 1, "{at}");
@@ -167,7 +168,7 @@ fn an_app_goes_and_its_data_stays_unless_it_is_said_too() {
     let said = r.remove_app("a", false).unwrap();
     assert!(said.contains("Its data is in /d/apps/a"), "{said}");
     holds_only(&f, &plan(&[("b", app("b", 'b'))]), "kept");
-    assert!(f.0.borrow().folders.contains_key("/d/apps/a/data"));
+    assert!(f.0.borrow().folders.contains_key(&data("a")));
     assert_eq!(f.0.borrow().secrets, was);
     assert_eq!(r.kept(), ["a"]);
     assert!(r.remove_app("a", false).unwrap_err().contains("was kept"));
@@ -201,7 +202,7 @@ fn an_app_and_its_data_go_at_once_while_it_runs_wherever_the_power_goes() {
     let kept = |f: &Fake| drop(f.runner().remove_app("a", false).unwrap());
     cut_everywhere(&two_apps, &kept, &|f, at| {
         let w = f.0.borrow();
-        assert!(w.folders.contains_key("/d/apps/a/data"), "{at}");
+        assert!(w.folders.contains_key(&data("a")), "{at}");
         assert_eq!((w.secrets.len(), w.notes.len()), (1, 1), "{at}");
     });
 }
@@ -237,4 +238,98 @@ fn data_that_may_not_go_stops_nothing() {
     if run(&f, &both).is_ok() {
         assert!(refused(&f, "a").contains("remove that one first"));
     }
+}
+
+/// `a` and `b` with one image, `c` with its own; each has a cache.
+fn three_with_caches() -> Fake {
+    let f = Fake::new();
+    let with = |id: &str, image| {
+        let mut a = app(id, image);
+        a["folders"]["seen"] = json!({"kind": "cache", "owner": id});
+        let mount = json!({"folder": "seen", "target": "/seen"});
+        a["runs"]["web"]["mounts"]
+            .as_array_mut()
+            .unwrap()
+            .push(mount);
+        a
+    };
+    let all = [
+        ("a", with("a", 'd')),
+        ("b", with("b", 'd')),
+        ("c", with("c", 'c')),
+    ];
+    run(&f, &plan(&all)).unwrap();
+    f
+}
+
+/// Where what it keeps is.
+fn data(app: &str) -> String {
+    format!("/d/apps/{app}/data")
+}
+
+fn folder_gone(f: &Fake, app: &str) -> Result<(), String> {
+    let mut c = order(plan(&[]), &[app], &[]);
+    c.gone = [app.to_string()].into();
+    f.runner().carry(&c)
+}
+
+#[test]
+fn an_app_without_a_folder_leaves_its_data_alone_wherever_the_power_goes() {
+    let gone = |f: &Fake| folder_gone(f, "c").unwrap();
+    cut_everywhere(&three_with_caches, &gone, &|f, at| {
+        // It is seen again until nothing is left.
+        gone(f);
+        let w = f.0.borrow();
+        assert!(
+            !w.folders.keys().any(|k| k.starts_with("/d/cache/c")),
+            "{at}"
+        );
+        for stays in [&data("c"), "/d/cache/a/seen", "/d/cache/b/seen"] {
+            assert!(w.folders.contains_key(stays), "{at}: {stays}");
+        }
+        assert_eq!(w.images.len(), 1, "{at}: its image is nobody else's");
+        drop(w);
+        assert_eq!(f.runner().leaves(), Vec::<String>::new(), "{at}");
+        assert_eq!(f.runner().kept(), ["c"], "{at}");
+    });
+}
+
+#[test]
+fn an_image_two_apps_share_and_a_cache_that_is_not_its_own_stay() {
+    let f = three_with_caches();
+    folder_gone(&f, "a").unwrap();
+    assert_eq!(f.0.borrow().images.len(), 2, "b uses it too");
+    assert!(f.0.borrow().folders.contains_key(&data("a")));
+    // Switched off it may come back, so nothing goes until its folder does.
+    let f = three_with_caches();
+    f.runner().carry(&order(plan(&[]), &["c"], &[])).unwrap();
+    assert!(f.0.borrow().folders.contains_key("/d/cache/c/seen"));
+    assert_eq!(f.runner().leaves(), ["c"]);
+    folder_gone(&f, "c").unwrap();
+    assert!(!f.0.borrow().folders.contains_key("/d/cache/c/seen"));
+    assert_eq!(f.0.borrow().images.len(), 1);
+    // What is no cache of its own: a link, and another disk in it.
+    let f = three_with_caches();
+    f.0.borrow_mut()
+        .folders
+        .insert("/d/cache/c".into(), "link".into());
+    assert!(folder_gone(&f, "c")
+        .unwrap_err()
+        .contains("goes through a link"));
+    let f = three_with_caches();
+    (f.0.borrow_mut().disks).insert("/d/cache/c/seen/usb".into(), "x".into());
+    assert!(folder_gone(&f, "c")
+        .unwrap_err()
+        .contains("/d/cache/c/seen/usb"));
+    assert!(f.0.borrow().folders.contains_key("/d/cache/c/seen"));
+    // A cache a person put among their files is theirs.
+    let f = Fake::new();
+    let films = "/mnt/films/seen";
+    f.0.borrow_mut().folders.insert(films.into(), "0:0".into());
+    f.runner().place("a", "seen", Some(films)).unwrap();
+    let mut a = app("a", 'a');
+    a["folders"]["seen"] = json!({"kind": "cache", "owner": "a"});
+    run(&f, &plan(&[("a", a)])).unwrap();
+    folder_gone(&f, "a").unwrap();
+    assert!(f.0.borrow().folders.contains_key(films));
 }

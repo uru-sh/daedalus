@@ -255,13 +255,19 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
 .free {
   margin-top: 14px;
 }
-.on-github,
-.on-phone {
+.on-windows,
+.on-linux,
+.on-phone,
+[data-system="windows"] .on-others {
   display: none;
 }
-[data-system="windows"] .on-github,
-[data-system="linux"] .on-github {
+[data-system="windows"] .on-windows,
+[data-system="linux"] .on-linux {
   display: inline;
+}
+/* the open menu hides the lines behind it, or their ends show beside it */
+html:not([data-system="phone"]) .split-button:has([open]) ~ * {
+  visibility: hidden;
 }
 /* the apps for the phone: not there yet, so they are words and nothing to press */
 .phones {

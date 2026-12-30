@@ -1,4 +1,4 @@
-import { bayer, Drawn } from '../graph'
+import { Drawn } from '../graph'
 
 // Who does what, in dots: from each job a line to the computer that answers it. The more it is asked,
 // the wider; open dots lead to one that is asleep.
@@ -35,7 +35,8 @@ export function Wires({ of, height }: { of: readonly Wire[]; height: number }) {
             const tall = Math.abs(y - (was ?? y)) + wide
             was = y
             for (let k = top; k < top + tall; k++) {
-              if (wire.awake ? !wire.far || bayer(x, k) < 0.25 : dot++ % 3 === 0 && !wire.far)
+              const every = wire.awake ? (wire.far ? 3 : 1) : wire.far ? 0 : 3
+              if (every > 0 && dot++ % every === 0)
                 pen(wire.awake ? 'gold' : wire.near ? 'ink' : 'muted', x, k)
             }
           }

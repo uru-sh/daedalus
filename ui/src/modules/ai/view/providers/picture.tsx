@@ -118,7 +118,7 @@ export function Picture({
           <svg
             viewBox={`0 0 100 ${String(height)}`}
             preserveAspectRatio="none"
-            className={cn('h-full w-full select-none fill-none', LOOK && 'relative')}
+            className="absolute inset-0 h-full w-full select-none fill-none"
             aria-hidden="true"
           >
             {at.flatMap(({ a, first, mid }) =>

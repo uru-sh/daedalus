@@ -263,8 +263,10 @@ def case_whole(system, image, key):
     print(said)
     assert "Daedalus puts this on the computer" in said and "podman" in said
     well(m)
-    # It had no swap: its memory is compressed.
-    assert swaps(m) == ["/dev/zram0"], swaps(m)
+    # It had no swap: its memory is compressed, where its kernel can. Ubuntu 24.04's
+    # for virtual machines cannot (linux-modules-extra has it).
+    zram = ["/dev/zram0"] if system != "ubuntu-24.04" else []
+    assert swaps(m) == zram, swaps(m)
     id = let_in()
 
     print(system, "again: nothing changes")
@@ -284,7 +286,7 @@ def case_whole(system, image, key):
     opens(m)
     sql(m, "create table the_test as select 42 as n")
     may = m.succeed(podman("container inspect --format={{.HostConfig.MemorySwap}} " + APP + ".memos"))
-    assert int(may) == 768 << 20, may
+    assert int(may) == (768 if zram else 512) << 20, may
     out_of_memory(m)
     # Nobody runs a container as root.
     m.fail("pgrep -u root conmon")
@@ -316,7 +318,7 @@ def case_whole(system, image, key):
     m.shutdown()
     up(m)
     connected(id)
-    assert swaps(m) == ["/dev/zram0"], swaps(m)
+    assert swaps(m) == zram, swaps(m)
     opens(m)
     assert sql(m, "select n from the_test") == "42"
     m.wait_until_succeeds("curl -sf http://127.0.0.1:13305/api/v1/health", timeout=120)

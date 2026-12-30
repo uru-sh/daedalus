@@ -650,7 +650,9 @@ compressed (zram), by the system's own package `systemd-zram-generator` with
 the size that package chooses (half the memory, 4 GB at most). A person's own
 swap is left alone, so is a computer with Kubernetes, and `uninstall` turns ours
 off before the package goes. An agent that updates itself adds none of it: run
-the installer again. The small Linux on a Mac compresses nothing.
+the installer again. The small Linux on a Mac compresses nothing,
+nor does a kernel that cannot, such as the one Ubuntu 24.04 has for virtual
+machines.
 Run again, it brings the newest release and otherwise changes nothing; after
 a cut it finishes what was left half done.
 

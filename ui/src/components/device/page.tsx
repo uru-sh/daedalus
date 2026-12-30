@@ -3,11 +3,13 @@ import type { NodePolicy } from '../../host/node-policy'
 import { client } from '../../lib/client'
 import type { Computer } from '../../lib/client/computer'
 import type { Phone } from '../../lib/client/phone'
+import { cn } from '../../lib/cn'
 import type { NodeClaudeData } from '../../lib/dashboard/node-claude'
 import type { NodeSystemData } from '../../lib/dashboard/node-system'
 import type { DevicePart, DeviceTab } from '../../lib/devices'
 import { since } from '../../lib/format'
 import { appleModel } from '../../lib/hardware/apple'
+import { BETWEEN } from '../../look/computers/bits'
 import {
   LookFrame,
   lightStanding as lookLight,
@@ -247,7 +249,7 @@ function Computers({ here, name, os, server, claude, ...shown }: OwnProps & { he
         <section
           className={either(
             'mb-10 max-w-[34rem] rounded-2xl bg-raised p-5',
-            'mb-10 max-w-[34rem] border-line border-y py-5',
+            cn('mb-10 max-w-[34rem]', BETWEEN),
           )}
           data-place="device/let in"
         >

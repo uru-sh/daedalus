@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { StatusDocument, Telemetry } from '../../host/controller/generated'
 import type { NodeSystemData } from '../../lib/dashboard/node-system'
-import { standing } from './view'
+import { standing, stopped } from './view'
 
 const disk = (name: string | null, free_bytes: number) => ({
   name,
@@ -27,4 +27,9 @@ it('says a full disk before all else, and what to do', () => {
     at: { tab: 'machine', part: 'storage' },
   })
   expect(of([disk('Photos', 400e9)]).words).toBe('It cannot be kept awake')
+})
+
+it('names a program that stopped', () => {
+  expect(stopped([{ name: 'spooler', display: 'Print Spooler' }])).toBe('Print Spooler has stopped')
+  expect(stopped([{ name: 'spooler', display: null }])).toBe('spooler has stopped')
 })

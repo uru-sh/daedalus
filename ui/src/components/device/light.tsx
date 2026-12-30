@@ -7,6 +7,8 @@ import type { DeviceTab } from '../../lib/devices'
 import { bytes, DASH, pct, release } from '../../lib/format'
 import { appleModel } from '../../lib/hardware/apple'
 import type { NodeRow } from '../../lib/repo/nodes'
+import { ComputerPicture, kindOf } from '../../look/dots'
+import { LOOK } from '../../look/on'
 import { saveAccessoryNameFn } from '../../server/nodes'
 import { Ago } from '../ago'
 import { Build } from '../hardware/build'
@@ -159,7 +161,13 @@ function WatchRow({
   return (
     <OpenRow
       to={to}
-      face={<DevicePhoto os="watchos" className="size-10" />}
+      face={
+        LOOK ? (
+          <ComputerPicture kind={kindOf('watchos')} />
+        ) : (
+          <DevicePhoto os="watchos" className="size-10" />
+        )
+      }
       name={name}
       {...(says === null ? {} : { side: says })}
     />
@@ -263,7 +271,13 @@ export function WatchPage({ d }: { d: AccessorySystemData }) {
         <ul className="m-0 list-none p-0">
           <OpenRow
             to={deviceTo(d.phone.id)}
-            face={<DevicePhoto os={d.phone.os} className="size-10" />}
+            face={
+              LOOK ? (
+                <ComputerPicture kind={kindOf(d.phone.os)} />
+              ) : (
+                <DevicePhoto os={d.phone.os} className="size-10" />
+              )
+            }
             name={d.phone.name}
             sub="A watch has no connection of its own: its phone speaks for it"
           />

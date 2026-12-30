@@ -23,6 +23,8 @@ const FLUSH = cn(
   '[&>[data-levels]:first-child>li:first-child>div]:min-h-0 [&>[data-levels]:first-child>li:first-child>div]:pt-0 [&>[data-levels]:first-child>li:first-child>div]:pb-3',
   // On their baseline WebKit gives bars more height than they take, so they stand 2px down instead.
   '@min-[48rem]/page:[&:has(>[data-levels]:first-child)]:self-start @min-[48rem]/page:[&:has(>[data-levels]:first-child)]:pt-0.5',
+  // Rows that open something have their own height: their first name stands beside the title.
+  either('', '[&:has(>ul>li>[data-row])]:self-start [&:has(>ul>li>[data-row])]:-mt-2'),
   // Two lists of facts read as one.
   '[&>[data-levels]+dl]:-mt-4 [&>[data-levels]+dl]:border-t [&>[data-levels]+dl]:border-border',
 )

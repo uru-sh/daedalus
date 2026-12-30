@@ -27,7 +27,7 @@ let
   cfg = config.fleet.modules.meeting;
   port = 8791;
   metricsPort = 9100;
-  uid = 2018;
+  uid = config.fleet.userNumbers.meeting.number;
   monitoring = config.fleet.modules.monitoring.enable;
   meet = pkgs.callPackage ../../pkgs/meet.nix { };
 

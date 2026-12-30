@@ -1,0 +1,26 @@
+[
+  {
+    "what": "Players, hidden projects and web settings read from their old place in site.json",
+    "where": "nix/platform/site.nix",
+    "why": "A home that has not saved a module's settings since they moved to modules.json still has them there.",
+    "until": "2027-03-01"
+  },
+  {
+    "what": "The host ports of a VPN exit's control server and metrics",
+    "where": "nix/platform/lib/gluetun-lib.nix",
+    "why": "For an exit without private links. providers/vpn makes the links of every exit now, so only the code is left.",
+    "until": "2027-03-01"
+  },
+  {
+    "what": "Who can open an app, read from the old web editor's own setting",
+    "where": "nix/platform/lib/http-policy.nix",
+    "why": "site/network.json says it now; a value the old editor wrote still wins over it.",
+    "until": "2027-03-01"
+  },
+  {
+    "what": "egress.hostPort, an app's port on the host for a VPN exit without private links",
+    "where": "nix/platform/apps-options.nix",
+    "why": "It goes with the host ports of the exits themselves.",
+    "until": "2027-03-01"
+  }
+]

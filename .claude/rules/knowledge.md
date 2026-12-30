@@ -64,6 +64,25 @@ of the list of things held.
 More detail goes on indented lines below. Something with no such signal ("when it
 gets slow") is not waiting: it is a decision, with what would change it.
 
+## What must go
+
+Something of ours that is there for a time (a trial, an old form still accepted, a switch that is
+off until something is done) has a row in `temporary.json` at the root of the repository, with a
+day:
+
+```
+{ "what": "…", "where": "<file or folder>", "why": "…", "until": "<YYYY-MM-DD>" }
+```
+
+Work that hangs on somebody else's release is under Waiting instead; a thing is never in both. A
+comment that begins with `Temporary:` or says `TEMPORARY` is refused in a file the list does not
+name, and so is a row whose file is gone: `./dev check knowledge`.
+
+When a day has come, of a row or under Waiting, `./dev check temporary` fails. Only that, once a
+week on GitHub, and a home mails it to its operator. It never stops a push, a landing or a restart:
+a fix for a security hole must not wait for somebody's tidying. Take the thing out with its row, or
+move the day and say why.
+
 ## Write a line without being asked
 
 In the same commit as the work, when you:

@@ -269,6 +269,11 @@ in
   };
 
   config = lib.mkIf config.fleet.modules.traefik.enable {
+    fleet.doors.apps.traefik.entry = true;
+    fleet.doors.units = [ "podman-network-traefik-net.service" ];
+    # The other end of an exit's link for its pages.
+    fleet.vpnLinks.readers.proxy.run = "traefik";
+
     # The rules dir copies <route>.yml then raw-rule files into one
     # namespace — a raw rule named after a route would silently win.
     assertions = [

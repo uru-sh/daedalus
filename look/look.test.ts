@@ -10,7 +10,7 @@ import zones from './scene/zones.json' with { type: 'json' }
 const root = new URL('..', import.meta.url).pathname
 const PLACES = places as unknown as Record<string, Place>
 
-test('an icon is a square of dots, 32 for apps, accounts and computers, 20 for the menu', () => {
+test('an icon is a square of dots, 32 for apps, accounts, computers and their parts, 20 for the menu', () => {
   const apps = globSync('nix/{modules,providers}/**/*.dots.txt', { cwd: root })
   const accounts = globSync('look/icons/accounts/*.dots.txt', { cwd: root })
   const small = globSync('look/icons/accounts/small/*.dots.txt', { cwd: root })
@@ -20,7 +20,7 @@ test('an icon is a square of dots, 32 for apps, accounts and computers, 20 for t
   for (const file of [...apps, ...accounts, ...small, ...ours]) {
     const text = readFileSync(root + file, 'utf8').trimEnd()
     const rows = text.split('\n')
-    const big = !file.startsWith('look/') || accounts.includes(file) || file.includes('/computer-')
+    const big = !file.startsWith('look/') || accounts.includes(file) || /\/(computer|part)-/.test(file)
     const size = big ? 32 : 20
     assert.equal(rows.length, size, file)
     for (const row of rows) assert.match(row, new RegExp(`^[#.]{${size}}$`), file)

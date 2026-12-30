@@ -20,9 +20,11 @@ pub fn by_hand(
         seed => Identity::from_seed(hex::decode(seed).unwrap().try_into().unwrap()),
     };
     let number = number.parse().unwrap();
-    // `notes=5`: its line is of the list 5; `-notes=5`: that one ended it.
+    // `notes=5`: its line is of the list 5; `-notes=5`: that one ended it;
+    // `notes=5@7`: its home has the number 7 and not 2.
     let its = |app: &&str| {
         let (app, since) = app.split_once('=').unwrap();
+        let (since, home) = since.split_once('@').unwrap_or((since, "2"));
         let wants = match app.starts_with('-') {
             true => Wants::Gone,
             false => Wants::Plan(serde_json::to_value(notes(app, &on.name)).unwrap()),
@@ -30,7 +32,7 @@ pub fn by_hand(
         let app = app.trim_start_matches('-');
         Line {
             thing: homes::thing(app),
-            home: 2,
+            home: home.parse().unwrap(),
             since: since.parse().unwrap(),
             wants,
             forget: false,
@@ -225,23 +227,27 @@ fn a_list_counts_once_and_an_older_one_changes_nothing() {
     assert_eq!(list("100 home notes=100"), "100  100 Runs");
     assert_eq!(list("99 home"), "99 Old 100 Runs");
     // A newer list with the same line starts nothing.
-    assert_eq!(list("101 home notes=100"), "101  100 Runs");
+    assert_eq!(list("101 home notes=100@7"), "101  100 Runs");
+    // An older home knows a lower number, and that is not taken.
+    assert_eq!(number_there(&world, "a"), 7);
+    assert_eq!(list("102 home notes=100"), "102  100 Runs");
+    assert_eq!(number_there(&world, "a"), 7);
     assert!(node.is(APPS, &up("notes", 1)), "{:?}", node.all(APPS));
     // Nor does one that does not name it stop it, nor one that ended it before
     // it was put there.
-    assert_eq!(list("102 home"), "102  100 Runs");
-    assert_eq!(list("103 home -notes=99"), "103  100 Runs");
+    assert_eq!(list("103 home"), "103  100 Runs");
+    assert_eq!(list("104 home -notes=99"), "104  100 Runs");
     assert!(node.is(APPS, &up("notes", 1)), "{:?}", node.all(APPS));
     // One that says it is over does. Its data stays.
-    list("104 home -notes=104");
+    list("105 home -notes=105");
     node.wait(APPS, &format!("runs  {}", kept("notes")), 10);
     // One that did not start is no news in the next list, whatever changed there.
     let lacks = world.dir.join("a/containers/lacks");
     std::fs::write(&lacks, "memory").unwrap();
-    assert_eq!(list("105 home notes=105"), "105  105 Stuck");
+    assert_eq!(list("106 home notes=106"), "106  106 Stuck");
     std::fs::write(&lacks, "").unwrap();
-    assert_eq!(list("106 home notes=105"), "106  105 Stuck");
-    assert_eq!(list("107 home notes=107"), "107  107 Runs");
+    assert_eq!(list("107 home notes=106"), "107  106 Stuck");
+    assert_eq!(list("108 home notes=108@7"), "108  108 Runs");
 }
 
 /// One that waits for the internet is tried again when it is said again, and an

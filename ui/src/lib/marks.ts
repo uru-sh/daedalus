@@ -32,6 +32,9 @@ const FILES = new Map(
   __MARKS__.map((f) => [f.slice('icon-'.length).replace(/\.\w+$/, ''), `/${f}`]),
 )
 
+/** What a module runs: `tv` is Jellyfin. */
+export const runs = (module: string): string => RUNS[module] ?? module
+
 /** The mark of a module, null when it has none; `logo` is what its own page wears. */
 export function markOf(module: string, logo?: string): string | null {
   // What only serves another program wears that program's mark; a door for Claude wears Claude's.

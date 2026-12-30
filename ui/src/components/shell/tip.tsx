@@ -1,11 +1,14 @@
 import { type FocusEvent, type MouseEvent, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { either } from '../../look/on'
 
 type At = { text: string; top: number; left: number; peek: boolean } | null
 
 /** What every name under the pointer looks like, here and over the pages (tips.tsx). */
-export const TIP =
-  'fade-in pointer-events-none fixed animate-in rounded-[7px] bg-primary px-[9px] py-1 font-medium text-note text-primary-foreground duration-100'
+export const TIP = either(
+  'fade-in pointer-events-none fixed animate-in rounded-[7px] bg-primary px-[9px] py-1 font-medium text-note text-primary-foreground duration-100',
+  'fade-in pointer-events-none fixed animate-in rounded-md bg-background px-2.5 py-[5px] text-foreground text-note shadow-[0_0_0_1px_var(--edge)] duration-100',
+)
 
 /** A name for what stands alone in the folded bar: `data-tip` on the row, always with `data-tip-always`. */
 export function useBarTip(peek: boolean) {

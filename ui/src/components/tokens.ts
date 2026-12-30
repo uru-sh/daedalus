@@ -1,3 +1,5 @@
+import { either } from '../look/on'
+
 // The words' looks that more than one page shares, spelled once: a caption
 // that is 13px on one page and 12 on the next reads as a fault.
 
@@ -54,21 +56,31 @@ export const INPUT_MONO = 'font-mono tracking-[-0.01em]'
 export const INPUT_ROW = 'h-8 px-2.5 max-rail:h-10'
 
 /* One of a few: the chosen one is raised. Navigation is `TabBar`, never this. */
-export const SEGMENT_TRACK =
-  'inline-flex max-w-full items-center rounded-[16px] border-0 bg-raised p-0.5'
-export const SEGMENT_ITEM =
-  'inline-flex h-7 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] border-0 bg-transparent px-3 text-ui font-medium text-muted-foreground no-underline transition-colors duration-[120ms] hover:text-foreground hover:no-underline max-rail:relative max-rail:h-9 max-rail:min-w-10 max-rail:justify-center max-rail:after:absolute max-rail:after:inset-x-0 max-rail:after:-inset-y-1 [&>svg]:size-4'
-export const SEGMENT_ITEM_ON =
-  'bg-lifted-chip font-semibold text-foreground shadow-[0_0_0_0.5px_var(--rim),0_1px_2px_color-mix(in_srgb,var(--overlay)_8%,transparent)]'
+export const SEGMENT_TRACK = either(
+  'inline-flex max-w-full items-center rounded-[16px] border-0 bg-raised p-0.5',
+  'inline-flex h-9 max-w-full items-stretch rounded-lg shadow-edge max-rail:h-11',
+)
+export const SEGMENT_ITEM = either(
+  'inline-flex h-7 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] border-0 bg-transparent px-3 text-ui font-medium text-muted-foreground no-underline transition-colors duration-[120ms] hover:text-foreground hover:no-underline max-rail:relative max-rail:h-9 max-rail:min-w-10 max-rail:justify-center max-rail:after:absolute max-rail:after:inset-x-0 max-rail:after:-inset-y-1 [&>svg]:size-4',
+  'inline-flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-transparent px-3 text-ui font-normal text-muted-foreground no-underline transition-colors duration-[120ms] hover:text-foreground hover:no-underline max-rail:min-w-11 [&>svg]:size-4',
+)
+export const SEGMENT_ITEM_ON = either(
+  'bg-lifted-chip font-semibold text-foreground shadow-[0_0_0_0.5px_var(--rim),0_1px_2px_color-mix(in_srgb,var(--overlay)_8%,transparent)]',
+  'bg-pick font-medium text-foreground shadow-edge',
+)
 
 /** A filled box: what stands apart from the page and is not a panel over it. */
-export const BOX = 'rounded-2xl bg-raised'
+export const BOX = either('rounded-2xl bg-raised', 'border-line border-y')
 
 /** A panel over the page, and what dims the page under it. On a phone it rises from the bottom. */
 export const DIALOG_OVERLAY = 'fade-in fixed inset-0 z-[70] animate-in bg-veil duration-150'
-export const DIALOG_PANEL =
-  'fade-in zoom-in-[0.98] animate-in duration-150 ease-(--glide) max-rail:zoom-in-100 max-rail:slide-in-from-bottom-6 fixed top-1/2 left-1/2 z-[71] max-h-[88vh] w-[min(92vw,36rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-popover p-5 text-foreground shadow-float outline-none max-rail:top-auto max-rail:bottom-0 max-rail:w-full max-rail:translate-y-0 max-rail:rounded-b-none max-rail:pb-[calc(20px+env(safe-area-inset-bottom))]'
+export const DIALOG_PANEL = either(
+  'fade-in zoom-in-[0.98] animate-in duration-150 ease-(--glide) max-rail:zoom-in-100 max-rail:slide-in-from-bottom-6 fixed top-1/2 left-1/2 z-[71] max-h-[88vh] w-[min(92vw,36rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-popover p-5 text-foreground shadow-float outline-none max-rail:top-auto max-rail:bottom-0 max-rail:w-full max-rail:translate-y-0 max-rail:rounded-b-none max-rail:pb-[calc(20px+env(safe-area-inset-bottom))]',
+  'fade-in animate-in duration-[120ms] max-rail:slide-in-from-bottom-6 fixed top-1/2 left-1/2 z-[71] max-h-[88vh] w-[min(92vw,480px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-popover p-7 text-foreground shadow-float outline-none max-rail:top-auto max-rail:bottom-0 max-rail:w-full max-rail:translate-y-0 max-rail:rounded-t-[16px] max-rail:rounded-b-none max-rail:px-5 max-rail:pt-[26px] max-rail:pb-[calc(34px+env(safe-area-inset-bottom))]',
+)
 
 /** A thing to open, on a fill: its picture, its name and a word of it. */
-export const TILE =
-  'relative flex h-[60px] w-full min-w-0 items-center gap-3 rounded-xl border-0 bg-raised p-2.5 pr-3.5 text-left text-body text-foreground no-underline transition-colors duration-[120ms] hover:bg-lifted hover:no-underline active:bg-press'
+export const TILE = either(
+  'relative flex h-[60px] w-full min-w-0 items-center gap-3 rounded-xl border-0 bg-raised p-2.5 pr-3.5 text-left text-body text-foreground no-underline transition-colors duration-[120ms] hover:bg-lifted hover:no-underline active:bg-press',
+  'group/tile relative flex min-h-16 w-full min-w-0 items-center gap-4 rounded-md border-0 bg-transparent p-0 text-left text-ui text-foreground no-underline decoration-2 decoration-gold underline-offset-4 hover:no-underline hover:[&_b]:underline hover:[&_b]:decoration-gold hover:[&_b]:decoration-2',
+)

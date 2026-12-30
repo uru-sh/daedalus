@@ -98,7 +98,7 @@ let
   subject = "metube";
   changed = module: (host.extendModules { modules = [ module ]; }).config;
   image = c: c.virtualisation.oci-containers.containers.${subject}.image;
-  # MeTube's folder: another app's, a person's, on a disk of its own.
+  # A folder of it: another app's, a person's, on a disk of its own.
   lent = changed {
     fleet.places.metube.downloads = {
       owner = "tv";

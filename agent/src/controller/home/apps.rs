@@ -254,7 +254,7 @@ fn on(site: &Path) -> Result<BTreeSet<String>> {
     Ok(on.map(|(id, _)| id.clone()).collect())
 }
 
-/// Every app the home ever had on.
+/// Every app the home has or had.
 fn named(site: &Path) -> Result<BTreeSet<String>> {
     let modules = modules(site)?;
     let all = modules["modules"].as_object().into_iter().flatten();

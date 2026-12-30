@@ -5,7 +5,7 @@
 # changed in the person's folder; and it starts by itself when the disk is back.
 #
 # Twice, as a computer runs apps in one of two ways: a NixOS host's own
-# check and unit words (platform/podman.nix) around a stand-in for MeTube, and
+# check and unit words (platform/podman.nix) around a stand-in for the app, and
 # the agent's rootless podman (agent/src/node/containers/) with a plan given to
 # it by root and an image from a registry inside the VM.
 #

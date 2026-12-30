@@ -66,8 +66,7 @@ assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attr
 # Every app that is a folder has a version there, or brings its own. A part of one
 # that has none is left out, and what the list says of one that is gone stays.
 assert lib.all (
-  app:
-  thingsOf app == { } || shipped ? ${app.id} || builtins.pathExists (app.dir + "/versions.json")
+  app: thingsOf app == { } || shipped ? ${app.id} || builtins.pathExists (app.dir + "/versions.json")
 ) folders.apps;
 # A host's own choice stands; where it made none, the proven one.
 assert lib.all (pin: images.${pin} == locked.${pin} or shipped.${pin}) (lib.attrNames shipped);

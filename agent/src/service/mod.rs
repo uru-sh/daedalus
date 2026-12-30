@@ -301,6 +301,13 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
             .spawn("front", crate::node::front::run_loop)
             .context("spawning the front")?;
     }
+    // The way in from the internet (node/way_in/): it does nothing while
+    // no address leads here.
+    if role.works && crate::os::way_in::SUPPORTED {
+        workers
+            .spawn("way-in", crate::node::way_in::run_loop)
+            .context("spawning the way in from the internet")?;
+    }
     // The integrations (integrations/), on a node with a link, unless the
     // machine reports nothing at all; each reads once `allow` names it and the
     // policy asks.

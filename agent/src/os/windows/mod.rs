@@ -35,6 +35,8 @@ mod power;
 pub mod runner;
 pub mod service;
 mod telemetry;
+#[path = "../way_in_none.rs"]
+pub mod way_in;
 
 pub use acl::{create_private, ensure_private, file_owner, protect_data_dir};
 pub use dns::srv_lookup;

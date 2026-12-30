@@ -184,6 +184,13 @@ pub fn stdout_or(cmd: Command, deadline: Duration, text: Text) -> Result<String,
     }
 }
 
+/// `stdout_or` of a program that needs only its words.
+pub fn said(program: &str, args: &[&str], deadline: Duration) -> Result<String, Failed> {
+    let mut cmd = Command::new(program);
+    cmd.args(args);
+    stdout_or(cmd, deadline, Text::Lossy)
+}
+
 /// A command's whole stdout and its exit code, whatever the code — for the
 /// tools that answer with it (`dnf check-update` exits 100 when there are
 /// updates, `pacman -Qu` 1 when there are none, `rpm -qf` 1 for a file no

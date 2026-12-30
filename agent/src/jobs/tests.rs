@@ -213,6 +213,14 @@ fn a_systemd_resume_is_one_fixed_command_line() {
     assert_eq!(env[0], ("PATH".into(), "/run/wrappers/bin:/bin".into()));
 }
 
+/// Without it launchd runs the job as root.
+#[test]
+fn a_launchd_job_of_another_account_names_it() {
+    let (at, words) = (Path::new("/"), ["/x".to_string()]);
+    let p = launchd_plist_as(Some("_ana"), "a.b", &words, at, at, &[]);
+    assert!(p.contains("<key>UserName</key><string>_ana</string>"));
+}
+
 #[test]
 fn a_launchd_job_is_a_plist_and_a_bsd_script_line() {
     let env = vec![("HOME".to_string(), "/Users/ana".to_string())];
@@ -235,6 +243,7 @@ fn a_launchd_job_is_a_plist_and_a_bsd_script_line() {
     assert!(p.contains("<key>HOME</key><string>/Users/ana</string>"));
     assert!(p.contains("<key>KeepAlive</key><false/>"));
     assert!(p.contains("<key>RunAtLoad</key><true/>"));
+    assert!(!p.contains("UserName"));
     assert!(!p.bytes().any(|b| b < 0x20 && b != b'\n'));
     let name = format!("claude-session-{ID}");
     let line = macos_session_line(

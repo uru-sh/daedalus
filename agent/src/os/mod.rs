@@ -52,6 +52,9 @@
 //! - containers: podman for the apps' own user (`containers`,
 //!   node/containers/) — Linux, and a Mac through the small Linux it brings;
 //!   `containers_none.rs` refuses on Windows;
+//! - way_in: the way in from the internet as a job of the system, its
+//!   account and, on Linux, its wall (`cloudflared`, node/way_in/);
+//!   `way_in_none.rs` refuses on Windows;
 //! - telemetry: the `Collector` and the OS-updates reader (telemetry.rs);
 //! - `svc`: installing, removing and running the service, and starting
 //!   the tray (the verbs in bin/daedalus-agent.rs, the watchdog in lib.rs);
@@ -151,6 +154,8 @@ pub use imp::local_allowed as operator_allowed;
 pub mod containers {
     pub use super::imp::containers::{connect, notes, Door, Podman, SHOWN, SUPPORTED};
 }
+/// `cloudflared` as a job of the system (node/way_in/).
+pub mod way_in;
 /// GitHub's runner as a job of the OS in its user's session, and the
 /// account it runs as (node/runners/): the same names on every OS, refusing
 /// where the agent has none yet (`SUPPORTED`).

@@ -12,6 +12,7 @@
 //! - `systemd`: `install`, `uninstall` and `run` — the `svc` surface — and
 //!   the unit files they write;
 //! - `containers`: podman for the apps' user;
+//! - `cloudflared`: the way in from the internet, and the wall around it;
 //! - `inside`: the agent in the small Linux of a Mac;
 //! - `jobs`: Claude's server and resumed sessions as transient user units;
 //! - `telemetry`: the collector and its tiers.
@@ -34,6 +35,7 @@ pub mod runner;
 pub mod systemd;
 mod telemetry;
 mod visits;
+pub mod way_in;
 
 pub use super::unix::{
     claude_holder, connect_local, contain, create_private, ensure_private, file_owner,

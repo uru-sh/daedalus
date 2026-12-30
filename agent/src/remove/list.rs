@@ -84,6 +84,7 @@ pub const APPS: &str = "The programs your apps ran with";
 pub const DATA: &str = "What your apps keep";
 pub const WINDOW: &str = "What the Daedalus window kept";
 pub const TOOLS: &str = "The tools Daedalus put here";
+pub const TUNNEL: &str = "The way in from the internet";
 pub const MODELS: &str = "What your models ran with";
 pub const MODEL_FILES: &str = "Your models";
 pub const PACKAGES: &str = "What was added from your system's own programs";
@@ -110,6 +111,10 @@ pub const ADDING: &str = "adding-packages";
 pub const TAKING: &str = "taking-packages.json";
 /// Lemonade on a Linux, where Daedalus put it (os/linux/lemonade.rs).
 pub const LEMONADE: &str = concat!("/opt/", names::service!(), "/lemonade");
+
+/// `cloudflared` on a Linux (os/linux/way_in.rs): its program and its unit.
+pub const TUNNEL_PROGRAM: &str = concat!("/opt/", names::service!(), "/way-in");
+pub const TUNNEL_UNIT: &str = concat!(names::service!(), "-way-in.service");
 
 /// The files in the data folder.
 const DATA_FILES: &[&str] = &[
@@ -334,6 +339,14 @@ pub fn linux(w: &Where) -> Vec<Thing> {
     l.system("lingering", STARTS);
     l.system("units", STARTS);
 
+    // With its key. Its folder in the data goes whether data is kept or not.
+    l.system("way-in", TUNNEL);
+    for dir in [w.at(TUNNEL_PROGRAM), w.data.join("way-in")] {
+        l.put("way-in", TUNNEL, Is::Folder(dir));
+    }
+    let unit = w.at("/run/systemd/system").join(TUNNEL_UNIT);
+    l.put("way-in", TUNNEL, Is::File(unit));
+
     let apps = w.at("/var/lib/uru-apps");
     for dir in ["home", "files", "cache"] {
         l.put("apps-made-again", APPS, Is::Folder(apps.join(dir)));
@@ -429,6 +442,11 @@ pub fn macos(w: &Where) -> Vec<Thing> {
         l.put("units", STARTS, Is::File(path));
     }
     l.system("app-names", STARTS);
+
+    // With its key: it goes whether data is kept or not.
+    l.system("way-in", TUNNEL);
+    let tunnel = w.data.join("way-in");
+    l.put("way-in", TUNNEL, Is::Folder(tunnel));
 
     // The small Linux: all of it but the disk, then the disk.
     let linux = w.data.join("linux");

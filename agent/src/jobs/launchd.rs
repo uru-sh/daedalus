@@ -27,6 +27,18 @@ pub fn launchd_plist(
     log: &Path,
     env: &[(String, String)],
 ) -> String {
+    launchd_plist_as(None, label, program, workdir, log, env)
+}
+
+/// The same under another account, for a job of the system's domain.
+pub fn launchd_plist_as(
+    user: Option<&str>,
+    label: &str,
+    program: &[String],
+    workdir: &Path,
+    log: &Path,
+    env: &[(String, String)],
+) -> String {
     let s = |v: &str| format!("<string>{}</string>", xml_escape(v));
     let args: String = program.iter().map(|a| format!("\n    {}", s(a))).collect();
     let envs: String = env
@@ -40,7 +52,7 @@ pub fn launchd_plist(
 <plist version="1.0">
 <dict>
   <key>Label</key>{label}
-  <key>ProgramArguments</key>
+{user}  <key>ProgramArguments</key>
   <array>{args}
   </array>
   <key>WorkingDirectory</key>{workdir}
@@ -56,6 +68,10 @@ pub fn launchd_plist(
 </plist>
 "#,
         label = s(label),
+        user = user.map_or(String::new(), |u| format!(
+            "  <key>UserName</key>{}\n",
+            s(u)
+        )),
         workdir = s(&workdir.display().to_string()),
         log = s(&log),
     )

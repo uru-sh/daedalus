@@ -204,6 +204,8 @@ ts-rs = { version = "12", default-features = false, features = ["serde-compat", 
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 # Enrollment rows staged for the joining tests; the shipped store cannot.
 daedalus-store = { path = "store", features = ["testing"] }
+# A program packed as its maker packs it (node/way_in/).
+flate2 = "1"
 
 # The meeting server itself, for two agents joining through it. Not on
 # Windows: no home is kept there.

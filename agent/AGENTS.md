@@ -22,6 +22,12 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **An older agent refuses a record with a word it does not know**, and then looks after no app. What
   only a newer one says of the apps goes in the second file (`Beside` in
   `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
+- **`cloudflared` obeys newer settings sent from the Cloudflare account**, over the ones in its file.
+  What it may reach is for the system to say (`src/os/linux/way_in.rs`), never for its settings.
+  systemd says nothing when it cannot make that wall and starts the unit without it, and one
+  `IPAddressAllow` opens every port of that address.
+- `cloudflared`'s release notes give the fingerprint of the unpacked program for a Mac. The tested list
+  has the one of the `.tgz`, which is what comes down. They differ, and both are right.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided
@@ -45,6 +51,11 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   in words, never a whole answer.
 - **No app writes in what another keeps** (`state`). Going back to a copy after an update would undo
   what the other one saved. The catalog refuses it, and the agent such an update.
+- **On a Mac there is no wall around `cloudflared`**, and `Report.walled` says so to the person. Apple
+  supports none that fits: `sandbox-exec` is deprecated, the packet filter "is not API" (TN3165), the
+  App Sandbox knows no addresses, local network privacy lets every launchd daemon through (TN3179).
+  A Network Extension content filter would do it, and needs a system extension that a person allows.
+  So would running it in the small Linux of a Mac, with the wall it has on a Linux.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting

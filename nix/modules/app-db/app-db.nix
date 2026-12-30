@@ -281,6 +281,10 @@ in
   };
 
   config = lib.mkIf (config.fleet.modules.app-db.enable && enabled) {
+    fleet.vpnLinks.readers.pg = {
+      run = "pg";
+      peer = "pg";
+    };
     # Validate app names at eval time. The name lands in SQL (via
     # psql's `%I` for the role/db) and in the env file path — catch
     # garbage names at build time, not at first podman exec.
@@ -414,6 +418,10 @@ in
     # database, write per-app env file). Combined via lib.mkMerge so
     # the two assignments don't conflict.
     systemd.services = lib.mkMerge [
+      # It was once left running with its previous network flags while its 29
+      # clients restarted: a switch stopped and started it in two steps. It and
+      # what requires it restart in one transaction.
+      { podman-pg.stopIfChanged = lib.mkIf config.fleet.vpnLinks.enable false; }
       {
         # Build the pgvector image before pg starts (gated in mkLocalImage).
         pg-image-build = pgImageBuild.service;

@@ -100,6 +100,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # The tunnel needs only its key: it lets a person in by itself.
+    fleet.doors.apps.wg-easy.entry = true;
+    fleet.doors.units = lib.mkIf cfg.wayIn.enable [ "way-in.service" ];
+
     fleet.daedalus.metricInputs = {
       "network.wireguard.metrics" = "INBOUND";
       "network.wireguard.loki" = "DDNS_LOGS";

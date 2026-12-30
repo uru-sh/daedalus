@@ -111,6 +111,9 @@ in
   };
 
   config = lib.mkIf config.fleet.modules.cloudflared.enable {
+    # From outside, through the tunnel and by itself.
+    fleet.doors.apps.cloudflared.entry = true;
+
     # The box's one Cloudflare API token is platform (platform/site.nix renders
     # site/vault/cloudflare-api-token.sops as `fleet.cloudflare.tokenEnvFile`);
     # this stack is one of its readers. A rotation re-runs the DNS reconciler.

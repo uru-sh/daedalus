@@ -614,6 +614,10 @@ in
         example = "ghcr.io/thecfu/gluetun-exporter:latest@sha256:<digest>";
         description = "Digest-pinned image of the per-instance metrics exporter (`mkGluetunExporter`).";
       };
+      authConfig = lib.mkOption {
+        type = lib.types.path;
+        description = "What every tunnel's control server answers, and to whom.";
+      };
     };
 
   };

@@ -72,6 +72,7 @@ lib.nixosSystem {
   ++ extraModules
   ++ [
     sops-nix.nixosModules.sops
+    (import ../providers/vpn/exits.nix (site + "/network.json"))
     {
       fleet.folders.own = [
         private.folders.source

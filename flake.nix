@@ -115,6 +115,7 @@
         vmtest-container-unit = import ./nix/tests/container-unit-vm { inherit pkgs; };
         vmtest-fence = import ./nix/tests/fence-vm { inherit pkgs; };
         vmtest-wg-dns = import ./nix/tests/wg-dns-vm.nix { inherit pkgs; };
+        vmtest-way-in = import ./nix/modules/wg-easy/way-in/vm.nix { inherit pkgs; };
         vmtest-observe = import ./nix/tests/observe-vm.nix { inherit pkgs; };
         vmtest-hung-restart = import ./nix/tests/hung-restart-vm.nix {
           inherit pkgs;
@@ -336,6 +337,18 @@
           all = mkTestHost ./nix/tests/all-modules;
         };
 
+        ways-in = import ./nix/tests/ways-in.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+          plain = mkTestHost ./nix/tests/example-host;
+        };
+
+        way-in = import ./nix/modules/wg-easy/way-in/check.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+          plain = mkTestHost ./nix/tests/example-host;
+        };
+
         container-names = import ./nix/tests/container-names.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
@@ -353,7 +366,12 @@
             host = mkTestHost ./nix/tests/all-modules;
             inventory = self.lib.moduleInventory host;
           in
-          assert inventory.missing == [ ];
+          # An exit of site/network.json is the host's, no module's.
+          assert
+            inventory.missing == [
+              "vpn-spare"
+              "vpn-spare-exporter"
+            ];
           assert inventory.modules.daedalus.runs ? daedalus-metrics;
           assert self.lib.checkAppWorkloads host;
           assert import ./nix/tests/deploy-platform.nix { inherit host; };

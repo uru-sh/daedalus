@@ -70,6 +70,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    fleet.doors.units = [ "pihole-ftl.service" ];
+
     # Network's resolver, General's lookups and DHCP's counters and devices,
     # read from FTL's API by the control plane's host reader
     # (agent/edge/src/host.rs) on the host's loopback.

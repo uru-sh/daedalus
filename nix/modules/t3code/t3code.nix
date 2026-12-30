@@ -305,6 +305,9 @@ in
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
+        # An operator away from home works through it.
+        fleet.doors.units = [ "t3code.service" ];
+
         # `t3 pair`, `t3 policy show`, `t3 auth …` in the operator's shell.
         environment.variables = {
           T3CODE_HOME = stateDir;

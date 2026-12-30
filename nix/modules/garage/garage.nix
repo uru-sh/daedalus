@@ -200,6 +200,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    fleet.vpnLinks.readers.garage = {
+      uses = exit: exit.bucketLink;
+      run = "garage";
+      peer = "garage";
+    };
+
     assertions =
       (map (n: {
         assertion = builtins.match nameRegex n != null;

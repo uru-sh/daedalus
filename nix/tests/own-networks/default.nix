@@ -299,6 +299,10 @@ assert
   lib.assertMsg (lib.any (lib.hasInfix "fleet.bridgeSubnets.\"link-caller.quiet\".") said) (
     toString said
   );
+# And a network of that name that somebody else is on is not the app's.
+assert lib.any (lib.hasInfix "own-quiet is already taken by another network") (
+  failures (with' (quiet ++ running { beside.attachments = [ "own-quiet" ]; }))
+);
 # One that offers tools to assistants had a network with who hands them on, and
 # that one has the internet: it comes to the app's own instead.
 assert

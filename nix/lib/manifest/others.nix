@@ -27,11 +27,10 @@ in
         lib.filterAttrs (_: w: w.hostname != null) fleet.webApps
       );
     words = line: lib.filter (w: w != "") (lib.splitString " " line);
-    bridges =
-      fleet.bridgeSubnets
-      // lib.genAttrs (lib.concatMap (r: map bridgeOf r.attachments) (lib.attrValues fleet.networkRuns)) (
-        _: null
-      );
+    joined = lib.genAttrs (lib.concatMap (r: map bridgeOf r.attachments) (
+      lib.attrValues fleet.networkRuns
+    )) (_: null);
+    bridges = fleet.bridgeSubnets // joined;
     # Folders somebody made, or shows to a container.
     paths = lib.unique (
       lib.attrNames fleet.statePaths
@@ -98,10 +97,13 @@ in
     }) (lib.attrNames (lib.filterAttrs meets own))
     ++ lib.concatMap (bridge: has others.bridges bridge "another network") [
       "iso-${id}"
-      "out-${id}"
-      "own-${id}"
       "parts-${id}"
       "tools-${id}"
+    ]
+    # Only one that somebody is on: a range alone is what a person gave the app.
+    ++ lib.concatMap (bridge: has others.joined bridge "another network") [
+      "out-${id}"
+      "own-${id}"
     ]
     ++ lib.optionals (m ? assistants) (
       has others.fleet.services.connectors m.assistants.name "other tools for assistants"

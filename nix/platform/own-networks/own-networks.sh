@@ -25,10 +25,10 @@ looks() {
 case "$1" in
 joined | joins)
   failed=0
-  there=" $("$PODMAN" network ls --format '{{.Name}}' | tr '\n' ' ')"
+  there=$'\n'$("$PODMAN" network ls --format '{{.Name}}')$'\n'
   while read -r what net who address names; do
     [ "$what" = join ] && [[ "$2" = "$net" || "$2" = "$who" ]] || continue
-    [[ "$there" = *" $net "* ]] || continue
+    [[ "$there" = *$'\n'"$net"$'\n'* ]] || continue
     now=$(looks "$who") || continue
     [[ "$now" = true* && "$now" != *" $net "* ]] || continue
     words=()

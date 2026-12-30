@@ -182,7 +182,7 @@ CLOSED=$closed evaluate --json --expr "import $scripts/../../modules/traefik/own
   signIn = \"login.example.org\";
 }" >"$work/rules/closed.yml"
 # The home's own route to its database, with a page in the database's place.
-rule=$(<"$scripts/../../modules/app-db/assets/traefik-tcp.yml")
+rule=$(cat "$scripts"/../../modules/*/assets/traefik-tcp.yml)
 rule=${rule//@baseDomain@/example.org}
 rule=${rule//pg:5432/$p-plain:8080}
 # No certificate of a real name: Traefik makes one itself.
@@ -261,4 +261,11 @@ for door in 10.241.12.254 "$near"; do
   # Traefik's own word for no such page, and not the database's.
   gets 404 "$p-shut" "$door" 5432 postgres.example.org /
 done
+echo "- turned off again, the networks it made go"
+podman rm -fa -t0 >/dev/null
+can podman network exists "$p-loud-net"
+rm "$work/list"
+"$work/networks" clean
+[ -z "$(podman network ls -q --filter label=daedalus.own)" ] || fail "some stay: $(podman network ls)"
+can podman network exists "$p-home-net"
 echo OWN_NETWORKS_OK

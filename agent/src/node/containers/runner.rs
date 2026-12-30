@@ -46,7 +46,7 @@ use std::time::{Duration, Instant};
 /// A `podman` that only reads or starts something.
 const QUICK: Duration = Duration::from_secs(120);
 /// More than the most a run may take to stop (two minutes).
-const STOP: Duration = Duration::from_secs(180);
+pub(super) const STOP: Duration = Duration::from_secs(180);
 /// One image over a slow line.
 const PULL: Duration = Duration::from_secs(45 * 60);
 /// How long what just started has to answer, but for `patience`.
@@ -265,10 +265,10 @@ impl Crashes {
     }
 }
 
-struct Have {
-    ours: bool,
+pub(super) struct Have {
+    pub ours: bool,
     revision: String,
-    running: bool,
+    pub running: bool,
     /// Podman says it runs, and its process is gone.
     lost: bool,
 }
@@ -1127,22 +1127,7 @@ impl<M: Machine> Containers<M> {
                 todo.push((id.clone(), name, r));
             }
         }
-        let closes = |id: &str| render::closes(id, &plan.apps[id]);
-        let mut open = None;
-        if plan.apps.keys().any(|id| closes(id)) {
-            // Those that run: podman starts them again by itself.
-            open = self.shut(plan).err();
-        }
-        if open.is_some() {
-            // Nothing holds them back now. The others go on.
-            for (id, app) in plan.apps.iter().filter(|(id, _)| closes(id)) {
-                for name in app.runs.keys().map(|r| render::container(id, r)) {
-                    if have.get(&name).is_some_and(|c| c.ours && c.running) {
-                        self.m.podman(&words(&["stop", &name]), None, STOP)?;
-                    }
-                }
-            }
-        }
+        let open = self.hold(plan, &have)?;
         let mut waited = Duration::ZERO;
         let mut failed = open.clone();
         loop {
@@ -1158,21 +1143,7 @@ impl<M: Machine> Containers<M> {
                     left.push((id, name, r));
                     continue;
                 }
-                let begun = match &open {
-                    Some(why) if closes(&id) => Err(why.clone()),
-                    _ => self.start(&r, have.get(&r.name)),
-                };
-                let begun = begun.and_then(|()| {
-                    if !closes(&id) {
-                        return Ok(());
-                    }
-                    let shut = self.shut(plan);
-                    if shut.is_err() {
-                        self.remove(&r.name)?;
-                    }
-                    shut
-                });
-                if let Err(e) = begun {
+                if let Err(e) = self.start_held(plan, &id, &r, have.get(&r.name), open.as_ref()) {
                     let e = format!("apps.{id}.runs.{name} did not start: {e}");
                     // Nor for this.
                     if wait || self.m.stopping() {
@@ -1214,7 +1185,7 @@ impl<M: Machine> Containers<M> {
     }
 
     /// The container `was`, started again, or a new one in its place.
-    fn start(&mut self, r: &Rendered, was: Option<&Have>) -> Result<(), String> {
+    pub(super) fn start(&mut self, r: &Rendered, was: Option<&Have>) -> Result<(), String> {
         let same = was.is_some_and(|c| c.revision == r.revision && !c.lost);
         if same && self.podman(&["start", &r.name]).is_ok() {
             return Ok(());

@@ -149,6 +149,14 @@
         vmtest-first-minutes-stopped = firstMinutes.stopped;
         vmtest-first-minutes-nixos = firstMinutes.nixos;
         vmtest-first-minutes-models = firstMinutes.models;
+        # A phone that opens an app from another network.
+        vmtest-phone-away = firstMinutes.away;
+        # A computer of an older release, in a home of today.
+        vmtest-older-computer = import ./nix/tests/older-computer-vm.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/example-host;
+          agent = self.packages.${system}.daedalus-agent;
+        };
         # The page of the documentation that a release waits for, step by step.
         vmtest-two-computers = firstMinutes.page;
         vmtest-first-start = import ./nix/tests/first-start-vm.nix {

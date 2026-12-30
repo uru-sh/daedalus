@@ -76,9 +76,9 @@ with subtest("an app that gets out of its container is not the owner"):
 
 with subtest("it opens on a phone, and so do the home's pages"):
     its = phone(password="a long enough passphrase", **OVER)
-    page = by_phone(its["apps"], f"http://{APP}.localhost/")
+    page = app_by_phone(its, APP)
     assert "<html" in page.lower(), page[:400]
-    home = json.loads(by_phone(its["pages"], its["app"] + "/operations/bootstrap", "-H", f"Authorization: Bearer {its['token']}"))
+    home = home_by_phone(its)
     assert home["signedIn"] is True and home["begins"] is False, home
 
 took = [round(t - begun, 1) for t in (owner, runs, time.monotonic())]

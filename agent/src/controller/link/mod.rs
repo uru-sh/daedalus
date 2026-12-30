@@ -84,10 +84,12 @@
 mod accept;
 pub(crate) mod device;
 mod grants;
+mod line;
 pub(crate) use grants::write_machines;
 mod registry;
 
 pub use accept::*;
+pub(crate) use line::{serve_line, serve_talks};
 pub use registry::*;
 
 #[cfg(test)]

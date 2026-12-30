@@ -55,6 +55,7 @@ struct DeviceFacts {
         var box: String
         var node: String?
         var link: String?
+        var way: String?
         var endpoint: String?
         var address: String?
         var handshake: Double?
@@ -83,7 +84,7 @@ struct DeviceFacts {
             "os": .string("\(os == "ipados" ? "iPadOS" : "iOS") \(osVersion)"),
             "app": .string("\(appVersion) (\(appBuild))"), "memory": .integer(Int64(clamping: memoryBytes)),
             "storage": storage, "battery": battery, "watch": watch, "box": .string(standing.box),
-            "node": text(standing.node), "link": text(standing.link), "endpoint": text(standing.endpoint),
+            "node": text(standing.node), "link": text(standing.link), "way": text(standing.way), "endpoint": text(standing.endpoint),
             "address": text(standing.address), "handshake": standing.handshake.map(JSONValue.number) ?? .null,
             "error": text(standing.error),
             "background": ["allowed": .bool(standing.backgroundAllowed), "at": Self.time(standing.backgroundAt)],

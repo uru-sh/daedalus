@@ -259,6 +259,7 @@ mod tests {
                 kind: "lemonade".into(),
                 base: "http://studio.lan:13305".into(),
                 offered,
+                door: None,
             },
             reading: node_reading("lemonade", Ok(&answer), 1e6, Some(1e6)).unwrap(),
         }

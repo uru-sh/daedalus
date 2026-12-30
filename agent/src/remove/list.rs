@@ -125,6 +125,7 @@ const DATA_FILES: &[&str] = &[
     "who-heard.json",
     "line.json",
     "home-line.json",
+    "line-talks.json",
     "home-apps.json",
     "front.json",
     "address-number",

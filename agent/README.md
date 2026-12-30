@@ -212,7 +212,7 @@ core/src/
   identity.rs        the ed25519 key, its fingerprint and node id; a rotation's statement
   link/              the link's protocol: TLS (tls.rs) over the crate's own crypto provider (crypto.rs),
                      certificates (cert.rs), the messages (wire.rs), and a node's side as far as every
-                     node shares it — the hello exchange, and a light node's whole conversation (client.rs)
+                     node shares it — the hello exchange (client.rs), and a light node's whole conversation (light.rs)
   tunnel/            the machine's WireGuard tunnel (macOS, Linux, iOS); testbox.rs, a box in the test's process
   who.rs             who belongs: the home's words and its list, both signed
   net.rs             the Dialer: direct, or through the tunnel alone; net/line.rs, the direct line (feature `line`),
@@ -420,7 +420,7 @@ address, its relay and a pass; it keeps them in `line.json`, so its next start
 calls by the line first, from anywhere. `[controller] line = false` in the
 home's `config.toml` keeps it off, and computers forget it when they next ask.
 
-**In which order** (`src/node/line.rs`). Direct, then the relay, then the way
+**In which order** (`src/core/src/net/home/node.rs`). Direct, then the relay, then the way
 without a line: the address, or the tunnel. On that last way the computer calls
 again in the background, after 5 seconds and up to a minute apart, and the link
 moves over when the line is up. An agent or a home from before the line goes on

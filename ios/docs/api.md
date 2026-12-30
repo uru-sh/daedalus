@@ -19,8 +19,8 @@ is the agent's protocol and is not described here: `agent/README.md`.
 
 ## Transport
 
-The app reaches the box through its own WireGuard tunnel, which runs
-in-process. Only the join itself uses direct HTTPS to the box's address, so
+The app reaches the pages of a box with a domain through its own WireGuard
+tunnel, which runs in-process. Only the join itself uses direct HTTPS to the box's address, so
 the phone must be on a network that reaches it. The tunnel carries exactly two
 destinations, both at the box's LAN address (`wireguard.allowed_ips[0]`
 without its `/32`):
@@ -37,8 +37,12 @@ certificate is a public one for that hostname and is verified normally.
 
 A home without a domain has no such address and no tunnel. There every request
 goes over the link itself, as a visit to an app (`agent/src/node/front/`): `app` is
-`http://<name>.localhost`, and the home answers only a phone it let in. It works
-on the home's own network.
+`http://<name>.localhost`, and the home answers only a phone it let in.
+
+The link itself, and with it every app of a home, goes over the direct line
+(`agent/core/src/net/SPEC.md`) from any network, by a relay where two networks
+do not let each other in. The home says how it is called on the first link, which
+is at its address. The app keeps that in the Keychain (`daedalus_line_kept`).
 
 All bodies are JSON, UTF-8. Send `Content-Type: application/json` with a
 body. Every response carries `Cache-Control: no-store`.
@@ -185,3 +189,6 @@ Append only. A breaking change is a new `/api/v2`, never an edit to v1.
 - **2026-12-25** A home without a domain: `app` is `http://<name>.localhost`, and
   the join and every request go over the link (`direct` in what the home says at
   the meeting). With a domain nothing changed.
+- **2026-12-29** From any network: the link and the apps go over the direct line
+  once the home said how it is called (`phone_line` in the welcome). Homes and apps
+  from before go on as they did.

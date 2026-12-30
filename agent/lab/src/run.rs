@@ -4,7 +4,7 @@
 use std::fs::{read_to_string, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, ensure, Context, Result};
@@ -12,7 +12,8 @@ use patchbay::{Device, IpSupport, Lab, LinkCondition, LinkDirection, Nat, Router
 use serde_json::{json, Value};
 
 use crate::cases::{cases, Case, Then};
-use crate::peer::{prepare, unix_ms, RELAYS};
+use crate::peer::{prepare, unix_ms, CLEAR, RELAYS, ROOTS, WORD};
+use crate::wire::SPEAKS;
 
 /// Runs the cases, one JSON object a line, then says how many were good.
 pub fn run(sets: &[&str]) -> Result<()> {
@@ -90,6 +91,8 @@ struct Told {
     second: Option<Vec<Value>>,
     /// Each small message: when it was said, and when answered.
     pings: Vec<(u64, Option<u64>)>,
+    /// Of each network: whether what was said in the clear is in there, and the word.
+    recordings: Vec<(&'static str, bool, bool)>,
 }
 impl Told {
     fn all<'a>(&'a self, what: &'a str) -> impl Iterator<Item = (u64, &'a Value)> {
@@ -156,6 +159,30 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
             broken.push(format!("paused: {paused}, not {:?}", want.paused));
         }
     }
+    is["read on the way"] = told
+        .recordings
+        .iter()
+        .map(|(at, _, word)| json!([at, word]))
+        .collect();
+    for (at, clear, word) in &told.recordings {
+        if !clear {
+            broken.push(format!(
+                "the recording at the {at} misses what went in the clear"
+            ));
+        }
+        if *word {
+            broken.push(format!("what was said is in the recording at the {at}"));
+        }
+    }
+    let goes: Vec<_> = told.all("goes").map(|(_, way)| way.clone()).collect();
+    if case.phone {
+        is["goes"] = json!(goes);
+        // Once back it stays.
+        let gone = |(at, way): &(u64, &Value)| Some(*at) >= told.event && *way == "none";
+        if told.event.is_some() && told.all("goes").filter(gone).count() > 1 {
+            broken.push("the link came back and went again".into());
+        }
+    }
     let way = told.all("end").next().map(|(_, way)| way.clone());
     if let Some(want) = want.way.filter(|want| way != Some(json!(want))) {
         broken.push(format!(
@@ -180,7 +207,7 @@ fn judged(case: &Case, told: &Told) -> (Value, Vec<String>) {
     is["way"] = json!(way);
     // The best that both know, on every line of the case.
     let old = !case.older.is_empty() || std::env::var_os("LAB_BEFORE").is_some();
-    let best = if old { "line/1" } else { "line/2" };
+    let best = if old { &*OLDER_SPEAKS } else { SPEAKS };
     if let Some((_, other)) = told.all("speaks").find(|(_, one)| *one != best) {
         broken.push(format!("it speaks {other}, not {best}"));
     }
@@ -230,7 +257,14 @@ async fn router(lab: &Lab, name: &str, kind: &str, v6: bool) -> Result<Router> {
     router.build().await
 }
 
-/// The same program built with the line of agent 0.50 (`lab.sh older`).
+static OLDER_SPEAKS: LazyLock<String> = LazyLock::new(|| {
+    let said = older().and_then(|it| Ok(Command::new(it).arg("speaks").output()?.stdout));
+    String::from_utf8_lossy(&said.unwrap_or_default())
+        .trim()
+        .into()
+});
+
+/// The same program built with the line of an older agent (`lab.sh older`).
 fn older() -> Result<PathBuf> {
     let at = std::env::var("LAB_OLDER").context("LAB_OLDER names no program")?;
     Ok(at.into())
@@ -238,11 +272,13 @@ fn older() -> Result<PathBuf> {
 
 fn child(at: &Device, what: &str, dir: &Path, case: &Case) -> Result<Child> {
     let side = match what {
-        "answer" => "home",
-        "dial" | "dial2" => "node",
+        "answer" | "keeps" => "home",
+        "dial" | "dial2" | "phone" => "node",
         _ => "",
     };
     let before = std::env::var("LAB_BEFORE").is_ok();
+    // No home of before opens an app for a phone: nix/tests/first-minutes has a real one.
+    let before = before && what != "keeps";
     let program = if !side.is_empty() && (before || case.older == side) {
         older()?
     } else {
@@ -256,6 +292,14 @@ fn child(at: &Device, what: &str, dir: &Path, case: &Case) -> Result<Child> {
     command.arg(what).arg(dir).stdin(Stdio::null());
     command.stdout(to("out")?).stderr(to("err")?);
     command.envs(case.env.iter().map(|(k, v)| (*k, v.as_str())));
+    command.env("DAEDALUS_RELAY_ROOTS", dir.join(ROOTS));
+    at.spawn_command_sync(command)
+}
+
+/// Everything that goes in and out of this computer, as anybody on its network sees it.
+fn recorded(at: &Device, name: &str, dir: &Path) -> Result<Child> {
+    let mut command = Command::new(std::env::current_exe()?);
+    command.arg("record").arg(dir.join(format!("{name}.pcap")));
     at.spawn_command_sync(command)
 }
 
@@ -275,6 +319,14 @@ fn dropped(at: &Device, way: &str, packets: &str) -> Result<()> {
         ensure!(at.spawn_command_sync(nft)?.wait()?.success(), "nft");
     }
     Ok(())
+}
+
+/// Where a computer goes: a cafe. A phone: its own network.
+async fn away(lab: &Lab, case: &Case, nodes: &Router) -> Result<Router> {
+    match case.phone {
+        true => Ok(nodes.clone()),
+        false => router(lab, "cafe", "home", case.v6).await,
+    }
 }
 
 async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
@@ -308,7 +360,9 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
     let homes = router(&lab, "homes", case.home, case.v6).await?;
     let nodes = router(&lab, "nodes", case.node, case.v6).await?;
     let home = lab.add_device("home").uplink(homes.id()).build().await?;
-    let node = lab.add_device("node").uplink(nodes.id()).build().await?;
+    // A phone starts at home and goes away with `then`.
+    let first = if case.phone { &homes } else { &nodes };
+    let node = lab.add_device("node").uplink(first.id()).build().await?;
     let link = |ms, loss, kbit| {
         let mut link = LinkCondition::default();
         (link.latency_ms, link.loss_pct, link.rate_kbit) = (ms, loss, kbit);
@@ -343,8 +397,21 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
         dropped(at_relay, "input", "")?;
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
-    let mut answers = child(&home, "answer", &dir, case)?;
-    let mut dials = child(&node, "dial", &dir, case)?;
+    let mut records = vec![];
+    if case.recorded {
+        for (at, name) in [(&home, "home"), (&node, "node"), (at_relay, "relay")] {
+            records.push(recorded(at, name, &dir)?);
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    let home_ip = home.ip().context("the home's address")?;
+    std::fs::write(dir.join("home.ip"), home_ip.to_string())?;
+    let (answer, dial) = match case.phone {
+        true => ("keeps", "phone"),
+        false => ("answer", "dial"),
+    };
+    let mut answers = child(&home, answer, &dir, case)?;
+    let mut dials = child(&node, dial, &dir, case)?;
     let mut second = None;
     if case.second {
         let at = lab.add_device("second").uplink(nodes.id()).build().await?;
@@ -380,17 +447,17 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
             relay.kill()?;
         }
         Then::Moves(at) => {
-            let cafe = router(&lab, "cafe", "home", case.v6).await?;
+            let away = away(&lab, case, &nodes).await?;
             secs(at).await;
-            node_link.replug(cafe.id()).await?;
+            node_link.replug(away.id()).await?;
             event = Some(unix_ms());
         }
         Then::Sleeps(at, long) | Then::WakesElsewhere(at, long) => {
             secs(at).await;
             signal(&dials, libc::SIGSTOP);
             if matches!(case.then, Then::WakesElsewhere(..)) {
-                let cafe = router(&lab, "cafe", "home", case.v6).await?;
-                node_link.replug(cafe.id()).await?;
+                let away = away(&lab, case, &nodes).await?;
+                node_link.replug(away.id()).await?;
             }
             secs(long).await;
             event = Some(unix_ms());
@@ -433,7 +500,7 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
             event = Some(unix_ms());
             answers.kill()?;
             answers.wait()?;
-            answers = child(&home, "answer", &dir, case)?;
+            answers = child(&home, answer, &dir, case)?;
         }
     }
     while dials.try_wait()?.is_none() {
@@ -449,6 +516,14 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
         let _ = one.kill();
         let _ = one.wait();
     }
+    let mut recordings = vec![];
+    for (mut one, name) in records.into_iter().zip(["home", "node", "relay"]) {
+        one.kill()?;
+        one.wait()?;
+        let bytes = std::fs::read(dir.join(format!("{name}.pcap")))?;
+        let holds = |what: &str| bytes.windows(what.len()).any(|w| w == what.as_bytes());
+        recordings.push((name, holds(CLEAR), holds(WORD)));
+    }
     let lines = |file: &str| read_to_string(dir.join(file)).unwrap_or_default();
     let said = |file: &str| -> Vec<Value> {
         let said = lines(file);
@@ -463,9 +538,10 @@ async fn one(out: &Path, n: usize, case: &Case) -> Result<Told> {
     Ok(Told {
         calling,
         event,
-        said: said("dial.out"),
+        said: said(&format!("{dial}.out")),
         second: second.map(|_| said("dial2.out")),
         pings: pings.collect(),
+        recordings,
         dir: dir.clone(),
     })
 }

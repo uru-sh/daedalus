@@ -39,6 +39,7 @@ use crate::link::{
 use crate::node::providers::{ProviderKind, ProviderReport};
 use crate::telemetry::Telemetry;
 use crate::util::LockExt;
+use daedalus_core::net::line::Who;
 use daedalus_store::ownership::enrollment::grants::belonging::Belongs;
 
 /// How long `command` waits for the machine's acknowledgement.
@@ -565,6 +566,8 @@ pub struct Registry {
     /// The list of who belongs (controller/who.rs).
     who: Option<Arc<crate::controller::who::Home>>,
     placed: Option<Arc<crate::controller::placed::Places>>,
+    /// The computers that are asked over their line alone.
+    talks: crate::line::Talks,
     /// The home's direct lines, once opened (controller/line.rs).
     line: std::sync::OnceLock<std::sync::Weak<crate::controller::line::HomeLine>>,
     /// One `set_desired` at a time: the allow-list is written and the set
@@ -595,6 +598,7 @@ impl Registry {
             meetings: None,
             who: None,
             placed: None,
+            talks: Default::default(),
             line: std::sync::OnceLock::new(),
             apply: Mutex::new(Vec::new()),
         }
@@ -621,6 +625,25 @@ impl Registry {
     pub fn with_placed(mut self, placed: Arc<crate::controller::placed::Places>) -> Self {
         self.placed = Some(placed);
         self
+    }
+    pub fn with_talks(mut self, talks: crate::line::Talks) -> Self {
+        self.talks = talks;
+        self
+    }
+    /// This computer has `model` on its line.
+    pub(in crate::controller) fn talks(&self, key: &[u8; 32]) {
+        self.talks.add(key);
+    }
+    /// Whether it may still be asked for its models in the clear: agent 0.50.
+    pub fn in_the_clear(&self, key: &[u8; 32]) -> bool {
+        !self.talks.has(key) && {
+            let reg = self.lock();
+            let hello = reg
+                .nodes
+                .get(&node_id_of(key))
+                .and_then(|e| e.hello.as_ref());
+            hello.is_some_and(|h| !h.line_talks)
+        }
     }
     /// Which app is on which computer.
     pub fn placed(&self) -> Option<&Arc<crate::controller::placed::Places>> {
@@ -957,6 +980,16 @@ impl Registry {
             self.speaks_now(key)
         }
     }
+    /// The same for a phone of the home too, and which of the two it is.
+    pub fn speaks(&self, key: &[u8; 32]) -> Option<Who> {
+        if self.speaks_now(key) {
+            Some(Who::Computer)
+        } else if self.grants.phone(key) {
+            Some(Who::Phone)
+        } else {
+            self.may_speak(key).then_some(Who::Computer)
+        }
+    }
     fn speaks_now(&self, key: &[u8; 32]) -> bool {
         {
             let reg = self.lock();
@@ -1127,6 +1160,10 @@ impl Registry {
                 ErrorCode::Unavailable,
                 "this computer is not approved",
             ));
+        }
+        // One that was approved while connected.
+        if ask.address.is_some() && !self.grants.phone(key) {
+            self.talks(key);
         }
         self.line().map_or_else(
             || Ok(Default::default()),
@@ -1443,6 +1480,7 @@ impl Registry {
             *entry = Entry::new(key);
         }
         entry.public_key = key;
+        let talks = hello.line_talks && state == NodeState::Approved;
         entry.hostname = Some(hello.hostname.clone());
         entry.hello = Some(hello);
         entry.conn = Some(Conn {
@@ -1459,6 +1497,9 @@ impl Registry {
         entry.away = None;
         entry.touch();
         drop(reg);
+        if talks {
+            self.talks(&key);
+        }
         Admission::Welcome {
             welcome: Box::new(Welcome {
                 proto: PROTO,
@@ -1468,7 +1509,7 @@ impl Registry {
                 policy,
                 pairing: None,
                 app_url: None,
-                line_beats: true,
+                phone_line: false,
             }),
             id,
             conn_id,

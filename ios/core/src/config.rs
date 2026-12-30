@@ -14,6 +14,7 @@
 //!   "node": {
 //!     "seed": "<64 hex>",
 //!     "controller": {"pin": "<fingerprint>", "address": "192.168.0.2:7788"},
+//!     "line": "<what daedalus_line_kept answered last>",
 //!     "hello": {
 //!       "hostname": "Santiago’s iPhone", "os": "ios", "arch": "arm64",
 //!       "agent_version": "1.0.0", "model": "iPhone17,1",
@@ -34,7 +35,8 @@
 //! controller's link answers INSIDE the tunnel — the box's LAN address, the
 //! tunnel's AllowedIPs — and the fingerprint of the key it must prove, and
 //! `hello` what the device says of itself (`os` is "ios" or "ipados";
-//! `os_name` and `os_version` are optional).
+//! `os_name` and `os_version` are optional). `line` is what the library keeps of
+//! the direct line to the home, in its own words: null before the first link.
 
 use serde::Deserialize;
 use zeroize::Zeroizing;
@@ -61,6 +63,9 @@ pub struct NodeConfig {
     /// The identity key's seed, 64 hex characters.
     pub seed: String,
     pub controller: ControllerConfig,
+    /// It holds a key too.
+    #[serde(default)]
+    pub line: Option<String>,
     pub hello: HelloConfig,
 }
 
@@ -68,6 +73,7 @@ impl Drop for NodeConfig {
     fn drop(&mut self) {
         use zeroize::Zeroize;
         self.seed.zeroize();
+        self.line.zeroize();
     }
 }
 
@@ -110,6 +116,7 @@ pub struct CheckedNode {
     /// The SHA-256 of the controller's key.
     pub pin: [u8; 32],
     pub address: String,
+    pub line: Zeroizing<String>,
     pub hello: Hello,
 }
 
@@ -216,6 +223,7 @@ impl NodeConfig {
             identity,
             pin,
             address: address.to_string(),
+            line: Zeroizing::new(self.line.clone().unwrap_or_default()),
             hello,
         })
     }

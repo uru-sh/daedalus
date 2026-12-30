@@ -26,6 +26,7 @@ use crate::link::{PREAUTH_PER_IP, UNKNOWN_ADDRESSES};
 use crate::node::link::{connect_once, hello_of, Cadence, Ended, Target};
 use crate::telemetry::Telemetry;
 
+mod clear;
 mod older;
 
 fn id(n: u8) -> Identity {
@@ -1701,7 +1702,7 @@ fn a_rotation_the_trusted_key_did_not_sign_is_refused() {
             policy: None,
             pairing: None,
             app_url: None,
-            line_beats: false,
+            phone_line: false,
         };
         t.send(&serde_json::to_string(&Response::ok(1, &welcome)).unwrap())
             .unwrap();
@@ -2273,22 +2274,23 @@ fn phone_hello() -> Hello {
 }
 
 /// A light node on its own thread: the shared crate's client, the one the
-/// iOS library runs (core/src/link/client.rs).
+/// iOS library runs (core/src/link/light.rs).
 fn spawn_light(
     ctl: &Ctl,
     nid: &Identity,
 ) -> (
-    Arc<daedalus_core::link::client::Light>,
+    Arc<daedalus_core::link::light::Light>,
     Shutdown,
     std::thread::JoinHandle<()>,
 ) {
-    use daedalus_core::link::client::{Cadence as LightCadence, Light};
+    use daedalus_core::link::light::{Cadence as LightCadence, Light};
     let link = Light::new(
         nid,
         crate::net::Dialer::Direct,
         ctl.listener.local_addr.to_string(),
         pin_of(&ctl.id),
         phone_hello(),
+        Arc::new(daedalus_core::net::home::Memory::default()),
     )
     .unwrap()
     .with_cadence(LightCadence {
@@ -2805,6 +2807,10 @@ mod load;
 
 #[cfg(target_os = "linux")]
 mod grants;
+
+#[cfg(target_os = "linux")]
+mod phone;
+
 // The authority record must be Linux root's, as for grants.
 #[cfg(target_os = "linux")]
 #[cfg(not(windows))]

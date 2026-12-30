@@ -210,6 +210,13 @@ pub extern "C" fn daedalus_status() -> *mut c_char {
     })
 }
 
+/// What the app keeps for the next start's `node.line`: `{"ok":"<text>"}`, or
+/// `{"ok":null}` without a node. It holds a key: the Keychain's, never a log's.
+#[no_mangle]
+pub extern "C" fn daedalus_line_kept() -> *mut c_char {
+    guarded(|| ok(&NODE.lock_ok().as_ref().and_then(|n| n.line_kept())))
+}
+
 /// Stop everything and wait for its threads. Idempotent; nothing to free.
 #[no_mangle]
 pub extern "C" fn daedalus_stop() {
@@ -285,7 +292,7 @@ mod tests {
     fn start_status_report_and_stop() {
         let stopped = json!({
             "running": false, "tunnel": null, "connections": 0,
-            "link": {"state": "off", "connected": false, "controller": null, "pin": null, "error": null},
+            "link": {"state": "off", "connected": false, "controller": null, "pin": null, "way": null, "line": false, "error": null},
         });
         assert_eq!(take(daedalus_status()), stopped);
         daedalus_stop();
@@ -309,6 +316,7 @@ mod tests {
             let proxy = &started["ok"]["proxy"];
             assert!(proxy["port"].as_u64().unwrap() > 0, "{started}");
             assert!(started["ok"]["apps"].is_null());
+            assert_eq!(take(daedalus_line_kept()), json!({"ok": null}));
             assert_eq!(proxy["username"].as_str().unwrap().len(), 32);
             assert_eq!(proxy["password"].as_str().unwrap().len(), 32);
             let s = take(daedalus_status());
@@ -342,6 +350,15 @@ mod tests {
             assert_eq!(s["link"]["state"], "connecting");
             assert_eq!(s["link"]["pin"], ctl.as_str());
             assert_eq!(s["link"]["connected"], false);
+            // What the line needs, from one start to the next.
+            assert!(take(daedalus_line_kept())["ok"].is_string());
+            let kept = json!({"number": 7, "line": {"address_key": "A".repeat(43)}}).to_string();
+            let mut next: Value = serde_json::from_str(&paired).unwrap();
+            next["node"]["line"] = kept.clone().into();
+            assert!(take(daedalus_start(c(&next.to_string()).as_ptr()))["ok"].is_object());
+            let again = take(daedalus_line_kept())["ok"].take();
+            let read = |kept: &str| serde_json::from_str::<Value>(kept).unwrap();
+            assert!(read(again.as_str().unwrap()) == read(&kept));
             assert_eq!(
                 take(daedalus_report(c(r#"{"sampled_at":"t"}"#).as_ptr())),
                 json!({"ok": true})

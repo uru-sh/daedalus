@@ -22,6 +22,38 @@ pub struct Provider {
     pub kind: String,
     pub base: String,
     pub offered: bool,
+    /// Where the gateway asks a computer's models. None: at `base`, for this
+    /// server's own alone.
+    #[serde(skip)]
+    pub door: Option<Door>,
+}
+
+/// The home's way in for the gateway, which picks the computer and asks it over
+/// its line, so that no question travels between two computers in the clear.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Door {
+    pub url: String,
+    pub key: String,
+}
+
+impl Door {
+    pub fn base(&self, name: &str) -> String {
+        format!("{}/{name}/v1", self.url)
+    }
+}
+
+/// How a model that no person assigned is asked for there: its computer, the
+/// kind of its model server, and the name it is offered under.
+pub fn offered_at(machine: &str, kind: &str, alias: &str) -> String {
+    format!("{machine}/{kind}/{alias}")
+}
+
+/// The other way round. None for a name a person gave.
+pub fn offered(name: &str) -> Option<(&str, &str, &str)> {
+    let mut parts = name.splitn(3, '/');
+    let (machine, kind, alias) = (parts.next()?, parts.next()?, parts.next()?);
+    let id = machine.len() == 16 && machine.bytes().all(|b| b.is_ascii_hexdigit());
+    (id && !kind.is_empty() && !alias.is_empty()).then_some((machine, kind, alias))
 }
 
 /// One model a provider serves (`ProviderModel`, the fields the plan uses).
@@ -177,12 +209,24 @@ pub fn default_alias(id: &str) -> String {
 }
 
 /// `apiBase`: where a kind's OpenAI-compatible surface hangs off its base.
-pub fn api_base(kind: &str, base: &str) -> String {
+fn api_base(kind: &str, base: &str) -> String {
     let b = base.trim_end_matches('/');
     if kind == "lemonade" {
         format!("{b}/api/v1")
     } else {
         format!("{b}/v1")
+    }
+}
+
+/// Where a route to a provider leads, and the key it shows there.
+fn way_to(provider: &Provider, alias: &str) -> (String, String) {
+    let Provider { machine, kind, .. } = provider;
+    match &provider.door {
+        Some(door) => (
+            door.base(&offered_at(machine, kind, alias)),
+            door.key.clone(),
+        ),
+        None => (api_base(kind, &provider.base), "local-no-auth".into()),
     }
 }
 
@@ -243,16 +287,18 @@ fn route_for(
     } else {
         120
     };
-    json!({
-        "model_name": alias,
-        "litellm_params": {
-            "model": upstream_for(mode, &model.id),
-            "api_base": api_base(&provider.kind, &provider.base),
-            "api_key": "local-no-auth",
-            "timeout": timeout,
-        },
-        "model_info": info,
-    })
+    let (base, key) = way_to(provider, alias);
+    let mut params = json!({
+        "model": upstream_for(mode, &model.id),
+        "api_base": base,
+        "api_key": key,
+        "timeout": timeout,
+    });
+    if provider.door.is_some() {
+        // The gateway would ask once more, unseen, when a computer stops half way.
+        params["num_retries"] = json!(0);
+    }
+    json!({ "model_name": alias, "litellm_params": params, "model_info": info })
 }
 
 /// `contextFor`: what the provider reports while the model is loaded, else
@@ -407,7 +453,7 @@ pub fn plan(
                 continue;
             }
             let upstream = upstream_for(&r.mode, &model.id);
-            let base = api_base(&provider.kind, &provider.base);
+            let (base, _) = way_to(provider, &r.alias);
             let mine = key(&provider.machine, &provider.kind, &model.id);
             let conflict = owners.get(r.alias.as_str()).and_then(|held| {
                 held.iter().find(|h| match &h.tag {

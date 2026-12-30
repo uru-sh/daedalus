@@ -21,7 +21,9 @@ export type ThisPhone = {
   node: string | null
   /** The link's own word for how it stands (agent/core), null before it starts. */
   link: string | null
-  /** Where the tunnel goes, and this device's address in it. */
+  /** How the link goes while it is up: the direct line, straight or by a relay, or the home's address. */
+  way: 'direct' | 'relay' | 'address' | null
+  /** Where the tunnel goes, and this device's address in it; null for a home without one. */
   endpoint: string | null
   address: string | null
   /** Seconds since the tunnel last heard from the server. */

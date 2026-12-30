@@ -51,8 +51,6 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 
 - Try BBR3 on the line again: it keeps a small message fast beside a copy, and gets stuck on a fast path. Waits for: https://github.com/n0-computer/noq/issues/882. Since: 2026-12-28.
   On Windows also https://github.com/n0-computer/noq/issues/939. How: `.claude/skills/iroh/SKILL.md`, the traps.
-- Delete the three `before.rs` of the line, with their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.
-  Only when every computer and every phone runs 0.51 or newer (Computers › Updates). What they hold: `core/src/net/SPEC.md`, Agent 0.50.
-- Delete the files that know the words of before 0.52. Waits for: 2027-02-01. Since: 2026-12-29.
-  Only when every computer and every phone runs 0.52 or newer. They are `core/src/link/before.rs` (with `Hello::capabilities`),
-  `src/node/moved.rs`, `src/service/web/before.rs`, `../ui/src/lib/before.ts`. The action `roles.list` can then get its word too.
+- Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.
+  Only when every computer and every phone runs 0.52 or newer (Computers › Updates). What each holds and who calls it:
+  `core/src/net/SPEC.md`, Agents 0.50 and 0.51. The action `roles.list` can then get its word too.

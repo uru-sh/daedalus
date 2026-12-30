@@ -311,12 +311,15 @@ pub struct Hello {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub kind: Option<NodeKind>,
-    /// Its direct line has a beat of its own, so over one it wants no
-    /// heartbeat of the link. An agent of before 0.51 does not say so, and
-    /// drops a link that is silent for `DEAD_AFTER`.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// Its models are asked over its line alone and never in the clear. Agent 0.51
+    /// says it as `line_beats`, one of before not at all (net/SPEC.md).
+    #[serde(
+        default,
+        alias = "line_beats",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
-    pub line_beats: bool,
+    pub line_talks: bool,
 }
 
 // ── Integrations ─────────────────────────────────────────────────────────
@@ -556,9 +559,10 @@ pub struct Welcome {
     /// Daedalus" opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_url: Option<String>,
-    /// `Hello::line_beats`, of the home.
+    /// Said to a phone: it may ask for its home's note (`line`). A home of agent
+    /// 0.50 ends a phone's link at that (net/SPEC.md).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub line_beats: bool,
+    pub phone_line: bool,
 }
 
 /// What the box wants of a machine: the app's decision, sent by the

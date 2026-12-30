@@ -151,6 +151,7 @@ impl One {
                     base: String::new(),
                     // Its own switch says it, and nothing else.
                     offered: true,
+                    door: None,
                 },
                 reading: reading.unwrap_or_else(|_| unreachable!("no answer reads as silence")),
             },

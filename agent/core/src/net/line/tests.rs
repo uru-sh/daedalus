@@ -10,7 +10,7 @@ use crate::meeting::signed::{self, Bytes32};
 
 const WAIT: Duration = Duration::from_secs(10);
 
-pub(super) struct Side {
+pub(crate) struct Side {
     id: Identity,
     line: Line,
     up: Option<Receiver<Held>>,
@@ -18,23 +18,23 @@ pub(super) struct Side {
 
 fn setup() -> Setup {
     Setup {
+        who: Who::Computer,
         address_key: *Identity::generate().seed(),
         port: Some(0),
         relays: vec![],
-        roots: vec![],
     }
 }
 
-pub(super) fn side(protocols: &'static [&'static [u8]]) -> Side {
+pub(crate) fn side(protocols: &'static [&'static [u8]]) -> Side {
     let id = Identity::generate();
     let line = Line::speaking(&id, setup(), protocols).unwrap();
     Side { id, line, up: None }
 }
 
 impl Side {
-    pub(super) fn answering(mut self) -> Self {
+    pub(crate) fn answering(mut self) -> Self {
         let (tx, rx) = channel();
-        let speaks: Speaks = Arc::new(|_| true);
+        let speaks: Speaks = Arc::new(|_| Some(Who::Computer));
         let hear = move |held| drop(tx.send(held));
         self.line.answer(speaks, hear).unwrap();
         self.up = Some(rx);
@@ -54,27 +54,33 @@ impl Side {
         let text = Address::sign(&self.id, 1, ways).unwrap();
         Address::open(&text, &self.key()).unwrap()
     }
-    pub(super) fn call(&self, to: &Side) -> Result<Held> {
+    pub(crate) fn call(&self, to: &Side) -> Result<Held> {
         self.line.dial(&to.note(vec![to.way()]), WAIT)
     }
-    pub(super) fn heard(&self) -> Option<Held> {
+    pub(crate) fn heard(&self) -> Option<Held> {
         self.up.as_ref()?.recv_timeout(Duration::from_secs(2)).ok()
     }
 }
 
-pub(super) const NEW: &[&[u8]] = PROTOCOLS;
+pub(crate) const NEW: &[&[u8]] = PROTOCOLS;
 /// One of next year, which still knows the one of now.
-const NEXT: &[&[u8]] = &[b"line/3", b"line/2"];
-const NOW: &[u8] = b"line/2";
+const NEXT: &[&[u8]] = &[b"line/4", b"line/3"];
+const NOW: &[u8] = b"line/3";
+/// Agent 0.51, and 0.50.
+const V51: &[&[u8]] = &[b"line/2", b"line/1"];
+const V50: &[&[u8]] = &[b"line/1"];
 const FAR: &[&[u8]] = &[b"line/9"];
 
 #[test]
 fn two_computers_speak_the_best_that_both_know() {
     for (calls, answers, speak) in [
-        (NEW, NEW, "line/2"),
-        (NEXT, NEW, "line/2"),
-        (NEW, NEXT, "line/2"),
-        (NEXT, NEXT, "line/3"),
+        (NEW, NEW, "line/3"),
+        (NEXT, NEW, "line/3"),
+        (NEW, NEXT, "line/3"),
+        (NEXT, NEXT, "line/4"),
+        (NEW, V51, "line/2"),
+        (V51, NEW, "line/2"),
+        (V50, NEW, "line/1"),
     ] {
         let (a, b) = (side(calls), side(answers).answering());
         let held = a.call(&b).unwrap();
@@ -188,7 +194,7 @@ fn a_removed_computer_has_no_talk_in_its_last_second() {
     let speaks = Arc::new(AtomicBool::new(true));
     let (tx, up) = channel();
     let may = speaks.clone();
-    let answer = Arc::new(move |_: &[u8; 32]| may.load(Ordering::Relaxed));
+    let answer = Arc::new(move |_: &[u8; 32]| may.load(Ordering::Relaxed).then_some(Who::Computer));
     home.line
         .answer(answer, move |held| drop(tx.send(held)))
         .unwrap();
@@ -314,7 +320,7 @@ fn nobody_between_the_two_can_choose_for_them() {
     assert!(home.heard().is_none());
 }
 
-/// A caller that proves itself on a `line/2` connection.
+/// A caller that proves itself on a `line/3` connection.
 fn proves(home: &Side, name: &'static [u8], label: &'static [u8]) -> bool {
     let id = Identity::generate();
     let way = home.way();
@@ -322,7 +328,7 @@ fn proves(home: &Side, name: &'static [u8], label: &'static [u8]) -> bool {
         let end = raw(SecretKey::from_bytes(&Identity::generate().seed()), &[]).await;
         let to = EndpointAddr::new(way.address.parse().unwrap());
         let to = to.with_ip_addr(way.direct[0].parse().unwrap());
-        let on = end.connect(to, b"line/2").await.unwrap();
+        let on = end.connect(to, NOW).await.unwrap();
         let mut value = [0; 32];
         on.export_keying_material(&mut value, label, b"")
             .ok()
@@ -343,9 +349,10 @@ fn proves(home: &Side, name: &'static [u8], label: &'static [u8]) -> bool {
 #[test]
 fn a_proof_is_for_the_protocol_that_is_spoken() {
     let home = side(NEW).answering();
-    assert!(proves(&home, b"line/2", b"line/2"));
-    assert!(!proves(&home, b"line/1", b"line/2"));
-    assert!(!proves(&home, b"line/2", b"line/1"));
+    assert!(proves(&home, NOW, NOW));
+    assert!(!proves(&home, b"line/1", NOW));
+    assert!(!proves(&home, NOW, b"line/1"));
+    assert!(!proves(&home, b"line/2", b"line/2"));
     assert!(!proves(&home, b"line/1", b"line/1"));
 }
 
@@ -385,4 +392,100 @@ fn a_relay_that_cannot_be_read_is_skipped_and_a_gone_one_goes() {
     line.set_relays(&[relay("https://two.example", "2")])
         .unwrap();
     assert!(line.old_pass());
+}
+
+fn phone(protocols: &'static [&'static [u8]]) -> Side {
+    let id = Identity::generate();
+    let setup = Setup {
+        who: Who::Phone,
+        ..setup()
+    };
+    let line = match protocols {
+        [] => Line::start(&id, setup),
+        some => Line::speaking(&id, setup, some),
+    };
+    Side {
+        id,
+        line: line.unwrap(),
+        up: None,
+    }
+}
+
+/// `who` says what the caller is, as long as the test wants.
+fn home_that_says(who: &Arc<Mutex<Option<Who>>>) -> Side {
+    let (tx, rx) = channel();
+    let mut home = side(NEW);
+    let says = who.clone();
+    let speaks: Speaks = Arc::new(move |_| *says.lock_ok());
+    let hear = move |held| drop(tx.send(held));
+    home.line.answer(speaks, hear).unwrap();
+    home.up = Some(rx);
+    home
+}
+
+#[test]
+fn a_phone_speaks_the_newest_alone() {
+    for before in [V50, V51] {
+        let before = side(before).answering();
+        let e = phone(&[]).call(&before).err().unwrap();
+        assert!(before.heard().is_none(), "{e:#}");
+    }
+    let now = side(NEW).answering();
+    assert_eq!(phone(&[]).call(&now).unwrap().protocol(), "line/3");
+}
+
+/// A key that is a phone's no longer, or a computer's from now on, has none of
+/// the rights its line came with.
+#[test]
+fn a_line_ends_when_its_caller_is_something_else() {
+    for then in [None, Some(Who::Computer)] {
+        let who = Arc::new(Mutex::new(Some(Who::Phone)));
+        let home = home_that_says(&who);
+        let phone = phone(&[]);
+        let there = phone.call(&home).unwrap();
+        let here = home.heard().unwrap();
+        assert_eq!(here.who, Who::Phone);
+        std::thread::sleep(Duration::from_millis(1200));
+        assert!(!here.ended());
+        *who.lock_ok() = then;
+        let began = std::time::Instant::now();
+        while !there.ended() {
+            assert!(began.elapsed() < Duration::from_secs(5), "{then:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(there.why(), Some(Why::Refused));
+    }
+}
+
+/// What a line says while nobody uses it, in packets of both sides: a phone's
+/// battery pays for each. A computer's shows that the count sees them.
+#[test]
+fn a_quiet_line_leaves_a_phone_alone() {
+    let packets = |who: Who| {
+        let home = home_that_says(&Arc::new(Mutex::new(Some(who))));
+        let caller = match who {
+            Who::Phone => phone(&[]),
+            Who::Computer => side(NEW),
+        };
+        let held = caller.call(&home).unwrap();
+        let _here = home.heard().unwrap();
+        // Until both know every way there is.
+        std::thread::sleep(Duration::from_secs(6));
+        let count = || {
+            let all = held.connection.stats();
+            all.udp_tx.datagrams + all.udp_rx.datagrams
+        };
+        let before = count();
+        std::thread::sleep(Duration::from_secs(12));
+        count() - before
+    };
+    let (phone, computer): (u64, u64) = std::thread::scope(|s| {
+        let both = [Who::Phone, Who::Computer].map(|who| s.spawn(move || packets(who)));
+        both.map(|one| one.join().unwrap()).into()
+    });
+    println!("in 12 s: a phone {phone}, a computer {computer}");
+    assert!(phone * 2 <= computer, "{phone}, {computer}");
+    // It alone says something, and as seldom as holds the path.
+    let [phone, computer] = [Who::Phone, Who::Computer].map(|who| end::quiet(who).0);
+    assert!(computer < phone && phone < end::ANSWERING.0);
 }

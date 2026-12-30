@@ -22,9 +22,9 @@ for run in range(RUNS):
         assert seen["path"] == "/start" and seen["onlyHere"] == 1, seen
         its = phone()
         # The app through one way, the home's own page through the other.
-        page = by_phone(its["apps"], f"http://{app}.localhost/")
+        page = app_by_phone(its, app)
         assert "<html" in page.lower(), page[:400]
-        home = json.loads(by_phone(its["pages"], its["app"] + "/operations/bootstrap", "-H", f"Authorization: Bearer {its['token']}"))
+        home = home_by_phone(its)
         assert home["signedIn"] is True and home["ownHome"] is True, home
         done = time.monotonic()
         took.append([round(t - begun, 1) for t in (owner, opened, done)])

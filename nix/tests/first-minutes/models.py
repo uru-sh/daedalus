@@ -1,31 +1,10 @@
 # A home with no server uses the other computer's model (card 11.11): the chat
 # on the first computer, the model on the second, and everybody else refused.
-MODELS = "http://models.localhost"
-ASK = {"model": "meadow-4b", "messages": [{"role": "user", "content": "hello from a program"}]}
 PICTURES = "/home/ana/pictures"
-
-
-def curl(*words):
-    return shlex.join(["curl", "-sS", "-m", "30", "-w", "\n%{http_code}", *words])
-
-
-def answers(out):
-    body, code = out.rsplit("\n", 1)
-    return int(code), body
-
-
-def program(path, body=None, machine=None, who=ana):
-    """A program on this computer asks the home's models."""
-    more = ["-H", "content-type: application/json", "-d", json.dumps(body)] if body else []
-    return answers((machine or desk).succeed(who(curl(*more, MODELS + path, "--resolve", "models.localhost:80:127.0.0.1"))))
 
 
 def bob(words):
     return f"su - bob -c {shlex.quote(words)}"
-
-
-def ip_of(machine):
-    return machine.succeed("ip -4 -o addr show eth1").split()[3].split("/")[0]
 
 
 def keep():
@@ -33,11 +12,6 @@ def keep():
     for name in desk.succeed(f"ls {PICTURES}").split():
         desk.copy_from_vm(f"{PICTURES}/{name}", "pictures")
     desk.succeed(f"rm -f {PICTURES}/*")
-
-
-def asked():
-    """What the second computer's model was ever asked."""
-    return second.succeed("cat /var/lib/model-server/asked 2>/dev/null || true").strip().split("\n")
 
 
 def page(says, picture=None, never="\0"):
@@ -67,10 +41,6 @@ def chat(question, until, picture=None, within=60):
     return said
 
 
-def switched(machine, on):
-    machine.wait_until_succeeds(ana(f"{AGENT} allow") + f" | grep -q '^{on} .*Run models'", timeout=30)
-
-
 start_all()
 net.wait_for_unit("images-are-here.service")
 net.wait_for_open_port(443)
@@ -80,21 +50,9 @@ desk.wait_until_succeeds(ana(f"{AGENT} status"), timeout=60)
 desk.succeed(ana(f"mkdir -p {PICTURES}"))
 second.wait_for_open_port(13305)
 
-
-def together():
-    """Start here on the first computer, and the second joins with a code."""
-    browse("owner", start_here(), "Ana")
-    code = desk.succeed(f"{AGENT} code | grep -oE '[0-9A-Z]{{4}}-[0-9A-Z]{{6}}' | head -1").strip()
-    second.succeed(
-        "systemd-run --unit=join --collect --property=StandardOutput=file:/tmp/join --property=StandardError=file:/tmp/join "
-        f"--setenv=PATH=/run/current-system/sw/bin sh -c {shlex.quote(f'echo yes | {AGENT} join {code}')}"
-    )
-    browse("mine", within=90)
-    second.wait_until_fails("systemctl is-active join", timeout=60)
-    print("JOIN", second.succeed("cat /tmp/join"))
-
-
 with subtest("Start here on the first computer, and the second joins with a code"):
+    for machine in (desk, second):
+        record(machine, "eth1")
     together()
 
 with subtest("the chat is a first app of the first computer"):
@@ -136,6 +94,10 @@ with subtest("the owner's own program: the models, chat, streamed or not, embedd
     code, said = program("/v1/embeddings", {"model": "pebble-embed", "input": "a stone"})
     assert code == 200 and json.loads(said)["data"][0]["embedding"] == [0.5, 0.25], said
 
+with subtest("no question and no answer could be read between the two computers"):
+    for machine in (desk, second):
+        assert on_the_way(machine, "eth1", f"{ip_of(net)}:5000", "What grows there?", "hello from a program", "This is second") == []
+
 with subtest("nobody else: refused, and the model is asked nothing"):
     before = asked()
     # Another account of this computer, and no account at all.
@@ -160,18 +122,19 @@ with subtest("nobody else: refused, and the model is asked nothing"):
         print("NO KEY", code, said)
         assert code == 401, said
     # Another app has no such address, and cannot reach the owner's.
-    browse("pick", "metube")
-    browse("runs", "metube", within=300)
-    metube = desk.succeed("pgrep -f 'app/main.py' | head -1").strip()
-    assert metube
+    another = "metube"
+    browse("pick", another)
+    browse("runs", another, within=300)
+    inside = desk.succeed("pgrep -f 'app/main.py' | head -1").strip()
+    assert inside
     for to in ("127.0.0.1:7790", "127.0.0.1:80", f"{ip}:7790", f"{ip}:80"):
-        desk.fail(f"nsenter -t {metube} -n curl -sS --fail -m 5 -H 'Host: models.localhost' http://{to}/v1/models")
+        desk.fail(f"nsenter -t {inside} -n curl -sS --fail -m 5 -H 'Host: models.localhost' http://{to}/v1/models")
     # Another site's page in the owner's own browser, and the page of another app.
     desk.succeed("printf 'HTTP/1.0 200 OK\\r\\nContent-Type: text/html\\r\\n\\r\\n<h1>Free prizes</h1>' >/tmp/site; "
                  "systemd-run --unit=site --collect --setenv=PATH=/run/current-system/sw/bin "
                  "socat TCP-LISTEN:8099,bind=127.0.0.1,fork,reuseaddr 'EXEC:cat /tmp/site'")
     desk.wait_for_open_port(8099)
-    for site in ("http://127.0.0.1:8099/", "http://prizes.localhost:8099/", "http://metube.localhost/"):
+    for site in ("http://127.0.0.1:8099/", "http://prizes.localhost:8099/", f"http://{another}.localhost/"):
         got = browse("other", site, f"{MODELS}/v1/models", f"{MODELS}/v1/chat/completions", "http://chat.localhost/api/models")
         print("ANOTHER SITE", site, json.dumps(got))
         assert not [w for w in got.values() if w.startswith(("basic", "cors", "default"))], got

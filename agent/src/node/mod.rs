@@ -18,7 +18,6 @@ pub mod enroll;
 pub mod front;
 /// What this computer has, ours or not.
 pub mod inventory;
-pub mod line;
 pub mod link;
 /// What the home asks on the line: an app, or the models here.
 pub mod models;

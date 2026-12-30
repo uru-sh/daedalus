@@ -38,7 +38,7 @@ pub(crate) mod tests {
             capabilities: vec![],
             telemetry: TelemetryLevel::Full,
             kind: None,
-            line_beats: false,
+            line_talks: false,
         }
         .offering(vec!["remote-control".into()])
     }
@@ -107,7 +107,7 @@ pub(crate) mod tests {
             }),
             pairing: None,
             app_url: None,
-            line_beats: false,
+            phone_line: false,
         };
         assert_eq!(
             wire(&Response::ok(1, &welcome)),
@@ -126,6 +126,7 @@ pub(crate) mod tests {
         let waiting = Welcome {
             pairing: Some("00ff".into()),
             app_url: None,
+            phone_line: false,
             ..pending
         };
         assert!(wire(&waiting).ends_with(r#""policy":null,"pairing":"00ff"}"#));

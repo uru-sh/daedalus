@@ -10,6 +10,8 @@
 #             somebody else on the network who wants the home first;
 #   models    a second computer joins and allows its models: the chat of the
 #             first is answered by it (card 11.11);
+#   away      the phone leaves the network of the home and opens the app from
+#             another one, with every packet recorded (card 18.3);
 #   page      the documentation's "Two computers in ten minutes", every step of
 #             it, read from the page's own file. A release waits for it
 #             (`./dev prove release`).
@@ -130,7 +132,53 @@ let
     { nodes, ... }:
     {
       security.pki.certificateFiles = [ "${certificate}/ca.pem" ];
+      environment.systemPackages = [ pkgs.tcpdump ];
       networking.extraHosts = "${nodes.net.networking.primaryIPAddress} ${names.meeting}";
+    };
+
+  # The meeting server with its relay, as a rented server runs it: no proxy before
+  # it, and the question for one's own address over UDP. It is on both networks.
+  with-relay =
+    { nodes, ... }:
+    {
+      imports = [ net ];
+      virtualisation.vlans = [
+        1
+        2
+      ];
+      services = {
+        nginx.enable = lib.mkForce false;
+        # iroh asks the DNS server itself, and reads no /etc/hosts.
+        dnsmasq = {
+          enable = true;
+          settings = {
+            no-resolv = true;
+            address = "/${names.meeting}/${nodes.net.networking.primaryIPAddress}";
+          };
+        };
+      };
+      environment.etc."meet.json".text = builtins.toJSON {
+        listen = "0.0.0.0:443";
+        url = "https://${names.meeting}";
+        homes = [ ];
+        rooms_for_all = true;
+        tls = {
+          cert = "${certificate}/cert.pem";
+          key = "${certificate}/key.pem";
+          udp = "0.0.0.0:7842";
+        };
+      };
+      systemd.services.meet = {
+        preStart = "[ -e /run/meet.json ] || cp /etc/meet.json /run/meet.json";
+        serviceConfig.ExecStart = lib.mkForce "${lib.getExe meet} /run/meet.json";
+      };
+    };
+  # A relay is known by the public authorities, and here by this test's.
+  knows-relay =
+    { nodes, ... }:
+    {
+      systemd.settings.Manager.DefaultEnvironment = "DAEDALUS_RELAY_ROOTS=${certificate}/ca.pem";
+      networking.nameservers = [ nodes.net.networking.primaryIPAddress ];
     };
 
   # An image of the internet comes from `net`.
@@ -278,6 +326,8 @@ let
       testScript =
         "AGENT = ${builtins.toJSON names.service}\nHOME = ${builtins.toJSON names.home}\n"
         + words
+        + builtins.readFile ../on-the-way.py
+        + "\n\n"
         + builtins.readFile ./common.py
         + builtins.readFile script;
     };
@@ -303,6 +353,27 @@ in
       virtualisation = {
         memorySize = 5120;
         diskSize = 8192;
+      };
+    };
+  } "";
+  away = test "phone-away" ./away.py {
+    net = with-relay;
+    desk.imports = [
+      first
+      knows-relay
+    ];
+    other = {
+      imports = [
+        computer
+        knows-relay
+      ];
+      environment.systemPackages = [ phone ];
+      virtualisation = {
+        memorySize = 1024;
+        vlans = [
+          1
+          2
+        ];
       };
     };
   } "";

@@ -25,7 +25,8 @@ nonisolated struct Pairing: Codable, Hashable, Sendable {
 ///
 /// A request goes URLSession → the core's loopback proxy → WireGuard → the box's own HTTPS, so the
 /// certificate is checked as on any network and nothing else on the device is routed anywhere. Beside
-/// it, the core keeps the node's link to the controller and reports this device over it.
+/// it, the core keeps the node's link to the controller and reports this device over it. A home without
+/// a domain has no tunnel: its pages, like every app of any home, go over the link, from anywhere.
 @Observable
 final class Box: PageBox {
     static let shared = Box()
@@ -55,6 +56,8 @@ final class Box: PageBox {
     @ObservationIgnored private var online = true
     @ObservationIgnored private var networkSince = Date.distantPast
 
+    /// The direct line, as the Keychain has it.
+    @ObservationIgnored private var line: String?
     @ObservationIgnored private var session: URLSession?
     @ObservationIgnored private var opening: Task<URLSession, Error>?
     @ObservationIgnored private var joining: Task<Void, Never>?
@@ -148,6 +151,7 @@ final class Box: PageBox {
         else { throw BoxError.server("It joined but could not save its keys. Remove it at your home, then add it again.") }
         await close()
         await Keeper.shared.drop()
+        forgetLine()
         pairing = profile
         removed = false
         unreachable = nil
@@ -215,6 +219,7 @@ final class Box: PageBox {
             pairError = "Your home was forgotten here, but your home did not confirm it. Remove it there too, under Computers."
         }
         await AppGuide.forgetAll()
+        forgetLine()
         pairing = nil
         removed = false
         unreachable = nil
@@ -308,11 +313,23 @@ final class Box: PageBox {
             pairing.controller.pin = pin
             if Keychain.save(pairing, account: Keychain.pairing) { self.pairing = pairing }
         }
+        await keepLine()
         if status?.link?.state == "revoked", !removed {
             removed = true
             await Keeper.shared.drop()
         }
         return status
+    }
+
+    /// What the direct line needs at the next start, whenever it changed.
+    private func keepLine() async {
+        guard isPaired, let kept = await NodeCore.lineKept(), kept != line, isPaired else { return }
+        if Keychain.save(kept, account: Keychain.line) { line = kept }
+    }
+
+    private func forgetLine() {
+        line = nil
+        _ = Keychain.delete(account: Keychain.line)
     }
 
     private static func bare(_ fingerprint: String) -> String {
@@ -346,8 +363,9 @@ final class Box: PageBox {
         } catch BoxError.unreachable(let why) {
             guard !suspended else { throw BoxError.closed }
             unreachable = why
-            let trouble = Trouble.of(online: online, tunnelled: pairing.wireguard != nil, handshakeAgo: await NodeCore.status()?.tunnel?.handshakeAgoSecs,
-                                     networkAge: Date.now.timeIntervalSince(networkSince))
+            let status = await NodeCore.status()
+            let trouble = Trouble.of(online: online, tunnelled: pairing.wireguard != nil, anywhere: status?.link?.line == true,
+                                     handshakeAgo: status?.tunnel?.handshakeAgoSecs, networkAge: Date.now.timeIntervalSince(networkSince))
             // A tunnel that leads nowhere is made again for the next question.
             if trouble == .tunnel || trouble == .wifi, used === session { await close() }
             throw BoxError.away(trouble)
@@ -357,7 +375,7 @@ final class Box: PageBox {
     func device() async -> JSONValue {
         let status = await coreStatus()
         return DeviceFacts.current().page(.init(
-            box: appURL?.host() ?? "", node: pairing?.nodeID, link: status?.link?.state,
+            box: appURL?.host() ?? "", node: pairing?.nodeID, link: status?.link?.state, way: status?.link?.way,
             endpoint: status?.tunnel?.endpoint ?? pairing?.wireguard?.endpoint, address: pairing?.wireguard?.address,
             handshake: status?.tunnel?.handshakeAgoSecs,
             error: unreachable ?? status?.tunnel?.error ?? status?.link?.error,
@@ -399,8 +417,9 @@ final class Box: PageBox {
         guard let identity = Keychain.read(NodeIdentity.self, account: account), identity.nodeID == pairing.nodeID
         else { throw BoxError.notPaired }
         let facts = DeviceFacts.current()
+        line = line ?? Keychain.read(String.self, account: Keychain.line)
         let node = CoreConfig.Node(
-            seed: identity.seed, controller: pairing.controller,
+            seed: identity.seed, controller: pairing.controller, line: line,
             hello: .init(hostname: facts.name, os: facts.os, arch: facts.arch, agentVersion: facts.version,
                          model: facts.model, osName: facts.os == "ipados" ? "iPadOS" : "iOS",
                          osVersion: facts.osVersion))
@@ -440,6 +459,7 @@ final class Box: PageBox {
         session?.invalidateAndCancel()
         session = nil
         apps = nil
+        await keepLine()
         await NodeCore.stop()
     }
 
@@ -478,6 +498,7 @@ enum Keychain {
     static let pairing = "box"
     static let identity = "node"
     static let device = "invited-device"
+    static let line = "line"
 
     private static let service = "com.santiagotoscanini.daedalus"
 

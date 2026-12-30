@@ -26,8 +26,7 @@ telemetry: TelemetryLevel,
  */
 kind?: NodeKind, 
 /**
- * Its direct line has a beat of its own, so over one it wants no
- * heartbeat of the link. An agent of before 0.51 does not say so, and
- * drops a link that is silent for `DEAD_AFTER`.
+ * Its models are asked over its line alone and never in the clear. Agent 0.51
+ * says it as `line_beats`, one of before not at all (net/SPEC.md).
  */
-line_beats?: boolean, };
+line_talks?: boolean, };

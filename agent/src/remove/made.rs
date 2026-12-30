@@ -70,6 +70,7 @@ const MADE: &[(&str, usize, &str)] = &[
     ("src/core/state.rs", 2, "data"),
     ("src/identity.rs", 2, "data"),
     ("src/line.rs", 1, "data"),
+    ("src/line/before.rs", 1, "data"),
     ("src/meeting/number.rs", 1, "data"),
     (
         "src/node/containers/files.rs",

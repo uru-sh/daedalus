@@ -70,7 +70,11 @@ fn a_computer_of_before_keeps_its_link_on_the_line() {
             .unwrap();
         let hello = crate::node::link::hello_of(&Config::default(), &id, &facts());
         let mut hello = serde_json::to_value(hello).unwrap();
-        hello.as_object_mut().unwrap().remove("line_talks").unwrap();
+        // Of its words for what it offers, only the old.
+        assert!(hello["capabilities"].is_array());
+        for ours in ["line_talks", "offers"] {
+            hello.as_object_mut().unwrap().remove(ours).unwrap();
+        }
         if let Some(says) = says {
             hello[says] = json!(true);
         }

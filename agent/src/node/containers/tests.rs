@@ -1303,6 +1303,8 @@ fn an_older_copy_never_replaces_a_newer_one() {
     assert_eq!(f.0.borrow().did.len(), did);
     p.lives("a", 4);
     run(&f, &p).unwrap();
+    // The home hears which copy it is.
+    assert_eq!(report(&mut f.runner(), None).apps[0].number, 4);
 }
 
 /// The disk a folder was recorded on, there, away, and another one in its

@@ -327,6 +327,18 @@ impl Placing {
         };
         app.folders.iter().any(holds).then_some(There::Data)
     }
+
+    /// Why the app can be put on no other computer, in a person's words.
+    pub fn stays(&self, id: &str) -> Option<String> {
+        let (name, server) = (self.apps.get(id)?.name(), &self.computer);
+        let what = match self.at_the_server(id)? {
+            There::On => format!("{name} is on {server}, and so is its data."),
+            There::Data => format!("The data of {name} is on {server}."),
+        };
+        Some(format!(
+            "{what} It stays there: Daedalus cannot move it yet."
+        ))
+    }
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]

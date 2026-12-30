@@ -69,7 +69,11 @@ pub fn start_controller(cfg: &Config, shared: &Shared, stop: &Shutdown) -> Resul
         true => crate::controller::home::homes(),
         false => Homes::new(&site(), by_root),
     };
-    registry = registry.with_placed(placed::Places::open(&paths::data_dir(), homes));
+    registry = registry.with_placed(placed::Places::open(
+        &paths::data_dir(),
+        homes,
+        super::web::placing::at_first,
+    ));
     registry = registry.with_talks(crate::line::Talks::open(&paths::data_dir()));
     // Joining by a code needs to say where the home is.
     let host = std::env::var("DAEDALUS_WEB_HOST").ok();

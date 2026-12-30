@@ -111,6 +111,7 @@ pub fn sample() -> Dashboard {
             apps: vec![crate::node::containers::ContainerApp {
                 id: "metube".into(),
                 name: "MeTube".into(),
+                number: 1,
                 version: Some("1.0".into()),
                 newer: Some(crate::node::containers::ContainerNewer {
                     version: "2.0".into(),

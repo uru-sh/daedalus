@@ -267,7 +267,8 @@ impl Orders {
         let mut now = self.now.lock_ok();
         let kept = match &mut *now {
             Ok(kept) => kept,
-            Err(why) => return say(Stand::Refused, &format!("{why}.")),
+            // Not refused: that would say that nothing of it is here.
+            Err(why) => return say(Stand::Later, &format!("Nothing was changed: {why}.")),
         };
         if number < kept.number {
             return say(

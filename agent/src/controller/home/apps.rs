@@ -27,14 +27,14 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::controller::folders::{folders, Folders};
-use crate::controller::homes::Table;
+use crate::controller::homes::{Table, DAEDALUS, FIRST};
 use crate::controller::placing::{cannot_carry, Placing};
 use crate::core::allow::Offer;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
 use crate::node::containers::tested::{no_build, system, Tested};
-use crate::node::containers::{Ask, Carry, ContainersReport};
+use crate::node::containers::{Ask, Carry, ContainerApp, ContainersReport};
 use crate::node::tested;
 use crate::util::{LockExt, Shutdown};
 
@@ -481,7 +481,7 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     let known = |id: &str| known(id).is_some();
     let mut change = Change::of(&on, (&here, &left), &known, &|id| wrong(id).is_some());
     // Only what lives here is brought here.
-    let table = super::homes().table().map_err(|e| anyhow!(e))?;
+    let table = table(&report).map_err(|e| anyhow!(e))?;
     change.put.retain(|id| table.of(id).is_first());
     if change.put.is_subset(&here) && change.gone.is_empty() {
         b.problem = None;
@@ -509,6 +509,21 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     let asked = shared.containers.ask(Ask::Carry(carry));
     b.asked = Some(asked.map_err(|e| anyhow!(e))?);
     Ok(true)
+}
+
+/// What lives where. A table that was lost or put back goes on from the numbers
+/// of what is here.
+fn table(here: &ContainersReport) -> Result<Table, String> {
+    let homes = super::homes();
+    let table = homes.table()?;
+    let lower = |app: &&ContainerApp| {
+        let row = table.of(&app.id);
+        row.is_first() && row.number < app.number
+    };
+    for app in here.apps.iter().filter(lower) {
+        homes.moves(&app.id, FIRST, app.number, DAEDALUS)?;
+    }
+    homes.table()
 }
 
 /// Why the first of `wanted` that is not among `chosen` does not come.

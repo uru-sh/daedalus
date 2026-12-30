@@ -249,7 +249,7 @@ function Computer({ c }: { c: Line }) {
           {c.own && <span className="font-normal text-muted-foreground"> (this one)</span>}
         </Link>
         <span>
-          {c.server ? `Home server, ${whatIs(c.shape).split(', ')[1] ?? ''}` : whatIs(c.shape)}
+          {c.server ? `Home computer, ${whatIs(c.shape).split(', ')[1] ?? ''}` : whatIs(c.shape)}
         </span>
         <span className={cn(how.bad && 'text-bad')}>{how.says}</span>
       </span>
@@ -274,7 +274,7 @@ function Computer({ c }: { c: Line }) {
       </span>
       <Two
         className="max-rail:hidden"
-        first={apps > 0 ? many(apps, 'app', 'apps') : models > 0 ? modelsOf(models) : null}
+        first={apps > 0 ? appsOf(apps) : models > 0 ? modelsOf(models) : null}
         then={apps > 0 && models > 0 ? modelsOf(models) : null}
         quiet={!how.on}
       />
@@ -290,6 +290,7 @@ function Computer({ c }: { c: Line }) {
 }
 
 const modelsOf = (n: number) => many(n, 'AI model', 'AI models')
+const appsOf = (n: number) => (n === 1 ? '1 app' : `${n} apps`)
 
 const Two = ({
   first,

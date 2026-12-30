@@ -66,7 +66,7 @@ export function RestartStep({ r }: { r: T3Restart }) {
   if (r.armed) {
     return (
       <Confirm
-        title="Restart T3 Code?"
+        title="Restart it?"
         ms={ARM_MS}
         className={cn(RESTART, RESTART_ARMED, 'mb-6')}
         cost={r.cost}

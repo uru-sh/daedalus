@@ -27,7 +27,7 @@ const WHAT: Record<ComputerKind, string> = {
   mini: 'Desktop',
   pc: 'Desktop',
   phone: 'Phone',
-  server: 'Home server',
+  server: 'Home computer',
   tablet: 'Tablet',
 }
 /** "Laptop, macOS". */

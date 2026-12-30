@@ -6,6 +6,10 @@ import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { dayOf, timeOf } from '../../lib/home'
 import { dateOf, findsPin, type Pin, pinsOf } from '../../lib/updates'
+import { Small } from '../../look/face'
+import { Mark } from '../../look/mark'
+import { either } from '../../look/on'
+import { PinFace } from '../../look/server/pin-face'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { Find, useCut } from '../cut'
 import { Face, NoRows, Row, Rows } from '../home/rows'
@@ -43,7 +47,11 @@ export function Versions() {
   return (
     <PlacePage page="/computers/home/versions" state={<UpdatesLine d={d} />}>
       <MadeOf of="updates" />
-      {d === null ? <NoRows failed={failed} n={10} /> : <All d={d} />}
+      {d === null ? (
+        <NoRows failed={failed} n={10} again={() => void useUpdates.again()} />
+      ) : (
+        <All d={d} />
+      )}
     </PlacePage>
   )
 }
@@ -59,7 +67,7 @@ function All({ d }: { d: UpdatesData }) {
       {open === 'daedalus' && (
         <SidePanel
           title="Daedalus"
-          face={<IconTile src="/icon.svg" size={40} full />}
+          face={<IconTile src="/icon.svg" size={either(40, 32)} full />}
           state={engineSays[d.engine.verdict]}
           onClose={close}
         >
@@ -121,7 +129,7 @@ function System({
           <Row
             tight
             onClick={toggle('nixos')}
-            face={<Face icon={Snowflake} />}
+            face={either(<Face icon={Snowflake} />, <Mark id="nixos" size={32} />)}
             name="System"
             what={d.nixos.release}
             value={
@@ -133,7 +141,7 @@ function System({
           />
           <Row
             onClick={toggle('nixos')}
-            face={<Face icon={Boxes} />}
+            face={either(<Face icon={Boxes} />, <Small name="linux" />)}
             name="Linux"
             tight
             what={waits ? `${runs} to ${d.nixos.kernel}` : d.nixos.kernel}
@@ -150,7 +158,7 @@ function System({
       {open === 'nixos' && (
         <SidePanel
           title="NixOS"
-          face={<Face icon={Snowflake} size={40} />}
+          face={either(<Face icon={Snowflake} size={40} />, <Mark id="nixos" size={32} />)}
           state={`${d.nixos.release} ${d.nixos.codeName}`.trim()}
           onClose={() => setOpen(null)}
         >
@@ -160,6 +168,16 @@ function System({
     </div>
   )
 }
+
+const PinPicture = either(
+  ({ p, size }: { p: Pin; size: number }) =>
+    p.icon === null ? (
+      <Face icon={p.row.kind === 'manual' ? Package : Boxes} size={size} />
+    ) : (
+      <IconTile src={p.icon} size={size} />
+    ),
+  ({ p }: { p: Pin; size: number }) => <PinFace icon={p.icon} name={p.name} />,
+)
 
 const kindOf = (p: Pin): string => {
   const what =
@@ -229,25 +247,34 @@ function Table({
           <li
             key={p.key}
             data-on={p.key === open || undefined}
-            className={cn(TABLE_ROW, TABLE_ROW_LINK, GRID, 'items-center data-on:before:bg-raised')}
+            className={cn(
+              TABLE_ROW,
+              TABLE_ROW_LINK,
+              GRID,
+              'items-center',
+              either('data-on:before:bg-raised', 'data-on:bg-pick'),
+            )}
           >
             <button
               type="button"
               onClick={() => setOpen(open === p.key ? null : p.key)}
               className={cn(
                 TABLE_LINK,
-                'flex min-w-0 cursor-pointer items-center gap-[11px] border-0 bg-transparent p-0 text-left',
+                'flex min-w-0 cursor-pointer items-center',
+                either('gap-[11px]', 'gap-3.5'),
+                ' border-0 bg-transparent p-0 text-left',
               )}
             >
-              {p.icon === null ? (
-                <Face icon={p.row.kind === 'manual' ? Package : Boxes} size={26} />
-              ) : (
-                <IconTile src={p.icon} size={26} />
-              )}
+              <PinPicture p={p} size={26} />
               <span className={CELL_NAME}>{p.name}</span>
             </button>
             <span className={cn(CELL_QUIET, 'truncate max-rail:hidden')}>{kindOf(p)}</span>
-            <span className="truncate text-ui tabular-nums max-rail:order-3 max-rail:col-span-2 max-rail:pl-[37px] max-rail:text-muted-foreground">
+            <span
+              className={cn(
+                'truncate text-ui tabular-nums max-rail:order-3 max-rail:col-span-2 max-rail:text-muted-foreground',
+                either('max-rail:pl-[37px]', 'max-rail:pl-[46px]'),
+              )}
+            >
               {p.from}
             </span>
             <Newest p={p} />
@@ -261,13 +288,7 @@ function Table({
       {at !== undefined && (
         <SidePanel
           title={at.name}
-          face={
-            at.icon === null ? (
-              <Face icon={at.row.kind === 'manual' ? Package : Boxes} size={40} />
-            ) : (
-              <IconTile src={at.icon} size={40} />
-            )
-          }
+          face={<PinPicture p={at} size={40} />}
           state={
             at.behind
               ? `${at.from} to ${at.to}`

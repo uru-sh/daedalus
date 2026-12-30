@@ -7,6 +7,8 @@ import { cn } from '../../lib/cn'
 import { duration } from '../../lib/format'
 import { askedBy, dayOf, ownerTo, timeOf } from '../../lib/home'
 import { plain } from '../../lib/updates'
+import { either, LOOK } from '../../look/on'
+import { PinFace } from '../../look/server/pin-face'
 import { fetchActivity } from '../../server/runs'
 import { Find } from '../cut'
 import { Face, NoRows } from '../home/rows'
@@ -56,6 +58,12 @@ const version = (v: string | null | undefined) =>
 /** One module can hold several services: then which of them it was. */
 const nameOf = (l: Line) => (l.a === null ? 'The system' : called(l.a.name))
 const faceOf = (l: Line) => (l.a === null ? null : ownerOf(l.a.name, l.a.owner))
+const UpdatedFace = ({ l, size }: { l: Line; size: number }) =>
+  LOOK && l.a !== null && faceOf(l) === null ? (
+    <PinFace icon={null} name={l.a.name} />
+  ) : (
+    <Face owner={faceOf(l)} icon={ArrowDownToLine} size={either(size, 32)} />
+  )
 
 function Went({ e }: { e: Happened }) {
   if (e.went === 'done') return <span>Done</span>
@@ -114,7 +122,7 @@ export function Updated() {
         <Find value={q} onChange={setQ} />
       </div>
       {value === null ? (
-        <NoRows failed={failed} n={8} />
+        <NoRows failed={failed} n={8} again={() => void useManyEvents.again()} />
       ) : (
         <>
           <ul className={TABLE} aria-label="Updates that were made">
@@ -132,7 +140,8 @@ export function Updated() {
                   TABLE_ROW,
                   TABLE_ROW_LINK,
                   GRID,
-                  'items-center data-on:before:bg-raised',
+                  'items-center',
+                  either('data-on:before:bg-raised', 'data-on:bg-pick'),
                 )}
               >
                 <button
@@ -140,16 +149,23 @@ export function Updated() {
                   onClick={() => setOpen(open === l.key ? null : l.key)}
                   className={cn(
                     TABLE_LINK,
-                    'flex min-w-0 cursor-pointer items-center gap-[11px] border-0 bg-transparent p-0 text-left',
+                    'flex min-w-0 cursor-pointer items-center',
+                    either('gap-[11px]', 'gap-3.5'),
+                    ' border-0 bg-transparent p-0 text-left',
                   )}
                 >
-                  <Face owner={faceOf(l)} icon={ArrowDownToLine} size={26} />
+                  <UpdatedFace l={l} size={26} />
                   <span className="min-w-0">
                     <span className={cn(CELL_NAME, 'block leading-[17px]')}>{nameOf(l)}</span>
                     <span className={cn(CELL_SUB, 'block leading-[17px]')}>{when(l.e.at)}</span>
                   </span>
                 </button>
-                <span className="min-w-0 max-rail:order-3 max-rail:col-span-2 max-rail:pl-[37px] max-rail:text-muted-foreground">
+                <span
+                  className={cn(
+                    'min-w-0 max-rail:order-3 max-rail:col-span-2 max-rail:text-muted-foreground',
+                    either('max-rail:pl-[37px]', 'max-rail:pl-[46px]'),
+                  )}
+                >
                   <Change a={l.a} />
                 </span>
                 <span className={cn(CELL_QUIET, 'text-right max-rail:hidden')}>
@@ -240,7 +256,7 @@ function UpdatedPanel({
   return (
     <SidePanel
       title={nameOf(l)}
-      face={<Face owner={faceOf(l)} icon={ArrowDownToLine} size={40} />}
+      face={<UpdatedFace l={l} size={40} />}
       state={<Went e={e} />}
       onClose={onClose}
       onStep={onStep}

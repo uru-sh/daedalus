@@ -4,8 +4,12 @@ import type { ReactNode } from 'react'
 import type { Owner } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
-import { either } from '../../look/on'
-import { ALL } from '../../look/part'
+import { hasPicture } from '../../look/dots'
+import { DOTTED } from '../../look/dotted'
+import { Small } from '../../look/face'
+import { Mark, pictureOf } from '../../look/mark'
+import { either, LOOK } from '../../look/on'
+import { ALL, Unread } from '../../look/part'
 import { AppIcon } from '../controls'
 import { IconTile } from '../icon-tile'
 import { Coming } from '../together'
@@ -21,8 +25,12 @@ export function Face({
   size?: number
 }) {
   if (owner?.kind === 'app') return <AppIcon name={owner.id} hasIcon size={size} />
+  if (LOOK && owner?.kind === 'module' && size >= 32 && hasPicture(pictureOf(owner.id)))
+    return <Mark id={owner.id} size={size} />
   const mark = owner?.kind === 'module' ? markOf(owner.id) : null
   if (mark !== null) return <IconTile src={mark} size={size} />
+  const dotted = DOTTED.get(Icon)
+  if (LOOK && dotted !== undefined && size >= 32) return <Small name={dotted} />
   return (
     <span
       className={either(
@@ -145,7 +153,17 @@ export function Rows({ children, label }: { children: ReactNode; label: string }
 }
 
 /** A place for rows that were never read, or the word that they could not be. */
-export function NoRows({ failed, n = 3 }: { failed: boolean; n?: number }) {
+export function NoRows({
+  failed,
+  n = 3,
+  again,
+}: {
+  failed: boolean
+  n?: number
+  /** Reads them once more. */
+  again?: () => void
+}) {
+  if (LOOK && failed && again !== undefined) return <Unread again={again} />
   if (failed)
     return <p className="m-0 py-3 text-muted-foreground text-ui">This could not be read now.</p>
   return (

@@ -160,3 +160,8 @@
       0 0 0 100vmax var(--veil);
   }
 }
+
+/* No round dot stands before a word: what is wrong, or soon will be, is said in red. */
+:root[data-look] :is(:has(> [data-dot="bad"]), :has(> [data-dot="warn"])) {
+  color: var(--bad);
+}

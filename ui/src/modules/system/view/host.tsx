@@ -1,4 +1,4 @@
-import { Bot, CircleX } from 'lucide-react'
+import { Bot, CircleX, TriangleAlert } from 'lucide-react'
 import { Level, TWO } from '../../../components/figure'
 import { AllLink, Face, Row, Rows } from '../../../components/home/rows'
 import { LogBoard } from '../../../components/logs'
@@ -10,8 +10,10 @@ import { MONO } from '../../../components/tokens'
 import { BarList, Chip, Facts, Section } from '../../../components/viz'
 import type { Duty } from '../../../host/controller/generated/Duty'
 import { called } from '../../../lib/called'
-import { bytes, DASH, duration, num, pct } from '../../../lib/format'
+import { bytes, duration, num, pct } from '../../../lib/format'
 import type { Tone } from '../../../lib/tone'
+import { either, LOOK } from '../../../look/on'
+import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
 import { ENROLLMENT } from './enrollment-logs'
 import { CONTROLLER, HOST_READERS } from './shared'
@@ -134,7 +136,7 @@ export function HostView({ d }: { d: Host }) {
             list
             rows={[
               { k: 'On for', v: duration(d.uptimeSeconds) },
-              { k: 'Kernel', v: d.kernel ?? DASH },
+              { k: 'Kernel', v: d.kernel ?? UNKNOWN },
               { k: 'States to go back to', v: num(d.generations.length) },
             ]}
           />
@@ -153,16 +155,18 @@ const TAB = (tab: string) =>
   ({ to: '/c/$category', params: { category: 'system' }, search: { tab } }) as const
 
 const hottest = (d: Host) =>
-  d.temps.length === 0 ? DASH : `${Math.max(...d.temps.map((t) => t.value)).toFixed(0)}°`
+  d.temps.length === 0 ? UNKNOWN : `${Math.max(...d.temps.map((t) => t.value)).toFixed(0)}°`
 
 function share(v: number | null): string {
-  if (v === null) return DASH
+  if (v === null) return UNKNOWN
   return v < 0.05 ? 'Never' : `${pct(v, 1)} of the time`
 }
 const load = (v: number | null, of: number | null) =>
-  v === null ? DASH : `${num(v, 1)} of ${num(of)}`
+  v === null ? UNKNOWN : `${num(v, 1)} of ${num(of)}`
 
 /** Only drawn while something failed: a fault opens the page. */
+const WRONG = either(CircleX, TriangleAlert)
+
 function Failed({ d, names }: { d: Host; names: Host['failedUnitsList'] }) {
   const who = useAddress()
   return (
@@ -174,7 +178,7 @@ function Failed({ d, names }: { d: Host; names: Host['failedUnitsList'] }) {
           return (
             <Row
               key={u.unit}
-              face={<Face owner={null} icon={CircleX} />}
+              face={<Face owner={null} icon={WRONG} />}
               name={name}
               what={name === unit ? (u.description ?? '') : unit}
               value={<Chip tone="bad">{u.subState === 'failed' ? 'Failed' : u.subState}</Chip>}
@@ -184,8 +188,8 @@ function Failed({ d, names }: { d: Host; names: Host['failedUnitsList'] }) {
         {d.containers.down.map((c) => (
           <Row
             key={c}
-            face={<Face owner={who(c).owner} icon={CircleX} />}
-            name={c}
+            face={<Face owner={who(c).owner} icon={WRONG} />}
+            name={either(c, called(c))}
             what="Does not answer"
             value={<Chip tone="bad">Not running</Chip>}
           />
@@ -226,7 +230,7 @@ function Daedalus({ c }: { c: Host['controller'] }) {
             k: 'Claude',
             v:
               c.claude === null
-                ? DASH
+                ? UNKNOWN
                 : !c.claude.wanted
                   ? 'Off here'
                   : c.claude.reporting
@@ -241,7 +245,7 @@ function Daedalus({ c }: { c: Host['controller'] }) {
       {c.offers.length > 0 && (
         <details className="mt-3 text-ui">
           <summary className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-muted-foreground hover:text-foreground">
-            <Bot aria-hidden="true" className="size-4" />
+            {!LOOK && <Bot aria-hidden="true" className="size-4" />}
             {`${num(c.offers.length)} things it can do`}
           </summary>
           <p className={`m-0 mt-2 ${MONO} text-muted-foreground wrap-anywhere`}>

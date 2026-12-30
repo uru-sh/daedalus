@@ -801,7 +801,7 @@
     "immich: ui/src/lib/updates.test.ts": 15,
     "immich: ui/src/modules/home/feeds.json": 6,
     "immich: ui/src/modules/home/manifest.ts": 2,
-    "immich: ui/src/modules/system/view/storage.tsx": 1,
+    "immich: ui/src/modules/system/view/holds.ts": 1,
     "immich: website/src/assets/icons/immich.svg": 1,
     "immich: website/src/data/services.ts": 3,
     "intel-gpu-exporter: agent/queries/src/release/containers.json": 1,

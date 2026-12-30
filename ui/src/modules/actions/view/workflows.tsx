@@ -17,7 +17,8 @@ import { MONO } from '../../../components/tokens'
 import { Button } from '../../../components/ui/button'
 import { BarList, Dot, Facts, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
-import { DASH, num } from '../../../lib/format'
+import { num } from '../../../lib/format'
+import { NEVER, NONE, UNKNOWN } from '../../../look/server/none'
 import type { ActionsData } from '../data'
 import { placesOf, systemOf } from '../data/parse'
 import { startedBy } from './runs'
@@ -43,12 +44,12 @@ const asks = (w: Workflow): string => {
   const at = placesOf(labels)
   if (at.length > 0) return at.join(', ')
   const named = [...new Set(labels.map((l) => systemOf(l) ?? l))]
-  return named.length === 0 ? DASH : named.join(', ')
+  return named.length === 0 ? NONE : named.join(', ')
 }
 const inWords = (l: string[]): string =>
   l.map((s, i) => (i === 0 ? s : s.charAt(0).toLowerCase() + s.slice(1))).join(', ')
 const starts = (w: Workflow): string =>
-  w.triggers.length === 0 ? DASH : inWords(w.triggers.map(startedBy))
+  w.triggers.length === 0 ? NONE : inWords(w.triggers.map(startedBy))
 
 const seen = (r: Repo) => r.access.files === 'app' || r.access.files === 'public'
 
@@ -125,7 +126,7 @@ export function WorkflowsView({ d }: { d: Workflows }) {
                     <Last w={w} />
                   </span>
                   <span className={cn(CELL_QUIET, 'text-right @max-[46rem]/table:order-4')}>
-                    {w.lastRun === null ? DASH : <Ago at={w.lastRun.at} />}
+                    {w.lastRun === null ? NEVER : <Ago at={w.lastRun.at} />}
                   </span>
                 </li>
               ))}
@@ -239,7 +240,7 @@ function Panel({
         list
         rows={[
           { k: 'Last time', v: <Last w={w} /> },
-          { k: 'When', v: w.lastRun === null ? DASH : <Ago at={w.lastRun.at} /> },
+          { k: 'When', v: w.lastRun === null ? NEVER : <Ago at={w.lastRun.at} /> },
           { k: 'Runs, 30 days', v: num(w.runs) },
           { k: 'Failed', v: num(w.failed) },
           { k: 'Usually takes', v: took(w.p50) },
@@ -248,7 +249,9 @@ function Panel({
           { k: 'Jobs', v: num(w.jobs) },
           {
             k: 'Asks for',
-            v: <span className={MONO}>{[...new Set(w.runsOn.map(bare))].join(', ') || DASH}</span>,
+            v: (
+              <span className={MONO}>{[...new Set(w.runsOn.map(bare))].join(', ') || UNKNOWN}</span>
+            ),
           },
           { k: 'File', v: <span className={MONO}>{w.path.split('/').at(-1)}</span> },
         ]}

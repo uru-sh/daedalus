@@ -38,7 +38,7 @@ use daedalus_plan::document::Plan;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::homes::{self, Homes, DAEDALUS};
+use super::homes::{self, Homes};
 use super::link::Registry;
 use super::rotation::Keys;
 use crate::api::wire::NodeSummary;

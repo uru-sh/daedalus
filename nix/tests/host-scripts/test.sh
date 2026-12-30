@@ -598,6 +598,32 @@ hf_run homes.json "$H1" absent
 check "a table made from another one is stale" 'refused_as "stale: site/homes.json"'
 hf_run homes.json "$H2" "$(sha "$H1")"
 check "what is no table is refused" 'refused_as "the file is not a v1 table of homes"'
+# The power may go at any moment after the answer (seen in put-app-vm.nix: an
+# empty table): the bytes are on the disk before the file has its name, and git
+# is told not to leave its own to the kernel.
+SYNC="$(command -v sync)" MV="$(command -v mv)" DISK="$T/disk"
+export SYNC MV DISK GIT_WAS="$GIT"
+: >"$DISK"
+stub sync <<'EOS'
+for f in "$@"; do [ "$f" = -- ] || echo "sync $(readlink -f "$f")" >>"$DISK"; done
+exec "$SYNC" "$@"
+EOS
+stub mv <<'EOS'
+echo "mv ${*: -2}" >>"$DISK"
+exec "$MV" "$@"
+EOS
+stub git-seen <<'EOS'
+case " $* " in *" commit "*) [[ " $* " = *" -c core.fsync=all "* ]] && echo "git durable" >>"$DISK" ;; esac
+exec "$GIT_WAS" "$@"
+EOS
+echo '{"version":1,"rows":{"app/photos#photos":{"computer":"cc","number":4}}}' >"$T/homes-4.json"
+GIT="$T/bin/git-seen" hf_run homes.json "$T/homes-4.json" "$(sha "$H1")"
+rm "$T/bin/sync" "$T/bin/mv"
+hash -r
+named="$(grep "^mv .*/site/homes.json$" "$DISK" | cut -d' ' -f2)"
+check "what it answers for is on the disk" \
+  'said "^done committed" && [ -n "$named" ] && [ "$(grep -A2 -xF "sync $named" "$DISK" | paste -sd"|")" = "sync $named|mv $named $N/site/homes.json|sync $N/site" ] && grep -qx "git durable" "$DISK"'
+h5="$(git -C "$N" rev-parse HEAD)"
 # The power went between the write and its commit. The controller hands what is
 # on the disk back when it starts (agent src/controller/homes.rs), and knows no
 # other base: it is finished, and other files can be written again. The first

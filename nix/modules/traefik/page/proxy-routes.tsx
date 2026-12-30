@@ -17,6 +17,7 @@ import { cn } from '@daedalus/ui/lib/cn'
 import { DASH, num } from '@daedalus/ui/lib/format'
 import { stripBaseDomain } from '@daedalus/ui/lib/site'
 import { useSite } from '@daedalus/ui/lib/site-context'
+import { either } from '@daedalus/ui/look/on'
 import { Globe } from 'lucide-react'
 import { useState } from 'react'
 import type { ProxyData } from './network.proxy.page'
@@ -88,7 +89,7 @@ export function Addresses({ d }: { d: ProxyData }) {
         {shown.map((r) => (
           <li key={r.host} className={cn(GRID, TABLE_ROW)}>
             <span className="flex min-w-0 items-center gap-3">
-              <Face owner={who(r.host).owner} icon={Globe} size={28} />
+              <Face owner={who(r.host).owner} icon={Globe} size={either(28, 32)} />
               <span className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className={CELL_NAME} title={r.host}>

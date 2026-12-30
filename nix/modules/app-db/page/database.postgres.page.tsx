@@ -19,6 +19,7 @@ import { Dot, Facts, Section } from '@daedalus/ui/components/viz'
 import { called, calledOf } from '@daedalus/ui/lib/called'
 import { cn } from '@daedalus/ui/lib/cn'
 import { bytes, DASH, duration, num, pct } from '@daedalus/ui/lib/format'
+import { either } from '@daedalus/ui/look/on'
 import type { DatabaseData } from '@daedalus/ui/modules/database/data'
 import { Database } from 'lucide-react'
 
@@ -187,7 +188,7 @@ function Databases({ rows }: { rows: Postgres['databases'] }) {
           return (
             <li key={db.name} className={cn(GRID, TABLE_ROW)}>
               <span className="flex min-w-0 items-center gap-3">
-                <Face owner={owner} icon={Database} size={26} />
+                <Face owner={owner} icon={Database} size={either(26, 32)} />
                 <span className="min-w-0">
                   <span className={cn(CELL_NAME, 'block')} title={db.name}>
                     {calledOf(dashed, owner)}

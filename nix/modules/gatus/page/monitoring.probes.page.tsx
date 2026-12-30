@@ -31,6 +31,7 @@ import { cn } from '@daedalus/ui/lib/cn'
 import { num, pct } from '@daedalus/ui/lib/format'
 import { dayOf } from '@daedalus/ui/lib/home'
 import { useSite } from '@daedalus/ui/lib/site-context'
+import { either } from '@daedalus/ui/look/on'
 import type { MonitoringData } from '@daedalus/ui/modules/monitoring/data'
 import { Globe, Lock } from 'lucide-react'
 import { useState } from 'react'
@@ -236,7 +237,7 @@ function Addresses({ failing, wanted }: { failing: string[]; wanted: (name: stri
               return (
                 <li key={a.name} className={cn(GRID, TABLE_ROW)}>
                   <span className="flex min-w-0 items-center gap-3">
-                    <Face owner={owner} icon={Globe} size={26} />
+                    <Face owner={owner} icon={Globe} size={either(26, 32)} />
                     <span className="min-w-0">
                       <span className={cn(CELL_NAME, 'block')} title={a.name}>
                         {calledOf(a.name, owner)}

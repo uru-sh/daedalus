@@ -36,17 +36,9 @@ impl Index {
 }
 
 impl Entry {
-    /// What it is told of, and no home does yet: a part that needs no internet
-    /// has it all the same (17.12), a page of its own, and some offers. And what is
-    /// wrong with its page, which is not a reason to stop it.
+    /// What it is told of, and no home does yet: a page of its own, and some offers.
+    /// And what is wrong with its page, which is not a reason to stop it.
     pub fn not_yet(&self) -> Vec<String> {
-        let runs = &self.app.runs;
-        let without = runs.iter().filter(|(_, r)| !r.internet);
-        let mut who: Vec<_> = without.map(|(run, _)| format!("The part {run}")).collect();
-        if !who.is_empty() && who.len() == runs.len() {
-            who = vec![self.app.name.clone()];
-        }
-        let say = |name: &String| says::NOT_HELD.with(&[("name", name)]);
         let page = self.page.iter().filter(|p| p.own.is_some());
         let page = page.map(|_| not_drawn(&self.app.name));
         let page = page.chain(self.page_says.iter().cloned());
@@ -58,13 +50,30 @@ impl Entry {
                 ("lost", &lost.trim_end_matches('.')),
             ]))
         });
-        who.iter().map(say).chain(page).chain(later).collect()
+        page.chain(later).collect()
+    }
+
+    /// That one or more of its parts say they need no internet and have it all
+    /// the same, `at` a home or a computer that does not hold them back.
+    pub fn not_held(&self, at: &str) -> Vec<String> {
+        let runs = &self.app.runs;
+        let without = runs.iter().filter(|(_, r)| !r.internet);
+        let mut who: Vec<_> = without.map(|(run, _)| format!("The part {run}")).collect();
+        if !who.is_empty() && who.len() == runs.len() {
+            who = vec![self.app.name.clone()];
+        }
+        who.iter().map(|name| not_held(name, at)).collect()
     }
 
     /// Nobody said which version works.
     pub fn no_version(&self) -> String {
         says::NO_VERSION.with(&[("folder", &self.app.id)])
     }
+}
+
+/// It says it needs no internet, and `at` lets it have it.
+pub fn not_held(name: &str, at: &str) -> String {
+    says::NOT_HELD.with(&[("name", &name), ("at", &at)])
 }
 
 /// A page that is the app's own, or a group's.

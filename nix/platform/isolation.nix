@@ -82,7 +82,12 @@ let
   # A fixed-code reader's own bridge to an isolated app (`isolatedReaders`):
   # guarded with the app's subnets, and the one other bridge it may sit on.
   readersOf = id: lib.attrNames (lib.filterAttrs (_: link: link.service == id) cfg.isolatedReaders);
-  guarded =
+  # An app that needs no internet has a network of its own that is closed, and
+  # none of these (own-networks/).
+  used = lib.unique (map bridgeOf (lib.concatLists (lib.attrValues cfg.ownNetworkPlan.attachments)));
+  guarded = lib.filter (g: lib.elem g.bridge used) all;
+  hasGuard = app: lib.any (g: g.app == app) guarded;
+  all =
     lib.concatLists (
       lib.mapAttrsToList (
         n: w:
@@ -143,7 +148,7 @@ let
     '';
   };
   guards = app: container: {
-    "podman-${container}".serviceConfig = {
+    "podman-${container}".serviceConfig = lib.mkIf (hasGuard app) {
       ExecStartPre = [ "${lib.getExe isoGuard} ${app}" ];
       ExecStartPost = [ "${lib.getExe isoGuard} ${app}" ];
     };
@@ -315,6 +320,18 @@ in
           '';
         }
       ) (cfg.webApps // isolatedApps));
+
+    fleet.privateBridges = lib.listToAttrs (
+      lib.mapAttrsToList (
+        n: w:
+        lib.nameValuePair (isoBridge n) (
+          let
+            inherit (cfg.networkRuns.${w.serviceName}) app;
+          in
+          if app == null then w.serviceName else app
+        )
+      ) isolatedApps
+    );
 
     # Isolated apps: the upstream lives on its private bridge and
     # traefik joins it as an extra membership (lists merge with the

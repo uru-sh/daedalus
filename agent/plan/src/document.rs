@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ops::Not;
 
-pub const VERSION: u32 = 3;
+/// 4: a run may be `withoutInternet`.
+pub const VERSION: u32 = 4;
 
 /// Where an app that may ask the models of the home finds them: this port of
 /// 127.0.0.1 in its own network, which nothing else gets to.
@@ -229,6 +230,9 @@ pub struct Run {
     /// So must the box's sign-in.
     #[serde(default, skip_serializing_if = "Not::not")]
     pub waits_for_sign_in: bool,
+    /// It reaches the app's other parts and who visits it, and nothing else.
+    #[serde(default, skip_serializing_if = "Not::not")]
+    pub without_internet: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -506,6 +510,7 @@ pub enum Need<'a> {
     Limits,
     WaitsFor,
     WaitsForSignIn,
+    WithoutInternet,
     /// Where another app of the machine answers.
     OthersAddress,
     HealthKey,
@@ -724,6 +729,11 @@ impl Plan {
                     r.waits_for_sign_in,
                     format!("runs.{name}.waitsForSignIn"),
                     Need::WaitsForSignIn,
+                );
+                need(
+                    r.without_internet,
+                    format!("runs.{name}.withoutInternet"),
+                    Need::WithoutInternet,
                 );
                 for (variable, v) in &r.environment {
                     need(
@@ -1040,8 +1050,8 @@ mod tests {
         );
         assert!(refused("/extra", json!(1)).contains("unknown field `extra`"));
         assert_eq!(
-            refused("/version", json!(4)),
-            "the plan is version 4, and this Daedalus reads 3. Update Daedalus on this computer first. Nothing was changed"
+            refused("/version", json!(5)),
+            "the plan is version 5, and this Daedalus reads 4. Update Daedalus on this computer first. Nothing was changed"
         );
         assert_eq!(refused("/version", json!(0)), "the plan is version 0");
         for text in [
@@ -1064,18 +1074,14 @@ mod tests {
         assert!(refused("/apps/metube/folders", json!({}))
             .contains("apps.metube.runs.metube mounts the folder downloads"));
         // A folder's place is its computer's to know, and never in a plan.
-        assert!(
-            refused("/apps/metube/folders/downloads/path", json!("/data/tv"))
-                .contains("unknown field `path`")
-        );
-        assert!(
-            refused("/apps/metube/folders/downloads/kind", json!("data"))
-                .contains("unknown variant `data`")
-        );
-        assert!(
-            refused("/apps/metube/folders/downloads/owner", json!("person:"))
-                .contains("apps.metube.folders.downloads has no name or no owner")
-        );
+        for (field, value, why) in [
+            ("path", "/data/tv", "unknown field `path`"),
+            ("kind", "data", "unknown variant `data`"),
+            ("owner", "person:", "has no name or no owner"),
+        ] {
+            let at = format!("/apps/metube/folders/downloads/{field}");
+            assert!(refused(&at, json!(value)).contains(why));
+        }
         assert!(refused("/apps/notes/files", json!({}))
             .contains("apps.notes.runs.notes mounts the file rules"));
         assert!(refused("/apps/recyclarr/secrets", json!({}))

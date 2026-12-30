@@ -166,11 +166,21 @@ in
 
     # Several modules attach bridges to this container; the order of its
     # routes is the host's (`fleet.networkRuns.litellm.priority`).
-    fleet.networkRuns.litellm.attachments = [
-      "app-db"
-      "traefik"
-      "websearch" # dial searxng:8080 for the search_tool + interception
-    ];
+    fleet.networkRuns.litellm = {
+      attachments = [
+        "app-db"
+        "traefik"
+        "websearch" # dial searxng:8080 for the search_tool + interception
+      ];
+      # The MCP servers that are containers of this home.
+      asks = lib.concatMap (
+        s:
+        let
+          host = builtins.match "https?://([^:/]+).*" s.url;
+        in
+        lib.optionals (host != null && config.fleet.networkRuns ? ${lib.head host}) host
+      ) (lib.attrValues config.fleet.services.connectors);
+    };
 
     # Database on the shared app-db cluster: role + db + env file with
     # DATABASE_URL, materialized by app-db-litellm-bootstrap.service

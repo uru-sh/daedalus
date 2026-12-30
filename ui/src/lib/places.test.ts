@@ -41,7 +41,9 @@ describe('the map of the interface', () => {
   })
 
   it('gives an app that is only a folder a page, with what its folder says it is', () => {
-    const says = ['Clock says it needs no internet. This home does not hold it back yet']
+    const says = [
+      'Clock brings a page.json. This home does not draw it yet, and shows the page every app has',
+    ]
     keepFolders([{ id: 'clock', name: 'Clock', about: 'Tells the time', category: 'home', says }])
     const home = MODULES.filter((m) => m.id === 'home').map((m) => ({
       ...m,

@@ -71,6 +71,7 @@ fn on(id: &str, name: &str, now: Now) -> Placed {
         said: None,
         entered: Default::default(),
         mark: "old".into(),
+        held: false,
     }
 }
 
@@ -268,6 +269,27 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
         why(put(&[], Some(had))),
         "Memos needs MEMOS_KEY. Enter it first."
     );
+}
+
+#[test]
+fn an_app_that_was_put_there_before_it_could_be_held_back_says_so() {
+    let all = [studio()];
+    let app = on("c1", "studio", Now::Runs).app;
+    let word = format!("/runs/{app}/withoutInternet");
+    let shut = catalog().word(&app, &word, true.into());
+    let says = |catalog: &Placing, now, held| {
+        let had = Placed {
+            held,
+            ..on("c1", "studio", now)
+        };
+        let at = places(&app, catalog, &all, Some(had), Some(1));
+        at.unwrap().not_held.unwrap_or_default()
+    };
+    let open = " says it needs no internet. studio does not hold it back yet.";
+    assert!(says(&shut, Now::Runs, false).ends_with(open));
+    assert_eq!(says(&shut, Now::Runs, true), "");
+    assert_eq!(says(&shut, Now::Off, false), "");
+    assert_eq!(says(&catalog(), Now::Runs, false), "");
 }
 
 #[test]

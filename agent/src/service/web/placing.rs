@@ -17,6 +17,8 @@ use crate::controller::placed::{mark, Computer, Now, Placed, Places, Put};
 use crate::controller::placing::{Asks, Placing, There};
 use crate::link::wire::NodeState;
 use daedalus_core::meeting::signed::Bytes32;
+use daedalus_folders::home::not_held;
+use daedalus_plan::document::Plan;
 use daedalus_store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -114,6 +116,9 @@ pub(crate) struct AppPlaces {
     without: Vec<String>,
     asks: Vec<Asks>,
     placed: Option<Placed>,
+    /// That it says it needs no internet, and has it there: it was put there
+    /// before a computer could hold it back.
+    not_held: Option<String>,
     /// The catalog has another version than the one that runs there.
     newer: bool,
     computers: Vec<Offered>,
@@ -218,6 +223,10 @@ fn places(
         (Some(p), Some(plan)) => p.now == Now::Runs && p.mark != mark(&plan, app),
         _ => false,
     };
+    let runs = |p: &Plan| p.apps[app].runs.values().any(|r| r.without_internet);
+    let open = placed.as_ref().filter(|p| p.now == Now::Runs && !p.held);
+    let open = open.filter(|_| plan.as_ref().is_ok_and(runs));
+    let not_held = open.map(|p| not_held(entry.name(), &p.computer_name) + ".");
     let only = entry.private().then_some(person);
     Some(AppPlaces {
         app: app.into(),
@@ -230,6 +239,7 @@ fn places(
         without: without.unwrap_or_default(),
         asks,
         placed,
+        not_held,
         newer,
         computers: all
             .iter()

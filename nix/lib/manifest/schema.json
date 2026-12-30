@@ -62,7 +62,7 @@
     "agent": {"offer": "id", "protocol": "integer", "systems": "list", "scope": "string"},
     "component": {"project": "string", "pin": "id", "repository": "string", "build": "id"},
     "resource": {"text": "string", "asset": "string", "repository": "string", "path": "string", "uid": "integer", "gid": "integer", "target": "string", "option": "id", "mode": "string", "kind": "string", "owner": "id", "folder": "string", "native": "string"},
-    "run": {"component": "id", "mounts": "list", "environment": "map:literal", "when": "id", "dependsOn": "list", "ready": "ready", "arguments": "list", "stopSeconds": "integer", "ports": "list", "externalRoots": "boolean", "secrets": "list", "limits": "limits", "waitsFor": "id", "waitsForSignIn": "boolean"},
+    "run": {"component": "id", "mounts": "list", "environment": "map:literal", "when": "id", "dependsOn": "list", "ready": "ready", "arguments": "list", "stopSeconds": "integer", "ports": "list", "externalRoots": "boolean", "secrets": "list", "limits": "limits", "waitsFor": "id", "waitsForSignIn": "boolean", "withoutInternet": "boolean"},
     "offer": {"run": "id", "port": "integer", "path": "string"},
     "ready": {"port": "integer", "path": "string"},
     "limits": {"memoryMb": "integer", "swapMb": "integer", "cpus": "integer", "pids": "integer"},

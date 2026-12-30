@@ -135,6 +135,7 @@ in
       owner = cfg.appsUser.user;
     };
 
+    fleet.homeRuns = [ "cloudflared" ];
     fleet.networkRuns.cloudflared.attachments = [ "traefik" ];
 
     fleet.prometheusScrapes = [

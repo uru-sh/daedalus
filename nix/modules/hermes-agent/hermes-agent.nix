@@ -77,7 +77,7 @@ let
 
   stateDir = appFolder "hermes-agent" "data";
   hostname = config.fleet.webApps.hermes-agent.hostname;
-  traefikSubnet = config.fleet.bridgeSubnets.traefik;
+  traefikSubnet = config.fleet.proxyRange.hermes-agent;
 
   # x.y.z.0/24 -> x.y.z.1 (the bridge gateway, where aardvark listens).
   gatewayOf =

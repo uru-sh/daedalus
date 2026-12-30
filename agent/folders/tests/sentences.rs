@@ -220,6 +220,9 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             let id = with(notes(), "app.json", "/id", json!("settings"));
             said(read(From::Own, &[("settings", id)]))
         }, "settings: Daedalus itself uses the name settings. Give this folder and its id another name, for example settings-2"),
+        (says::NOT_HELD, read(From::Own, &[("notes", app("/runs/notes/internet", json!(false)))])
+            .apps["notes"].not_held("This home"),
+            "Notes says it needs no internet. This home does not hold it back yet"),
         (says::NOT_DRAWN, {
             let mut tree = without("samples/");
             tree.insert("page.json".into(), br#"{"own": "web"}"#.to_vec());
@@ -228,8 +231,6 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "Notes brings a page.json. This home does not draw it yet, and shows the page every app has"),
         (says::NOT_GIVEN, plain(app("/needs/graphics", json!({"runs": ["notes"], "optional": "Pictures take longer."}))),
             "Notes asks for a graphics chip. This home cannot give it yet. Pictures take longer"),
-        (says::NOT_HELD, plain(app("/runs/notes/internet", json!(false))),
-            "Notes says it needs no internet. This home does not hold it back yet"),
         (says::NOT_A, own(app("/addresses/web/open", json!({"headers": ["Accept"]}))),
             "notes/app.json, addresses.web.open.headers: this must be headers that carry a key and say so, like X-Api-Key or Authorization"),
         (says::TOO_MANY, disk("many", |dir| {

@@ -1,0 +1,16 @@
+{
+  "version": 5,
+  "id": "quiet",
+  "name": "Quiet",
+  "about": "Keeps to itself.",
+  "category": "household",
+  "things": {
+    "quiet": { "from": { "kind": "image", "at": "docker.io/example/quiet" }, "source": { "kind": "github", "at": "example/quiet" } }
+  },
+  "runs": {
+    "quiet": { "arguments": ["page"], "internet": false, "memoryMb": 128 }
+  },
+  "addresses": {
+    "web": { "run": "quiet", "port": 8080, "health": "/", "signIn": "home" }
+  }
+}

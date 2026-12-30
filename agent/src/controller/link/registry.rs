@@ -2302,6 +2302,17 @@ impl Registry {
         })
     }
 
+    /// The version a computer says, without its connection.
+    #[cfg(test)]
+    pub(in crate::controller) fn says_version(&self, key: [u8; 32], version: &str) {
+        let mut reg = self.lock();
+        let node = reg.nodes.entry(node_id_of(&key));
+        node.or_insert_with(|| Entry::new(key)).hello = Some(Hello {
+            agent_version: version.into(),
+            ..Hello::default()
+        });
+    }
+
     /// Any request, whatever the machine offers: a server that asks what it
     /// should not (tests.rs).
     #[cfg(test)]

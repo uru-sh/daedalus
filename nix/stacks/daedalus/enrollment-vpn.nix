@@ -49,6 +49,7 @@ in
     systemd.tmpfiles.rules = [
       "d ${ipc} 0770 ${config.fleet.operator.user} ${toString host} -"
     ];
+    fleet.homeRuns = [ "daedalus-vpn" ];
     fleet.networkRuns.daedalus-vpn.attachments = [ "wg-easy-api" ];
     fleet.manualPins.daedalus-edge.containers = [ "daedalus-vpn" ];
     fleet.logStacks.daedalus = [ "daedalus-vpn" ];

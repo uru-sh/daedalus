@@ -9,6 +9,9 @@ import type {
 } from '../../host/controller/generated'
 import { bytes } from '../../lib/format'
 import { dayOf, timeOf } from '../../lib/home'
+import { LOOK } from '../../look/on'
+import { LookHealth } from '../../look/service/health'
+import { LookMadeOf } from '../../look/service/made-of'
 import { fetchCopies, fetchHealth, fetchRuns } from '../../server/runs'
 import { Ago } from '../ago'
 import { NoRows } from '../home/rows'
@@ -78,6 +81,25 @@ export function Health({
 }) {
   const h = useHealth(asked)
   const now = useNow(false) ?? Date.now()
+  if (LOOK)
+    return (
+      <LookHealth
+        asked={asked.probe !== null}
+        health={h}
+        charts={CHARTS}
+        runs={runs}
+        copies={copies}
+        copyRows={(copies?.places ?? []).map((p) => ({
+          key: `${p.what} ${p.dataset ?? ''} ${p.paths.join()}`,
+          name: keeps(p, copies?.places ?? []),
+          says: plain(p.says),
+          title: whereOf(p),
+        }))}
+        says={plain}
+      >
+        {children}
+      </LookHealth>
+    )
   const v = h.value
   const bad = v?.days.filter((d) => d.went === 'short' || d.went === 'long') ?? []
   const restarts = (runs ?? []).reduce((n, r) => n + r.restarts, 0)
@@ -214,6 +236,9 @@ const plain = (says: string) =>
     .replace(/ in [\w-]+\/\S+/, '')
     .replace(/\.$/, '')
 
+const whereOf = (p: Place): string =>
+  [...p.paths, p.dataset, p.mirror].filter((x) => x !== null).join('\n')
+
 const KEEPS: Record<Place['what'], string> = {
   files: 'Its files',
   library: 'Its library',
@@ -237,7 +262,7 @@ function Copies({ places }: { places: readonly Place[] }) {
           <div
             key={`${p.what} ${p.dataset ?? ''} ${p.paths.join()}`}
             className={FACT}
-            title={[...p.paths, p.dataset, p.mirror].filter((x) => x !== null).join('\n')}
+            title={whereOf(p)}
           >
             <dt>{keeps(p, places)}</dt>
             <dd className="m-0 text-muted-foreground">{plain(p.says)}</dd>
@@ -268,6 +293,7 @@ export function MadeOf({ runs }: { runs: readonly Run[] | null }) {
       ),
     [runs],
   )
+  if (LOOK) return <LookMadeOf runs={runs} says={plain} />
   if (runs !== null && runs.length === 0) return null
   return (
     <Section

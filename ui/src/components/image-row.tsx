@@ -5,6 +5,7 @@ import { cn } from '../lib/cn'
 import type { UpdateRow, UpdateVerdict } from '../lib/dashboard/update-rows'
 import { DASH } from '../lib/format'
 import { errorText } from '../lib/redact'
+import { BEHIND } from '../lib/tone'
 import { plain } from '../lib/updates'
 import { fetchUpdateNotes } from '../server/updates'
 import { ManualFacts, type Notes, NotesPanel } from './image-row-parts'
@@ -33,8 +34,8 @@ import { Chip, type Tone } from './viz'
 // once — the budget spend that keeps notes out of the rows' own loader.
 
 const VERDICT: Record<UpdateVerdict, { label: string; tone: Tone }> = {
-  'tag-moved': { label: 'New build', tone: 'warn' },
-  'newer-tag': { label: 'Newer version', tone: 'warn' },
+  'tag-moved': { label: 'New build', tone: BEHIND },
+  'newer-tag': { label: 'Newer version', tone: BEHIND },
   current: { label: 'Up to date', tone: 'ok' },
   unknown: { label: 'Not known', tone: 'muted' },
 }

@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
+import { either } from '../../look/on'
 import { Section } from '../viz'
 
 // The last block of a page, "Parts and logs". A page's boards say what they are made of where they
@@ -40,8 +41,11 @@ function useSlot(slot: Slot) {
 }
 
 /** One part of the state line: a dot stands after it only when it says something and more follows. */
-export const STATE =
-  "inline-flex min-w-0 flex-wrap items-center gap-x-2 text-balance empty:hidden after:text-faint [:root:has(#everything_li)_&:not(:empty)]:after:content-['·'] max-rail:mr-1 max-rail:after:hidden!"
+export const STATE = cn(
+  "inline-flex min-w-0 flex-wrap items-center gap-x-2 text-balance empty:hidden after:text-faint [:root:has(#everything_li)_&:not(:empty)]:after:content-['·'] max-rail:mr-1 max-rail:after:hidden!",
+  // Beside a page's actions the line breaks before the dot: then it says nothing.
+  either('', 'max-[62.5rem]:mr-1 max-[62.5rem]:after:hidden!'),
+)
 
 /** Where the state line lands: a child of the page's head. */
 export function StateSlot() {
@@ -61,7 +65,7 @@ export function PartsBlock() {
       place="parts"
       className="mt-11 [&:not(:has(li))]:hidden"
     >
-      <div className="[clip-path:inset(1px_-12px_0_-12px)]">
+      <div className={either('[clip-path:inset(1px_-12px_0_-12px)]', '')}>
         {GROUPS.map((g) => (
           <Group key={g} of={g} />
         ))}

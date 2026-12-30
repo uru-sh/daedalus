@@ -5,6 +5,7 @@ import type { Owner } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
 import { either } from '../../look/on'
+import { ALL } from '../../look/part'
 import { AppIcon } from '../controls'
 import { IconTile } from '../icon-tile'
 import { Coming } from '../together'
@@ -68,21 +69,36 @@ export function Row({
       {face}
       <span
         className={cn(
-          'flex min-w-0 flex-1 gap-3.5 max-rail:block',
-          more === undefined ? 'items-baseline' : 'items-center py-2 max-rail:py-0',
+          either(
+            cn(
+              'flex min-w-0 flex-1 gap-3.5 max-rail:block',
+              more === undefined ? 'items-baseline' : 'items-center py-2 max-rail:py-0',
+            ),
+            'block min-w-0 flex-1',
+          ),
         )}
       >
         <b
           className={cn(
-            'max-w-[60%] flex-none truncate font-semibold max-rail:block max-rail:max-w-none max-rail:min-w-0 max-rail:whitespace-normal max-rail:[overflow-wrap:anywhere]',
-            tight
-              ? 'min-w-[88px]'
-              : 'min-w-[136px] @min-[44rem]/board:w-[220px] @min-[44rem]/board:whitespace-normal',
+            either(
+              cn(
+                'max-w-[60%] flex-none truncate font-semibold max-rail:block max-rail:max-w-none max-rail:min-w-0 max-rail:whitespace-normal max-rail:[overflow-wrap:anywhere]',
+                tight
+                  ? 'min-w-[88px]'
+                  : 'min-w-[136px] @min-[44rem]/board:w-[220px] @min-[44rem]/board:whitespace-normal',
+              ),
+              'block font-medium [overflow-wrap:anywhere] rail:truncate',
+            ),
           )}
         >
           {name}
         </b>
-        <span className="min-w-0 flex-1 text-muted-foreground max-rail:text-ui">
+        <span
+          className={either(
+            'min-w-0 flex-1 text-muted-foreground max-rail:text-ui',
+            'block min-w-0 text-muted-foreground text-note',
+          )}
+        >
           <span className="block truncate max-rail:line-clamp-2 max-rail:text-balance max-rail:whitespace-normal">
             {what}
           </span>
@@ -122,7 +138,7 @@ export function Row({
 
 export function Rows({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <ul className="-my-1 m-0 list-none p-0" aria-label={label}>
+    <ul className={either('-my-1 m-0 list-none p-0', 'm-0 list-none p-0')} aria-label={label}>
       {children}
     </ul>
   )
@@ -158,7 +174,10 @@ export function AllLink({ to, children }: { to: NavigateOptions; children: React
   return (
     <Link
       {...to}
-      className="relative font-medium text-muted-foreground no-underline before:absolute before:-inset-x-2 before:-inset-y-3 hover:text-foreground hover:no-underline"
+      className={either(
+        'relative font-medium text-muted-foreground no-underline before:absolute before:-inset-x-2 before:-inset-y-3 hover:text-foreground hover:no-underline',
+        ALL,
+      )}
     >
       {children}
     </Link>

@@ -16,6 +16,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import type { CommitGap, VersionGap } from '../lib/dashboard/github'
 import { dated } from '../lib/home'
+import { BEHIND } from '../lib/tone'
 import { OutIcon } from './out-icon'
 import { ChangesPart, useFolds } from './parts'
 import { In } from './service/parts'
@@ -53,7 +54,7 @@ export function VersionAside({ version, behind }: { version: string | null; behi
       {behind === undefined ? null : behind === 0 ? (
         <span>Up to date</span>
       ) : (
-        <Chip tone="warn">{behind} behind</Chip>
+        <Chip tone={BEHIND}>{behind} behind</Chip>
       )}
     </span>
   )

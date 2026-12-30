@@ -10,10 +10,12 @@ import { Section } from '../components/viz'
 import { called } from '../lib/called'
 import { ownerTo, UNREAD } from '../lib/home'
 import { allPages } from '../lib/places'
+import { LookAlerts } from '../look/happened/alerts'
+import { either } from '../look/on'
 
 // What is wrong now, what is muted on purpose, and what could not be read.
 
-export const Route = createFileRoute('/problems')({ component: Problems })
+export const Route = createFileRoute('/problems')({ component: either(Problems, LookAlerts) })
 
 function Problems() {
   const modules = useModules()

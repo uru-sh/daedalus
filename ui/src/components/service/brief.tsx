@@ -8,7 +8,6 @@ import { sayOf } from '../../lib/log-lines'
 import type { LogSource } from '../../lib/log-source'
 import { type ModuleWeb, webPublicAfter } from '../../lib/module-switch'
 import type { Service } from '../../lib/services'
-import { numberOf, shortOf } from '../../lib/updates'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { Ago } from '../ago'
 import { NoRows } from '../home/rows'
@@ -17,7 +16,7 @@ import { useNow } from '../poll'
 import { serviceTo } from '../shell/open'
 import { useWait } from '../together'
 import { Chip, Dot, type DotState } from '../viz'
-import { ownPart, useLong, versionsOf } from './changed'
+import { ownPart, useLong, versionsOf, versionWords } from './changed'
 import { DETAIL_ROW, Detail, DetailRow, Details, Reading } from './detail'
 import { type Asked, useHealth } from './health'
 
@@ -91,11 +90,8 @@ function Changed({
     <Detail title="What changed" to={to} all="Versions and notes">
       {updates === null && past === undefined && <NoRows failed={failed} n={2} />}
       {versions.map((r) => {
-        const newer = r.verdict === 'newer-tag' || r.verdict === 'tag-moved'
-        const next = r.verdict === 'newer-tag' ? r.freshness?.newerTag : r.freshness?.remoteVersion
-        // What the server builds itself has the number of what it is built on.
-        const base = r.image?.split('/').at(-1)?.split(':')[0] ?? ''
-        const onBase = r.running.version === null && base !== '' && !containers.includes(base)
+        const v = versionWords(r, containers)
+        const onBase = v.base !== null
         return (
           <Link
             key={r.container}
@@ -105,9 +101,7 @@ function Changed({
           >
             <span className="flex min-w-0 items-center gap-2.5 max-rail:flex-wrap max-rail:gap-y-0">
               <b className="truncate font-semibold tabular-nums">
-                {onBase
-                  ? `Built on ${base} ${numberOf(r.tag ?? '')}`
-                  : shortOf(r.running.version ?? r.tag ?? 'No number')}
+                {onBase ? `Built on ${v.base ?? ''} ${v.runs}` : v.runs}
               </b>
               {!onBase && (
                 <Chip className={versions.length > 1 ? 'max-rail:hidden' : undefined}>Running</Chip>
@@ -117,11 +111,11 @@ function Changed({
               )}
             </span>
             <span className="flex-none text-muted-foreground tabular-nums">
-              {newer
-                ? next == null
+              {v.newer
+                ? v.next === null
                   ? 'A newer one is ready'
-                  : `${shortOf(next)} is ready`
-                : r.verdict === 'current'
+                  : `${v.next} is ready`
+                : v.newest
                   ? 'The newest'
                   : ''}
             </span>

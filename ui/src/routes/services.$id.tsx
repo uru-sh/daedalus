@@ -29,6 +29,11 @@ import { isDrawn, moduleById } from '../lib/modules/registry'
 import { servicesOf } from '../lib/places'
 import { SERVICES, type Service } from '../lib/services'
 import { useSettled } from '../lib/settled'
+import { LOOK } from '../look/on'
+import { LookServiceHead } from '../look/service/head'
+import { LookServicePage } from '../look/service/page'
+import { useRefused } from '../look/service/refused'
+import { LookServiceSoon } from '../look/service/soon'
 import type { UpdatesData } from '../modules/system/data/updates'
 import { fetchModuleBoards, fetchModuleSwitchFn } from '../server/modules'
 
@@ -84,8 +89,25 @@ async function switchedOff(id: string): Promise<{ sw: ModuleSwitch; s: Service }
   return { sw, s: s ?? { id, name: id, line: '', page: '', module } }
 }
 
+const OFF = 'Off. Its data is still here, and it starts again when you switch it on.'
+
 function SwitchedOff({ sw, s }: { sw: ModuleSwitch; s: Service }) {
   const router = useRouter()
+  const form = (
+    <ServiceForm m={sw} name={s.name} web={[]} alone onMoved={() => void router.invalidate()} />
+  )
+  if (LOOK)
+    return (
+      <LookServiceHead
+        at={{ kind: 'service', id: s.id, tab: 'overview' }}
+        id={s.id}
+        name={s.name}
+        line={s.line}
+        wrong={<span className="text-muted-foreground">{OFF}</span>}
+      >
+        {form}
+      </LookServiceHead>
+    )
   return (
     <Hero
       at={{ kind: 'service', id: s.id, tab: 'overview' }}
@@ -94,10 +116,10 @@ function SwitchedOff({ sw, s }: { sw: ModuleSwitch; s: Service }) {
       line={s.line}
       state={{
         dot: 'off',
-        says: 'Off. Its data is still here, and it starts again when you switch it on.',
+        says: OFF,
       }}
     >
-      <ServiceForm m={sw} name={s.name} web={[]} alone onMoved={() => void router.invalidate()} />
+      {form}
     </Hero>
   )
 }
@@ -146,6 +168,40 @@ function Shown({ service: s, sw, boards, updates }: Data) {
   const asked = { probe: web[0]?.name ?? null, containers }
   const said = useSettled('updates', updates ?? NONE) as ModulePayload | null | undefined
   const news = (said?.data as UpdatesData | undefined) ?? null
+  const refused = useRefused(updates)
+  if (tab === 'overview' && LOOK)
+    return (
+      <Together
+        key={key}
+        fallback={
+          <LookServiceHead at={at} id={s.id} name={s.name} line={s.line} wrong={null}>
+            <Inside at={at} />
+            <LookServiceSoon own={waits} />
+          </LookServiceHead>
+        }
+      >
+        <LookServicePage
+          s={s}
+          at={at}
+          owner={owner}
+          sw={sw}
+          state={state && { bad: state.dot === 'bad' || state.dot === 'warn', says: state.says }}
+          asked={asked}
+          runs={mine}
+          copies={copied}
+          web={web}
+          updates={news}
+          refused={refused}
+          notYet={notYet(s.module)}
+          own={
+            <>
+              {own}
+              <AppBoards id={s.module} />
+            </>
+          }
+        />
+      </Together>
+    )
   if (tab === 'overview')
     return (
       <ServiceHero s={s} at={at} owner={owner} sw={sw} state={state}>

@@ -801,9 +801,10 @@ fn going_on(o: &Open) -> [BufReader<TcpStream>; 2] {
 fn ends(visits: [BufReader<TcpStream>; 2]) {
     let at = Instant::now();
     for mut visit in visits {
-        let mut rest = Vec::new();
-        if let Err(e) = visit.read_to_end(&mut rest) {
-            assert_eq!(e.kind(), io::ErrorKind::ConnectionReset);
+        let mut rest = [0; 4096];
+        // A stream that goes on would be read without end.
+        while matches!(visit.read(&mut rest), Ok(1..)) {
+            assert!(at.elapsed() < Duration::from_secs(2), "it goes on");
         }
     }
     assert!(at.elapsed() < Duration::from_secs(2), "{:?}", at.elapsed());
@@ -824,6 +825,42 @@ fn closed_is_closed_at_once() {
     // Opened again: with the same key.
     assert_eq!(o.front.open_address("photos").unwrap(), o.key);
     o.takes("opened again", &o.get("/", ""));
+}
+
+/// Between the yes and the app's first byte.
+#[test]
+fn closed_while_the_app_is_reached_asks_it_nothing() {
+    let photos = app("photos");
+    let own = Arc::<OnceLock<Arc<Front>>>::default();
+    let closes = own.clone();
+    let mut f = Front::new(Ways {
+        caller: Box::new(|_, _| None),
+        allowed: Box::new(Allowed::default),
+        tunnel: Box::new(|| Allowed {
+            peers: vec![TUNNEL],
+        }),
+        app: Box::new(move |at| {
+            let _ = closes.get().unwrap().close_address("photos");
+            to_app(at)
+        }),
+        away: Box::new(|a| Err(Why::NoHome(a.name.clone()))),
+        computer: "desk".into(),
+    });
+    let file = std::env::temp_dir().join(format!("daedalus-race-{}.json", std::process::id()));
+    f.file = OnceLock::from(file.clone());
+    f.here(vec![keyed("photos", &photos)]);
+    let f = Arc::new(f);
+    assert!(own.set(f.clone()).is_ok());
+    let key = f.open_address("photos").unwrap();
+    let mut to = knock_as(&f, Some(TUNNEL));
+    let text = from(NAME, "POST /", &format!("X-Door-Key: {key}\r\nContent-Length: 0\r\n"));
+    to.write_all(text.as_bytes()).unwrap();
+    let mut said = Vec::new();
+    let _ = to.read_to_end(&mut said);
+    assert!(said.is_empty());
+    let asked = photos.asked.recv_timeout(Duration::from_millis(300));
+    assert!(asked.is_err(), "{asked:?}");
+    let _ = std::fs::remove_file(file);
 }
 
 #[test]

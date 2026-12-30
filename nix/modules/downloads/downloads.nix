@@ -135,6 +135,7 @@ in
       # the stable line once v3.42.0, a stable cut from master, is released.
       fleet.gluetun.image = config.fleet.images.gluetun;
       fleet.gluetun.exporterImage = config.fleet.images.gluetun-exporter;
+      fleet.gluetun.authConfig = config.fleet.modules.downloads.authConfig;
     }
     (lib.mkIf config.fleet.modules.downloads.enable (
       lib.mkMerge [

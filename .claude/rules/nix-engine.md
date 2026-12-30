@@ -247,7 +247,9 @@ this tree has.)
   bubble to the front), so a module that imported its siblings would
   reorder a host's unit dependencies. A module's parts imported today stay as
   they are; new files stand beside it instead.
-- **`platform/` modules carry no enable switch** — they are the base.
+- **`platform/` is the base: on, without a switch.** The few parts that change what a host does
+  outside itself have one, off by default (`fleet.ddns`, `fleet.vpnLinks`,
+  `fleet.dockerHubMirror`).
   `stacks/daedalus` is behind `fleet.modules.daedalus.enable`. `options`
   blocks are never gated; only `config` is.
 - **The control plane never reaches into a stack.** What a stack shows it
@@ -272,7 +274,7 @@ this tree has.)
 - **`host/*.sh` are the privileged half.** A root verb's script runs
   when the root helper starts its unit (`fleet.daedalus.rootVerbs`,
   `root-helper.nix`); timers run the snapshots. The app's side of each
-  verb is in `ui/src/host/`; both ship in the same engine rev, so a
+  verb is in `agent/src/controller/root/`; both ship in the same engine rev, so a
   verb's contract changes in both places in one commit.
 - **Every commit moves the whole input.** A host sees this repo as one
   store path, and a module that embeds a path into it (`${./host/x.sh}`,
@@ -303,9 +305,9 @@ in the commit, and prefer a second commit for it so the move itself gates
 identical.
 
 **Where it goes.** `nix/modules/<id>/<id>.nix`, assets in
-`nix/modules/<id>/assets/`, one line per FILE in `flake.nix`'s
-`catalogModules` (a multi-file stack lists each file; a module never
-imports its siblings — §6). The switch `fleet.modules.<id>.enable` moves
+`nix/modules/<id>/assets/`. The folder is read: `module.json` says what the app is and
+`module.nix` imports its code, so no list names it. A user number of its own is a row of
+`fleet.userNumbers` in that `module.nix`. The switch `fleet.modules.<id>.enable` moves
 with it and **defaults to `false` here** (it defaulted to `true` in the
 host): `nixosModules.default` imports the whole catalog, and a stranger
 must not get forty services for importing the engine. The host turns it on

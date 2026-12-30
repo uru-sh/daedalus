@@ -186,7 +186,7 @@ in
       # it mid-save at reboot, so live players lose progress since the last
       # periodic save.
       extraOptions = [
-        "--stop-timeout=30"
+        "--stop-timeout=60"
       ];
 
     };

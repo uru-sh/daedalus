@@ -17,6 +17,10 @@ Photo backup, with search by content and faces.
 - **Its own nightly copy of the database fails on Postgres 19** with 3.4.3 ("Unsupported PostgreSQL version"), and nothing
   says so but its log. Immich 4 takes 19 (`database-backup.service.ts`).
 
+- **A release may lack the `-openvino` image of machine learning** (it happened once:
+  https://github.com/immich-app/immich/issues/33470). The two move together, so the update is then
+  refused: wait for the image.
+
 ## Decided
 
 - Its own Postgres, outside the shared cluster: it needs the vchord extension, which only its image has.
@@ -27,9 +31,6 @@ Photo backup, with search by content and faces.
 ## Hacks
 
 - `IMMICH_HOST` is `0.0.0.0`: on the default `::` the metrics answer every request with 400.
-- Machine learning may stand on an older version than the server: one release had no `-openvino`
-  image (https://github.com/immich-app/immich/issues/33470). v3.4.3 has it again. Once both are on
-  one version, set `lockstep = [ "immich-machine-learning" ]` in `fleet.imageUpdates.immich`.
 
 ## Waiting
 

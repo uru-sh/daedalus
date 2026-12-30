@@ -31,7 +31,7 @@ let
   # through fleet.versionPins below — keep each on its own line in exactly
   # this shape, which is how daedalus's version-update agent finds them.
   mcVersion = "26.3";
-  paperBuild = "277";
+  paperBuild = "278";
 
   port = config.fleet.allocations.tcp "minecraft";
   worldDir = appFolder "minecraft" "data";

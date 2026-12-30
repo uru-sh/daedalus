@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Uru: a private cloud on a computer you own</title>
+    <meta name="description" content="Uru runs apps on a computer you own, and opens them on your phone. Free and open source, for Mac and Linux.">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="canonical" href="{site}">
+    <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#191a1f" media="(prefers-color-scheme: dark)">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Uru">
+    <meta property="og:url" content="{site}">
+    <meta property="og:title" content="Turn a computer you own into a private cloud">
+    <meta property="og:description" content="Uru runs apps on a computer you own, and opens them on your phone.">
+    <meta property="og:image" content="{site}/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:alt" content="{ogAlt}">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preload" href="../../look/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <script>{guess}</script>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <div class="top">
+      <div class="scene" id="scene"></div>
+      <noscript><picture class="scene">
+        <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="./still/phone-night.webp 0.5x">
+        <source media="(max-width: 700px)" srcset="./still/phone-day.webp 0.5x">
+        <source media="(prefers-color-scheme: dark)" srcset="./still/wide-night.webp 0.5x">
+        <img class="still" srcset="./still/wide-day.webp 0.5x" alt="{ogAlt}">
+      </picture></noscript>
+      <header>
+        <a href="/" class="name">{name}</a>
+        <nav aria-label="Main">
+          <a href="#apps">Apps</a>
+          <a href="#how">How it works</a>
+          <a href="/docs">Docs</a>
+          <a href="{repo}">Source</a>
+        </nav>
+      </header>
+      <section class="hero">
+        <h1><span data-words>Turn a computer you own into a private cloud</span></h1>
+        <p class="lead"><span data-words>Uru runs apps on a computer you own, and opens them on your phone.</span></p>
+        <div class="get">
+          <div class="split-button">
+            <div class="downloads">{downloads}</div>
+            <details class="others">
+              <summary class="button" aria-label="Other systems" title="Other systems"><svg width="10" height="6" viewBox="0 0 5 3" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 0h1v1h-1zM1 1h1v1h-1zM2 2h1v1h-1zM3 1h1v1h-1zM4 0h1v1h-1z"/></svg></summary>
+              <ul>{systems}</ul>
+            </details>
+          </div>
+          <p class="muted free"><span data-words class="on-windows">A Windows PC joins a home that runs on a Mac or Linux.</span><span data-words class="on-others">Free and open source.</span></p>
+          <ul class="phones" aria-label="For the phone">{phones}</ul>
+          <p class="muted on-phone"><span data-words>Uru itself is installed on a computer.</span></p>
+        </div>
+      </section>
+    </div>
+
+    <main>
+      <section class="split" id="apps">
+        <div>
+          <h2>Apps you know, on your own disk</h2>
+          <p>Photos, films, files, notes, a chat with an AI model. Pick one and Uru installs it, keeps it up to date, and puts the old version back if a new one does not start.</p>
+          <p class="muted">Most are open source, and nearly all are made by others. Uru runs them. It does not change them.</p>
+          <p><a class="link" href="/integrations">All apps and services</a></p>
+        </div>
+        <ul class="apps">{apps}</ul>
+      </section>
+
+      <section class="split" id="how">
+        <h2>How it works</h2>
+        <ol class="rows">
+          <li><b>Install Uru on one computer</b><span>A Mac with Apple silicon and macOS 26, or a Linux computer. No account, and nothing to rent.</span></li>
+          <li><b>Pick an app</b><span>Uru downloads it and runs it there. What you put in the app stays on that computer’s disk.</span></li>
+          <li><b>Open it on your phone</b><span>Scan a code once with the iPhone app. After that your apps open on the phone, at home and away.</span></li>
+        </ol>
+      </section>
+
+      <section class="home">
+        <div class="shot" role="img" aria-label="The Home page of Uru: 24 apps are running on four computers, three of them on and one asleep.">
+          <div class="window" aria-hidden="true">
+            <div class="side">
+              <span class="name">{name}</span>
+              <span class="on">{icon:home}Home</span>
+              <span>{icon:apps}Apps<em>24</em></span>
+              <span>{icon:computers}Computers<em>4</em></span>
+              <span>{icon:updates}Updates<em>7</em></span>
+              <span>{icon:alerts}Alerts</span>
+              <span>{icon:activity}Activity</span>
+            </div>
+            <div class="page">
+              <div class="scene" id="home-scene"></div>
+              <div class="head"><p class="h1"><span data-home-words>Home</span></p><p><span data-home-words>24 apps are running.</span></p><p class="muted"><span data-home-words>7 updates are ready.</span></p></div>
+              <p class="h3">Apps</p>
+              <div class="shelf">{shelf}</div>
+              <p class="h3">Computers</p>
+              <div class="computers">
+                <p><span>Attic</span>{bar:0.45}<span class="muted">9.8 of 22 TB</span></p>
+                <p><span>Studio</span>{bar:0.31}<span class="muted">610 GB of 2 TB</span></p>
+                <p><span>MacBook Air</span>{bar:0.37}<span class="muted">188 of 512 GB</span></p>
+                <p><span>Den</span>{bar:0.7:off}<span class="muted">Asleep</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="beside">
+          <h2>One window for each computer</h2>
+          <p>Start with the laptop you have. Add an old PC, a Mac mini or a server when you want one. The house in the picture has a window for each of them: lit while it is on, dark while it is asleep.</p>
+          <div class="windows">
+            <figure><div data-on="1"></div><figcaption>One computer</figcaption></figure>
+            <figure><div data-on="110"></div><figcaption>Three, one asleep</figcaption></figure>
+            <figure><div data-on="111011"></div><figcaption>Six, one asleep</figcaption></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="split">
+        <h2>What else it does</h2>
+        <dl class="rows">
+          <div><dt>Away from home</dt><dd>Your apps open from anywhere, through a tunnel and under a domain of your own. You open nothing on your router.</dd></div>
+          <div><dt>AI on your own hardware</dt><dd>Run a model on the computer with the best graphics card, and use it from the others.</dd></div>
+          <div><dt>One address for your assistant</dt><dd>Connect Claude, or another one, once. It can then use the apps you allow.</dd></div>
+          <div><dt>Passkeys</dt><dd>You sign in with your fingerprint, your face or the computer’s password.</dd></div>
+          <div><dt>Apps you write</dt><dd>Push to GitHub, and a computer of yours builds the app and puts it online.</dd></div>
+        </dl>
+      </section>
+
+      <section class="split">
+        <h2>What it does not do yet</h2>
+        <dl class="rows">
+          <div><dt>It does not copy your data to another place.</dt><dd>An app lives on the computer it runs on. Keep your own copies.</dd></div>
+          <div><dt>An app stops when its computer sleeps.</dt><dd>A computer that is always on solves it.</dd></div>
+          <div><dt>The phone apps are not out yet.</dt><dd>The one for iPhone is coming to the App Store, the one for Android is in the works.</dd></div>
+          <div><dt>A Windows PC does not run apps.</dt><dd>It can join as a second computer.</dd></div>
+        </dl>
+      </section>
+
+      <section class="split" id="get">
+        <div>
+          <h2>Get Uru</h2>
+          <p>It is free, and the source is on <a class="link" href="{repo}">GitHub</a>.</p>
+        </div>
+        <dl class="rows wide">
+          <div><dt>Mac</dt><dd><a class="button quiet" href="{dmg}">{icon:mac}Download</a><span class="muted">Apple silicon, macOS 26. On the disk it is still called {app}.</span></dd></div>
+          <div><dt>Linux</dt><dd><a class="button quiet" href="{releases}">{icon:linux}Download</a><code>curl -fsSL {site}/install.sh | sudo sh</code><span class="muted">Ubuntu 24.04 or newer, or Debian 13 or newer.</span></dd></div>
+          <div><dt>Windows</dt><dd><a class="button quiet" href="{releases}">{icon:windows}Download</a><span class="muted">Joins a home that is already there. <a href="/docs#computers">How to add it</a></span></dd></div>
+          <div><dt>NixOS server</dt><dd><span>Set up from a repository of your own. <a class="link" href="/docs#box">The setup notes</a></span></dd></div>
+        </dl>
+      </section>
+    </main>
+
+    <footer>
+      <p class="muted">The urú is a small brown bird of South American forests. One sings, and the rest of the group answers.</p>
+      <nav aria-label="More"><a href="/docs">Docs</a><a href="/integrations">Integrations</a><a href="{repo}">GitHub</a><a href="{repo}/blob/main/LICENSE">MIT license</a></nav>
+    </footer>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

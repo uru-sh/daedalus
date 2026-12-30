@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 # version: the script itself finds the newest release. Copied from agent/, never committed here.
 cp ../agent/install.ps1 ../agent/install.sh public/
 pnpm build
-# The landing (public/landing) is the front page.
-grep -q "Your next computer is all" dist/client/index.html
-for f in landing/{page,birds,hill,links,qr}.js integrations/index.html docs/index.html install.ps1 install.sh; do
+# The front page is a build of its own (vite.landing.ts).
+grep -q "Turn a computer you own" dist/client/index.html
+for f in integrations/index.html docs/index.html install.ps1 install.sh; do
   test -f "dist/client/$f" || { echo "dist/client/$f is not there" >&2; exit 1; }
 done

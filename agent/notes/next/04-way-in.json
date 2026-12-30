@@ -1,0 +1,1 @@
+{ "kind": "new", "text": "On NixOS, the server can keep answering on the VPN when the VPN app is down, so you can still get in to repair it. Off until you turn it on." }

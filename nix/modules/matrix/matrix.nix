@@ -57,6 +57,7 @@
 let
   cfg = config.fleet.modules.matrix;
   serverName = config.fleet.baseDomain;
+  inherit (config.fleet) userNumbers;
   operator = config.fleet.operator.user;
   operatorMxid = "@${operator}:${serverName}";
   # The MCP servers' account. matrix-status invites it to every chat, with the
@@ -102,10 +103,10 @@ let
 
   # Container uids, each its own host uid (99999 + n); the fence names them.
   uids = {
-    bridge = 2011; # mautrix-whatsapp
-    status = 2012;
-    linkedin = 2013; # mautrix-linkedin
-    synapse = 2014;
+    bridge = userNumbers.matrix-whatsapp.number;
+    status = userNumbers.matrix-status.number;
+    linkedin = userNumbers.matrix-linkedin.number;
+    synapse = userNumbers.matrix-synapse.number;
   };
 
   # Where the bearer litellm presents is rendered (mkSecretRender).
@@ -117,7 +118,7 @@ let
   # its own network's chats only (MATRIX_NETWORK), signs in as its own device,
   # and takes its own bearer, so a key granted one network opens nothing else.
   mcp = {
-    uid = 2015;
+    uid = userNumbers.matrix-mcp.number;
     port = 8080;
     network = "matrix-mcp";
     subnet = config.fleet.allocations.subnets."matrix-mcp";

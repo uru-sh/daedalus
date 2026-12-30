@@ -30,10 +30,10 @@ import { AppRow, AppTile, Shot, type Thing } from './tile'
 // the page, and "As a list" says more of each.
 
 const GRID =
-  'm-0 grid list-none grid-cols-4 gap-x-6 gap-y-[26px] p-0 @max-[60rem]/page:grid-cols-3 @max-[44rem]/page:grid-cols-2 max-rail:grid-cols-1 max-rail:gap-0'
+  'm-0 grid list-none grid-cols-1 p-0 rail:grid-cols-2 rail:gap-x-6 rail:gap-y-[26px] rail:@min-[44rem]/page:grid-cols-3 rail:@min-[60rem]/page:grid-cols-4'
 /** Your own as they look when they are open. */
 const SHOTS =
-  'm-0 grid list-none grid-cols-4 gap-x-6 gap-y-[26px] p-0 @max-[60rem]/page:grid-cols-3 @max-[44rem]/page:grid-cols-2 max-rail:gap-x-3.5'
+  'm-0 grid list-none grid-cols-2 gap-x-3.5 gap-y-[26px] p-0 rail:gap-x-6 @min-[44rem]/page:grid-cols-3 @min-[60rem]/page:grid-cols-4'
 
 export function LookApps({
   group,
@@ -285,12 +285,12 @@ function Groups({
     ...groups.map((g) => ({ ...g, n: counts.get(g.id) ?? 0 })),
   ]
   return (
-    <div className="relative mb-7 flex items-start gap-6 max-rail:mb-3">
+    <div className="relative mb-7 flex items-start gap-6 shadow-[inset_0_-1px_0_var(--line)] max-rail:-mr-5 max-rail:mb-3">
       <nav
         ref={nav}
         onScroll={edges.onScroll}
         aria-label="Which apps"
-        className={cn(TAB_ROW, edges.className)}
+        className={cn(TAB_ROW, 'mb-0 shadow-none max-rail:mr-0', edges.className)}
       >
         {tabs.map((g) => (
           <Link
@@ -302,14 +302,14 @@ function Groups({
             activeProps={{}}
             data-tab={g.id ?? 'all'}
             aria-current={g.id === group ? 'page' : undefined}
-            className={cn(TAB, 'gap-1.5', g.id === group && TAB_ON)}
+            className={cn(TAB, 'gap-1', g.id === group && TAB_ON)}
           >
             {g.label}
             <span className="text-muted-foreground">{g.n}</span>
           </Link>
         ))}
       </nav>
-      <span className="flex flex-none items-baseline gap-5 self-stretch text-note shadow-[-24px_-1px_0_var(--line)_inset] max-rail:shadow-none">
+      <span className="flex flex-none items-baseline gap-5 text-note leading-5 max-rail:pr-5">
         {end}
       </span>
     </div>
@@ -338,12 +338,15 @@ function Nothing({ asked }: { asked: string }) {
 export function LookAppsSoon() {
   return (
     <>
-      <AppsTop line={<Open w={210} h={12} className="mt-1.5" />} />
+      <AppsTop
+        line={<Open w={210} h={12} className="mt-1.5" />}
+        find={<Open w={220} h={36} className="max-rail:w-full! max-rail:flex-1" />}
+      />
       <div
         aria-hidden="true"
         className="mb-7 flex gap-[22px] overflow-hidden pb-[11px] shadow-[inset_0_-1px_0_var(--line)] max-rail:mb-3"
       >
-        {GROUPS.slice(0, 6).map((g) => (
+        {[{ id: 'all', label: 'All' }, ...GROUPS.slice(0, 6)].map((g) => (
           <span key={g.id} className="flex-none text-ui text-muted-foreground">
             {g.label}
           </span>

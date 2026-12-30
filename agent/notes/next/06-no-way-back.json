@@ -1,0 +1,1 @@
+{ "kind": "before", "text": "On NixOS, do not go back to an older system after this update: it does not know any more which apps run on your other computers." }

@@ -196,18 +196,19 @@ def out_of_memory(m):
     m.succeed(podman(f"{kept} run --detach --name=light --network=none --memory=64m --memory-swap=64m "
                      f"--entrypoint=sh {image} -c {script}"))
 
-    def asked():
-        m.wait_until_succeeds(podman("wait light"), timeout=60)
+    def asked(times):
+        # `podman wait` of 4.9 is back before the end is written down.
+        ends = (f"{kept} events --stream=false --since={since} --filter=container=light "
+                "--filter=event=died --format={{.ContainerExitCode}}")
+        m.wait_until_succeeds(f"test $({podman(ends)} | wc -w) = {times}", timeout=60)
         flag = m.succeed(podman("container inspect --format={{.State.OOMKilled}} light")).strip()
-        ends = m.succeed(podman(f"{kept} events --stream=false --since={since} --filter=container=light "
-                                "--filter=event=died --format={{.ContainerExitCode}}")).split()
-        return flag, ends
+        return flag, m.succeed(podman(ends)).split()
 
-    was = asked()
+    was = asked(1)
     print("ran out of memory:", was)
     assert was == ("true", ["137"]), was
     m.succeed(podman(f"{kept} start light"))
-    was = asked()
+    was = asked(2)
     print("then ended by itself:", was)
     assert was[1] == ["137", "7"], was
     m.succeed(podman("rm light"))

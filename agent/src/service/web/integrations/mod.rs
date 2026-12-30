@@ -6,6 +6,9 @@
 //! (games.rs), which hand each message to its integration's `Part`.
 //!
 //! The rest of this file is what a folder may use of the controller.
+//! No folder has to: what none of them uses is not a mistake.
+#![allow(unused_imports)]
+
 use crate::integrations::{find, Integration, ALL};
 use anyhow::{Context as _, Result};
 use daedalus_store::{history::Table, Store};

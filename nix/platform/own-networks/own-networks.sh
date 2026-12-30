@@ -15,6 +15,7 @@
 #
 # Parameters: LIST, PODMAN, SHUT (shut.sh), LOCK (a file).
 runs() { [ "$("$PODMAN" container inspect --format '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+# shellcheck disable=SC2016  # podman reads the template, not the shell
 is_on() {
   "$PODMAN" container inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$2" |
     grep -qxF -- "$1"
@@ -48,10 +49,10 @@ flags)
   while read -r what net who address names; do
     [ "$what" = join ] && [ "$who" = "$2" ] || continue
     grep -qxF -- "$net" <<<"$there" || continue
-    words=
-    [ "$address" = - ] || words+=",ip=$address"
-    [ "$names" = - ] || words+=",alias=${names//,/,alias=}"
-    echo "--network=$net${words:+:${words#,}}"
+    options=
+    [ "$address" = - ] || options+=",ip=$address"
+    [ "$names" = - ] || options+=",alias=${names//,/,alias=}"
+    echo "--network=$net${options:+:${options#,}}"
   done <"$LIST"
   ;;
 clean)

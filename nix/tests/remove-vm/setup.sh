@@ -59,8 +59,10 @@ PS1= exec /bin/bash --norc /dev/hvc0
 END
 chmod 755 /usr/local/sbin/test-door
 systemctl enable test-door.service
+# A sign-in on either line would hang it up: the shell could say no more errors,
+# and `grep -q` in a file that is not there then says it found it.
 # Nothing of the system's own changes the disk while it is looked at.
-systemctl mask serial-getty@hvc0.service apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer \
+systemctl mask serial-getty@hvc0.service serial-getty@ttyS0.service apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer \
   man-db.timer fstrim.timer e2scrub_all.timer systemd-tmpfiles-clean.timer logrotate.timer
 systemctl set-default multi-user.target
 update-initramfs -c -k all

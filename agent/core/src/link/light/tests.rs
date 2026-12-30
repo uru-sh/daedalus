@@ -15,7 +15,7 @@ fn hello() -> Hello {
         agent_version: "1.0.0".into(),
         os: "ios".into(),
         arch: "aarch64".into(),
-        hostname: "Santiago’s iPhone".into(),
+        hostname: "Ana’s iPhone".into(),
         telemetry: wire::TelemetryLevel::Minimal,
         ..Hello::default()
     }

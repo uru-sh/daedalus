@@ -263,7 +263,7 @@ function Known({ d }: { d: Runners }) {
       )}
       <details className="mt-2 text-ui">
         <summary className="flex min-h-9 cursor-pointer items-center text-muted-foreground max-rail:min-h-11 hover:text-foreground">
-          {`${num(d.registered.length)} projects asked`}
+          {`${num(d.registered.length)} ${either('projects', d.registered.length === 1 ? 'project' : 'projects')} asked`}
         </summary>
         <Facts list rows={d.registered.map((r) => ({ k: r.repo, v: accessWord(r.access) }))} />
       </details>

@@ -201,6 +201,9 @@ struct Modules {
     players: BTreeMap<String, Vec<Player>>,
     #[serde(serialize_with = "ordered", skip_serializing_if = "BTreeMap::is_empty")]
     hidden_projects: BTreeMap<String, Vec<String>>,
+    /// What a person said yes or no to, by module and setting.
+    #[serde(serialize_with = "ordered", skip_serializing_if = "BTreeMap::is_empty")]
+    answers: BTreeMap<String, BTreeMap<String, bool>>,
 }
 
 impl Modules {
@@ -209,6 +212,7 @@ impl Modules {
             && self.web.is_empty()
             && self.players.is_empty()
             && self.hidden_projects.is_empty()
+            && self.answers.is_empty()
     }
     fn normalize(&mut self) -> Option<()> {
         self.web

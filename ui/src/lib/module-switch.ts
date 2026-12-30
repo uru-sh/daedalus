@@ -3,6 +3,8 @@
 // tab and the service dialog import from here; the reads and the writes are
 // the controller's (service/web/site/switches.rs).
 
+import type { Question } from '../host/controller/generated'
+
 /** One published hostname as the operator may move it: null keeps the host's word. */
 export type WebOverride = { label: string | null; public: boolean | null }
 
@@ -42,6 +44,8 @@ export type ModuleSwitch = {
   web: ModuleWeb[]
   /** Where it opens on the home's computers and phones, for one that Daedalus itself opens. */
   opens?: string | undefined
+  /** What it asks before it runs, with what the next Apply would answer. */
+  questions?: Question[] | undefined
 }
 
 /** What the next Apply would publish for one entry: the moved label, else the built one. */

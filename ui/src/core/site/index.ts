@@ -86,6 +86,8 @@ const EDITABLE = [
   'modules.players',
   // The projects a coding-agent server keeps out of its list, worded per project.
   'modules.hiddenProjects',
+  // What was said yes or no to for an app, worded per question.
+  'modules.answers',
   // The accounts besides the owner whose installation of the GitHub App the
   // box trusts, worded per account.
   'github.trustedAccounts',

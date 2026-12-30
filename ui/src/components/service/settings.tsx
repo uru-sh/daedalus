@@ -12,6 +12,7 @@ import { useShown } from '../../lib/shown'
 import { useSite } from '../../lib/site-context'
 import { setModuleEnabledFn, setModuleWebFn } from '../../server/modules'
 import { Segmented } from '../controls'
+import { Questions } from '../placed/questions'
 import { MONO } from '../tokens'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -66,6 +67,7 @@ export function ServiceForm({
   return (
     <div className="-mt-2.5">
       <OnOff m={m} name={name} alone={alone} onMoved={onMoved} />
+      {m.desired && <Asked m={m} onMoved={onMoved} />}
       {web.map((w) => (
         <Web key={w.name} id={m.id} w={w} only={web.length === 1} onMoved={onMoved} />
       ))}
@@ -82,6 +84,28 @@ export function ServiceForm({
         </span>
       </Setting>
     </div>
+  )
+}
+
+/** What it was asked when it was added, answered anew: it changes when you apply. */
+function Asked({ m, onMoved }: { m: ModuleSwitch; onMoved: () => void }) {
+  const { run, busy, error } = useAction()
+  return (
+    <>
+      <Questions
+        all={m.questions ?? []}
+        said={{}}
+        disabled={busy}
+        onSay={(answers) =>
+          run(async () => {
+            const r = await setModuleEnabledFn({ data: { id: m.id, enabled: true, answers } })
+            onMoved()
+            return r
+          })
+        }
+      />
+      <Refused says={error} />
+    </>
   )
 }
 

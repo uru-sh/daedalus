@@ -91,7 +91,7 @@ pub(super) const ACTIONS: &[Action] = &[
         .browser("modules", "fetchProbeHealth")
         .keep(),
     write("modules.set_module_enabled", Owner)
-        .takes("{ id: string; enabled: boolean }")
+        .takes("{ id: string; enabled: boolean; answers?: Record<string, boolean> }")
         .answers("{ ok: true } | { ok: false; reason: string }")
         .browser("modules", "setModuleEnabledFn"),
     write("modules.set_module_web", Owner)

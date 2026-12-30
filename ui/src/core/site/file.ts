@@ -145,6 +145,8 @@ export type SiteDocument = {
     web: Record<string, SiteWebOverride>
     players: Record<string, SitePlayer[]>
     hiddenProjects: Record<string, string[]>
+    /** What a person said yes or no to when they added an app, by setting. */
+    answers?: Record<string, Record<string, boolean>>
   }
 }
 

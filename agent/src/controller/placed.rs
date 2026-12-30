@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::link::Registry;
+use super::questions::Answers;
 use super::rotation::Keys;
 use crate::line::talk;
 use crate::link::wire::NodeState;
@@ -91,6 +92,9 @@ struct Row {
     /// What it runs, to see that the catalog has another now (`mark`).
     #[serde(default)]
     mark: String,
+    /// What a person said yes or no to.
+    #[serde(default)]
+    answers: Answers,
     order: Option<Waiting>,
     /// Why the last choice was refused, in the computer's words.
     #[serde(default)]
@@ -148,6 +152,7 @@ pub struct Placed {
     pub said: Option<String>,
     pub entered: BTreeSet<String>,
     pub mark: String,
+    pub answers: Answers,
 }
 
 pub struct Places {
@@ -167,6 +172,8 @@ pub struct Put {
     pub values: BTreeMap<String, String>,
     /// The person whose computers alone may have it.
     pub only: Option<i64>,
+    /// What the plan was made with.
+    pub answers: Answers,
 }
 
 /// What an app runs, short.
@@ -259,6 +266,7 @@ impl Places {
             done: had.map_or(0, |r| r.done),
             entered: had.map(|r| r.entered.clone()).unwrap_or_default(),
             mark: mark(&put.plan, &put.app),
+            answers: put.answers,
             on: put.on,
             order: Some(Waiting {
                 number,
@@ -346,6 +354,7 @@ impl Places {
                 said: at_it.or(r.said),
                 entered: r.entered,
                 mark: r.mark,
+                answers: r.answers,
                 app,
             }
         };

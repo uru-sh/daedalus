@@ -73,6 +73,7 @@ pub fn told(
                         .into_iter()
                         .collect(),
                     only: more.contains(&"private").then_some(1),
+                    answers: Default::default(),
                 },
             )
         }

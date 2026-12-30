@@ -6,6 +6,7 @@ pub(in crate::service) mod server;
 
 use super::operations::{ignored, input, output, Context, OpError, Reply};
 use crate::controller::home::{apps, models};
+use crate::controller::questions::Answers;
 use crate::core::shared::Shared;
 use serde::Deserialize;
 use serde_json::Value;
@@ -37,6 +38,9 @@ pub(super) async fn begins(ctx: &Context) -> Option<bool> {
 #[derive(Deserialize)]
 struct Pick {
     id: String,
+    /// Yes or no, by the setting. One that is not said stays as it was.
+    #[serde(default)]
+    answers: Answers,
 }
 #[derive(Deserialize)]
 struct Switch {
@@ -56,10 +60,10 @@ async fn set_models(ctx: &Context, on: bool) -> Reply {
 
 /// The home as it stands, after `pick` when there is one. It reads the disk and
 /// the computer, so not on the web's own thread.
-async fn answer(ctx: &Context, pick: Option<String>) -> Reply {
+async fn answer(ctx: &Context, pick: Option<Pick>) -> Reply {
     if server::here() {
-        if let Some(id) = pick {
-            server::add(ctx, &id).await?;
+        if let Some(pick) = pick {
+            server::add(ctx, &pick.id, &pick.answers).await?;
         }
         return output(&server::own(ctx).await?);
     }
@@ -71,10 +75,10 @@ async fn answer(ctx: &Context, pick: Option<String>) -> Reply {
             elsewhere.insert(id, why);
         }
     }
-    let pick = pick.filter(|id| !elsewhere.contains_key(id.as_str()));
+    let pick = pick.filter(|p| !elsewhere.contains_key(p.id.as_str()));
     let ran = tokio::task::spawn_blocking(move || {
-        if let Some(id) = pick {
-            apps::add(&id)?;
+        if let Some(pick) = pick {
+            apps::add(&pick.id, &pick.answers)?;
         }
         let mut home = apps::own(shared)?;
         for app in &mut home.apps {
@@ -101,5 +105,5 @@ pub(super) fn set_models_entry(ctx: &Context, value: Value) -> Answer<'_> {
     Box::pin(async move { set_models(ctx, input::<Switch>(value)?.on).await })
 }
 pub(super) fn add_app_entry(ctx: &Context, value: Value) -> Answer<'_> {
-    Box::pin(async move { answer(ctx, Some(input::<Pick>(value)?.id)).await })
+    Box::pin(async move { answer(ctx, Some(input(value)?)).await })
 }

@@ -1,7 +1,7 @@
 //! The decisions behind the page. The order itself is proven between
 //! processes in controller/line/tests/orders.rs.
 use super::*;
-use crate::controller::placing::tests::catalog;
+use crate::controller::placing::tests::{catalog, with};
 use crate::core::status::StatusDocument;
 use crate::node::containers::{ContainerApp, ContainersReport};
 
@@ -29,6 +29,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         left: Default::default(),
         can_undo: false,
         last: None,
+        memory_free: None,
     }
 }
 
@@ -71,6 +72,7 @@ fn on(id: &str, name: &str, now: Now) -> Placed {
         said: None,
         entered: Default::default(),
         mark: "old".into(),
+        answers: Answers::new(),
     }
 }
 
@@ -80,6 +82,7 @@ fn ask(app: &str, values: &[(&str, &str)]) -> PutIn {
         app: app.into(),
         computer: "c1".into(),
         values: values.collect(),
+        answers: Answers::new(),
     }
 }
 
@@ -280,7 +283,9 @@ fn the_page_says_when_the_catalog_has_another_version() {
         };
         places("memos", &catalog(), &all, Some(had), Some(1)).unwrap()
     };
-    let same = catalog().plan("memos", "studio", None, &[]).unwrap();
+    let same = catalog()
+        .plan("memos", "studio", None, &[], &Answers::new())
+        .unwrap();
     assert!(!had(mark(&same, "memos")).newer);
     let old = had("old".into());
     assert!(old.newer);
@@ -289,6 +294,62 @@ fn the_page_says_when_the_catalog_has_another_version() {
         (None, None, 0)
     );
     assert!(places("nobody", &catalog(), &all, None, Some(1)).is_none());
+}
+
+/// Each computer is asked by what it has: a part that does not fit is off there,
+/// and says why. What was answered goes with the app and stays with it.
+#[test]
+fn an_answer_goes_with_the_app_to_its_computer() {
+    let catalog = with("folders-asked", "pictures").here("pictures", false, vec![]);
+    let free = |n, name: &str, mb: Option<u64>| {
+        let report = ContainersReport {
+            memory_free: mb.map(|m| m << 20),
+            ..report(&[])
+        };
+        computer(n, name, Some(report))
+    };
+    let all = [
+        free(1, "studio", Some(4096)),
+        free(2, "Old laptop", Some(1024)),
+        free(3, "attic", None),
+    ];
+    let page = |placed| places("pictures", &catalog, &all, placed, Some(1)).unwrap();
+    let asks = |p: &AppPlaces| {
+        let one = |c: &Offered| (c.questions[0].yes, c.questions[0].why.clone());
+        p.computers.iter().map(one).collect::<Vec<_>>()
+    };
+    let short = "Pictures needs 3 GB of free memory. Old laptop has 1 GB free.";
+    assert_eq!(
+        asks(&page(None)),
+        [(true, None), (false, Some(short.into())), (true, None)]
+    );
+
+    let find = |yes| Answers::from([("find".into(), yes)]);
+    let put = |answers: Answers, had: Option<Placed>| {
+        let asked = PutIn {
+            answers,
+            ..ask("pictures", &[])
+        };
+        decide(asked, &catalog, &all, had, Some(1), false)
+    };
+    let parts = |put: &Put| put.plan.apps["pictures"].runs.len();
+    let own = put(Answers::new(), None).ok().unwrap();
+    assert_eq!((parts(&own), &own.answers), (2, &find(true)));
+    let no = put(find(false), None).ok().unwrap();
+    assert_eq!((parts(&no), &no.answers), (1, &find(false)));
+    // Put again with nothing said, it is as it was; the page says so too.
+    let had = |id: &str| Placed {
+        app: "pictures".into(),
+        answers: find(false),
+        mark: mark(&no.plan, "pictures"),
+        ..on(id, "studio", Now::Runs)
+    };
+    let again = put(Answers::new(), Some(had("c1"))).ok().unwrap();
+    assert_eq!(again.answers, find(false));
+    assert_eq!(parts(&put(find(true), Some(had("c1"))).ok().unwrap()), 2);
+    assert!(!asks(&page(Some(had("c1"))))[0].0);
+    let odd = Answers::from([("colour".into(), true)]);
+    assert_eq!(why(put(odd, None)), "Pictures does not ask colour.");
 }
 
 #[test]

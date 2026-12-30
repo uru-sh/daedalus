@@ -6,7 +6,7 @@ pub(super) const ACTIONS: &[Action] = &[
         .answers("OwnHome")
         .browser("home", "fetchOwnHomeFn"),
     write("home.add_app", Owner)
-        .takes("{ id: string }")
+        .takes("{ id: string; answers?: Record<string, boolean> }")
         .answers("OwnHome")
         .browser("home", "addHomeAppFn"),
     write("home.set_models", Owner)

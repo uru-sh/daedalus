@@ -9,6 +9,7 @@
 //! | `enabled.<id>` | the module's switch, at priority 60 | `modules.json` `modules.<id>.enabled` |
 //! | `web.<app>.public` | `exposeRemotely`, at priority 60 | `network.json` `overrides.http.<app>.reach` |
 //! | `web.<app>.label` | the hostname, at priority 60 | `modules.json` `modules.<app>.settings.label`, for a module's own id |
+//! | `answers.<id>.<setting>` | what a person said yes or no to | `modules.json` `modules.<id>.settings.<setting>` |
 //! | `players.<id>`, `hiddenProjects.<id>` | a whole roster / list | `modules.json` `modules.<id>.settings.players` / `.hiddenProjects` |
 //!
 //! The values move unchanged; what changes is their priority (spec 1: the
@@ -96,7 +97,7 @@ pub fn migrate(files: &Files<'_>, facts: &Facts<'_>) -> Result<Option<Migrated>,
     for (key, value) in legacy {
         if !matches!(
             key.as_str(),
-            "enabled" | "web" | "players" | "hiddenProjects"
+            "enabled" | "web" | "players" | "hiddenProjects" | "answers"
         ) {
             return Err(Refusal::Unknown(format!("modules.{key}")));
         }
@@ -148,6 +149,20 @@ pub fn migrate(files: &Files<'_>, facts: &Facts<'_>) -> Result<Option<Migrated>,
                 }
                 _ => return Err(Refusal::Unknown(format!("modules.web.{app}.{field}"))),
             }
+        }
+    }
+
+    for (id, said) in section("answers").into_iter().flatten() {
+        let said = said.as_object().ok_or(Refusal::Invalid("site.json"))?;
+        for (question, yes) in said {
+            if !yes.is_boolean() {
+                return Err(Refusal::Invalid("site.json"));
+            }
+            if !facts.switches.contains_key(id) {
+                return Err(Refusal::NoDestination(format!("modules.answers.{id}")));
+            }
+            setting(&mut modules, facts, id, question, yes.clone())?;
+            moved.push(format!("modules.answers.{id}.{question}"));
         }
     }
 
@@ -422,6 +437,21 @@ mod tests {
             },
         );
         assert_eq!(again, Ok(None));
+    }
+
+    #[test]
+    fn an_answer_becomes_the_setting_it_is() {
+        let s = site("{\n    \"answers\": {\n      \"notes\": {\n        \"find\": false\n      }\n    }\n  }");
+        let m = run(&s, &[]).unwrap().unwrap();
+        assert_eq!(m.moved, ["modules.answers.notes.find"]);
+        let modules: Value = serde_json::from_str(&m.modules).unwrap();
+        assert_eq!(modules["modules"]["notes"]["settings"]["find"], false);
+        // Yes or no alone, and only of an app that is there.
+        let word = s.replace("false", "\"no\"");
+        assert_eq!(run(&word, &[]), Err(Refusal::Invalid("site.json")));
+        let nobody = s.replace("notes", "nobody");
+        let path = "modules.answers.nobody".into();
+        assert_eq!(run(&nobody, &[]), Err(Refusal::NoDestination(path)));
     }
 
     #[test]

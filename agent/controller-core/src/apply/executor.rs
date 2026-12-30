@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The site fields a draft carries (the app's `EDITABLE`, core/site): every
 /// other field comes from the base, so an old draft can never pin a value
 /// the configuration moved.
-pub const EDITABLE: [&str; 28] = [
+pub const EDITABLE: [&str; 29] = [
     "identity.baseDomain",
     "identity.controlPlane",
     "identity.controlPlanePrevious",
@@ -40,6 +40,7 @@ pub const EDITABLE: [&str; 28] = [
     "modules.web",
     "modules.players",
     "modules.hiddenProjects",
+    "modules.answers",
     "github.trustedAccounts",
 ];
 

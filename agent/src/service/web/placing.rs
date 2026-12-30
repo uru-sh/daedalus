@@ -14,8 +14,10 @@ use super::site::actor;
 use crate::api::wire::{NodeKind, NodeSummary};
 use crate::controller::link::Registry;
 use crate::controller::placed::{mark, Computer, Now, Placed, Places, Put};
-use crate::controller::placing::{Asks, Placing, There};
+use crate::controller::placing::{Asks, Entry, Placing, There};
+use crate::controller::questions::{Answers, Question};
 use crate::link::wire::NodeState;
+use crate::node::checks::short_of;
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_store::Store;
 use serde::{Deserialize, Serialize};
@@ -93,6 +95,8 @@ pub(crate) struct Offered {
     reached: bool,
     /// Why it cannot have the app.
     why: Option<String>,
+    /// What is asked for it there.
+    questions: Vec<Question>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -136,6 +140,40 @@ impl Known {
 
 fn processor<'a>(all: &'a [Known], id: &str) -> Option<&'a str> {
     all.iter().find(|k| k.node.id == id)?.processor()
+}
+
+/// What `app` asks on this computer. One that never said how much memory it
+/// has free is asked itself, when the app goes there.
+fn questions(placing: &Placing, app: &str, k: &Known, placed: Option<&Placed>) -> Vec<Question> {
+    let entry = &placing.apps[app];
+    let asked = entry.asked();
+    let placed = placed.filter(|p| p.computer == k.node.id);
+    let now = placed.map(|p| entry.answers(&p.answers));
+    let had = now
+        .as_ref()
+        .filter(|_| placed.is_some_and(|p| p.now == Now::Runs));
+    let had = had.map_or(0, |a| asked.memory(a));
+    let status = k.node.status.as_ref();
+    let free = status.and_then(|s| s.containers.as_ref()?.memory_free);
+    let every = every(entry);
+    let not = |a: &Answers| {
+        let plan = placing.plan(app, &k.name, k.processor(), &every, a);
+        let needs = asked.memory(a).saturating_sub(had);
+        let short = || short_of(entry.name(), needs, &k.name, free?);
+        plan.err().map(|why| why.join(" ")).or_else(short)
+    };
+    let runs = had > 0;
+    let now = now.unwrap_or_else(|| entry.answers(&Answers::new()));
+    let mut all = asked.ask(&now, not);
+    for q in &mut all {
+        q.yes |= runs && now[&q.id];
+    }
+    all
+}
+
+/// Everything a person can enter for it.
+fn every(entry: &Entry) -> Vec<String> {
+    entry.asks().into_iter().map(|a| a.id).collect()
 }
 
 fn known(registry: &Registry) -> Vec<Known> {
@@ -203,15 +241,21 @@ fn places(
 ) -> Option<AppPlaces> {
     let entry = placing.apps.get(app)?;
     let asks = entry.asks();
-    let every: Vec<String> = asks.iter().map(|a| a.id.clone()).collect();
-    let plan = placing.plan(app, "another-computer", None, &every);
+    let none = entry.asked().none();
+    let plan = placing.plan(app, "another-computer", None, &every(entry), &none);
     let without = plan.as_ref().ok();
     let without = without.and_then(|p| p.apps.get(app).map(|a| a.goes_without()));
     // As it would be put there today, with what that computer has.
     let today = placed.as_ref().and_then(|p| {
         let entered: Vec<String> = p.entered.iter().cloned().collect();
         placing
-            .plan(app, &p.computer_name, processor(all, &p.computer), &entered)
+            .plan(
+                app,
+                &p.computer_name,
+                processor(all, &p.computer),
+                &entered,
+                &p.answers,
+            )
             .ok()
     });
     let newer = match (&placed, today) {
@@ -229,7 +273,6 @@ fn places(
         cannot: plan.err().unwrap_or_default(),
         without: without.unwrap_or_default(),
         asks,
-        placed,
         newer,
         computers: all
             .iter()
@@ -238,8 +281,10 @@ fn places(
                 name: k.name.clone(),
                 reached: k.reached,
                 why: why_not(k, only),
+                questions: questions(placing, app, k, placed.as_ref()),
             })
             .collect(),
+        placed,
     })
 }
 
@@ -293,6 +338,9 @@ struct PutIn {
     /// What was entered, by the secret's name.
     #[serde(default)]
     values: BTreeMap<String, String>,
+    /// Yes or no, by the setting. One that is not said stays as it was.
+    #[serde(default)]
+    answers: Answers,
 }
 
 /// What was entered as the lines the computer keeps, or what is wrong with
@@ -349,6 +397,7 @@ fn decide(
         app,
         computer,
         values,
+        answers,
     }: PutIn,
     placing: &Placing,
     all: &[Known],
@@ -378,6 +427,16 @@ fn decide(
     }
     let key = key(&k.node).ok_or("That is not one of your computers.")?;
     let had = had.filter(|p| p.computer == computer);
+    let entry = &placing.apps[&app];
+    if let Some(what) = entry.asked().unknown(&answers) {
+        return Err(format!("{name} does not ask {what}."));
+    }
+    let mut said = had
+        .as_ref()
+        .map_or_else(Answers::new, |p| p.answers.clone());
+    said.extend(answers);
+    // Said once, it stays so when the app itself says another later.
+    let answers = entry.answers(&said);
     let mut entered: Vec<String> = had
         .map(|p| p.entered.into_iter().collect())
         .unwrap_or_default();
@@ -400,7 +459,7 @@ fn decide(
         return Err(format!("{name} needs {what}. Enter it first."));
     }
     let plan = placing
-        .plan(&app, &k.name, k.processor(), &entered)
+        .plan(&app, &k.name, k.processor(), &entered, &answers)
         .map_err(|why| why.join(" "))?;
     let on = Computer {
         id: computer,
@@ -414,6 +473,7 @@ fn decide(
         plan,
         values: kept,
         only,
+        answers,
     })
 }
 

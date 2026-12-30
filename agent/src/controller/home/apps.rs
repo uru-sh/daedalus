@@ -28,16 +28,20 @@ use serde_json::{json, Value};
 
 use crate::controller::folders::{folders, Folders};
 use crate::controller::placing::{cannot_carry, Placing};
+use crate::controller::questions::{said, Answers, Asked, Question};
 use crate::core::allow::Offer;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
 use crate::node::containers::tested::{no_build, system, Tested};
-use crate::node::containers::{Ask, Carry, ContainersReport};
+use crate::node::containers::{Ask, Carry, ContainerApp, ContainersReport};
 use crate::node::tested;
 use crate::util::{LockExt, Shutdown};
 
+mod asking;
 mod whose;
+pub use asking::{asks, questions_of};
+use asking::{questions, unfit};
 pub use whose::write_down;
 
 /// After something went wrong it is tried again by itself: soon, and each time
@@ -54,7 +58,6 @@ struct Starter {
     from: From,
     name: String,
     does: String,
-    memory_mb: u64,
     /// A server without a domain offers it as well. Its own folders are among
     /// its other apps.
     on_server: bool,
@@ -108,6 +111,10 @@ pub struct HomeApp {
     pub address: Option<String>,
     /// Before a pick, why it does not fit; after one, what went wrong.
     pub problem: Option<String>,
+    /// What is asked before a pick, and can be answered anew while it runs.
+    pub questions: Vec<Question>,
+    /// It runs, and another answer is on its way.
+    pub changing: bool,
     /// What this home does not do for it yet.
     pub says: Vec<String>,
 }
@@ -145,12 +152,6 @@ impl Starter {
             from: entry.from,
             name: app.name.clone(),
             does: app.about.clone(),
-            memory_mb: app
-                .runs
-                .values()
-                .filter_map(|r| r.memory_mb)
-                .map(|m| u64::from(m.get()))
-                .sum(),
             on_server: false,
             manifest: folders.manifests[&app.id].clone(),
             own: (own || entry.versions.is_some()).then(|| Arc::clone(&folders.versions)),
@@ -164,54 +165,35 @@ impl Starter {
         s
     }
 
-    /// Each program of it, by the name its version is held under, and the
-    /// container that runs it.
-    fn programs(&self) -> BTreeMap<&str, &str> {
-        let m = &self.manifest;
-        let pin = |thing: &Value| m["components"][thing.as_str()?]["pin"].as_str();
-        let runs = m["runs"].as_object().into_iter().flatten();
-        runs.filter_map(|(name, r)| Some((pin(&r["component"])?, name.as_str())))
-            .collect()
+    /// The version `version` of one of its programs: a part that comes later is
+    /// of the version the others run.
+    fn beside(&self, tested: &List, pin: &str, version: &str, system: &str) -> Option<String> {
+        let list = self.own.as_deref().unwrap_or(tested);
+        let is = |v: &str| v.split('+').next() == Some(version);
+        let mut all = list.things.get(pin)?.all();
+        all.find(|r| is(&r.version))?.image(system)
     }
 
-    /// A part that is for a need the app can go without.
-    fn waits(&self, run: &str) -> bool {
-        !self.manifest["runs"][run]["when"].is_null()
-    }
-
-    /// What it runs on a computer of `architecture`, from `tested` unless its
-    /// folder says it. None when a program of it has no build there. A part that
-    /// waits for a need is left out instead: the app runs without it.
-    fn images(&self, tested: &List, architecture: &str) -> Option<Images> {
-        let (list, system) = (self.own.as_deref().unwrap_or(tested), system(architecture));
-        let programs = self.programs().into_iter().filter_map(|(pin, run)| {
-            let found = Tested(list).first(pin, system);
-            let image = found.and_then(|(release, build)| {
-                Some((pin.to_owned(), (release.image(system)?, build.clone())))
-            });
-            (image.is_some() || !self.waits(run)).then_some(image)
-        });
-        programs.collect()
-    }
-
-    /// Before anything is downloaded, in the reader's own sentences.
+    /// Before anything is downloaded, in the reader's own sentences: with a no
+    /// to each question, since a yes has a reason of its own.
     fn stops(&self, entry: &Entry, folders: &Folders) -> Option<String> {
         // The home asks each visit itself, and passes on what is asked of models.
         let does = BTreeSet::from(["sign-in", "models"]);
         let mut why = folders.index.unmet(&self.id, &does);
         let here = std::env::consts::ARCH;
+        let none = self.asked().none();
         if self.own.is_none() {
             // The list says our versions, and it can be another tomorrow.
         } else if entry.versions.is_none() {
             why.push(entry.no_version());
-        } else if self.images(&folders.versions, here).is_none() {
+        } else if self.images(&folders.versions, here, &none).is_none() {
             why.push(not_here(&self.name, system(here)));
         }
         if why.is_empty() {
             let digest = "0".repeat(64);
             let image = |pin: &str| (pin.to_owned(), format!("{pin}:1@sha256:{digest}"));
-            let images = self.programs().into_keys().map(image).collect();
-            match plan("Etc/UTC".into(), &[(self, images)]) {
+            let images = self.programs(&none).into_keys().map(image).collect();
+            match plan("Etc/UTC".into(), &vec![(self, images, none)]) {
                 Ok(plan) => why = cannot_carry(&plan, "a server with NixOS"),
                 Err(no) => why.push(no.to_string()),
             }
@@ -288,21 +270,38 @@ fn save(site: &Path, all: &Value) -> Result<()> {
     super::put(&site.join("modules.json"), &serde_json::to_vec_pretty(all)?)
 }
 
-/// Kept on the disk when this returns. Picked twice is picked once.
-fn pick(site: &Path, id: &str) -> Result<()> {
+/// What was said of `s`; what nobody was asked is as the app says it.
+fn answers(modules: &Value, s: &Starter) -> Answers {
+    s.asked()
+        .in_settings(&modules["modules"][&s.id]["settings"])
+}
+
+/// Kept on the disk when this returns. Picked twice is picked once, and an
+/// answer given anew takes the place of the one before.
+fn pick(site: &Path, id: &str, said: &Answers) -> Result<()> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock_ok();
     let of = known(id).context("there is no such app to start with")?;
     if let Some(why) = &of.cannot {
         anyhow::bail!("{why}");
     }
-    let mut all = modules(site)?;
-    if all["modules"][id]["enabled"] == true {
+    if let Some(what) = of.asked().unknown(said) {
+        anyhow::bail!("{} does not ask \"{what}\"", of.name);
+    }
+    let all = modules(site)?;
+    let mut new = all.clone();
+    let its = &mut new["modules"][id];
+    for (question, yes) in said {
+        its["settings"][question] = json!(yes);
+    }
+    if its["enabled"] != true {
+        its["enabled"] = true.into();
+        its["from"] = json!(of.from);
+    }
+    if new == all {
         return Ok(());
     }
-    all["modules"][id]["enabled"] = true.into();
-    all["modules"][id]["from"] = json!(of.from);
-    save(site, &all)
+    save(site, &new)
 }
 
 // ── the plan ──────────────────────────────────────────────────────────────
@@ -316,8 +315,9 @@ fn timezone() -> String {
         .unwrap_or_else(|| "Etc/UTC".into())
 }
 
-/// Apps, each with its images by the name their version is held under.
-type Chosen<'a> = Vec<(&'a Starter, BTreeMap<String, String>)>;
+/// Apps, each with its images by the name their version is held under, and
+/// what was answered.
+type Chosen<'a> = Vec<(&'a Starter, BTreeMap<String, String>, Answers)>;
 
 /// `all` with the images that run here, or else the tested ones. An app that
 /// has neither is not among them.
@@ -325,20 +325,25 @@ fn chosen<'a>(
     all: impl Iterator<Item = &'a Starter>,
     list: &List,
     here: &ContainersReport,
+    answers: &dyn Fn(&Starter) -> Answers,
 ) -> Chosen<'a> {
     let architecture = architecture(&this_computer());
     all.filter_map(|s| {
         let app = here.apps.iter().find(|a| a.id == s.id);
-        let tested = s.images(list, architecture);
+        let answers = answers(s);
+        let tested = s.images(list, architecture, &answers);
         let image = |(pin, run): (&str, &str)| {
             let runs = app.and_then(|a| a.runs.iter().find(|r| r.name == run));
+            let version = app.and_then(|a| a.version.as_deref());
+            let same = || s.beside(list, pin, version?, system(architecture));
             let tested = || Some(tested.as_ref()?.get(pin)?.0.clone());
-            let image = runs.map(|r| r.image.clone()).or_else(tested);
+            let image = runs.map(|r| r.image.clone()).or_else(same).or_else(tested);
             let image = image.map(|i| (pin.to_owned(), i));
             (image.is_some() || !s.waits(run)).then_some(image)
         };
-        let images: Option<_> = s.programs().into_iter().filter_map(image).collect();
-        Some((s, images?))
+        let programs = s.programs(&answers).into_iter();
+        let images: Option<_> = programs.filter_map(image).collect();
+        Some((s, images?, answers))
     })
     .collect()
 }
@@ -346,7 +351,7 @@ fn chosen<'a>(
 /// What the plan calls this computer: not its own name, which a person changes.
 const MACHINE: &str = "home";
 
-fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Result<Plan> {
+fn plan(timezone: String, chosen: &Chosen) -> Result<Plan> {
     let row = || rows::Row {
         home: MACHINE.into(),
         number: 1,
@@ -356,7 +361,7 @@ fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Re
             MACHINE.into(),
             rows::Computer {
                 timezone,
-                images: chosen.iter().flat_map(|(_, i)| i.clone()).collect(),
+                images: chosen.iter().flat_map(|(_, i, _)| i.clone()).collect(),
                 front: true,
                 models: true,
             },
@@ -364,7 +369,7 @@ fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Re
         domains: BTreeMap::new(),
         addresses: BTreeMap::new(),
         homes: std::iter::once("settings".to_owned())
-            .chain(chosen.iter().map(|(s, _)| s.id.clone()))
+            .chain(chosen.iter().map(|(s, ..)| s.id.clone()))
             .map(|thing| (thing, row()))
             .collect(),
         mail: None,
@@ -374,12 +379,19 @@ fn plan(timezone: String, chosen: &[(&Starter, BTreeMap<String, String>)]) -> Re
         home,
         modules: chosen
             .iter()
-            .map(|(s, _)| (s.id.clone(), s.manifest.clone()))
+            .map(|(s, ..)| (s.id.clone(), s.manifest.clone()))
             .collect(),
         offers: BTreeMap::new(),
         apps: chosen
             .iter()
-            .map(|(s, _)| (s.id.clone(), Choices::default()))
+            .map(|(s, _, answers)| {
+                let settings = said(&serde_json::Map::new(), answers);
+                let choices = Choices {
+                    settings,
+                    ..Choices::default()
+                };
+                (s.id.clone(), choices)
+            })
             .collect(),
     })
     .map_err(|why| anyhow!(why.join(" ")))
@@ -465,13 +477,19 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
         b.problem = (!last.ok).then(|| last.said.clone());
     }
     let on = on(&site())?;
+    let modules = modules(&site())?;
+    let is_as = |s: &Starter| {
+        let app = report.apps.iter().find(|a| a.id == s.id);
+        app.is_some_and(|a| s.is_as(a, &answers(&modules, s)))
+    };
     let here: BTreeSet<_> = report.apps.iter().map(|a| a.id.clone()).collect();
     let ours = named(&site())?;
     let left = report.leaves.iter().filter(|id| ours.contains(*id));
     let left = left.cloned().collect();
     let known = |id: &str| known(id).is_some();
     let change = Change::of(&on, (&here, &left), &known, &|id| wrong(id).is_some());
-    if change.put.is_subset(&here) && change.gone.is_empty() {
+    let mut all = starters().iter().filter(|s| change.put.contains(&s.id));
+    if all.all(is_as) && change.gone.is_empty() {
         b.problem = None;
         return Ok(false);
     }
@@ -480,8 +498,8 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
     }
     // One that has no version for here waits, and the others come all the same.
     let all = starters().iter().filter(|s| change.put.contains(&s.id));
-    let chosen = chosen(all, &tested::list(), &report);
-    if chosen.iter().all(|(s, _)| here.contains(&s.id)) && change.gone.is_empty() {
+    let chosen = chosen(all, &tested::list(), &report, &|s| answers(&modules, s));
+    if chosen.iter().all(|(s, ..)| is_as(s)) && change.gone.is_empty() {
         b.problem = lacks(&change.put, &chosen);
         return Ok(true);
     }
@@ -501,7 +519,7 @@ fn step(shared: &Shared, b: &mut Bringing, due: bool) -> Result<bool> {
 
 /// Why the first of `wanted` that is not among `chosen` does not come.
 fn lacks(wanted: &BTreeSet<String>, chosen: &Chosen) -> Option<String> {
-    let comes = |id: &String| chosen.iter().any(|(s, _)| s.id == *id);
+    let comes = |id: &String| chosen.iter().any(|(s, ..)| s.id == *id);
     let of = known(wanted.iter().find(|id| !comes(id))?)?;
     let architecture = architecture(&this_computer());
     Some(format!("{}.", no_build(&of.name, architecture)))
@@ -519,9 +537,10 @@ fn stay(plan: &mut Plan, here: &ContainersReport) {
     }
 }
 
-/// Somebody picked `id`, or presses again after something went wrong.
-pub fn add(id: &str) -> Result<()> {
-    pick(&site(), id)?;
+/// Somebody picked `id`, presses again after something went wrong, or answers
+/// anew.
+pub fn add(id: &str, said: &Answers) -> Result<()> {
+    pick(&site(), id, said)?;
     BRINGING.lock_ok().now = true;
     Ok(())
 }
@@ -546,36 +565,6 @@ fn architecture(here: &Here) -> &'static str {
     }
 }
 
-/// Why `s` does not fit here now, in the words of the checks. `kept`: what the
-/// apps that are here were given. `server`: NixOS brings what apps run on, so
-/// that is no question there.
-fn unfit(
-    s: &Starter,
-    here: &Here,
-    (images, kept): (Option<&Images>, u64),
-    server: bool,
-) -> Option<String> {
-    if s.cannot.is_some() {
-        return s.cannot.clone();
-    }
-    let Some(images) = images else {
-        return Some(format!("{}.", no_build(&s.name, architecture(here))));
-    };
-    let added = Added {
-        names: vec![s.name.clone()],
-        memory: s.memory_mb * MB,
-    };
-    let mut all = checks::adding(here, &added, kept);
-    all.retain(|c| !server || c.id != "system");
-    let layer = |(_, build): &(String, Build)| Layer {
-        digest: build.digest.clone(),
-        size: build.size,
-    };
-    let layers: Vec<_> = images.values().map(layer).collect();
-    all.push(checks::fits(here, &added, &layers, here.disk));
-    checks::wrong(&all)
-}
-
 /// The home, for its page.
 pub fn own(shared: &Shared) -> Result<OwnHome> {
     let (on, wanted) = (on(&site())?, picked(&site())?);
@@ -591,11 +580,15 @@ pub fn own(shared: &Shared) -> Result<OwnHome> {
         let found = opens.iter().find(|o| o.id == id && o.computer.is_none());
         found.and_then(|o| o.address.clone())
     };
+    let modules = modules(&site())?;
+    let here = |s: &Starter| report.apps.iter().find(|a| a.id == s.id);
     let mut home = page(Stand {
         wanted,
+        answers: &|s| answers(&modules, s),
+        had: &|s| here(s).map(|a| s.had(a)),
         runs: runs.clone(),
-        doing: report.doing,
-        problem: problem.or(report.problem),
+        doing: report.doing.clone(),
+        problem: problem.or(report.problem.clone()),
         stops: checks::stops(Offer::Apps),
         server: false,
         address: &address,
@@ -633,6 +626,8 @@ fn unread(
             name: id.clone(),
             does: String::new(),
             says: Vec::new(),
+            questions: Vec::new(),
+            changing: false,
             download: 0,
             memory: 0,
             stands: if runs { Stands::Runs } else { Stands::Offered },
@@ -649,11 +644,20 @@ pub struct Server {
     pub runs: BTreeSet<String>,
     pub doing: Option<String>,
     pub problem: Option<String>,
+    /// The settings of each app, as they will be and as they were applied.
+    pub settings: Value,
+    pub applied: Value,
 }
 /// The same page, for a server that NixOS makes.
 pub fn on_server(of: Server) -> OwnHome {
+    let runs = of.runs.clone();
     page(Stand {
         wanted: of.wanted,
+        answers: &|s| s.asked().in_settings(&of.settings[&s.id]),
+        had: &|s| {
+            let applied = || s.asked().in_settings(&of.applied[&s.id]);
+            runs.contains(&s.id).then(applied)
+        },
         runs: of.runs,
         doing: of.doing,
         problem: of.problem,
@@ -668,8 +672,20 @@ pub fn on_server(of: Server) -> OwnHome {
 pub fn placing() -> Result<Placing> {
     let here = picked(&site())?;
     let can = || starters().iter().filter(|s| s.cannot.is_none());
-    let all = chosen(can(), &tested::list(), &ContainersReport::default());
-    let images: BTreeMap<_, _> = all.into_iter().flat_map(|(_, i)| i).collect();
+    let list = tested::list();
+    let architecture = architecture(&this_computer());
+    // Of each program, also of one that only a yes brings.
+    let image = |s: &'static Starter| {
+        let yes = s.asked().whole(|_| Some(true));
+        let none = s.asked().none();
+        let all = [yes, none].into_iter();
+        let mut all = all.filter_map(|a| s.images(&list, architecture, &a));
+        all.next()
+            .into_iter()
+            .flatten()
+            .map(|(pin, (i, _))| (pin, i))
+    };
+    let images: BTreeMap<_, _> = can().flat_map(image).collect();
     let app = |s: &Starter| {
         let entry = json!({
             "manifest": s.manifest, "enabled": here.contains(&s.id), "folders": [], "settings": {},
@@ -701,6 +717,9 @@ fn icon_of(id: &str) -> String {
 
 struct Stand<'a> {
     wanted: BTreeSet<String>,
+    answers: &'a dyn Fn(&Starter) -> Answers,
+    /// The answers by what of it is here; none when it is not.
+    had: &'a dyn Fn(&Starter) -> Option<Answers>,
     runs: BTreeSet<String>,
     doing: Option<String>,
     problem: Option<String>,
@@ -711,7 +730,7 @@ struct Stand<'a> {
 fn page(of: Stand<'_>) -> OwnHome {
     let here = this_computer();
     let kept = of.wanted.iter().filter_map(|id| known(id));
-    let kept: u64 = kept.map(|s| s.memory_mb * MB).sum();
+    let kept: u64 = kept.map(|s| s.asked().memory(&(of.answers)(s))).sum();
     let (list, architecture) = (tested::list(), architecture(&here));
     let is_shown = |s: &&Starter| match of.server {
         true => s.on_server,
@@ -723,18 +742,22 @@ fn page(of: Stand<'_>) -> OwnHome {
     };
     let all = starters().iter().filter(is_shown);
     let apps = all.map(|s| {
-        let images = s.images(&list, architecture);
-        let sizes = images.iter().flat_map(|i| i.values()).map(|(_, b)| b.size);
+        // What it cannot do without: a yes says its own beside it.
+        let none = s.asked().none();
+        let (answers, had) = ((of.answers)(s), (of.had)(s));
+        let said = (&answers, had.as_ref());
         let stands = match (of.runs.contains(&s.id), of.wanted.contains(&s.id)) {
             (true, _) => Stands::Runs,
             (false, true) => Stands::Coming,
             (false, false) => Stands::Offered,
         };
+        let changing = stands == Stands::Runs && had.as_ref().is_some_and(|h| *h != answers);
         HomeApp {
             address: (of.address)(&s.id).filter(|_| stands == Stands::Runs),
             problem: match stands {
-                Stands::Offered => unfit(s, &here, (images.as_ref(), kept), of.server),
+                Stands::Offered => unfit(s, &here, (&none, None), (&list, kept), of.server),
                 Stands::Coming => of.problem.clone(),
+                Stands::Runs if changing => of.problem.clone(),
                 // It runs as it was before its folder asked for that.
                 Stands::Runs => s.cannot.clone(),
             },
@@ -743,8 +766,14 @@ fn page(of: Stand<'_>) -> OwnHome {
             does: s.does.clone(),
             says: s.says.clone(),
             icon: icon_of(&s.id),
-            download: sizes.sum::<u64>().div_ceil(1_000_000),
-            memory: s.memory_mb,
+            download: s.download(&list, architecture, &none).div_ceil(1_000_000),
+            memory: s.asked().memory(&none) / MB,
+            // While it comes nothing is asked of it.
+            questions: match stands {
+                Stands::Coming => Vec::new(),
+                _ => questions(s, &here, said, (&list, kept), of.server),
+            },
+            changing,
             stands,
         }
     });

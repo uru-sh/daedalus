@@ -14,6 +14,7 @@ use super::super::operations::{Context, OpError};
 use super::super::{deploy, machines, mcp, site};
 use crate::api::wire::ApiRequest;
 use crate::controller::home::apps::{self, OwnHome, Server, Tries};
+use crate::controller::questions::Answers;
 use crate::core::config::MovedApp;
 use crate::node::front::answers;
 use crate::util::{LockExt, Shutdown};
@@ -146,13 +147,13 @@ async fn ended() -> Option<String> {
     (status["state"] == "failed").then(|| format!("It did not work: {why}"))
 }
 
-pub(super) async fn add(ctx: &Context, id: &str) -> Result<(), OpError> {
+pub(super) async fn add(ctx: &Context, id: &str, said: &Answers) -> Result<(), OpError> {
     if !apps::server_ids().contains(&id) {
         return Err(OpError::Failed);
     }
     let stand = site::switches::first_apps(ctx, &[id]).await?;
-    if !stand.runs.contains(id) && !stand.wanted.contains(id) {
-        let ask = serde_json::json!({ "id": id, "enabled": true });
+    if !said.is_empty() || (!stand.runs.contains(id) && !stand.wanted.contains(id)) {
+        let ask = serde_json::json!({ "id": id, "enabled": true, "answers": said });
         site::switches::set_module_enabled_entry(ctx, ask).await?;
     }
     TRIED.lock_ok().1 = true;
@@ -184,6 +185,8 @@ pub(super) async fn own(ctx: &Context) -> Result<OwnHome, OpError> {
                 runs,
                 doing,
                 problem,
+                settings: stand.settings,
+                applied: stand.applied,
             })
         }
     });

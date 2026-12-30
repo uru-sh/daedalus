@@ -14,9 +14,10 @@ pub(super) const ACTIONS: &[Action] = &[
         .answers("AppPlaces | null")
         .browser("placing", "fetchAppPlacesFn"),
     // Run it there from now on; on the computer that has it, with what the catalog has
-    // now. A value is what a person entered, by the secret's name.
+    // now. A value is what a person entered, by the secret's name; an answer is a yes or
+    // a no to one of its settings.
     asks("apps.put", Owner)
-        .takes("{ app: string; computer: string; values: Record<string, string> }")
+        .takes("{ app: string; computer: string; values: Record<string, string>; answers?: Record<string, boolean> }")
         .answers("Placing")
         .browser("placing", "putAppFn"),
     // Its data stays there, unless `delete`: then it is gone.

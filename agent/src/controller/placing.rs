@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::controller::folders::folders;
+use crate::controller::questions::{said, Answers, Asked};
 use crate::node::containers::tested;
 
 /// The export, as the host writes it.
@@ -104,6 +105,18 @@ impl Entry {
     /// It runs only on the computers of the person it belongs to.
     pub fn private(&self) -> bool {
         self.manifest["private"] == true
+    }
+
+    /// The settings that are answered with yes or no.
+    pub fn asked(&self) -> Asked<'_> {
+        Asked(&self.manifest)
+    }
+
+    /// The answers with what a person said, else what the server has for it.
+    pub fn answers(&self, given: &Answers) -> Answers {
+        let here = |id: &str| self.settings.as_ref()?.get(id)?.as_bool();
+        self.asked()
+            .whole(|id| given.get(id).copied().or_else(|| here(id)))
     }
 
     /// What a person enters for it.
@@ -204,13 +217,14 @@ pub(crate) fn cannot_carry(plan: &Plan, server: &str) -> Vec<String> {
 impl Placing {
     /// The plan with this app alone, for a computer called `on`; or every
     /// reason there is none. `processor` is that computer's, where it is known;
-    /// `entered` are the values it has or gets.
+    /// `entered` are the values it has or gets, `answers` what a person said.
     pub fn plan(
         &self,
         id: &str,
         on: &str,
         processor: Option<&str>,
         entered: &[String],
+        answers: &Answers,
     ) -> Result<Plan, Vec<String>> {
         let Some(app) = self.apps.get(id) else {
             return Err(vec!["The catalog has no such app.".into()]);
@@ -251,7 +265,7 @@ impl Placing {
             apps: [(
                 id.to_string(),
                 Choices {
-                    settings: app.settings.clone().unwrap_or_default(),
+                    settings: said(&app.settings.clone().unwrap_or_default(), answers),
                     entered: entered.to_vec(),
                     who: Some(daedalus_plan::document::Who::Devices),
                     files: app.files.clone(),
@@ -298,13 +312,21 @@ impl Placing {
         Ok(plan)
     }
 
-    /// Why no other computer can run it; none when one can.
+    /// Why no other computer can run it, with a no to each question; none when
+    /// one can.
     pub fn cannot(&self, id: &str) -> Vec<String> {
         let asks = self.apps.get(id).map(Entry::asks).unwrap_or_default();
         let all: Vec<String> = asks.into_iter().map(|a| a.id).collect();
-        self.plan(id, "another-computer", None, &all)
-            .err()
-            .unwrap_or_default()
+        let none = self.apps.get(id).map(|a| a.asked().none());
+        self.plan(
+            id,
+            "another-computer",
+            None,
+            &all,
+            &none.unwrap_or_default(),
+        )
+        .err()
+        .unwrap_or_default()
     }
 
     /// Something of the app is at the server: it is on, or a folder of its

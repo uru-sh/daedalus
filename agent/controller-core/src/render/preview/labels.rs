@@ -4,11 +4,12 @@ use super::super::Player;
 use super::{BTreeMap, BTreeSet, Site};
 
 /// The fields shown by what moved in them, in the bar's order.
-pub(super) const WORDED: [&str; 5] = [
+pub(super) const WORDED: [&str; 6] = [
     "modules.enabled",
     "modules.web",
     "modules.players",
     "modules.hiddenProjects",
+    "modules.answers",
     "github.trustedAccounts",
 ];
 
@@ -85,6 +86,23 @@ pub(super) fn words(field: &str, before: &Site, after: &Site) -> Vec<String> {
                             let name = root.rsplit('/').find(|s| !s.is_empty()).unwrap_or(root);
                             out.push(format!("{id}: {name} {state}"));
                         }
+                    }
+                }
+            }
+        }
+        "modules.answers" => {
+            let none = BTreeMap::new();
+            for id in ids(&a.answers, &b.answers) {
+                let old = a.answers.get(id).unwrap_or(&none);
+                let new = b.answers.get(id).unwrap_or(&none);
+                for question in ids(old, new) {
+                    if old.get(question) != new.get(question) {
+                        let said = match new.get(question) {
+                            Some(true) => "yes",
+                            Some(false) => "no",
+                            None => "as the app says",
+                        };
+                        out.push(format!("{id}: {question} {said}"));
                     }
                 }
             }

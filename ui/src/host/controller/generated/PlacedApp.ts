@@ -29,4 +29,4 @@ deleting: boolean,
  * The computer may have heard the last choice: it can be changed, not
  * taken back.
  */
-sent: boolean, refused: string | null, said: string | null, entered: Array<string>, mark: string, };
+sent: boolean, refused: string | null, said: string | null, entered: Array<string>, mark: string, answers: { [key in string]: boolean }, };

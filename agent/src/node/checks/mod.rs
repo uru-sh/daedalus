@@ -231,14 +231,20 @@ impl Added {
     }
 }
 
+/// Bytes that apps may still take, where those that are here were given `kept`:
+/// on a Mac all of them share one part of its memory, which nothing outside can
+/// look into.
+pub fn free(here: &Here, kept: u64) -> Option<u64> {
+    let taken = if here.kind == Kind::Mac { kept } else { 0 };
+    here.memory_for_apps.map(|m| m.saturating_sub(taken))
+}
+
 /// Before anything of it is here: all that apps need, and the memory these say
-/// they do. `kept` is what the apps that stay were given; on a Mac all of them
-/// share one part of its memory, which nothing outside can look into.
+/// they do. `kept` is what the apps that stay were given.
 pub fn adding(here: &Here, added: &Added, kept: u64) -> Vec<Check> {
     let mut all = look(Offer::Apps, here);
     if added.memory > 0 {
-        let taken = if here.kind == Kind::Mac { kept } else { 0 };
-        let free = here.memory_for_apps.map(|m| m.saturating_sub(taken));
+        let free = free(here, kept);
         all.push(check(
             here,
             Ask {
@@ -253,6 +259,15 @@ pub fn adding(here: &Here, added: &Added, kept: u64) -> Vec<Check> {
         ));
     }
     all
+}
+
+/// Why what an app takes does not fit on another computer of the home, which
+/// says how much it has free.
+#[cfg(feature = "controller")]
+pub fn short_of(app: &str, needs: u64, on: &str, free: u64) -> Option<String> {
+    let (needed, there) = (size(needs, true), size(free, false));
+    let says = || format!("{app} needs {needed} of free memory. {on} has {there} free.");
+    (needs > free).then(says)
 }
 
 /// The disk an added app takes: what its images download, unpacked beside it,

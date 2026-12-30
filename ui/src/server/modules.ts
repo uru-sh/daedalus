@@ -57,7 +57,7 @@ export const fetchProbeHealth = operation<
 >('modules.probe_health', 'R')
 
 export const setModuleEnabledFn = operation<
-  { id: string; enabled: boolean },
+  { id: string; enabled: boolean; answers?: Record<string, boolean> },
   { ok: true } | { ok: false; reason: string }
 >('modules.set_module_enabled', 'W')
 

@@ -29,6 +29,7 @@ pub mod nixos_runner;
 pub mod placed;
 pub mod placing;
 pub mod providers;
+pub(crate) mod questions;
 pub mod root;
 pub mod roster;
 pub mod rotation;

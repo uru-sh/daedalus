@@ -14,6 +14,8 @@ import { errorText } from '../../lib/redact'
 import { fetchSetupSteps } from '../../server/catalog'
 import { setModuleEnabledFn } from '../../server/modules'
 import { SidePanel } from '../parts/panel'
+import { answersOf, type Said } from '../placed/asks'
+import { Questions } from '../placed/questions'
 import { says } from '../placed/says'
 import { Where } from '../placed/where'
 import { ServiceSettingsButton } from '../service-settings'
@@ -104,11 +106,15 @@ function Entry({
   // One that other computers can have says where this button puts it.
   const addTo = pkg || entry.form === 'connector' ? 'Add it' : `Add it to ${homeComputer()}`
 
+  /** What it asks when it is added here. Later it is answered in its settings. */
+  const asks = next && !off ? (switches.find((s) => s.id === id)?.questions ?? []) : []
+  const [said, setSaid] = useState<Said>({})
   const [turning, setTurning] = useState('')
   const turn = () => {
     setTurning(pending ? 'Leaving it' : next ? 'Adding' : 'Removing')
     run(async () => {
-      if (!pkg) return setModuleEnabledFn({ data: { id, enabled: next } })
+      if (!pkg)
+        return setModuleEnabledFn({ data: { id, enabled: next, answers: answersOf(asks, said) } })
       const d = packageDiff(id, catalog, switches, next)
       const all = Object.entries(d?.changes ?? {})
       for (const [i, [m, on]] of all.entries()) {
@@ -178,6 +184,11 @@ function Entry({
     >
       <div className="flex flex-col gap-7">
         {!pkg && entry.form !== 'connector' && <Where app={id} />}
+        {asks.length > 0 && (
+          <Part title={`What it does on ${homeComputer()}`}>
+            <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
+          </Part>
+        )}
         {needs.length > 0 && (
           <Part title="What it needs">
             <ul className="m-0 list-none p-0">

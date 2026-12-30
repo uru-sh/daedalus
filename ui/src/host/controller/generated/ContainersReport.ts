@@ -36,4 +36,9 @@ leaves: Array<string>,
  * Apps the home put here that a person took off here, each with the last
  * order this computer had then (node/orders.rs).
  */
-left: { [key in string]: number }, can_undo: boolean, last: ContainersLast | null, };
+left: { [key in string]: number }, can_undo: boolean, last: ContainersLast | null, 
+/**
+ * Bytes that apps may still take, roughly; an older agent says nothing of
+ * it.
+ */
+memory_free: number | null, };

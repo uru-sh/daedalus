@@ -14,12 +14,17 @@
 //! Each export is read as the app reads it: one that is missing or does not
 //! decode is its empty fallback, never an error.
 use super::{actor, api, identity, jobj, jstr, not_ok, raw_j, save, site_dir, Boxed};
+use crate::controller::home::apps::questions_of;
+use crate::controller::questions::{Answers, Question};
 use crate::service::web::operations::{Context, OpError};
 use crate::service::web::reports::J;
 use daedalus_deploy::offbox::locale_compare;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+
+mod first;
+pub(in crate::service::web) use first::first_apps;
 
 /// `structuralWhy`: a module's own sentence, or the one for a module with none.
 const STRUCTURAL: &str = "your home cannot do without it";
@@ -235,6 +240,8 @@ struct Switch {
     web: Vec<Web>,
     /// Where it opens instead, for one that has no hostname of its own.
     opens: Option<String>,
+    /// What it asks a person; not looked at for every use of a switch.
+    questions: Vec<Question>,
 }
 impl Switch {
     fn j(&self) -> J {
@@ -278,6 +285,19 @@ impl Switch {
         ));
         if let Some(opens) = &self.opens {
             fields.push(("opens", jstr(opens)));
+        }
+        if !self.questions.is_empty() {
+            let all = self.questions.iter().map(|q| {
+                jobj(vec![
+                    ("id", jstr(&q.id)),
+                    ("label", jstr(&q.label)),
+                    ("yes", J::Bool(q.yes)),
+                    ("memory", J::Num(q.memory as f64)),
+                    ("download", J::Num(q.download as f64)),
+                    ("why", q.why.as_deref().map_or(J::Null, jstr)),
+                ])
+            });
+            fields.push(("questions", J::Arr(all.collect())));
         }
         jobj(fields)
     }
@@ -352,6 +372,7 @@ fn switches(
                 containers,
                 web,
                 opens: crate::service::web::own_home::server::opens(id),
+                questions: Vec::new(),
             }
         })
         .collect()
@@ -379,6 +400,20 @@ impl Read {
     fn all(&self) -> Vec<Switch> {
         switches(&self.ex, &self.edit.desired, &self.moved, &self.domain)
     }
+    /// The same, each with what it asks: that looks at the computer, so not on
+    /// the web's own thread.
+    async fn asking(self) -> Result<Vec<Switch>, OpError> {
+        let ran = tokio::task::spawn_blocking(move || {
+            let mut all = self.all();
+            let answers = &self.edit.desired["modules"]["answers"];
+            for m in &mut all {
+                let (applied, now) = settings(&self.moved.0, answers, &m.id);
+                m.questions = questions_of(&m.id, &now, m.running.then_some(&applied));
+            }
+            all
+        });
+        ran.await.map_err(|_| OpError::Failed)
+    }
 }
 
 /// Each switch's id and containers, as `moduleSwitches(ctx)` lists them: what
@@ -404,8 +439,8 @@ pub(in crate::service::web) async fn wanted(ctx: &Context, id: &str) -> Result<b
 pub(in crate::service::web) fn module_switches_entry(ctx: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         crate::service::web::operations::ignored(input);
-        let r = read(ctx).await?;
-        raw_j(&J::Arr(r.all().iter().map(Switch::j).collect()))
+        let all = read(ctx).await?.asking().await?;
+        raw_j(&J::Arr(all.iter().map(Switch::j).collect()))
     })
 }
 
@@ -417,10 +452,9 @@ pub(in crate::service::web) fn module_switch_entry(ctx: &Context, input: Value) 
             .as_object()
             .and_then(|o| strings(Some(o.get("ids")?)))
             .ok_or(OpError::Failed)?;
-        let r = read(ctx).await?;
+        let all = read(ctx).await?.asking().await?;
         raw_j(&J::Arr(
-            r.all()
-                .iter()
+            all.iter()
                 .filter(|m| ids.contains(&m.id))
                 .map(Switch::j)
                 .collect(),
@@ -428,7 +462,8 @@ pub(in crate::service::web) fn module_switch_entry(ctx: &Context, input: Value) 
     })
 }
 
-/// `modules.set_module_enabled` (`setModuleEnabledFn`): `{ id, enabled }`.
+/// `modules.set_module_enabled` (`setModuleEnabledFn`): `{ id, enabled,
+/// answers? }`, the answers to what the app asks.
 pub(in crate::service::web) fn set_module_enabled_entry(ctx: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         let o = input.as_object().ok_or(OpError::Failed)?;
@@ -437,12 +472,20 @@ pub(in crate::service::web) fn set_module_enabled_entry(ctx: &Context, input: Va
             .get("enabled")
             .and_then(Value::as_bool)
             .ok_or(OpError::Failed)?;
+        let said = o
+            .get("answers")
+            .cloned()
+            .unwrap_or_else(|| Map::new().into());
+        let said: Answers = serde_json::from_value(said).map_err(|_| OpError::Failed)?;
         let _ = actor()?;
         let r = read(ctx).await?;
         let all = r.all();
         let Some(m) = all.iter().find(|m| m.id == id) else {
             return raw_j(&not_ok(&format!("There is no service named {id} here.")));
         };
+        if !said.is_empty() && !crate::controller::home::apps::asks(id, &said) {
+            return raw_j(&not_ok(&format!("{id} does not ask that.")));
+        }
         if m.structural && !enabled {
             let why = m.why.as_deref().unwrap_or(STRUCTURAL);
             return raw_j(&not_ok(&format!("{id} stays on: {why}")));
@@ -467,9 +510,33 @@ pub(in crate::service::web) fn set_module_enabled_entry(ctx: &Context, input: Va
         }
         let mut patch = Map::new();
         patch.insert("modules.enabled".into(), Value::Object(next));
+        if !said.is_empty() {
+            let all = answered(&r.edit.desired, id, &said);
+            patch.insert("modules.answers".into(), all);
+        }
         save(ctx, patch, None).await?;
         raw_j(&jobj(vec![("ok", J::Bool(true))]))
     })
+}
+
+/// The answers of the draft, with what was said for this module in them.
+fn answered(desired: &Value, id: &str, said: &Answers) -> Value {
+    let all = modules_member(Some(desired), "answers").cloned();
+    let mut all = Value::Object(all.unwrap_or_default());
+    for (question, yes) in said {
+        all[id][question] = (*yes).into();
+    }
+    all
+}
+
+/// The settings of a module as an Apply wrote them, and as the next one will.
+fn settings(modules: &Value, answers: &Value, id: &str) -> (Value, Value) {
+    let applied = modules["modules"][id]["settings"].as_object();
+    let applied = applied.cloned().unwrap_or_default();
+    let mut next = applied.clone();
+    let said = answers[id].as_object().into_iter().flatten();
+    next.extend(said.map(|(k, v)| (k.clone(), v.clone())));
+    (applied.into(), next.into())
 }
 
 /// A patch field: absent is "leave it", null is "back to the host's word".
@@ -599,6 +666,7 @@ pub(in crate::service::web) fn set_module_web_entry(ctx: &Context, input: Value)
 
 #[cfg(test)]
 mod tests {
+    use super::first::stand;
     use super::*;
     use crate::service::web::reports::stringify;
     use serde_json::json;
@@ -643,8 +711,8 @@ mod tests {
         let ids = ["immich", "pihole"];
         let look = |desired: Value, modules: Value, others: bool| {
             let moved = (modules, json!({}));
-            let all = switches(&ex, &json!({ "modules": desired }), &moved, "example.test");
-            stand(all, &moved.0, others, &ids)
+            let all = switches(&ex, &json!({ "modules": &desired }), &moved, "example.test");
+            stand(all, (&moved.0, &desired["answers"]), others, &ids)
         };
         let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
         let on = |on: &str| json!({"enabled": {on: true}, "web": {}});
@@ -715,51 +783,4 @@ mod tests {
         );
         assert_eq!(js_trim("\u{feff} Pics \n"), "Pics");
     }
-}
-
-/// Some modules, as the first page of a server without a domain needs them.
-#[derive(Default)]
-pub(in crate::service::web) struct FirstApps {
-    /// On in what runs.
-    pub runs: BTreeSet<String>,
-    /// Switched on, whether that is applied or not.
-    pub wanted: BTreeSet<String>,
-    /// Of those, the ones no Apply has written yet.
-    pub waiting: BTreeSet<String>,
-    /// Whether an Apply would carry anything else.
-    pub others: bool,
-}
-pub(in crate::service::web) async fn first_apps(
-    ctx: &Context,
-    ids: &[&str],
-) -> Result<FirstApps, OpError> {
-    let r = read(ctx).await?;
-    // The switches are looked at one by one below: a pick is one of them.
-    let others = r.edit.changes.iter().any(|f| *f != "modules.enabled");
-    Ok(stand(r.all(), &r.moved.0, others, ids))
-}
-fn stand(all: Vec<Switch>, modules: &Value, others: bool, ids: &[&str]) -> FirstApps {
-    let written = |id: &str| modules["modules"][id]["enabled"] == true;
-    let mut found = FirstApps {
-        others,
-        ..FirstApps::default()
-    };
-    for m in all {
-        if !ids.contains(&m.id.as_str()) {
-            // One that no Apply wrote yet stands as it runs.
-            let stands = modules["modules"][&m.id]["enabled"].as_bool();
-            found.others |= m.switched && m.desired != stands.unwrap_or(m.running);
-            continue;
-        }
-        if m.running {
-            found.runs.insert(m.id.clone());
-        }
-        if m.desired && !written(&m.id) {
-            found.waiting.insert(m.id.clone());
-        }
-        if m.desired || written(&m.id) {
-            found.wanted.insert(m.id);
-        }
-    }
-    found
 }

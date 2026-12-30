@@ -21,28 +21,32 @@ fn can() -> impl Iterator<Item = &'static Starter> {
     starters().iter().filter(|s| s.cannot.is_none())
 }
 
+fn no() -> Answers {
+    Answers::new()
+}
+
 #[test]
 fn a_pick_is_kept_once_beside_what_was_there() {
     let Some([one, other]) = two() else { return };
     let dir = site();
     let at = dir.as_path();
     assert!(picked(at).unwrap().is_empty());
-    pick(at, other).unwrap();
+    pick(at, other, &no()).unwrap();
     let first = std::fs::read(at.join("modules.json")).unwrap();
-    pick(at, other).unwrap();
+    pick(at, other, &no()).unwrap();
     assert_eq!(std::fs::read(at.join("modules.json")).unwrap(), first);
-    pick(at, one).unwrap();
+    pick(at, one, &no()).unwrap();
     let ids: Vec<_> = picked(at).unwrap().into_iter().collect();
     assert_eq!(ids, [one, other]);
     // It says whose it is.
     assert_eq!(modules(at).unwrap()["modules"][one]["from"], "daedalus");
     // Nothing that is not offered, and no path.
-    for no in ["nobody", "../x", ""] {
-        assert!(pick(at, no).is_err(), "{no}");
+    for bad in ["nobody", "../x", ""] {
+        assert!(pick(at, bad, &no()).is_err(), "{bad}");
     }
     // A record cut short is not taken for "nothing was picked".
     std::fs::write(at.join("modules.json"), "{\"modules\": {").unwrap();
-    assert!(picked(at).is_err() && pick(at, one).is_err());
+    assert!(picked(at).is_err() && pick(at, one, &no()).is_err());
     std::fs::remove_dir_all(at).unwrap();
 }
 
@@ -55,6 +59,7 @@ fn of(ids: &BTreeSet<String>, list: &List, here: &ContainersReport) -> Chosen<'s
         starters().iter().filter(|s| ids.contains(&s.id)),
         list,
         here,
+        &|s| s.asked().none(),
     )
 }
 
@@ -71,7 +76,10 @@ fn an_app_gets_what_the_list_says_then() {
         .unwrap();
         let run = plan.apps[one].runs.values().next().unwrap().image.clone();
         let architecture = architecture(&this_computer());
-        let images = known(one).unwrap().images(list, architecture).unwrap();
+        let images = known(one)
+            .unwrap()
+            .images(list, architecture, &no())
+            .unwrap();
         let size: u64 = images.values().map(|(_, b)| b.size).sum();
         (run, size)
     };
@@ -119,7 +127,7 @@ fn an_app_the_list_lost_stops_no_other() {
         ..nothing()
     };
     let images = of(&all, &list, &here);
-    let (_, its) = images.iter().find(|(s, _)| s.id == *lost).unwrap();
+    let (_, its, _) = images.iter().find(|(s, ..)| s.id == *lost).unwrap();
     assert!(its.values().all(|image| *image == runs));
     assert_eq!(lacks(&all, &images), None);
     assert_eq!(is(&images), all);
@@ -270,7 +278,7 @@ fn a_size_is_known_for_both_processors() {
     let list = tested::list();
     for s in can() {
         for processor in ["amd64", "arm64"] {
-            let images = s.images(&list, processor).expect("a tested version");
+            let images = s.images(&list, processor, &no()).expect("a tested version");
             let small = images.values().any(|(_, b)| b.size < 1_000_000);
             assert!(!images.is_empty() && !small, "{}", s.id);
         }
@@ -301,6 +309,8 @@ fn a_server_says_the_same_of_its_apps() {
         runs: set(&[one]),
         doing: None,
         problem: Some("It did not work".into()),
+        settings: json!({}),
+        applied: json!({}),
     });
     assert!(home.server && home.stops.is_none());
     let of = |id: &str| home.apps.iter().find(|a| a.id == id).unwrap();
@@ -347,13 +357,16 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
     here.rootless = None;
     let Some([one, _]) = two() else { return };
     let s = known(one).unwrap();
-    let images = s.images(&tested::list(), "amd64");
-    let none = unfit(s, &here, (None, 0), true).unwrap();
+    let list = tested::list();
+    let unfit = |here: &Here, list: &List, server| unfit(s, here, (&no(), None), (list, 0), server);
+    let mut empty = List::clone(&list);
+    empty.things.clear();
+    let none = unfit(&here, &empty, true).unwrap();
     assert!(none.contains("no build"), "{none}");
-    assert!(unfit(s, &here, (images.as_ref(), 0), false).is_some());
-    assert_eq!(unfit(s, &here, (images.as_ref(), 0), true), None);
+    assert!(unfit(&here, &list, false).is_some());
+    assert_eq!(unfit(&here, &list, true), None);
     here.disk = Some(1);
-    assert!(unfit(s, &here, (images.as_ref(), 0), true).is_some());
+    assert!(unfit(&here, &list, true).is_some());
 }
 
 #[test]
@@ -362,7 +375,7 @@ fn each_app_can_go_to_another_computer() {
     for id in can().map(|s| s.id.as_str()) {
         assert_eq!(all.cannot(id), Vec::<String>::new(), "{id}");
         assert!(all.apps[id].asks().is_empty(), "{id}");
-        let plan = all.plan(id, "studio", None, &[]).unwrap();
+        let plan = all.plan(id, "studio", None, &[], &no()).unwrap();
         // The same version and the same ceiling as on the computer at home.
         for run in plan.apps[id].runs.values() {
             assert!(run.image.contains("@sha256:"), "{id}: {}", run.image);
@@ -380,11 +393,17 @@ fn an_unknown_folder_is_one_more_app() {
     let notes = all.iter().find(|s| s.id == "notes").unwrap();
     assert_eq!(notes.cannot, None);
     assert_eq!(
-        (notes.name.as_str(), notes.memory_mb, notes.on_server),
+        (
+            notes.name.as_str(),
+            notes.asked().memory(&no()) / MB,
+            notes.on_server
+        ),
         ("Notes", 128, false)
     );
     assert!(notes.does.starts_with("Keeps what you write"));
-    let its = chosen(std::iter::once(notes), &tested::list(), &nothing());
+    let its = chosen(std::iter::once(notes), &tested::list(), &nothing(), &|_| {
+        no()
+    });
     let plan = plan("Etc/UTC".into(), &its).unwrap();
     let image = &plan.apps["notes"].runs["notes"].image;
     assert!(image.starts_with("docker.io/example/notes:1.4.0@sha256:"));
@@ -401,10 +420,10 @@ fn an_unknown_folder_is_one_more_app() {
     let notes = all.iter_mut().find(|s| s.id == "notes").unwrap();
     notes.manifest["components"]["more"] = json!({"pin": "notes-more"});
     notes.manifest["runs"]["more"] = json!({"component": "more"});
-    assert_eq!(notes.images(versions, "amd64"), None);
+    assert_eq!(notes.images(versions, "amd64", &no()), None);
     notes.manifest["runs"]["more"]["when"] = json!("assistants");
-    assert_eq!(notes.images(versions, "amd64").unwrap().len(), 1);
-    let its = chosen(std::iter::once(&*notes), versions, &nothing());
+    assert_eq!(notes.images(versions, "amd64", &no()).unwrap().len(), 1);
+    let its = chosen(std::iter::once(&*notes), versions, &nothing(), &|_| no());
     assert_eq!(its[0].1.len(), 1);
 
     // Ours stand as they stood, whatever is wrong beside them.
@@ -415,4 +434,101 @@ fn an_unknown_folder_is_one_more_app() {
         ours.map(|s| s.id.clone()).collect::<Vec<_>>()
     };
     assert_eq!(ours(&starters_of(&beside)), ours(&all));
+}
+
+/// The test folder's app with a part that a person says yes or no to.
+fn pictures() -> Starter {
+    let mut all = starters_of(&read("folders-asked", &[]));
+    let at = all.iter().position(|s| s.id == "pictures").unwrap();
+    all.swap_remove(at)
+}
+
+/// What runs of it on this computer: these parts, of one version.
+fn runs(parts: &[&str]) -> ContainersReport {
+    let run = |part: &&str| json!({"name": part, "image": "here", "running": true});
+    let app = serde_json::from_value(json!({
+        "id": "pictures", "name": "Pictures", "version": "2.0.1", "waiting": null,
+        "addresses": [], "runs": parts.iter().map(run).collect::<Vec<_>>(),
+    }));
+    ContainersReport {
+        apps: vec![app.unwrap()],
+        ..nothing()
+    }
+}
+
+#[test]
+fn an_answer_says_which_parts_come_and_what_runs_says_what_was_answered() {
+    let s = pictures();
+    assert_eq!(s.cannot, None);
+    let find = |yes| Answers::from([("find".into(), yes)]);
+    let (yes, no) = (find(true), find(false));
+    assert_eq!(s.asked().whole(|_| None), yes);
+    assert_eq!(
+        (s.asked().memory(&yes) / MB, s.asked().memory(&no) / MB),
+        (2560, 512)
+    );
+    let list = tested::list();
+    for (answers, parts) in [(&yes, &["find", "pictures"][..]), (&no, &["pictures"])] {
+        let its = chosen(std::iter::once(&s), &list, &nothing(), &|_| answers.clone());
+        let plan = plan("Etc/UTC".into(), &its).unwrap();
+        assert_eq!(plan.apps["pictures"].runs.keys().collect::<Vec<_>>(), parts);
+        assert!(plan.apps["pictures"].folders.contains_key("found"));
+        let app = &runs(parts).apps[0];
+        assert_eq!(s.had(app), *answers);
+        assert!(s.is_as(app, answers));
+        assert!(!s.is_as(app, if answers == &yes { &no } else { &yes }));
+    }
+}
+
+/// A part that comes later is of the version the others run, not of the newest.
+#[test]
+fn a_part_that_comes_later_is_of_the_same_version() {
+    let mut s = pictures();
+    let mut list = List::clone(s.own.as_deref().unwrap());
+    let find = list.things.get_mut("pictures-find").unwrap();
+    let mut newest = find.now.clone();
+    newest.version = "3.0.0".into();
+    newest.from = Some("docker.io/example/find:3.0.0".into());
+    find.before
+        .insert(0, std::mem::replace(&mut find.now, newest));
+    s.own = Some(Arc::new(list));
+    let yes = s.asked().whole(|_| Some(true));
+    let of = |here: &ContainersReport| {
+        let its = chosen(std::iter::once(&s), &tested::list(), here, &|_| yes.clone());
+        its[0].1["pictures-find"].clone()
+    };
+    assert!(of(&nothing()).contains("find:3.0.0@"), "{}", of(&nothing()));
+    assert!(of(&runs(&["pictures"])).contains("find:2.0.1@"));
+}
+
+#[test]
+fn a_yes_that_does_not_fit_is_said_and_stands_at_no() {
+    let s = pictures();
+    let own = s.asked().whole(|_| None);
+    let no = s.asked().none();
+    let list = tested::list();
+    let ask = |mb: u64, now: &Answers, had: Option<&Answers>| {
+        let mut here = Here::plenty();
+        here.memory_for_apps = Some(mb * MB);
+        let mut all = questions(&s, &here, (now, had), (&list, 0), true);
+        assert_eq!(all.len(), 1);
+        all.remove(0)
+    };
+    let fits = ask(4000, &own, None);
+    assert_eq!((fits.yes, fits.memory, fits.download), (true, 2048, 700));
+    assert_eq!(fits.why, None);
+    let not = ask(1000, &own, None);
+    let why = not.why.unwrap();
+    assert!(
+        !not.yes && why.starts_with("Pictures needs 3 GB of free memory."),
+        "{why}"
+    );
+    // It runs without: only what a yes takes beside that is asked.
+    assert_eq!(ask(2100, &no, Some(&no)).why, None);
+    // It runs with it, and nothing is free: that is no reason against it.
+    let had = ask(0, &own, Some(&own));
+    assert!(had.yes && had.why.is_none());
+    // A yes that did not get there can be taken back.
+    let waits = ask(1000, &own, Some(&no));
+    assert!(waits.yes && waits.why.is_some());
 }

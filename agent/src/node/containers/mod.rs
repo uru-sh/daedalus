@@ -253,6 +253,11 @@ pub struct ContainersReport {
     pub left: BTreeMap<String, u64>,
     pub can_undo: bool,
     pub last: Option<ContainersLast>,
+    /// Bytes that apps may still take, roughly; an older agent says nothing of
+    /// it.
+    #[serde(default)]
+    #[cfg_attr(test, ts(type = "number | null"))]
+    pub memory_free: Option<u64>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -433,6 +438,14 @@ fn notes() -> Vec<String> {
     all
 }
 
+/// What an app may still take. In steps of 256 MB: it is said to the home, and
+/// must not be another at every look.
+fn memory_free<M: Machine>(r: &mut Containers<M>) -> Option<u64> {
+    let kept = r.state.current.as_ref().map(|p| r.added(p).1);
+    let free = checks::free(&r.m.here(), kept.unwrap_or(0))?;
+    Some(free >> 28 << 28)
+}
+
 /// What the runner holds, and how it is.
 fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> ContainersReport {
     let list = r.tested.clone();
@@ -445,6 +458,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         kept: r.kept(),
         leaves: r.leaves(),
         last: r.state.last.clone(),
+        memory_free: memory_free(r),
         ..Default::default()
     };
     out.notes.extend(r.state.unread.clone());

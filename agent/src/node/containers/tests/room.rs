@@ -51,6 +51,20 @@ fn an_app_that_needs_more_than_there_is_is_refused_and_the_others_run_on() {
     assert!(why.starts_with("b needs 600 MB of free memory."), "{why}");
 }
 
+/// What the home is told, so that it offers only what fits.
+#[test]
+fn a_computer_says_what_apps_may_still_take() {
+    let f = one_runs(|h| h.memory_for_apps = Some(1300 * MEMORY));
+    run(&f, &plan(&[("a", hungry("a", '1', 600))])).unwrap();
+    let says = |f: &Fake| report(&mut f.runner(), None).memory_free;
+    assert_eq!(says(&f), Some(1280 * MEMORY));
+    // A Mac has one part of its memory for all of them.
+    f.0.borrow_mut().here.as_mut().unwrap().kind = checks::Kind::Mac;
+    assert_eq!(says(&f), Some(512 * MEMORY));
+    f.0.borrow_mut().here.as_mut().unwrap().memory_for_apps = None;
+    assert_eq!(says(&f), None);
+}
+
 /// A disk that is full while apps run says so by name, whatever podman says,
 /// and the words go with the disk's room.
 #[test]

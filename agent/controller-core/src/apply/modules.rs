@@ -267,6 +267,9 @@ fn words(path: &str) -> Option<String> {
         ["modules", "web", app, "public"] => format!("{app} reach moves to network.json"),
         ["modules", "players", id] => format!("{id} players move to modules.json"),
         ["modules", "hiddenProjects", id] => format!("{id} hidden projects move to modules.json"),
+        ["modules", "answers", id, question] => {
+            format!("{id}: the answer to {question} moves to modules.json")
+        }
         _ => return None,
     })
 }

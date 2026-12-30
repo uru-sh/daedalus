@@ -38,6 +38,7 @@ const FIELD: Record<string, string> = {
   litellm: 'AI models',
   'mail.alertTo': 'Alerts go to',
   'mail.sender': 'Mail sender',
+  'modules.answers': 'Choices for an app',
   'modules.enabled': 'Apps switched on',
   'modules.hiddenProjects': 'Hidden projects',
   'modules.players': 'Players',

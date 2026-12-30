@@ -8,7 +8,9 @@ import { Button } from '../ui/button'
 import { Textarea } from '../ui/textarea'
 import { useAction } from '../use-action'
 import { Dot } from '../viz'
+import { answersOf, type Said } from './asks'
 import { Choices } from './choices'
+import { AnswerAnew, Questions } from './questions'
 import { moving, says } from './says'
 
 const QUIET = 'm-0 text-muted-foreground text-ui'
@@ -84,6 +86,19 @@ export function Body({
           {`Open it in Daedalus on your phone, or in the browser of ${placed.computerName}, at http://${placed.app}.localhost`}
         </p>
       )}
+      {!placed.gone && placed.now === 'runs' && (
+        <AnswerAnew
+          all={at.computers.find((c) => c.id === placed.computer)?.questions ?? []}
+          send={(answers) =>
+            putAppFn({
+              data: { app: at.app, computer: placed.computer, values: {}, answers },
+            }).then(async (did) => {
+              await load()
+              return did
+            })
+          }
+        />
+      )}
       {!placed.gone && placed.now === 'runs' && at.asks.length > 0 && <Again at={at} load={load} />}
       {placed.data && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
@@ -120,6 +135,8 @@ function Now({ at, placed }: { at: AppPlaces; placed: NonNullable<AppPlaces['pla
 /** The computers, each with its button, or why it cannot. */
 function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
   const [typed, setTyped] = useState<Record<string, string>>({})
+  /** What was said for each computer: what fits is not the same on all. */
+  const [said, setSaid] = useState<Record<string, Said>>({})
   const { run, busy, error, what } = useAction()
   const missing = at.asks.some((a) => a.required && (typed[a.id] ?? '').trim() === '')
   if (at.computers.length === 0)
@@ -131,7 +148,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
         {at.computers.map((c) => (
           <li
             key={c.id}
-            className="flex items-center gap-3 border-border border-b py-2 last:border-b-0"
+            className="flex flex-wrap items-center gap-3 border-border border-b py-2 last:border-b-0"
           >
             <span className="min-w-0 flex-1">
               <span className="block">{c.name}</span>
@@ -148,17 +165,38 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                 aria-label={`Run ${at.name} on ${c.name}`}
                 disabled={busy || missing}
                 onClick={() =>
-                  run(() => putAppFn({ data: { app: at.app, computer: c.id, values: typed } }), {
-                    onDone: () => {
-                      setTyped({})
-                      return load()
+                  run(
+                    () =>
+                      putAppFn({
+                        data: {
+                          app: at.app,
+                          computer: c.id,
+                          values: typed,
+                          answers: answersOf(c.questions, said[c.id] ?? {}),
+                        },
+                      }),
+                    {
+                      onDone: () => {
+                        setTyped({})
+                        return load()
+                      },
+                      what: c.id,
                     },
-                    what: c.id,
-                  })
+                  )
                 }
               >
                 {busy && what === c.id ? 'Asking it' : 'Run it there'}
               </Button>
+            )}
+            {c.why === null && c.questions.length > 0 && (
+              <div className="w-full pl-4">
+                <Questions
+                  all={c.questions}
+                  said={said[c.id] ?? {}}
+                  onSay={(next) => setSaid({ ...said, [c.id]: next })}
+                  disabled={busy}
+                />
+              </div>
             )}
           </li>
         ))}

@@ -264,6 +264,7 @@ fn module_field(f: &str) -> bool {
             | "modules.web"
             | "modules.players"
             | "modules.hiddenProjects"
+            | "modules.answers"
             | "github.trustedAccounts"
     )
 }

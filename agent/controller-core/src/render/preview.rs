@@ -250,9 +250,9 @@ fn in_force(site: &mut Site, modules: Option<&Value>) {
     }
 }
 
-/// The switches and the web entries in force where the document is silent,
-/// with the module keys in their own files: a module's `enabled` and its
-/// `settings.label` in `modules.json`, and an app's `reach` in
+/// The switches, the answers and the web entries in force where the document is
+/// silent, with the module keys in their own files: a module's `enabled`, its
+/// settings of yes or no and its `settings.label` in `modules.json`, and an app's `reach` in
 /// `network.json` (`public` or `home`). A web entry the document holds is
 /// whole: its nulls are the operator's "back to the host's word"
 /// (`apply::modules`), so nothing is filled into it.
@@ -267,6 +267,11 @@ fn held(site: &mut Site, modules: Option<&Value>, network: Option<&Value>) {
     for (id, entry) in all.into_iter().flatten() {
         if let Some(on) = entry.get("enabled").and_then(Value::as_bool) {
             site.modules.enabled.entry(id.clone()).or_insert(on);
+        }
+        let settings = entry["settings"].as_object().into_iter().flatten();
+        for (name, yes) in settings.filter_map(|(k, v)| Some((k, v.as_bool()?))) {
+            let its = site.modules.answers.entry(id.clone()).or_default();
+            its.entry(name.clone()).or_insert(yes);
         }
         if let Some(label) = entry.pointer("/settings/label").and_then(Value::as_str) {
             web.entry(id.clone()).or_default().label = Some(label.into());

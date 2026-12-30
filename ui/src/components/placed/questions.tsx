@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import type { Question } from '../../host/controller/generated'
+import { Toggle } from '../slider'
+import { Button } from '../ui/button'
+import { useAction } from '../use-action'
+import { answersOf, hintOf, isChanged, isShut, isYes, type Said } from './asks'
+
+/** What an app asks before it runs: a switch for each, with what a yes costs. One that does not fit
+ * is off and says why. */
+export function Questions({
+  all,
+  said,
+  onSay,
+  disabled = false,
+}: {
+  all: readonly Question[]
+  said: Said
+  onSay: (next: Said) => void
+  disabled?: boolean
+}) {
+  if (all.length === 0) return null
+  return (
+    <div data-questions>
+      {all.map((q) => {
+        const hint = hintOf(q)
+        return (
+          <div key={q.id} className="border-border border-b last:border-b-0">
+            <Toggle
+              label={q.label}
+              {...(hint === undefined ? {} : { hint })}
+              checked={isYes(q, said)}
+              disabled={disabled || isShut(q, said)}
+              onChange={(v) => onSay({ ...said, [q.id]: v })}
+            />
+            {q.why !== null && <p className="m-0 pb-2.5 text-muted-foreground text-ui">{q.why}</p>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** The same for an app that runs: another answer is sent with its button. */
+export function AnswerAnew({
+  all,
+  send,
+}: {
+  all: readonly Question[]
+  send: (answers: Said) => Promise<unknown>
+}) {
+  const [said, setSaid] = useState<Said>({})
+  const { run, busy, error } = useAction()
+  if (all.length === 0) return null
+  return (
+    <div className="mt-3">
+      <Questions all={all} said={said} onSay={setSaid} disabled={busy} />
+      {isChanged(all, said) && (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              run(() => send(answersOf(all, said)), {
+                invalidate: false,
+                onDone: () => setSaid({}),
+              })
+            }
+          >
+            {busy ? 'One moment' : 'Change it'}
+          </Button>
+          <span className="text-note text-muted-foreground">
+            It starts again. What it keeps stays, also when you turn something off.
+          </span>
+        </div>
+      )}
+      {error !== null && (
+        <p role="alert" className="mt-2 mb-0 text-danger-ink text-ui">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}

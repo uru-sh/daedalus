@@ -16,6 +16,7 @@ const at = (more: Partial<PlacedApp>): PlacedApp => ({
   refused: null,
   said: null,
   entered: [],
+  answers: {},
   mark: '',
   ...more,
 })

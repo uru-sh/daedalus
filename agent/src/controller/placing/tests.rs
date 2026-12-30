@@ -70,10 +70,15 @@ impl Placing {
 
 /// The catalog with the test folder's app, on the server as well.
 fn with_notes() -> Placing {
-    let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/tests/folders");
+    with("folders", "notes")
+}
+
+/// The catalog with one app of a test's folders.
+pub(crate) fn with(root: &str, app: &str) -> Placing {
+    let at = format!("{}/../nix/tests/{root}", env!("CARGO_MANIFEST_DIR"));
     let folders = Folders::read(std::iter::once(at.into()), &Default::default());
     let mut all = catalog();
-    let notes = &folders.index.apps["notes"];
+    let notes = &folders.index.apps[app];
     let images = daedalus_plan::folder::images(notes, "linux-x64");
     all.images.extend(images);
     let entry = Entry {
@@ -81,9 +86,9 @@ fn with_notes() -> Placing {
         folders: vec![],
         settings: Some(Map::new()),
         files: notes.files.clone(),
-        manifest: folders.manifests["notes"].clone(),
+        manifest: folders.manifests[app].clone(),
     };
-    all.apps.insert("notes".into(), entry);
+    all.apps.insert(app.into(), entry);
     all.own = Some(folders.versions);
     all
 }
@@ -94,7 +99,9 @@ fn with_notes() -> Placing {
 fn an_app_of_the_home_gets_the_build_of_that_computer() {
     let all = with_notes();
     for (processor, digit) in [("amd64", "1"), ("arm64", "2")] {
-        let plan = all.plan("notes", "studio", Some(processor), &[]).unwrap();
+        let plan = all
+            .plan("notes", "studio", Some(processor), &[], &Answers::new())
+            .unwrap();
         let image = &plan.apps["notes"].runs["notes"].image;
         assert!(image.ends_with(&digit.repeat(64)), "{processor}: {image}");
     }
@@ -179,7 +186,9 @@ fn a_word_in_its_file_changes_the_answer() {
 
 #[test]
 fn the_plan_is_for_that_computer_alone_and_has_no_value() {
-    let plan = catalog().plan("memos", "studio", None, &[]).unwrap();
+    let plan = catalog()
+        .plan("memos", "studio", None, &[], &Answers::new())
+        .unwrap();
     assert_eq!(plan.machine, "studio");
     assert_eq!(plan.apps.keys().collect::<Vec<_>>(), ["memos"]);
     let app = &plan.apps["memos"];
@@ -197,7 +206,9 @@ fn the_plan_is_for_that_computer_alone_and_has_no_value() {
 
 #[test]
 fn the_apps_own_files_travel_in_the_plan() {
-    let plan = with_notes().plan("notes", "studio", None, &[]).unwrap();
+    let plan = with_notes()
+        .plan("notes", "studio", None, &[], &Answers::new())
+        .unwrap();
     let file = plan.apps["notes"].files.values().next().unwrap();
     assert!(file.asset.is_none());
     let rules = "The time zone is Europe/Lisbon.\n";

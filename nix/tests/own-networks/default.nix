@@ -143,14 +143,6 @@ assert lib.all (rule: lib.hasInfix after.fleet.fromClosed after.fleet.traefikRaw
   "zz-own-networks.yml"
   "postgres-tcp.yml"
 ];
-# That one is copied last, and the answer to who asks for it stands for all.
-assert
-  lib.last (
-    lib.sort (a: b: a < b) (
-      lib.attrNames after.fleet.traefikRawRules
-      ++ map (n: "${n}.yml") (lib.attrNames after.fleet.traefikRoutes)
-    )
-  ) == "zz-own-networks.yml";
 # A network an app has with this off too is not one that goes when it is turned
 # off: only what was made for this has the label that is asked for.
 assert

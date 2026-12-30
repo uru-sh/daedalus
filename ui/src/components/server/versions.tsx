@@ -243,7 +243,13 @@ function Table({
           <li
             key={p.key}
             data-on={p.key === open || undefined}
-            className={cn(TABLE_ROW, TABLE_ROW_LINK, GRID, 'items-center data-on:before:bg-raised')}
+            className={cn(
+              TABLE_ROW,
+              TABLE_ROW_LINK,
+              GRID,
+              'items-center',
+              either('data-on:before:bg-raised', 'data-on:bg-pick'),
+            )}
           >
             <button
               type="button"

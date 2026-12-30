@@ -108,7 +108,8 @@ export function Running() {
                   TABLE_ROW,
                   TABLE_ROW_LINK,
                   GRID,
-                  'items-center data-on:before:bg-raised',
+                  'items-center',
+                  either('data-on:before:bg-raised', 'data-on:bg-pick'),
                 )}
               >
                 <button

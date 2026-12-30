@@ -97,7 +97,7 @@ case_fetch() {
   mkdir -p "$tmp/lists" "$tmp/archives"
   apt update
   # shellcheck disable=SC2046 # words
-  apt -y --download-only install $(needs | tr -d ,) jq >/dev/null
+  apt -y --download-only install $(needs | tr -d ,) "$ZRAM" jq >/dev/null
   cp -r "$tmp/lists" "$tmp/archives" /kept/
 }
 
@@ -229,7 +229,7 @@ case_offline() {
 case_words() {
   v="$(dpkg-query -W -f='${Version}' libgcc-s1)"
   sed -i "s/$v/$v~old/g" /var/lib/dpkg/status
-  (set -eu; plan_packages; say_what) 2>&1 | tee /tmp/said
+  (set -eu; ID="$(of_system ID)"; export ID; plan_packages; say_what) 2>&1 | tee /tmp/said
   said '^ +and a newer version of what these need'
   said '^ .* libgcc-s1 '
   printf 'Package: passt\nPin: release *\nPin-Priority: -1\n' >/etc/apt/preferences.d/theirs
@@ -332,6 +332,44 @@ case_used() {
   their autoremove
   there podman aardvark-dns
   [ -e /var/lib/containers/storage/overlay-images/images.json ] || no "what root kept is gone"
+}
+
+# Compressed memory comes only where nothing swaps, stays at a second run, and
+# goes. Whether it runs is for a whole computer: here systemd does not.
+case_swap() {
+  add
+  off "$ZRAM"
+  for theirs in "one that runs" "one for the next start" "a zram of their own" "no zram in this Linux"; do
+    ! (
+      swaps=1 units="" modules=0
+      case "$theirs" in
+        "one that runs") swaps=2 ;;
+        "one for"*) units="swapfile.swap generated" ;;
+        "a zram"*) echo >/etc/systemd/zram-generator.conf ;;
+        *) modules=1 ;;
+      esac
+      wc() { echo "$swaps"; }
+      systemctl() { echo "$units"; }
+      modinfo() { return "$modules"; }
+      no_swap
+    ) || no "it compresses beside: $theirs"
+    rm -f /etc/systemd/zram-generator.conf
+  done
+  wc() { echo 1; }
+  systemctl() { :; }
+  modinfo() { :; }
+  (set -eu; ID="$(of_system ID)"; export ID; plan_packages; say_what) 2>&1 | tee /tmp/said
+  said "^This computer has no swap, so"
+  add
+  there "$ZRAM"
+  unset -f wc systemctl modinfo
+  [ -z "$(add)" ] || no "the second time it did something"
+  take_off
+  said "^GONE Ok"
+  goes "$ZRAM" || no "it does not say that it goes"
+  off "$ZRAM" podman
+  [ ! -e /etc/systemd/zram-generator.conf ] || no "its settings are left"
+  whole
 }
 
 case "$case" in fetch | offline) ;; *) cp -r /kept/. "$tmp" ;; esac

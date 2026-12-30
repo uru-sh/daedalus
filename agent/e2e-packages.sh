@@ -15,7 +15,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 SYSTEMS="ubuntu:24.04 ubuntu:26.04 debian:13"
-CASES="${*:-clean theirs settings broken fails bits32 offline words busy cut since used}"
+CASES="${*:-clean theirs settings broken fails bits32 offline words busy cut since used swap}"
 cargo="${E2E_CARGO:-/tmp/agent-cargo}"
 built="${E2E_TARGET:-${DEV_BUILD:-/tmp}/e2e-packages-target}"
 work="$(mktemp -d)"

@@ -262,6 +262,8 @@ APPS="podman uidmap slirp4netns passt aardvark-dns catatonit dbus-user-session"
 MODELS="libdrm-amdgpu1 libgomp1 libatomic1 libvulkan1 unzip"
 #   this script: the signature on a release, and the certificates of websites
 TRUST="openssl ca-certificates"
+#   a computer without swap: a part of its memory that holds more, compressed
+ZRAM="systemd-zram-generator"
 # A package of our own, made here and empty, that needs all of these. So apt
 # knows what came for Daedalus and what the person asked for, and `uninstall`
 # asks apt (agent/src/os/linux/packages.rs).
@@ -333,9 +335,32 @@ apt() {
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" </dev/null
 }
 
+# no_swap: nothing here swaps, now or at the next start, but for what we made;
+# and this Linux can compress. A person's own swap is left as it is.
+no_swap() {
+  case "$(dpkg-query -W -f='${Depends}' "$NEEDS" 2>/dev/null)" in *"$ZRAM"*) return 0 ;; esac
+  [ "$(wc -l </proc/swaps)" -le 1 ] || return 1
+  [ -z "$(systemctl list-unit-files --type=swap --no-legend 2>/dev/null)" ] || return 1
+  # They chose how, or that it is not done.
+  for theirs in /etc/systemd/zram-generator.conf*; do
+    [ ! -e "$theirs" ] || return 1
+  done
+  modinfo zram >/dev/null 2>&1
+}
+
+# compress: the memory, from now on; at the next start it does it by itself.
+compress() {
+  case "$(needs)" in *"$ZRAM"*) ;; *) return 0 ;; esac
+  ! grep -q "^/dev/zram0 " /proc/swaps || return 0
+  if ! { systemctl daemon-reload && systemctl start dev-zram0.swap; } 2>/dev/null; then
+    echo "  memory is not compressed: this computer could not start it. Everything else goes on"
+  fi
+}
+
 # needs: what our package needs on this computer, as dpkg writes it.
 needs() {
   want="$APPS $MODELS $TRUST"
+  if no_swap; then want="$want $ZRAM"; fi
   # What turns a graphics card into one that models can use.
   for card in /dev/dri/renderD*; do [ -e "$card" ] && want="$want mesa-vulkan-drivers" && break; done
   # The window, where somebody sits at the computer.
@@ -453,6 +478,9 @@ say_what() {
     echo "                      and a newer version of what these need, $(echo "$newer" | wc -l) that are here:"
     echo "$newer" | names
   fi
+  case "$want" in
+    *"$ZRAM"*) echo "This computer has no swap, so Daedalus lets it compress what lies unused in its memory." ;;
+  esac
   echo "When you allow apps, it also makes an account for them that is not root and that nobody"
   echo "can sign in to, uru-apps, and keeps them in /var/lib/uru-apps. When you allow"
   echo "models, it puts Lemonade in $ROOT/lemonade and its models in /var/lib/lemonade."
@@ -501,6 +529,7 @@ install_linux() {
   fi
   echo "installing $tag"
   [ ! -e "$tmp/$NEEDS.deb" ] || add_packages
+  compress
   # Whatever stops it from here on, the packages are there and nothing says so.
   trap 'rm -rf "$tmp"; [ -e "$BIN/daedalus-agent" ] || echo "Daedalus is not installed, but the packages it needs are. Run this again, or take them away with: sudo apt-get --purge autoremove $NEEDS" >&2' EXIT
   fetch_manifest "$tag" "$tmp"

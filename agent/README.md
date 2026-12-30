@@ -644,7 +644,11 @@ Named on the terminal before it starts, and taken away by
 | *Once apps are allowed* | the account `uru-apps` with its range of user numbers, `/var/lib/uru-apps` | Apps run as that account, never as root, and nobody can sign in to it |
 | *Once models are installed* | `/opt/daedalus-agent/lemonade`, `/etc/systemd/system/lemond.service`, `/var/lib/lemonade` | Lemonade runs as an account systemd makes for it, never as root. It answers on port 13305: this computer alone, or in a home with a server the network too, where no firewall stops it |
 
-No firewall rule, no kernel setting and no line in a file of the system's.
+No firewall rule and no line in a file of the system's. One setting of the
+kernel, and only on a computer that has no swap at all: its memory is
+compressed (zram), by the system's own package `systemd-zram-generator` with
+the size that package chooses (half the memory, 4 GB at most). A person's own
+swap is left alone, and `uninstall` turns ours off before the package goes.
 Run again, it brings the newest release and otherwise changes nothing; after
 a cut it finishes what was left half done.
 

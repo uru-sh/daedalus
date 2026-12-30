@@ -2,6 +2,7 @@ import { ArrowUpRightIcon } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import type { OperatorAccount, Profile, ProfilePatch, ProfileRead } from '../core/settings/types'
 import { client } from '../lib/client'
+import { cn } from '../lib/cn'
 import { lengthError, usernameError } from '../lib/profile-fields'
 import { mailAddressError } from '../lib/site-fields'
 import { Small } from '../look/face'
@@ -28,6 +29,9 @@ import { Section } from './viz'
 //
 // The name, the mail and the picture are Pocket ID's: a save lands at once,
 // with no Apply. The password and the recovery key are the controller's own (components/access).
+
+/** Its picture is found by its name. */
+const SIGN_IN = 'Pocket ID'
 
 export function ProfilePage({
   operator,
@@ -61,8 +65,8 @@ export function ProfilePage({
         <div>
           {account !== null && account.accountUrl !== '' && (
             <SettingRow
-              face={<Mark id="" size={32} name="Pocket ID" />}
-              name="Pocket ID"
+              face={<Mark id={SIGN_IN.toLowerCase().replace(' ', '-')} size={32} name={SIGN_IN} />}
+              name={SIGN_IN}
               note="Its passkeys open every app at home."
             >
               <Button asChild variant="outline" size={LOOK ? 'sm' : 'default'}>
@@ -214,7 +218,12 @@ function Person({ profile: p, role }: { profile: Profile; role: keyof typeof ROL
             />
           </div>
         </div>
-        <p className="m-0 mt-4 text-pretty text-ui text-muted-foreground max-rail:mt-3">
+        <p
+          className={cn(
+            'm-0 mt-4 text-pretty text-ui text-muted-foreground',
+            LOOK && 'max-rail:mt-3',
+          )}
+        >
           {locked
             ? 'This account comes from LDAP. Change it there.'
             : `${standing(p, role)} Saved when you leave a field.`}

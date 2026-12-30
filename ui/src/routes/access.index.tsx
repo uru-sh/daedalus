@@ -9,6 +9,7 @@ import { SettingRow } from '../components/settings/parts'
 import { Button } from '../components/ui/button'
 import { useAction } from '../components/use-action'
 import { post } from '../lib/browser-sign-in'
+import { Small } from '../look/face'
 import { either } from '../look/on'
 
 // Who this browser is, outside the frame: for a person who may not open the app's own pages, and for
@@ -41,6 +42,7 @@ function AccountPage() {
         <OwnPassword ownHome={me.ownHome} />
         {me.role === 'owner' && <RecoveryRows />}
         <SettingRow
+          face={<Small name="computers" />}
           name="This browser"
           note={
             <>

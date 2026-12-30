@@ -36,7 +36,7 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const parts = (
     <>
       <Part wide title={runs ? 'Your apps' : 'Pick your first app'}>
-        {home.stops !== null && <p className={ERROR_NOTE}>{home.stops}</p>}
+        {home.stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{home.stops}</p>}
         <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
           {home.apps.map((app) => (
             <AppRow key={app.id} app={app} home={home} onTold={setTold} />

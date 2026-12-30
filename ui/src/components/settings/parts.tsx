@@ -67,7 +67,7 @@ export function SettingRow({
         className={cn(
           'flex min-w-0 flex-none items-center justify-end gap-2',
           either('text-body', 'text-ui'),
-          LOOK && face !== undefined && 'max-rail:justify-start',
+          LOOK && (face !== undefined || wide) && 'max-rail:justify-start',
           wide &&
             either(
               'max-rail:justify-start [&_[data-slot=field]]:items-end max-rail:[&_*]:max-w-full max-rail:[&_[data-slot=field]]:items-stretch',

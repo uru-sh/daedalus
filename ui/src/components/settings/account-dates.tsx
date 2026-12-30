@@ -8,6 +8,7 @@ import { LocalTime, Until } from '../ago'
 import { SidePanel } from '../parts/panel'
 import { useNow } from '../poll'
 import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW, TableMore } from '../table'
+import { EMPTY } from '../tokens'
 import { Button } from '../ui/button'
 import { Dot, Section } from '../viz'
 import { More } from './parts'
@@ -100,7 +101,12 @@ export function Ends({
         ) : undefined
       }
     >
-      <ul className={TABLE}>
+      {LOOK && list !== null && shown.length === 0 && (
+        <p className={EMPTY}>
+          {never > 0 ? 'Nothing here ends.' : 'No key or name with an end is known yet.'}
+        </p>
+      )}
+      <ul className={TABLE} hidden={LOOK && list !== null && shown.length === 0}>
         <li className={cn(GRID, TABLE_HEAD)}>
           <span>Name</span>
           <span className={WIDE}>Renewed</span>

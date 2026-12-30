@@ -39,7 +39,7 @@ let
       // delta
     );
   fails = opts: !(builtins.tryEval (builtins.deepSeq (attempt opts) true)).success;
-  notes = reader.load ../modules/memos;
+  notes = reader.load ./manifests/notes;
   login = make "pocket-id" {
     kind = "infrastructure";
     offers.sign-in = { };
@@ -146,7 +146,7 @@ assert fails {
 };
 assert
   (attempt { selected = [ ((select "gone") // { enabled = false; }) ]; }).inactive == [ "gone" ];
-assert (attempt http).facts.memos.deps.login.target == login.id;
+assert (attempt http).facts.notes.deps.login.target == login.id;
 assert lib.all (
   missing: fails (http // { available.server = lib.remove missing requirements; })
 ) requirements;

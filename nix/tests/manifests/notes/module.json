@@ -1,0 +1,56 @@
+{
+  "version": 3,
+  "id": "notes",
+  "kind": "app",
+  "name": "Notes",
+  "icon": "icon-notes.svg",
+  "settings": {
+    "authGroups": {"type": "stringList", "scope": "box", "label": "Groups allowed through the login gate", "default": ["admins"]}
+  },
+  "needs": {
+    "login": {"offer": "sign-in", "version": 1, "missing": "block", "reason": "Its own login is behind the gate."},
+    "http": {"offer": "door", "version": 1, "missing": "block", "reason": "It is a page."}
+  },
+  "resources": {
+    "files": {"kind": "state", "uid": 10001, "gid": 10001, "target": "/var/opt/notes"},
+    "rows": {"kind": "state", "uid": 70, "gid": 70, "target": "/var/lib/postgresql"}
+  },
+  "components": {
+    "server": {"project": "somebody/notes", "repository": "docker.io/somebody/notes", "pin": "notes"},
+    "database": {"project": "postgres/postgres", "repository": "docker.io/library/postgres", "pin": "notes-database"}
+  },
+  "secrets": {
+    "database": {"source": "generated", "variable": "POSTGRES_PASSWORD"}
+  },
+  "runs": {
+    "notes": {
+      "component": "server",
+      "mounts": ["files"],
+      "environment": {
+        "NOTES_DRIVER": "postgres",
+        "NOTES_DSN": "postgresql://notes:@secret.database@@@part.database.host@:5432/notes?sslmode=disable",
+        "NOTES_INSTANCE_URL": "@app.url@"
+      },
+      "dependsOn": ["database"]
+    },
+    "database": {
+      "component": "database",
+      "mounts": ["rows"],
+      "environment": {"POSTGRES_USER": "notes", "POSTGRES_DB": "notes"},
+      "secrets": ["database"],
+      "ready": {"port": 5432},
+      "stopSeconds": 60
+    }
+  },
+  "services": {
+    "web": {
+      "run": "notes",
+      "port": 5230,
+      "healthPath": "/healthz",
+      "reach": "home",
+      "signIn": "box",
+      "groups": "authGroups",
+      "description": "Short notes, written in a moment and found again"
+    }
+  }
+}

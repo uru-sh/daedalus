@@ -71,7 +71,6 @@ the switch, and never changes it.
 | `registry` | zot, the box's own OCI registry: builds push, deploys pull. | `env.sops`, `retireRepositories`, `fleet.images.zot` |
 | `intel-gpu-exporter` | Prometheus exporter for an Intel iGPU. | `fleet.images.intel-gpu-exporter` |
 | `meeting` | Where two computers join by a short code, and the relay between two that cannot reach each other. | `homes` (whose computers it serves; none by default), `exposeRemotely` |
-| `memos` | Short notes, with a database of its own; any computer of the home can run it. | `authGroups`, `fleet.images.memos`, `fleet.images.memos-database` |
 | `calibre-web` | Calibre-Web-Automated: the ebook library, its ingest folder and OPDS for e-readers. | `authGroups`, `libraryUser`, `fleet.images.calibre-web` |
 | `home-assistant` | The home-automation hub, in the host network namespace for discovery, its recorder on the shared cluster, SSO through a vendored component. | `env.sops` (location and keys), `exposeRemotely`, `fleet.images.home-assistant-llm` |
 | `immich` | Photo backup with machine learning: server, ML, its own vector Postgres and redis. | `env.sops`, `exposeRemotely`, `fleet.images.{immich,immich-machine-learning,immich-postgres,immich-redis}` |
@@ -100,7 +99,7 @@ the switch, and never changes it.
 | `wg-easy` | A WireGuard server and its admin UI; the tunnel port is forwarded by the router, and a peer reaches the forwarded ports and `tunnelHostPorts` at the LAN address. | `env.sops`, `fleet.images.wg-easy` (15.5.0 beside the control plane: its device patch, `stacks/daedalus/assets/device-keys.mjs`, checks the release and wg-easy does not start on another); `tunnelHostPorts` (optional) |
 
 The spine — everything above but the leaves (factorio, garage,
-intel-gpu-exporter, memos, verdaccio, wg-easy) — is
+intel-gpu-exporter, verdaccio, wg-easy) — is
 switched on in `example-host/`, with one app that is a
 folder with an `app.json` as the example leaf, so a host made from it is a box with a control plane to log
 in to. `nix/tests/all-modules` switches on the other leaves.

@@ -10,12 +10,13 @@ secrets=()
 text() { value+=$1; }
 
 # A secret by its name: the last line of FILE that sets VARIABLE, as podman
-# reads such a file.
+# reads such a file. VARIABLE is `*` for whichever it sets.
 secret() {
   local name=$1 file=$2 variable=$3 line found=
   if [ -r "$file" ]; then
     while IFS= read -r line || [ -n "$line" ]; do
-      [[ $line != "$variable="* ]] || found=${line#*=}
+      # shellcheck disable=SC2053 # a pattern, on purpose
+      [[ $line != $variable=* ]] || found=${line#*=}
     done <"$file"
   fi
   if [ -z "$found" ]; then

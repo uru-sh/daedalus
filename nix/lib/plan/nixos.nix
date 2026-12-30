@@ -316,7 +316,8 @@ in
               lib.escapeShellArgs [
                 s
                 (envFile s)
-                (secrets.${s}.variable or "POSTGRES_PASSWORD")
+                # One made here is alone in its file, whatever its app called it then.
+                (if secrets.${s}.source == "generated" then "*" else secrets.${s}.variable or "POSTGRES_PASSWORD")
               ]
             }";
           fill =

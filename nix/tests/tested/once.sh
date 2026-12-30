@@ -42,7 +42,9 @@ while read -r file; do
     }
     END {
       for (n in at) for (i = n - 4; i <= n + 4; i++) {
-        if (i in real) said(i, "a version of" at[n])
+        # An image many build on has its own version for each: only the tested one is ours.
+        own = at[n]; gsub(/ docker\.io\/library\/[^ ]*/, "", own)
+        if (own != "" && i in real) said(i, "a version of" own)
         k = split(at[n], all, " ")
         for (j = 1; j <= k; j++) if ((i in text) && index(text[i], "\"" tag[all[j]] "\"")) said(i, "the tested tag of " all[j])
       }
@@ -53,8 +55,12 @@ done <"$work/files" >"$work/found"
 # The page of the documentation says how much an app downloads, in round numbers.
 jq -r '.. | .before? // empty' website/src/data/two-computers.json \
   | sed -n 's/.*from \([0-9]*\) to \([0-9]*\) MB.*/\1 \2/p' >"$work/says"
-jq -r .id nix/modules/*/app.json \
-  | jq -Rr --slurpfile l $list '$l[0].things[.].builds[]?.size / 1000000 | round' | sort -n >"$work/sizes"
+# An app is all of its parts together.
+jq -r --slurpfile l $list '.id as $id
+  | [(.things // {}) | keys[] | if . == $id then . else "\($id)-\(.)" end | $l[0].things[.].builds // empty]
+  | select(. != [])
+  | ("linux-x64", "linux-arm64") as $on
+  | [.[][$on].size] | select(all) | add / 1000000 | round' nix/modules/*/app.json | sort -n >"$work/sizes"
 read -r from to <"$work/says" || { echo "website/src/data/two-computers.json: no sizes" >>"$work/found"; from=0 to=0; }
 least=$(head -1 "$work/sizes") most=$(tail -1 "$work/sizes")
 near() { [ $(($1 * 10)) -ge $(($2 * 9)) ] && [ $(($1 * 10)) -le $(($2 * 11)) ]; }

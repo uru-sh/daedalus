@@ -5,17 +5,17 @@ let
   names = import ../lib/manifest/names.nix { inherit lib; };
   parts = import ../lib/manifest/parts.nix { inherit lib; };
   # An app whose page reads it and has a tab.
-  notes = reader.load ../modules/memos // {
+  notes = reader.load ./manifests/notes // {
     reads.status = {
       operation = "home.notes.status.v1";
-      binding = "web:memos";
+      binding = "web:notes";
       path = "/api/v1/status";
       fields = [ "version" ];
     };
     faces.pages.notes = {
       category = "home";
       order = 60;
-      probes = [ "memos" ];
+      probes = [ "notes" ];
     };
   };
   game = reader.load ../modules/factorio;
@@ -148,7 +148,7 @@ assert reject {
   };
 };
 # A declared read names a binding and a fixed GET path, never a URL or a method.
-assert (reader.read notes.id (builtins.toJSON notes)).reads.status.binding == "web:memos";
+assert (reader.read notes.id (builtins.toJSON notes)).reads.status.binding == "web:notes";
 assert lib.all (r: reject { reads.status = notes.reads.status // r; }) [
   { binding = "https://notes.example"; }
   { binding = "host:0"; }

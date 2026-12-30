@@ -78,4 +78,15 @@ variable NOTE
 SAYS
 ! bash -euo pipefail "$root/start" >"$root/said" 2>&1 || fail "a variable with two lines was written"
 [ ! -e "$out/env" ] || fail "it left a file of variables"
+# One that was made here under another name, before its app was a folder.
+printf "POSTGRES_PASSWORD=x=1\n" >"$key"
+{
+  echo "VALUES=$out"
+  cat "$script" -
+} >"$root/start" <<SAYS
+secret key '$key' '*'
+variable DSN
+SAYS
+bash -euo pipefail "$root/start" >"$root/said" 2>&1 || fail "a secret by its old name: $(cat "$root/said")"
+same "$(cat "$out/env")" "DSN=x=1" "a secret by its old name"
 echo "named-values: all well"

@@ -22,6 +22,10 @@ copy: ContainerCopy | null,
  */
 waiting: string | null, 
 /**
+ * Why it stopped lately, a sentence.
+ */
+stopped: string | null, 
+/**
  * What it runs without here, one sentence for each.
  */
 without: Array<string>, runs: Array<ContainerRun>, addresses: Array<ContainerAddress>, };

@@ -64,6 +64,7 @@ use crate::util::{write_atomic, Access, LockExt, Shutdown};
 pub mod calls;
 mod change;
 mod copies;
+mod ends;
 mod files;
 mod goes;
 mod render;
@@ -271,6 +272,9 @@ pub struct ContainerApp {
     pub copy: Option<ContainerCopy>,
     /// What it waits for before it starts, in a person's words.
     pub waiting: Option<String>,
+    /// Why it stopped lately, a sentence.
+    #[serde(default)]
+    pub stopped: Option<String>,
     /// What it runs without here, one sentence for each.
     #[serde(default)]
     pub without: Vec<String>,
@@ -472,6 +476,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
                 until: copies::until(c),
             }),
             waiting: r.waiting.get(id).cloned(),
+            stopped: r.too_much(id, a).then(|| format!("It {}.", ends::TOO_MUCH)),
             without: a.goes_without(),
             runs: a
                 .runs
@@ -513,7 +518,8 @@ fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<f
                 Some(a) if a.waiting.is_some() => a.waiting.clone(),
                 Some(a) => {
                     let up = a.runs.iter().any(|r| r.name == x.run && r.running);
-                    (!up).then(|| "It stopped, and is being started again.".into())
+                    let why = a.stopped.as_deref().unwrap_or("It stopped.");
+                    (!up).then(|| format!("{why} It is being started again."))
                 }
             },
         };

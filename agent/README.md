@@ -838,6 +838,10 @@ what it was tried on.
   changed app is held against the memory it says it needs (its parts'
   `memoryMb`) and the disk its images take, which their registry says. The
   disk is asked again before it starts.
+- **An app ends at the memory it says**, and none of it is swapped. When the whole
+  computer is full, the largest app goes first and the agent last (`OOMScoreAdjust`
+  in its unit, `--oom-score-adj` on every container). Podman starts the app again,
+  and for a day its page says that it needed more memory than it may use.
 - **Refused before anything is pulled**, by field: what a plan asks that this
   cannot do (a header that says who signed in, an isolated address, a
   database, mail, another app to wait for), a person's folder nobody has

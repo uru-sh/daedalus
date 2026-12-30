@@ -28,6 +28,7 @@
 //! made, never handed over, never removed. While the disk recorded for it is
 //! not the one there, its app waits, stopped, and the other apps run.
 
+use super::ends::{Crashes, TOO_MUCH};
 use super::render::{self, Here, Rendered, MACHINE, REVISION};
 use super::state::{nothing, Copied, Made, Stage, State};
 use super::tested::{self, Tested};
@@ -57,11 +58,6 @@ const ANSWERS: &str = include_str!("../../../../nix/lib/plan/assets/answers.sh")
 const OWN_INITS: &str = include_str!("../../../../nix/lib/plan/assets/own-inits");
 /// Restarted this often while it is waited for, it is not going to stay up.
 const RESTARTS: u32 = 3;
-/// A part that ended this often in `WITHIN` is left alone for `PAUSE`:
-/// podman starts it again the moment it ends, several times a second.
-const CRASHES: usize = 5;
-const WITHIN: Duration = Duration::from_secs(300);
-const PAUSE: Duration = Duration::from_secs(60);
 
 /// What the machine offers once it can run containers at all.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -218,7 +214,7 @@ pub struct Containers<M> {
     /// The processes of the parts that ran at the last look.
     pids: Vec<u32>,
     /// How often each container ended lately.
-    crashes: BTreeMap<String, Crashes>,
+    pub(super) crashes: BTreeMap<String, Crashes>,
     /// What was asked last could not be downloaded, because nobody answered.
     pub offline: bool,
 }
@@ -235,34 +231,9 @@ struct Listed {
     pid: u32,
     #[serde(default)]
     restarts: u32,
-}
-
-#[derive(Default)]
-struct Crashes {
-    /// Podman's own count at the last look.
-    seen: Option<u32>,
-    at: Vec<Instant>,
-    held: Option<Instant>,
-}
-
-impl Crashes {
-    fn count(&mut self, restarts: u32, now: Instant) {
-        let new = restarts.saturating_sub(self.seen.unwrap_or(restarts));
-        self.seen = Some(restarts);
-        let new = (new as usize).min(CRASHES);
-        self.at.extend(std::iter::repeat_n(now, new));
-    }
-
-    /// Whether it is left alone now.
-    fn held(&mut self, now: Instant) -> bool {
-        self.at.retain(|at| now.duration_since(*at) < WITHIN);
-        if self.at.len() >= CRASHES {
-            // Ending once after the rest is enough for the next.
-            self.at = vec![now; CRASHES - 1];
-            self.held = Some(now + PAUSE);
-        }
-        self.held.is_some_and(|until| now < until)
-    }
+    /// In seconds since 1970.
+    #[serde(default)]
+    started_at: u64,
 }
 
 #[derive(Deserialize)]
@@ -450,7 +421,8 @@ impl<M: Machine> Containers<M> {
         let (m, pids, crashes) = (&mut self.m, &mut self.pids, &mut self.crashes);
         let now = m.now();
         pids.clear();
-        Ok(all
+        let mut new = Vec::new();
+        let all = all
             .unwrap_or_default()
             .into_iter()
             .filter_map(|c| {
@@ -464,6 +436,10 @@ impl<M: Machine> Containers<M> {
                 if ours {
                     let all = crashes.entry(name.clone()).or_default();
                     all.count(c.restarts, now);
+                    let this = (c.started_at, running);
+                    if !half_made && all.asked.replace(this) != Some(this) {
+                        new.push((name.clone(), this));
+                    }
                 }
                 if ours && running {
                     pids.push(c.pid);
@@ -476,7 +452,9 @@ impl<M: Machine> Containers<M> {
                 };
                 Some((name, have))
             })
-            .collect())
+            .collect();
+        self.ask_why(&new, now);
+        Ok(all)
     }
 
     /// The names of the containers made here.
@@ -1130,8 +1108,14 @@ impl<M: Machine> Containers<M> {
                 let runs = was.is_some_and(|c| c.running);
                 let now = self.m.now();
                 if (self.crashes.get_mut(&r.name)).is_some_and(|all| all.held(now)) {
+                    let too_much = self.crashes[&r.name].too_much(now);
+                    let why = if too_much {
+                        format!(": it {TOO_MUCH}")
+                    } else {
+                        String::new()
+                    };
                     let why = format!(
-                        "Its part \"{name}\" keeps stopping. It is tried again every minute."
+                        "Its part \"{name}\" keeps stopping{why}. It is tried again every minute."
                     );
                     self.waiting.insert(id.clone(), why);
                     // A stop between two of podman's own starts would not hold.
@@ -1332,6 +1316,9 @@ impl<M: Machine> Containers<M> {
     /// `: ` and the last line a run wrote, unless one of its app's secrets is
     /// in it.
     fn last_line(&mut self, plan: &Plan, id: &str, run: &str) -> String {
+        if self.wanted_more(&render::container(id, run)) {
+            return format!(": it {TOO_MUCH}");
+        }
         let wrote = self
             .m
             .wrote(&render::container(id, run))

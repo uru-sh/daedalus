@@ -22,6 +22,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **An older agent refuses a record with a word it does not know**, and then looks after no app. What
   only a newer one says of the apps goes in the second file (`Beside` in
   `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
+- **A container gets the agent's own score for a full memory** unless it is given one. The agent's says
+  "never", so every container has to say its own (`src/node/containers/render.rs`).
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided

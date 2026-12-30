@@ -13,6 +13,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         id: id.to_string(),
         name: id.to_string(),
         waiting: None,
+        stopped: None,
         without: vec![],
         runs: vec![],
         addresses: vec![],

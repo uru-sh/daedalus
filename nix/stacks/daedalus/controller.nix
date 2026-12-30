@@ -1654,6 +1654,9 @@ in
         ExecStart = "${lib.getExe agent} run";
         Restart = "always";
         RestartSec = "5s";
+        # When memory is full an app ends, not what starts it again. As in
+        # agent/src/os/linux/systemd.rs.
+        OOMScoreAdjust = -900;
         # Each machine's link a thread and a descriptor, up to 64 admitted
         # and 32 in the handshake; beside telemetry and the session's tools.
         LimitNOFILE = 4096;

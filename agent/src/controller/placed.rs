@@ -321,6 +321,13 @@ impl Places {
         let rows = self.held().rows()?.clone();
         let doing = self.doing.lock_ok().clone();
         let line = registry.line();
+        let nodes = registry.list();
+        // What an app that runs says of its last end.
+        let stopped = |on: &Computer, app: &str| {
+            let node = nodes.iter().find(|n| n.id == on.id)?;
+            let apps = &node.status.as_ref()?.containers.as_ref()?.apps;
+            apps.iter().find(|a| a.id == app)?.stopped.clone()
+        };
         let row = |(app, r): (String, Row)| {
             let name = called(registry, &r.on);
             let at_it = doing.get(&app).cloned();
@@ -332,6 +339,7 @@ impl Places {
                 None if r.data => Now::Off,
                 None => Now::Refused,
             };
+            let stopped = (now == Now::Runs).then(|| stopped(&r.on, &app)).flatten();
             Placed {
                 gone: name.is_none(),
                 computer_name: name.unwrap_or_else(|| r.on.name.clone()),
@@ -343,7 +351,7 @@ impl Places {
                 deleting: r.order.as_ref().is_some_and(|o| o.delete),
                 sent: r.order.as_ref().is_some_and(|o| o.sent),
                 refused: r.refused,
-                said: at_it.or(r.said),
+                said: at_it.or(stopped).or(r.said),
                 entered: r.entered,
                 mark: r.mark,
                 app,

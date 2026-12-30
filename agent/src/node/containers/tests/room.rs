@@ -69,6 +69,54 @@ fn a_disk_that_fills_under_what_runs_is_said_and_forgotten() {
     assert_eq!(report(&mut r, None).problem, None);
 }
 
+/// Memory has one end, of swap too; and a full computer ends an app first.
+#[test]
+fn an_app_gets_the_memory_it_says_and_no_more() {
+    let f = Fake::new();
+    let mut a = hungry("a", '1', 64);
+    run(&f, &plan(&[("a", a.clone())])).unwrap();
+    let has = |arg: &str| f.running()["daedalus-a.web"].1.iter().any(|x| x == arg);
+    assert!(has("--memory=64m") && has("--memory-swap=64m"));
+    assert!(has("--oom-score-adj=500"));
+    a["runs"]["web"]["limits"]["swapMb"] = json!(96);
+    run(&f, &plan(&[("a", a)])).unwrap();
+    assert!(has("--memory=64m") && has("--memory-swap=96m"));
+}
+
+#[test]
+fn an_end_for_want_of_memory_is_said_for_a_day() {
+    let f = one_runs(|_| {});
+    let web = "daedalus-a.web";
+    let mut r = f.runner();
+    let stopped = |r: &mut Containers<Fake>| report(r, None).apps[0].stopped.clone();
+    assert_eq!(stopped(&mut r), None);
+    // Another end is not one of these.
+    f.0.borrow_mut().again.insert(web.into(), 1);
+    assert_eq!(stopped(&mut r), None);
+    f.0.borrow_mut().too_much.insert(web.into());
+    f.0.borrow_mut().again.insert(web.into(), 2);
+    let why = "It needed more memory than it may use.";
+    assert_eq!(stopped(&mut r).as_deref(), Some(why));
+    // Podman is asked once for each start.
+    let asked = || {
+        let w = f.0.borrow();
+        w.did.iter().filter(|c| c.contains("OOMKilled")).count()
+    };
+    let before = asked();
+    assert_eq!(stopped(&mut r).as_deref(), Some(why));
+    assert_eq!(asked(), before);
+    f.0.borrow_mut().later = 25 * 60 * 60;
+    assert_eq!(stopped(&mut r), None);
+    // One that ends for it all the time says so while it rests.
+    f.0.borrow_mut().again.insert(web.into(), 9);
+    r.keep().unwrap();
+    assert_eq!(
+        r.waiting["a"],
+        "Its part \"web\" keeps stopping: it needed more memory than it may use. \
+         It is tried again every minute."
+    );
+}
+
 /// Podman still says it runs, and starting it does nothing: it is made anew.
 #[test]
 fn a_part_whose_process_is_gone_is_seen_and_made_again() {

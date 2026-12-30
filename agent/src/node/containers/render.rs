@@ -344,6 +344,9 @@ pub fn run(app: &str, a: &App, name: &str, r: &Run, here: &Here) -> Result<Rende
         // is not used is not taken.
         "--security-opt=no-new-privileges",
         "--shm-size=1g",
+        // When this computer's memory is full, the largest app goes first, and
+        // never the service that started it.
+        "--oom-score-adj=500",
     ]
     .map(String::from)
     .to_vec();

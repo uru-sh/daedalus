@@ -82,6 +82,8 @@ struct World {
     dead: BTreeSet<usize>,
     /// How often podman started each again, and how much later it is.
     again: BTreeMap<String, u32>,
+    /// Those whose last end was for want of memory.
+    too_much: BTreeSet<String>,
     later: u64,
     /// Images for another processor.
     foreign: BTreeSet<String>,
@@ -205,7 +207,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 .iter()
                 .map(|(n, b)| {
                     let state = if b.running { "running" } else { "exited" };
-                    json!({"Names": [n], "Labels": b.labels, "State": state, "Id": "x", "Pid": b.born, "Restarts": w.again.get(n).copied().unwrap_or(0)})
+                    json!({"Names": [n], "Labels": b.labels, "State": state, "Id": "x", "Pid": b.born, "Restarts": w.again.get(n).copied().unwrap_or(0), "StartedAt": u64::from(u32::MAX) + b.born as u64 + u64::from(w.again.get(n).copied().unwrap_or(0))})
                 })
                 .chain(half)
                 .collect();
@@ -338,6 +340,9 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             w.again.remove(&last);
             w.boxes.remove(&last);
             Ok(String::new())
+        }
+        ["container", "inspect", what, name] if what.contains("OOMKilled") => {
+            Ok(w.too_much.contains(name).to_string())
         }
         ["container", "inspect", _, name] => {
             let Some(b) = w.boxes.get(name) else {

@@ -126,6 +126,7 @@ pub fn sample() -> Dashboard {
                 }),
                 copy: None,
                 waiting: None,
+                stopped: None,
                 without: Vec::new(),
                 runs: vec![crate::node::containers::ContainerRun {
                     name: "web".into(),

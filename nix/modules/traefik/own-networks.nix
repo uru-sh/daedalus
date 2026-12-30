@@ -12,9 +12,11 @@ in
     virtualisation.oci-containers.containers.traefik.cmd = [
       "--metrics.prometheus.manualRouting=true"
     ];
-    fleet.traefikRawRules."own-networks.yml" = builtins.toJSON (
+    # The last name, so the last one copied: when it is read, the others are.
+    fleet.traefikRawRules."zz-own-networks.yml" = builtins.toJSON (
       import ./own-networks-rules.nix {
         inherit (cfg) fromClosed;
+        inherit (cfg.ownNetworkPlan) refused;
         signIn = lib.head (lib.splitString "/" (lib.removePrefix "https://" cfg.sso.issuerUrl) ++ [ "" ]);
       }
     );

@@ -18,6 +18,13 @@ With `fleet.ownNetworks` (off unless a home turns it on), every app has a networ
   asking around. A rule that names only the networks' ranges is open there: `fromClosed` has them all.
 - **Traefik puts its own route to `/metrics` before every rule**, whatever the priority. It is told not to
   (`manualRouting`), and ours comes after the rule for closed apps.
+- **The door reads a new rule up to two seconds after it is written**, and in two steps if two files came.
+  A closed app that came was served every page meanwhile. So its start waits until the door refuses it,
+  and the rule's file is the last one copied (`zz-`).
+- **A second network with a way out takes the first one's place** in a container that joins it: the door
+  went outside through an app's network. `--opt=metric=200` on `out-<app>` keeps its own way.
+- **The label `daedalus.own` says "goes when this is off".** Only what is made for this may have it: an
+  `iso-` or `parts-` network is needed either way.
 - **An app's calls are said, not guessed.** `asks` is checked against its environment and its command
   only. A call that is in a file, or that a person typed into the app, is not seen: it stops when the
   networks are turned on, with a name that is not found.
@@ -49,6 +56,13 @@ With `fleet.ownNetworks` (off unless a home turns it on), every app has a networ
   work together is only as closed as its most open part.
 - **An app that takes the door's address on its own network loses its own page**, until it lets go and
   the door, or that network's unit, is started again.
+
+- **What the door refuses is asked by a name, not from the app's range.** The rule's file refuses the host
+  `10.1.2.0` to anybody, for each closed range, so whether it is loaded can be asked without an address of
+  that range. The units do not wait for the unit that copies the rules: a `requires` would restart the
+  app at each new page of the home.
+- **A door that is not there keeps no closed app from starting**, after 30 seconds. It reads its rules
+  before it serves a page.
 
 ## Waiting
 

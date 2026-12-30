@@ -1,3 +1,5 @@
+import os
+
 def podman(words):
     return as_apps(f"podman {words}")
 
@@ -107,3 +109,26 @@ with subtest("an app that goes takes its network at the door's next start"):
     runs(DOOR)
     assert "own-quiet-net" not in ask("network ls --format '{{.Name}}'").split()
     assert visits(DOOR, "board:8080")
+
+with subtest("turned off again, every app is where it was, after a restart too"):
+    switch("/specialisation/off")
+    for again in [False, True]:
+        if again:
+            machine.succeed("sync")
+            machine.shutdown()
+            # The computer starts as it was left, which is not its first system.
+            os.environ["QEMU_KERNEL_PARAMS"] = f"init={BASE}/specialisation/off/init"
+            machine.start()
+            machine.wait_for_unit("multi-user.target")
+            machine.wait_for_unit("own-networks-clean.service")
+            assert machine.succeed("readlink -f /run/current-system").strip() != BASE
+        for app in [DOOR, "quiet", "board"]:
+            runs(app)
+        for app in ["quiet", "board"]:
+            machine.wait_until_succeeds(podman(f"exec {DOOR} wget -q -T 4 -O /dev/null http://{app}:8080"), timeout=60)
+            assert f"{DOOR}-net" in on(app), on(app)
+        assert "parts-board-net" in on("board"), on("board")
+        assert machine.succeed("systemctl --failed --plain --no-legend").strip() == ""
+    left = ask("network ls --format '{{.Name}}'").split()
+    assert not [net for net in left if net.startswith(("own-", "out-", "link-"))], left
+    assert "parts-board-net" in left, left

@@ -2,6 +2,8 @@
 {
   # platform/own-networks/from-closed.nix, or null where no app is closed.
   fromClosed,
+  # The ranges in it, each `10.1.2.0/24`.
+  refused,
   # The sign-in's name, or "".
   signIn,
 }:
@@ -17,7 +19,16 @@ let
     rule = "PathPrefix(`/metrics`)";
     service = "prometheus@internal";
   };
-  refused = {
+  # Who starts such an app asks for this name, which is no page's, to know that
+  # these rules are read (`refused` in platform/own-networks/own-networks.sh).
+  asked = router // {
+    entryPoints = [ "cfweb" ];
+    rule = builtins.concatStringsSep " || " (
+      map (r: "Host(`${builtins.head (builtins.split "/" r)}`)") refused
+    );
+  };
+  nobody = {
+    own-networks-asked = asked;
     own-networks = router // {
       entryPoints = [
         "web"
@@ -34,7 +45,7 @@ let
 in
 {
   http = {
-    routers = numbers // (if fromClosed == null then { } else refused);
+    routers = numbers // (if fromClosed == null then { } else nobody);
     middlewares.own-networks-nobody.ipAllowList.sourceRange = [ "255.255.255.255/32" ];
   };
 }

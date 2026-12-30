@@ -16,8 +16,9 @@ let
   ours = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ./.; };
   found = discover [ ../parts/modules ];
   board = found.catalog.board.manifest;
-  hostWith =
-    changes:
+  hostWith = hostOf true;
+  hostOf =
+    ownNetworks: changes:
     (host.extendModules {
       modules =
         found.imports
@@ -37,7 +38,7 @@ let
           }
           {
             fleet.modules = changes;
-            fleet.ownNetworks = true;
+            fleet = { inherit ownNetworks; };
           }
         ];
     }).config;
@@ -47,6 +48,11 @@ let
     board.enable = true;
   };
   one = hostWith { board.enable = true; };
+  # The way back: the networks they shared, as they were.
+  off = hostOf false {
+    quiet.enable = true;
+    board.enable = true;
+  };
   apps = quiet.fleet.appsUser;
   # An app's own units, and those of its networks.
   unitsOf =
@@ -76,12 +82,18 @@ let
         inherit (c.systemd.units.${home}) text wantedBy;
       };
     };
-    environment.etc."daedalus/own-networks".text = c.environment.etc."daedalus/own-networks".text;
+    environment.etc = lib.filterAttrs (n: _: n == "daedalus/own-networks") (
+      lib.mapAttrs (_: f: { inherit (f) text; }) c.environment.etc
+    );
+    # What the door's own unit asks before and after its start.
+    door = lib.mapAttrs (_: lib.filter (lib.hasInfix "own-networks")) {
+      before = lib.toList (c.systemd.services."podman-${door}".serviceConfig.ExecStartPre or [ ]);
+      after = lib.toList (c.systemd.services."podman-${door}".serviceConfig.ExecStartPost or [ ]);
+    };
   };
   door = quiet.fleet.offers.door.run;
   # The network the home's own containers share with it.
   home = "podman-network-${door}-net.service";
-  itsUnit = quiet.systemd.services."podman-${door}";
   folders = map (v: lib.head (lib.splitString ":" v)) (
     lib.concatMap (n: both.virtualisation.oci-containers.containers.${n}.volumes) parts
   );
@@ -141,11 +153,14 @@ pkgs.testers.runNixOSTest {
                 # As the real one: its image may come a moment later.
                 Restart = "always";
                 RestartSec = 1;
-                ExecStartPre = lib.filter (lib.hasInfix " clean") (lib.toList itsUnit.serviceConfig.ExecStartPre);
+                ExecStartPre = config.now.door.before;
                 ExecStartPost = [
                   "${pkgs.coreutils}/bin/sleep 3"
+                  # It refuses whoever comes to the tunnel's port, as the proxy
+                  # does a closed app once it has its rule.
+                  "${lib.getExe quiet.virtualisation.podman.package} exec ${door} sh -c 'echo D:* >/refuse; httpd -p 8888 -c /refuse'"
                 ]
-                ++ itsUnit.serviceConfig.ExecStartPost;
+                ++ config.now.door.after;
               };
             };
           };
@@ -154,6 +169,16 @@ pkgs.testers.runNixOSTest {
           specialisation = {
             both.configuration.now = lib.mkForce (given both (unitsOf both ([ "quiet" ] ++ parts)));
             one.configuration.now = lib.mkForce (given one (unitsOf one parts));
+            off.configuration.now = lib.mkForce (
+              given off (
+                unitsOf off ([ "quiet" ] ++ parts)
+                // {
+                  "own-networks-clean.service" = {
+                    inherit (off.systemd.units."own-networks-clean.service") text wantedBy;
+                  };
+                }
+              )
+            );
           };
         }
       ];

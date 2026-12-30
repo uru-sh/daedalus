@@ -24,7 +24,8 @@ make() { # NAME FILE, its constants on stdin
   chmod +x "$work/$1"
 }
 make shut "$scripts/shut.sh" <<<"LIST=$work/list"
-make networks "$scripts/own-networks.sh" <<<"LIST=$work/list PODMAN=$E2E_PODMAN SHUT=$work/shut LOCK=$work/lock"
+make networks "$scripts/own-networks.sh" <<<"LIST=$work/list PODMAN=$E2E_PODMAN SHUT=$work/shut LOCK=$work/lock
+CURL=$(readlink -f "$(command -v curl)") LIMIT=\${LIMIT:-60}"
 
 podman() { "$E2E_PODMAN" "$@"; }
 fail() {
@@ -40,6 +41,8 @@ outside() { python "$1" "import socket; socket.create_connection(('${E2E_OUTSIDE
 send() { python "$1" "import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b'$3', ('$2', 9998))" 2>/dev/null || :; }
 at() { podman inspect --format "{{(index .NetworkSettings.Networks \"$2\").IPAddress}}" "$1"; }
 on() { podman inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$1" | grep . | sort | tr '\n' ' '; }
+# The network its visits outside go by.
+way() { podman exec "$1" awk '$2 == "00000000" { print $7, $1 }' /proc/net/route | sort -n | sed -n '1s/.* //p'; }
 start() { # NAME WORDS...
   local name=$1
   shift
@@ -73,6 +76,7 @@ net $p-out-net -
 net $p-late-net 10.241.9.0/24
 join $p-loud-net $p-door 10.241.8.254 -
 join $p-late-net $p-door 10.241.9.254 -
+join $p-out-net $p-door - -
 join $p-quiet-net $p-door 10.241.7.254 login.example.org
 L
 
@@ -80,6 +84,7 @@ echo "- the door starts before any app has a network"
 podman network create "$p-home-net" >/dev/null
 door
 [ "$(on "$p-door")" = "$p-home-net " ] || fail "the door is on $(on "$p-door")"
+way=$(way "$p-door")
 born=$(podman inspect --format '{{.State.Pid}}' "$p-door")
 
 echo "- it joins theirs while it runs, and what is open stays open"
@@ -88,13 +93,16 @@ podman run --rm --network "$p-home-net" "$E2E_IMAGE" python3 -c \
 open=$!
 sleep 1
 app quiet 10.241.7.0/24
-own --opt=isolate=true "$p-out-net"
+own --opt=isolate=true --opt=metric=200 "$p-out-net"
+"$work/networks" joined "$p-out-net"
 app loud 10.241.8.0/24 --network "$p-out-net"
 wait "$open"
 [ "$(cat "$work/open")" = 20 ] || fail "the open visit was cut: $(cat "$work/open") of 20"
 [ "$(podman inspect --format '{{.State.Pid}}' "$p-door")" = "$born" ] || fail "the door was started again"
 can visit "$p-door" "$p-quiet"
 can visit "$p-door" "$p-loud"
+[[ "$(on "$p-door")" = *"$p-out-net "* ]] || fail "the door is on $(on "$p-door")"
+[ "$(way "$p-door")" = "$way" ] || fail "the door goes outside by $(way "$p-door"), an app's network, and not by $way"
 can "$work/networks" joins "$p-door"
 
 echo "- a closed app has the sign-in at the door, and nothing outside"
@@ -128,7 +136,7 @@ got=$(visit "$p-door" "$p-quiet")
 echo "- the door that starts again is on all of them, and one that is not there stops nothing"
 podman rm -f -t0 "$p-door" >/dev/null
 door
-[ "$(on "$p-door")" = "$p-home-net $p-loud-net $p-quiet-net " ] || fail "the door is on $(on "$p-door")"
+[ "$(on "$p-door")" = "$p-home-net $p-loud-net $p-out-net $p-quiet-net " ] || fail "the door is on $(on "$p-door")"
 [ "$(at "$p-door" "$p-quiet-net")" = 10.241.7.254 ] || fail "the door is at $(at "$p-door" "$p-quiet-net")"
 can visit "$p-door" "$p-quiet"
 can visit "$p-quiet" login.example.org

@@ -108,7 +108,10 @@ assert
   let
     made = makes (with' (caller [ ])) "out-caller";
   in
-  lib.hasInfix " --opt=isolate=true " made && !lib.hasInfix " --internal " made;
+  lib.hasInfix " --opt=isolate=true " made
+  # The door that comes to it keeps its own way out.
+  && lib.hasInfix " --opt=metric=200 " made
+  && !lib.hasInfix " --internal " made;
 # It is held back before it runs.
 assert lib.all
   (
@@ -120,15 +123,55 @@ assert lib.all
     "ExecStartPre"
     "ExecStartPost"
   ];
+# And only once the door refuses it, which no open app waits for.
+assert
+  let
+    asks =
+      c: id:
+      lib.filter (lib.hasInfix "own-networks refused") (
+        lib.toList c.systemd.services."podman-${id}".serviceConfig.ExecStartPre
+      );
+  in
+  map (lib.hasSuffix " refused own-quiet-net") (asks after "quiet") == [ true ]
+  && asks (with' (caller [ ])) "caller" == [ ];
 # The door gives it the sign-in and nothing else of the home.
 assert lib.hasInfix after.fleet.bridgeSubnets.own-quiet after.fleet.fromClosed;
 assert lib.hasInfix "ClientIP(`fe80::/10`)" after.fleet.fromClosed;
 assert before.fleet.fromClosed == null;
 # It asks at the numbers and the database's port too.
 assert lib.all (rule: lib.hasInfix after.fleet.fromClosed after.fleet.traefikRawRules.${rule}) [
-  "own-networks.yml"
+  "zz-own-networks.yml"
   "postgres-tcp.yml"
 ];
+# That one is copied last, and the answer to who asks for it stands for all.
+assert
+  lib.last (
+    lib.sort (a: b: a < b) (
+      lib.attrNames after.fleet.traefikRawRules
+      ++ map (n: "${n}.yml") (lib.attrNames after.fleet.traefikRoutes)
+    )
+  ) == "zz-own-networks.yml";
+# A network an app has with this off too is not one that goes when it is turned
+# off: only what was made for this has the label that is asked for.
+assert
+  let
+    c = with' (
+      running {
+        beside.attachments = [
+          "iso-beside"
+          door
+        ];
+      }
+      ++ [
+        {
+          fleet.privateBridges.iso-beside = "beside";
+          fleet.networkRuns.beside.app = "beside";
+        }
+      ]
+    );
+    labelled = network: lib.hasInfix " --label=daedalus.own=1 " (makes c network);
+  in
+  lib.elem "iso-beside" (on c "beside") && !labelled "iso-beside" && labelled "own-beside";
 # The door starts with nothing of an app's in its command, and what comes before
 # and after may fail.
 assert

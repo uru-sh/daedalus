@@ -13,9 +13,10 @@ mkdir "$work/rules"
 evaluate() { nix --extra-experimental-features nix-command eval --impure "$@"; }
 closed=$(evaluate --raw --expr "import $scripts/from-closed.nix [ \"10.241.12.0/24\" ]")
 CLOSED=$closed evaluate --json --expr "import $folder/own-networks-rules.nix {
+  refused = [ \"10.241.12.0/24\" ];
   fromClosed = builtins.getEnv \"CLOSED\";
   signIn = \"login.example.org\";
-}" >"$work/rules/closed.yml"
+}" >"$work/closed.yml"
 # The home's own route to its database, with a page in the database's place.
 rule=$(cat "$scripts"/../../modules/*/assets/traefik-tcp.yml)
 rule=${rule//@baseDomain@/example.org}
@@ -38,7 +39,6 @@ podman run -d --name "$p-door" --network "$p-home-net" -p 127.0.0.1::80 -v "$wor
   --providers.file.directory=/rules --entrypoints.web.address=:80 --entrypoints.cfweb.address=:8888 \
   --entrypoints.websecure.address=:443 --entrypoints.postgres.address=:5432 --entrypoints.traefik.address=:8080 \
   --metrics.prometheus=true --metrics.prometheus.entryPoint=traefik --metrics.prometheus.manualRouting=true >/dev/null
-app shut 10.241.12.0/24
 # WHO AT PORT HOST PATH: the status of the answer, or none.
 asks() {
   podman exec -i "$1" python3 - "${@:2}" 2>/dev/null <<'P' || echo none
@@ -65,6 +65,27 @@ for _ in $(seq 50); do
   if curl -fsS -o /dev/null "http://$page/" 2>/dev/null; then break; fi
   sleep 0.2
 done
+echo "- a closed app that comes is not started while the door would give it a page"
+own --subnet 10.241.12.0/24 --internal "$p-shut-net"
+"$work/networks" joined "$p-shut-net"
+"$work/networks" shut
+SECONDS=0
+if LIMIT=4 "$work/networks" refused "$p-shut-net" 2>"$work/said"; then fail "it would be started unguarded"; fi
+grep -q "not started: .*$p-door would still give it .*$p-shut-net is not loaded" "$work/said" || fail "it said: $(cat "$work/said")"
+[ "$SECONDS" -lt 15 ] || fail "it waited $SECONDS seconds"
+# The rule comes while it waits, and it asks from its first moment on.
+(sleep 2 && mv "$work/closed.yml" "$work/rules/") &
+"$work/networks" refused "$p-shut-net"
+got=$(podman run --rm --network "$p-shut-net" "$E2E_IMAGE" python3 -c "
+import http.client, time
+for _ in range(20):
+    c = http.client.HTTPConnection('10.241.12.254', 80, timeout=5)
+    c.request('GET', '/', headers={'Host': 'photos.example.org'})
+    print(c.getresponse().status)
+    time.sleep(0.1)" | sort | uniq -c | xargs)
+[ "$got" = "20 403" ] || fail "it got: $got"
+start "$p-shut" --network "$p-shut-net"
+"$work/networks" shut
 # Those who may: this computer by its port, and the home's own.
 can curl -fsS "http://$page/"
 home=$(at "$p-door" "$p-home-net")

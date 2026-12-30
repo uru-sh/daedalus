@@ -17,8 +17,13 @@
 # that starts is made as its unit says and nothing more, and joins every
 # network that is there once it runs. So no app's network can keep it from
 # starting: the ways in (tunnel, VPN, sign-in) are on its first network, there
-# from the first moment. A join that fails is said, passed over, and tried again
-# when the door, or the unit of that network, is started again.
+# from the first moment. A join that fails is said, and tried again when the
+# door, or the unit of that network, is started again. The door starts all the
+# same. The network's unit fails, so a landing undoes itself; the app starts.
+#
+# **A closed app starts once the door refuses it.** The rule that does names its
+# range, so it is new when the app is, and the door reads it a moment after. An
+# app that the door would still serve is not started, and tries again.
 #
 # **An app that goes** leaves its network behind with the door on it, empty.
 # Taking the door off would cut every connection it has, so it goes before the
@@ -101,7 +106,7 @@ let
     } ${words names}\n";
   list = lib.concatStrings (
     map (n: "net ${n}-net ${if lib.elem n mine then cfg.bridgeSubnets.${n} else "-"}\n") (
-      mine ++ plan.open ++ lib.attrNames cfg.privateBridges
+      mine ++ plan.open
     )
     ++ lib.concatLists (
       lib.mapAttrsToList (network: hosts: lib.mapAttrsToList (joinLine network) hosts) plan.joins
@@ -125,7 +130,7 @@ let
   networks = pkgs.writeShellApplication {
     name = "own-networks";
     runtimeInputs = [
-      pkgs.gawk
+      pkgs.coreutils
       pkgs.gnugrep
       pkgs.util-linux
     ];
@@ -134,6 +139,8 @@ let
       PODMAN=${podman}
       SHUT=${lib.getExe shutHere}
       LOCK=${lib.escapeShellArg "${cfg.appsUser.runtimeDir}/own-networks.lock"}
+      CURL=${lib.getExe pkgs.curl}
+      LIMIT=60
       ${builtins.readFile ./own-networks.sh}
     '';
   };
@@ -226,21 +233,25 @@ in
         if on then
           {
             inherit (plan) attachments joins;
+            # The ranges the door refuses.
+            refused = map (a: cfg.bridgeSubnets.${a.network}) (lib.attrValues shut);
             # Those with no way out.
             closed = cfg.internalBridges ++ mine;
             flags =
-              lib.genAttrs (mine ++ lib.attrNames cfg.privateBridges) (_: [
-                "--label=daedalus.own=1"
-              ])
+              # Made for this alone, so it goes when this is off.
+              lib.genAttrs mine (_: [ "--label=daedalus.own=1" ])
               // lib.genAttrs plan.open (_: [
                 "--label=daedalus.own=1"
                 "--opt=isolate=true"
+                # Whoever comes keeps its own way out.
+                "--opt=metric=200"
               ]);
           }
         else
           {
             attachments = declared;
             joins = { };
+            refused = [ ];
             closed = cfg.internalBridges;
             flags = { };
           };
@@ -267,10 +278,10 @@ in
         internet. Null where there is none. The door's own module refuses it.
       '';
       default =
-        if !on || shut == { } then
+        if cfg.ownNetworkPlan.refused == [ ] then
           null
         else
-          import ./from-closed.nix (map (a: cfg.bridgeSubnets.${a.network}) (lib.attrValues shut));
+          import ./from-closed.nix cfg.ownNetworkPlan.refused;
     };
   };
 
@@ -312,15 +323,20 @@ in
         }) comers
         # Before, so it never runs unguarded; after, for the first container
         # of all, which makes the namespace the rules are in.
-        ++ lib.concatMap (
-          a:
-          map (id: {
-            "podman-${id}".serviceConfig = {
-              ExecStartPre = [ "${asks} shut" ];
-              ExecStartPost = [ "${asks} shut" ];
-            };
-          }) a.runs
-        ) (lib.attrValues plan.apps)
+        ++ lib.concatLists (
+          lib.mapAttrsToList (
+            app: a:
+            map (id: {
+              "podman-${id}".serviceConfig = {
+                ExecStartPre = [
+                  "${asks} shut"
+                ]
+                ++ lib.optional (shut ? ${app}) "${asks} refused ${a.network}-net";
+                ExecStartPost = [ "${asks} shut" ];
+              };
+            }) a.runs
+          ) plan.apps
+        )
       );
 
       assertions =

@@ -8,12 +8,15 @@
 #   joins CONTAINER     it is put on each of its networks that is there
 #   clean               the networks no app has any more go; all of them
 #                       where there is no list
+#   refused NETWORK     waits until the door refuses visits from it, and fails if
+#                       the door is there and does not
 #   shut                nothing from outside gets into a closed network
 #
 # Nobody is ever taken off a network: that cuts every open connection a
 # container has, on its other networks too. It is off at its next start.
 #
-# Parameters: LIST, PODMAN, SHUT (shut.sh), LOCK (a file).
+# Parameters: LIST, PODMAN, SHUT (shut.sh), LOCK (a file), CURL, LIMIT (how many
+# times the door is asked, twice a second).
 
 # "true", if it runs, and the networks it is on, each between two spaces.
 looks() {
@@ -48,6 +51,30 @@ clean)
       # One somebody is still on stays until the next time: podman says no.
       "$PODMAN" network rm "$net" >/dev/null 2>&1 || true
   done
+  ;;
+refused)
+  range=''
+  while read -r what net who address _; do
+    [ "$net" = "$2" ] || continue
+    # Its rule refuses the name `10.1.2.0` to anybody, so that this can be asked.
+    [ "$what" = join ] || range=${who%/*}
+    # The door is the one that has a place of its own there.
+    [[ "$what" = join && "$address" != - ]] || continue
+    for ((i = 0; i < LIMIT; i++)); do
+      now=$(looks "$who") || now=
+      # One that is not there yet reads its rules before it serves a page. It is
+      # waited for as long, and then keeps no app from starting.
+      [[ "$now" = true* && "$now" = *" $net "* ]] || now=
+      # The tunnel's port: plain, and never sent on to another.
+      [ -z "$now" ] || [ "$("$PODMAN" unshare --rootless-netns "$CURL" -s -m 3 -o /dev/null \
+        -w '%{http_code}' -H "Host: $range" "http://$address:8888/")" != 403 ] || exit 0
+      sleep 0.5
+    done
+    [ -z "$now" ] || {
+      echo "not started: it says it needs no internet, and $who would still give it every page of the home. The rule for $net is not loaded" >&2
+      exit 1
+    }
+  done <"$LIST"
   ;;
 shut)
   # One at a time: apps start together.

@@ -482,14 +482,10 @@ async fn guesses_sent_together_wait_like_guesses_in_turn() -> Result<()> {
     // computer the first waits (1, 2, 4 seconds, counted in whole ones) run
     // out meanwhile, and each lets one more through.
     let took = start.elapsed().as_secs();
-    let ran_out = (0..5u32)
-        .rev()
-        .find(|k| (1u64 << k) <= took + 1 + u64::from(*k));
-    let most = 6 + ran_out.unwrap_or(0);
-    assert!(
-        (5..=most).contains(&tried) && tried + waited == 40,
-        "{tried}"
-    );
+    let late = (0..5).rev().find(|k| (1 << k) <= took + 1 + k);
+    let most = 6 + late.unwrap_or(0);
+    assert_eq!(tried + waited, 40);
+    assert!((5..=most).contains(&tried), "{tried}");
     // The right one waits too, at each of them. A long wait, or a busy computer
     // asks the last one after it.
     let long = (super::super::FREE_FAILURES + 6, now());

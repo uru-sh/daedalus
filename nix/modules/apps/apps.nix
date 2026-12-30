@@ -126,9 +126,9 @@ let
       # cgroup v2 caps — see the `resources` option descriptions for what each
       # one actually enforces. Each flag is omitted entirely when null.
       #
-      # `--memory-swap` is pinned to `--memory` deliberately: podman writes it
-      # into memory.swap.max verbatim and defaults it to 2× memory when unset,
-      # so NOT passing it triples the effective ceiling.
+      # `--memory-swap` is pinned to `--memory` deliberately: it is both
+      # together, and unset podman takes twice the memory, which doubles the
+      # effective ceiling.
       resourceFlags =
         lib.optional (app.resources.cpus != null) "--cpus=${toString app.resources.cpus}"
         ++ lib.optionals (app.resources.memoryMb != null) [

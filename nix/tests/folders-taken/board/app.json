@@ -10,5 +10,5 @@
       "source": { "kind": "github", "at": "example/board" }
     }
   },
-  "runs": { "board": { "internet": true } }
+  "runs": { "board": { "internet": true, "memoryMb": 128 } }
 }

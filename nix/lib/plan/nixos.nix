@@ -417,8 +417,10 @@ in
           asset f.asset;
       limitFlags =
         limits:
-        lib.optional (limits ? memoryMb) "--memory=${toString limits.memoryMb}m"
-        ++ lib.optional (limits ? swapMb) "--memory-swap=${toString limits.swapMb}m"
+        lib.optionals (limits ? memoryMb) [
+          "--memory=${toString limits.memoryMb}m"
+          "--memory-swap=${toString (limits.swapMb or limits.memoryMb)}m"
+        ]
         ++ lib.optional (limits ? cpus) "--cpus=${toString limits.cpus}"
         ++ lib.optional (limits ? pids) "--pids-limit=${toString limits.pids}";
     in

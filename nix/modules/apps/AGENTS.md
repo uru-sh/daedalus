@@ -46,8 +46,9 @@ page, a database, a bucket, a sign-in and a deploy loop. How a push becomes an i
   hour, together with everything else.
 - A task's `id` becomes the name of a unit that root starts, and its `command` is a list of words,
   never a shell line. Do not loosen either check.
-- **`--memory` alone kills at three times the number.** Podman writes `--memory-swap` as it is and
-  takes twice the memory when it is missing. Always give both, equal: the end is then at twice.
+- **`--memory` alone kills at twice the number.** `--memory-swap` is memory and swap together, and
+  podman takes twice the memory when it is missing. Always give both, equal: the end is then at the
+  number, and nothing of the app is swapped (`memory.swap.max` is 0, looked at with podman 6.2 and crun 1.31).
 - Limits work only because systemd hands `cpu io memory pids` to the account that runs the
   containers. If it does not, podman takes the flags and nothing is limited:
   `cgroup.controllers` of its `user@<uid>.service` says which.

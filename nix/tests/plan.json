@@ -22,6 +22,9 @@
         "badge": {
           "environment": {},
           "image": "docker.io/example/badge:1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "limits": {
+            "memoryMb": 128
+          },
           "mounts": []
         }
       },

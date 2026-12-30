@@ -28,10 +28,12 @@
   },
   "runs": {
     "notes": {
-      "internet": true
+      "internet": true,
+      "memoryMb": 128
     },
     "db": {
-      "internet": true
+      "internet": true,
+      "memoryMb": 128
     }
   },
   "addresses": {

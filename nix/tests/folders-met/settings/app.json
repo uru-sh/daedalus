@@ -18,7 +18,8 @@
   },
   "runs": {
     "settings": {
-      "internet": true
+      "internet": true,
+      "memoryMb": 128
     }
   }
 }

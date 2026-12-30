@@ -1,6 +1,6 @@
 //! Whose a name is when Daedalus and the home both have a folder for it.
 
-use super::kit::{notes, with};
+use super::kit::{app, notes, own, read, said, with};
 use daedalus_folders::{From, Index, Root, Tree};
 use serde_json::{json, Value};
 
@@ -79,4 +79,15 @@ fn what_a_home_wrote_down_as_its_own_stays_its_own() {
     assert!(index.problems[0]
         .says
         .contains("the name pens-db was yours first"));
+}
+
+/// One of ours says how much memory it may use; a person's own need not.
+#[test]
+fn ours_say_how_much_memory_they_use() {
+    let endless = || app("/runs/notes/memoryMb", Value::Null);
+    let ours = read(From::Daedalus, &[("notes", endless())]);
+    assert!(ours.apps.is_empty());
+    let why = "notes/app.json, runs.notes: \"memoryMb\" is missing";
+    assert_eq!(said(ours), [why]);
+    assert_eq!(own(endless()), [""; 0]);
 }

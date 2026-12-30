@@ -18,7 +18,8 @@
   },
   "runs": {
     "notes": {
-      "internet": true
+      "internet": true,
+      "memoryMb": 128
     }
   }
 }

@@ -18,7 +18,8 @@
   },
   "runs": {
     "notes-db": {
-      "internet": true
+      "internet": true,
+      "memoryMb": 128
     }
   }
 }

@@ -10,5 +10,5 @@
       "source": { "kind": "github", "at": "example/board-cache" }
     }
   },
-  "runs": { "board-cache": { "internet": true } }
+  "runs": { "board-cache": { "internet": true, "memoryMb": 128 } }
 }

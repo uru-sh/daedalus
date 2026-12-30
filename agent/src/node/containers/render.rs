@@ -405,9 +405,9 @@ pub fn run(app: &str, a: &App, name: &str, r: &Run, here: &Here) -> Result<Rende
     if let Some(l) = &r.limits {
         if let Some(mb) = l.memory_mb {
             put("memory", format!("{mb}m"));
-        }
-        if let Some(mb) = l.swap_mb {
-            put("memory-swap", format!("{mb}m"));
+            // Unsaid, podman adds as much again of swap: the end came late, and
+            // the whole computer was slow until then.
+            put("memory-swap", format!("{}m", l.swap_mb.unwrap_or(mb)));
         }
         if let Some(n) = &l.cpus {
             put("cpus", n.to_string());

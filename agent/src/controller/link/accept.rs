@@ -15,13 +15,13 @@ use crate::identity::{node_id_of, Identity};
 use crate::ipc::door::MAX_LINE;
 use crate::ipc::rpc::{ApiError, ErrorCode, Request, Response};
 use crate::link::asked::Asked;
+use crate::link::conn::Conn;
 use crate::link::stream::Stream;
 use crate::link::tls::{Recv, Tls};
 use crate::link::wire::{
-    self, name, Command, CommandParams, Hello, Incoming, NodeState, MAX_HELLO_LINE, PROTO,
+    self, name, Command, CommandParams, Hello, Incoming, MAX_HELLO_LINE, PROTO,
 };
 use crate::net::Sock;
-use crate::util::Shutdown;
 
 use super::registry::{busy, ip_bucket, Admission, Out, PreauthSlot, Registry};
 
@@ -139,9 +139,9 @@ pub fn listen_with(addr: SocketAddr, keys: Arc<Keys>, registry: Arc<Registry>) -
     })
 }
 
-fn refuse(tls: &mut Tls, id: Option<u64>, e: ApiError) {
-    let _ = tls.send(&serde_json::to_string(&Response::err(id, e)).unwrap_or_default());
-    tls.close();
+fn refuse(conn: &mut Conn, id: Option<u64>, e: ApiError) {
+    let _ = conn.send(&serde_json::to_string(&Response::err(id, e)).unwrap_or_default());
+    conn.close();
 }
 
 /// What a connection says first, which is what it is for.
@@ -157,15 +157,15 @@ enum First {
 /// Everything before admission (module doc): the first request's id and what
 /// it says, checked, or the refusal already sent. A key that is `known` may
 /// say a long one.
-fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, First)> {
-    tls.set_max_line(if known { MAX_LINE } else { MAX_HELLO_LINE });
+fn pre_admission(conn: &mut Conn, deadline: Instant, known: bool) -> Option<(u64, First)> {
+    conn.set_max_line(if known { MAX_LINE } else { MAX_HELLO_LINE });
     let first = loop {
-        match tls.recv() {
+        match conn.recv() {
             Ok(Recv::Line(l)) => break l,
             Ok(Recv::Idle) if Instant::now() < deadline => continue,
             // Silent past the budget, closed, or a line past the limit.
             _ => {
-                tls.close();
+                conn.close();
                 return None;
             }
         }
@@ -180,7 +180,7 @@ fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, 
         }
         Ok(Incoming::Request(Request { id, .. })) => {
             refuse(
-                tls,
+                conn,
                 Some(id),
                 ApiError::new(ErrorCode::BadRequest, "the first request must be `hello`"),
             );
@@ -188,7 +188,7 @@ fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, 
         }
         _ => {
             refuse(
-                tls,
+                conn,
                 None,
                 ApiError::new(
                     ErrorCode::BadRequest,
@@ -213,7 +213,7 @@ fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, 
                 ),
             )
         };
-        refuse(tls, Some(req_id), e);
+        refuse(conn, Some(req_id), e);
         return None;
     }
     let hello = serde_json::from_value::<Hello>(p)
@@ -222,13 +222,13 @@ fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, 
             // The name is read by whoever approves it: what hides or reorders
             // text goes, for a machine already in too, never the link.
             h.hostname = daedalus_core::joining::visible(&h.hostname);
-            h.check().map(|()| h)
+            h.check().map(|()| h.heard())
         });
     match hello {
         Ok(h) => Some((req_id, First::Hello(Box::new(h)))),
         Err(e) => {
             refuse(
-                tls,
+                conn,
                 Some(req_id),
                 ApiError::new(ErrorCode::BadRequest, format!("hello: {e}")),
             );
@@ -237,33 +237,10 @@ fn pre_admission(tls: &mut Tls, deadline: Instant, known: bool) -> Option<(u64, 
     }
 }
 
-/// The same conversation as a talk over a computer's direct line
-/// (controller/line.rs), under the same limits.
-pub(crate) fn serve_line(
-    asked: daedalus_core::net::line::Asked,
-    registry: &Arc<Registry>,
-    keys: &Arc<Keys>,
-    stop: &Shutdown,
-) {
-    let held = asked.held().clone();
-    let from = From::Line(held.peer);
-    let Some(slot) = registry.preauth_slot(from.bucket()) else {
-        return asked.no(daedalus_core::net::line::No::Busy, "");
-    };
-    let Ok(talk) = asked.yes() else {
-        return;
-    };
-    let stopped = || stop.is_stopped();
-    serve_connection(Sock::Line(talk), from, slot, registry, keys, &stopped);
-    if let Some(why) = crate::line::away(&held) {
-        registry.line_over(&held.peer, Some(why));
-    }
-}
-
 /// Where a connection comes from: an address, or the line of the computer
 /// with this key.
 #[derive(Clone, Copy)]
-enum From {
+pub(super) enum From {
     Tcp(SocketAddr),
     Line([u8; 32]),
 }
@@ -271,7 +248,7 @@ impl From {
     /// What its limits are counted by. A line has no address: its key makes
     /// one out of a range that is nobody's (RFC 4193), so each computer
     /// counts for itself.
-    fn bucket(self) -> std::net::IpAddr {
+    pub(super) fn bucket(self) -> std::net::IpAddr {
         match self {
             Self::Tcp(at) => ip_bucket(at.ip()),
             Self::Line(key) => {
@@ -299,14 +276,14 @@ enum Beat {
     Link,
     /// The beat of its line.
     Line,
-    /// That too, but the agent of before 0.51 at the other end drops a link
-    /// without heartbeats.
+    /// That too, but agents 0.50 and 0.51 at the other end drop a link without
+    /// heartbeats.
     Both,
 }
 
 /// One machine's connection (module doc), holding the pre-auth `slot` taken
 /// for it until it is admitted.
-fn serve_connection(
+pub(super) fn serve_connection(
     sock: Sock,
     peer: From,
     slot: PreauthSlot,
@@ -314,7 +291,6 @@ fn serve_connection(
     keys: &Arc<Keys>,
     stop: &dyn Fn() -> bool,
 ) {
-    let bucket = peer.bucket();
     let limits = registry.limits;
     let deadline = Instant::now() + limits.preauth_budget;
     // The keys as this connection is served them, fixed now: its handshake
@@ -328,14 +304,14 @@ fn serve_connection(
             return;
         }
     };
-    let mut tls = match Tls::server(sock, config, limits.preauth_budget) {
+    let conn = match Tls::server(sock, config, limits.preauth_budget) {
         Ok(t) => t,
         Err(e) => {
             tracing::debug!(%peer, error = %e, "link: handshake failed");
             return;
         }
     };
-    let Some(key) = tls.peer_key() else {
+    let Some(key) = conn.peer_key() else {
         return;
     };
     let Some(served) = resolver.served() else {
@@ -346,25 +322,40 @@ fn serve_connection(
         tracing::warn!(node = %node_id_of(&key), "link: another computer's key over a line");
         return;
     }
+    let met = (conn.into(), key, served);
+    serve_met(met, peer, slot, deadline, registry, keys, stop);
+}
 
+/// The same once the other side proved its key, on what it says things over,
+/// and to which key of ours it speaks.
+pub(super) fn serve_met(
+    (mut conn, key, served): (Conn, [u8; 32], Served),
+    peer: From,
+    slot: PreauthSlot,
+    deadline: Instant,
+    registry: &Arc<Registry>,
+    keys: &Arc<Keys>,
+    stop: &dyn Fn() -> bool,
+) {
+    let bucket = peer.bucket();
     let known = registry.decided_key(&key);
-    let hello = match pre_admission(&mut tls, deadline, known) {
+    let hello = match pre_admission(&mut conn, deadline, known) {
         None => return,
-        Some((id, First::Visit)) => return visit(tls, id, slot, registry, &key),
+        Some((id, First::Visit)) => return visit(conn, id, slot, registry, &key),
         Some((req_id, First::Hello(hello))) => (req_id, *hello),
         Some((req_id, First::Who(p))) => {
             let node = node_id_of(&key);
             tracing::info!(%peer, %node, "link: a computer asks who belongs");
             if !registry.may_speak(&key) {
                 let e = ApiError::new(ErrorCode::Forbidden, "not a computer of this home");
-                return refuse(&mut tls, Some(req_id), e);
+                return refuse(&mut conn, Some(req_id), e);
             }
             let answer = match registry.answer_who(&key, p) {
                 Ok((told, _)) => Response::ok(req_id, &told),
                 Err(e) => Response::err(Some(req_id), e),
             };
-            let _ = tls.send(&serde_json::to_string(&answer).unwrap_or_default());
-            return tls.close_gracefully(CLOSE_LINGER);
+            let _ = conn.send(&serde_json::to_string(&answer).unwrap_or_default());
+            return conn.close_gracefully(CLOSE_LINGER);
         }
     };
     let (req_id, hello) = hello;
@@ -372,7 +363,7 @@ fn serve_connection(
     if !known && !registry.allow_unknown(bucket) {
         tracing::info!(%peer, node = %node_id_of(&key), "link: too many unknown keys from this address");
         return refuse(
-            &mut tls,
+            &mut conn,
             Some(req_id),
             busy("no more unknown computers from this address for now; try again in a few minutes"),
         );
@@ -381,23 +372,24 @@ fn serve_connection(
         // A temporary loss of authority is not a revocation notice. The
         // agent must not erase a valid installed profile on this refusal.
         return refuse(
-            &mut tls,
+            &mut conn,
             Some(req_id),
             busy("current machine enrollment unavailable"),
         );
     };
     let current = || registry.grants.current(&key, grant);
-    let beat = match (peer, hello.line_beats) {
+    let phone = hello.kind == Some(wire::NodeKind::Light);
+    let beat = match (peer, &conn) {
         (From::Tcp(_), _) => Beat::Link,
-        (From::Line(_), true) => Beat::Line,
-        (From::Line(_), false) => Beat::Both,
+        (_, Conn::Talks(_)) => Beat::Line,
+        _ => Beat::Both,
     };
     let admission = registry.admit(key, hello, bucket, grant);
     drop(slot);
     let (id, conn_id, rx, queued) = match admission {
         Admission::Refuse(e) => {
             tracing::info!(%peer, node = %node_id_of(&key), reason = %e.msg, "link: refused");
-            return refuse(&mut tls, Some(req_id), e);
+            return refuse(&mut conn, Some(req_id), e);
         }
         Admission::Welcome {
             id,
@@ -408,9 +400,7 @@ fn serve_connection(
         } => {
             tracing::info!(%peer, node = %id, state = welcome.state.as_str(), "link: machine connected");
             welcome.controller.fingerprint = served.fingerprint.clone();
-            if welcome.state == NodeState::Approved {
-                welcome.jobs = registry.jobs_at(&served.fingerprint);
-            }
+            welcome.phone_line = phone;
             // Where the home's pages are. Those of a home without a domain open
             // on each computer among its apps, under a name of its own there.
             let own =
@@ -435,7 +425,7 @@ fn serve_connection(
                 }
             }
             if !current()
-                || tls
+                || conn
                     .send(
                         &serde_json::to_string(&Response::ok(req_id, &welcome)).unwrap_or_default(),
                     )
@@ -447,20 +437,20 @@ fn serve_connection(
             (id, conn_id, rx, queued)
         }
     };
-    tls.set_max_line(MAX_LINE);
+    conn.set_max_line(MAX_LINE);
     // Counted while it lives, by the key it was served (rotation.rs).
     let _counted = keys.connection(&served);
 
     let why = converse(
-        &mut tls, registry, &id, conn_id, &rx, queued, keys, &served, stop, current, &key, grant,
+        &mut conn, registry, &id, conn_id, &rx, queued, keys, &served, stop, current, &key, grant,
         beat,
     );
     // Cut by the controller (a revocation, a key decided for another): the
     // machine must read why before the connection goes (`close_gracefully`).
     if why == CLOSED_BY_CONTROLLER {
-        tls.close_gracefully(CLOSE_LINGER);
+        conn.close_gracefully(CLOSE_LINGER);
     } else {
-        tls.close();
+        conn.close();
     }
     registry.detach(&id, conn_id);
     crate::service::faults::link_closed(why);
@@ -469,21 +459,26 @@ fn serve_connection(
 
 /// One request from a phone of the home to an app of it, or from one that is
 /// about to join: its owner said yes, and it may ask for its way in alone.
-fn visit(mut tls: Tls, id: u64, slot: PreauthSlot, registry: &Arc<Registry>, key: &[u8; 32]) {
+fn visit(mut conn: Conn, id: u64, slot: PreauthSlot, registry: &Arc<Registry>, key: &[u8; 32]) {
     let member = |registry: &Registry| registry.may_speak(key) || registry.grants.phone(key);
     let joins = !member(registry);
     let may = |registry: &Registry| member(registry) || registry.phone_joins(key);
     if !may(registry) {
         let no = ApiError::new(ErrorCode::Forbidden, "this phone is not in your home");
-        return refuse(&mut tls, Some(id), no);
+        return refuse(&mut conn, Some(id), no);
     }
     let Some(line) = registry.line() else {
         let no = ApiError::new(ErrorCode::Unavailable, "your home opens no apps to phones");
-        return refuse(&mut tls, Some(id), no);
+        return refuse(&mut conn, Some(id), no);
+    };
+    // Over a line a visit is a talk of its own.
+    let Conn::Tls(mut tls) = conn else {
+        let no = ApiError::new(ErrorCode::BadRequest, "not on a link");
+        return refuse(&mut conn, Some(id), no);
     };
     drop(slot);
     let yes = serde_json::to_string(&Response::ok(id, &())).unwrap_or_default();
-    let Ok(stream) = tls.send(&yes).and_then(|()| Stream::new(tls)) else {
+    let Ok(stream) = tls.send(&yes).and_then(|()| Stream::new(*tls)) else {
         return;
     };
     let over = AtomicBool::new(false);
@@ -509,7 +504,7 @@ fn visit(mut tls: Tls, id: u64, slot: PreauthSlot, registry: &Arc<Registry>, key
 /// rotation's statement once (rotation.rs).
 #[allow(clippy::too_many_arguments)]
 fn converse(
-    tls: &mut Tls,
+    conn: &mut Conn,
     registry: &Registry,
     id: &str,
     conn_id: u64,
@@ -539,7 +534,7 @@ fn converse(
             return EXPIRED;
         }
         let rid = registry.next_request.fetch_add(1, Ordering::Relaxed);
-        if tls
+        if conn
             .send(&Asked::Command.line(rid, &CommandParams { command: c }))
             .is_err()
         {
@@ -566,7 +561,7 @@ fn converse(
                     if !current() {
                         return EXPIRED;
                     }
-                    if tls.send(&l).is_err() {
+                    if conn.send(&l).is_err() {
                         return "a write failed";
                     }
                     said = Instant::now();
@@ -579,7 +574,7 @@ fn converse(
         // A pending key pushes nothing it could need a long line for: it
         // gets the hello's limit until it is approved.
         let pending = registry.is_pending(id);
-        tls.set_max_line(if pending { MAX_HELLO_LINE } else { MAX_LINE });
+        conn.set_max_line(if pending { MAX_HELLO_LINE } else { MAX_LINE });
         if pending && opened.elapsed() > limits.pending_ttl {
             return "pending past its time; it may connect again";
         }
@@ -598,7 +593,7 @@ fn converse(
             if !current() {
                 return EXPIRED;
             }
-            if tls.send(&Asked::Rotate.line(rid, &st)).is_err() {
+            if conn.send(&Asked::Rotate.line(rid, &st)).is_err() {
                 return "a write failed";
             }
             tracing::info!(node = id, "link: sent the controller key rotation");
@@ -606,7 +601,7 @@ fn converse(
             said = Instant::now();
         }
         if beat != Beat::Line && said.elapsed() >= limits.heartbeat {
-            if tls.send(wire::HB_LINE).is_err() {
+            if conn.send(wire::HB_LINE).is_err() {
                 return "a write failed";
             }
             said = Instant::now();
@@ -616,7 +611,7 @@ fn converse(
             registry.record(id, conn_id, name::HB, Value::Null);
             heard = Instant::now();
         }
-        match tls.recv() {
+        match conn.recv() {
             Ok(Recv::Line(line)) => {
                 if waits {
                     if window.elapsed() > WAITING_WINDOW {
@@ -645,8 +640,8 @@ fn converse(
                     continue;
                 }
                 if let super::grants::Binding::Device { key, exchange } = grant {
-                    // The iOS light client reports its own documents and can
-                    // leave. Never forward device traffic to machine handlers.
+                    // The iOS light client reports its own documents, asks how
+                    // its home is called, and can leave. Never forward device traffic to machine handlers.
                     match incoming {
                         Ok(Incoming::Event { e, p })
                             if matches!(e.as_str(), name::STATUS | name::TELEMETRY | name::HB) =>
@@ -671,13 +666,26 @@ fn converse(
                                 return EXPIRED;
                             }
                             let reply = Response::ok(rid, &serde_json::json!({}));
-                            if tls
+                            if conn
                                 .send(&serde_json::to_string(&reply).unwrap_or_default())
                                 .is_err()
                             {
                                 return "a write failed";
                             }
                             return CLOSED_BY_CONTROLLER;
+                        }
+                        Ok(Incoming::Request(Request { id: rid, m, p })) if m == name::LINE => {
+                            let line = match registry.tell_line(id, &key, p) {
+                                Ok(told) => Response::ok(rid, &told),
+                                Err(e) => Response::err(Some(rid), e),
+                            };
+                            if conn
+                                .send(&serde_json::to_string(&line).unwrap_or_default())
+                                .is_err()
+                            {
+                                return "a write failed";
+                            }
+                            said = Instant::now();
                         }
                         Ok(Incoming::Answer { id: Some(req), .. })
                             if rotation_sent == Some(req) => {}
@@ -715,7 +723,7 @@ fn converse(
                             Ok(()) => Response::ok(rid, &serde_json::json!({})),
                             Err(e) => Response::err(Some(rid), e),
                         };
-                        if tls
+                        if conn
                             .send(&serde_json::to_string(&line).unwrap_or_default())
                             .is_err()
                         {
@@ -728,7 +736,7 @@ fn converse(
                             Ok(remote) => Response::ok(rid, &remote),
                             Err(e) => Response::err(Some(rid), e),
                         };
-                        if tls
+                        if conn
                             .send(&serde_json::to_string(&line).unwrap_or_default())
                             .is_err()
                         {
@@ -743,7 +751,7 @@ fn converse(
                             Ok(told) => Response::ok(rid, &told),
                             Err(e) => Response::err(Some(rid), e),
                         };
-                        if tls
+                        if conn
                             .send(&serde_json::to_string(&line).unwrap_or_default())
                             .is_err()
                         {
@@ -759,7 +767,7 @@ fn converse(
                             }
                             Err(e) => Response::err(Some(rid), e),
                         };
-                        if tls
+                        if conn
                             .send(&serde_json::to_string(&line).unwrap_or_default())
                             .is_err()
                         {
@@ -772,7 +780,7 @@ fn converse(
                             Ok(shown) => Response::ok(rid, &shown),
                             Err(e) => Response::err(Some(rid), e),
                         };
-                        if tls
+                        if conn
                             .send(&serde_json::to_string(&line).unwrap_or_default())
                             .is_err()
                         {
@@ -808,7 +816,7 @@ fn converse(
                             Ok(()) => Response::ok(rid, &wire::Accepted { accepted: true }),
                             Err(e) => Response::err(Some(rid), e),
                         };
-                        if tls
+                        if conn
                             .send(&serde_json::to_string(&line).unwrap_or_default())
                             .is_err()
                         {
@@ -825,7 +833,7 @@ fn converse(
                                 m.chars().take(64).collect::<String>()
                             ),
                         );
-                        if tls
+                        if conn
                             .send(
                                 &serde_json::to_string(&Response::err(Some(rid), e))
                                     .unwrap_or_default(),

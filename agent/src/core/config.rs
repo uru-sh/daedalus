@@ -12,14 +12,14 @@
 //! log_level = "info"
 //! search_domains = []         # more domains to ask where the settings live
 //! updates = "self"            # self | report | nix
-//! holds = []                  # the jobs this computer does for the home
+//! duties = []                 # what this computer does once for the home: settings, sign-in
 //! telemetry = "full"          # full | minimal | off
 //! data_dir = "…"              # where state, identity and logs live; absent = the OS default
 //! settings_address = "…"      # the computer that keeps the settings, host:port; absent = its DNS record
 //! settings_key = "…"          # its key's fingerprint; absent = unpaired
 //! app_url = "…"               # the box's app, as the box last said it (node/link.rs): what "Open Daedalus" opens
 //!
-//! [controller]                # read only where `holds` has "settings"; nix writes it
+//! [controller]                # read only where `duties` has "settings"; nix writes it
 //! claude_remote_control = false   # run Claude remote control on the box
 //! claude_workdir = "…"        # where; absent = the most recent trusted project
 //! claude_unit = "…"           # its transient user unit; absent = daedalus-claude-rc
@@ -28,12 +28,8 @@
 //! advertise = ["box.lan:7788"]  # what machines should dial (one or a list), for the app
 //! ```
 //!
-//! **Two names for one release.** Until 0.48 the two were called
-//! `controller_address` and `controller_pin`, and `holds` was
-//! `mode = "controller"`. This agent reads both and writes both: an update
-//! that is rolled back finds its own names. Where both are there the old one
-//! wins, since only an older agent leaves them apart. The next release stops
-//! writing the old names and takes them out.
+//! A file from an agent of before says some of it in other words: they are
+//! changed once, before it is read (node/moved.rs).
 //!
 //! `settings_address` and `settings_key` are a machine's way to the
 //! controller (node/link.rs), the only party it talks to: `install
@@ -44,7 +40,7 @@
 //! does not stop the agent: the link says so on the status page and the
 //! hold goes on.
 //!
-//! `holds` names the jobs this computer does for the home (core/src/jobs.rs)
+//! `duties` names what this computer does once for the home (core/src/duties.rs)
 //! and, with `updates`, decides which parts of the agent run; role.rs has the
 //! table.
 //! `telemetry` decides how much of the machine is read and reported:
@@ -113,7 +109,7 @@ use crate::core::paths::{
     claude_unit_name, config_path, env_data_dir, last_policy, non_empty, DATA_DIR_ENV,
 };
 use anyhow::{bail, Context, Result};
-use daedalus_core::jobs::Job;
+use daedalus_core::duties::Duty;
 use serde::{Deserialize, Serialize};
 
 /// The GitHub repository whose `agent-v<semver>` releases this agent
@@ -122,14 +118,14 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_REPO: &str = daedalus_names::REPO;
 
 /// `allow_version` as this agent writes it: 2 since `state`, `apps`, `awake`
-/// and `updates` are names of the list.
-pub const ALLOW_VERSION: u32 = 2;
+/// and `updates` are names of the list, 3 since each name is an offer's.
+pub const ALLOW_VERSION: u32 = 3;
 
 /// What the box decides — holding the machine awake, Claude remote control
 /// and its directory, provider ports — is not here: it is the box's policy
 /// (link/wire.rs `Policy`), with Remote Control off on an unpaired Mac.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, remote = "Self")]
+#[serde(default)]
 pub struct Config {
     /// `info` by default; `debug` for a bug report.
     pub log_level: LogLevel,
@@ -147,21 +143,13 @@ pub struct Config {
     /// `install --key` and `pair` write it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settings_key: Option<String>,
-    /// The names before 0.48 (module doc): read into the ones above, and
-    /// written beside them. Nothing else looks at these.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) controller_address: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) controller_pin: Option<String>,
-    #[serde(skip_serializing)]
-    pub(crate) mode: Mode,
     /// The box's app, `https://host[:port]`, as the box last named it over
     /// the link: what the menu opens. Nothing dials it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app_url: Option<String>,
-    /// The jobs this computer does for the home; none on most.
+    /// What this computer does once for the home; nothing on most.
     #[serde(skip_serializing_if = "is_default")]
-    pub holds: Vec<Job>,
+    pub duties: Vec<Duty>,
     /// How much of the machine the agent reads and reports (module doc).
     #[serde(skip_serializing_if = "is_default")]
     pub telemetry: TelemetryLevel,
@@ -181,32 +169,6 @@ pub struct Config {
     /// The controller's own policy and its local API; ignored on a node.
     #[serde(skip_serializing_if = "is_default")]
     pub controller: ControllerConfig,
-}
-
-impl<'de> Deserialize<'de> for Config {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let mut c = Self::deserialize(d)?;
-        // The old names, read into the new (module doc).
-        c.settings_address = c.controller_address.take().or(c.settings_address);
-        c.settings_key = c.controller_pin.take().or(c.settings_key);
-        if std::mem::take(&mut c.mode) == Mode::Controller {
-            c.holds = Job::ALL.to_vec();
-            c.updates = UpdateMode::Nix;
-        }
-        Ok(c)
-    }
-}
-
-impl Serialize for Config {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        // Written under both names (module doc).
-        let both = Self {
-            controller_address: self.settings_address.clone(),
-            controller_pin: self.settings_key.clone(),
-            ..self.clone()
-        };
-        Self::serialize(&both, s)
-    }
 }
 
 /// `[controller]`: what nix decides for the box's agent, which has no
@@ -298,15 +260,6 @@ pub struct SessionHostConfig {
     /// differs was started on another one (a port, a root), and a restart
     /// applies it too.
     pub config: AbsPath,
-}
-
-/// `mode`, before `holds`: `controller` was every job at once.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Mode {
-    #[default]
-    Node,
-    Controller,
 }
 
 pub use daedalus_core::link::wire::TelemetryLevel;
@@ -445,12 +398,12 @@ fn is_default<T: Default + PartialEq>(v: &T) -> bool {
 impl Config {
     /// Which parts of the agent run on this machine (role.rs).
     pub fn role(&self) -> crate::core::role::Role {
-        crate::core::role::Role::of(&self.holds, self.updates)
+        crate::core::role::Role::of(&self.duties, self.updates)
     }
 
     /// Whether this computer keeps the settings: what every other one links to.
     pub fn keeps_settings(&self) -> bool {
-        self.holds.contains(&Job::Settings)
+        self.duties.contains(&Duty::Settings)
     }
 
     /// Whether this computer keeps a home of its own: the settings, on a system
@@ -652,6 +605,12 @@ pub fn refuse_env_override(verb: &str) -> Result<()> {
     refuse_env_for(verb, std::env::var_os(DATA_DIR_ENV))
 }
 
+/// `text` as the config.toml at `path`, in one step.
+pub(crate) fn put(path: &Path, text: &str) -> Result<()> {
+    crate::util::write_atomic(path, text.as_bytes(), crate::os::CONFIG_ACCESS)
+        .with_context(|| format!("writing {}", path.display()))
+}
+
 /// `write_link_config_at` at the OS's config.toml: what `install` writes.
 pub fn write_for_install(cfg: &Config) -> Result<PathBuf> {
     let path = config_path();
@@ -675,6 +634,7 @@ pub fn write_link_config_at(path: &Path, cfg: &Config) -> Result<()> {
     }
     if path.exists() {
         crate::private::check_owner(path)?;
+        crate::node::moved::config(path)?;
     }
     std::fs::create_dir_all(dir).context("creating the data directory")?;
     if !path.exists() {
@@ -688,17 +648,13 @@ pub fn write_link_config_at(path: &Path, cfg: &Config) -> Result<()> {
             "# daedalus-agent — written by `install`; edit and restart the service.\n\n{}",
             toml::to_string_pretty(&cfg)?
         );
-        crate::util::write_atomic(path, text.as_bytes(), crate::os::CONFIG_ACCESS)
-            .with_context(|| format!("writing {}", path.display()))?;
+        put(path, &text)?;
         return Ok(());
     }
-    // Both names, in step (module doc).
     let (address, key) = (cfg.settings_address.as_deref(), cfg.settings_key.as_deref());
     let keys: Vec<(&str, &str)> = [
         ("settings_address", address),
         ("settings_key", key),
-        ("controller_address", address),
-        ("controller_pin", key),
         ("app_url", cfg.app_url.as_deref()),
     ]
     .into_iter()
@@ -716,8 +672,7 @@ pub fn write_link_config_at(path: &Path, cfg: &Config) -> Result<()> {
         }
         toml::from_str::<Config>(&edited)
             .with_context(|| format!("{} would not parse with the new keys", path.display()))?;
-        crate::util::write_atomic(path, edited.as_bytes(), crate::os::CONFIG_ACCESS)
-            .with_context(|| format!("writing {}", path.display()))?;
+        put(path, &edited)?;
     }
     Ok(())
 }
@@ -749,34 +704,30 @@ pub fn set_allow_at(path: &Path, list: &[String]) -> Result<()> {
     let edited = with_allow(&text, list)?;
     toml::from_str::<Config>(&edited)
         .with_context(|| format!("{} would not parse with the new list", path.display()))?;
-    crate::util::write_atomic(path, edited.as_bytes(), crate::os::CONFIG_ACCESS)
-        .with_context(|| format!("writing {}", path.display()))
+    put(path, &edited)
 }
 
-/// This computer keeps its home from now on (controller/home.rs): every job of
+/// This computer keeps its home from now on (controller/home.rs): both duties of
 /// one, the others' links on `listen`, and apps on itself; every
 /// other line of the config.toml at `path` as it was.
 #[cfg(feature = "controller")]
 pub fn keep_home_at(path: &Path, listen: &str) -> Result<()> {
-    use crate::core::allow::Entry;
+    use crate::core::allow::Offer;
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     let mut doc: toml_edit::DocumentMut = text.parse().context("the file is not TOML")?;
-    let jobs = Job::ALL.iter().map(serde_json::to_value);
-    let jobs: Vec<_> = jobs.collect::<Result<_, _>>()?;
-    let jobs = jobs.iter().filter_map(|j| j.as_str());
-    doc["holds"] = toml_edit::value(jobs.collect::<toml_edit::Array>());
+    let duties = Duty::ALL.iter().map(|d| d.name());
+    doc["duties"] = toml_edit::value(duties.collect::<toml_edit::Array>());
     if !doc.contains_key("controller") {
         doc["controller"] = toml_edit::table();
     }
     doc["controller"]["listen"] = toml_edit::value(listen);
     // What a home is for. The rest its person switches on in the window.
-    let given = [Entry::State, Entry::Updates, Entry::Apps].map(|e| e.name().to_string());
+    let given = [Offer::State, Offer::Updates, Offer::Apps].map(|e| e.name().to_string());
     let edited = with_allow(&doc.to_string(), &given)?;
     toml::from_str::<Config>(&edited)
         .with_context(|| format!("{} would not parse with a home", path.display()))?;
-    crate::util::write_atomic(path, edited.as_bytes(), crate::os::CONFIG_ACCESS)
-        .with_context(|| format!("writing {}", path.display()))
+    put(path, &edited)
 }
 
 /// Set `settings_key` in the config.toml at `path` to `fingerprint`,
@@ -789,21 +740,14 @@ pub fn set_settings_key_at(path: &Path, fingerprint: &str) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
     };
-    let edited = set_top_level_keys(
-        &text,
-        &[
-            ("settings_key", fingerprint),
-            ("controller_pin", fingerprint),
-        ],
-    )
-    .with_context(|| format!("editing {}", path.display()))?;
+    let edited = set_top_level_keys(&text, &[("settings_key", fingerprint)])
+        .with_context(|| format!("editing {}", path.display()))?;
     toml::from_str::<Config>(&edited)
         .with_context(|| format!("{} would not parse with the new pin", path.display()))?;
-    crate::util::write_atomic(path, edited.as_bytes(), crate::os::CONFIG_ACCESS)
-        .with_context(|| format!("writing {}", path.display()))
+    put(path, &edited)
 }
 
-/// Take `settings_key` and `settings_address`, under both names, out of the config.toml at
+/// Take `settings_key` and `settings_address` out of the config.toml at
 /// `path`, and empty its `allow`, every other line as it was: a log-out (enroll.rs), after which
 /// the machine trusts no controller and dials nobody. Nothing to do when
 /// there is no file, or neither key is in it.
@@ -814,12 +758,7 @@ pub fn clear_link_keys_at(path: &Path) -> Result<()> {
         Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
     };
     let mut doc: toml_edit::DocumentMut = text.parse().context("the file is not TOML")?;
-    let keys = [
-        "settings_key",
-        "settings_address",
-        "controller_pin",
-        "controller_address",
-    ];
+    let keys = ["settings_key", "settings_address"];
     let mut had = false;
     for k in keys {
         had |= doc.remove(k).is_some();
@@ -831,8 +770,7 @@ pub fn clear_link_keys_at(path: &Path) -> Result<()> {
     let edited = with_allow(&doc.to_string(), &[])?;
     toml::from_str::<Config>(&edited)
         .with_context(|| format!("{} would not parse without its link keys", path.display()))?;
-    crate::util::write_atomic(path, edited.as_bytes(), crate::os::CONFIG_ACCESS)
-        .with_context(|| format!("writing {}", path.display()))
+    put(path, &edited)
 }
 
 /// `text` with each key set to its string value at the top level — a key
@@ -861,23 +799,23 @@ mod tests {
     /// is that list, and a name this agent does not know stops nothing.
     #[test]
     fn allow_is_absent_by_default_and_read_as_a_list() {
-        use crate::core::allow::Entry;
+        use crate::core::allow::Offer;
         let none: Config = toml::from_str(WRITTEN_BY_INSTALL).unwrap();
         assert_eq!(none.allow, None);
-        assert!(Entry::all().all(|e| none.allow().permits(e)));
+        assert!(Offer::all().all(|e| none.allow().permits(e)));
         let some: Config =
-            toml::from_str("allow = [\"runners\", \"santree\", \"later_feature\"]").unwrap();
+            toml::from_str("allow = [\"builds\", \"santree\", \"later-feature\"]").unwrap();
         let a = some.allow();
-        assert_eq!(a.entries(), Some(vec![Entry::Runners, Entry::Santree]));
-        assert_eq!(a.unknown(), ["later_feature"]);
-        assert!(!a.permits(Entry::Screenshots));
+        assert_eq!(a.entries(), Some(vec![Offer::Builds, Offer::Santree]));
+        assert_eq!(a.unknown(), ["later-feature"]);
+        assert!(!a.permits(Offer::Screenshots));
         let empty: Config = toml::from_str("allow = []").unwrap();
-        assert!(Entry::all().all(|e| !empty.allow().permits(e)));
+        assert!(Offer::all().all(|e| !empty.allow().permits(e)));
         // Not a list of names: an error, as any key with the wrong value.
-        assert!(toml::from_str::<Config>("allow = \"runners\"").is_err());
+        assert!(toml::from_str::<Config>("allow = \"builds\"").is_err());
         // A pairing edits its own keys and leaves `allow` as it was.
         let text = "allow = [\"santree\"]\n";
-        let edited = set_top_level_keys(text, &[("controller_pin", "x")]).unwrap();
+        let edited = set_top_level_keys(text, &[("settings_key", "x")]).unwrap();
         let back: Config = toml::from_str(&edited).unwrap();
         assert_eq!(back.allow, Some(vec!["santree".to_string()]));
     }
@@ -890,7 +828,7 @@ mod tests {
         );
         let cfg: Config = toml::from_str(WRITTEN_BY_INSTALL).unwrap();
         assert_eq!(cfg, Config::default());
-        assert!(cfg.holds.is_empty());
+        assert!(cfg.duties.is_empty());
         assert_eq!(cfg.telemetry, TelemetryLevel::Full);
         assert_eq!(cfg.updates, UpdateMode::SelfInstall);
         assert_eq!(cfg.data_dir, None);
@@ -918,11 +856,11 @@ mod tests {
     #[test]
     fn the_newer_keys_parse() {
         let cfg: Config = toml::from_str(
-            "holds = [\"settings\", \"door\"]\ntelemetry = \"minimal\"\nupdates = \"report\"\n\
+            "duties = [\"settings\", \"sign-in\"]\ntelemetry = \"minimal\"\nupdates = \"report\"\n\
              data_dir = \"/srv/agent\"\n",
         )
         .unwrap();
-        assert_eq!(cfg.holds, [Job::Settings, Job::Door]);
+        assert_eq!(cfg.duties, Duty::ALL);
         assert_eq!(cfg.telemetry, TelemetryLevel::Minimal);
         assert_eq!(cfg.updates, UpdateMode::Report);
         assert_eq!(cfg.self_update_off(), Some("updates = report"));
@@ -932,16 +870,9 @@ mod tests {
         for gone in ["staged", "external"] {
             assert!(toml::from_str::<Config>(&format!("updates = \"{gone}\"")).is_err());
         }
-        let own: Config = toml::from_str("mode = \"node\"\nupdates = \"self\"").unwrap();
-        assert!(own.holds.is_empty());
-        assert_eq!(own.updates, UpdateMode::SelfInstall);
-        assert!(toml::from_str::<Config>("mode = \"box\"").is_err());
         // Written back, a non-default value keeps its key.
         let text = toml::to_string_pretty(&cfg).unwrap();
-        assert!(
-            text.contains("holds = [") && !text.contains("mode"),
-            "{text}"
-        );
+        assert!(text.contains("duties = ["), "{text}");
         assert!(text.contains("updates = \"report\""), "{text}");
         assert!(text.contains("data_dir = \"/srv/agent\""), "{text}");
     }
@@ -959,57 +890,18 @@ mod tests {
     }
 
     #[test]
-    fn this_release_reads_and_writes_both_names() {
-        // What 0.46 and 0.47 left on a computer that joined.
-        let old = "controller_address = \"home.example.org:7788\"\ncontroller_pin = \"aa:bb\"\n";
-        let read: Config = toml::from_str(old).unwrap();
-        assert_eq!(
-            read.settings_address.as_deref(),
-            Some("home.example.org:7788")
-        );
-        assert_eq!(read.settings_key.as_deref(), Some("aa:bb"));
-
-        // What this one writes, as an older agent put back after a failed
-        // update reads it.
-        #[derive(Deserialize)]
-        struct Before {
-            controller_address: String,
-            controller_pin: String,
-        }
-        let text = toml::to_string_pretty(&read).unwrap();
-        let before: Before = toml::from_str(&text).unwrap();
-        assert_eq!(before.controller_address, "home.example.org:7788");
-        assert_eq!(before.controller_pin, "aa:bb");
-        assert!(
-            text.contains("settings_key") && !text.contains("mode"),
-            "{text}"
-        );
-        assert_eq!(toml::from_str::<Config>(&text).unwrap(), read);
-
-        // The older one joined another home meanwhile: its word is the newer.
-        let moved = text.replace("controller_pin = \"aa:bb\"", "controller_pin = \"cc:dd\"");
-        let read: Config = toml::from_str(&moved).unwrap();
-        assert_eq!(read.settings_key.as_deref(), Some("cc:dd"));
-    }
-
-    #[test]
-    fn the_mode_parses_and_a_retired_key_is_ignored() {
+    fn a_retired_key_is_ignored() {
         // `claude_rc` went in 0.17.0 (Claude is always a job of the OS); a
         // config.toml that still says it reads as if it did not.
         let cfg: Config = toml::from_str("claude_rc = \"child\"").unwrap();
         assert_eq!(cfg, Config::default());
-        let cfg: Config = toml::from_str("mode = \"controller\"").unwrap();
-        assert_eq!(
-            (cfg.holds.as_slice(), cfg.updates),
-            (&Job::ALL[..], UpdateMode::Nix)
-        );
     }
 
     // Controller mode exists only on the box (unix): these paths are unix paths.
     #[cfg(unix)]
     #[test]
     fn the_controller_table_is_the_boxs_policy_and_a_node_ignores_it() {
-        let text = "holds = [\"settings\"]\n[controller]\nclaude_remote_control = true\n\
+        let text = "duties = [\"settings\"]\n[controller]\nclaude_remote_control = true\n\
                     claude_workdir = \"/srv/work\"\nclaude_unit = \"daedalus-claude\"\n";
         let cfg: Config = toml::from_str(text).unwrap();
         assert!(cfg.validate().is_ok());
@@ -1026,14 +918,14 @@ mod tests {
         );
 
         // Absent: Claude stays off on the box — never a second Claude.
-        let bare: Config = toml::from_str("mode = \"controller\"").unwrap();
+        let bare: Config = toml::from_str("duties = [\"settings\"]\nupdates = \"nix\"").unwrap();
         let p = bare.initial_policy();
         assert!(!p.awake_hold && !p.claude_remote_control && p.claude_workdir.is_none());
         assert_eq!(bare.claude_unit(), claude_unit_name());
         // Its own models are for itself, but on a server: its home asks nobody else.
         let only_here = |c: &Config| c.initial_policy().providers.lemonade.map(|l| l.only_here);
         assert_eq!(only_here(&cfg), Some(true));
-        let nix: Config = toml::from_str("holds = [\"settings\"]\nupdates = \"nix\"").unwrap();
+        let nix: Config = toml::from_str("duties = [\"settings\"]\nupdates = \"nix\"").unwrap();
         assert_eq!(only_here(&nix), None);
 
         // The same table on a node changes nothing, and a value only the
@@ -1057,7 +949,7 @@ mod tests {
     fn the_controller_table_is_checked_in_controller_mode() {
         // Read as the agent reads it: parsed, then checked.
         let check = |table: &str| {
-            toml::from_str::<Config>(&format!("holds = [\"settings\"]\n[controller]\n{table}"))
+            toml::from_str::<Config>(&format!("duties = [\"settings\"]\n[controller]\n{table}"))
                 .map_err(anyhow::Error::from)
                 .and_then(|c| c.validate())
         };
@@ -1079,7 +971,7 @@ mod tests {
             )
         };
         let ok = toml::from_str::<Config>(&format!(
-            "holds = [\"settings\"]\n{}",
+            "duties = [\"settings\"]\n{}",
             host("box.example.org:7789", "/c/allow.json")
         ))
         .unwrap();
@@ -1093,18 +985,18 @@ mod tests {
         )
         .is_err());
         assert!(toml::from_str::<Config>(&format!(
-            "holds = [\"settings\"]\n{}",
+            "duties = [\"settings\"]\n{}",
             host("b:1", "/c/a.json").replace("config = ", "# ")
         ))
         .is_err());
         assert!(toml::from_str::<Config>(
-            "holds = [\"settings\"]\n[controller.session_host]\naddress = \"b:1\"\n"
+            "duties = [\"settings\"]\n[controller.session_host]\naddress = \"b:1\"\n"
         )
         .is_err());
         // A typo fails loudly, in either mode, at parse.
-        for mode in ["controller", "node"] {
-            let typo = format!("mode = \"{mode}\"\n[controller]\nclaude_remote_contrl = true\n");
-            assert!(toml::from_str::<Config>(&typo).is_err(), "{mode}");
+        for duties in ["[\"settings\"]", "[]"] {
+            let typo = format!("duties = {duties}\n[controller]\nclaude_remote_contrl = true\n");
+            assert!(toml::from_str::<Config>(&typo).is_err(), "{duties}");
         }
     }
 
@@ -1139,12 +1031,12 @@ mod tests {
 
     #[test]
     fn install_sets_the_controller_keys_and_keeps_the_rest() {
-        let file = "# daedalus-agent — written by `install`\n\nport = 7790 # the page\ncontroller_pin = \"old\"\n\n[controller]\nclaude_unit = \"x\"\n";
+        let file = "# daedalus-agent — written by `install`\n\nport = 7790 # the page\nsettings_key = \"old\"\n\n[controller]\nclaude_unit = \"x\"\n";
         let out = set_top_level_keys(
             file,
             &[
-                ("controller_address", "box.lan:7788"),
-                ("controller_pin", "aa:bb"),
+                ("settings_address", "box.lan:7788"),
+                ("settings_key", "aa:bb"),
             ],
         )
         .unwrap();
@@ -1153,7 +1045,7 @@ mod tests {
             "{out}"
         );
         assert!(
-            out.contains("controller_pin = \"aa:bb\"") && !out.contains("old"),
+            out.contains("settings_key = \"aa:bb\"") && !out.contains("old"),
             "{out}"
         );
         assert!(
@@ -1165,19 +1057,19 @@ mod tests {
         assert_eq!(cfg.settings_key.as_deref(), Some("aa:bb"));
         assert_eq!(cfg.controller.claude_unit.as_deref(), Some("x"));
         // No table: added.
-        let out = set_top_level_keys("port = 1\n", &[("controller_pin", "p")]).unwrap();
-        assert_eq!(out, "port = 1\ncontroller_pin = \"p\"\n");
+        let out = set_top_level_keys("port = 1\n", &[("settings_key", "p")]).unwrap();
+        assert_eq!(out, "port = 1\nsettings_key = \"p\"\n");
         // What the old line editor broke: a table on the first line, a
         // multi-line string holding `key =` text, a dotted key.
         let tricky = "[controller]\nclaude_unit = \"x\"\n";
-        let out = set_top_level_keys(tricky, &[("controller_pin", "p")]).unwrap();
+        let out = set_top_level_keys(tricky, &[("settings_key", "p")]).unwrap();
         let cfg: Config = toml::from_str(&out).unwrap();
         assert_eq!(cfg.settings_key.as_deref(), Some("p"));
         assert_eq!(cfg.controller.claude_unit.as_deref(), Some("x"));
-        let multi = "log_level = \"\"\"\ncontroller_pin = \"not a key\"\n\"\"\"\n";
-        let out = set_top_level_keys(multi, &[("controller_pin", "p")]).unwrap();
+        let multi = "log_level = \"\"\"\nsettings_key = \"not a key\"\n\"\"\"\n";
+        let out = set_top_level_keys(multi, &[("settings_key", "p")]).unwrap();
         assert!(
-            out.contains("controller_pin = \"not a key\"\n\"\"\""),
+            out.contains("settings_key = \"not a key\"\n\"\"\""),
             "{out}"
         );
         assert!(set_top_level_keys("not = [toml", &[("a", "b")]).is_err());
@@ -1210,7 +1102,7 @@ mod tests {
         }
         // Read as the agent reads it: parsed, then checked.
         let check = |table: &str| {
-            toml::from_str::<Config>(&format!("holds = [\"settings\"]\n[controller]\n{table}"))
+            toml::from_str::<Config>(&format!("duties = [\"settings\"]\n[controller]\n{table}"))
                 .map_err(anyhow::Error::from)
                 .and_then(|c| c.validate())
         };
@@ -1220,7 +1112,7 @@ mod tests {
         assert!(check("advertise = [\"box.lan:7788\", \"192.168.0.2:7788\"]").is_ok());
         assert!(check("advertise = [\"box.lan\"]").is_err());
         let cfg: Config = toml::from_str(
-            "holds = [\"settings\"]\n[controller]\nlisten = \"127.0.0.1:7788\"\nadvertise = \"box.lan:7788\"\n",
+            "duties = [\"settings\"]\n[controller]\nlisten = \"127.0.0.1:7788\"\nadvertise = \"box.lan:7788\"\n",
         )
         .unwrap();
         assert_eq!(
@@ -1235,7 +1127,7 @@ mod tests {
         assert!(check("metrics_listen = \"192.168.0.2:7787\"").is_ok());
         assert!(check("metrics_listen = \"box.lan:7787\"").is_err());
         let page: Config = toml::from_str(
-            "holds = [\"settings\"]\n[controller]\nmetrics_listen = \"192.168.0.2:7787\"\n",
+            "duties = [\"settings\"]\n[controller]\nmetrics_listen = \"192.168.0.2:7787\"\n",
         )
         .unwrap();
         assert_eq!(

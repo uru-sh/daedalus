@@ -7,7 +7,7 @@
 use anyhow::Result;
 use daedalus_controller_core::{
     gateway::{next, Held, Step, Target},
-    litellm::{self, Gateway, Policies, Provider, Read, Row, Skipped, Summary},
+    litellm::{self, Door, Gateway, Policies, Provider, Read, Row, Skipped, Summary},
     render::nodes::{Binding, Bindings},
 };
 use daedalus_store::{
@@ -31,35 +31,22 @@ pub struct Offers<'a> {
     pub reads: &'a [Read],
     pub policies: &'a dyn Fn(&Provider) -> Option<Policies>,
     /// Where a name that was given to computers is answered
-    /// (controller/models.rs). None: from its first computer directly.
-    pub router: Option<Router>,
+    /// (controller/models.rs). None: by its first provider directly.
+    pub router: Option<Door>,
 }
 
-/// The way from the gateway to the choice of a computer.
-#[derive(Clone)]
-pub struct Router {
-    pub url: String,
-    pub key: String,
-}
-
-impl Router {
-    fn base(&self, name: &str) -> String {
-        format!("{}/{name}/v1", self.url)
-    }
-
-    /// Asks whether the gateway reaches it, and no computer.
-    fn here(&self) -> Value {
-        json!({
-            "model_name": HERE,
-            "model_info": {"mode": "chat"},
-            "litellm_params": {
-                "model": format!("openai/{HERE}"),
-                "api_base": self.base(HERE),
-                "api_key": self.key,
-                "timeout": 10,
-            },
-        })
-    }
+/// Asks whether the gateway reaches the way in, and no computer.
+fn here(door: &Door) -> Value {
+    json!({
+        "model_name": HERE,
+        "model_info": {"mode": "chat"},
+        "litellm_params": {
+            "model": format!("openai/{HERE}"),
+            "api_base": door.base(HERE),
+            "api_key": door.key,
+            "timeout": 10,
+        },
+    })
 }
 
 fn provider_key(p: &Provider) -> String {
@@ -84,13 +71,7 @@ impl Offers<'_> {
     /// The route of a name whose computer is chosen for each request: it is
     /// described from the first of them that ever said it has the model,
     /// asleep or not, and marked with the first in the person's order.
-    fn routed(
-        &self,
-        router: &Router,
-        alias: &str,
-        binding: &Binding,
-        rows: &[Row],
-    ) -> Option<Value> {
+    fn routed(&self, router: &Door, alias: &str, binding: &Binding, rows: &[Row]) -> Option<Value> {
         let computers = binding.computers();
         let first = computers.first()?;
         let mut route = computers.iter().find_map(|c| {
@@ -288,7 +269,7 @@ fn settle(
                 return Ok(());
             }
             (Step::Probe, Some(t), Some(route)) => {
-                let here = router.map(Router::here);
+                let here = router.map(here);
                 let who = here.as_ref().map_or(&*t.provider, |_| "this server");
                 if let Err(e) = gw.probe(here.as_ref().unwrap_or(route)) {
                     let why = format!("{who} did not answer from the gateway: {e}");

@@ -35,16 +35,6 @@
       "repository": "docker.io/grafana/loki",
       "tag": "0.0.0"
     },
-    "metube": {
-      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-      "repository": "ghcr.io/alexta69/metube",
-      "tag": "0.0.0"
-    },
-    "myspeed": {
-      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-      "repository": "docker.io/germannewsmaker/myspeed",
-      "tag": "0.0.0"
-    },
     "node-exporter": {
       "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "repository": "docker.io/prom/node-exporter",
@@ -58,11 +48,6 @@
     "prometheus": {
       "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "repository": "docker.io/prom/prometheus",
-      "tag": "0.0.0"
-    },
-    "stirling-pdf": {
-      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-      "repository": "docker.io/stirlingtools/stirling-pdf",
       "tag": "0.0.0"
     },
     "traefik": {

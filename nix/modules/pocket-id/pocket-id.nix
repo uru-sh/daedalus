@@ -272,11 +272,11 @@ in
             name:
             lib.nameValuePair "podman-${name}" {
               after = [
-                "podman-${offers.ingress.run}.service"
+                "podman-${offers.door.run}.service"
                 "podman-pocket-id.service"
               ];
               wants = [
-                "podman-${offers.ingress.run}.service"
+                "podman-${offers.door.run}.service"
                 "podman-pocket-id.service"
               ];
               # mkAfter: must run after mkRootlessContainer's own pre-start.

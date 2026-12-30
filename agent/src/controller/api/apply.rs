@@ -18,7 +18,7 @@
 //! settles it. One that nobody saw end is reconciled before the next Apply
 //! from the status file, or from the commit the host made with the
 //! operation's `Daedalus-Operation:` trailer (the `apply-reconcile` verb).
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::Path;
 
@@ -222,7 +222,9 @@ struct ModuleFacts {
     /// `modules.http` (daedalus-site.nix).
     http: BTreeSet<String>,
     /// Every declared module and the switch it runs with: the modules export.
-    switches: std::collections::BTreeMap<String, bool>,
+    switches: BTreeMap<String, bool>,
+    /// Whose each app is that is a folder.
+    from: BTreeMap<String, String>,
 }
 
 /// An export's `data`, from the directory nix publishes them in
@@ -258,7 +260,19 @@ fn module_facts() -> Option<ModuleFacts> {
         .iter()
         .map(|n| n.as_str().map(String::from))
         .collect::<Option<_>>()?;
-    Some(ModuleFacts { http, switches })
+    let whose = |from| match from {
+        daedalus_folders::From::Daedalus => "daedalus",
+        daedalus_folders::From::Own => "own",
+    };
+    let apps = crate::controller::folders::folders().index.apps.iter();
+    let from = apps
+        .map(|(id, e)| (id.clone(), whose(e.from).into()))
+        .collect();
+    Some(ModuleFacts {
+        http,
+        switches,
+        from,
+    })
 }
 
 /// Everything one call decides from.
@@ -316,6 +330,7 @@ impl Gathered {
                 facts: self.modules.as_ref().map(|f| Facts {
                     http: &f.http,
                     switches: &f.switches,
+                    from: &f.from,
                 }),
             },
         }
@@ -526,8 +541,7 @@ impl Api {
     /// site.get shows the running document. The desired document contributes
     /// only two digests for the "current" column, never its private draft.
     pub(crate) fn mcp_site_snapshot(&self) -> Result<(Value, bool, String, String), ApiError> {
-        self.has(Capability::SiteDraft)?;
-        self.has(Capability::ApplyRunner)?;
+        self.has(Part::Settings)?;
         let f = fetch()?;
         let read = read_site(self.site_dir()?)?;
         let (draft, _) = draft(&open_store()?)?;
@@ -554,7 +568,7 @@ impl Api {
         self.apply_run_inner(p, None)
     }
     pub(crate) fn setup_preview(&self) -> Result<wire::ApplyPreviewed, ApiError> {
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         self.apply_preview()
     }
     pub(crate) fn setup_apply(
@@ -563,7 +577,7 @@ impl Api {
         registry: &[u8],
         digest: String,
     ) -> Result<wire::ApplyRan, ApiError> {
-        self.has(Capability::ApplyRunner)?;
+        self.has(Part::Settings)?;
         self.apply_run_inner(
             wire::ApplyRun {
                 actor: "daedalus".into(),

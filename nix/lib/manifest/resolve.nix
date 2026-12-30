@@ -3,10 +3,10 @@
 {
   definitions,
   selected,
-  roles ? { },
-  # Roles the platform itself does, with no module to choose.
-  given ? [ ],
+  # Offer -> the instance that makes it.
   offers ? { },
+  # Offers the platform itself makes, with no module to choose.
+  given ? [ ],
   revision,
   available ? { },
 }:
@@ -27,24 +27,20 @@ let
   demand =
     source: name: n:
     let
-      role = roles.${n.role} or null;
-      offered = offers.${n.capability} or null;
-      target = if n ? role then role else n.module or null;
-      byPlatform = n ? role && builtins.elem n.role given;
+      target = if n ? offer then offers.${n.offer} or null else n.module;
+      byPlatform = n ? offer && builtins.elem n.offer given;
       provider = if target == null || !(enabled ? ${target}) then null else get enabled.${target};
       why =
         if n.version != 1 then
           "unsupported contract version"
-        else if n ? capability then
-          if offered == null || !offered.allowed then "assign an allowed ${n.capability} offer" else null
         else if byPlatform then
           null
         else if provider == null then
-          "enable or select ${n.role or n.module}"
+          "enable or select ${n.offer or n.module}"
         else if n ? module && provider.id != n.module then
           "instance ${target} implements ${provider.id}, expected ${n.module}"
-        else if n ? role && !(provider.provides ? ${n.role}) then
-          "choose a provider for ${n.role}"
+        else if n ? offer && !(provider.offers ? ${n.offer}) then
+          "choose a provider for ${n.offer}"
         else if n ? service && !(provider.services ? ${n.service}) then
           "missing service ${n.service}"
         else

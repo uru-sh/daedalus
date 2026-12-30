@@ -12,7 +12,7 @@ let
   # that may not be.
   gives =
     need: field:
-    if !(need ? role) || need.role == "ingress" then
+    if !(need ? offer) || need.offer == "door" then
       false
     else if field == "on" then
       need.missing == "degrade"
@@ -33,7 +33,7 @@ let
             "user"
             "password"
           ];
-          ai-gateway = [
+          models = [
             "url"
             "host"
             "port"
@@ -41,7 +41,7 @@ let
           ];
           sign-in = [ ];
         }
-        .${need.role} or [
+        .${need.offer} or [
           "url"
           "host"
           "port"
@@ -51,17 +51,17 @@ let
   secretOfNeed =
     need: field:
     if
-      need.role == "database"
+      need.offer == "database"
       && lib.elem field [
         "password"
         "url"
       ]
     then
       "database"
-    else if need.role == "mail" && field == "password" then
+    else if need.offer == "mail" && field == "password" then
       "mail"
     # The home knows the app by it.
-    else if need.role == "ai-gateway" && field == "password" then
+    else if need.offer == "models" && field == "password" then
       "generated"
     else
       null;
@@ -85,7 +85,7 @@ let
           "That need can be off, and a file has only values that are always there"
         else
           null;
-      signIn = lib.filter (n: n.role or null == "sign-in") (lib.attrValues m.needs);
+      signIn = lib.filter (n: n.offer or null == "sign-in") (lib.attrValues m.needs);
       setting = m.settings.${word 1}.type or null;
       secret = m.secrets.${word 1} or null;
       need = m.needs.${word 1} or null;
@@ -135,7 +135,7 @@ let
         "url"
       ]
     then
-      if signIn == [ ] then "It has no need with the role sign-in" else off (lib.head signIn)
+      if signIn == [ ] then "It has no need of the offer sign-in" else off (lib.head signIn)
     else if
       is [
         "setting"

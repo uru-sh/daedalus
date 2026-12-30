@@ -71,6 +71,11 @@ let
         ]
       )
     );
+  # What every app's containers need first.
+  before = [
+    "podman-rootless-ready"
+    "podman-network-traefik-net"
+  ];
   apps = good.fleet.appsUser;
   appsAccount = {
     inherit (apps) user group home;
@@ -96,13 +101,20 @@ let
     };
   };
 
+  # ── NixOS, an app's folder put in and taken out ──────────────────────────
+  home = host.config;
+  withFolder =
+    (import ./with-shelf.nix {
+      inherit lib host;
+      image = images.own.reference;
+    }).config;
+  # All that the folder brings: every unit and data folder the home has not.
+  more = of: lib.subtractLists (lib.attrNames (of home)) (lib.attrNames (of withFolder));
+  itsUnits = map (lib.removeSuffix ".service") (more (c: c.systemd.units));
+  itsFolders = more (c: c.fleet.statePaths);
+
   # ── NixOS, the page opened through the agent's own front ──────────────────
-  movedUnits = [
-    "podman-rootless-ready"
-    "podman-network-traefik-net"
-    "daedalus-front-guard"
-  ]
-  ++ parts
+  movedUnits = before ++ [ "daedalus-front-guard" ] ++ parts
   ++ networks moved;
 
   # ── the agent ────────────────────────────────────────────────────────────
@@ -201,10 +213,7 @@ in
         };
         config = {
           systemd.units =
-            unitsOf good [
-              "podman-rootless-ready"
-              "podman-network-traefik-net"
-            ]
+            unitsOf good before
             // lib.optionalAttrs (config.running != null) (
               unitsOf config.running (parts ++ networks config.running)
             );
@@ -223,6 +232,40 @@ in
       ACCOUNT = appsAccount;
       IMAGE = images.plain.reference;
       ROWS = lib.findFirst (lib.hasSuffix "/rows") (throw "no rows") places;
+    };
+  };
+
+  folder = pkgs.testers.runNixOSTest {
+    name = "folder";
+    skipTypeCheck = true;
+    skipLint = true;
+    nodes.machine = {
+      imports = [
+        images.machine
+        hostUser
+      ];
+      systemd = {
+        units = unitsOf home (before ++ [ "apps-gone" ]);
+        # Where a home keeps the secrets it makes.
+        tmpfiles.rules = [ "d ${home.fleet.machineState} 0700 ${apps.user} ${apps.group} -" ];
+      };
+      specialisation.shelf.configuration.systemd = {
+        units =
+          unitsOf withFolder itsUnits // lib.mapAttrs (_: lib.mkForce) (unitsOf withFolder [ "apps-gone" ]);
+        services.its-folders = {
+          wantedBy = [ "multi-user.target" ];
+          before = map (unit: "${unit}.service") itsUnits;
+          serviceConfig.Type = "oneshot";
+          script = "install -d -o ${apps.user} -g ${apps.group} ${lib.escapeShellArgs itsFolders}";
+        };
+      };
+    };
+    testScript = script ./folder-vm.py {
+      ACCOUNT = appsAccount;
+      IMAGE = images.plain.reference;
+      NET = lib.removePrefix "podman-network-" (lib.last before);
+      LIST = "${./remove-vm/list.sh}";
+      ROWS = lib.findFirst (lib.hasSuffix "/rows") (throw "no rows") itsFolders;
     };
   };
 

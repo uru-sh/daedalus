@@ -8,9 +8,12 @@ use tokio::time::{sleep, timeout, Instant};
 
 use super::{story, wake::LOOK, How, Lines, Why};
 
-/// Each side asks this often whether the other is there: no talk
-/// at all. That it arrived is the answer, whether or not anybody listens there.
+/// A computer asks this often whether the other side is there, and its home
+/// too: no talk at all. That it arrived is the answer, whether or not anybody listens there.
 pub(super) const BEAT: Duration = Duration::from_secs(3);
+/// And a phone: the path that is dead it finds by a talk that is not answered,
+/// sooner than by this.
+pub(super) const BEAT_PHONE: Duration = Duration::from_secs(15);
 /// How long nothing may come from the other side while it is asked. QUIC's own
 /// limit is the same, but it is only the shortest: over a slow or lossy way
 /// iroh waits longer, up to a minute.
@@ -88,9 +91,9 @@ impl Watched {
     /// Asks the other side again and again whether it is there. One question
     /// at a time: beside a large copy over a slow way the answer may take
     /// long, and until it comes, whatever else comes counts.
-    pub(super) async fn beat(self) {
+    pub(super) async fn beat(self, every: Duration) {
         loop {
-            sleep(BEAT).await;
+            sleep(every).await;
             let Some(connection) = self.connection.upgrade() else {
                 return;
             };
@@ -190,9 +193,13 @@ fn ways(connection: &Connection) -> Ways {
         relay,
     }
 }
+/// iroh chooses one path for all connections to a computer, and keeps a dead one that a
+/// connection of before had: then none of this line's is the chosen one, for good, and it
+/// goes by what is open.
 pub(super) fn how(connection: &Connection) -> Option<How> {
     let paths = connection.paths();
-    let used = paths.iter().find(|p| p.is_selected())?;
+    let chosen = paths.iter().find(|p| p.is_selected());
+    let used = chosen.or_else(|| paths.iter().next())?;
     Some(if used.is_relay() {
         How::Relay
     } else {

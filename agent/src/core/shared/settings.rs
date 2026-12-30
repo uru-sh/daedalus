@@ -11,7 +11,7 @@
 use std::sync::Mutex;
 use std::time::Instant;
 
-use crate::core::allow::{Allow, Entry, Refused, View};
+use crate::core::allow::{Allow, Offer, Refused, View};
 use crate::ipc::rpc::{ApiError, ErrorCode};
 use crate::link::wire::{Policy, PolicyRequest};
 use crate::node::settings::{Asked, Book, Key};
@@ -51,11 +51,11 @@ impl Held {
 }
 
 /// The `allow` entry a setting the machine's user asks for turns on.
-fn entry_of(key: Key) -> Option<Entry> {
+fn entry_of(key: Key) -> Option<Offer> {
     match key {
-        Key::AwakeHold => Some(Entry::Awake),
-        Key::ClaudeRemoteControl => Some(Entry::RemoteControl),
-        Key::Santree => Some(Entry::Santree),
+        Key::AwakeHold => Some(Offer::Awake),
+        Key::ClaudeRemoteControl => Some(Offer::RemoteControl),
+        Key::Santree => Some(Offer::Santree),
     }
 }
 
@@ -118,7 +118,7 @@ impl SettingsBook {
     /// Whether `allow` lets the box have `entry`; when not, the refusal of
     /// `what` (a link method, or a command's instruction) is noted and the
     /// error to answer with is returned.
-    pub fn check_allowed(&self, entry: Entry, what: &str) -> Result<(), ApiError> {
+    pub fn check_allowed(&self, entry: Offer, what: &str) -> Result<(), ApiError> {
         if self.allow.lock_ok().permits(entry) {
             return Ok(());
         }
@@ -199,7 +199,7 @@ impl SettingsBook {
     }
 }
 
-fn refused_error(entry: Entry, what: &str) -> ApiError {
+fn refused_error(entry: Offer, what: &str) -> ApiError {
     ApiError::new(
         ErrorCode::Refused,
         format!(
@@ -236,7 +236,7 @@ mod tests {
         assert!(b.raw_policy().runners.enabled && b.raw_policy().claude_remote_control);
         assert_eq!(
             b.allow_view().policy_refused,
-            ["awake", "remote_control", "runners"]
+            ["awake", "remote-control", "builds"]
         );
         // A change only the box sees is still a change: it is kept on disk.
         let mut p = b.raw_policy();
@@ -252,11 +252,11 @@ mod tests {
     #[test]
     fn a_refused_command_is_answered_and_noted() {
         let b = book();
-        assert!(b.check_allowed(Entry::Runners, "runner_start").is_ok());
+        assert!(b.check_allowed(Offer::Builds, "runner_start").is_ok());
         b.set_allow(Allow::of(Some(&[])));
-        let e = b.check_allowed(Entry::Runners, "runner_start").unwrap_err();
+        let e = b.check_allowed(Offer::Builds, "runner_start").unwrap_err();
         assert_eq!(e.code, ErrorCode::Refused);
-        assert!(e.msg.contains("runners"), "{}", e.msg);
+        assert!(e.msg.contains("builds"), "{}", e.msg);
         let v = b.allow_view();
         assert_eq!(v.entries, Some(vec![]));
         assert_eq!(v.commands_refused.len(), 1);

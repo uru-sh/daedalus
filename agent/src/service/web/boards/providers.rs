@@ -432,9 +432,9 @@ async fn speaks_lifecycle(id: &str) -> J {
         return NULL;
     };
     match field(&detail, "hello") {
-        Some(hello @ J::Obj(_)) => b(items(field(hello, "capabilities"))
+        Some(hello @ J::Obj(_)) => b(items(field(hello, "offers"))
             .iter()
-            .any(|c| text(Some(c)).as_deref() == Some("providers.lifecycle"))),
+            .any(|c| text(Some(c)).as_deref() == Some("models"))),
         _ => NULL,
     }
 }

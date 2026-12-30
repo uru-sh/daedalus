@@ -50,8 +50,9 @@ pub trait Runs: Send + Sync {
     /// It can take something to do now.
     fn free(&self) -> bool;
     fn ask(&self, carry: Carry) -> Result<u32, String>;
-    /// What became of it, once it is done.
-    fn answer(&self, id: u32) -> Option<(bool, String)>;
+    /// What became of it, once it is done: `Done`, `Refused`, or `Later` when it
+    /// only waits for the internet.
+    fn answer(&self, id: u32) -> Option<(Stand, String)>;
     fn doing(&self) -> Option<String>;
     /// It looked, and runs no app at all.
     fn bare(&self) -> bool;
@@ -75,10 +76,15 @@ impl Runs for Here {
     fn ask(&self, carry: Carry) -> Result<u32, String> {
         self.0.containers.ask(Ask::Carry(carry))
     }
-    fn answer(&self, id: u32) -> Option<(bool, String)> {
+    fn answer(&self, id: u32) -> Option<(Stand, String)> {
         let report = self.0.containers.get().filter(|r| r.doing.is_none())?;
         let last = report.last.filter(|l| l.id == id)?;
-        Some((last.ok, last.said))
+        let stand = match (last.ok, last.waits) {
+            (true, _) => Stand::Done,
+            (_, true) => Stand::Later,
+            _ => Stand::Refused,
+        };
+        Some((stand, last.said))
     }
     fn doing(&self) -> Option<String> {
         self.0.containers.get()?.doing
@@ -269,7 +275,9 @@ impl Orders {
                 "It was asked something newer since. Nothing was changed.",
             );
         }
-        if number == kept.number {
+        // What had to wait is taken again when the home says it again.
+        let waited = matches!(kept.answer, Some((Stand::Later, _)));
+        if number == kept.number && !waited {
             return Some(self.stands(kept));
         }
         if kept.doing.is_some() {
@@ -352,6 +360,7 @@ impl Orders {
             put,
             going: order.going.clone(),
             delete: order.delete.clone(),
+            gone: BTreeSet::new(),
         })
     }
 
@@ -424,8 +433,8 @@ impl Orders {
         }
     }
 
-    /// The order is done, or will not be.
-    fn finish(&self, number: u64, ok: bool, said: String) {
+    /// The order is done, will not be, or has to wait.
+    fn finish(&self, number: u64, stand: Stand, said: String) {
         let mut now = self.now.lock_ok();
         let Ok(kept) = &mut *now else { return };
         let Some(doing) = kept.doing.clone().filter(|_| kept.number == number) else {
@@ -433,12 +442,10 @@ impl Orders {
         };
         let mut next = kept.clone();
         next.doing = None;
-        if ok {
+        if stand == Stand::Done {
             next.runs = after(next.runs, &doing.carry);
-            next.answer = Some((Stand::Done, said));
-        } else {
-            next.answer = Some((Stand::Refused, said));
         }
+        next.answer = Some((stand, said));
         // The answer first: cut in between, a value nobody uses stays.
         match self.keep(&next) {
             Ok(()) => *kept = next,
@@ -447,7 +454,8 @@ impl Orders {
                 return;
             }
         }
-        if !ok {
+        // The home has them until it is done, and brings them again.
+        if stand != Stand::Done {
             for (app, name) in &doing.brought {
                 self.runs.drop_secret(app, name);
             }
@@ -476,6 +484,7 @@ impl Orders {
                                 put,
                                 going: Default::default(),
                                 delete: Default::default(),
+                                gone: Default::default(),
                                 fresh: Default::default(),
                             };
                             tracing::info!("orders: the home's apps are started again");
@@ -487,15 +496,15 @@ impl Orders {
                 continue;
             };
             if on.is_none() {
-                self.finish(kept.number, false, OFF.into());
+                self.finish(kept.number, Stand::Refused, OFF.into());
                 continue;
             }
             match asked.filter(|(number, _)| *number == kept.number) {
                 Some((_, id)) => {
-                    if let Some((ok, said)) = self.runs.answer(id) {
+                    if let Some((stand, said)) = self.runs.answer(id) {
                         // The agent goes, and the order stays for the next one.
                         if !stop.is_stopped() {
-                            self.finish(kept.number, ok, said);
+                            self.finish(kept.number, stand, said);
                         }
                         asked = None;
                     }
@@ -503,7 +512,7 @@ impl Orders {
                 None if !self.runs.free() => {}
                 None if doing.tries >= TRIES => {
                     let why = "It was cut off three times while it started. Try it again.";
-                    self.finish(kept.number, false, why.into());
+                    self.finish(kept.number, Stand::Refused, why.into());
                 }
                 None => {
                     if !self.count(kept.number) {
@@ -511,7 +520,7 @@ impl Orders {
                     }
                     match self.runs.ask(doing.carry) {
                         Ok(id) => asked = Some((kept.number, id)),
-                        Err(why) => self.finish(kept.number, false, why),
+                        Err(why) => self.finish(kept.number, Stand::Refused, why),
                     }
                 }
             }

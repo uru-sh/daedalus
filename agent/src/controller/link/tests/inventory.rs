@@ -1,8 +1,7 @@
 //! What a computer has, asked over the link: `machines.inventory`'s way.
 
 use super::*;
-use crate::api::wire::Capability;
-use crate::core::allow::{Allow, Entry};
+use crate::core::allow::{Allow, Offer};
 use crate::node::inventory::{Inventory, Owner, Part, Thing, Whose};
 
 const MARK: &str = "garden-camera-4711";
@@ -77,7 +76,10 @@ fn an_agent_from_before_it_is_never_asked() {
     let ctl = controller(fast());
     let nid = id(62);
     approve(&ctl.registry, &nid, claude_policy());
-    let older = |h: &mut Hello| h.capabilities.retain(|c| *c != Capability::Inventory);
+    let older = |h: &mut Hello| {
+        h.offers.retain(|o| o != "inventory");
+        h.capabilities.retain(|c| c != "inventory");
+    };
     let (t, _) = raw_hello(&ctl, &nid, older).unwrap();
     let machine = answers(t, much());
     let e = ctl.registry.inventory(&nid.node_id()).unwrap_err();
@@ -92,7 +94,7 @@ fn a_computer_that_is_away_or_not_known_says_so() {
     let code = || ctl.registry.inventory(&nid.node_id()).unwrap_err().code;
     assert_eq!(code(), ErrorCode::NotFound);
     approve(&ctl.registry, &nid, claude_policy());
-    assert_eq!(code(), ErrorCode::Unavailable);
+    assert_eq!(code(), ErrorCode::Asleep);
 }
 
 #[test]
@@ -102,8 +104,8 @@ fn a_computer_answers_only_while_its_owner_allows_it() {
     approve(&ctl.registry, &nid, claude_policy());
     let shared = node_shared();
     // Everything but this: how it is doing does not bring it along.
-    let but: Vec<String> = Entry::all()
-        .filter(|e| *e != Entry::Inventory)
+    let but: Vec<String> = Offer::all()
+        .filter(|e| *e != Offer::Inventory)
         .map(|e| e.name().into())
         .collect();
     shared.settings.set_allow(Allow::of(Some(&but)));
@@ -142,8 +144,8 @@ fn an_older_home_reads_the_hello_and_the_list_past_the_new_name() {
     assert!(text.contains("\"inventory\""));
     let before: Hello =
         serde_json::from_str(&text.replace("\"inventory\"", "\"not_known_yet\"")).unwrap();
-    assert!(before.capabilities.contains(&Capability::Unknown));
+    assert!(before.offers.contains(&"not_known_yet".into()));
     let view = r#"{"entries":["state","not_known_yet"],"complete":true}"#;
     let view: crate::core::allow::View = serde_json::from_str(view).unwrap();
-    assert_eq!(view.entries, Some(vec![Entry::State]));
+    assert_eq!(view.entries, Some(vec![Offer::State]));
 }

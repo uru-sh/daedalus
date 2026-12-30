@@ -44,10 +44,7 @@
 let
   # Where the pushed metrics end; nowhere, on a computer that keeps none.
   metrics =
-    if offers ? monitoring then
-      "${offers.monitoring.run}:${toString offers.monitoring.port}"
-    else
-      "localhost";
+    if offers ? metrics then "${offers.metrics.run}:${toString offers.metrics.port}" else "localhost";
   inherit (config.fleet) offers;
   logStacks = lib.filterAttrs (_: names: names != [ ]) config.fleet.logStacks;
 

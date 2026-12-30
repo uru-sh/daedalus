@@ -15,6 +15,7 @@ use std::io::Read;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use daedalus_pins::Notes;
 use serde::Deserialize;
 
 use super::*;
@@ -83,24 +84,44 @@ pub const ROLE_BUNDLE: &str = "bundle";
 
 /// `about.json`, an asset like the others, so the signed manifest answers for
 /// it too: the release people see (0.6), beside the build that updates compare
-/// (0.47.0, the manifest's `version`). Not a field of the manifest, because
-/// every agent up to 0.46 refuses a manifest with a field it does not know.
+/// (0.47.0, the manifest's `version`), and what is new in it. Not a field of the
+/// manifest, because every agent up to 0.46 refuses a manifest with a field it
+/// does not know.
 /// What this agent does not know in it is passed over.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-struct About {
-    release: String,
-    build: String,
+pub struct About {
+    pub release: String,
+    pub build: String,
+    /// None as well when it is in a shape this agent does not know.
+    #[serde(default, deserialize_with = "readable")]
+    pub notes: Option<Notes>,
+}
+
+fn readable<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Notes>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(from)?).ok())
 }
 
 #[derive(Debug, Clone)]
 pub struct Release {
     pub tag: String,
     /// The build number: what updates compare, and nobody is shown while
-    /// there is a `name`.
+    /// there is a name.
     pub version: semver::Version,
-    /// What people call it; None when it does not say.
-    pub name: Option<String>,
+    /// What people call it and what is new; None when it does not say.
+    pub about: Option<About>,
     pub assets: Vec<Asset>,
+}
+
+impl Release {
+    /// Keep what it is called and what is new in it (`State::releases`).
+    pub fn told(&self, s: &mut State) {
+        let about = self.about.as_ref();
+        s.name_release(
+            &self.version.to_string(),
+            about.map(|a| a.release.as_str()),
+            about.and_then(|a| a.notes.as_ref()),
+        );
+    }
 }
 
 #[derive(Deserialize)]
@@ -331,7 +352,7 @@ pub fn newest_source() -> Result<Option<Release>> {
             let m = signed_for(&r, &manifest, &sig, &keys)?;
             let version = checked_version(&m, &r, &running, &Want::Newest, None)?;
             Ok::<_, anyhow::Error>(Release {
-                name: called(&manifest, &r, &version),
+                about: said(&manifest, &r, &version),
                 tag: r.tag_name.clone(),
                 version,
                 assets: vec![],
@@ -364,12 +385,12 @@ fn manifest_of(r: &ApiRelease) -> Result<(Vec<u8>, Vec<u8>)> {
     ))
 }
 
-/// What a verified manifest's release is called. Only words: a release that
+/// What a verified manifest's release says of itself. Only words: one that
 /// does not say is installed all the same.
-fn called(manifest: &[u8], r: &ApiRelease, version: &semver::Version) -> Option<String> {
+fn said(manifest: &[u8], r: &ApiRelease, version: &semver::Version) -> Option<About> {
     let about = about_of(manifest, r)?;
     fetch_capped(&about.url, MAX_ABOUT)
-        .and_then(|bytes| name_in(&bytes, &about, version))
+        .and_then(|bytes| about_in(&bytes, &about, version))
         .inspect_err(|e| tracing::warn!(error = format!("{e:#}"), "release not named"))
         .ok()
 }
@@ -388,7 +409,7 @@ fn fetched(
     let (version, assets) = verified(r, &manifest, &sig, keys, running, want, refused, installed)?;
     Ok(Release {
         tag: r.tag_name.clone(),
-        name: called(&manifest, r, &version),
+        about: said(&manifest, r, &version),
         version,
         assets,
     })
@@ -407,9 +428,9 @@ pub(super) fn about_of(manifest: &[u8], r: &ApiRelease) -> Option<Asset> {
     })
 }
 
-/// The name `bytes` give the release `version`: they must be the ones the
+/// What `bytes` say of the release `version`: they must be the ones the
 /// manifest signed for, and about this very build.
-pub(super) fn name_in(bytes: &[u8], about: &Asset, version: &semver::Version) -> Result<String> {
+pub(super) fn about_in(bytes: &[u8], about: &Asset, version: &semver::Version) -> Result<About> {
     use sha2::Digest;
     if bytes.len() as u64 != about.size || sha2::Sha256::digest(bytes)[..] != about.sha256 {
         bail!("about.json is not the one the manifest names");
@@ -423,7 +444,7 @@ pub(super) fn name_in(bytes: &[u8], about: &Asset, version: &semver::Version) ->
     if !matches!(parts.len(), 2 | 3) || !parts.iter().all(number) {
         bail!("{:?} is not a release's name", said.release);
     }
-    Ok(said.release)
+    Ok(said)
 }
 
 /// A release GitHub listed, taken only on its manifest: published (neither

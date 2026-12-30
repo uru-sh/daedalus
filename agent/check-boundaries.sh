@@ -24,7 +24,7 @@ check_tree -p daedalus-agent
 # it to itself and hands out blocking connections.
 deny='^(iroh|noq|tokio|hyper)[a-z-]* '
 check_tree -p daedalus-agent --depth 1
-# The phone's library is built without the line.
+# The window, the meeting server and the people know the line only by its texts.
 check_tree -p daedalus-core
 # Its C code would need a compiler more to build for Windows.
 deny='^aws-lc'

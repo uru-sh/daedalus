@@ -466,7 +466,7 @@ fn a_dripping_client_is_cut_off_at_the_whole_deadline() {
 #[cfg(unix)]
 #[test]
 fn what_the_server_may_have_is_switched_by_the_operator() {
-    use crate::core::allow::{Allow, Entry};
+    use crate::core::allow::{Allow, Offer};
     let dir = std::env::temp_dir().join(format!("daedalus-local-allow-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -480,15 +480,15 @@ fn what_the_server_may_have_is_switched_by_the_operator() {
     };
     for peer in [None, Some(&user)] {
         for on in [true, false] {
-            assert_eq!(set(peer, Entry::Runners, on), Err(ErrorCode::Forbidden));
+            assert_eq!(set(peer, Offer::Builds, on), Err(ErrorCode::Forbidden));
         }
     }
-    assert!(!s.settings.allow().permits(Entry::Awake));
-    set(Some(&root), Entry::Awake, true).unwrap();
-    assert_eq!(s.settings.allow().entries(), Some(vec![Entry::Awake]));
+    assert!(!s.settings.allow().permits(Offer::Awake));
+    set(Some(&root), Offer::Awake, true).unwrap();
+    assert_eq!(s.settings.allow().entries(), Some(vec![Offer::Awake]));
     let kept = crate::core::config::load_at(&config).unwrap();
     assert_eq!(kept.allow.unwrap(), ["awake"]);
-    set(Some(&root), Entry::Awake, false).unwrap();
+    set(Some(&root), Offer::Awake, false).unwrap();
     assert_eq!(s.settings.allow().entries(), Some(vec![]));
     // Through the socket's own reading, a name that is none is no request.
     let p = serde_json::json!({"entry": "everything", "on": true});
@@ -498,7 +498,7 @@ fn what_the_server_may_have_is_switched_by_the_operator() {
         &c,
         Some(&root),
         AllowParams {
-            entry: Entry::State,
+            entry: Offer::State,
             on: true,
         },
         &config,

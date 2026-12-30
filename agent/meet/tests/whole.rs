@@ -16,7 +16,7 @@ use daedalus_core::meeting::{
     room::{self, Post},
     talk::{Answer, Joined, Me, System, Whose},
 };
-use daedalus_core::net::line::{Held, Line, Relay, Setup, Speaks};
+use daedalus_core::net::line::{Held, Line, Relay, Setup, Speaks, Who};
 
 fn now() -> i64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
@@ -83,10 +83,10 @@ impl Program {
         let line = Line::start(
             id,
             Setup {
+                who: Who::Computer,
                 address_key,
                 port: Some(0),
                 relays: vec![relay(None)],
-                roots: vec![],
             },
         )
         .unwrap();
@@ -100,7 +100,7 @@ impl Program {
 /// The callers of `line` that `known` lets speak.
 fn callers(line: &Line, known: &[&Identity]) -> mpsc::Receiver<Held> {
     let keys: Vec<_> = known.iter().map(|k| k.public_key().to_bytes()).collect();
-    let speaks: Speaks = Arc::new(move |key| keys.contains(key));
+    let speaks: Speaks = Arc::new(move |key| keys.contains(key).then_some(Who::Computer));
     let (tx, rx) = mpsc::channel();
     let tx = Mutex::new(tx);
     line.answer(speaks, move |held| drop(tx.lock().unwrap().send(held)))
@@ -253,10 +253,10 @@ fn the_relay_serves_only_a_pass_of_a_known_home_for_that_address() {
     assert!(good.online(Duration::from_secs(10)));
     let refused = |pass: &dyn Fn(&Line) -> Option<String>| {
         let setup = |relays| Setup {
+            who: Who::Computer,
             address_key: *Identity::generate().seed(),
             port: Some(0),
             relays,
-            roots: vec![],
         };
         let line = Line::start(&stranger, setup(vec![])).unwrap();
         let pass = pass(&line);

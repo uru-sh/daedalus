@@ -59,12 +59,12 @@ let
       needs.session = [ "/srv/state/session" ];
     };
     provider =
-      role:
+      offer:
       {
         database = "db";
-        object-storage = "store";
+        files = "store";
       }
-      .${role} or null;
+      .${offer} or null;
   };
   of = owner: map (p: "${p.what} ${toString p.dataset} ${toString p.paths}") out.services.${owner};
 in
@@ -76,7 +76,7 @@ assert
     "files tank/state /srv/state/web"
     "library pond/media /media/films"
   ];
-# An app's database and files are where their roles' providers keep them, and
+# An app's database and files are where the makers of those offers keep them, and
 # never the platform's own.
 assert
   of "app:notes" == [

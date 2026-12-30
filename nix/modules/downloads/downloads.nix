@@ -177,7 +177,7 @@ in
                       m = config.fleet.moduleDefinitions.${id} or { };
                     in
                     lib.any (
-                      n: n ? role && offers ? ${n.role} && lib.any (t: t.name == offers.${n.role}.run or null) tenants
+                      n: n ? offer && offers ? ${n.offer} && lib.any (t: t.name == offers.${n.offer}.run or null) tenants
                     ) (lib.attrValues (m.needs or { }))
                     && !asksForAnother (planned.${id} or { runs = { }; })
                   ) readers

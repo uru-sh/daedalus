@@ -12,11 +12,11 @@ import { manifest } from '../manifest'
 // The rule on the tab row separates what the house shares from what one person
 // uses. See the note in ../manifest.ts for why that is the line.
 
-// Every tab is drawn by its module's own page (D19): Sign-in and Tools by
-// nix/modules/pocket-id/page/ and nix/modules/stirling-pdf/page/, the rest by
-// their modules' pages in the box's config.
-export const views = defineViews<
-  typeof manifest,
-  Tabs,
-  'signin' | 'tools' | 'house' | 'photos' | 'files'
->(manifest, {}, ['signin', 'tools', 'house', 'photos', 'files'])
+// Every tab is drawn by its module's own page (D19): Sign-in by
+// nix/modules/pocket-id/page/, the rest by their modules' pages in the box's
+// config.
+export const views = defineViews<typeof manifest, Tabs, 'signin' | 'house' | 'photos' | 'files'>(
+  manifest,
+  {},
+  ['signin', 'house', 'photos', 'files'],
+)

@@ -107,7 +107,7 @@ pub(super) fn handle(
         R::ContainersSwitch(p) => {
             containers_here(shared)?;
             let p = AllowParams {
-                entry: crate::core::allow::Entry::Apps,
+                entry: crate::core::allow::Offer::Apps,
                 on: p.on,
             };
             allow_set(shared, peer, p, &crate::core::paths::config_path())
@@ -159,7 +159,7 @@ pub(super) fn handle(
             // Not taken where `allow` refuses screenshots (core/allow.rs).
             shared
                 .settings
-                .check_allowed(crate::core::allow::Entry::Screenshots, "screen.post")?;
+                .check_allowed(crate::core::allow::Offer::Screenshots, "screen.post")?;
             // Nor while the box turned that window's reader off.
             if !crate::integrations::machine::wanted(shared, &p.window) {
                 return Err(crate::ipc::rpc::ApiError::new(
@@ -179,7 +179,7 @@ pub(super) fn handle(
 /// user.
 fn inventory(shared: &Shared) -> crate::node::inventory::Look {
     use crate::node::inventory::{look, Known, Look};
-    let entry = crate::core::allow::Entry::Inventory;
+    let entry = crate::core::allow::Offer::Inventory;
     if !shared.settings.allow().permits(entry) {
         return Look::Off;
     }
@@ -401,7 +401,7 @@ fn containers_remove(shared: &Shared, peer: Option<&Peer>) -> Result<Value, ApiE
     crate::node::containers::remove()
         .map_err(|e| ApiError::new(ErrorCode::Internal, format!("not written down: {e}")))?;
     let p = AllowParams {
-        entry: crate::core::allow::Entry::Apps,
+        entry: crate::core::allow::Offer::Apps,
         on: false,
     };
     shared.containers.switched();

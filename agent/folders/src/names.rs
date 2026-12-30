@@ -4,7 +4,7 @@
 
 use crate::app::App;
 use crate::json::At;
-use crate::needs;
+use crate::offers;
 use crate::says::{self, hint};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,7 +95,7 @@ fn refusal(app: &App, at: &At, name: &str, file: Option<&[&str]>) -> Option<Stri
             let Some(need) = app.needs.get(offer) else {
                 return nothing("needs", offer);
             };
-            let gives = needs::gives(offer);
+            let gives = offers::gives(offer);
             let given = match field {
                 [field] => gives.contains(field),
                 [also, "name"] => need.also.iter().any(|a| a == also),

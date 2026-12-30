@@ -194,7 +194,7 @@ pub struct SwitchParams {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AllowParams {
-    pub entry: crate::core::allow::Entry,
+    pub entry: crate::core::allow::Offer,
     pub on: bool,
 }
 

@@ -395,11 +395,12 @@
           "user": 0
         }
       },
-      "icon": "icon-metube.svg",
+      "icon": "icons/metube",
       "name": "MeTube",
       "route": {
         "address": "web",
         "door": "box",
+        "mayBePublic": true,
         "name": "metube.example.org"
       },
       "runs": {
@@ -410,6 +411,9 @@
             "PUID": "0"
           },
           "image": "ghcr.io/alexta69/metube:1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "limits": {
+            "memoryMb": 512
+          },
           "mounts": [
             {
               "folder": "downloads",
@@ -420,11 +424,10 @@
       },
       "signIn": {
         "address": "web",
-        "description": "yt-dlp web UI",
+        "description": "Keeps a video from the web: paste its address, and the file is yours.",
         "groups": [
           "admins"
-        ],
-        "openGet": "/history"
+        ]
       }
     },
     "n8n": {
@@ -888,11 +891,12 @@
           "user": 0
         }
       },
-      "icon": "assets/stirling-pdf.png",
+      "icon": "icons/stirling-pdf",
       "name": "Stirling-PDF",
       "route": {
         "address": "web",
         "door": "box",
+        "mayBePublic": true,
         "name": "stirling-pdf.example.org"
       },
       "runs": {
@@ -903,29 +907,32 @@
             "SPRINGDOC_SWAGGERUI_ENABLED": "false"
           },
           "image": "docker.io/stirlingtools/stirling-pdf:1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "limits": {
+            "memoryMb": 1536
+          },
           "mounts": [
             {
-              "folder": "training-data",
-              "target": "/usr/share/tessdata"
+              "folder": "custom-files",
+              "target": "/customFiles/"
             },
             {
               "folder": "extra-configs",
               "target": "/configs"
             },
             {
-              "folder": "custom-files",
-              "target": "/customFiles/"
-            },
-            {
               "folder": "logs",
               "target": "/logs/"
+            },
+            {
+              "folder": "training-data",
+              "target": "/usr/share/tessdata"
             }
           ]
         }
       },
       "signIn": {
         "address": "web",
-        "description": "PDF toolbox (split, merge, OCR)",
+        "description": "Joins, splits, signs and shrinks PDF files, without sending them to a website.",
         "groups": [
           "admins"
         ]
@@ -934,7 +941,6 @@
   },
   "homes": {
     "badge": 1,
-    "builds": 1,
     "calibre-web": 1,
     "cleanuparr": 1,
     "database/box": 1,

@@ -25,7 +25,12 @@ let package = Package(
         .binaryTarget(name: "DaedalusCoreFFI", path: "Frameworks/DaedalusCoreFFI.xcframework"),
         .target(name: "DaedalusShared"),
         .target(name: "DaedalusFeature", dependencies: ["DaedalusCoreFFI", "DaedalusShared"],
-                resources: [.copy("Screens")], swiftSettings: uiSettings),
+                resources: [.copy("Screens")], swiftSettings: uiSettings,
+                // What the Rust library's network watching asks of iOS.
+                linkerSettings: [
+                    .linkedFramework("CoreFoundation"), .linkedFramework("Network"), .linkedFramework("Security"),
+                    .linkedFramework("SystemConfiguration"), .linkedLibrary("resolv"),
+                ]),
         .target(name: "AppFeature", dependencies: ["DaedalusFeature"], swiftSettings: uiSettings),
         .target(name: "WatchFeature", dependencies: ["DaedalusShared"], swiftSettings: uiSettings),
 

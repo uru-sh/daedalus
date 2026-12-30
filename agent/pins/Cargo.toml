@@ -10,6 +10,11 @@ publish = false
 [lib]
 path = "src/lib.rs"
 
+# The pages' TypeScript, as in ../core/Cargo.toml: only the agent's tests turn it on.
+[features]
+ts = ["dep:ts-rs"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+ts-rs = { version = "12", default-features = false, features = ["serde-compat", "serde-json-impl", "no-serde-warnings"], optional = true }

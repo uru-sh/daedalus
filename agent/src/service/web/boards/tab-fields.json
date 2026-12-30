@@ -342,21 +342,6 @@
       "home.signin.feeds"
     ]
   },
-  "home.tools": {
-    "pages": [
-      "stirling-pdf"
-    ],
-    "off": false,
-    "keys": [
-      "gap",
-      "status",
-      "version"
-    ],
-    "metric": "inputs",
-    "inputs": [
-      "home.tools.stirling"
-    ]
-  },
   "media.jellyfin": {
     "pages": [
       "tv"

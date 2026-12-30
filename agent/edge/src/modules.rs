@@ -1163,13 +1163,13 @@ mod tests {
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         let server = tokio::spawn(upstream(
             listener,
-            br#"{"version":"1.2.3","status":"UP","private":"x"}"#,
+            br#"{"rag_ready":true,"chunks":7,"private":"x"}"#,
             tx,
         ));
-        let reply = exchange(&bound(&address), Read::Tools).await;
+        let reply = exchange(&bound(&address), Read::Rag).await;
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&reply).unwrap(),
-            serde_json::json!({"data":{"version":"1.2.3","status":"UP"},"unavailable":[]})
+            serde_json::json!({"data":{"health":{"ready":true,"chunks":7}},"unavailable":[]})
         );
         server.abort();
     }
@@ -1182,8 +1182,8 @@ mod tests {
             ..Binding::default()
         };
         let reply: serde_json::Value =
-            serde_json::from_slice(&exchange(&none, Read::Tools).await).unwrap();
-        assert_eq!(reply["unavailable"], serde_json::json!(["status"]));
+            serde_json::from_slice(&exchange(&none, Read::Rag).await).unwrap();
+        assert_eq!(reply["unavailable"], serde_json::json!(["health"]));
         // A credentialed service without its key: not dialled (port 9 would
         // refuse anyway; the reply says unanswered either way).
         let mut keyless = bound("127.0.0.1:9");
@@ -1206,7 +1206,7 @@ mod tests {
                     peer: own_uid().wrapping_add(1),
                     ..bound("127.0.0.1:9")
                 },
-                ask(Read::Tools),
+                ask(Read::Rag),
             ),
             (bound("127.0.0.1:9"), b"{\"read\":\"grafana\"}\n".to_vec()),
             // A host read at the container, a container read at the host.
@@ -1216,7 +1216,7 @@ mod tests {
                     host: true,
                     ..bound("127.0.0.1:9")
                 },
-                ask(Read::Tools),
+                ask(Read::Rag),
             ),
             (bound("127.0.0.1:9"), vec![b'x'; 4096]),
         ] {

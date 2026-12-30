@@ -60,12 +60,12 @@ pub fn start_controller(cfg: &Config, shared: &Shared, stop: &Shutdown) -> Resul
     let mut registry = link::Registry::new(Arc::clone(&shared.events), link::Limits::default());
     registry = registry.with_enrollment_guard(parts.keys.forward())?;
     crate::controller::enrollment::cleanup::start(parts.keys.forward(), stop)?;
-    registry = registry.with_jobs(cfg.holds.clone());
     registry = registry.with_who(Arc::clone(&parts.who));
     if cfg.keeps_own_home() {
         registry = registry.with_models_by_line();
     }
     registry = registry.with_placed(placed::Places::open(&paths::data_dir()));
+    registry = registry.with_talks(crate::line::Talks::open(&paths::data_dir()));
     // Joining by a code needs to say where the home is.
     let host = std::env::var("DAEDALUS_WEB_HOST").ok();
     let at: Option<Box<dyn Fn() -> Vec<String> + Send + Sync>> =

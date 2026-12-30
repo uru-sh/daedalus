@@ -180,21 +180,31 @@ const NODE_LINK: Record<string, string> = {
   'key-changed': 'Your home’s key changed',
 }
 
-/** How the phone's own VPN and connection stand, a row each. */
+const PHONE_WAY = {
+  direct: 'Directly, from one to the other',
+  relay: 'Through the relay, which cannot read it',
+  address: 'To your home’s address',
+} as const
+
+/** How the phone's own connection and VPN stand, a row each. */
 export function wayHome(p: ThisPhone, { trouble }: Link): { k: string; v: string }[] {
   const heard = p.handshake
   const up = heard !== null && heard < STALE_SECS
+  const vpn =
+    trouble === 'offline' ? 'No network' : up ? 'Up' : heard === null ? 'Not up yet' : 'Silent'
   return [
-    {
-      k: 'VPN',
-      v:
-        trouble === 'offline' ? 'No network' : up ? 'Up' : heard === null ? 'Not up yet' : 'Silent',
-    },
-    { k: 'Last heard from home', v: heard === null ? DASH : `${duration(heard)} ago` },
-    { k: 'Reports to your home', v: p.link === null ? DASH : (NODE_LINK[p.link] ?? p.link) },
     { k: 'Home', v: p.box },
-    { k: 'Goes to', v: p.endpoint ?? DASH },
-    { k: 'Its address there', v: p.address ?? DASH },
+    { k: 'Connection', v: p.link === null ? DASH : (NODE_LINK[p.link] ?? p.link) },
+    ...(p.way === null ? [] : [{ k: 'How it goes', v: PHONE_WAY[p.way] }]),
+    // A home without a domain has none.
+    ...(p.endpoint === null
+      ? []
+      : [
+          { k: 'VPN', v: vpn },
+          { k: 'VPN last heard', v: heard === null ? DASH : `${duration(heard)} ago` },
+          { k: 'VPN goes to', v: p.endpoint },
+          { k: 'Its address there', v: p.address ?? DASH },
+        ]),
     ...(p.error === null ? [] : [{ k: 'Last error', v: p.error }]),
   ]
 }

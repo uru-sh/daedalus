@@ -338,8 +338,8 @@ pub(super) async fn list(ctx: &Context) -> Result<EndingList, OpError> {
     }
     let infra = infra?;
     let proxy = infra
-        .roles
-        .get("ingress")
+        .offers
+        .get("door")
         .and_then(|r| r.provider.as_ref())
         .and_then(|id| own?.named(&format!("module:{id}")));
     match certs {
@@ -458,7 +458,7 @@ mod tests {
     #[test]
     fn a_token_ends_as_its_issuer_says() {
         let infra: Infrastructure = serde_json::from_value(json!({
-        "roles": {}, "modules": {}, "accounts": {
+        "offers": {}, "modules": {}, "accounts": {
             "cloudflare": {"label": "Cloudflare", "settings": null, "users": ["daedalus", "web"]},
             "github": {"label": "GitHub", "settings": null, "users": []},
             "other": {"label": "Other", "settings": null, "users": []},

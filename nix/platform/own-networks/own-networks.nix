@@ -69,7 +69,7 @@ let
   # Nobody but whom it is made for gets into one of these.
   mine = lib.attrNames own ++ plan.links;
   shut = lib.filterAttrs (_: a: a.closed) plan.apps;
-  door = cfg.offers.ingress.run or "";
+  door = cfg.offers.door.run or "";
   # Where the home's own containers meet it.
   front = lib.findFirst (b: lib.elem door cfg.sharedBridges.${b}) door (
     lib.attrNames cfg.sharedBridges

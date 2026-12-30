@@ -4,12 +4,12 @@
   "kind": "infrastructure",
   "name": "Pocket ID",
   "icon": "icon-pocket-id.svg",
-  "provides": {
+  "offers": {
     "sign-in": {"run": "pocket-id"}
   },
   "needs": {
-    "database": {"role": "database", "version": 1, "missing": "block", "reason": "Pocket ID keeps who may come in in a database."},
-    "ingress": {"role": "ingress", "version": 1, "missing": "block", "reason": "Everyone signs in through the web door."}
+    "database": {"offer": "database", "version": 1, "missing": "block", "reason": "Pocket ID keeps who may come in in a database."},
+    "ingress": {"offer": "door", "version": 1, "missing": "block", "reason": "Everyone signs in through the web door."}
   },
   "faces": {"pages": {
     "signin": {"category": "home", "order": 40, "probes": ["pocket-id"]}

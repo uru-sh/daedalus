@@ -297,6 +297,7 @@ mod tests {
     struct Owned {
         http: BTreeSet<String>,
         switches: BTreeMap<String, bool>,
+        from: BTreeMap<String, String>,
     }
 
     impl Owned {
@@ -304,6 +305,7 @@ mod tests {
             Facts {
                 http: &self.http,
                 switches: &self.switches,
+                from: &self.from,
             }
         }
     }
@@ -312,6 +314,7 @@ mod tests {
         Owned {
             http: BTreeSet::from(["notes".to_string()]),
             switches: BTreeMap::from([("n8n".to_string(), true), ("notes".to_string(), true)]),
+            from: BTreeMap::new(),
         }
     }
 

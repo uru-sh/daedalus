@@ -4,7 +4,20 @@ let
   reader = import ../lib/manifest { inherit lib; };
   names = import ../lib/manifest/names.nix { inherit lib; };
   parts = import ../lib/manifest/parts.nix { inherit lib; };
-  pdf = reader.load ../modules/stirling-pdf;
+  # An app whose page reads it and has a tab.
+  notes = reader.load ../modules/memos // {
+    reads.status = {
+      operation = "home.notes.status.v1";
+      binding = "web:memos";
+      path = "/api/v1/status";
+      fields = [ "version" ];
+    };
+    faces.pages.notes = {
+      category = "home";
+      order = 60;
+      probes = [ "memos" ];
+    };
+  };
   game = reader.load ../modules/factorio;
   sample = reader.load ../lib/manifest/sample;
   check =
@@ -17,7 +30,7 @@ let
     in
     lib.all (reader.accepts spec) c.valid && !lib.any (reader.accepts spec) c.invalid;
   fails = value: !(builtins.tryEval (builtins.deepSeq value true)).success;
-  reject = changes: fails (reader.read pdf.id (builtins.toJSON (pdf // changes)));
+  reject = changes: fails (reader.read notes.id (builtins.toJSON (notes // changes)));
 in
 assert fails (
   reader.read sample.id (
@@ -32,7 +45,7 @@ assert fails (
     }
   )
 );
-assert reader.unsupported [ ] pdf == [ ];
+assert reader.unsupported [ ] notes == [ ];
 assert
   reader.unsupported [ ] game == [
     "credentials"
@@ -45,21 +58,21 @@ assert fails (
   )
 );
 assert reject {
-  resources = pdf.resources // {
+  resources = notes.resources // {
     unowned = {
       uid = 0;
       target = "/unowned";
     };
   };
 };
-assert reject { services.web = removeAttrs pdf.services.web [ "healthPath" ]; };
+assert reject { services.web = removeAttrs notes.services.web [ "healthPath" ]; };
 assert reject {
-  services.web = pdf.services.web // {
+  services.web = notes.services.web // {
     reach = "public";
   };
 };
 assert reject {
-  services.web = pdf.services.web // {
+  services.web = notes.services.web // {
     unauthenticatedGet = "/a`";
   };
 };
@@ -73,7 +86,7 @@ assert import ./manifest-resolution.nix { inherit lib; };
 assert import ./ownership.nix { inherit lib; };
 assert import ./copies.nix { inherit lib; };
 assert lib.all check (lib.importJSON ../lib/manifest/cases.json);
-assert pdf.settings.authGroups.default == [ "admins" ] && pdf.resources.training-data.uid == 0;
+assert notes.settings.authGroups.default == [ "admins" ] && notes.resources.files.uid == 10001;
 # Each word refused where it makes no sense: one list, read by the agent's
 # reader too (agent/plan/src/manifest.rs).
 assert lib.all (
@@ -130,26 +143,26 @@ assert reject { unknown = true; } && reject { version = 5; } && reject { id = "o
 assert reject { version = 0; };
 assert reject { runs = { }; } && reject { settings = { }; } && reject { components = { }; };
 assert reject {
-  services.web = pdf.services.web // {
+  services.web = notes.services.web // {
     port = 0;
   };
 };
 # A declared read names a binding and a fixed GET path, never a URL or a method.
-assert (reader.read pdf.id (builtins.toJSON pdf)).reads.status.binding == "web:stirling-pdf";
-assert lib.all (r: reject { reads.status = pdf.reads.status // r; }) [
-  { binding = "https://stirling.example"; }
+assert (reader.read notes.id (builtins.toJSON notes)).reads.status.binding == "web:memos";
+assert lib.all (r: reject { reads.status = notes.reads.status // r; }) [
+  { binding = "https://notes.example"; }
   { binding = "host:0"; }
   { path = "/api/../admin"; }
-  { path = "api/v1/info/status"; }
-  { slot = "stirling key"; }
+  { path = "api/v1/status"; }
+  { slot = "notes key"; }
   { fields = [ ]; }
   { method = "POST"; }
-  { operation = "home.tools.stirling"; }
+  { operation = "home.notes.status"; }
 ];
-assert reject { reads.status = removeAttrs pdf.reads.status [ "path" ]; };
+assert reject { reads.status = removeAttrs notes.reads.status [ "path" ]; };
 # A page is placed by its owner; a module that joins it says nothing of its look.
-assert pdf.faces.pages.tools.category == "home";
-assert lib.all (p: reject { faces.pages.tools = p; }) [
+assert notes.faces.pages.notes.category == "home";
+assert lib.all (p: reject { faces.pages.notes = p; }) [
   { order = 1; }
   {
     category = "home";
@@ -183,7 +196,7 @@ assert lib.all (p: reject { faces.pages.tools = p; }) [
     script = "x";
   }
 ];
-assert reject { faces.page = "home/tools"; };
+assert reject { faces.page = "home/notes"; };
 # An integration: its tables and tools come with a reader, and detail says
 # whose it is, by what and for how long.
 assert
@@ -195,7 +208,7 @@ assert
       name = "Sample";
       icon = "sample.svg";
       agent = {
-        capability = "sample";
+        offer = "sample";
         protocol = 1;
         systems = [ "linux" ];
         scope = "machine";
@@ -297,7 +310,7 @@ assert
     }).errors != [ ];
 # A declaration selects a reviewed view, and an action a fixed verb by name;
 # neither carries code, a unit or an argument.
-assert lib.all (p: reject { faces.pages.tools = p; }) [
+assert lib.all (p: reject { faces.pages.notes = p; }) [
   {
     category = "home";
     order = 1;
@@ -328,18 +341,18 @@ assert lib.all (a: reject { actions.restart = a; }) [
   }
 ];
 assert
-  (reader.read pdf.id (
+  (reader.read notes.id (
     builtins.toJSON (
-      pdf
+      notes
       // {
         actions.restart = {
           label = "Restart";
-          verb = "stirling-restart";
+          verb = "notes-restart";
           confirm = "Ends every open job.";
         };
       }
     )
-  )).actions.restart.verb == "stirling-restart";
+  )).actions.restart.verb == "notes-restart";
 # A generic page carries its subject from provenance, its probes defaulting
 # to the module's own webApps; an action resolves only to a parameterless
 # verb its own module contributes, and only where that module is on.
@@ -433,8 +446,8 @@ assert
   && (run { a-restart = verb [ "a" ] { unit = "a@{x}.service"; }; } restart true).errors != [ ]
   && (run { } restart false).errors == [ ]
   && !((run { } restart false).data.modules.a ? actions);
-# Roles, their providers and dependents (6.6.4): a dependent that is on and
-# blocks makes the role required; one that is off does not; a module needed
+# Offers, their providers and dependents (6.6.4): a dependent that is on and
+# blocks makes the offer required; one that is off does not; a module needed
 # by name counts as a dependent too; an account lists what uses it.
 assert
   let
@@ -445,13 +458,13 @@ assert
         definitions = {
           idp = {
             name = "IdP";
-            provides.sign-in = { };
+            offers.sign-in = { };
           };
           app = {
             kind = "app";
-            provides.films = { };
+            offers.films = { };
             needs.login = {
-              role = "sign-in";
+              offer = "sign-in";
               version = 1;
               missing = "block";
               reason = "No local login.";
@@ -465,7 +478,7 @@ assert
               reason = "Reads the app.";
             };
             needs.films = {
-              role = "films";
+              offer = "films";
               version = 1;
               missing = "degrade";
               reason = "Reads the films.";
@@ -492,10 +505,10 @@ assert
       }).data;
     live = out true;
   in
-  live.roles.sign-in.provider == "idp"
-  && live.roles.sign-in.required
+  live.offers.sign-in.provider == "idp"
+  && live.offers.sign-in.required
   &&
-    live.roles.sign-in.consumers == [
+    live.offers.sign-in.consumers == [
       {
         module = "app";
         need = "login";
@@ -510,15 +523,15 @@ assert
       runs = [ "idp" ];
       units = [ "idp-clients" ];
     }
-  # What apps do for each other is no job of the server's.
-  && lib.attrNames live.roles == [ "sign-in" ]
+  # What apps offer each other is not the server's to choose.
+  && lib.attrNames live.offers == [ "sign-in" ]
   &&
     map (d: d.module) live.modules.app.dependents == [
       "mcp"
       "mcp"
     ]
   && !live.modules.app.required
-  && !(out false).roles.sign-in.required
+  && !(out false).offers.sign-in.required
   &&
     live.accounts.dns.users == [
       "a"
@@ -528,9 +541,9 @@ assert
 # or on one of the module's services, done by its vault file or a check.
 assert
   (builtins.elemAt
-    (reader.read pdf.id (
+    (reader.read notes.id (
       builtins.toJSON (
-        pdf
+        notes
         // {
           setup = [
             {
@@ -600,7 +613,7 @@ assert
             name = "Gateway";
             icon = "gw";
             kind = "infrastructure";
-            provides.ai-gateway = { };
+            offers.models = { };
           };
           tracker = {
             name = "Tracker";
@@ -608,7 +621,7 @@ assert
             kind = "feature";
             form = "connector";
             needs.gateway = {
-              role = "ai-gateway";
+              offer = "models";
               version = 1;
               missing = "block";
               reason = "Served through the gateway.";
@@ -659,8 +672,8 @@ assert
     live.tracker.needs == [
       {
         need = "gateway";
-        kind = "role";
-        target = "ai-gateway";
+        kind = "offer";
+        target = "models";
         by = "gw";
         candidates = [ "gw" ];
         missing = "block";

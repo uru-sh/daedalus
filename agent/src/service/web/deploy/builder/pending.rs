@@ -219,10 +219,15 @@ fn engine_release() -> Option<Newest> {
         Some(3 * 86_400_000),
         |doc| match doc.get("newest")? {
             OJson::Null => Some(OJson::Null),
-            newest => files::obj(
-                newest,
-                &[("tag", F::S), ("build", F::S), ("release", F::Ons)],
-            ),
+            newest => {
+                let shape = &[("tag", F::S), ("build", F::S), ("release", F::Ons)];
+                let mut said = files::obj(newest, shape)?;
+                if let OJson::Object(all) = &mut said {
+                    // What our own `engine-release` wrote (daedalus_pins::Notes).
+                    all.push(("notes".into(), field(newest, "notes")));
+                }
+                Some(said)
+            }
         },
     );
     Some(Newest {
@@ -235,7 +240,7 @@ fn engine_release() -> Option<Newest> {
 struct Newest {
     /// When it was asked.
     at: Option<String>,
-    /// `{tag, build, release}`, Null when nothing was newer, None when nobody
+    /// `{tag, build, release, notes}`, Null when nothing was newer, None when nobody
     /// asked or it was too long ago.
     release: Option<OJson>,
 }

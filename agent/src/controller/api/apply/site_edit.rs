@@ -160,7 +160,7 @@ impl Api {
 
     /// `siteEdit`: committed, desired and the difference.
     pub(crate) fn site_edit(&self) -> Result<SiteEdit, ApiError> {
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         let read = read_site(self.site_dir()?)?;
         let store = open_store()?;
         let (draft, _) = draft_revision(&store)?;
@@ -175,7 +175,7 @@ impl Api {
         request_host: Option<&str>,
         checks: &dyn SaveChecks,
     ) -> Result<SiteEdit, SaveError> {
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         for field in patch.keys() {
             if !EDITABLE.contains(&field.as_str()) {
                 return Err(refuse(format!("{field} is not editable")));

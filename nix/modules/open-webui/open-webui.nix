@@ -51,7 +51,7 @@
 let
   inherit (config.fleet) offers;
   at = o: "http://${o.run}:${toString o.port}";
-  gateway = at offers.ai-gateway;
+  gateway = at offers.models;
   # ai/ group, beside litellm (the gateway it fronts).
   dataDir = appFolder "open-webui" "data";
   secretsDir = "${config.fleet.stateRoot}/ai/open-webui/secrets";
@@ -122,7 +122,7 @@ in
         "websearch" # the search engine is on it
         "monitoring" # push OTLP metrics to the collector
       ];
-      asks = [ offers.ai-gateway.run ] ++ lib.optional (offers ? logs) offers.logs.run;
+      asks = [ offers.models.run ] ++ lib.optional (offers ? logs) offers.logs.run;
     };
 
     fleet.statePaths."${dataDir}".uid = 0; # container root → the operator

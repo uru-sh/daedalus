@@ -31,7 +31,7 @@
 }:
 
 let
-  door = config.fleet.offers.ingress;
+  door = config.fleet.offers.door;
   cfg = config.fleet;
 
   # Tunnel + account identifiers, read from site/site.json with the zone

@@ -6,8 +6,7 @@ import { SERVICES } from '../../lib/services'
 
 /** What something needs, in words. */
 export function needWords(n: CatalogNeed): string {
-  const what = n.kind === 'capability' ? `A computer that offers ${n.target}` : n.target
-  return n.by !== null && n.by !== n.target ? `${what}, from ${n.by}` : what
+  return n.by !== null && n.by !== n.target ? `${n.target}, from ${n.by}` : n.target
 }
 
 /** What it is, for what has no page of its own among the services. */

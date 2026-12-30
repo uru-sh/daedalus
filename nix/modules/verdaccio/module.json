@@ -4,7 +4,7 @@
   "kind": "infrastructure",
   "name": "Verdaccio",
   "icon": "icon-verdaccio.svg",
-  "provides": {
+  "offers": {
     "package-mirror": {"run": "verdaccio"}
   },
   "reads": {

@@ -107,7 +107,7 @@ const FEATURES: &[Feature] = &[
         label: "Model hosting (Lemonade)",
         key: Some(Cow::Borrowed("providers.lemonade.offer")),
         default: false,
-        entries: &["providers"],
+        entries: &["models"],
         module: None,
     },
     Feature {
@@ -115,7 +115,7 @@ const FEATURES: &[Feature] = &[
         label: "Claude Code",
         key: Some(Cow::Borrowed("claudeRemoteControl")),
         default: true,
-        entries: &["claude_sessions", "remote_control"],
+        entries: &["claude-sessions", "remote-control"],
         module: None,
     },
     Feature {
@@ -123,7 +123,7 @@ const FEATURES: &[Feature] = &[
         label: "GitHub runners",
         key: Some(Cow::Borrowed("runners")),
         default: false,
-        entries: &["runners"],
+        entries: &["builds"],
         module: None,
     },
     Feature {
@@ -571,7 +571,7 @@ fn all_offers(seen: &Seen) -> Vec<(String, OfferOut)> {
     for r in &seen.read.reads {
         let p = &r.provider;
         let refused =
-            p.machine != "box" && refuses(allow_of(seen.nodes.get(&p.machine)), &["providers"]);
+            p.machine != "box" && refuses(allow_of(seen.nodes.get(&p.machine)), &["models"]);
         for o in offers(&r.reading, policies_of(seen, &p.machine, &p.kind)) {
             out.push((
                 o.alias,
@@ -877,7 +877,7 @@ fn offer_plan(seen: &Seen, c: &Computer, alias: &str) -> Result<Value, &'static 
             "Models are off on that computer. Turn them on under Computers › What each does first."
         });
     }
-    if c.machine != "box" && refuses(allow_of(seen.nodes.get(&c.machine)), &["providers"]) {
+    if c.machine != "box" && refuses(allow_of(seen.nodes.get(&c.machine)), &["models"]) {
         return Err("That computer's own settings refuse to answer with its models.");
     }
     if c.machine == "box" && c.model != "whisper" {
@@ -1203,6 +1203,7 @@ mod tests {
                 kind: "lemonade".into(),
                 base: format!("http://{machine}.lan:8000"),
                 offered,
+                door: None,
             },
             reading: Reading {
                 reachable: true,
@@ -1239,7 +1240,7 @@ mod tests {
             configured: true,
             nodes: HashMap::from([(
                 "b".to_owned(),
-                json!({"id": "b", "status": {"allow": {"entries": ["runners"], "unknown": [],
+                json!({"id": "b", "status": {"allow": {"entries": ["builds"], "unknown": [],
                     "policy_refused": [], "commands_refused": []}}}),
             )]),
             modules: Map::new(),
@@ -1481,12 +1482,12 @@ mod tests {
 
     #[test]
     fn refusal_reads_the_allow_view() {
-        assert!(!refuses(None, &["providers"]));
+        assert!(!refuses(None, &["models"]));
         let all = json!({"entries": null, "policy_refused": []});
-        assert!(!refuses(Some(&all), &["providers"]));
-        let some = json!({"entries": ["runners"], "policy_refused": []});
-        assert!(refuses(Some(&some), &["providers"]));
-        assert!(!refuses(Some(&some), &["runners"]));
+        assert!(!refuses(Some(&all), &["models"]));
+        let some = json!({"entries": ["builds"], "policy_refused": []});
+        assert!(refuses(Some(&some), &["models"]));
+        assert!(!refuses(Some(&some), &["builds"]));
         let said = json!({"entries": null, "policy_refused": ["sample"]});
         assert!(refuses(Some(&said), &["sample"]));
         assert_eq!(checked_alias(" Qwen "), Some("qwen".into()));

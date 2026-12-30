@@ -8,7 +8,7 @@ Real routers, sleep, loss and a relay that dies, in one Linux container. Each co
 ./show.sh short.jsonl                # one line a case, the broken ones first
 ```
 
-Every case has a limit. One that breaks it runs once more alone, and the run fails when it breaks it again. The cases and limits: `src/cases.rs`. What a computer does: `src/peer.rs`; what the older line says differently: `src/wire.rs`.
+Every case has a limit. One that breaks it runs once more alone, and the run fails when it breaks it again. The cases and limits: `src/cases.rs`. What a computer does: `src/peer.rs`, a phone: `src/phone.rs`, its home: `src/home.rs`; what the older line says differently: `src/wire.rs`.
 
 | Set | Shows |
 |---|---|
@@ -27,12 +27,17 @@ Every case has a limit. One that breaks it runs once more alone, and the run fai
 | `relay` | The relay is gone, or starts again |
 | `grow` | A note with a way nobody knows; two relays, the first dead, or dying on the way |
 | `routers`, `six` | Every pair of routers; IPv6 |
-| `older` | This line with that of agent 0.50, both ways. First `git fetch --tags && ./lab.sh older` |
+| `phone` | A phone leaves its home for mobile data, awake or in a pocket, and opens an app there: no domain, nothing forwarded. Every network is recorded: what was said is in none |
+| `clear` | The same recording of a question between two computers |
+| `phone-idle` | What a phone costs that only has the app open |
+| `older` | This line with an older one, both ways: first `git fetch --tags`, then `./lab.sh older agent-v0.51.0` or `agent-v0.50.0` |
 | `idle` | What doing nothing costs |
 | `long` | All but `older` |
 
 `LAB_BEFORE=1 ./lab.sh run <set>` runs the same cases with the older line on both sides: before and after, in the same hour.
 
 Not more than 8 cases at once on 16 threads (`LAB_AT_ONCE`). On a busy computer the numbers are the computer's.
+
+A recording is in the folder of its case: `tcpdump -r out/<run>/<case>/node.pcap`.
 
 It cannot show Wi-Fi, phone networks, real sleep, batteries, Windows and Mac.

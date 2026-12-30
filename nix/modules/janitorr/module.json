@@ -5,11 +5,11 @@
   "name": "Janitorr",
   "icon": "icon-janitorr.webp",
   "needs": {
-    "films": {"role": "films", "version": 1, "missing": "block", "reason": "Janitorr removes films through Radarr."},
-    "series": {"role": "series", "version": 1, "missing": "block", "reason": "Janitorr removes shows through Sonarr."},
-    "subtitles": {"role": "subtitles", "version": 1, "missing": "block", "reason": "Janitorr removes subtitles through Bazarr."},
-    "player": {"role": "player", "version": 1, "missing": "block", "reason": "Janitorr asks the player what was watched."},
-    "requests": {"role": "requests", "version": 1, "missing": "block", "reason": "Janitorr stops when nothing answers for requests."}
+    "films": {"offer": "films", "version": 1, "missing": "block", "reason": "Janitorr removes films through Radarr."},
+    "series": {"offer": "series", "version": 1, "missing": "block", "reason": "Janitorr removes shows through Sonarr."},
+    "subtitles": {"offer": "subtitles", "version": 1, "missing": "block", "reason": "Janitorr removes subtitles through Bazarr."},
+    "player": {"offer": "player", "version": 1, "missing": "block", "reason": "Janitorr asks the player what was watched."},
+    "requests": {"offer": "requests", "version": 1, "missing": "block", "reason": "Janitorr stops when nothing answers for requests."}
   },
   "components": {
     "janitorr": {

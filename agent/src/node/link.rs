@@ -67,7 +67,7 @@
 //! REVOKED: the machine says so and leaves; it tries again at the slowest
 //! step, in case the box changes its mind.
 //!
-//! **The direct line** (node/line.rs) comes first where the home has one:
+//! **The direct line** (core/src/net/home/node.rs) comes first where the home has one:
 //! the same conversation, under the same keys, as a talk over it. Otherwise
 //! the link goes to the address, and moves over once the line is up.
 
@@ -78,23 +78,24 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::config::Config;
 use crate::core::shared::Shared;
 use crate::core::state::now_rfc3339;
 use crate::identity::{digest, format_fingerprint, parse_fingerprint, Identity};
 use crate::ipc::rpc::{ApiError, ErrorCode, Request, Response};
 use crate::link::asked::Asked;
-use crate::link::tls::{self, Recv, Tls};
+use crate::link::conn::Conn;
+use crate::link::tls::{self, Recv};
 use crate::link::wire::{
     self, name, Accepted, ClaudeSessionParams, Command, CommandParams, Hello, HelloFacts, Incoming,
     NodeState, Policy, StateEvent, Welcome, PROTO,
 };
 use crate::link::{FoundVia, LinkState, Way};
 use crate::link::{BACKOFF_MAX, BACKOFF_MIN, DEAD_AFTER, HEARTBEAT};
-use crate::net::Sock;
 use crate::node::inventory::{self, Inventory};
-use daedalus_core::net::line::Held;
+use daedalus_core::link::before;
+use daedalus_core::net::line::{Held, Who};
 
 /// The slowest a push waits when nothing changed.
 pub const PUSH_EVERY: Duration = Duration::from_secs(60);
@@ -108,7 +109,7 @@ const LEAVE_ID: u64 = 2;
 const TUNNEL_ID: u64 = 3;
 /// The `meeting` request's, one at a time (ipc/local, `code`).
 const MEETING_ID: u64 = 4;
-/// The `line` request's, one at a time (node/line.rs).
+/// The `line` request's, one at a time (core/src/net/home/node.rs).
 const LINE_ID: u64 = 5;
 /// The `who` request's, one at a time (node/who.rs).
 const WHO_ID: u64 = 6;
@@ -193,24 +194,21 @@ pub fn hello_of(cfg: &Config, id: &Identity, facts: &crate::core::facts::Facts) 
             memory_bytes: facts.memory_bytes,
             model: None,
         },
-        capabilities: crate::api::capabilities(cfg, crate::api::Serves::default()),
         telemetry: cfg.telemetry,
         kind: None,
-        line_beats: true,
+        line_talks: true,
+        ..Hello::default()
     }
+    .offering(crate::api::offers(cfg))
 }
 
 /// `hello` as this machine lets it be: without `state` (core/allow.rs) it is
 /// what joining needs, and no more.
 fn told(mut h: Hello, shared: &Shared) -> Hello {
-    if !shared.settings.allow().permits(Entry::State) {
+    if !shared.settings.allow().permits(Offer::State) {
         h.facts.cpu.clear();
         h.facts.memory_bytes = None;
         h.telemetry = crate::core::config::TelemetryLevel::Off;
-        h.capabilities.retain(|c| {
-            use crate::api::wire::Capability as C;
-            !matches!(c, C::TelemetryFull | C::TelemetryMinimal)
-        });
     }
     h
 }
@@ -264,7 +262,6 @@ pub fn run_loop_at(
     let mut last_pin: Option<Option<String>> = None;
     shared.link.set_status(|l| {
         l.fingerprint = id.fingerprint();
-        l.jobs = crate::node::jobs::load(config_path);
     });
     let _line = LineUp::start(&shared, &id, config_path, &stop);
     loop {
@@ -292,7 +289,6 @@ pub fn run_loop_at(
             backoff = BACKOFF_MIN;
             if last_pin.as_ref().is_some_and(|p| *p != keys.pin) {
                 drop_santree(&shared);
-                forget_jobs(&shared, config_path);
                 shared.link.line.forget();
                 if pinned.is_none() {
                     shared.link.who.forget();
@@ -414,7 +410,7 @@ pub fn run_loop_at(
                 });
                 Duration::ZERO
             }
-            // A line that ends again and again waits by itself (node/line.rs).
+            // A line that ends again and again waits by itself (core/src/net/home/node.rs).
             Ended::Dropped(why) if why == MOVED || why == LINE_OVER => {
                 tracing::info!(why, "link: starting over");
                 backoff = BACKOFF_MIN;
@@ -468,7 +464,6 @@ pub fn run_loop_at(
             Ended::Revoked => {
                 tracing::warn!("link: the box revoked this machine");
                 drop_santree(&shared);
-                forget_jobs(&shared, config_path);
                 shared.link.line.forget();
                 shared.link.who.forget();
                 // What was allowed was allowed to a server that no longer
@@ -525,7 +520,11 @@ struct LineUp<'a> {
 impl<'a> LineUp<'a> {
     fn start(shared: &'a Arc<Shared>, id: &Identity, config: &Path, stop: &Shutdown) -> Self {
         let dir = config.parent().unwrap_or(Path::new("."));
-        shared.link.line.open(dir.to_path_buf(), id.clone());
+        let files = crate::line::Files(dir.join(crate::line::FILE));
+        shared
+            .link
+            .line
+            .open(Arc::new(files), id.clone(), Who::Computer);
         shared.link.who.open(dir);
         let (calling, ends) = (Arc::clone(shared), stop.clone());
         let calls = std::thread::Builder::new()
@@ -572,16 +571,17 @@ fn reach(
 ) -> Result<(daedalus_core::link::client::Opened, Option<Held>), Ended> {
     use daedalus_core::link::client::{open, open_on};
     let line = &shared.link.line;
-    let talk = line.link(&target.pin);
+    let over = line.link(&target.pin);
     // Another key answers its line: the words say whether to follow it.
-    if let Some((talk, key)) = line.other() {
-        if let Some(ended) = led_on(Sock::Line(talk), client, target.pin, key, shared, config) {
+    if let Some((other, key)) = line.other() {
+        let conn = other.prove(client, digest(&key));
+        if let Some(ended) = led_on(conn, target.pin, shared, config) {
             return Err(ended);
         }
     }
-    if let Some(talk) = talk {
-        let held = talk.held().clone();
-        match open_on(Sock::Line(talk), client, target.pin, hello) {
+    if let Some(over) = over {
+        let held = over.held().clone();
+        match open_on(over.prove(client, target.pin), hello) {
             Ok(opened) => return Ok((opened, Some(held))),
             // The home's own word is the same whichever way it is asked.
             Err(ended @ (Ended::Revoked | Ended::Version(_))) => return Err(ended),
@@ -602,7 +602,9 @@ fn reach(
         }) => {
             let sock = dialer.connect(&target.address, crate::link::HANDSHAKE_TIMEOUT);
             let led = sock.ok().and_then(|sock| {
-                led_on(sock, client, target.pin, presented_unproven, shared, config)
+                let key = digest(&presented_unproven);
+                let conn = client.connect(sock, key, crate::link::HANDSHAKE_TIMEOUT);
+                led_on(conn.map(Conn::from), target.pin, shared, config)
             });
             Err(led.unwrap_or(Ended::KeyChanged {
                 presented_unproven,
@@ -613,22 +615,19 @@ fn reach(
     }
 }
 
-/// Who answers has another `key` than the trusted one, and proves it here.
+/// Who answers proved another key than the trusted one.
 /// Its words are the only thing asked of it, and this machine's said: where
 /// they lead from the trusted key to another, that one is trusted from now on.
 fn led_on(
-    sock: Sock,
-    client: &tls::Client,
+    conn: Result<Conn, tls::ConnectError>,
     pin: [u8; 32],
-    key: [u8; 32],
     shared: &Shared,
     config: &Path,
 ) -> Option<Ended> {
     let who = &shared.link.who;
-    let exchanged = client
-        .connect(sock, digest(&key), crate::link::HANDSHAKE_TIMEOUT)
+    let exchanged = conn
         .map_err(|e| anyhow::anyhow!("{e:?}"))
-        .and_then(|mut tls| who.exchange(&pin, &mut tls));
+        .and_then(|mut conn| who.exchange(&pin, &mut conn));
     if let Err(e) = exchanged {
         tracing::info!(error = format!("{e:#}"), "link: no words from another key");
     }
@@ -693,18 +692,18 @@ pub fn connect_once(
         }
     };
     let way = |held: &Option<Held>| match held {
-        Some(held) => crate::node::line::way(held),
+        Some(held) => daedalus_core::net::home::way(held),
         None => Some(Way::Address),
     };
     let code = opened.pairing_code(client.key());
     let daedalus_core::link::client::Opened {
-        mut tls,
+        mut conn,
         welcome,
         controller_key,
     } = opened;
     // Every line from here on is counted for the window (traffic.rs); the
     // hello and its answer are not.
-    tls.set_meter(shared.traffic.clone());
+    conn.set_meter(shared.traffic.clone());
     shared.traffic.connected();
     let controller_fp = format_fingerprint(&digest(&controller_key));
     shared.link.set_status(|l| {
@@ -726,10 +725,6 @@ pub fn connect_once(
         l.way = way(&held);
         l.away = shared.link.line.away().filter(|_| held.is_none());
     });
-    if !welcome.jobs.is_empty() && shared.link.status().is_none_or(|l| l.jobs != welcome.jobs) {
-        crate::node::jobs::keep(config, &welcome.jobs);
-        shared.link.set_status(|l| l.jobs = welcome.jobs.clone());
-    }
     // The box this machine pins says where its pages are: what "Open
     // Daedalus" opens. Kept like the pin; https alone (`https_origin`).
     if let Some(app) = welcome.app_url.as_deref().and_then(https_origin) {
@@ -749,7 +744,7 @@ pub fn connect_once(
     }
     let repin = |new: &[u8; 32]| follow(shared, config, new);
     let ended = converse(
-        &mut tls,
+        &mut conn,
         welcome,
         shared,
         stop,
@@ -760,7 +755,7 @@ pub fn connect_once(
     );
     let over = held.as_ref().and_then(crate::line::away);
     if !matches!(ended, Ended::Stopped | Ended::Revoked) {
-        tls.close();
+        conn.close();
     }
     shared.link.set_status(|l| {
         l.connected = false;
@@ -824,7 +819,7 @@ fn status_digest(v: &Value) -> String {
 
 impl Pushed {
     /// Push what is due; an error is the connection's.
-    fn run(&mut self, tls: &mut Tls, shared: &Shared, cadence: &Cadence) -> std::io::Result<()> {
+    fn run(&mut self, conn: &mut Conn, shared: &Shared, cadence: &Cadence) -> std::io::Result<()> {
         if self
             .checked
             .is_some_and(|c| c.elapsed() < cadence.push_check)
@@ -838,22 +833,23 @@ impl Pushed {
         // (core/allow.rs). A change of the list starts the link over, and the
         // controller drops what the last connection said.
         let allow = shared.settings.allow();
-        let status =
+        let mut status =
             serde_json::to_value(crate::core::status::for_box(shared, &allow)).unwrap_or_default();
+        before::both(&mut status);
         let d = status_digest(&status);
         if self
             .status
             .as_ref()
             .is_none_or(|(prev, at)| *prev != d || due(at))
         {
-            tls.send(&wire::event(name::STATUS, &status))?;
+            conn.send(&wire::event(name::STATUS, &status))?;
             self.status = Some((d, Instant::now()));
         }
 
         if let Some((t, tier)) = shared
             .telemetry
             .with_tier()
-            .filter(|_| allow.permits(Entry::State))
+            .filter(|_| allow.permits(Offer::State))
         {
             let moved = self
                 .telemetry
@@ -867,9 +863,9 @@ impl Pushed {
                     tracing::warn!(bytes = line.len(), "link: the telemetry document is past the line limit; sent without the application list");
                     let mut slim = (*t).clone();
                     slim.apps.clear();
-                    tls.send(&wire::event(name::TELEMETRY, &slim))?;
+                    conn.send(&wire::event(name::TELEMETRY, &slim))?;
                 } else {
-                    tls.send(&line)?;
+                    conn.send(&line)?;
                 }
                 self.telemetry = Some((tier, t.sampled_at.clone(), Instant::now()));
             }
@@ -880,7 +876,7 @@ impl Pushed {
         if let Some(list) = shared
             .providers
             .get()
-            .filter(|_| allow.permits(Entry::Providers))
+            .filter(|_| allow.permits(Offer::Models))
         {
             let d = crate::node::providers::digest(&list);
             if self
@@ -888,7 +884,7 @@ impl Pushed {
                 .as_ref()
                 .is_none_or(|(prev, at)| *prev != d || due(at))
             {
-                tls.send(&wire::event(name::PROVIDERS, &list))?;
+                conn.send(&wire::event(name::PROVIDERS, &list))?;
                 self.providers = Some((d, Instant::now()));
             }
         }
@@ -897,7 +893,7 @@ impl Pushed {
         if let Some(report) = shared
             .runners
             .get()
-            .filter(|_| allow.permits(Entry::Runners))
+            .filter(|_| allow.permits(Offer::Builds))
         {
             let d = crate::node::runners::digest(&report);
             if self
@@ -905,13 +901,13 @@ impl Pushed {
                 .as_ref()
                 .is_none_or(|(prev, at)| *prev != d || due(at))
             {
-                tls.send(&wire::event(name::RUNNERS, &report))?;
+                conn.send(&wire::event(name::RUNNERS, &report))?;
                 self.runners = Some((d, Instant::now()));
             }
         }
 
-        let claude = allow.permits(Entry::ClaudeSessions);
-        if !claude && !allow.permits(Entry::RemoteControl) {
+        let claude = allow.permits(Offer::ClaudeSessions);
+        if !claude && !allow.permits(Offer::RemoteControl) {
             return Ok(());
         }
         // The report when it says something new (its generation, which its
@@ -922,7 +918,7 @@ impl Pushed {
             .as_ref()
             .is_none_or(|(prev, at)| *prev != g || due(at))
         {
-            tls.send(&wire::event(name::CLAUDE, &shared.claude.report()))?;
+            conn.send(&wire::event(name::CLAUDE, &shared.claude.report()))?;
             self.claude = Some((g, Instant::now()));
         }
 
@@ -941,7 +937,7 @@ impl Pushed {
             .is_none_or(|(prev, at)| *prev != g || due(at))
         {
             let r = roster.as_ref().map(|(r, _)| &**r);
-            tls.send(&wire::event(name::CLAUDE_ROSTER, &r))?;
+            conn.send(&wire::event(name::CLAUDE_ROSTER, &r))?;
             self.roster = Some((g, Instant::now()));
         }
         Ok(())
@@ -1087,7 +1083,7 @@ fn take_provider_install(shared: &Arc<Shared>, p: Value) -> Result<Accepted, Api
     // An update of one that is here is not a new thing asked of the computer.
     let new = || {
         let first = found.install.is_none();
-        first.then(|| crate::node::checks::stops(Entry::Providers))?
+        first.then(|| crate::node::checks::stops(Offer::Models))?
     };
     if let Some(why) = install::refusal(&params, &found, running, pin).or_else(new) {
         return Err(ApiError::new(ErrorCode::Unavailable, why));
@@ -1237,7 +1233,7 @@ fn take_provider_power(shared: &Arc<Shared>, p: Value) -> Result<Accepted, ApiEr
 pub(crate) enum Needs {
     /// The entry, and the name a refusal is noted under: the method, or
     /// `command`'s instruction.
-    Entry(Entry, String),
+    Offer(Offer, String),
     /// Nothing: it uses nothing here. The key the machine trusts hands over
     /// to the next, signed by itself.
     Nothing,
@@ -1249,35 +1245,33 @@ impl Asked {
     pub(crate) fn needs(self, p: &Value) -> Needs {
         let entry = match self {
             Asked::Rotate => return Needs::Nothing,
-            Asked::ClaudeSession => Entry::ClaudeSessions,
-            Asked::ProviderModel | Asked::ProviderInstall | Asked::ProviderPower => {
-                Entry::Providers
-            }
-            Asked::RunnerStart | Asked::RunnerStop => Entry::Runners,
-            Asked::Inventory => Entry::Inventory,
-            Asked::ToolUpdate => Entry::Tools,
+            Asked::ClaudeSession => Offer::ClaudeSessions,
+            Asked::ProviderModel | Asked::ProviderInstall | Asked::ProviderPower => Offer::Models,
+            Asked::RunnerStart | Asked::RunnerStop => Offer::Builds,
+            Asked::Inventory => Offer::Inventory,
+            Asked::ToolUpdate => Offer::Tools,
             Asked::Command => {
                 let c = match serde_json::from_value::<CommandParams>(p.clone()) {
                     Ok(p) => p.command,
                     Err(e) => return Needs::Unknown(format!("command: {e}")),
                 };
                 let (entry, what) = match c {
-                    Command::CheckUpdate => (Entry::Updates, "check_update"),
-                    Command::ClaudeRestart => (Entry::RemoteControl, "claude_restart"),
+                    Command::CheckUpdate => (Offer::Updates, "check_update"),
+                    Command::ClaudeRestart => (Offer::RemoteControl, "claude_restart"),
                 };
-                return Needs::Entry(entry, what.into());
+                return Needs::Offer(entry, what.into());
             }
             Asked::Integration => {
                 let id = p["integration"].as_str().unwrap_or_default();
                 match crate::integrations::find(id) {
-                    Some(i) => Entry::Integration(i.id),
+                    Some(i) => Offer::Integration(i.id),
                     None => {
                         return Needs::Unknown("an integration this agent does not know".into())
                     }
                 }
             }
         };
-        Needs::Entry(entry, self.name().into())
+        Needs::Offer(entry, self.name().into())
     }
 }
 
@@ -1287,7 +1281,7 @@ fn refused_here(shared: &Shared, asked: Asked, p: &Value) -> Option<ApiError> {
     match asked.needs(p) {
         Needs::Nothing => None,
         Needs::Unknown(why) => Some(ApiError::new(ErrorCode::BadRequest, why)),
-        Needs::Entry(entry, what) => shared.settings.check_allowed(entry, &what).err(),
+        Needs::Offer(entry, what) => shared.settings.check_allowed(entry, &what).err(),
     }
 }
 
@@ -1341,7 +1335,7 @@ type Repin<'a> = &'a dyn Fn(&[u8; 32]) -> Result<(), String>;
 /// The conversation after `hello` (module doc).
 #[allow(clippy::too_many_arguments)]
 fn converse(
-    tls: &mut Tls,
+    conn: &mut Conn,
     welcome: Welcome,
     shared: &Arc<Shared>,
     stop: &Shutdown,
@@ -1355,7 +1349,7 @@ fn converse(
 ) -> Ended {
     let mut state = welcome.state;
     // The line's own beat says whether the home is there.
-    let quiet = over.is_some() && welcome.line_beats;
+    let quiet = matches!(conn, Conn::Talks(_));
     if let (NodeState::Approved, Some(p)) = (state, welcome.policy) {
         apply_policy(shared, p);
     }
@@ -1378,12 +1372,12 @@ fn converse(
     let mut way = None;
     loop {
         if stop.is_stopped() {
-            tls.close();
+            conn.close();
             return Ended::Stopped;
         }
         if state == NodeState::Approved && leaving.is_none() {
             if let Some(tx) = shared.link.take_leave() {
-                if let Err(e) = tls.send(&wire::request(
+                if let Err(e) = conn.send(&wire::request(
                     LEAVE_ID,
                     name::LEAVE,
                     &serde_json::json!({}),
@@ -1398,7 +1392,7 @@ fn converse(
         if state == NodeState::Approved && leaving.is_none() {
             if let Some((public_key, tx)) = shared.link.take_tunnel() {
                 let ask = wire::TunnelRequest { public_key };
-                if let Err(e) = tls.send(&wire::request(TUNNEL_ID, name::TUNNEL, &ask)) {
+                if let Err(e) = conn.send(&wire::request(TUNNEL_ID, name::TUNNEL, &ask)) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
@@ -1407,18 +1401,18 @@ fn converse(
         }
         if state == NodeState::Approved && leaving.is_none() {
             if let Some((ask, tx)) = shared.link.take_meeting() {
-                if let Err(e) = tls.send(&wire::request(MEETING_ID, name::MEETING, &ask)) {
+                if let Err(e) = conn.send(&wire::request(MEETING_ID, name::MEETING, &ask)) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
                 meeting = Some(tx);
             }
         }
-        // The line (node/line.rs): how it goes now, what the home says of
+        // The line (core/src/net/home/node.rs): how it goes now, what the home says of
         // it, and a link the way of before moves over to it.
         match over {
             Some(held) => {
-                let now = crate::node::line::way(held);
+                let now = daedalus_core::net::home::way(held);
                 if now.is_some() && now != way {
                     way = now;
                     shared.link.set_status(|l| l.way = way);
@@ -1432,13 +1426,13 @@ fn converse(
         if state == NodeState::Approved && leaving.is_none() {
             if let Some(ask) = line.ask(!line_asked) {
                 line_asked = true;
-                if let Err(e) = tls.send(&wire::request(LINE_ID, name::LINE, &ask)) {
+                if let Err(e) = conn.send(&wire::request(LINE_ID, name::LINE, &ask)) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
             }
             if let Some(ask) = shared.link.who.ask(&mut who_said) {
-                if let Err(e) = tls.send(&wire::request(WHO_ID, name::WHO, &ask)) {
+                if let Err(e) = conn.send(&wire::request(WHO_ID, name::WHO, &ask)) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
@@ -1449,7 +1443,7 @@ fn converse(
         if state == NodeState::Approved && leaving.is_none() {
             if let Some((rid, req)) = shared.settings.take_request() {
                 tracing::info!(?req, "link: asking the box for this machine's settings");
-                if let Err(e) = tls.send(&wire::request(rid, name::POLICY_REQUEST, &req)) {
+                if let Err(e) = conn.send(&wire::request(rid, name::POLICY_REQUEST, &req)) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
@@ -1473,7 +1467,7 @@ fn converse(
                             ),
                         };
                         let line = serde_json::to_string(&answer).unwrap_or_default();
-                        if let Err(e) = tls.send(&line) {
+                        if let Err(e) = conn.send(&line) {
                             return Ended::Dropped(format!("a write failed: {e}"));
                         }
                     }
@@ -1482,21 +1476,21 @@ fn converse(
             }
         }
         if state == NodeState::Approved {
-            if let Err(e) = pushed.run(tls, shared, cadence) {
+            if let Err(e) = pushed.run(conn, shared, cadence) {
                 return Ended::Dropped(format!("a write failed: {e}"));
             }
             // Each integration's messages (integrations/) as they come; the
             // whole picture again the first time on each connection.
             let allow = shared.settings.allow();
             for hub in shared.integrations.iter() {
-                if !allow.permits(Entry::Integration(hub.id)) {
+                if !allow.permits(Offer::Integration(hub.id)) {
                     continue;
                 }
                 if !integrations_synced {
                     hub.request_resync();
                 }
                 for line in hub.drain(crate::integrations::machine::DRAIN) {
-                    if let Err(e) = tls.send(&line) {
+                    if let Err(e) = conn.send(&line) {
                         return Ended::Dropped(format!("a write failed: {e}"));
                     }
                     said = Instant::now();
@@ -1505,26 +1499,26 @@ fn converse(
             integrations_synced = true;
             // The newest picture of a window, its parts together (integrations/screen/).
             for part in shared.screen.take().unwrap_or_default() {
-                if !allow.permits(Entry::Screenshots) {
+                if !allow.permits(Offer::Screenshots) {
                     continue;
                 }
                 let Some(hub) = shared.integrations.get(&part.window) else {
                     continue;
                 };
                 let line = hub.line(&serde_json::json!({ "picture": part }));
-                if let Err(e) = tls.send(&line) {
+                if let Err(e) = conn.send(&line) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
             }
         }
         if !quiet && said.elapsed() >= cadence.heartbeat {
-            if let Err(e) = tls.send(wire::HB_LINE) {
+            if let Err(e) = conn.send(wire::HB_LINE) {
                 return Ended::Dropped(format!("a write failed: {e}"));
             }
             said = Instant::now();
         }
-        let line = match tls.recv() {
+        let line = match conn.recv() {
             Ok(Recv::Line(l)) => l,
             Ok(Recv::Idle) => {
                 if over.is_none() && heard.elapsed() > cadence.dead_after {
@@ -1557,7 +1551,7 @@ fn converse(
                     match state {
                         NodeState::Approved => pushed = Pushed::default(),
                         NodeState::Revoked => {
-                            tls.close();
+                            conn.close();
                             return Ended::Revoked;
                         }
                         _ => {}
@@ -1570,7 +1564,7 @@ fn converse(
                 }
                 name::WHO if state == NodeState::Approved => {
                     if let Some(ended) = heard_who(shared, &peer, p) {
-                        tls.close();
+                        conn.close();
                         return ended;
                     }
                 }
@@ -1644,12 +1638,12 @@ fn converse(
                     },
                 };
                 let line = serde_json::to_string(&answer).unwrap_or_default();
-                if let Err(e) = tls.send(&line) {
+                if let Err(e) = conn.send(&line) {
                     return Ended::Dropped(format!("a write failed: {e}"));
                 }
                 said = Instant::now();
                 if let Some((from, new)) = rotated {
-                    tls.close();
+                    conn.close();
                     return Ended::Rotated { from, new };
                 }
             }
@@ -1663,7 +1657,7 @@ fn converse(
                         // that asked moves the keys (enroll.rs).
                         Ok(_) => {
                             let _ = tx.try_send(Ok(()));
-                            tls.close();
+                            conn.close();
                             return Ended::Dropped("logged out: your home heard it".into());
                         }
                         // Nobody at the box heard it: the link stays, and
@@ -1693,7 +1687,7 @@ fn converse(
                 result: Ok(told),
             }) => {
                 if let Some(ended) = heard_who(shared, &peer, told) {
-                    tls.close();
+                    conn.close();
                     return ended;
                 }
             }
@@ -1750,12 +1744,6 @@ fn heard_who(shared: &Shared, (key, repin): &([u8; 32], Repin<'_>), told: Value)
     })
 }
 
-/// The computer that said where the jobs live is not trusted any more.
-fn forget_jobs(shared: &Shared, config: &Path) {
-    crate::node::jobs::keep(config, &[]);
-    shared.link.set_status(|l| l.jobs.clear());
-}
-
 /// Withdraw the box's santree grant from the policy held and kept: a machine
 /// the box revoked, or one paired with another box, must not reach the
 /// session host it was told of (santree.rs refuses at once, rather than
@@ -1779,7 +1767,7 @@ pub fn drop_santree(shared: &Shared) {
 fn apply_policy(shared: &Shared, p: Policy) {
     let pin_moved = shared.settings.raw_policy().agent_pin != p.agent_pin;
     let changed = shared.settings.set_policy(p.clone());
-    if pin_moved && shared.settings.allow().permits(Entry::Updates) {
+    if pin_moved && shared.settings.allow().permits(Offer::Updates) {
         tracing::info!(
             pin = p.agent_pin.as_deref().unwrap_or("none"),
             "your home's agent pin moved; checking the release feed"

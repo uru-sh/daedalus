@@ -64,6 +64,6 @@ in
       // lib.listToAttrs (
         map (n: lib.nameValuePair "lemonade/${n.name}" (rows.at n.name)) (fleet.nodesOffering "lemonade")
       )
-      // rows.jobs;
+      // rows.has;
   };
 }

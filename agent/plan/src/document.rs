@@ -30,7 +30,7 @@ pub struct Plan {
     pub version: u32,
     pub machine: String,
     /// What lives on it, with the number of its home there: its apps, and the
-    /// jobs it has for the home. The number rises each time a home changes.
+    /// duties it has in the home. The number rises each time a home changes.
     pub homes: BTreeMap<String, u32>,
     /// The time its apps go by, unless one says its own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -936,13 +936,15 @@ mod tests {
 
     #[test]
     fn what_the_resolver_writes_is_read_whole() {
-        let plan = Plan::read(&document()).unwrap();
-        let metube = &plan.apps["metube"];
-        assert_eq!(metube.folders["downloads"].person(), Some("alice"));
+        let mut d = document();
+        d["apps"]["metube"]["signIn"]["openGet"] = json!("/history");
+        let plan = Plan::read(&d).unwrap();
+        let app = &plan.apps["metube"];
+        assert_eq!(app.folders["downloads"].person(), Some("alice"));
         let books = &plan.apps["calibre-web"].folders;
         assert_eq!(books["calibre-library"].kind, Kind::State);
         assert_eq!(books["cwa-book-ingest"].kind, Kind::Library);
-        let gate = metube.sign_in.as_ref().unwrap();
+        let gate = app.sign_in.as_ref().unwrap();
         assert_eq!(gate.open_get.as_deref(), Some("/history"));
         let own = &plan.apps["cleanuparr"];
         assert!(own.sign_in.is_none());
@@ -950,14 +952,16 @@ mod tests {
             own.clients["cleanuparr-app"].logout,
             ["https://cleanuparr.example.org"]
         );
-        assert_eq!(metube.addresses["web"].port, 8081);
-        let needs: Vec<String> = plan.needs().into_iter().map(|(path, _)| path).collect();
+        assert_eq!(app.addresses["web"].port, 8081);
+        let mut needs: Vec<String> = plan.needs().into_iter().map(|(path, _)| path).collect();
+        assert!(needs.contains(&"apps.badge.route.mayBePublic".to_string()));
+        // Every app that is a folder says these two.
+        needs.retain(|n| !n.ends_with(".mayBePublic") && !n.ends_with(".limits"));
         assert_eq!(
             needs,
             [
                 "apps.badge.addresses.web.isolated",
                 "apps.badge.signIn.as",
-                "apps.badge.route.mayBePublic",
                 "apps.calibre-web.addresses.web.healthKey",
                 "apps.calibre-web.addresses.web.isolated",
                 "apps.calibre-web.signIn.open",
@@ -973,7 +977,6 @@ mod tests {
                 "apps.janitorr.folders.data.owner",
                 "apps.janitorr.files",
                 "apps.janitorr.secrets.env",
-                "apps.janitorr.runs.janitorr.limits",
                 "apps.janitorr.runs.janitorr.waitsFor",
                 "apps.janitorr.files.config-application-yml.text",
                 "apps.metube.folders.downloads.owner",
@@ -985,9 +988,7 @@ mod tests {
                 "apps.n8n.clients",
                 "apps.notes.files",
                 "apps.notes.secrets.key",
-                "apps.notes.runs.notes.limits",
                 "apps.notes.addresses.web.metrics",
-                "apps.notes.route.mayBePublic",
                 "apps.recyclarr.files",
                 "apps.recyclarr.secrets.api-key",
                 "apps.recyclarr.secrets.env",
@@ -1010,28 +1011,26 @@ mod tests {
     #[test]
     fn a_plan_a_runner_cannot_carry_out_is_refused_before_it_starts() {
         let mut runner = Plain::default();
-        let document = || {
+        let document = |limits: Value, native: Value| {
             let mut d = document();
-            d["apps"]
-                .as_object_mut()
-                .unwrap()
-                .retain(|id, _| matches!(id.as_str(), "badge" | "metube"));
+            let apps = d["apps"].as_object_mut().unwrap();
+            apps.retain(|id, _| matches!(id.as_str(), "badge" | "metube"));
+            apps["metube"]["runs"]["metube"]["limits"] = limits;
+            apps["metube"]["native"] = native;
             d
         };
-        let mut d = document();
-        d["apps"]["metube"]["runs"]["metube"]["limits"] = json!({"memoryMb": 512});
+        let d = document(json!({"memoryMb": 512}), json!({}));
         assert_eq!(
             runner.check(&Plan::read(&d).unwrap()).unwrap_err(),
             "plan for box: its runner (plain) cannot carry out apps.badge.signIn.as, apps.metube.runs.metube.limits. Nothing was started."
         );
         assert_eq!(runner.prepared, 0);
-        let mut d = document();
-        d["apps"]["metube"]["native"] = json!({"devices": "a disc drive"});
+        let d = document(Value::Null, json!({"devices": "a disc drive"}));
         assert!(runner
             .check(&Plan::read(&d).unwrap())
             .unwrap_err()
             .contains("apps.metube.native.devices"));
-        let mut d = document();
+        let mut d = document(Value::Null, json!({}));
         d["apps"].as_object_mut().unwrap().remove("badge");
         assert!(runner.check(&Plan::read(&d).unwrap()).is_ok());
         assert_eq!(runner.prepared, 1);

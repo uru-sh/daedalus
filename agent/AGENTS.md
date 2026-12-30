@@ -28,6 +28,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 
 ## Decided
 
+- **Three words, never mixed**: a *duty* is what a home needs once (settings, sign-in), an *offer* is
+  what an app or a computer can do for others (one list, `folders/src/offers.rs`), a *job* ends.
 - **A computer's owner decides, the home asks.** `allow` starts empty and masks the policy before
   anything reads it. `updates` in `config.toml` has the last word on updates.
 - **The agent takes no orders from the network**, not even on loopback: its local socket knows who
@@ -47,14 +49,10 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   what the other one saved. The catalog refuses it, and the agent such an update.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
-## Hacks
-
-- `config.toml` is read and written under the names from before 0.48 too (`controller_address`,
-  `controller_pin`, `mode`), so that an update to 0.48 could be undone. Nothing else needs them.
-
 ## Waiting
 
 - Try BBR3 on the line again: it keeps a small message fast beside a copy, and gets stuck on a fast path. Waits for: https://github.com/n0-computer/noq/issues/882. Since: 2026-12-28.
   On Windows also https://github.com/n0-computer/noq/issues/939. How: `.claude/skills/iroh/SKILL.md`, the traps.
-- Delete the three `before.rs` of the line, with their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.
-  Only when every computer and every phone runs 0.51 or newer (Computers › Updates). What they hold: `core/src/net/SPEC.md`, Agent 0.50.
+- Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.
+  Only when every computer and every phone runs 0.52 or newer (Computers › Updates). What each holds and who calls it:
+  `core/src/net/SPEC.md`, Agents 0.50 and 0.51. The action `roles.list` can then get its word too.

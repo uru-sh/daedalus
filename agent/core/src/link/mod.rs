@@ -6,21 +6,21 @@
 //! runs, and the box's word back. Data-plane traffic (a model server's
 //! requests) never rides it.
 //!
-//! **Transport.** TLS 1.3 on every OS, as a talk over the direct line
-//! (net/line.rs) where one is up and over TCP otherwise (tls.rs, over the pure-Rust
-//! primitives in crypto.rs), with mutual authentication by pinned ed25519
+//! **Transport.** The direct line (net/line.rs) where one is up: each message a
+//! talk of its own, with no encryption but the line's (talks.rs; net/SPEC.md,
+//! The link). Else, and to agents 0.50 and 0.51, TLS 1.3 on every OS (tls.rs, over the
+//! pure-Rust primitives in crypto.rs), with mutual authentication by pinned ed25519
 //! keys: each end presents a self-signed certificate made from its
 //! identity key (cert.rs) and signs the handshake with it. No CA, no
 //! hostname. The machine accepts the controller only by its pin; the
 //! controller accepts any machine's key at the TLS layer and decides right
 //! after whether that key is approved, pending or revoked.
 //!
-//! **Framing.** Newline-delimited JSON with the local API's envelope
+//! **Framing.** Over TLS, newline-delimited JSON with the local API's envelope
 //! (wire.rs), lines at most `MAX_LINE`; the protocol version rides the
-//! first request. Over TCP, heartbeats both ways every `HEARTBEAT`; a side
+//! first request, and heartbeats both ways every `HEARTBEAT`; a side
 //! that hears nothing for `DEAD_AFTER` drops the connection. A line has a beat
-//! of its own, and the link over it none (`Hello::line_beats`). A machine reconnects with
-//! backoff from `BACKOFF_MIN` to `BACKOFF_MAX`.
+//! of its own, and the link over it none. A machine reconnects with backoff from `BACKOFF_MIN` to `BACKOFF_MAX`.
 //!
 //! **Trust.** A machine pins the controller's key by its fingerprint
 //! (identity.rs): config.toml's `settings_key` (what `install --pin` and
@@ -53,16 +53,23 @@
 //! pool is full.
 //!
 //! Where each part lives: tls.rs (configs, pin checks, the line
-//! connection), cert.rs, crypto.rs, wire.rs (the messages), client.rs (what
-//! every node's side shares: the hello exchange, a rotation's check, and a
+//! connection), cert.rs, crypto.rs, talks.rs, conn.rs (either of the two), wire.rs
+//! (the messages), client.rs (what
+//! every node's side shares: the hello exchange, a rotation's check), light.rs (a
 //! light node's whole conversation). The agent's own conversation is
 //! agent/src/node/link.rs; the controller's side — the listener and the
 //! registry of machines — agent/src/controller/link/.
 
+pub mod before;
 pub mod cert;
 pub mod client;
+pub mod conn;
 pub mod crypto;
+#[cfg(feature = "line")]
+pub mod light;
 pub mod stream;
+#[cfg(feature = "line")]
+pub mod talks;
 pub mod tls;
 pub mod wire;
 
@@ -233,12 +240,6 @@ pub struct LinkStatus {
     /// governs it (tunnel/): the link and santree go through it alone.
     /// Null without one.
     pub tunnel: Option<TunnelStatus>,
-    /// Where each job of the home lives, as the computer that keeps the
-    /// settings last said it; kept across restarts, so this one knows with no
-    /// other computer on.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<crate::jobs::JobHome>>", optional))]
-    pub jobs: Vec<crate::jobs::JobHome>,
 }
 
 /// The tunnel as the status page and the tray show it (tunnel/ `status`).

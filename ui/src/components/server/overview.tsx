@@ -24,7 +24,7 @@ import { useNow } from '../poll'
 import { useWait } from '../together'
 import { Dot, Progress, Section } from '../viz'
 import { Case } from './case'
-import { Jobs } from './jobs'
+import { Duties } from './duties'
 import { MadeOf } from './made-of'
 import { Line, unread } from './overview-line'
 import {
@@ -224,10 +224,10 @@ function Disk({
 
 function ForTheOthers() {
   const { value: here } = useHere()
-  if (here == null || here.holds.length === 0) return null
+  if (here == null || here.duties.length === 0) return null
   return (
-    <Section title="What it keeps for the others" place="computers/home#Jobs" className="mt-11">
-      <Jobs holds={here.holds} />
+    <Section title="What it keeps for the others" place="computers/home#Duties" className="mt-11">
+      <Duties duties={here.duties} />
     </Section>
   )
 }

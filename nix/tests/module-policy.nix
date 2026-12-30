@@ -72,6 +72,27 @@ assert
     };
   }
   && got.modules.game == { enable = false; };
+# Whose an app is, as the home wrote it down: one of two words, for an app that
+# is off or gone too.
+assert
+  (read {
+    demo = on // {
+      from = "own";
+    };
+    absent = off // {
+      from = "daedalus";
+    };
+    game = on;
+  }).from == {
+    demo = "own";
+    absent = "daedalus";
+  };
+assert fails
+  (read {
+    demo = on // {
+      from = "theirs";
+    };
+  }).from;
 assert fails (parse ''{"managedBy":"daedalus","version":1,"modules":{},"modules":{}}'');
 assert fails (
   parse (

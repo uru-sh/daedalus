@@ -85,6 +85,7 @@ let
       {
         modules = { };
         platform = { };
+        from = { };
         gone = { };
       };
 
@@ -497,6 +498,7 @@ in
     })
     {
       fleet.modules = policy.modules;
+      fleet.folders.written = policy.from;
       warnings = map (id: lib.replaceStrings [ "{name}" ] [ id ] cfg.folders.gone) gone;
       assertions = lib.mapAttrsToList (id: _: {
         assertion = !(builtins.elem id cfg.structuralModules) || cfg.modules.${id}.enable;

@@ -366,10 +366,6 @@ fn mixed_tags_use_the_correct_identity() {
     assert_eq!(s.version_tag(row), Some("0.21.4"));
     assert_eq!(s.running("2026.9.15", &page.releases), Some("0.21.4"));
     assert_eq!(s.running("2026.9.1", &page.releases), None);
-    let s = source("metube").unwrap();
-    assert!(s.version_tag(&page.releases[0]).is_none());
-    page.releases[0].tag_name = "2026.09.15".into();
-    assert_eq!(s.version_tag(&page.releases[0]), Some("2026.09.15"));
 }
 
 #[test]

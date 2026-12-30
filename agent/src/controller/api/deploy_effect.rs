@@ -3,7 +3,7 @@
 //! until reconciliation, including across a change of caller or process.
 use super::{
     wire::{self, Outcome},
-    Api, Capability,
+    Api, Part,
 };
 use anyhow::{bail, ensure, Context, Result};
 use daedalus_deploy::{
@@ -42,9 +42,7 @@ impl Api {
         actor: &str,
         request_id: &str,
     ) -> Result<RootAnswer> {
-        self.has(Capability::Root)
-            .ok()
-            .context("root unavailable")?;
+        self.has(Part::Root).ok().context("root unavailable")?;
         let resource = match (
             call.verb,
             call.selectors.as_slice(),

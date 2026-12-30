@@ -46,7 +46,7 @@ export function stateOf(
 
 /** A need met now, or on its way: a module the draft switches on. */
 function needMet(n: CatalogNeed, switches: ModuleSwitch[]): boolean {
-  if (n.met === true) return true
+  if (n.met) return true
   return n.candidates.some((id) => switches.find((s) => s.id === id)?.desired === true)
 }
 
@@ -57,21 +57,18 @@ export type InstallPreview = {
   unmet: CatalogNeed[]
   /** Needs it runs without, losing what each reason says. */
   degraded: CatalogNeed[]
-  /** A machine's capability: the box cannot see it from here. */
-  unknown: CatalogNeed[]
   setup: SetupStep[]
   refused: boolean
 }
 
 export function installPreview(entry: CatalogEntry, switches: ModuleSwitch[]): InstallPreview {
-  const open = entry.needs.filter((n) => n.met !== null && !needMet(n, switches))
+  const open = entry.needs.filter((n) => !needMet(n, switches))
   const unmet = open.filter((n) => n.missing === 'block')
   return {
     runs: entry.impact.runs,
     units: entry.impact.units,
     unmet,
     degraded: open.filter((n) => n.missing !== 'block'),
-    unknown: entry.needs.filter((n) => n.met === null),
     setup: entry.setup,
     refused: unmet.length > 0,
   }

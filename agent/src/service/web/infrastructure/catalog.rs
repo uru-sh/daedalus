@@ -31,8 +31,7 @@ struct Data {
     entries: BTreeMap<String, Entry>,
 }
 
-/// One need, and whether this box meets it now: `met` is null for a
-/// capability, which a machine offers and the box cannot see from here.
+/// One need, and whether this box meets it now.
 #[derive(Deserialize, Serialize, Debug, PartialEq, Eq, Clone)]
 #[serde(deny_unknown_fields)]
 struct Need {
@@ -43,7 +42,7 @@ struct Need {
     candidates: Vec<String>,
     missing: String,
     reason: String,
-    met: Option<bool>,
+    met: bool,
 }
 
 /// One setup step, in order. `state`: `provided` or `missing` for a step

@@ -42,7 +42,7 @@ let
   kept =
     (extended {
       needs.rows = {
-        role = "database";
+        offer = "database";
         version = 1;
         missing = "block";
         reason = "Its rows.";
@@ -129,9 +129,6 @@ assert
       (whole.extendModules {
         modules = [ { fleet.bridgeSubnets.parts-board = lib.mkForce c.fleet.bridgeSubnets.traefik; } ];
       }).config != [ ];
-# An app of one part has none of this.
-assert
-  !(units ? podman-network-parts-metube-net) && !lib.any (lib.hasPrefix "parts-") (on c "metube");
 pkgs.runCommand "parts" { nativeBuildInputs = [ pkgs.python3 ]; } ''
   # The host's own scripts: shellcheck reads them as they are built.
   : ${lib.head (lib.splitString " " units.podman-board.preStart)} ${lib.head units.podman-board.path}

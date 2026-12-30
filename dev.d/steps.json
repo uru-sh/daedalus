@@ -7,6 +7,7 @@
   { "name": "proofs-table", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/proofs-table.sh", "fix": "bash dev.d/proofs-table.sh write" },
   { "name": "toolchains", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh toolchains" },
   { "name": "own-paths", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/guards.sh own-paths" },
+  { "name": "notes", "set": "scripts", "when": "fast", "needs": "jq", "run": "bash dev.d/notes.sh check" },
 
   { "name": "lock-agent", "set": "locks", "when": "fast", "needs": "rust", "run": "cd agent && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd agent && cargo metadata --format-version 1 >/dev/null" },
   { "name": "lock-phone", "set": "locks", "when": "fast", "needs": "rust", "run": "cd ios/core && cargo metadata --locked --format-version 1 >/dev/null", "fix": "cd ios/core && cargo metadata --format-version 1 >/dev/null" },
@@ -34,6 +35,7 @@
   { "name": "agent-test-home", "set": "agent", "when": "all", "needs": "rust", "on": ["mac", "windows"], "run": "cd agent && cargo test --locked --no-fail-fast --features controller && cargo test --locked --no-fail-fast -p daedalus-store -p daedalus-people -p daedalus-deploy" },
   { "name": "apps-writes", "set": "agent", "when": "all", "needs": "rust", "run": "cd agent && cargo fetch --locked && bash deploy/tests/registry-writer.sh && bash deploy/tests/registry-writer.sh --secret" },
   { "name": "guards", "set": "guards", "when": "fast", "needs": "rust", "run": "cd agent && cargo test --locked -p daedalus-guards && cargo test --locked -p daedalus-guards --test guards folders -- --nocapture", "fix": "cd agent && DAEDALUS_GUARDS_LOWER=1 cargo test --locked -p daedalus-guards" },
+  { "name": "without", "set": "guards", "when": "fast", "needs": "rust", "run": "cd agent && cargo test --locked -p daedalus-plan --test without && cargo test --locked -p daedalus-guards --test without" },
   { "name": "knowledge", "set": "guards", "when": "fast", "needs": "rust", "run": "cd agent && cargo run --locked -q -p daedalus-guards --bin knowledge -- .. --exceptions guards/exceptions.json --today \"$(date -u -d +14hours +%F)\"", "fix": "cd agent && DAEDALUS_GUARDS_LOWER=1 cargo run --locked -q -p daedalus-guards --bin knowledge -- .. --exceptions guards/exceptions.json --today \"$(date -u -d +14hours +%F)\"" },
   { "name": "desktop-clippy", "set": "agent", "when": "all", "after": "pages-build", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo clippy --locked -p daedalus-app --all-targets -- -D warnings" },
   { "name": "desktop-test", "set": "agent", "when": "all", "after": "pages-build", "needs": "rust", "on": ["linux", "mac", "windows"], "run": "cd agent && cargo test --locked -p daedalus-app" },

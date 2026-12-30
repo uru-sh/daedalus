@@ -11,23 +11,32 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use daedalus_core::identity::Identity;
 use daedalus_core::meeting::pass::{For, Pass};
-use daedalus_core::net::line::{Held, How, Line, Relay, Setup, Stream};
+use daedalus_core::net::line::{Held, How, Line, Relay, Stream};
 use serde_json::{json, Value};
 
 use crate::wire::{self, news, open, story, why, Keep};
 
 /// The relays by name. The second is there in some cases (`LAB_RELAYS`).
 pub const RELAYS: [&str; 2] = ["relay.test", "relay2.test"];
-/// The agent's own patience with a call (node/line.rs).
+/// Their certificates, for DAEDALUS_RELAY_ROOTS.
+pub const ROOTS: &str = "roots.pem";
+/// The agent's own patience with a call (net/home/node.rs).
 const CALL: Duration = Duration::from_secs(8);
 const OPEN: Duration = Duration::from_secs(5);
 const PING: Duration = Duration::from_millis(50);
 /// The computers that call, as their files are named.
 const CALLERS: [&str; 2] = ["node", "second"];
+/// What nobody but the two computers may ever see: in every talk of a case, and in the
+/// app of the phone's. A recording of any network has to miss it.
+pub const WORD: &str = "what-we-said-at-home-stays-at-home";
+/// And has to find this one, that each side sends in the clear.
+pub const CLEAR: &str = "anybody-on-the-way-reads-this";
+/// Where a home answers its phone without a line.
+pub const PORT: u16 = 7788;
 /// A small talk runs alone this long before the copies begin.
 const ALONE: Duration = Duration::from_secs(5);
 
-fn var<T: std::str::FromStr>(name: &str, or: T) -> T {
+pub fn var<T: std::str::FromStr>(name: &str, or: T) -> T {
     let said = std::env::var(name).ok();
     said.and_then(|v| v.parse().ok()).unwrap_or(or)
 }
@@ -36,7 +45,7 @@ pub fn unix_ms() -> u64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.map_or(0, |t| t.as_millis() as u64)
 }
-fn say(what: &str, value: Value) {
+pub fn say(what: &str, value: Value) {
     println!("{}", json!({ "at": unix_ms(), what: value }));
 }
 fn how(held: &Held) -> &'static str {
@@ -46,7 +55,7 @@ fn how(held: &Held) -> &'static str {
         None => "none",
     }
 }
-fn key(dir: &Path, file: &str) -> Result<Identity> {
+pub fn key(dir: &Path, file: &str) -> Result<Identity> {
     let seed = std::fs::read(dir.join(file))?;
     Ok(Identity::from_seed(seed.try_into().ok().context("a key")?))
 }
@@ -54,14 +63,17 @@ fn key(dir: &Path, file: &str) -> Result<Identity> {
 pub fn prepare(dir: &Path) -> Result<()> {
     // Never one that is there: its files would be taken for this run's.
     std::fs::create_dir(dir)?;
+    let mut roots = String::new();
     for name in RELAYS {
         let made = rcgen::generate_simple_self_signed(vec![name.into()])?;
         let put =
             |what: &str, bytes: &[u8]| std::fs::write(dir.join(format!("{name}.{what}")), bytes);
         put("der", made.cert.der())?;
         put("cert", made.cert.pem().as_bytes())?;
+        roots += &made.cert.pem();
         put("key", made.signing_key.serialize_pem().as_bytes())?;
     }
+    std::fs::write(dir.join(ROOTS), roots)?;
     for who in ["home"].into_iter().chain(CALLERS) {
         std::fs::write(dir.join(who), *Identity::generate().seed())?;
         let address = dir.join(format!("{who}.address"));
@@ -88,31 +100,34 @@ pub fn relay(dir: &Path, name: &str) -> Result<()> {
     })
 }
 
-fn at_relay(dir: &Path, id: &Identity, address: &str) -> Result<Line> {
-    let names = &RELAYS[..var("LAB_RELAYS", 1)];
-    let roots: std::io::Result<_> = names
-        .iter()
-        .map(|name| std::fs::read(dir.join(format!("{name}.der"))))
-        .collect();
-    let line = Line::start(
-        id,
-        Setup {
-            address_key: *key(dir, address)?.seed(),
-            port: Some(0),
-            relays: vec![],
-            roots: roots?,
-        },
-    )?;
+/// Those of this case.
+pub fn relays() -> &'static [&'static str] {
+    &RELAYS[..var("LAB_RELAYS", 1)]
+}
+pub fn pass(home: &Identity, relay: &str, address: &str) -> Result<String> {
     let now = (unix_ms() / 1000) as i64;
+    Pass::sign(home, relay, For::Line(address.into()), now)
+}
+
+/// To the first relay, so that it is in the recording of every network on the way.
+pub fn in_the_clear() {
+    // Nobody waits for a relay that is dead.
+    spawn(|| {
+        let said = std::net::TcpStream::connect((RELAYS[0], 443));
+        let _ = said.and_then(|mut to| to.write_all(CLEAR.as_bytes()));
+    });
+}
+
+pub fn at_relay(dir: &Path, id: &Identity, address: &str) -> Result<Line> {
+    let line = Line::start(id, wire::setup(*key(dir, address)?.seed(), dir)?)?;
     let home = key(dir, "home")?;
     let relay = |name: &&str| {
-        let pass = Pass::sign(&home, name, For::Line(line.address()), now)?;
         anyhow::Ok(Relay {
             url: format!("https://{name}"),
-            pass: Some(pass),
+            pass: Some(pass(&home, name, &line.address())?),
         })
     };
-    let relays = names.iter().map(relay).collect::<Result<_>>()?;
+    let relays = relays().iter().map(relay).collect::<Result<_>>()?;
     wire::set_relays(&line, relays)?;
     Ok(line)
 }
@@ -121,12 +136,14 @@ fn at_relay(dir: &Path, id: &Identity, address: &str) -> Result<Line> {
 /// addresses, in one of the forms a caller could be given.
 pub fn answer(dir: &Path) -> Result<()> {
     let id = key(dir, "home")?;
+    in_the_clear();
     let mut callers = vec![];
     for who in CALLERS {
         callers.push(key(dir, who)?.public_key().to_bytes());
     }
     let line = at_relay(dir, &id, "home.address")?;
-    line.answer(Arc::new(move |key| callers.contains(key)), |held: Held| {
+    let speaks = move |key: &[u8; 32]| wire::speaks(callers.contains(key));
+    line.answer(Arc::new(speaks), |held: Held| {
         spawn(move || {
             wire::each(&held, |name, talk| {
                 spawn(move || serve(&name, talk));
@@ -215,11 +232,22 @@ fn counted() -> (u64, u64) {
     sum
 }
 
+/// What this computer sends and hears in so many seconds, as an hour of it.
+pub fn count(secs: u64) {
+    let from = counted();
+    sleep(Duration::from_secs(secs));
+    let to = counted();
+    let hour = |n: u64| n * 3600 / secs;
+    let (packets, bytes) = (hour(to.0 - from.0), hour(to.1 - from.1));
+    say("idle", json!({ "packets": packets, "kb": bytes / 1000 }));
+}
+
 /// The computer that calls: it holds a line, calls again when it ends, and
 /// says one byte every 50 ms to time the answers. `me` is one of `CALLERS`.
 pub fn dial(dir: &Path, me: &str) -> Result<()> {
     let line = at_relay(dir, &key(dir, me)?, &format!("{me}.address"))?;
     line.online(Duration::from_secs(10));
+    in_the_clear();
     let home = key(dir, "home")?.public_key().to_bytes();
     let to = loop {
         match wire::read_note(dir, &home)? {
@@ -248,17 +276,14 @@ pub fn dial(dir: &Path, me: &str) -> Result<()> {
         };
         say("line", json!(how(&held)));
         say("speaks", json!(wire::protocol(&held)));
+        // A question to a model, as the recording would find it.
+        if let Ok(mut talk) = open(&held, "sink", OPEN) {
+            let _ = talk.write_all(WORD.as_bytes());
+        }
         if idle > 0 {
-            // Let the paths settle, then count what an idle line costs.
+            // Let the paths settle.
             sleep(Duration::from_secs(10));
-            let from = counted();
-            sleep(Duration::from_secs(idle));
-            let to = counted();
-            let hour = |n: u64| n * 3600 / idle;
-            say(
-                "idle",
-                json!({ "packets": hour(to.0 - from.0), "kb": hour(to.1 - from.1) / 1000 }),
-            );
+            count(idle);
         } else {
             for _ in 0..var("LAB_OPEN", 0) {
                 waits(&held);

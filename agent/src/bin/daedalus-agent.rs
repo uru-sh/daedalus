@@ -353,16 +353,17 @@ fn install_os(args: &[String]) -> Result<()> {
     // Without --key the machine installs unpaired: it runs and dials nobody
     // until `pair` names the controller (pair.rs).
     let (pairing, controller) = daedalus_agent::node::pair::parse_args(args)?;
-    // Paired with another box: what the last one gave goes before the
-    // service starts again.
+    // Another home: what the last one gave goes before the service starts.
     if pairing.as_ref().is_some_and(|p| {
         daedalus_agent::node::pair::moves_pin(&daedalus_agent::core::paths::config_path(), &p.pin)
     }) {
         daedalus_agent::node::pair::forget_last_box();
     }
-    let mut cfg = config::Config::default();
-    cfg.settings_key = pairing.map(|p| p.pin);
-    cfg.settings_address = controller;
+    let cfg = config::Config {
+        settings_key: pairing.map(|p| p.pin),
+        settings_address: controller,
+        ..Default::default()
+    };
     #[cfg(not(target_os = "macos"))]
     os::svc::install(&cfg)?;
     #[cfg(target_os = "macos")]
@@ -711,13 +712,12 @@ fn status_cmd() -> Result<()> {
 }
 
 /// `engine-release`: the newest release newer than this build as one JSON line,
-/// `{"tag","build","release"}`, or `null`. What a server that follows releases
+/// `{"tag","build","release","notes"}`, or `null`. What a server that follows releases
 /// is moved to (nix/stacks/daedalus/host/{engine-run,engine-release}.sh).
 fn engine_release_cmd() -> Result<()> {
     let newest = update::newest_source()?.map(|r| {
-        serde_json::json!({
-            "tag": r.tag, "build": r.version.to_string(), "release": r.name,
-        })
+        let (name, notes) = r.about.map(|a| (a.release, a.notes)).unzip();
+        serde_json::json!({"tag": r.tag, "build": r.version.to_string(), "release": name, "notes": notes})
     });
     println!("{}", serde_json::json!(newest));
     Ok(())
@@ -766,8 +766,8 @@ fn update_cmd(args: &[String]) -> Result<()> {
     };
 
     // What people call it, then its build.
-    let called = |rel: &update::Release| match &rel.name {
-        Some(name) => format!("{name}, build {}", rel.version),
+    let called = |rel: &update::Release| match &rel.about {
+        Some(about) => format!("{}, build {}", about.release, rel.version),
         None => rel.version.to_string(),
     };
     match update::check(refused.as_deref(), &want)? {
@@ -837,7 +837,7 @@ fn tools_cmd(args: &[String]) -> Result<()> {
 }
 
 fn allow_cmd(args: &[String]) -> Result<()> {
-    use daedalus_agent::core::allow::{Entry, View};
+    use daedalus_agent::core::allow::{Offer, View};
     use daedalus_agent::core::status::StatusDocument;
     use daedalus_agent::ipc::local::{call, AllowParams};
     config::load_for_user()?;
@@ -855,8 +855,8 @@ fn allow_cmd(args: &[String]) -> Result<()> {
             return Ok(());
         }
         [on @ ("on" | "off"), name] => {
-            let names = || Entry::all().map(Entry::name).collect::<Vec<_>>().join(", ");
-            let entry = Entry::parse(name)
+            let names = || Offer::all().map(Offer::name).collect::<Vec<_>>().join(", ");
+            let entry = Offer::parse(name)
                 .with_context(|| format!("no {name:?} to switch; there is: {}", names()))?;
             (entry, on == "on")
         }

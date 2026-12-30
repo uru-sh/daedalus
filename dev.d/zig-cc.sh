@@ -15,4 +15,7 @@ for a in "$@"; do
 done
 # zig has no headers of iOS; those of macOS that `ring` includes are the same.
 case "$target" in aarch64-ios*) out=(-isystem /opt/zig/lib/libc/include/any-macos-any "${out[@]}") ;; esac
+# The simulator runs on Apple's own chips. zig takes an older one, on which `blake3` (of
+# iroh) does not compile.
+[ "$target" != aarch64-ios-simulator ] || out=(-mcpu=apple_m1 "${out[@]}")
 exec /opt/zig/zig cc -target "$target" "${out[@]}"

@@ -128,10 +128,10 @@ export type BuildSettingsResult = Result<null>
 // The catalog: every app, connector and package this box can run, on or off,
 // what each needs, the setup done by hand and what removing it keeps.
 
-/** One need, and whether this box meets it now (null: a machine's capability). */
+/** One need, and whether this box meets it now. */
 export type CatalogNeed = {
   need: string
-  kind: 'role' | 'module' | 'capability'
+  kind: 'offer' | 'module'
   target: string
   /** The module that meets it now, if one. */
   by: string | null
@@ -140,7 +140,7 @@ export type CatalogNeed = {
   /** `block`: it cannot run without it. `degrade`: it runs and loses what `reason` says. */
   missing: string
   reason: string
-  met: boolean | null
+  met: boolean
 }
 
 /** One setup step, in order. */
@@ -231,10 +231,10 @@ export type NetworkEffective = {
   proxies: Record<string, ForwardProxy>
 }
 
-// Server › System › Who does what and Settings › Accounts: roles, their providers and
+// Server › System › Who does what and Settings › Accounts: offers, their providers and
 // dependents, and the accounts the box holds credentials for.
 
-/** One need on a role or a module: who has it, and what it does without it. */
+/** One need of an offer or of a module: who has it, and what it does without it. */
 export type Need = {
   module: string
   need: string
@@ -242,15 +242,15 @@ export type Need = {
   /** `block`: it cannot stay on without it. `degrade`: it keeps running and loses what `reason` says. */
   missing: string
   reason: string
-  /** The role the need names, when it names a role rather than a module. */
+  /** The offer the need names, when it names no module. */
   via?: string
 }
 
-export type Role = {
-  /** Every module that can fill it, on or off. */
+export type HomeOffer = {
+  /** Every module that can make it, on or off. */
   candidates: string[]
   provider: string | null
-  /** A dependent that is on blocks without it: the role has no switch. */
+  /** A dependent that is on blocks without it: the offer has no switch. */
   required: boolean
   consumers: Need[]
 }
@@ -258,14 +258,14 @@ export type Role = {
 export type Provider = {
   name: string
   enabled: boolean
-  provides: string[]
+  offers: string[]
   required: boolean
   dependents: Need[]
   /** What stops with it, predicted from its manifest's provenance: never what an Apply restarted. */
   impact: { runs: string[]; units: string[] }
 }
 
-export type Roles = { roles: Record<string, Role>; modules: Record<string, Provider> }
+export type Offers = { offers: Record<string, HomeOffer>; modules: Record<string, Provider> }
 
 export type Accounts = { accounts: Record<string, AccountUse> }
 
@@ -459,8 +459,11 @@ export type PlacementAnswer =
   | { ok: true; already?: boolean }
   | { ok: false; reason: string; incomplete?: boolean }
 
+/** The computer is asleep or off: what was asked waits for it, or was not asked. Nobody refused. */
+export type Asleep = { ok: false; waits: true; reason: string }
+
 /** The request id the outcome will be reported under, or why the verb was not sent. */
-export type ModelActionResult = Result<string>
+export type ModelActionResult = Result<string> | Asleep
 
 export type TokenReplaceOutcome = Result<{ id: string; zones: string[] }>
 

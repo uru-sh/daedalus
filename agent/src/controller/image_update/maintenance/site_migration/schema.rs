@@ -3,6 +3,7 @@
 use super::*;
 use daedalus_controller_core::render;
 use daedalus_deploy::desired::{self, PublicClientSettings};
+use daedalus_folders::{From, Root};
 use daedalus_updates::policy;
 
 type Object = Map<String, Value>;
@@ -91,6 +92,26 @@ impl Catalog {
                 );
             }
         }
+        // The apps that are a folder, as their reader finds them. A wrong one is
+        // there too: the build says what is wrong with it.
+        for (from, at) in [
+            (From::Daedalus, engine.join("nix/modules")),
+            (From::Own, stage.join("site/apps")),
+        ] {
+            let index = daedalus_folders::walk(&[Root::on_disk(from, &at)]);
+            let wrong = index
+                .problems
+                .iter()
+                .filter_map(|p| p.folder.split('/').next_back());
+            known.extend(
+                index
+                    .apps
+                    .keys()
+                    .map(String::as_str)
+                    .chain(wrong)
+                    .map(String::from),
+            );
+        }
         Ok(Self {
             known,
             inactive: BTreeSet::new(),
@@ -104,11 +125,7 @@ impl Catalog {
             field(name)
         );
         if !self.known.contains(name) {
-            ensure!(
-                on == false,
-                "{path}.{}: unknown enabled module",
-                field(name)
-            );
+            // Also one that is on: NixOS stops it and says so, and keeps its data.
             self.inactive.insert(name.into());
         }
         Ok(())
@@ -295,7 +312,12 @@ pub(super) fn managed(
         SiteFile::Modules => {
             for (name, row) in object(&body["modules"], "modules")? {
                 let path = format!("modules.{}", field(name));
-                fields(row, &path, "enabled parts settings")?;
+                fields(row, &path, "enabled from parts settings")?;
+                let from = row.get("from").and_then(Value::as_str);
+                ensure!(
+                    row.get("from").is_none() || matches!(from, Some("daedalus" | "own")),
+                    "{path}.from: expected daedalus or own"
+                );
                 catalog.check(name, &row["enabled"], "modules")?;
                 if let Some(parts) = row.get("parts") {
                     ensure!(

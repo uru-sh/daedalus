@@ -29,7 +29,13 @@ means. The tests read the examples below, so they are right.
         "linux-arm64": { "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "size": 143000000 }
       },
       "data": "one-way",
-      "comesFrom": "3.0.0"
+      "comesFrom": "3.0.0",
+      "notes": {
+        "before": [],
+        "new": ["Faster search", "Albums can be shared"],
+        "of": 41,
+        "all": "https://github.com/a-maker/notes/releases/tag/v3.5.2"
+      }
     }
   }
 }
@@ -52,6 +58,7 @@ means. The tests read the examples below, so they are right.
 | `data` | Whether the versions it may come from can open the data once this one has: `none` (it keeps none), `same` (they can), `one-way` (they cannot). | `one-way`. So is a word a reader does not know. |
 | `comesFrom` | The oldest version that may move straight to this one. | Any. |
 | `needs` | What a reader must know how to do. One that lacks a word leaves this version alone. | Nothing. |
+| `notes` | What is new, for the screen that offers it: `before` (what to know first: all of it), `new` (the first few), `of` (how many there are) and `all` (the page with every one). An app's are its publisher's own lines, made short by `nix/tested/notes.jq`. | Nobody read them. |
 | `before` | Earlier versions that are still of use, whole, the newest first. | None. |
 
 A word a reader does not know is passed over. What must not be passed over goes in

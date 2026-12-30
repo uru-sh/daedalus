@@ -14,13 +14,13 @@
 //! pass to each. A computer is at the one that answers it first, and goes to
 //! another when that one is gone.
 //!
-//! **Who may speak** is one question, `Registry::may_speak`. It is asked
+//! **Who may speak** is one question, `Registry::speaks`. It is asked
 //! before anything a caller says is read, and again while its line is open.
 //!
-//! **What a line carries** is one of `talk`'s names: the link, which then
+//! **What a line carries** is one of `talk`'s names: the messages of the link, which
 //! goes through the same admission as over TCP, the session host's own
 //! connection, which the home only passes on, and visits to the apps of its
-//! other computers (visits.rs).
+//! other computers (visits.rs). A phone may begin two of them (`may_begin`).
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -30,15 +30,16 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
+use daedalus_core::link::talks::Links;
 use daedalus_core::meeting::address::Address;
 use daedalus_core::meeting::pass::{For, Pass, LINE_LIFE};
-use daedalus_core::net::line::{Asked, Held, Line, No, Relay, Setup, KIND};
+use daedalus_core::net::line::{About, Asked, Held, Line, No, Relay, Setup, Who, KIND};
 
 use super::link::Registry;
 use super::rotation::Keys;
 use super::visits::Visits;
 use crate::identity::{node_id_of, Identity};
-use crate::line::{talk, Ask, Before, Kept, Mine, Told};
+use crate::line::{talk, Ask, Before, Files, Kept, Mine, Told};
 use crate::meeting::Server;
 use crate::net::{Dialer, Sock};
 use crate::node::front::{self, FrontReport};
@@ -103,6 +104,14 @@ pub struct HomeLine {
     stop: Shutdown,
 }
 
+/// A phone tells its home how it is, and opens apps.
+fn may_begin(who: Who, about: &About) -> bool {
+    match who {
+        Who::Computer => true,
+        Who::Phone => matches!(about.talk.as_str(), talk::LINK | talk::VISIT),
+    }
+}
+
 /// The home's lines, open while held.
 pub struct Open(Arc<HomeLine>, Option<std::thread::JoinHandle<()>>);
 impl Drop for Open {
@@ -138,9 +147,13 @@ impl HomeLine {
         Ok(Open(this, Some(thread)))
     }
 
+    fn files(&self) -> Files {
+        Files(self.place.dir.join(FILE))
+    }
+
     fn run(self: Arc<Self>) {
-        let file = self.place.dir.join(FILE);
-        let mut kept = Kept::load(&file);
+        let files = self.files();
+        let mut kept = Kept::load(&files);
         let mut asked: Option<Instant> = None;
         let mut said: Vec<_> = self.place.relays.iter().map(|_| Said::default()).collect();
         while !self.stop.is_stopped() {
@@ -148,7 +161,7 @@ impl HomeLine {
                 asked = Some(Instant::now());
                 if self.place.relays.iter().any(Server::on) {
                     kept.on = true;
-                    if let Err(e) = kept.keep(&file) {
+                    if let Err(e) = kept.keep(&files) {
                         tracing::warn!(error = format!("{e:#}"), "line: not kept");
                     }
                 }
@@ -237,14 +250,14 @@ impl HomeLine {
         let line = Arc::new(Line::start(
             &id,
             Setup {
+                who: Who::Computer,
                 address_key: kept.address_key.0,
                 port: self.place.port,
                 relays: vec![],
-                roots: vec![],
             },
         )?);
         let registry = self.place.registry.clone();
-        let speaks = move |key: &[u8; 32]| registry.upgrade().is_some_and(|r| r.may_speak(key));
+        let speaks = move |key: &[u8; 32]| registry.upgrade()?.speaks(key);
         let this = Arc::downgrade(self);
         line.answer(Arc::new(speaks), move |held| {
             let this = this.clone();
@@ -286,7 +299,7 @@ impl HomeLine {
         }
     }
 
-    /// One computer's line, until it ends.
+    /// One computer's line, or a phone's, until it ends.
     fn serve(self: &Arc<Self>, held: Held) {
         let peer = held.peer;
         let node = node_id_of(&peer);
@@ -297,15 +310,38 @@ impl HomeLine {
                 return;
             }
         };
-        tracing::info!(%node, "line: a computer is on its line");
+        tracing::info!(%node, who = ?held.who, "line: up");
+        if !held.old() && held.who == Who::Computer {
+            if let Some(registry) = self.place.registry.upgrade() {
+                registry.talks(&peer);
+            }
+        }
         // The newest is its line: it calls again when the last one is lost.
         if let Some(old) = self.now.lock_ok().held.insert(peer, held.clone()) {
             old.end();
         }
+        let links = Links::default();
         while let Ok(asked) = talks.recv() {
             let Some(registry) = self.place.registry.upgrade() else {
                 break;
             };
+            if !may_begin(held.who, &asked.about) {
+                asked.no(No::NotAllowed, "");
+                continue;
+            }
+            // A message of a link goes to the thread that has the link.
+            if asked.about.talk == talk::LINK && !held.whole_link() {
+                if let Some(new) = links.take(asked, true) {
+                    let (keys, stop) = (self.place.keys.clone(), self.stop.clone());
+                    let spawned = std::thread::Builder::new()
+                        .name("link-conn".into())
+                        .spawn(move || super::link::serve_talks(new, &registry, &keys, &stop));
+                    if let Err(e) = spawned {
+                        tracing::warn!(error = %e, "line: no thread for a link");
+                    }
+                }
+                continue;
+            }
             let (keys, stop) = (self.place.keys.clone(), self.stop.clone());
             let (node, this) = (node.clone(), self.clone());
             let spawned = std::thread::Builder::new()
@@ -313,6 +349,12 @@ impl HomeLine {
                 .spawn(move || match asked.about.talk.clone().as_str() {
                     talk::LINK => super::link::serve_line(asked, &registry, &keys, &stop),
                     talk::APPS => this.place.visits.tell(asked, &registry, &peer, &node),
+                    // Its request says which app.
+                    talk::VISIT if asked.held().who == Who::Phone => {
+                        if let Ok(visitor) = asked.yes() {
+                            this.phone(Sock::Line(visitor), false);
+                        }
+                    }
                     talk::VISIT => {
                         this.place.visits.visit(asked, &this, &registry, &peer, &node);
                     }
@@ -324,7 +366,7 @@ impl HomeLine {
                         }
                     }
                     _ => {
-                        tracing::info!(%node, "line: a talk this home does not know");
+                        tracing::debug!(%node, "line: a talk this home does not know");
                         asked.no(No::Unknown, "");
                     }
                 });
@@ -333,7 +375,7 @@ impl HomeLine {
             }
         }
         held.end();
-        tracing::info!(%node, "line: a computer left its line");
+        tracing::info!(%node, "line: over");
     }
 
     /// The link's `line`, asked by an approved computer over its link. An
@@ -342,7 +384,7 @@ impl HomeLine {
     pub fn tell(&self, key: &[u8; 32], ask: &Ask) -> Result<Told> {
         let mut now = self.now.lock_ok();
         let on = now.on.as_mut().context("no line yet")?;
-        Mine::newest(&mut on.mine, &on.id, &self.place.dir, on.line.way())?;
+        Mine::newest(&mut on.mine, &on.id, &self.files(), on.line.way())?;
         let theirs = ask.address.as_ref().or(ask.before.note.as_ref());
         // One this home cannot read, of a newer kind perhaps, is as none.
         let theirs = theirs.and_then(|note| {

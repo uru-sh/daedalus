@@ -1,0 +1,13 @@
+{
+  "reads": {
+    "status": { "get": "/api/v1/info/status", "take": { "status": "status", "version": "version" } }
+  },
+  "runningVersion": "status.version",
+  "boards": [
+    {
+      "title": "Stirling-PDF",
+      "facts": [{ "name": "It says", "value": "status.status" }],
+      "text": "It keeps none of your files: each one is worked on in memory and dropped."
+    }
+  ]
+}

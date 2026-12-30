@@ -3,9 +3,9 @@
 # one row, by alias, and never the token.
 { config, lib, ... }:
 {
-  fleet.daedalus.calls.hermes-agent = lib.mkIf (config.fleet.offers ? ai-gateway) {
+  fleet.daedalus.calls.hermes-agent = lib.mkIf (config.fleet.offers ? models) {
     services.gateway = {
-      app = config.fleet.offers.ai-gateway.module;
+      app = config.fleet.offers.models.module;
       gatewayKey = "daedalus-hermes-agent";
       auth.kind = "bearer";
     };

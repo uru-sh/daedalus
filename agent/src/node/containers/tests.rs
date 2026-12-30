@@ -25,6 +25,7 @@ mod kept;
 #[cfg(target_os = "linux")]
 mod networks;
 mod room;
+mod secrets;
 mod versions;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

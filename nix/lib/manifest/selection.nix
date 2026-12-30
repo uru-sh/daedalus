@@ -17,14 +17,14 @@ let
   providers = lib.concatMap (
     i:
     lib.optionals i.enabled (
-      map (role: {
-        name = role;
+      map (offer: {
+        name = offer;
         value = i.id;
-      }) (lib.attrNames definitions.${i.id}.provides)
+      }) (lib.attrNames definitions.${i.id}.offers)
     )
   ) selected;
-  roles = builtins.listToAttrs providers;
-  # A role that a module with its own code cannot be without and nobody does:
+  offers = builtins.listToAttrs providers;
+  # What a module with its own code cannot be without and nobody offers:
   # its code asks for the provider, and is told so in words. An app that is
   # only data hears it from the plan.
   nobody = lib.listToAttrs (
@@ -35,20 +35,20 @@ let
       in
       lib.concatMap (
         n:
-        lib.optional (i.enabled && n ? role && n.missing == "block" && !(roles ? ${n.role})) {
-          name = n.role;
+        lib.optional (i.enabled && n ? offer && n.missing == "block" && !(offers ? ${n.offer})) {
+          name = n.offer;
           value = throw (
-            if n.role == "database" then
+            if n.offer == "database" then
               "${m.name} and its database must be on the same computer, and ${i.node} has no database. Turn the database on there, or put ${m.name} where its database is"
             else
-              "${m.name} cannot run without ${n.role}, and nothing on ${i.node} does that. ${n.reason}"
+              "${m.name} cannot run without ${n.offer}, and nothing on ${i.node} does that. ${n.reason}"
           );
         }
       ) (lib.attrValues m.needs)
     ) (lib.filter (i: definitions.${i.id} ? native || definitions.${i.id}.kind != "app") selected)
   );
   # What the platform does itself, with no module to choose.
-  platformRoles = [ "mail" ];
+  platformOffers = [ "mail" ];
   given = lib.optional config.fleet.mail.enable "mail";
   # The module a definition comes from, by the file that wrote it
   # (inventory.nix's rule): what lets an action name only its own verb.
@@ -146,7 +146,7 @@ let
     inherit definitions;
     enabled = id: config.fleet.modules.${id}.enable or false;
     inherit inventory;
-    given = platformRoles;
+    given = platformOffers;
     accounts = lib.mapAttrs (_: a: {
       inherit (a) label settings;
       users =
@@ -163,7 +163,7 @@ let
   };
   ownership = import ./ownership.nix { inherit lib; } { inherit config options definitions; };
   resolved = import ./resolve.nix { inherit lib; } {
-    inherit selected roles given;
+    inherit selected offers given;
     definitions = lib.attrValues definitions;
     revision = config.system.configurationRevision;
   };
@@ -179,34 +179,34 @@ in
     type = lib.types.listOf lib.types.str;
     internal = true;
     readOnly = true;
-    description = "The jobs that are done here, by an app that is on or by the platform itself.";
-    default = given ++ lib.attrNames roles;
+    description = "The offers that are made here, by an app that is on or by the platform itself.";
+    default = given ++ lib.attrNames offers;
   };
   options.fleet.offers = lib.mkOption {
     type = lib.types.attrsOf lib.types.raw;
     internal = true;
     readOnly = true;
-    description = "Who does what here: a role to its `module`, and the `run`, `port` and `path` that module says answers. What code uses instead of another app's container name.";
+    description = "Who does what here: an offer to its `module`, and the `run`, `port` and `path` that module says answers. What code uses instead of another app's container name.";
     default =
       removeAttrs nobody given
       // lib.mapAttrs (
-        role: module:
+        name: module:
         let
           m = definitions.${module};
-          offer = m.provides.${role};
+          offer = m.offers.${name};
         in
         offer
         // {
           inherit module;
         }
         // lib.optionalAttrs (offer ? run) { run = containerOf module offer.run m; }
-      ) roles;
+      ) offers;
   };
   config._module.args.appRun = import ./app-run.nix {
     inherit lib;
     inherit (config) fleet;
   };
-  # Roles, providers, dependents and accounts (infrastructure.nix).
+  # Offers, providers, dependents and accounts (infrastructure.nix).
   config.fleet.export.domains.infrastructure = {
     schemaVersion = 1;
     inherit (infrastructure) data;
@@ -231,7 +231,7 @@ in
     schemaVersion = 1;
     data = import ./copies.nix { inherit lib; } {
       inherit config ownership;
-      provider = role: infrastructure.data.roles.${role}.provider or null;
+      provider = offer: infrastructure.data.offers.${offer}.provider or null;
     };
   };
   # How System › Updates groups and draws each module's pins: the module's
@@ -270,8 +270,8 @@ in
       message = "module.json updates.releases: an id is declared by two modules";
     }
     {
-      assertion = lib.length providers == lib.length (lib.attrNames roles);
-      message = "Multiple active providers for a singleton role";
+      assertion = lib.length providers == lib.length (lib.attrNames offers);
+      message = "Two apps that are on offer the same thing";
     }
     {
       assertion = builtins.deepSeq resolved true;

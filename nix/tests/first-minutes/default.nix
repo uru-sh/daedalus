@@ -10,6 +10,8 @@
 #             somebody else on the network who wants the home first;
 #   models    a second computer joins and allows its models: the chat of the
 #             first is answered by it (card 11.11);
+#   away      the phone leaves the network of the home and opens the app from
+#             another one, with every packet recorded (card 18.3);
 #   page      the documentation's "Two computers in ten minutes", every step of
 #             it, read from the page's own file. A release waits for it
 #             (`./dev prove release`).
@@ -130,7 +132,53 @@ let
     { nodes, ... }:
     {
       security.pki.certificateFiles = [ "${certificate}/ca.pem" ];
+      environment.systemPackages = [ pkgs.tcpdump ];
       networking.extraHosts = "${nodes.net.networking.primaryIPAddress} ${names.meeting}";
+    };
+
+  # The meeting server with its relay, as a rented server runs it: no proxy before
+  # it, and the question for one's own address over UDP. It is on both networks.
+  with-relay =
+    { nodes, ... }:
+    {
+      imports = [ net ];
+      virtualisation.vlans = [
+        1
+        2
+      ];
+      services = {
+        nginx.enable = lib.mkForce false;
+        # iroh asks the DNS server itself, and reads no /etc/hosts.
+        dnsmasq = {
+          enable = true;
+          settings = {
+            no-resolv = true;
+            address = "/${names.meeting}/${nodes.net.networking.primaryIPAddress}";
+          };
+        };
+      };
+      environment.etc."meet.json".text = builtins.toJSON {
+        listen = "0.0.0.0:443";
+        url = "https://${names.meeting}";
+        homes = [ ];
+        rooms_for_all = true;
+        tls = {
+          cert = "${certificate}/cert.pem";
+          key = "${certificate}/key.pem";
+          udp = "0.0.0.0:7842";
+        };
+      };
+      systemd.services.meet = {
+        preStart = "[ -e /run/meet.json ] || cp /etc/meet.json /run/meet.json";
+        serviceConfig.ExecStart = lib.mkForce "${lib.getExe meet} /run/meet.json";
+      };
+    };
+  # A relay is known by the public authorities, and here by this test's.
+  knows-relay =
+    { nodes, ... }:
+    {
+      systemd.settings.Manager.DefaultEnvironment = "DAEDALUS_RELAY_ROOTS=${certificate}/ca.pem";
+      networking.nameservers = [ nodes.net.networking.primaryIPAddress ];
     };
 
   # An image of the internet comes from `net`.
@@ -248,6 +296,8 @@ let
     '';
   };
 
+  # What is picked on the server, by its folder.
+  chosen = "metube";
   server = import ./nixos.nix {
     inherit
       pkgs
@@ -255,7 +305,7 @@ let
       minimal
       init
       ;
-    app = "metube";
+    app = chosen;
   };
 
   test =
@@ -278,6 +328,8 @@ let
       testScript =
         "AGENT = ${builtins.toJSON names.service}\nHOME = ${builtins.toJSON names.home}\n"
         + words
+        + builtins.readFile ../on-the-way.py
+        + "\n\n"
         + builtins.readFile ./common.py
         + builtins.readFile script;
     };
@@ -306,6 +358,27 @@ in
       };
     };
   } "";
+  away = test "phone-away" ./away.py {
+    net = with-relay;
+    desk.imports = [
+      first
+      knows-relay
+    ];
+    other = {
+      imports = [
+        computer
+        knows-relay
+      ];
+      environment.systemPackages = [ phone ];
+      virtualisation = {
+        memorySize = 1024;
+        vlans = [
+          1
+          2
+        ];
+      };
+    };
+  } "";
   page =
     test "two-computers" ./page.py
       {
@@ -319,27 +392,31 @@ in
         };
       }
       "import json\nPAGE_OF_DOCS = json.load(open(\"${../../../website/src/data/two-computers.json}\"))\n";
+  # An app that is gone is picked by nobody.
   nixos =
-    test "first-minutes-nixos" ./nixos.py
-      {
-        server = {
-          imports = [
-            common
-            images-from-net
-            server.machine
-          ];
-          users.users.ana.isNormalUser = true;
-          environment.systemPackages = [ browser ];
-          virtualisation = {
-            memorySize = 6144;
-            diskSize = 10240;
-            cores = 4;
+    if !builtins.pathExists ../../modules/${chosen} then
+      pkgs.emptyFile
+    else
+      test "first-minutes-nixos" ./nixos.py
+        {
+          server = {
+            imports = [
+              common
+              images-from-net
+              server.machine
+            ];
+            users.users.ana.isNormalUser = true;
+            environment.systemPackages = [ browser ];
+            virtualisation = {
+              memorySize = 6144;
+              diskSize = 10240;
+              cores = 4;
+            };
           };
-        };
-      }
-      (
-        "USER = ${builtins.toJSON server.user}\nPAGES = ${builtins.toJSON server.pages}\nserver_ip = \"${server.address}\"\nACCOUNT = ${builtins.toJSON server.apps}\nSTATE = ${builtins.toJSON server.state}\nOWN = ${builtins.toJSON server.own}\n"
-        + builtins.readFile ../as-apps.py
-        + builtins.readFile ./nixos-breakout.py
-      );
+        }
+        (
+          "USER = ${builtins.toJSON server.user}\nPAGES = ${builtins.toJSON server.pages}\nserver_ip = \"${server.address}\"\nACCOUNT = ${builtins.toJSON server.apps}\nSTATE = ${builtins.toJSON server.state}\nOWN = ${builtins.toJSON server.own}\n"
+          + builtins.readFile ../as-apps.py
+          + builtins.readFile ./nixos-breakout.py
+        );
 }

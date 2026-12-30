@@ -8,4 +8,8 @@ id: number, ok: boolean, said: string,
 /**
  * The app it was about, when it was one's update.
  */
-app: string | null, };
+app: string | null, 
+/**
+ * It did not fail: it waits for the internet, and is tried again.
+ */
+waits: boolean, };

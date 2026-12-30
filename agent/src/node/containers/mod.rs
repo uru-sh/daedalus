@@ -53,7 +53,7 @@ use std::time::{Duration, Instant, SystemTime};
 use daedalus_plan::document::{Plan, Runner};
 use serde::{Deserialize, Serialize};
 
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::shared::Shared;
 use crate::node::checks;
 use crate::node::{asks, front};
@@ -89,6 +89,8 @@ const POLL: Duration = Duration::from_secs(1);
 const KEEP: Duration = Duration::from_secs(60);
 /// The same while something is not well.
 const AGAIN: Duration = Duration::from_secs(5);
+/// Between two tries of an update that waits for the internet.
+const ONLINE: Duration = Duration::from_secs(5 * 60);
 
 pub fn dir() -> PathBuf {
     crate::core::paths::data_dir().join("containers")
@@ -199,6 +201,10 @@ pub struct Carry {
     /// them is nothing anybody made, and goes.
     #[serde(default)]
     pub fresh: BTreeSet<String>,
+    /// Those whose folder the home has no more: what they can make again and
+    /// their images go, and what they kept stays.
+    #[serde(default)]
+    pub gone: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -238,6 +244,10 @@ pub struct ContainersReport {
     /// Apps that are gone, and whose data is still here.
     #[serde(default)]
     pub kept: Vec<String>,
+    /// Apps that do not run and left what is not their data: a cache, or an
+    /// image to go back to.
+    #[serde(default)]
+    pub leaves: Vec<String>,
     /// Apps the home put here that a person took off here, each with the last
     /// order this computer had then (node/orders.rs).
     #[serde(default)]
@@ -283,6 +293,10 @@ pub struct ContainerNewer {
     /// Why it cannot come now, a sentence; none where one press brings it.
     #[serde(default)]
     pub waits: Option<String>,
+    /// What its publisher says is new, made short; none where nobody read it,
+    /// and for the same version built again.
+    #[serde(default)]
+    pub notes: Option<daedalus_pins::Notes>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -430,6 +444,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         notes: notes(),
         can_undo: r.state.previous.is_some(),
         kept: r.kept(),
+        leaves: r.leaves(),
         last: r.state.last.clone(),
         ..Default::default()
     };
@@ -561,6 +576,7 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
     let mut due = Instant::now();
     let mut looked = due;
     let mut said = None;
+    let mut tried = due;
     loop {
         r.tested = crate::node::tested::list();
         let since = said_on();
@@ -612,8 +628,10 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
             }
         }
         if on {
-            if let Some((id, ask)) = hub.take() {
+            let waited = || (tried.elapsed() >= ONLINE).then(|| waited(&r.state))?;
+            if let Some((id, ask)) = hub.take().or_else(waited) {
                 let settled = answer(&shared, &mut r, id, ask);
+                tried = Instant::now();
                 due = Instant::now() + if settled { KEEP } else { Duration::ZERO };
             }
         }
@@ -621,6 +639,13 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
             return;
         }
     }
+}
+
+/// The update that found no internet, asked once more under its own number. The
+/// home says its own orders again.
+fn waited(state: &State) -> Option<(u32, Ask)> {
+    let last = state.last.as_ref().filter(|l| l.waits)?;
+    Some((last.id, Ask::Update(last.app.clone()?)))
 }
 
 /// The machine able, an interrupted plan taken back, the current one up.
@@ -632,7 +657,7 @@ fn up(r: &mut Containers<os::Podman>) -> Result<(), String> {
     if r.idle() {
         let rests = r.m.resting()?;
         // Said while nothing runs yet, so before the first app is brought.
-        if let Some(why) = checks::wrong(&checks::look(Entry::Apps, &here)) {
+        if let Some(why) = checks::wrong(&checks::look(Offer::Apps, &here)) {
             return Err(why);
         }
         if rests {
@@ -662,6 +687,7 @@ fn able(r: &mut Containers<os::Podman>) -> Result<(), String> {
                 ok: false,
                 said,
                 app: was.and_then(|l| l.app),
+                waits: false,
             },
         );
     }
@@ -723,6 +749,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         Ask::Remove(_) => ("Removing the app", ""),
     };
     hub.doing(Some(doing));
+    r.offline = false;
     let app = match &ask {
         Ask::Update(app) => Some(app.clone()),
         _ => None,
@@ -736,6 +763,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             ok: false,
             said: cut,
             app: app.clone(),
+            waits: false,
         },
     );
     // Before a Mac brings its Linux for it.
@@ -796,6 +824,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             Ok(waiting) => change::done_or_waits(own.unwrap_or(done.into()), starts, &waiting),
         },
         app,
+        waits: r.offline,
     };
     remember(r, last);
     if !switched_on() {

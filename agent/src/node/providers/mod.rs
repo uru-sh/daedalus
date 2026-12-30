@@ -37,7 +37,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::core::allow::Entry;
+use crate::core::allow::Offer;
 use crate::core::shared::Shared;
 use crate::link::wire::ProvidersPolicy;
 use crate::util::Shutdown;
@@ -88,7 +88,7 @@ pub const MAX_ACTIONS: usize = 8;
 /// with the verbs' outcomes and the last install, for the link to push,
 /// and the power state converged after it (power.rs).
 pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
-    let allowed = |s: &Shared| s.settings.allow().permits(Entry::Providers);
+    let allowed = |s: &Shared| s.settings.allow().permits(Offer::Models);
     // Not allowed at this machine: nothing is looked for, started or told.
     while !allowed(&shared) {
         if stop.wait(POLICY_POLL) {

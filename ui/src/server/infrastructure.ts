@@ -2,7 +2,7 @@
 import { operation } from '../lib/operation'
 import type {
   Accounts,
-  Roles,
+  Offers,
 } from '../lib/operation-types'
 
 export const fetchAccounts = operation<
@@ -10,7 +10,7 @@ export const fetchAccounts = operation<
   Accounts | null
 >('accounts.list', 'R')
 
-export const fetchRoles = operation<
+export const fetchOffers = operation<
   undefined,
-  Roles | null
+  Offers | null
 >('roles.list', 'R')

@@ -71,8 +71,8 @@ mod tests {
                 let hands = json!({"assistants": {"run": "notes", "port": 4000}});
                 s["modules"]["gateway"] = crate::folder::tests::notes();
                 s["modules"]["gateway"]["id"] = json!("gateway");
-                s["modules"]["gateway"]["provides"] = hands;
-                s["roles"]["assistants"] = json!("gateway");
+                s["modules"]["gateway"]["offers"] = hands;
+                s["offers"]["assistants"] = json!("gateway");
             }
             answer(s).unwrap().apps.remove("notes").unwrap()
         };

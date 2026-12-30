@@ -457,9 +457,9 @@ async fn lemonade_facts(ctx: &Context) -> Result<Vec<Facts>, OpError> {
         let speaks = match detail.as_ref().map(|d| &d["hello"]) {
             None | Some(Value::Null) => None,
             Some(hello) => Some(
-                hello["capabilities"]
+                hello["offers"]
                     .as_array()
-                    .is_some_and(|c| c.iter().any(|x| x == "providers.lifecycle")),
+                    .is_some_and(|c| c.iter().any(|x| x == "models")),
             ),
         };
         let a = answer.as_ref();

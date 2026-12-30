@@ -1183,7 +1183,7 @@ in
 
         # litellm dials each instance on the MCPs' bridge from the one address
         # their fences admit.
-        fleet.networkRuns.${config.fleet.offers.ai-gateway.run}.attachments = [
+        fleet.networkRuns.${config.fleet.offers.models.run}.attachments = [
           "${mcp.network}:ip=${mcp.litellmIp}"
         ];
 
@@ -1198,7 +1198,7 @@ in
         # The bearers litellm presents, each from its one minted value.
         systemd.services.matrix-mcp-litellm-token = mkSecretRender {
           description = "Render the matrix-mcp bearers for litellm";
-          gates = [ "podman-${config.fleet.offers.ai-gateway.run}.service" ];
+          gates = [ "podman-${config.fleet.offers.models.run}.service" ];
           after = [ "matrix-secrets.service" ];
           wants = [ "matrix-secrets.service" ];
           dir = mcpTokenDir;
@@ -1210,7 +1210,7 @@ in
             ${i.litellmEnv}=''$${i.litellmEnv}
           '') (lib.attrValues mcpInstances);
         };
-        virtualisation.oci-containers.containers.${config.fleet.offers.ai-gateway.run}.environmentFiles = [
+        virtualisation.oci-containers.containers.${config.fleet.offers.models.run}.environmentFiles = [
           "${mcpTokenDir}/env"
         ];
       })

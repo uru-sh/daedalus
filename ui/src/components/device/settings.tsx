@@ -88,7 +88,7 @@ function All({ v, ed }: { v: View; ed: PolicyEditor | null }) {
         )}
       </Group>
       {ed !== null && (
-        <Models ed={ed} n={n} off={denied(d.status, 'providers')} here={here !== null} />
+        <Models ed={ed} n={n} off={denied(d.status, 'models')} here={here !== null} />
       )}
       <Updates v={v} ed={ed} />
       {here !== null && <OnlyHere here={here} />}
@@ -199,7 +199,7 @@ const SANTREE = {
 function FromAfar({ ed, v }: { ed: PolicyEditor; v: View }) {
   const s = v.d.status
   const awake = denied(s, 'awake')
-  const claude = denied(s, 'remote_control')
+  const claude = denied(s, 'remote-control')
   return (
     <>
       <Setting
@@ -238,7 +238,7 @@ function Local({ here }: { here: Here }) {
   const { settings } = s
   const rows: { key: SettingKey; entry: string; name: string; what: string }[] = [
     { key: 'awake_hold', entry: 'awake', ...AWAKE },
-    { key: 'claude_remote_control', entry: 'remote_control', ...CLAUDE },
+    { key: 'claude_remote_control', entry: 'remote-control', ...CLAUDE },
     ...(s.santree === null ? [] : [{ key: 'santree' as const, entry: 'santree', ...SANTREE }]),
   ]
   return (
@@ -289,7 +289,7 @@ function Local({ here }: { here: Here }) {
 }
 
 function Runners({ ed, v }: { ed: PolicyEditor; v: View }) {
-  const off = denied(v.d.status, 'runners')
+  const off = denied(v.d.status, 'builds')
   const release = v.d.node.policy.runnersPin?.version ?? null
   return (
     <Setting

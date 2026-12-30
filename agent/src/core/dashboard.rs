@@ -117,6 +117,12 @@ pub fn sample() -> Dashboard {
                     changes_data: true,
                     copy: Some(2_100_000_000),
                     waits: None,
+                    notes: Some(daedalus_pins::Notes {
+                        before: vec!["Its folder has another name.".into()],
+                        new: vec!["Downloads go on after a restart.".into()],
+                        of: 12,
+                        all: "https://example.org/notes".into(),
+                    }),
                 }),
                 copy: None,
                 waiting: None,
@@ -167,7 +173,7 @@ pub fn sample() -> Dashboard {
     };
     status.update_ready = Some("99.0.0".into());
     status.facts.os = std::env::consts::OS.into();
-    let allow = crate::core::allow::Allow::of(Some(&["state".into(), "claude_sessions".into()]));
+    let allow = crate::core::allow::Allow::of(Some(&["state".into(), "claude-sessions".into()]));
     status.allow.entries = allow.entries();
     status.allow.complete = true;
     status.allow.switches = allow.switches();

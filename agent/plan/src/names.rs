@@ -4,6 +4,7 @@
 //! nix/lib/manifest/names.nix.
 
 pub use daedalus_folders::names::{all, parts, Part};
+use daedalus_folders::offers::{DOOR, MODELS};
 use serde_json::Value;
 
 /// A name of the list, not yet whether this app has what it asks for.
@@ -44,8 +45,8 @@ pub fn read(name: &str) -> Option<Name<'_>> {
 /// What a need gives, by what does it. `on` is `true` while it is met, for one
 /// that may not be.
 fn gives(need: &Value, field: &str) -> bool {
-    match need["role"].as_str() {
-        None | Some("ingress") => false,
+    match need["offer"].as_str() {
+        None | Some(DOOR) => false,
         Some(_) if field == "on" => need["missing"] == "degrade",
         Some("database") => {
             matches!(
@@ -53,7 +54,7 @@ fn gives(need: &Value, field: &str) -> bool {
                 "url" | "host" | "port" | "user" | "password" | "name"
             )
         }
-        Some("ai-gateway") => matches!(field, "url" | "host" | "port" | "password"),
+        Some(MODELS) => matches!(field, "url" | "host" | "port" | "password"),
         Some("mail") => matches!(field, "host" | "port" | "user" | "password"),
         Some("sign-in") => false,
         Some(_) => matches!(field, "url" | "host" | "port"),
@@ -66,11 +67,11 @@ impl Name<'_> {
         let Name::Need(id, field) = self else {
             return None;
         };
-        match (m["needs"][id]["role"].as_str(), *field) {
+        match (m["needs"][id]["offer"].as_str(), *field) {
             (Some("database"), "password" | "url") => Some("database"),
             (Some("mail"), "password") => Some("mail"),
             // The home knows the app by it.
-            (Some("ai-gateway"), "password") => Some("generated"),
+            (Some(MODELS), "password") => Some("generated"),
             _ => None,
         }
     }
@@ -78,7 +79,7 @@ impl Name<'_> {
     fn asks_the_sign_in(&self, m: &Value) -> bool {
         match self {
             Name::SignInUrl => true,
-            Name::Need(id, _) => m["needs"][id]["role"] == "sign-in",
+            Name::Need(id, _) => m["needs"][id]["offer"] == "sign-in",
             _ => false,
         }
     }
@@ -96,8 +97,8 @@ impl Name<'_> {
             Name::AppHost | Name::Proxy | Name::AppUrl(_) => None,
             Name::SignInUrl => {
                 let mut needs = m["needs"].as_object().into_iter().flatten();
-                match needs.find(|(_, n)| n["role"] == "sign-in") {
-                    None => Some("It has no need with the role sign-in".into()),
+                match needs.find(|(_, n)| n["offer"] == "sign-in") {
+                    None => Some("It has no need of the offer sign-in".into()),
                     Some((_, need)) => off(need).then(|| OFF.into()),
                 }
             }

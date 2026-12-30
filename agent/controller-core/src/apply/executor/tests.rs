@@ -382,6 +382,7 @@ const MODULES: &str = "{\"managedBy\":\"daedalus\",\"version\":1,\n  \"modules\"
 struct Running {
     http: BTreeSet<String>,
     switches: BTreeMap<String, bool>,
+    from: BTreeMap<String, String>,
 }
 
 impl Running {
@@ -389,12 +390,14 @@ impl Running {
         Self {
             http: BTreeSet::new(),
             switches: BTreeMap::from([("n8n".into(), true), ("minecraft".into(), true)]),
+            from: BTreeMap::new(),
         }
     }
     fn core_facts(&self) -> Option<crate::site_modules::Facts<'_>> {
         Some(crate::site_modules::Facts {
             http: &self.http,
             switches: &self.switches,
+            from: &self.from,
         })
     }
     fn core(&self) -> crate::apply::modules::Keys<'_> {

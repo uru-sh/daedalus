@@ -51,8 +51,8 @@ pub struct LinkHub {
     tunnel: Mutex<Option<TunnelAsk>>,
     /// The home's code, waiting for the link to ask (`request_meeting`).
     meeting: Mutex<Option<MeetingAsk>>,
-    /// This machine's direct line to its home (node/line.rs).
-    pub line: crate::node::line::NodeLine,
+    /// This machine's direct line to its home (core/src/net/home/node.rs).
+    pub line: daedalus_core::net::home::NodeLine,
     /// Who belongs to the home, as this machine holds it (node/who.rs).
     pub who: crate::node::who::NodeWho,
     /// Nudged when the link should look at once (new keys, a log-out).

@@ -212,6 +212,16 @@ pub fn update_line(
     }
 }
 
+const TRIES: &str = "and tries again by itself";
+
+/// Why `what` is not `done`: it waits, or something is wrong with it.
+fn not_yet(what: &str, done: &str, e: &anyhow::Error) -> String {
+    match crate::http::offline(e) {
+        true => format!("{what} waits for the internet {TRIES}"),
+        false => format!("{what} not {done}: {e:#}"),
+    }
+}
+
 /// How a look at the feed went, for when the next one is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Looked {
@@ -256,7 +266,10 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
             Ok(rel) => rel,
             Err(e) => {
                 tracing::warn!(error = format!("{e:#}"), "update check failed");
-                notes.push(format!("check failed: {e:#}"));
+                notes.push(match crate::http::offline(&e) {
+                    true => format!("Waits for the internet {TRIES}"),
+                    false => format!("check failed: {e:#}"),
+                });
                 None
             }
         };
@@ -267,9 +280,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
             Looked::Failed
         };
         if let Some(rel) = &newest {
-            shared
-                .state
-                .edit(|s| s.name_release(&rel.version.to_string(), rel.name.as_deref()));
+            shared.state.edit(|s| rel.told(s));
         }
         shared
             .update
@@ -299,7 +310,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
                             looked = Looked::Failed;
                             let build = rel.version.to_string();
                             let state = shared.state.get();
-                            notes.push(format!("{} not kept: {e:#}", state.called(&build)));
+                            notes.push(not_yet(state.called(&build), "kept", &e));
                         }
                     }
                 }
@@ -327,8 +338,8 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         let ready = kept.as_ref().map(|k| k.version.clone());
         let state = shared.state.get();
         let mut line = update_line(&apply, ready.as_ref(), &state);
-        // Not "up to date" when nobody could say so.
-        if !checked && line == "up to date" {
+        // Not "up to date" when nobody could say so, or when it is not.
+        if !notes.is_empty() && line == "up to date" {
             line = notes.remove(0);
         }
         if newest.is_some() && probation.is_some() {
@@ -354,9 +365,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
                     _ => check(refused.as_deref(), &Want::Pinned(v.clone())).and_then(|rel| {
                         let rel =
                             rel.ok_or_else(|| anyhow::anyhow!("{v} is this agent already"))?;
-                        shared.state.edit(|s| {
-                            s.name_release(&rel.version.to_string(), rel.name.as_deref())
-                        });
+                        shared.state.edit(|s| rel.told(s));
                         download_and_verify(&rel)
                     }),
                 };
@@ -377,7 +386,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
                     }
                     Err(e) => {
                         tracing::error!(error = format!("{e:#}"), "update not installed");
-                        line = format!("{label} not installed: {e:#}");
+                        line = not_yet(&label, "installed", &e);
                         looked = Looked::Failed;
                     }
                 }
@@ -424,7 +433,7 @@ fn install_kept(
 /// with the real swap.
 pub fn install(rel: &Release, store: &StateStore, now: &str) -> anyhow::Result<()> {
     let staged = download_and_verify(rel)?;
-    store.edit(|s| s.name_release(&rel.version.to_string(), rel.name.as_deref()));
+    store.edit(|s| rel.told(s));
     install_staged(
         &rel.version,
         store,

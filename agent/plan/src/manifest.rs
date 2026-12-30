@@ -63,15 +63,15 @@ fn subnet(x: &str) -> bool {
         .is_some_and(|x| x.split('.').count() == 2 && x.split('.').all(|p| p.parse::<u8>().is_ok()))
 }
 
-/// The role one of the app's own needs names. An app says another only so,
+/// The offer one of the app's own needs names. An app says another only so,
 /// never by its container.
-pub(crate) fn role<'a>(m: &'a Value, need: &Value) -> Option<&'a str> {
-    m["needs"][need.as_str()?]["role"].as_str()
+pub(crate) fn offer_of<'a>(m: &'a Value, need: &Value) -> Option<&'a str> {
+    m["needs"][need.as_str()?]["offer"].as_str()
 }
 
-fn needs(m: &Value, role: &str) -> bool {
+fn needs(m: &Value, offer: &str) -> bool {
     let mut all = m["needs"].as_object().into_iter().flatten();
-    all.any(|(_, n)| n["role"] == role)
+    all.any(|(_, n)| n["offer"] == offer)
 }
 
 /// What a module does for others: which of its runs answers, where, and the
@@ -254,7 +254,7 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
     }
     for (key, n) in m["needs"].as_object().unwrap() {
         ensure!(
-            ["module", "role", "capability"]
+            ["module", "offer"]
                 .iter()
                 .filter(|k| n.get(**k).is_some())
                 .count()
@@ -264,8 +264,8 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
             "root.needs.{key}"
         );
     }
-    for (key, p) in m["provides"].as_object().unwrap() {
-        ensure!(offer(&m, p), "root.provides.{key}");
+    for (key, p) in m["offers"].as_object().unwrap() {
+        ensure!(offer(&m, p), "root.offers.{key}");
     }
     for (key, r) in m["runs"].as_object().unwrap() {
         ensure!(
@@ -314,7 +314,7 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
             "root.runs.{key}.secrets"
         );
         ensure!(
-            r.get("waitsFor").is_none_or(|w| role(&m, w).is_some()),
+            r.get("waitsFor").is_none_or(|w| offer_of(&m, w).is_some()),
             "root.runs.{key}.waitsFor"
         );
         ensure!(
@@ -327,7 +327,7 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .all(|d| m["runs"].get(d.as_str().unwrap()).is_some() || role(&m, d).is_some()),
+                .all(|d| m["runs"].get(d.as_str().unwrap()).is_some() || offer_of(&m, d).is_some()),
             "root.runs.{key}.dependsOn"
         );
         ensure!(
@@ -526,7 +526,7 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
         for (k, v) in n["listeners"].as_object().unwrap() {
             ensure!(
                 runs.contains_key(k)
-                    && role(&m, &v["exit"]).is_some()
+                    && offer_of(&m, &v["exit"]).is_some()
                     && (v["probe"] == "default" || path(&v["probe"])),
                 "root.native"
             );

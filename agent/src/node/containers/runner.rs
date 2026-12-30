@@ -219,6 +219,8 @@ pub struct Containers<M> {
     pids: Vec<u32>,
     /// How often each container ended lately.
     crashes: BTreeMap<String, Crashes>,
+    /// What was asked last could not be downloaded, because nobody answered.
+    pub offline: bool,
 }
 
 /// A container as `podman ps --format json` has it.
@@ -349,6 +351,7 @@ impl<M: Machine> Containers<M> {
             tested: crate::node::tested::list(),
             pids: Vec::new(),
             crashes: BTreeMap::new(),
+            offline: false,
         }
     }
 
@@ -859,6 +862,7 @@ impl<M: Machine> Containers<M> {
             if self.podman(&["image", "exists", image]).is_err() {
                 let layers = self.m.layers(image, architecture).map_err(|e| {
                     let from = image.split('/').next().unwrap_or(image);
+                    self.offline = e == checks::NO_ANSWER;
                     nothing_started(&match e == checks::NO_BUILD {
                         true => format!("{}.", tested::no_build(name, architecture)),
                         false => format!("{name} could not be downloaded from {from}: {e}."),
@@ -909,7 +913,12 @@ impl<M: Machine> Containers<M> {
         self.m
             .podman(&words(&["pull", "--quiet", reference]), None, PULL)
             .map(|_| ())
-            .map_err(|e| format!("{reference} was not pulled: {e}"))
+            .map_err(|e| {
+                // Podman's words do not say whose fault it was: ask the registry again.
+                let again = self.m.layers(reference, self.m.architecture());
+                self.offline = again.is_err_and(|e| e == checks::NO_ANSWER);
+                format!("{reference} was not pulled: {e}")
+            })
     }
 
     /// The image starts a small init process itself, which has to be the first
@@ -1504,12 +1513,22 @@ impl<M: Machine> Containers<M> {
             }
             did?;
         }
-        c.delete.iter().try_for_each(|id| self.delete(id))
+        c.delete.iter().try_for_each(|id| self.delete(id))?;
+        // One that is put here after all keeps it.
+        let gone = c.gone.iter().filter(|id| !c.put.apps.contains_key(*id));
+        gone.into_iter().try_for_each(|id| self.let_go(id))
     }
 
     /// An app that is off, and all it kept, gone (goes.rs).
     fn delete(&mut self, app: &str) -> Result<(), String> {
         // Nothing goes back to an app whose data is gone.
+        self.no_way_back(app)?;
+        self.wipe(app)
+    }
+
+    /// The plan before this one goes when it names `app`, and with it the
+    /// images nobody else uses.
+    pub(super) fn no_way_back(&mut self, app: &str) -> Result<(), String> {
         let had = self.state.previous.as_ref();
         if had.is_some_and(|p| p.apps.contains_key(app)) {
             self.state.previous = None;
@@ -1518,7 +1537,7 @@ impl<M: Machine> Containers<M> {
                 self.prune(&plan)?;
             }
         }
-        self.wipe(app)
+        Ok(())
     }
 
     /// The folders made here for an app that never ran, gone.

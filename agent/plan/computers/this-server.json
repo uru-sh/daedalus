@@ -1,5 +1,5 @@
 {
-  "about": "This server. NixOS, one domain, a mail relay, every job on the one computer. Its folders were there before the plan, so each says where it is, and none moves.",
+  "about": "This server. NixOS, one domain, a mail relay, everything on the one computer. Its folders were there before the plan, so each says where it is, and none moves.",
   "computers": {
     "server": {"system": "nixos", "chip": "x86_64", "timezone": "Europe/Madrid", "folder": "/srv"}
   },
@@ -14,7 +14,6 @@
   "homes": {
     "settings": {"home": "server", "number": 1},
     "sign-in": {"home": "server", "number": 1},
-    "builds": {"home": "server", "number": 1},
     "database/server": {"home": "server", "number": 1},
     "door/server": {"home": "server", "number": 1},
     "stirling-pdf": {"home": "server", "number": 1},

@@ -276,7 +276,7 @@ mod tests {
         // A release that says what people call it is called that; the click
         // still asks for the build.
         let mut named = ready.clone();
-        named.state.name_release("0.25.1", Some("0.6"));
+        named.state.name_release("0.25.1", Some("0.6"), None);
         assert_eq!(update_line(&named, true), "Update to 0.6");
         assert_eq!(super::ready(&named).as_deref(), Some("0.25.1"));
         let restarting = StatusDocument {
@@ -318,10 +318,9 @@ mod tests {
                     .into(),
             ),
             rotated: None,
-            jobs: vec![],
             error: None,
             tunnel: Some(TunnelStatus {
-                endpoint: "s2.toscanini.me:51820".into(),
+                endpoint: "box.example.org:51820".into(),
                 address: "10.8.0.5".into(),
                 last_handshake_secs: Some(42),
                 rx_bytes: 12_400_000,
@@ -334,7 +333,7 @@ mod tests {
             awake_hold: true,
             claude_remote_control: true,
             operator_uid: Some(501),
-            operator: Some("santiago".into()),
+            operator: Some("ana".into()),
             ..Default::default()
         },
         ..StatusDocument::default()
@@ -536,7 +535,7 @@ mod tests {
         assert!(!sw.enabled);
         assert_eq!(
             switches_note(Some(&base), false).as_deref(),
-            Some("Only santiago can change these")
+            Some("Only ana can change these")
         );
         let nobody = View {
             operator: None,

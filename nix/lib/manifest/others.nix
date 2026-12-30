@@ -56,7 +56,7 @@ in
         attrs: name: what:
         lib.optional (attrs ? ${name}) { inherit name what; };
       runs = map (partName id) (lib.attrNames m.runs);
-      needs = role: lib.any (n: (n.role or null) == role) (lib.attrValues m.needs);
+      needs = offer: lib.any (n: (n.offer or null) == offer) (lib.attrValues m.needs);
       web = m.services.web or null;
       address = "${fleet.site.labels.${id} or web.host or id}.${fleet.baseDomain}";
       # A place the site chose is a person's word, and not the folder's.

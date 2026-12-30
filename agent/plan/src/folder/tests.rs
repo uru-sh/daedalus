@@ -19,6 +19,13 @@ pub(crate) fn badge() -> Value {
     manifests(&mut index).remove("badge").unwrap()
 }
 
+#[path = "../../tests/folders/mod.rs"]
+mod once;
+
+pub(crate) fn once() -> BTreeMap<String, Value> {
+    manifests(&mut once::index())
+}
+
 /// Notes with a part for assistants, which asks for a key and a file.
 pub(crate) fn notes_with_tools() -> Value {
     let mut index = with(|app| {
@@ -94,6 +101,18 @@ fn a_file_inside_a_folder_is_its_owners() {
     assert!(of(0, "/data/a/rules.txt").is_empty());
 }
 
+/// An app writes to its folder also when a person's is given to it, unless it
+/// says that it only looks.
+#[test]
+fn a_folder_is_written_to_unless_the_app_only_looks() {
+    let mode = |only: Value| {
+        let index = with(|app| app["folders"]["data"]["readOnly"] = only.clone());
+        manifest_of(&index.apps["notes"]).unwrap()["resources"]["data"]["mode"].clone()
+    };
+    assert_eq!(mode(false.into()), "rw");
+    assert_eq!(mode(true.into()), "ro");
+}
+
 /// Tools for assistants, by a name that can be in an address.
 #[test]
 fn what_it_offers_to_assistants() {
@@ -159,7 +178,7 @@ fn code_of_ours_is_a_switch_a_page_tables_and_tools() {
     assert_eq!(m["kind"], "feature");
     assert_eq!(m["agent"]["protocol"], 2);
     assert_eq!(m["settings"]["machines"]["default"], true);
-    assert_eq!(m["needs"]["assistants"]["role"], "assistants");
+    assert_eq!(m["needs"]["assistants"]["offer"], "assistants");
     assert_eq!(m["needs"]["assistants"]["missing"], "degrade");
     let page = json!({"category": "gaming", "order": 30, "label": "Night Sky"});
     assert_eq!(m["faces"]["pages"]["sky"], page);
@@ -309,7 +328,7 @@ fn no_need_is_dropped_in_silence() {
             need["optional"] = "It does less.".into();
         }
         // The password of an assistant is one of later, and has its own test.
-        let gives = needs::gives(offer).first();
+        let gives = offers::gives(offer).first();
         let gives = gives.filter(|_| offer != "assistants");
         let index = with(|app| {
             app["needs"] = json!({});
@@ -322,25 +341,23 @@ fn no_need_is_dropped_in_silence() {
         assert_eq!(index.problems, [], "{offer}");
         manifest_of(&index.apps["notes"])
     };
-    for needs::Offer { name, .. } in needs::OFFERS {
-        let carried = ROLES.iter().find(|(offer, _)| offer == name);
-        assert_eq!(carried.is_none(), needs::LATER.contains(name), "{name}");
+    for offers::Offer { name, .. } in offers::OFFERS {
+        let later = is_later(name);
         let stops = Err(vec![format!("notes: needs.{name} is not carried out yet")]);
-        match carried {
-            Some((_, role)) => {
-                for optional in [true, false] {
-                    assert_eq!(asks(name, optional).unwrap()["needs"][name]["role"], *role);
-                }
+        if later {
+            assert_eq!(asks(name, false), stops);
+        } else {
+            for optional in [true, false] {
+                assert_eq!(asks(name, optional).unwrap()["needs"][name]["offer"], *name);
             }
-            None => assert_eq!(asks(name, false), stops),
         }
-        if carried.is_none() && *name != "exit" {
+        if later && *name != "exit" {
             let m = asks(name, true).unwrap();
             let need = &m["needs"][name];
             assert_eq!(need["missing"], "degrade");
             assert_eq!(need["reason"], "It does less.");
-            // No module of any home has this role.
-            assert_eq!(need["role"], format!("{name}-later"));
+            // No module of any home offers it.
+            assert_eq!(need["offer"], format!("{name}-later"));
             assert!(m["runs"]["notes"]["environment"].get("GIVEN").is_none());
         }
     }

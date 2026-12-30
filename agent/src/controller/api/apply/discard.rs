@@ -61,8 +61,7 @@ impl Api {
         actor: &str,
         key: &str,
     ) -> Result<wire::ApplyDiscarded, ApiError> {
-        self.has(Capability::ApplyRunner)?;
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         if actor.is_empty() || actor.len() > 200 || actor.chars().any(char::is_control) {
             return Err(ApiError::new(
                 ErrorCode::BadRequest,

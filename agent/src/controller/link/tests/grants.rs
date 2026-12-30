@@ -63,7 +63,12 @@ fn journal_head(db: &Store) -> Result<i64> {
         .last()
         .map_or(0, |(seq, ..)| *seq))
 }
-fn join(cfg: &HostConfig, db: &mut Store, client: &Identity, purpose: Purpose) -> Result<[u8; 32]> {
+pub(super) fn join(
+    cfg: &HostConfig,
+    db: &mut Store,
+    client: &Identity,
+    purpose: Purpose,
+) -> Result<[u8; 32]> {
     let mut host = Host {
         authority: &cfg.authority,
         witness: &cfg.witness,
@@ -94,7 +99,7 @@ fn join(cfg: &HostConfig, db: &mut Store, client: &Identity, purpose: Purpose) -
 /// not root: the authority record must be root's.
 pub(super) struct Site {
     pub(super) ctl: Ctl,
-    db: Store,
+    pub(super) db: Store,
     record: PathBuf,
     allow: PathBuf,
     dir: Dir,
@@ -104,7 +109,7 @@ impl Site {
         self.ctl.registry.grants.host.as_ref().unwrap()
     }
 }
-fn site(name: &str, kept: &[&Identity]) -> Result<Option<Site>> {
+pub(super) fn site(name: &str, kept: &[&Identity]) -> Result<Option<Site>> {
     site_with(name, kept, |registry, _| registry)
 }
 pub(super) fn site_with(

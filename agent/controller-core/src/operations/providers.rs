@@ -85,7 +85,7 @@ pub(super) const ACTIONS: &[Action] = &[
         .answers("ModelActionResult")
         .browser("providers", "unloadProviderModelFn"),
     read("roles.list", Owner)
-        .answers("Roles | null")
-        .browser("infrastructure", "fetchRoles")
+        .answers("Offers | null")
+        .browser("infrastructure", "fetchOffers")
         .keep(),
 ];

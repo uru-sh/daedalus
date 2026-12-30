@@ -3,7 +3,7 @@
 use super::copies::*;
 use super::versions::{list_with, move_on, moved, runs, with_list};
 use super::*;
-use crate::node::containers::state::Stage;
+use crate::node::containers::{files, state::Stage};
 
 /// `a` and `b`, each of a version of its own.
 fn two(a: char, b: char) -> Plan {
@@ -229,6 +229,15 @@ fn an_older_agent_reads_the_record_while_a_copy_is_kept() {
     std::fs::remove_dir(dir.join("state.json")).unwrap();
     crate::node::containers::save_at(&dir, &kept).unwrap();
     assert_eq!(crate::node::containers::load(&dir), Ok(kept));
+    // With nothing to say it is not there, and with no secret neither is theirs.
+    crate::node::containers::save_at(&dir, &State::default()).unwrap();
+    assert!(!dir.join("copies.json").exists());
+    files::put_secret_at(&dir, "a", "key", "K=1").unwrap();
+    files::put_secret_at(&dir, "b", "key", "K=1").unwrap();
+    files::forget_secrets_at(&dir, "a").unwrap();
+    assert!(dir.join("secrets/b/key.env").exists());
+    files::forget_secrets_at(&dir, "b").unwrap();
+    assert!(!dir.join("secrets").exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
 

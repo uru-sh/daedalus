@@ -135,6 +135,8 @@
         # An app of three parts, as NixOS runs it and as the agent does.
         vmtest-parts-nixos = partsTest.nixos;
         vmtest-parts-agent = partsTest.agent;
+        # An app's folder put in a home on NixOS, and taken out again.
+        vmtest-folder = partsTest.folder;
         # The same app, opened through the agent's own front.
         vmtest-front = partsTest.front;
         # A version that changes what an app kept, and the way back from it.
@@ -153,6 +155,14 @@
         vmtest-first-minutes-stopped = firstMinutes.stopped;
         vmtest-first-minutes-nixos = firstMinutes.nixos;
         vmtest-first-minutes-models = firstMinutes.models;
+        # A phone that opens an app from another network.
+        vmtest-phone-away = firstMinutes.away;
+        # A computer of an older release, in a home of today.
+        vmtest-older-computer = import ./nix/tests/older-computer-vm.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/example-host;
+          agent = self.packages.${system}.daedalus-agent;
+        };
         # The page of the documentation that a release waits for, step by step.
         vmtest-two-computers = firstMinutes.page;
         vmtest-first-start = import ./nix/tests/first-start-vm.nix {
@@ -265,6 +275,10 @@
           inherit pkgs discover;
           host = mkTestHost ./nix/tests/all-modules;
         };
+        apps-gone = import ./nix/tests/apps-gone.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+        };
         made-secret = import ./nix/tests/made-secret.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
@@ -357,7 +371,7 @@
           assert
             host.config.fleet.daedalus.callsTable.services."calibre-web.calibre-web".address
             == "calibre-web:8083"
-            && host.config.fleet.daedalus.callsTable.calls.metube ? history
+            && host.config.fleet.daedalus.callsTable.calls.memos ? history
             || throw "the declared calls are not in the modules reader's table";
           # The controller checks the shotter's reader token itself.
           assert builtins.any (nixpkgs.lib.hasPrefix "DAEDALUS_READER_TOKEN_FILE=")

@@ -31,8 +31,8 @@ const BEHIND: i64 = 26 * 3600;
 const FULL: f64 = 85.0;
 /// A run nobody has closed for this long is not still going.
 const GOING: i64 = 2 * 3600;
-/// The roles the rest of a home cannot do without.
-const BASE: &[&str] = &["dns", "ingress", "database", "sign-in"];
+/// The offers the rest of a home cannot do without.
+const BASE: &[&str] = &["dns", "door", "database", "sign-in"];
 /// Alerts that only repeat a part read here (rules.yaml): failed units, the
 /// pools, the computers.
 const REPEATS: &[&str] = &[
@@ -861,7 +861,7 @@ async fn read(ctx: &Context) -> Result<Verdict, OpError> {
     // What this host has no watcher for is not missed.
     let provided = |role: &str| {
         infra.as_ref().map_or(true, |i| {
-            i.roles.get(role).is_some_and(|r| r.provider.is_some())
+            i.offers.get(role).is_some_and(|r| r.provider.is_some())
         })
     };
     let parts = Parts {
@@ -874,12 +874,12 @@ async fn read(ctx: &Context) -> Result<Verdict, OpError> {
             .iter()
             .flat_map(|i| {
                 BASE.iter()
-                    .filter_map(|r| i.roles.get(*r)?.provider.clone())
+                    .filter_map(|r| i.offers.get(*r)?.provider.clone())
             })
             .collect(),
         probes: probes.or_else(|| (!provided("probes")).then(Vec::new)),
-        alerts: alerts.or_else(|| (!provided("monitoring")).then(Vec::new)),
-        rules: rules.or_else(|| (!provided("monitoring")).then(Vec::new)),
+        alerts: alerts.or_else(|| (!provided("metrics")).then(Vec::new)),
+        rules: rules.or_else(|| (!provided("metrics")).then(Vec::new)),
         checks: checks.or_else(|| (!provided("heartbeats")).then(Vec::new)),
         jobs: jobs.unwrap_or_default(),
         facts,

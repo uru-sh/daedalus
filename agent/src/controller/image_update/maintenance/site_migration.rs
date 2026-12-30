@@ -384,7 +384,7 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let plan = migrate(Path::new(engine), Path::new(stage))?;
     for id in &plan.inactive {
-        eprintln!("site/modules.json modules.{id}: disabled module unavailable");
+        eprintln!("site/modules.json modules.{id}: module unavailable");
     }
     for change in plan.changes {
         println!("{}", change.file.path());

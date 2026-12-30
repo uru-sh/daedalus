@@ -677,9 +677,8 @@ fn network_facts(v: Option<&Value>) -> Option<String> {
     })
 }
 
-/// This computer in its own list: what it is, and the jobs it does for the
-/// home. It is no row of the machines' table: it never joined, and nothing
-/// that sends rows a policy may send it one.
+/// This computer in its own list: what it is, and its duties. It is no row of
+/// the machines' table: it never joined, and nothing may send it a policy.
 fn here(info: Option<&J>) -> J {
     let at = |path: &[&str]| {
         path.iter()
@@ -695,7 +694,8 @@ fn here(info: Option<&J>) -> J {
         ("os", some(&["os", "os"])),
         ("system", some(&["os", "name"])),
         ("version", some(&["version"])),
-        ("holds", some(&["holds"])),
+        ("duties", some(&["duties"])),
+        ("holds", super::before::holds(at(&["duties"]).as_ref())),
         ("fingerprint", some(&["controller", "fingerprint"])),
     ])
 }
@@ -1442,13 +1442,13 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn this_computer_is_in_its_own_list_with_its_jobs() {
+    fn this_computer_is_in_its_own_list_with_its_duties() {
         let info = parse(
-            r#"{"hostname":"study","version":"1","holds":["settings","door"],"os":{"os":"linux","name":"NixOS"},"controller":{"public_key":"ab","fingerprint":"cd"}}"#,
+            r#"{"hostname":"study","version":"1","duties":["settings","sign-in"],"os":{"os":"linux","name":"NixOS"},"controller":{"public_key":"ab","fingerprint":"cd"}}"#,
         );
         assert_eq!(
             stringify(Some(&here(info.as_ref()))),
-            r#"{"name":"study","os":"linux","system":"NixOS","version":"1","holds":["settings","door"],"fingerprint":"cd"}"#
+            r#"{"name":"study","os":"linux","system":"NixOS","version":"1","duties":["settings","sign-in"],"holds":["settings","sign-in","database","door","builds"],"fingerprint":"cd"}"#
         );
         assert_eq!(stringify(Some(&here(None))), "null");
     }

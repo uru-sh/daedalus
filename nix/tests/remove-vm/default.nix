@@ -108,6 +108,23 @@ let
     }
   );
 
+  # An app's folder, with the version it is in: what somebody puts among theirs.
+  versions = pkgs.writeText "versions.json" (
+    builtins.toJSON {
+      format = 1;
+      things.shelf = {
+        version = "1";
+        builds.linux-x64 = {
+          digest = "sha256:${lib.last (lib.splitString "@sha256:" images.own.reference)}";
+          size = 5000000;
+        };
+      };
+    }
+  );
+  folder =
+    pkgs.runCommand "shelf" { }
+      "cp -r ${../folder-run/shelf} $out; chmod +w $out; cp ${versions} $out/versions.json";
+
   registry = pkgs.writeText "registry.yml" ''
     version: 0.1
     storage:
@@ -134,7 +151,11 @@ pkgs.testers.runNixOSTest {
         LIST = ./list.sh;
         PLAN = plan;
         REGISTRY = "${lib.getExe' pkgs.distribution "registry"} serve ${registry}";
-        PUSH = "${pkgs.skopeo}/bin/${images.plain.push}";
+        PUSH = lib.concatMapStringsSep " && " (i: "${pkgs.skopeo}/bin/${i.push}") [
+          images.plain
+          images.own
+        ];
+        FOLDER = folder;
         CURL = lib.getExe pkgs.curl;
       }
     )

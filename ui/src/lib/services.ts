@@ -93,10 +93,6 @@ export const SERVICES: readonly Service[] = [
     option: 'nzb',
     runs: ['nzbget'],
   }),
-  s('metube', 'MeTube', 'Saves videos from the web', 'media/downloaders', 'metube', {
-    option: 'metube',
-    words: 'youtube',
-  }),
   s('shelfmark', 'Shelfmark', 'Finds books', 'media/downloaders', 'shelfmark', {
     option: 'shelfmark',
     words: 'ebooks',
@@ -112,7 +108,6 @@ export const SERVICES: readonly Service[] = [
     words: 'pictures camera',
   }),
   s('nextcloud', 'Nextcloud', 'Files and documents', 'home/files', 'nextcloud', { words: 'sync' }),
-  s('stirling-pdf', 'Stirling PDF', 'Works on PDF files', 'home/tools', 'stirling-pdf'),
   s(
     'home-assistant',
     'Home Assistant',

@@ -44,7 +44,7 @@ with subtest("an app is picked, and its controller dies at once"):
         print("STANDS " + server.execute(
             "cat /run/daedalus-export/modules.json /etc/nixos/site/modules.json; ss -Hltnp; iptables -S; "
             "git -c safe.directory=/etc/nixos -C /etc/nixos status --short; "
-            f"for n in 18100 18101 18102; do setpriv --reuid=1000 --clear-groups curl -sS -m 5 -o /dev/null -w \"$n %{{http_code}}\n\" http://127.0.0.1:$n/ 2>&1; done; "
+            f"for n in $(ss -Hltn | grep -o '127.0.0.1:18[1-9][0-9]*' | cut -d: -f2); do setpriv --reuid=1000 --clear-groups curl -sS -m 5 -o /dev/null -w \"$n %{{http_code}}\n\" http://127.0.0.1:$n/ 2>&1; done; "
             "systemctl show -p Environment daedalus-controller | tr ' ' '\n' | grep -i 'front\|moved\|visit\|no_domain'")[1])
         raise
     runs = time.monotonic()
@@ -67,7 +67,7 @@ with subtest("an app is picked, and its controller dies at once"):
     assert settings["modules"][APP]["enabled"] is True, settings
 
 with subtest("the app answers nobody but Daedalus"):
-    port = server.succeed("ss -Hltn | grep -o '127.0.0.1:181[0-9]*'").strip()
+    port = server.succeed("ss -Hltn | grep -o '127.0.0.1:18[1-9][0-9]*'").strip()
     server.fail(f"setpriv --reuid=nobody --clear-groups curl -s -m 5 http://{port}/")
     other.fail(f"curl -s -m 5 http://{server_ip}:{port.split(':')[1]}/")
 
@@ -76,9 +76,9 @@ with subtest("an app that gets out of its container is not the owner"):
 
 with subtest("it opens on a phone, and so do the home's pages"):
     its = phone(password="a long enough passphrase", **OVER)
-    page = by_phone(its["apps"], f"http://{APP}.localhost/")
+    page = app_by_phone(its, APP)
     assert "<html" in page.lower(), page[:400]
-    home = json.loads(by_phone(its["pages"], its["app"] + "/operations/bootstrap", "-H", f"Authorization: Bearer {its['token']}"))
+    home = home_by_phone(its)
     assert home["signedIn"] is True and home["begins"] is False, home
 
 took = [round(t - begun, 1) for t in (owner, runs, time.monotonic())]

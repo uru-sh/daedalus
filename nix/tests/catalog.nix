@@ -10,7 +10,7 @@ let
   resolution = import ../lib/manifest/resolve.nix { inherit lib; } {
     inherit definitions;
     given = [ "mail" ];
-    roles = lib.concatMapAttrs (id: e: lib.mapAttrs (_: _: id) e.manifest.provides) catalog;
+    offers = lib.concatMapAttrs (id: e: lib.mapAttrs (_: _: id) e.manifest.offers) catalog;
     selected = lib.mapAttrsToList (id: _: {
       inherit id;
       module = id;

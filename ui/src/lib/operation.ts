@@ -9,6 +9,7 @@
 //
 // Bootstrap permissions inform the UI only. The receiver must authorize each
 // operation again.
+import { today } from './before.ts'
 import { ControllerError } from './client/error.ts'
 import { client } from './client/index.ts'
 import {
@@ -241,7 +242,7 @@ async function fromKept(id: string, input: unknown): Promise<{ value: unknown } 
   if (kept?.status !== 200 || field(kept.body, 'version') !== version) return null
   if (!Object.hasOwn(kept.body as object, 'value')) return null
   if (kept.asOf !== undefined) showedKept(kept.asOf)
-  return { value: field(kept.body, 'value') }
+  return { value: today(id, field(kept.body, 'value')) }
 }
 
 const awayError = () => new ControllerError('away', undefined, linkNow().trouble ?? 'server')
@@ -301,7 +302,7 @@ export function operation<I, O>(id: string, mode: Mode): Operation<I, O> {
         !Object.hasOwn(result as object, 'value')
       )
         throw new ControllerError('invalid')
-      return field(result, 'value') as O
+      return today(id, field(result, 'value')) as O
     } catch (error) {
       if (
         error instanceof ControllerError &&

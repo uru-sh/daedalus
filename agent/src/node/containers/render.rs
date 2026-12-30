@@ -3,7 +3,7 @@
 //! machine.
 
 use super::state::State;
-use daedalus_plan::document::{App, Fact, Filled, Folder, Piece, Plan, Run};
+use daedalus_plan::document::{App, Fact, Filled, Folder, Piece, Plan, Run, Source};
 use daedalus_plan::names;
 use daedalus_plan::parts::{self, part_name};
 use daedalus_plan::places::{self, Places};
@@ -136,10 +136,16 @@ pub fn file(files: &str, private: &str, app: &str, text: &Filled) -> String {
     }
 }
 
-/// The secret itself: the last line of its file that sets its variable.
+/// The secret itself: the last line of its file that sets its variable. One
+/// that was made here is the only value of its file, whatever its app called it
+/// when it was made: it never gets another.
 fn secret<'a>(a: &App, name: &str, text: &'a str) -> Option<&'a str> {
-    let variable = a.secrets.get(name)?.variable.as_deref()?;
-    let set = |l: &'a str| l.strip_prefix(variable)?.strip_prefix('=');
+    let s = a.secrets.get(name)?;
+    let variable = s.variable.as_deref()?;
+    let set = |l: &'a str| {
+        let (its, value) = l.split_once('=')?;
+        (its == variable || s.source == Source::Generated).then_some(value)
+    };
     text.lines()
         .filter_map(set)
         .next_back()

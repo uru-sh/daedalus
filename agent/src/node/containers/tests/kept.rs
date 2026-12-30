@@ -347,6 +347,7 @@ fn what_is_done_after_a_cut_is_not_called_interrupted() {
             ok: false,
             said: "cut".into(),
             app: None,
+            waits: false,
         });
     };
     let start = || {

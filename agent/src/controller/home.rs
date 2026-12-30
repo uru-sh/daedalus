@@ -121,6 +121,7 @@ pub fn prepare() -> Result<()> {
         folder(&at.join(name), mode)?;
     }
     pages::unpack(&at).context("the pages could not be written")?;
+    apps::write_down()?;
     super::first_start::here().context("the home could not be made")
 }
 
@@ -202,7 +203,7 @@ fn stops(cfg: &Config) -> Option<&'static str> {
     }
 }
 
-/// "Start here", in the config.toml at `path`: this computer does every job of
+/// "Start here", in the config.toml at `path`: this computer has both duties of
 /// a home. The service then starts over as one. Asked again, or by a second
 /// window, it is the same home.
 pub fn start(shared: &Shared, path: &Path) -> Result<()> {

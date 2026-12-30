@@ -241,7 +241,7 @@ def case_whole(system, image, key):
     assert "Daedalus puts this" not in said and "is here already" in said, said
 
     print(system, "an app of two parts, with its data")
-    m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent allow on providers 2>&1")
+    m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent allow on models 2>&1")
     # The same switch, and it waits until the apps can run.
     print(m.succeed("daedalus-agent containers on 2>&1", timeout=120))
     m.succeed(f"cat >/var/tmp/plan.json <<'END'\n{PLAN}\nEND")

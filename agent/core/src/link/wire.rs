@@ -36,6 +36,7 @@
 //! the two ends are released separately (the box's with the lock bump, a
 //! machine's when it updates), so an addition must never break the other.
 
+use super::before;
 use serde::{Deserialize, Serialize};
 
 /// The link protocol this agent speaks.
@@ -216,81 +217,6 @@ pub enum NodeKind {
     Unknown,
 }
 
-/// What an agent offers, from its role and config (api/mod.rs
-/// `capabilities`): a method whose capability is absent answers
-/// `unsupported`. `unknown`: a newer machine's word, read in its hello.
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum Capability {
-    /// Claude remote control runs in the user's session (`claude.status`,
-    /// `claude.restart`).
-    #[serde(rename = "claude.remote_control")]
-    ClaudeRemoteControl,
-    /// The agent keeps the tools of the home's list and finds those that are
-    /// there already (`nodes.tool_update`).
-    #[serde(rename = "tools")]
-    Tools,
-    /// The roster of Claude sessions and their verbs.
-    #[serde(rename = "claude.sessions")]
-    ClaudeSessions,
-    #[serde(rename = "telemetry.full")]
-    TelemetryFull,
-    #[serde(rename = "telemetry.minimal")]
-    TelemetryMinimal,
-    /// A machine reads its providers and drives their residency for the box.
-    #[serde(rename = "providers.residency")]
-    ProvidersResidency,
-    /// A machine installs, updates, starts and stops its providers for the
-    /// box (`nodes.provider_install`, `nodes.provider_power`).
-    #[serde(rename = "providers.lifecycle")]
-    ProvidersLifecycle,
-    /// A machine runs just-in-time GitHub Actions runners for the box
-    /// (`nodes.runner_start`, `nodes.runner_stop`): offered where the
-    /// agent has them for its OS.
-    #[serde(rename = "runners")]
-    Runners,
-    /// A machine answers what it has: its open ports, DNS, SSH, shares and
-    /// what starts by itself (`nodes.inventory`), where its `allow` says so.
-    #[serde(rename = "inventory")]
-    Inventory,
-    /// The controller listens for machines (`nodes.*`).
-    #[serde(rename = "nodes")]
-    Nodes,
-    /// The controller reaches the root helper (`root.*`).
-    #[serde(rename = "root")]
-    Root,
-    /// The controller follows a session host (`santree.status`).
-    #[serde(rename = "santree")]
-    Santree,
-    /// The controller holds its link key (`controller.rotate`).
-    #[serde(rename = "controller")]
-    Controller,
-    /// The controller is the writer of `site/nodes.json`
-    /// (`nodes.write_file`): nix turned it on and the root helper is named.
-    #[serde(rename = "nodes.file")]
-    NodesFile,
-    /// The controller keeps the site draft (`site.draft.*`, wave 6.5.3):
-    /// nix turned it on and named the store.
-    #[serde(rename = "site.draft")]
-    SiteDraft,
-    /// The controller runs Apply (`apply.run`, wave 6.5.4): nix made it the
-    /// owner, beside the draft in its store and the app's legacy socket.
-    #[serde(rename = "apply.runner")]
-    ApplyRunner,
-    /// The controller keeps the update queue, runs and lists (`updates.*`,
-    /// wave 6.7.3): nix moved them to its store.
-    #[serde(rename = "updates.store")]
-    UpdatesStore,
-    #[serde(rename = "unknown", other)]
-    Unknown,
-}
-
-impl std::fmt::Display for Capability {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        crate::util::wire_name(self, f)
-    }
-}
-
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -372,20 +298,28 @@ pub struct Hello {
     pub mac: Option<String>,
     pub lan_ip: Option<String>,
     pub facts: HelloFacts,
-    /// What the agent offers (`api::capabilities` for its role).
-    pub capabilities: Vec<Capability>,
+    /// What the computer has to offer, by name (folders/src/offers.rs); what its
+    /// owner lets the home use of it is in its status document.
+    pub offers: Vec<String>,
+    /// The same as an agent, or a home, of before says it (before.rs).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub capabilities: Vec<String>,
     /// How much telemetry it reads.
     pub telemetry: TelemetryLevel,
     /// What kind of node it is; absent means an agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub kind: Option<NodeKind>,
-    /// Its direct line has a beat of its own, so over one it wants no
-    /// heartbeat of the link. An agent of before 0.51 does not say so, and
-    /// drops a link that is silent for `DEAD_AFTER`.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// Its models are asked over its line alone and never in the clear. Agent 0.51
+    /// says it as `line_beats`, one of before not at all (net/SPEC.md).
+    #[serde(
+        default,
+        alias = "line_beats",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
-    pub line_beats: bool,
+    pub line_talks: bool,
 }
 
 // ── Integrations ─────────────────────────────────────────────────────────
@@ -529,6 +463,26 @@ fn mac_ok(s: &str) -> bool {
 }
 
 impl Hello {
+    /// This one, saying `offers`: in both words.
+    pub fn offering(mut self, offers: Vec<String>) -> Self {
+        self.capabilities = before::capabilities(&offers);
+        self.offers = offers;
+        self
+    }
+
+    /// As it was read: the offers of one that says none of today's.
+    pub fn heard(mut self) -> Self {
+        let said = std::mem::take(&mut self.capabilities);
+        if self.offers.is_empty() {
+            self.offers = before::offers(&said);
+        }
+        self
+    }
+
+    pub fn offers(&self, name: &str) -> bool {
+        self.offers.iter().any(|o| o == name)
+    }
+
     /// The bounds the controller holds an unauthenticated `hello` to — what
     /// it keeps in memory and what the app renders. A hostname may be a
     /// Mac's own name ("Santiago’s MacBook Pro"), so it is text, not an RFC
@@ -555,8 +509,16 @@ impl Hello {
                 return Err("lan_ip is not an IPv4 address".into());
             }
         }
-        if self.capabilities.len() > 32 {
-            return Err("more than 32 capabilities".into());
+        for (what, names) in [
+            ("offers", &self.offers),
+            ("capabilities", &self.capabilities),
+        ] {
+            if names.len() > 64 {
+                return Err(format!("more than 64 {what}"));
+            }
+            for name in names {
+                token(what, name, 64)?;
+            }
         }
         text("facts.os_name", &self.facts.os_name, 256)?;
         text("facts.os_version", &self.facts.os_version, 256)?;
@@ -597,14 +559,10 @@ pub struct Welcome {
     /// Daedalus" opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_url: Option<String>,
-    /// Where each job of the home lives, told to an approved computer, which
-    /// keeps it (node/link.rs). Since 0.48; `controller` above is what an older
-    /// one reads, and goes with the next release.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub jobs: Vec<crate::jobs::JobHome>,
-    /// `Hello::line_beats`, of the home.
+    /// Said to a phone: it may ask for its home's note (`line`). A home of agent
+    /// 0.50 ends a phone's link at that (net/SPEC.md).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub line_beats: bool,
+    pub phone_line: bool,
 }
 
 /// What the box wants of a machine: the app's decision, sent by the

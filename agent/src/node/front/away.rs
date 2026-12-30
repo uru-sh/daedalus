@@ -16,8 +16,8 @@ use serde::Serialize;
 use super::{Elsewhere, Front, Why};
 use crate::line::talk;
 use crate::net::Sock;
-use crate::node::line::NodeLine;
 use crate::util::Shutdown;
+use daedalus_core::net::home::NodeLine;
 
 /// How long the way to the app may take before a page says that its computer
 /// does not answer. A person sees something within a second.

@@ -5,9 +5,9 @@
   "name": "Shelfmark",
   "icon": "icon-shelfmark.webp",
   "needs": {
-    "vpn": {"role": "vpn-egress", "version": 1, "missing": "block", "reason": "Shelfmark downloads through the VPN."},
-    "indexers": {"role": "indexers", "version": 1, "missing": "degrade", "reason": "It cannot search for torrents."},
-    "torrents": {"role": "torrents", "version": 1, "missing": "degrade", "reason": "It cannot download torrents."}
+    "vpn": {"offer": "exit", "version": 1, "missing": "block", "reason": "Shelfmark downloads through the VPN."},
+    "indexers": {"offer": "indexers", "version": 1, "missing": "degrade", "reason": "It cannot search for torrents."},
+    "torrents": {"offer": "torrents", "version": 1, "missing": "degrade", "reason": "It cannot download torrents."}
   },
   "components": {
     "shelfmark": {

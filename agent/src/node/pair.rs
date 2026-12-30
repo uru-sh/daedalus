@@ -149,7 +149,6 @@ pub fn paired_at(path: &Path) -> Result<bool> {
 pub fn forget_last_box() {
     crate::core::paths::forget_santree();
     crate::node::containers::forget();
-    crate::node::jobs::keep(&crate::core::paths::config_path(), &[]);
     let _ = std::fs::remove_file(crate::core::paths::tunnel_path());
 }
 

@@ -8,8 +8,9 @@
 //! `open_webui`, `openWebui` and `Open WebUI`, whole or as one word of a longer
 //! name. A file's path counts too, once: `icon-seerr.svg` is Seerr's.
 //!
-//! Read is code and data. Not read: comments and prose, lock files, what is
-//! generated, and the answers that tests recorded.
+//! Read is code and data; for an app with an app.json, comments and documents
+//! too. Not read: lock files, what is generated, and the answers that tests
+//! recorded.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -37,6 +38,13 @@ const ORDINARY: [&str; 11] = [
     "tv",
 ];
 
+/// Also a kind of model, in every list of models, so quoted it says nothing.
+/// It counts only as part of a path to its folder.
+const A_KIND_OF_MODEL: &str = "chat";
+
+/// Where an app with a module.json is looked for, in the code alone. One that is
+/// a folder of the contract is looked for in every file, its comments and the
+/// documents too.
 const READ: [&str; 7] = [
     "agent/",
     "ui/src/",
@@ -51,59 +59,78 @@ pub struct App {
     pub id: String,
     /// What others stand on. Measured like the rest, and marked.
     pub core: bool,
+    /// `nix/modules/seerr/`, or `nix/modules/tv/sonarr/` in a group.
+    pub dir: String,
+    /// It has an app.json or a group.json.
+    pub folder: bool,
     names: Names,
+}
+
+/// The folder under `root` that `file` says is an app or a group. One of a
+/// group is a folder deeper, and `module.json` knows no groups.
+pub(crate) fn folder_of<'a>(root: &str, file: &'a str) -> Option<&'a str> {
+    let (dir, name) = file.strip_prefix(root)?.rsplit_once('/')?;
+    let deep = match name {
+        "app.json" => 1,
+        "group.json" | "module.json" => 0,
+        _ => return None,
+    };
+    (dir.matches('/').count() <= deep).then_some(dir)
 }
 
 /// Every app, from its folder.
 pub fn apps(repo: &Repo) -> Vec<App> {
     let mut all = Vec::new();
     for file in &repo.files {
-        // A folder of today, or one the crate `folders` reads.
-        let of = |name: &str| file.strip_prefix("nix/modules/")?.strip_suffix(name);
-        let Some(id) = of("/app.json").or_else(|| of("/module.json")) else {
+        let Some(dir) = folder_of("nix/modules/", file) else {
             continue;
         };
-        // One of a group is a folder deeper, and `module.json` knows no groups.
-        let id = match file.ends_with("/app.json") {
-            true => id.rsplit('/').next().unwrap_or(id),
-            false => id,
-        };
-        if !id.contains('/') {
-            let text = repo.text(file);
-            let module: Value = serde_json::from_str(&text).expect("an app.json or module.json");
-            all.push((id.to_string(), module));
-        }
+        let folder = !file.ends_with("/module.json");
+        let module: Value = serde_json::from_str(&repo.text(file)).expect(file);
+        all.push((format!("nix/modules/{dir}/"), folder, module));
     }
     let keys = |m: &Value, key: &str| -> Vec<String> {
         let keys = m[key].as_object().into_iter().flatten();
         keys.map(|(k, _)| k.clone()).collect()
     };
-    let jobs = |m: &Value| [keys(m, "provides"), keys(m, "offers")].concat();
-    let roles: BTreeSet<_> = all.iter().flat_map(|(_, m)| jobs(m)).collect();
-    let app = |(id, m): &(String, Value)| {
+    let offers: BTreeSet<_> = all.iter().flat_map(|(_, _, m)| keys(m, "offers")).collect();
+    let app = |(dir, folder, m): &(String, bool, Value)| {
+        let id = dir.trim_end_matches('/').rsplit('/').next().unwrap_or(dir);
         let mut names = keys(m, "runs");
         // A folder's part is a word inside it, and `<app>-<part>` outside.
-        if m.get("things").is_some() {
+        if *folder {
             for part in names.iter_mut().filter(|part| *part != id) {
                 *part = format!("{id}-{part}");
             }
         }
-        names.extend(
-            m["name"]
-                .as_str()
-                .unwrap_or("")
-                .split(" and ")
-                .map(Into::into),
-        );
-        names.retain(|n| !n.is_empty() && !roles.contains(n));
-        names.push(id.clone());
+        // The old words call two programs `Loki and Alloy`; a folder is one thing.
+        let name = m["name"].as_str().unwrap_or_default();
+        match folder {
+            true => names.push(name.into()),
+            false => names.extend(name.split(" and ").map(Into::into)),
+        }
+        names.retain(|n| !n.is_empty() && !offers.contains(n));
+        names.push(id.into());
         App {
-            id: id.clone(),
+            id: id.into(),
+            dir: dir.clone(),
+            folder: *folder,
             core: matches!(m["kind"].as_str(), Some("infrastructure" | "core")),
             names: Names::new(&names),
         }
     };
     all.iter().map(app).collect()
+}
+
+impl App {
+    /// Its folder, and in a group the group's own files: their lists may name an
+    /// app that is not there.
+    fn owns(&self, file: &str) -> bool {
+        let up = self.dir.trim_end_matches('/').rsplit_once('/');
+        let group = up.map(|(group, _)| group).filter(|g| *g != "nix/modules");
+        let beside = file.rsplit_once('/').map(|(folder, _)| folder);
+        file.starts_with(&self.dir) || (group.is_some() && beside == group)
+    }
 }
 
 /// What finds an app's names.
@@ -127,6 +154,12 @@ impl Names {
         let (mut hints, mut text, mut path) = (Vec::new(), Vec::new(), Vec::new());
         for words in names {
             let name = words.join("[-_ ]?");
+            if words == [A_KIND_OF_MODEL] {
+                hints.push(name.clone());
+                text.push(format!(r"\bmodules[./]{name}\b"));
+                path.push(format!(r"(?:/modules/|/icon-){name}[/.]"));
+                continue;
+            }
             if ORDINARY.contains(&words.concat().as_str()) {
                 hints.extend(["\"", "'", "`", "/", "."].map(|c| format!("{c}{name}")));
                 text.push(format!(r#"["'`/](?i:{name})["'`/]|\bmodules\.{name}\b"#));
@@ -165,20 +198,22 @@ fn read(file: &str) -> bool {
         .iter()
         .any(|end| name.ends_with(end))
         && folder(&["fixtures", "tests"]);
-    READ.iter().any(|r| file.starts_with(r))
-        && !file.starts_with("agent/guards/")
+    !file.starts_with("agent/guards/")
         && !folder(&["generated", "autogenerated", "gen"])
         && !name.contains(".gen.")
-        && !name.contains("lock")
-        && !name.ends_with(".md")
+        && ![".lock", "lock.json", "-lock.yaml"]
+            .iter()
+            .any(|end| name.ends_with(end))
         && !recorded
         && name != "cases.json"
+        // Written by nix/tested/prove.sh, with the words of each app's maker.
+        && file != "nix/tested/list.json"
 }
 
 /// The text without its comments, line for line.
-fn said(file: &str, text: String) -> String {
-    let Some(split) = split(file, &text) else {
-        return text;
+fn said(file: &str, text: &str) -> String {
+    let Some(split) = split(file, text) else {
+        return text.to_string();
     };
     let pairs = text.chars().zip(split.comments.chars());
     pairs
@@ -204,14 +239,16 @@ pub fn folders(repo: &Repo) -> Files {
 fn named_in(repo: &Repo, apps: &[App], files: &[&String]) -> Files {
     let mut found = Files::new();
     for file in files {
-        let text = said(file, repo.text(file));
-        let small = text.to_lowercase();
-        for App { id, names, .. } in apps {
-            let own = file.strip_prefix("nix/modules/");
-            let own = own.and_then(|f| f.strip_prefix(id.as_str()));
-            if own.is_some_and(|f| f.starts_with('/')) {
+        let all = repo.text(file);
+        let code = said(file, &all);
+        let old = READ.iter().any(|r| file.starts_with(r)) && !file.ends_with(".md");
+        let small = all.to_lowercase();
+        for app in apps {
+            if app.owns(file) || !(app.folder || old) {
                 continue;
             }
+            let text = if app.folder { &all } else { &code };
+            let App { id, names, .. } = app;
             let key = || format!("{id}: {file}");
             if names.path.is_match(file.as_str()) {
                 found.entry(key()).or_default().add(0, "the file's name");
@@ -219,7 +256,7 @@ fn named_in(repo: &Repo, apps: &[App], files: &[&String]) -> Files {
             if !names.hints.iter().any(|h| small.contains(h.as_str())) {
                 continue;
             }
-            for m in names.text.find_iter(&text) {
+            for m in names.text.find_iter(text) {
                 let line = text[..m.start()].matches('\n').count();
                 let what = text.lines().nth(line).unwrap_or("");
                 let what: String = what.trim().chars().take(120).collect();
@@ -297,14 +334,33 @@ mod tests {
     fn an_ordinary_word_counts_quoted_or_in_a_path() {
         assert_eq!(hits(&["tv"], "the tv, a tv_show, tvOS, \"tvos\""), 0);
         assert_eq!(hits(&["tv"], "\"tv\" /modules/tv/x modules.tv.enable"), 3);
+        let chat = "\"mode\": \"chat\", modules.chat.enable, nix/modules/chat/app.json";
+        assert_eq!(hits(&["chat"], chat), 2);
     }
 
     #[test]
     fn comments_and_recorded_answers_are_not_read() {
-        let text = said("a.rs", "// seerr\nlet a = \"seerr\"; // seerr\n".into());
+        let text = said("a.rs", "// seerr\nlet a = \"seerr\"; // seerr\n");
         assert_eq!(hits(&["seerr"], &text), 1);
         assert!(!read("agent/deploy/fixtures/apps.json"));
-        assert!(!read("agent/Cargo.lock") && !read("nix/README.md"));
+        assert!(!read("agent/Cargo.lock"));
+        assert!(!read("nix/tested/list.json") && read("nix/tested/prove.sh"));
         assert!(read("nix/tests/parts.nix") && read("ui/public/icon-tv.svg"));
+        assert!(read("agent/src/clock.rs"));
+    }
+
+    #[test]
+    fn a_group_may_name_its_apps_and_they_not_each_other() {
+        let app = App {
+            id: "lamp".into(),
+            core: false,
+            dir: "nix/modules/desk/lamp/".into(),
+            folder: true,
+            names: Names::new(&["lamp".into()]),
+        };
+        assert!(app.owns("nix/modules/desk/lamp/app.json"));
+        assert!(app.owns("nix/modules/desk/group.json"));
+        assert!(!app.owns("nix/modules/desk/chair/app.json"));
+        assert!(!app.owns("nix/modules/lamp.nix"));
     }
 }

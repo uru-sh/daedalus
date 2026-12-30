@@ -56,7 +56,6 @@ reads! {
     "home.photos.immich.v1" Web "/api/server/statistics" [] ["photos","videos","usageBytes","usagePhotos","usageVideos","users"];
     "home.photos.immich.v1" Web "/api/server/version" [] ["version"];
     "home.files.nextcloud.v1" Web "/ocs/v2.php/apps/serverinfo/api/v1/info?format=json" [] ["version","freeBytes","numFiles","storages","users","shares","active","db","php","cache"];
-    "home.tools.stirling.v1" Web "/api/v1/info/status" [] ["version","status"];
     // Media
     "media.library.jellyfin.v1" Web "/System/Info" [] ["version","serverName","pendingRestart"];
     "media.library.jellyfin.v1" Web "/Items/Counts" [] ["counts"];
@@ -93,7 +92,6 @@ reads! {
     "media.downloads.qbittorrent.v1" Service "/api/v2/torrents/info" [] ["transfers","counts"] "qbittorrent.session.v1";
     "media.downloads.qbittorrent.v1" Service "/api/v2/transfer/info" [] ["down","up","sessionDown","sessionUp","connection"] "qbittorrent.session.v1";
     "media.downloads.qbittorrent.v1" Service "/api/v2/sync/maindata" [] ["freeBytes"] "qbittorrent.session.v1";
-    "media.downloads.metube.v1" Web "/history" [] ["queued","pending","done","recent"];
     "media.downloads.tunnel.v1" Tunnel "/v1/publicip/ip" [] ["country"];
     "media.downloads.tunnel.v1" Tunnel "/v1/portforward" [] ["port"];
     "books.downloads.shelfmark.v1" Service "/api/status" [] ["jobs","counts"];

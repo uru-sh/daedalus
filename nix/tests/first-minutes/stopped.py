@@ -182,7 +182,7 @@ with subtest("two windows pick the same app at once: it comes once"):
 
 with subtest("a phone, and one that nobody let in"):
     its = phone()
-    boot = json.loads(by_phone(its["pages"], its["app"] + "/operations/bootstrap", "-H", f"Authorization: Bearer {its['token']}"))
+    boot = home_by_phone(its)
     assert boot["signedIn"] is True, boot
     ip = desk.succeed("ip -4 -o addr show eth1").split()[3].split("/")[0]
     knock(f"{ip}:7788")

@@ -2,7 +2,7 @@
 //! selectors or verb. A transport failure is never a negative acknowledgement.
 use super::{
     wire::{self, Outcome},
-    Api, Capability, ErrorCode,
+    Api, ErrorCode, Part,
 };
 use daedalus_deploy::{
     actions::CancelAnswer,
@@ -14,7 +14,7 @@ impl Api {
     // Check at the typed door too: a stale caller cannot use a claim for
     // another build of the same app.
     fn admitted_build(&self, id: &str, app: &str, sha: &str, starting: bool) -> bool {
-        if self.has(Capability::Root).is_err() {
+        if self.has(Part::Root).is_err() {
             return false;
         }
         let Ok(ledger) = self.deploy_writer() else {
@@ -53,7 +53,7 @@ impl Api {
     }
 
     pub(crate) fn follow_owned_build(&self, run: &str) -> Follow {
-        if self.has(Capability::Root).is_err() {
+        if self.has(Part::Root).is_err() {
             return Follow::Unanswered;
         }
         match self.root_follow(wire::RootFollow {

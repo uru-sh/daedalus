@@ -13,7 +13,7 @@ import { EMPTY, MONO } from '../../../../components/tokens'
 import { Button } from '../../../../components/ui/button'
 import { useAction } from '../../../../components/use-action'
 import { useArmed } from '../../../../components/use-armed'
-import { useVerbRequest } from '../../../../components/verb-request'
+import { asleepSays, useVerbRequest, wentWrong } from '../../../../components/verb-request'
 import type { LifecyclePhase } from '../../../../host/controller/generated'
 import { cn } from '../../../../lib/cn'
 import { errorText } from '../../../../lib/redact'
@@ -52,9 +52,6 @@ function useLifecycle(m: ProviderMachine, waitMs: number) {
   return verb
 }
 
-const failed = (o: ReturnType<typeof useVerbRequest>['outcome']) =>
-  o !== null && o.state !== 'running' && o.state !== 'done' ? o.detail : null
-
 export function LifecycleControls({ m }: { m: ProviderMachine }) {
   // An agent that predates install and power would refuse every one of these;
   // the board's notice says to update it.
@@ -79,7 +76,8 @@ function PowerButton({ m }: { m: ProviderMachine }) {
   // while one is under way.
   if (m.presence === null) return null
   const wanted = running ? 'stop' : 'start'
-  const error = failed(outcome)
+  const error = wentWrong(outcome)
+  const asleep = asleepSays(outcome)
   return (
     <span className="flex items-center gap-2.5">
       <Button
@@ -99,9 +97,9 @@ function PowerButton({ m }: { m: ProviderMachine }) {
           {error}
         </span>
       )}
-      {m.asked?.wanted != null && error === null && (
+      {error === null && (asleep !== null || m.asked?.wanted != null) && (
         <span className="text-note text-muted-foreground">
-          {m.asked.wanted === 'start' ? 'Kept running' : 'Kept stopped'}
+          {asleep ?? (m.asked?.wanted === 'start' ? 'Kept running' : 'Kept stopped')}
         </span>
       )}
     </span>
@@ -143,7 +141,8 @@ function InstallControl({ m }: { m: ProviderMachine }) {
   const behind = m.update?.behind ?? 0
   // An install the agent did not find the record of cannot be upgraded by it.
   const unmanaged = installed && m.managed !== null && m.managed.install === null
-  const error = failed(outcome)
+  const error = wentWrong(outcome)
+  const asleep = asleepSays(outcome)
   const phase = m.managed?.lifecycle?.phase
 
   if (latest === null) {
@@ -177,6 +176,7 @@ function InstallControl({ m }: { m: ProviderMachine }) {
           {error}
         </p>
       )}
+      {asleep !== null && <p className={RESTART_STATE}>{asleep}</p>}
       {offer &&
         (armed ? (
           <ArmedConfirm

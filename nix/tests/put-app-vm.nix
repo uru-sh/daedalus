@@ -129,6 +129,8 @@ in
         PORT = config.fleet.daedalus.controllerPort;
       }
     )
+    + builtins.readFile ./home-and-studio.py
+    + "\n\n"
     + builtins.readFile ./memos-on-studio.py
     + "\n\n"
     + builtins.readFile asks;

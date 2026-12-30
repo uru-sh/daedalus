@@ -11,7 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::allow::{Allow, Entry};
+use crate::core::allow::{Allow, Offer};
 use crate::core::facts::Facts;
 use crate::core::shared::Shared;
 use crate::core::state::State;
@@ -171,10 +171,10 @@ fn without_facts(mut allow: crate::core::allow::View) -> crate::core::allow::Vie
 /// list itself. Every field is named here, so a new one is decided too.
 pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
     let all = document(shared);
-    if allow.permits(Entry::State) {
+    if allow.permits(Offer::State) {
         return all;
     }
-    let updates = allow.permits(Entry::Updates);
+    let updates = allow.permits(Offer::Updates);
     StatusDocument {
         agent: all.agent,
         version: all.version,
@@ -195,7 +195,7 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
         restart_pending: false,
         policy: all.policy,
         claude: all.claude.filter(|_| {
-            allow.permits(Entry::ClaudeSessions) || allow.permits(Entry::RemoteControl)
+            allow.permits(Offer::ClaudeSessions) || allow.permits(Offer::RemoteControl)
         }),
         tray: Tray::default(),
         claude_restart_requested: false,
@@ -204,11 +204,11 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
             operator: None,
             ..all.settings
         },
-        santree: all.santree.filter(|_| allow.permits(Entry::Santree)),
-        runners: all.runners.filter(|_| allow.permits(Entry::Runners)),
-        tools: all.tools.filter(|_| allow.permits(Entry::Tools)),
-        containers: all.containers.filter(|_| allow.permits(Entry::Apps)),
-        front: all.front.filter(|_| allow.permits(Entry::Apps)),
+        santree: all.santree.filter(|_| allow.permits(Offer::Santree)),
+        runners: all.runners.filter(|_| allow.permits(Offer::Builds)),
+        tools: all.tools.filter(|_| allow.permits(Offer::Tools)),
+        containers: all.containers.filter(|_| allow.permits(Offer::Apps)),
+        front: all.front.filter(|_| allow.permits(Offer::Apps)),
         allow: without_facts(all.allow),
         controller: None,
         state: State::default(),

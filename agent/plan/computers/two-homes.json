@@ -15,7 +15,6 @@
   "homes": {
     "settings": {"home": "flat", "number": 1},
     "sign-in": {"home": "flat", "number": 1},
-    "builds": {"home": "flat", "number": 1},
     "database/flat": {"home": "flat", "number": 1},
     "door/flat": {"home": "flat", "number": 1},
     "door/cabin": {"home": "cabin", "number": 1},

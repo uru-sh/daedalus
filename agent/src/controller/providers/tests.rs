@@ -7,10 +7,7 @@ fn hello() -> Hello {
         node_id: ID.into(),
         os: "windows".into(),
         arch: "x86_64".into(),
-        capabilities: vec![
-            Capability::ProvidersLifecycle,
-            Capability::ProvidersResidency,
-        ],
+        offers: vec!["models".into()],
         ..Default::default()
     }
 }
@@ -166,7 +163,7 @@ fn policy_and_outcome_reads_do_not_require_an_active_connection() {
         Plan::Notes(None)
     );
     let mut old = hello();
-    old.capabilities.clear();
+    old.offers.clear();
     assert!(plan(power(), Some(&view(&old)), REQUEST.into(), None).is_err());
     old = hello();
     old.node_id = REQUEST.into();

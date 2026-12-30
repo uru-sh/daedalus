@@ -23,9 +23,11 @@ use crate::core::shared::Shared;
 use crate::identity::{digest, format_fingerprint};
 use crate::link::Way;
 
+mod before;
 mod models;
 mod notes;
 mod orders;
+mod stranger;
 mod visits;
 mod who;
 
@@ -591,6 +593,14 @@ fn shared() -> Arc<Shared> {
         Shutdown::new(),
     ))
 }
+fn facts() -> crate::core::facts::Facts {
+    crate::core::facts::Facts {
+        os: "linux".into(),
+        arch: "x86_64".into(),
+        os_name: "Test OS".into(),
+        ..Default::default()
+    }
+}
 /// One connection of `id`, as its loop makes it; `line`: with a line's file.
 fn attempt(world: &World, id: &Identity, at: SocketAddr, line: bool) -> (Arc<Shared>, Shutdown) {
     use crate::node::link::{connect_once, hello_of, Cadence, Target};
@@ -598,7 +608,11 @@ fn attempt(world: &World, id: &Identity, at: SocketAddr, line: bool) -> (Arc<Sha
     let dir = world.dir.join("attempt");
     std::fs::create_dir_all(&dir).unwrap();
     if line {
-        shared.link.line.open(dir.clone(), id.clone());
+        let files = Files(dir.join(crate::line::FILE));
+        shared
+            .link
+            .line
+            .open(Arc::new(files), id.clone(), Who::Computer);
         shared.link.who.open(&dir);
     }
     let target = Target {
@@ -606,15 +620,9 @@ fn attempt(world: &World, id: &Identity, at: SocketAddr, line: bool) -> (Arc<Sha
         found_via: crate::link::FoundVia::Config,
         pin: pin(&world.home),
     };
-    let facts = crate::core::facts::Facts {
-        os: "linux".into(),
-        arch: "x86_64".into(),
-        os_name: "Test OS".into(),
-        ..Default::default()
-    };
     let (id, linked, ends) = (id.clone(), shared.clone(), stop.clone());
     std::thread::spawn(move || {
-        let hello = hello_of(&Config::default(), &id, &facts);
+        let hello = hello_of(&Config::default(), &id, &facts());
         let client = crate::link::tls::Client::new(&id).unwrap();
         let (config, cadence) = (dir.join("config.toml"), Cadence::default());
         connect_once(&target, &client, hello, &linked, &ends, &config, &cadence)
@@ -680,8 +688,7 @@ fn a_new_agent_stays_linked_to_a_home_from_before_the_line() {
         policy: None,
         pairing: None,
         app_url: None,
-        jobs: vec![],
-        line_beats: false,
+        phone_line: false,
     };
     let (asked, asking) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -765,12 +772,12 @@ fn only_a_computer_of_the_home_has_a_line_and_only_while_it_is_one() {
     node.wait("way", "direct", 20);
 
     // A stranger that learned how the home is called.
-    let known = std::fs::read(world.dir.join("node").join(crate::node::line::FILE)).unwrap();
+    let known = std::fs::read(world.dir.join("node").join(crate::line::FILE)).unwrap();
     let mut known: serde_json::Value = serde_json::from_slice(&known).unwrap();
     known["address_key"] = hex::encode(*Identity::generate().seed()).into();
     let theirs = world.dir.join("stranger");
     std::fs::create_dir_all(&theirs).unwrap();
-    std::fs::write(theirs.join(crate::node::line::FILE), known.to_string()).unwrap();
+    std::fs::write(theirs.join(crate::line::FILE), known.to_string()).unwrap();
     let evil = world.node("stranger", &stranger, NOWHERE);
     std::thread::sleep(Duration::from_secs(4));
     assert_eq!(evil.all("way"), ["none"]);
@@ -818,8 +825,9 @@ fn a_relay_that_delays_changes_or_drops_is_no_more_than_a_bad_network() {
 
     // Nothing arrives, and nobody says so: the way of before takes over.
     to(DROP);
+    // The link may still be falling from what was changed: first something is lost.
+    until("dropped", 20, || world.touched.load(Ordering::Relaxed) > 0);
     let fell = node.wait("way", "address", 40);
-    assert!(world.touched.load(Ordering::Relaxed) > 0);
     to(PASS);
     let back = node.wait("way", "relay", 90);
     println!("the way of before after {fell:?}, the relay again after {back:?}");

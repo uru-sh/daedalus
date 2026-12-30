@@ -8,6 +8,7 @@ use crate::names::{self, Name, Part};
 use crate::parts;
 use crate::places::own_name;
 use crate::rows::{self, Home};
+use daedalus_folders::offers;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -21,9 +22,9 @@ pub struct Input {
     pub home: Home,
     /// The manifests of the apps, and of what they need, by ID.
     pub modules: BTreeMap<String, Value>,
-    /// Which module does what on this machine: role -> module.
+    /// Who does what on this machine: offer -> module.
     #[serde(default)]
-    pub roles: BTreeMap<String, String>,
+    pub offers: BTreeMap<String, String>,
     /// What runs on this machine, by ID.
     pub apps: BTreeMap<String, Choices>,
 }
@@ -56,6 +57,10 @@ pub struct Choices {
 
 /// What a secret goes by in its own file, when no container is handed it.
 const VALUE: &str = "VALUE";
+
+/// The secret an app says who it is with, to the home. It says that alone: what
+/// the app may ask for is the home's to know.
+const APP: &str = "app";
 
 /// The machine's plan, or every reason there is none.
 pub fn resolve(input: &Input) -> Result<Plan, Vec<String>> {
@@ -366,10 +371,10 @@ impl Resolver<'_> {
         let machine = &self.input.machine;
         let mut without = BTreeMap::new();
         for (need, n) in records(&m["needs"]) {
-            let Some(role) = n["role"].as_str() else {
+            let Some(offer) = n["offer"].as_str() else {
                 continue;
             };
-            let (met, why) = match role {
+            let (met, why) = match offer {
                 "database" => (
                     self.database().is_some(),
                     format!(
@@ -381,7 +386,7 @@ impl Resolver<'_> {
                     format!("{name} cannot run without mail, and this home sends none. Set mail up first"),
                 ),
                 // It opens on its own computer, whatever else there is.
-                "ingress" => continue,
+                offers::DOOR => continue,
                 // Only an app that asks it who somebody is needs its address;
                 // the gate in front of the others is `app`'s to check.
                 "sign-in"
@@ -394,9 +399,9 @@ impl Resolver<'_> {
                     self.issuer().is_some(),
                     format!("{name} cannot run without the home's sign-in, which has no address yet. Give it a name under a domain of yours first"),
                 ),
-                "ai-gateway" if self.here.models => continue,
+                offers::MODELS if self.here.models => continue,
                 _ => (
-                    self.provider(role).is_some(),
+                    self.provider(offer).is_some(),
                     format!(
                         "{name} cannot run without {need}, and nothing on {machine} does that. {}",
                         n["reason"].as_str().unwrap_or_default()
@@ -424,15 +429,15 @@ impl Resolver<'_> {
     }
 
     /// What does this on this machine, as its own manifest offers it.
-    fn provider(&self, role: &str) -> Option<&Value> {
-        let module = self.input.roles.get(role)?;
-        self.modules.get(module.as_str())?["provides"].get(role)
+    fn provider(&self, offer: &str) -> Option<&Value> {
+        let module = self.input.offers.get(offer)?;
+        self.modules.get(module.as_str())?["offers"].get(offer)
     }
 
     /// The name its container has beside the others.
-    fn offered(&self, role: &str) -> Option<String> {
-        let module = self.input.roles.get(role)?;
-        let run = self.provider(role)?["run"].as_str()?;
+    fn offered(&self, offer: &str) -> Option<String> {
+        let module = self.input.offers.get(offer)?;
+        let run = self.provider(offer)?["run"].as_str()?;
         Some(parts::container(
             module,
             run,
@@ -443,13 +448,13 @@ impl Resolver<'_> {
     /// The run and port behind one of the app's needs. Nothing, where the need
     /// is not met: `without` has said so.
     fn peer(&mut self, need: &str) -> Option<(String, u16)> {
-        let role = manifest::role(self.m, &need.into())?;
-        let offer = self.provider(role)?;
-        let (run, port) = (self.offered(role), number(&offer["port"]));
+        let offer = manifest::offer_of(self.m, &need.into())?;
+        let made = self.provider(offer)?;
+        let (run, port) = (self.offered(offer), number(&made["port"]));
         match (run, port) {
             (Some(run), Some(port)) => Some((run, port)),
             _ => self.refuse(format!(
-                "needs.{need}: what does it here does not say where it answers (provides.{role})"
+                "needs.{need}: what does it here does not say where it answers (offers.{offer})"
             )),
         }
     }
@@ -560,18 +565,18 @@ impl Resolver<'_> {
 
     fn given(&mut self, need: &str, gives: &str) -> Option<Vec<Piece>> {
         let one = |v: String| Some(vec![Piece::Text(v)]);
-        let role = manifest::role(self.m, &need.into())?;
+        let offer = manifest::offer_of(self.m, &need.into())?;
         if gives == "on" {
-            let met = match role {
+            let met = match offer {
                 "database" => self.database().is_some(),
                 "mail" => self.home.mail.is_some(),
                 "sign-in" => self.issuer().is_some(),
-                "ai-gateway" if self.here.models => true,
-                _ => self.provider(role).is_some(),
+                offers::MODELS if self.here.models => true,
+                _ => self.provider(offer).is_some(),
             };
             return met.then(|| vec![Piece::Text("true".into())]);
         }
-        match (role, gives) {
+        match (offer, gives) {
             ("mail", "password") => {
                 self.home.mail.as_ref()?;
                 Some(vec![self.password(need, Source::Mail)])
@@ -584,28 +589,33 @@ impl Resolver<'_> {
                     _ => mail.sender.clone(),
                 })
             }
-            ("ai-gateway", _) if self.here.models => match gives {
+            (offers::MODELS, _) if self.here.models => match gives {
+                "password" if self.m["secrets"].get(APP).is_some() => {
+                    let why = format!(
+                        "{}: secrets.{APP}: the home knows an app by the secret of that name. Call this one something else",
+                        self.name()
+                    );
+                    self.refuse(why)
+                }
                 "password" => {
-                    // One of its own: what else is made for the app says
-                    // nothing to the home.
                     self.secrets.insert(
-                        need.into(),
+                        APP.into(),
                         Secret {
                             source: Source::Generated,
                             variable: Some(VALUE.into()),
                             restarts: false,
                         },
                     );
-                    self.models = Some(need.into());
-                    let secret = need.into();
+                    self.models = Some(APP.into());
+                    let secret = APP.into();
                     Some(vec![Piece::Secret { secret }])
                 }
                 "host" => one("127.0.0.1".into()),
                 "port" => one(MODELS.to_string()),
                 _ => one(format!("http://127.0.0.1:{MODELS}")),
             },
-            ("ai-gateway", "password") => {
-                self.provider(role)?;
+            (offers::MODELS, "password") => {
+                self.provider(offer)?;
                 let why = format!(
                     "{} asks the models of a home without a server, and here another app passes them on. Use one that is made for it, like Open WebUI",
                     self.name()
@@ -906,15 +916,15 @@ impl Resolver<'_> {
 
     fn wait(&mut self, run: &str, need: &Value) -> Option<Wait> {
         let (other, port) = self.peer(need.as_str()?)?;
-        let role = manifest::role(self.m, need)?;
-        match self.provider(role).and_then(|o| text(&o["path"])) {
+        let offer = manifest::offer_of(self.m, need)?;
+        match self.provider(offer).and_then(|o| text(&o["path"])) {
             Some(path) => Some(Wait {
                 run: other,
                 port,
                 path,
             }),
             None => self.refuse(format!(
-                "runs.{run}.waitsFor: {other} does not say which path answers when it is ready (provides.{role}.path)"
+                "runs.{run}.waitsFor: {other} does not say which path answers when it is ready (offers.{offer}.path)"
             )),
         }
     }
@@ -1026,7 +1036,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// The last two are in their folders' own words (folder.rs), and not of the catalog.
+    /// The last two are not of the catalog.
     const APPS: [&str; 12] = [
         "calibre-web",
         "cleanuparr",
@@ -1045,6 +1055,7 @@ mod tests {
     /// A site with every app of the catalog that is only data.
     fn site() -> Value {
         let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/modules");
+        let folders = crate::folder::tests::once();
         let mut modules = Map::new();
         let mut images = Map::new();
         let mut apps = Map::new();
@@ -1052,6 +1063,7 @@ mod tests {
             let m = match id {
                 "notes" => crate::folder::tests::notes(),
                 "badge" => crate::folder::tests::badge(),
+                _ if folders.contains_key(id) => folders[id].clone(),
                 _ => {
                     let source = std::fs::read_to_string(catalog.join(id).join("module.json"));
                     manifest::parse(id, &source.unwrap()).unwrap()
@@ -1080,21 +1092,21 @@ mod tests {
             modules.insert(id.into(), m);
         }
         // What other apps here need: the manifests alone, by what they do.
-        let mut roles = Map::new();
+        let mut offers = Map::new();
         for id in ["app-db", "tv"] {
             let source = std::fs::read_to_string(catalog.join(id).join("module.json")).unwrap();
             modules.insert(id.into(), manifest::parse(id, &source).unwrap());
         }
         for (id, m) in &modules {
-            for (role, _) in records(&m["provides"]) {
-                roles.insert(role.clone(), json!(id));
+            for (offer, _) in records(&m["offers"]) {
+                offers.insert(offer.clone(), json!(id));
             }
         }
         apps["metube"]["owners"] = json!({"downloads": "person:alice"});
         apps["n8n"]["settings"] = json!({"oidcHook": {"rev": "0".repeat(40), "hash": format!("sha256-{}=", "A".repeat(43))}});
         let row = json!({"home": "box", "number": 1});
         let mut homes = Map::new();
-        for thing in ["settings", "sign-in", "builds", "database/box", "door/box"] {
+        for thing in ["settings", "sign-in", "database/box", "door/box"] {
             homes.insert(thing.into(), row.clone());
         }
         let mut addresses = Map::new();
@@ -1124,7 +1136,7 @@ mod tests {
                 "mail": {"host": "smtp.example.org", "port": 587, "sender": "box@example.org"},
             },
             "modules": modules,
-            "roles": roles,
+            "offers": offers,
             "apps": apps,
         })
     }
@@ -1306,19 +1318,19 @@ mod tests {
                 "metube: runs.metube.ports needs a module with its own code",
             ),
             (
-                "/roles/requests",
+                "/offers/requests",
                 Value::Null,
                 "janitorr: Janitorr cannot run without requests, and nothing on box does that. Janitorr stops when nothing answers for requests.",
             ),
             (
-                "/modules/seerr/provides/requests/path",
+                "/modules/seerr/offers/requests/path",
                 Value::Null,
-                "janitorr: runs.janitorr.waitsFor: seerr does not say which path answers when it is ready (provides.requests.path)",
+                "janitorr: runs.janitorr.waitsFor: seerr does not say which path answers when it is ready (offers.requests.path)",
             ),
             (
-                "/modules/seerr/provides/requests",
+                "/modules/seerr/offers/requests",
                 json!({}),
-                "janitorr: needs.requests: what does it here does not say where it answers (provides.requests)",
+                "janitorr: needs.requests: what does it here does not say where it answers (offers.requests)",
             ),
             (
                 "/apps/nothing",
@@ -1526,18 +1538,27 @@ mod tests {
     #[test]
     fn an_app_asks_the_home_s_models_with_a_secret_of_its_own() {
         let need =
-            json!({"role": "ai-gateway", "version": 1, "missing": "block", "reason": "It talks."});
-        let need = ("/modules/ryot/needs/models", need);
+            json!({"offer": "models", "version": 1, "missing": "block", "reason": "It talks."});
+        let [asks, own] = ["needs/models", "secrets/app"].map(|p| format!("/modules/ryot/{p}"));
+        let need = (asks.as_str(), need);
         let here = ("/home/computers/box/models", json!(true));
         let url = asked("@need.models.url@/v1", &[need.clone(), here.clone()]).unwrap();
         let said = serde_json::to_value(&url.runs["ryot"].environment["A"]).unwrap();
         assert_eq!(said, json!("http://127.0.0.1:7790/v1"));
 
-        let app = asked("@need.models.password@", &[need.clone(), here]).unwrap();
-        assert_eq!(app.asks_models(), Some(("models", vec!["ryot"])));
-        let secret = &app.secrets["models"];
+        let app = asked("@need.models.password@", &[need.clone(), here.clone()]).unwrap();
+        assert_eq!(app.asks_models(), Some(("app", vec!["ryot"])));
+        let secret = &app.secrets["app"];
         assert_eq!(secret.source, Source::Generated);
         assert_eq!(secret.variable.as_deref(), Some("VALUE"));
+
+        let mine = (
+            own.as_str(),
+            json!({"source": "generated", "variable": "KEY"}),
+        );
+        let taken = [need.clone(), here, mine];
+        let why = asked("@need.models.password@ @secret.app@", &taken).unwrap_err();
+        assert!(why[0].contains("the home knows an app by"), "{why:?}");
 
         let why = asked("@need.models.password@", &[need]).unwrap_err();
         assert!(why[0].contains("models"), "{why:?}");
@@ -1547,7 +1568,7 @@ mod tests {
     #[test]
     fn each_name_has_its_value() {
         let port = json!({"type": "integer", "scope": "box", "label": "x", "default": 7});
-        let films = json!({"role": "films", "version": 1, "missing": "block", "reason": "x"});
+        let films = json!({"offer": "films", "version": 1, "missing": "block", "reason": "x"});
         let more = [
             ("/modules/ryot/settings/port", port),
             ("/modules/ryot/needs/films", films),
@@ -1838,7 +1859,7 @@ mod tests {
 
     #[test]
     fn only_the_part_with_the_page_uses_another_app() {
-        let needs = json!({"library": {"role": "films", "version": 1, "missing": "block", "reason": "It plays."}});
+        let needs = json!({"library": {"offer": "films", "version": 1, "missing": "block", "reason": "It plays."}});
         let peer = |run: &str| {
             let path = format!("/runs/{run}/environment/A");
             with_board(&[

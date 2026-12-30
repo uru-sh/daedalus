@@ -9,7 +9,7 @@ import type { FeatureDef, FeatureMachine, Placement } from '../../../lib/operati
 import { HERE } from '../../../lib/places'
 import { useShown } from '../../../lib/shown'
 import { saveNodePolicyFn } from '../../../server/nodes'
-import { Jobs } from '../../server/jobs'
+import { Duties } from '../../server/duties'
 import { deviceTo } from '../../shell/open'
 import { Button } from '../../ui/button'
 import { Switch } from '../../ui/switch'
@@ -278,7 +278,7 @@ export function Roles({
         )}
       </Group>
       <Group title={HERE.label} place="computers/roles#Home computer">
-        {machines?.here != null && <Jobs holds={machines.here.holds} />}
+        {machines?.here != null && <Duties duties={machines.here.duties} />}
         {placement.features
           .filter((f) => f.scope === 'box')
           .map((f) => (

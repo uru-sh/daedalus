@@ -90,7 +90,7 @@ fn trust_document(
 
 impl Api {
     pub(crate) fn github_committed(&self) -> Result<Option<SiteGithub>, ApiError> {
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         let read = read_site(self.site_dir()?)?;
         read.committed
             .map(|v| github(&v).ok_or_else(refused))
@@ -100,7 +100,7 @@ impl Api {
     /// Read the revision first. The caller retries the entire decision, not
     /// just a stale replacement list, after a conflicting edit.
     pub(crate) fn github_trust(&self) -> Result<(i64, SiteGithub), ApiError> {
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         let (_, revision) = draft_revision(&open_store()?)?;
         let site: Value =
             serde_json::from_str(&self.apply_site()?.desired).map_err(|_| refused())?;
@@ -114,7 +114,7 @@ impl Api {
         list: &[TrustedAccount],
         actor: &str,
     ) -> Result<bool, ApiError> {
-        self.has(Capability::SiteDraft)?;
+        self.has(Part::Settings)?;
         let _guard = publication::lock()?;
         let mut store = open_store()?;
         let (current, now) = draft_revision(&store)?;
@@ -209,8 +209,8 @@ impl Api {
         (file, ciphertext): (&str, &str),
         site: impl FnOnce(&Value) -> Result<Result<Option<Value>, String>, ApiError>,
     ) -> Result<Result<String, String>, ApiError> {
-        self.has(Capability::Root)?;
-        self.has(Capability::ApplyRunner)?;
+        self.has(Part::Root)?;
+        self.has(Part::Settings)?;
         let _guard = publication::lock()?;
         let mut store = open_store()?;
         let g = self.gather(&store)?;

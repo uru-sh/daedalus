@@ -97,7 +97,7 @@ fn the_home_asks_a_computers_models_and_its_owner_has_the_last_word() {
     server.set_nonblocking(false).unwrap();
 
     // Allowed again, and an agent that does not know what is asked says so.
-    with.tell("allow providers");
+    with.tell("allow models");
     ask(&mut home, "model/9");
     home.wait("model", "Some(Unknown)", 10);
     ask(&mut home, talk::MODEL);

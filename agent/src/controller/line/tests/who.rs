@@ -241,14 +241,14 @@ fn a_computer_away_for_weeks_finds_back() {
     home.tell(&list(&[&id]));
     let node = world.node("a", &id, &world.at());
     node.wait("way", "relay", 30);
-    let file = world.dir.join("a").join(crate::node::line::FILE);
+    let file = world.dir.join("a").join(crate::line::FILE);
     let pass = |file: &Path| {
-        let known = Kept::load(file).home.unwrap();
+        let known = Kept::load(&Files(file.into())).home.unwrap();
         let server = world.url.split_once("://").unwrap().1;
         Pass::open_ended(known.relays[0].pass.as_ref().unwrap(), server, unix()).unwrap()
     };
     until("a pass", 10, || {
-        Kept::load(&file)
+        Kept::load(&Files(file.clone()))
             .home
             .is_some_and(|h| h.relays.iter().any(|r| r.pass.is_some()))
     });
@@ -370,7 +370,7 @@ fn of_two_that_hold_the_settings_one_is_left_as_soon_as_they_hear() {
     // `b` hears the second one, and then happens on the first. It knows no line:
     // that would lead it to its own home, wherever it is.
     let no_line = || {
-        let _ = std::fs::remove_file(world.dir.join("b").join(crate::node::line::FILE));
+        let _ = std::fs::remove_file(world.dir.join("b").join(crate::line::FILE));
     };
     no_line();
     let with_b = world.node("b", &b, &at);

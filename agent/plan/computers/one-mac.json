@@ -13,7 +13,6 @@
   "homes": {
     "settings": {"home": "studio", "number": 1},
     "sign-in": {"home": "studio", "number": 1},
-    "builds": {"home": "studio", "number": 1},
     "database/studio": {"home": "studio", "number": 1},
     "door/studio": {"home": "studio", "number": 1},
     "stirling-pdf": {"home": "studio", "number": 1},

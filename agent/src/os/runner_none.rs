@@ -1,5 +1,5 @@
 //! GitHub's runner on an OS the agent does not run it on yet: every call
-//! refuses, and the capability is not offered (api/mod.rs).
+//! refuses, and `builds` is not offered (api/mod.rs).
 
 use std::path::{Path, PathBuf};
 

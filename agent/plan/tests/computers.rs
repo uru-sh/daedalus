@@ -1,13 +1,15 @@
 //! The plan of three apps on four computers (computers/README.md). What it cannot do yet is in computers/not-yet.json.
 
 use daedalus_plan::document::{Kind, Who};
-use daedalus_plan::manifest;
 use daedalus_plan::places::{self, Place, Places};
 use daedalus_plan::resolve::{resolve, Input};
+use daedalus_plan::{folder, manifest};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+
+mod folders;
 
 const HOMES: [&str; 4] = ["this-server", "one-mac", "two-homes", "strangers-linux"];
 
@@ -82,6 +84,9 @@ fn home(name: &str) -> Home {
 }
 
 fn module(id: &str) -> Value {
+    if let Some(folder) = folder::manifests(&mut folders::index()).remove(id) {
+        return folder;
+    }
     let source = read(&format!("../../nix/modules/{id}/module.json"));
     manifest::parse(id, &source).unwrap()
 }
@@ -140,7 +145,7 @@ fn input(home: &Home, id: &str, m: &Value) -> Value {
         "machine": home.homes[id].home,
         "home": rows,
         "modules": {id: m, "app-db": module("app-db")},
-        "roles": {"database": "app-db"},
+        "offers": {"database": "app-db"},
         "apps": {id: {"entered": entered, "owners": owners}},
     })
 }
@@ -339,7 +344,7 @@ fn the_descriptions_are_true() {
         for (id, app) in &h.apps {
             let m = module(id);
             let needs: BTreeSet<_> = records(&m["needs"])
-                .filter_map(|(_, n)| match n["role"].as_str() {
+                .filter_map(|(_, n)| match n["offer"].as_str() {
                     Some("database") => Some("postgres".to_string()),
                     Some("mail") => Some("mail".to_string()),
                     _ => None,

@@ -15,7 +15,7 @@ import { placeOf } from '../lib/places'
 import { SETTINGS_TABS, type SettingsTab } from '../lib/settings-tabs'
 import { fetchCatalog } from '../server/catalog'
 import { fetchNetworkDraft, fetchNetworkEffective } from '../server/connectivity'
-import { fetchAccounts, fetchRoles } from '../server/infrastructure'
+import { fetchAccounts, fetchOffers } from '../server/infrastructure'
 import { fetchModuleSwitches } from '../server/modules'
 import { fetchDates } from '../server/runs'
 import {
@@ -111,7 +111,7 @@ export const Route = createFileRoute('/settings')({
   // shows them.
   loader: async ({ deps }) => {
     const general = !isTab(deps.tab) || deps.tab === 'general'
-    const [theme, settings, edit, timezones, githubApp, mcpTokens, roles, accounts, catalog] =
+    const [theme, settings, edit, timezones, githubApp, mcpTokens, offers, accounts, catalog] =
       await Promise.all([
         known('settings/theme', fetchTheme),
         known('settings/box', fetchBoxSettings),
@@ -127,7 +127,7 @@ export const Route = createFileRoute('/settings')({
         // The controller's reads of the manifests (wave 6.6.4): null from Node,
         // which hides Infrastructure, and Accounts' "Used by" rows, until
         // `roles.list` and `accounts.list` run in Rust.
-        known('settings/roles', fetchRoles),
+        known('settings/offers', fetchOffers),
         known('settings/accounts', fetchAccounts),
         // The catalog's entries, for Infrastructure's Other modules (what the
         // catalog does not switch): one export read on the controller.
@@ -140,7 +140,7 @@ export const Route = createFileRoute('/settings')({
       timezones,
       githubApp,
       mcpTokens,
-      roles,
+      offers,
       accounts,
       catalog,
       // Four export reads and the site draft, for the tabs that draw the switches.

@@ -49,7 +49,7 @@ export const useSources = live(fetchSources, 60_000)
 /** The month behind: what did not answer, each address's days, the machine's last day. */
 export const useBroke = live(fetchBroke, 300_000)
 export const useUpdates = tab<UpdatesData>('system', 'updates', 60_000)
-/** This computer as it stands in the list of all: the jobs it does for the others. */
+/** This computer as it stands in the list of all, with its duties. */
 export const useHere = live(async () => (await fetchMachinesFn()).here, 300_000)
 /** As much of what happened as one answer holds. */
 export const useManyEvents = live(() => fetchActivity({ data: { limit: 200 } }), 300_000)

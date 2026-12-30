@@ -21,7 +21,7 @@ use std::sync::Mutex;
 
 use anyhow::{bail, Result};
 
-use crate::core::allow::{Allow, Entry};
+use crate::core::allow::{Allow, Offer};
 use crate::core::config::{self, Config, ALLOW_VERSION};
 use crate::core::shared::Shared;
 use crate::node::checks;
@@ -60,14 +60,14 @@ fn before(list: Option<&[String]>, joined: bool, apps: bool) -> Vec<String> {
     let mut out: Vec<String> = match list {
         Some(l) => l.to_vec(),
         None if !joined => vec![],
-        None => Entry::all()
-            .filter(|e| !Entry::NEW.contains(e) && *e != Entry::Inventory)
+        None => Offer::all()
+            .filter(|e| !Offer::NEW.contains(e) && *e != Offer::Inventory)
             .map(|e| e.name().to_string())
             .collect(),
     };
     if joined {
-        for e in Entry::NEW {
-            if (e != Entry::Apps || apps) && !out.iter().any(|n| n == e.name()) {
+        for e in Offer::NEW {
+            if (e != Offer::Apps || apps) && !out.iter().any(|n| n == e.name()) {
                 out.push(e.name().into());
             }
         }
@@ -76,7 +76,7 @@ fn before(list: Option<&[String]>, joined: bool, apps: bool) -> Vec<String> {
 }
 
 /// Switch `entry` in the config.toml at `path`.
-pub fn set_at(path: &Path, entry: Entry, on: bool) -> Result<()> {
+pub fn set_at(path: &Path, entry: Offer, on: bool) -> Result<()> {
     let _one = EDIT.lock_ok();
     let cfg = config::load_at(path)?;
     if cfg.allow_version < ALLOW_VERSION {
@@ -92,7 +92,7 @@ pub fn set_at(path: &Path, entry: Entry, on: bool) -> Result<()> {
 
 /// Whether `entry` may be switched on here: the computer has it to give, and
 /// what it needs (node/checks/). One that is on already stays so.
-pub fn may(path: &Path, entry: Entry) -> Result<()> {
+pub fn may(path: &Path, entry: Offer) -> Result<()> {
     if !entry.offered() {
         bail!("this computer has no \"{}\" to switch on", entry.label());
     }
@@ -106,7 +106,7 @@ pub fn may(path: &Path, entry: Entry) -> Result<()> {
 }
 
 /// `allow.set`: the file, then the running service.
-pub fn switch(shared: &Shared, path: &Path, entry: Entry, on: bool) -> Result<()> {
+pub fn switch(shared: &Shared, path: &Path, entry: Offer, on: bool) -> Result<()> {
     if on {
         may(path, entry)?;
     }
@@ -147,7 +147,7 @@ fn take(shared: &Shared, allow: Allow) {
     }
     shared.settings.set_allow(allow.clone());
     apps_follow(&allow);
-    if allow.permits(Entry::Apps) && !before.permits(Entry::Apps) {
+    if allow.permits(Offer::Apps) && !before.permits(Offer::Apps) {
         shared.containers.switched();
     }
     shared.link.again();
@@ -159,7 +159,7 @@ pub fn apps_follow(allow: &Allow) {
     if cfg!(test) || !crate::os::containers::SUPPORTED {
         return;
     }
-    let on = allow.permits(Entry::Apps);
+    let on = allow.permits(Offer::Apps);
     if on != crate::node::containers::switched_on() {
         if let Err(e) = crate::node::containers::switch(on) {
             tracing::error!(error = %e, on, "allow: the apps' switch did not follow");

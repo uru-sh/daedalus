@@ -57,7 +57,7 @@ let
   changed = a: b: lib.filter (u: text a u != text b u) hosts;
   # Who lists the apps: what watches them.
   lists = changed (with' [ { fleet.ownNetworks = false; } ]) off;
-  door = before.fleet.offers.ingress.run;
+  door = before.fleet.offers.door.run;
   database = before.fleet.offers.database.run;
 in
 assert lib.assertMsg (failures after == [ ]) (toString (failures after));

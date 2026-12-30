@@ -26,7 +26,8 @@
             "MEMOS_DSN": "postgresql://memos:only-in-this-test@memos-database:5432/memos?sslmode=disable"
           },
           "mounts": [{"folder": "files", "target": "/var/opt/memos"}],
-          "dependsOn": ["database"]
+          "dependsOn": ["database"],
+          "limits": {"memoryMb": 512}
         }
       },
       "addresses": {"web": {"run": "memos", "port": 5230, "health": "/healthz"}},

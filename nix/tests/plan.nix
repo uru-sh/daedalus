@@ -15,9 +15,12 @@ let
   app = document.apps.metube;
   with' = change: lib.recursiveUpdate document { apps.metube = change; };
   # What no manifest word asks for yet, rendered.
-  rendered =
+  rendered = render false { swapMb = 640; };
+  render =
+    compresses: limits:
     nixos.render
       {
+        inherit compresses;
         mkRootlessContainer = x: x;
         mkDotenvSecret = file: { inherit file; };
         inherit pkgs;
@@ -77,14 +80,17 @@ let
             secrets = [ "env" ];
             limits = {
               memoryMb = 512;
-              swapMb = 512;
               cpus = 2;
               pids = 256;
-            };
+            }
+            // limits;
           };
         }
       );
-  container = rendered.virtualisation.oci-containers.containers.metube;
+  optionsOf =
+    compresses: limits:
+    (render compresses limits).virtualisation.oci-containers.containers.${id}.extraOptions;
+  container = rendered.virtualisation.oci-containers.containers.${id};
   # A runner that cannot tell an app who passed the gate: it refuses the ones
   # that have to be told, and takes the others.
   plain = {
@@ -166,12 +172,19 @@ assert rendered.sops.secrets.metube-env.file == "/vault/metube/env.sops";
 assert
   container.extraOptions == [
     "--memory=512m"
-    "--memory-swap=512m"
+    "--memory-swap=640m"
     "--cpus=2"
     "--pids-limit=256"
     "--shm-size=1g"
+    "--oom-score-adj=500"
     "--stop-timeout=30"
   ];
+# Swap only where it is compressed memory, and the app's own word wins.
+assert lib.elem "--memory-swap=512m" (optionsOf false { });
+assert lib.elem "--memory-swap=768m" (optionsOf true { });
+assert lib.elem "--memory-swap=640m" (optionsOf true { swapMb = 640; });
+# When memory is full, what starts the apps again is the last to end.
+assert host.config.systemd.services.daedalus-controller.serviceConfig.OOMScoreAdjust == -900;
 # What it offers to assistants is reached by the one that hands it on alone.
 assert
   rendered.fleet.services.connectors == {

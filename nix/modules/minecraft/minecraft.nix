@@ -289,10 +289,9 @@ in
         # a Paper save of a grown world is slower, and being SIGKILLed
         # mid-save costs whatever happened since the last autosave.
         "--stop-timeout=120"
-        # 6G heap plus JVM overhead. BOTH flags, always: podman writes
-        # --memory-swap into memory.swap.max verbatim rather than subtracting
-        # --memory the way the docker docs describe, and defaults it to twice
-        # --memory — so --memory=8g alone would not kill until 24g.
+        # 6G heap plus JVM overhead. BOTH flags, always: --memory-swap is
+        # memory and swap together, and podman takes twice --memory when it is
+        # missing, so --memory=8g alone would not kill until 16g.
         "--memory=8g"
         "--memory-swap=8g"
         "--pids-limit=512"

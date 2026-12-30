@@ -18,6 +18,7 @@ PASSWORD = "a long enough passphrase"
 MODEL = "Tiny-Test-Model-GGUF"
 WHO = "uru-apps"
 ROWS = "/var/lib/uru-apps/apps/memos/rows"
+APP = "daedalus-memos"
 cookie = None
 machines = []
 here = threading.local()
@@ -177,7 +178,39 @@ def podman(words):
 
 
 def sql(m, words):
-    return m.succeed(podman(f"exec daedalus-memos.database psql -U memos -d memos -tAc {shlex.quote(words)}")).strip()
+    return m.succeed(podman(f"exec {APP}.database psql -U memos -d memos -tAc {shlex.quote(words)}")).strip()
+
+
+def swaps(m):
+    return m.succeed("swapon --show=NAME --noheadings").split()
+
+
+def out_of_memory(m):
+    """What the agent asks podman (src/node/containers/ends.rs), of this
+    system's podman and as the apps' user: a part that ran out of memory, and
+    then ended for another reason."""
+    kept = "--events-backend=file"
+    image = m.succeed(podman("container inspect --format={{.ImageName}} " + APP + ".database")).strip()
+    script = shlex.quote("test -e /tmp/was && exit 7; touch /tmp/was; exec tail /dev/zero")
+    since = m.succeed("date +%s").strip()
+    m.succeed(podman(f"{kept} run --detach --name=light --network=none --memory=64m --memory-swap=64m "
+                     f"--entrypoint=sh {image} -c {script}"))
+
+    def asked():
+        m.wait_until_succeeds(podman("wait light"), timeout=60)
+        flag = m.succeed(podman("container inspect --format={{.State.OOMKilled}} light")).strip()
+        ends = m.succeed(podman(f"{kept} events --stream=false --since={since} --filter=container=light "
+                                "--filter=event=died --format={{.ContainerExitCode}}")).split()
+        return flag, ends
+
+    was = asked()
+    print("ran out of memory:", was)
+    assert was == ("true", ["137"]), was
+    m.succeed(podman(f"{kept} start light"))
+    was = asked()
+    print("then ended by itself:", was)
+    assert was[1] == ["137", "7"], was
+    m.succeed(podman("rm light"))
 
 
 def opens(m):
@@ -230,6 +263,8 @@ def case_whole(system, image, key):
     print(said)
     assert "Daedalus puts this on the computer" in said and "podman" in said
     well(m)
+    # It had no swap: its memory is compressed.
+    assert swaps(m) == ["/dev/zram0"], swaps(m)
     id = let_in()
 
     print(system, "again: nothing changes")
@@ -248,6 +283,9 @@ def case_whole(system, image, key):
     print(m.succeed("daedalus-agent containers apply /var/tmp/plan.json 2>&1", timeout=900))
     opens(m)
     sql(m, "create table the_test as select 42 as n")
+    may = m.succeed(podman("container inspect --format={{.HostConfig.MemorySwap}} " + APP + ".memos"))
+    assert int(may) == 768 << 20, may
+    out_of_memory(m)
     # Nobody runs a container as root.
     m.fail("pgrep -u root conmon")
     assert m.succeed(f"ps -o user:32= -C memos | sort -u").split() != ["root"]
@@ -278,6 +316,7 @@ def case_whole(system, image, key):
     m.shutdown()
     up(m)
     connected(id)
+    assert swaps(m) == ["/dev/zram0"], swaps(m)
     opens(m)
     assert sql(m, "select n from the_test") == "42"
     m.wait_until_succeeds("curl -sf http://127.0.0.1:13305/api/v1/health", timeout=120)
@@ -303,6 +342,7 @@ def case_whole(system, image, key):
 
         print(system, "taken off: the computer is as it was")
         print(m.succeed("daedalus-agent uninstall everything --sure 2>&1"))
+        assert swaps(m) == [], swaps(m)
         m.succeed("bash /var/tmp/list.sh /var/tmp/looks/after",
                   # How much went by is no difference.
                   "sed -i -E 's/packets [0-9]+ bytes [0-9]+//' /var/tmp/looks/*/firewall")

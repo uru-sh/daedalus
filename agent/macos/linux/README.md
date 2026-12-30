@@ -40,13 +40,18 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
   image. One that does not come up is refused and the last one runs again.
 - **Its memory follows the apps**: what they say they need (`memoryMb`) and 0.5 GB, never
   less than a quarter of the Mac (2 to 4 GB), never more than half. Apple's library gives
-  a running Linux no more, so another size is another start and every app is away for it: the
-  pages say so before the yes. Images are downloaded first. It grows for an app that
-  needs it and shrinks when one leaves, never because an app did not start: that one
-  is tried again, and would take the others away each time.
+  a running Linux no more, so another size is another start and every app is away for it, a
+  minute or more: the pages say so before the yes. Images are downloaded first.
+- **Its size changes only for what somebody asked for**: it grows for a change that asks for
+  more than the apps that run, and shrinks once an app has left. A look never changes it, nor
+  does an app that did not start. Apps that have less than they ask for run in that, and
+  the page says so.
 - **The size that worked is kept** (`size.json`), written only once the Linux is up with it. A
   size that does not start is given up, with the reason, for the one before, and is not tried
-  again until Daedalus starts again.
+  again until Daedalus starts again. A Mac that does not say how much memory it has is left as
+  it is. A Linux that does not stop in time says nothing of the size.
+- **Before another size each app ends before its database**: its parts stop in the opposite of
+  the order they start in. When the Mac shuts down, all stop together (`os/linux/inside.rs`).
 
 ## Remove
 
@@ -68,4 +73,5 @@ When Debian has security updates move `snapshot` and `SOURCE_DATE_EPOCH` in
 
 To try one that is not published: `image.sh` on an arm64 Debian, its `pin.json`
 with a `from` as `<data>/linux-pin.json` on the Mac, `containers on`.
-`e2e.sh IMAGE [IMAGE2]` does all of it in a folder of its own.
+`e2e.sh IMAGE [IMAGE2]` does all of it in a folder of its own; `e2e.sh memory` only what the
+memory does, with the published image.

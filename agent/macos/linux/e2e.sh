@@ -5,9 +5,11 @@
 # while rows are written and while they start, a version that destroys the
 # database, a new image and one that does not start, and are removed. The three
 # parts start in order, no other app reaches them, each one killed comes back
-# alone, and an update whose part never answers goes back whole.
+# alone, and an update whose part never answers goes back whole. Its memory
+# follows the apps, and it says how long the others were away for that.
 #
 #   e2e.sh IMAGE [IMAGE2]
+#   e2e.sh memory          that part alone, with the Linux every Mac downloads
 #
 # IMAGE is a folder image.sh wrote (linux-arm64.tar.xz, pin.json); IMAGE2,
 # another one, for the replacement. Needs Rust, Xcode's tools and the network
@@ -16,11 +18,13 @@
 # and removes both. An installed agent is left alone. Prints E2E_OK.
 set -euo pipefail
 
-[ $# -ge 1 ] || { echo "usage: $0 IMAGE [IMAGE2]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: $0 IMAGE [IMAGE2] | memory" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
 agent="$here/../.."
-one="$(cd "$1" && pwd)"
-two="$(cd "${2:-$1}" && pwd)"
+if [ "$1" != memory ]; then
+  one="$(cd "$1" && pwd)"
+  two="$(cd "${2:-$1}" && pwd)"
+fi
 service="$(plutil -extract service raw "$agent/names/names.json")"
 work="$(mktemp -d "$HOME/apps-e2e.XXXXXX")"
 export DAEDALUS_AGENT_DATA_DIR="$work/d"
@@ -89,12 +93,157 @@ inside() { # podman as the apps' user, in the Linux; what it answers
 }
 of() { inside container inspect "--format=$2" "daedalus-$1"; }
 
+# ── the memory follows the apps ───────────────────────────────────────────
+machine() { pgrep -f "$work/bin/$service-linux(\.real)? run"; }
+size() { plutil -extract memory_mb raw "$linux/machine.json"; }
+# The two apps, and "Big", which asks for this much and has this image.
+bigger() { # MB FILE [IMAGE]
+  perl -MJSON::PP -0777 -ne 'BEGIN { ($mb, $image) = splice(@ARGV, 0, 2) }
+    my $plan = decode_json($_);
+    my $big = decode_json(encode_json($plan->{apps}{web}));
+    ($big->{name}, $big->{route}{name}) = ("Big", "big.localhost");
+    $big->{runs}{web}{limits} = {memoryMb => 0 + $mb};
+    $big->{runs}{web}{image} = $image if $image;
+    ($plan->{apps}{big}, $plan->{homes}{big}) = ($big, 1);
+    print encode_json($plan)' "$1" "${3:-}" "$here/e2e/two-apps.json" >"$2"
+}
+# How long "web" is away while a command runs, in seconds.
+watched() { # COMMAND…
+  touch "$work/watching"
+  while [ -e "$work/watching" ]; do
+    if curl -fsS -m 2 -o /dev/null "$web/" 2>/dev/null; then echo "$(now) 1"; else echo "$(now) 0"; fi
+    sleep 0.2
+  done >"$work/seen" &
+  local watcher=$! did=0
+  "$@" >"$work/said" 2>&1 || did=$?
+  sleep 1
+  rm "$work/watching"
+  wait "$watcher" || true
+  away=$(awk '!$2 && !from { from = $1 } $2 && from { if ($1 - from > most) most = $1 - from; from = 0 }
+    { last = $1 }
+    END { if (from && last - from > most) most = last - from; printf "%.1f", most }' "$work/seen")
+  return "$did"
+}
+both_open() {
+  until_ 90 "web is not back" curl -fsS -m 2 -o /dev/null "$web/"
+  until_ 90 "notes is not back" curl -fsS -m 2 -o /dev/null "$notes/notes?limit=1"
+}
+# With the two apps up, and it leaves them up.
+memory() {
+  local gb least need more half two="$here/e2e/two-apps.json" ran
+  web=$(address web) notes=$(address notes)
+  gb=$(($(sysctl -n hw.memsize) / 1073741824))
+  least=$((gb / 4))
+  if [ "$least" -lt 2 ]; then least=2; elif [ "$least" -gt 4 ]; then least=4; fi
+  least=$((least * 1024)) half=$((gb * 512))
+  need=$((least + 952)) more=$((least + 1464))
+  bigger "$need" "$work/big.json"
+  bigger $((half + 5000)) "$work/toobig.json" "docker.io/library/nginx@sha256:$(printf '0%.0s' {1..64})"
+
+  [ "$(size)" = "$least" ] && [ ! -e "$linux/size.json" ] || fail "apps that ask for nothing do not have the least"
+  say "memory: a Mac of $gb GB starts with $least MB"
+
+  ran=$(machine)
+  watched a containers apply "$work/big.json" || fail "it did not grow: $(cat "$work/said")"
+  [ "$(size)" = "$more" ] && [ "$(cat "$linux/size.json")" = "$more" ] || fail "it has $(size) MB, not $more"
+  [ "$(machine)" != "$ran" ] || fail "it did not start again"
+  opens big
+  curl -fsS "$(address big)/" >/dev/null || fail "big does not open"
+  both_open
+  say "memory: $more MB for one app more. The others were away for $away s"
+
+  ran=$(machine)
+  watched a containers apply "$work/big.json" || fail "$(cat "$work/said")"
+  [ "$away" = 0.0 ] || fail "asked for the same again, web was away for $away s"
+  kill -9 "$serving"
+  serve
+  # It looks at its apps once a minute.
+  sleep 72
+  both_open
+  [ "$(machine)" = "$ran" ] && [ "$(size)" = "$more" ] || fail "it started again for nothing"
+  say "memory: asked for the same again, and the agent started again: nobody was away"
+
+  if watched a containers apply "$work/toobig.json"; then fail "more than half of the Mac was given"; fi
+  grep -q "Big needs .* of memory. This Mac has .* for all its apps" "$work/said" || fail "$(cat "$work/said")"
+  [ "$(machine)" = "$ran" ] && [ "$away" = 0.0 ] || fail "an app that is too big took the others away"
+  say "memory: too big is refused before a download: $(cat "$work/said")"
+
+  # Web runs, and answers no more. That keeps no other app here.
+  inside exec daedalus-web.web sh -c \
+    'echo "events {} http { server { listen 81; } }" >/etc/nginx/nginx.conf && nginx -s reload' >/dev/null
+  t=$(now)
+  a containers apply "$two" >"$work/said" 2>&1 || fail "big stays, because web does not answer: $(cat "$work/said")"
+  [ "$(size)" = "$least" ] || fail "it did not get smaller"
+  say "memory: big left beside an app that does not answer, in $(since "$t"): $least MB"
+  inside rm --force daedalus-web.web >/dev/null
+  until_ 120 "web is not back" curl -fsS -m 2 -o /dev/null "$web/"
+  both_open
+
+  # A size that does not start: here every one but the least.
+  mv "$work/bin/$service-linux" "$work/bin/$service-linux.real"
+  cat >"$work/bin/$service-linux" <<X
+#!/bin/sh
+if [ "\$1" = start ] && ! grep -Eq '"memory_mb": $least,?\$' "\$2/machine.json"; then
+  echo "refused by the test" >&2
+  exit 1
+fi
+exec "\$0.real" "\$@"
+X
+  chmod +x "$work/bin/$service-linux"
+  if watched a containers apply "$work/big.json"; then fail "a size that does not start was taken"; fi
+  grep -q "refused by the test. Restart this Mac, and try again. What ran before runs again" "$work/said" || fail "$(cat "$work/said")"
+  both_open
+  [ "$(size)" = "$least" ] || fail "it did not go back to $least MB"
+  say "memory: a size that does not start: what ran before is back. The others were away for $away s"
+  ran=$(machine)
+  if watched a containers apply "$work/big.json"; then fail "a size that does not start was taken"; fi
+  grep -q "refused by the test.*Nothing was started" "$work/said" || fail "$(cat "$work/said")"
+  [ "$(machine)" = "$ran" ] && [ "$away" = 0.0 ] || fail "a size that was refused was tried again"
+  say "memory: asked again it says the same, and nobody is away"
+  mv "$work/bin/$service-linux.real" "$work/bin/$service-linux"
+  # A Mac that was restarted tries it again.
+  kill -9 "$serving"
+  serve
+  until_ 30 "the front did not come back" curl -fsS -m 2 -o /dev/null "$web/"
+  a containers apply "$work/big.json" >/dev/null || fail "it is refused for good"
+  [ "$(size)" = "$more" ] || fail "it did not grow after a restart"
+  watched a containers apply "$two" || fail "$(cat "$work/said")"
+  both_open
+  [ "$(size)" = "$least" ] || fail "it did not get smaller"
+  say "memory: and $least MB once it left. The others were away for $away s"
+}
+
 # ── what is tested ────────────────────────────────────────────────────────
 say "building"
 mkdir -p "$work/bin" "$work/d" "$work/www" "$work/Picked"
 (cd "$agent" && cargo build --locked --bin "$service")
 cp "${CARGO_TARGET_DIR:-$agent/target}/debug/$service" "$work/bin/"
 "$here/helper.sh" "$work/bin/$service-linux" -
+# It reaches nobody: no feed, no home.
+cat >"$work/d/config.toml" <<'X'
+updates = "report"
+telemetry = "off"
+settings_address = "127.0.0.1:9"
+allow = []
+allow_version = 2
+X
+serve() {
+  "$work/bin/$service" serve >>"$work/agent.log" 2>&1 &
+  serving=$!
+  started+=("$serving")
+  until_ 20 "the agent does not answer" a containers status
+}
+if [ "$1" = memory ]; then
+  serve
+  a containers on >/dev/null
+  a containers apply "$here/e2e/two-apps.json" >/dev/null
+  opens web
+  memory
+  a containers remove-all --sure
+  [ ! -e "$linux" ] || fail "files stay"
+  echo E2E_OK
+  exit
+fi
 ln -s "$one" "$work/www/one"
 ln -s "$two" "$work/www/two"
 mkdir "$work/www/broken" "$work/broken"
@@ -110,20 +259,6 @@ P
 rm -rf "$work/broken"
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$work/www" >/dev/null 2>&1 &
 started+=($!)
-# It reaches nobody: no feed, no home.
-cat >"$work/d/config.toml" <<'X'
-updates = "report"
-telemetry = "off"
-settings_address = "127.0.0.1:9"
-allow = []
-allow_version = 2
-X
-serve() {
-  "$work/bin/$service" serve >>"$work/agent.log" 2>&1 &
-  serving=$!
-  started+=("$serving")
-  until_ 20 "the agent does not answer" a containers status
-}
 pin "$one" one
 serve
 
@@ -313,8 +448,13 @@ opens notes
 rows=$(kept) || fail "a row that was answered is gone"
 say "and is back with both in $(since "$t"); rows $rows"
 
-# ── off keeps, remove does not ────────────────────────────────────────────
 pin "$two" two
+notes=$(address notes)
+memory
+rows=$(kept) || fail "a row that was answered is gone"
+say "after all that memory: rows $rows"
+
+# ── off keeps, remove does not ────────────────────────────────────────────
 a containers off
 [ "$(cd "$linux" && find . -type f | sort | xargs)" = "./machine.json ./own/data.img" ] || fail "off left $(find "$linux")"
 a containers on >/dev/null

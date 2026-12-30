@@ -1,13 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { disksOf } from '../components/device/view'
+import { useState } from 'react'
 import { usePlaying } from '../components/home/reads'
 import { useNow } from '../components/poll'
-import { useBroke, useHost, usePools } from '../components/server/reads'
+import { useBroke, useHost } from '../components/server/reads'
 import { useModules } from '../components/tab-status'
 import { client } from '../lib/client'
 import { cn } from '../lib/cn'
-import { bytes } from '../lib/format'
 import {
   faceOf,
   happenedTo,
@@ -20,12 +18,11 @@ import {
 import { homeComputer } from '../lib/home-computer'
 import { FEW, type Tile } from '../lib/home-tiles'
 import { hasStart } from '../lib/operation'
-import { fetchNodeSystemFn } from '../server/machines'
 import { HAPPENED, OwnerPicture, Small } from './face'
-import type { Computer } from './facts'
-import { Graph, Level } from './graph'
+import { Graph } from './graph'
+import { NAMED } from './menu'
 import { ALL, All, LEADS, LINES, Open, Part, Unread } from './part'
-import { useActivity, useList, useTiles, useVerdict } from './reads'
+import { useActivity, useList, useTiles } from './reads'
 
 // The parts of Home under its picture. Each reads for itself and says so alone when it could not.
 
@@ -36,7 +33,7 @@ export function Apps() {
   const shown = tiles === null ? [] : all ? tiles : tiles.slice(0, FEW)
   return (
     <Part
-      title="Apps"
+      title={NAMED.apps}
       place="home#Your apps"
       aside={
         <>
@@ -174,107 +171,6 @@ export function Playing() {
     </Part>
   )
 }
-
-type Room = { used: number; total: number }
-
-/** How full each computer's disks are: the home's from its pools, another's from its own report. */
-function useRooms(computers: readonly Computer[]): ReadonlyMap<string | null, Room> {
-  const { value: pools } = usePools()
-  const [rooms, setRooms] = useState<ReadonlyMap<string | null, Room>>(new Map())
-  const ids = computers.flatMap((c) => c.id ?? []).join(' ')
-  useEffect(() => {
-    let live = true
-    for (const id of ids.split(' ').filter(Boolean))
-      fetchNodeSystemFn({ data: { id } }).then(
-        (d) => {
-          const disks = d?.telemetry == null ? [] : disksOf(d.telemetry)
-          const total = disks.reduce((n, x) => n + (x.total_bytes ?? 0), 0)
-          const free = disks.reduce((n, x) => n + (x.free_bytes ?? 0), 0)
-          if (live && total > 0) setRooms((m) => new Map(m).set(id, { used: total - free, total }))
-        },
-        // A computer that says nothing of its disks has no bar.
-        () => undefined,
-      )
-    return () => {
-      live = false
-    }
-  }, [ids])
-  const size = pools?.pools.reduce((n, p) => n + p.sizeBytes, 0) ?? 0
-  if (size === 0) return rooms
-  const used = pools?.pools.reduce((n, p) => n + p.allocBytes, 0) ?? 0
-  return new Map(rooms).set(null, { used, total: size })
-}
-
-/** "9.8 of 22 TB": one unit where both have it. */
-export function amount({ used, total }: Room): string {
-  const [a, b] = [bytes(used), bytes(total)]
-  const unit = b.split(' ').at(-1)
-  return a.endsWith(` ${unit ?? ''}`) ? `${a.split(' ')[0] ?? a} of ${b}` : `${a} of ${b}`
-}
-
-export function Computers({
-  computers,
-  failed,
-}: {
-  computers: readonly Computer[] | null
-  failed: boolean
-}) {
-  const rooms = useRooms(computers ?? [])
-  return (
-    <Part
-      title="Computers"
-      place="home#Computers"
-      aside={
-        <All to={{ to: '/computers' }}>
-          {computers === null ? 'All' : `All ${String(computers.length)}`}
-        </All>
-      }
-    >
-      {failed ? (
-        <Unread again={() => void useVerdict.again()} />
-      ) : (
-        <ul className={LINES}>
-          {computers === null
-            ? [0, 1, 2, 3].map((i) => (
-                <li key={i} className={PC}>
-                  <Open w={64} h={12} />
-                  <Open w="100%" h={8} />
-                  <Open w={72} h={12} className="justify-self-end" />
-                </li>
-              ))
-            : computers.map((c) => {
-                const room = rooms.get(c.id)
-                return (
-                  <li key={c.id ?? 'home'}>
-                    <Link
-                      {...(c.id === null
-                        ? { to: '/computers/home' }
-                        : { to: '/computers/$id', params: { id: c.id } })}
-                      className={cn(LEADS, PC, 'hover:[&>b]:underline')}
-                    >
-                      <b className="truncate font-normal">{c.name}</b>
-                      <span className="min-w-0 overflow-hidden">
-                        {room !== undefined && <Level full={room.used / room.total} off={!c.on} />}
-                      </span>
-                      <span
-                        className={cn(
-                          'text-right text-note',
-                          c.says === 'No answer' ? 'text-bad' : 'text-muted-foreground',
-                        )}
-                      >
-                        {c.says !== 'On' ? c.says : room === undefined ? 'On' : amount(room)}
-                      </span>
-                    </Link>
-                  </li>
-                )
-              })}
-        </ul>
-      )}
-    </Part>
-  )
-}
-const PC =
-  'grid min-h-11 grid-cols-[96px_minmax(0,1fr)_104px] items-center gap-x-3.5 text-foreground text-ui'
 
 /** The last six hours of the computer that keeps the home. */
 const HOURS = 6

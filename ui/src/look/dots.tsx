@@ -31,12 +31,12 @@ const APPS = files(
 export type IconName =
   | 'activity'
   | 'alerts'
-  | 'apps'
   | 'check'
   | 'close'
   | 'computers'
   | 'door'
   | 'files'
+  | 'grid'
   | 'home'
   | 'key'
   | 'lock'

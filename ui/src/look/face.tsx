@@ -51,8 +51,8 @@ export function FaceOf({ concern: { kind, owner } }: { concern: Concern }) {
 
 export const HAPPENED: Record<HappenedKind, IconName> = {
   update: 'updates',
-  build: 'apps',
-  deploy: 'apps',
+  build: 'grid',
+  deploy: 'grid',
   settings: 'settings',
   restart: 'updates',
   computer: 'computers',

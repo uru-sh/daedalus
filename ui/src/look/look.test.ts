@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import type { ComputerVerdict } from '../host/controller/generated'
 import type { Tile } from '../lib/home-tiles'
+import { RUNS } from '../lib/marks'
 import type { NodeRow } from '../lib/repo/nodes'
 import { firstOf, hasPicture } from './dots'
 import { computersOf, fault, tally } from './facts'
 import { bayer } from './graph'
-import { amount } from './home-parts'
+import { amount } from './home-computers'
 import { idOf, pictureOf } from './mark'
 import { lineOf } from './menu'
 import { either, LOOK } from './on'
@@ -49,11 +50,12 @@ it.each([
 })
 
 it('shows our own drawing of an app, or the first letter of its name', () => {
-  expect(hasPicture('immich')).toBe(true)
-  expect(pictureOf('tv')).toBe('jellyfin')
-  expect(pictureOf('monitoring')).toBe('grafana')
+  // A module that goes by another name than what it runs has the picture of what it runs.
+  const renamed = Object.entries(RUNS).filter(([id, app]) => !hasPicture(id) && hasPicture(app))
+  expect(renamed.length).toBeGreaterThan(1)
+  for (const [id, app] of renamed) expect(pictureOf(id)).toBe(app)
   expect(hasPicture(pictureOf('nobody-drew-this'))).toBe(false)
-  expect([idOf('/icons/memos'), idOf('/icon-immich.svg')]).toEqual(['memos', 'immich'])
+  expect([idOf('/icons/ledger'), idOf('/icon-ledger.svg')]).toEqual(['ledger', 'ledger'])
   expect(['recipes', '  élan', '9 lives', '…'].map(firstOf)).toEqual(['R', 'É', '9', '?'])
 })
 
@@ -101,7 +103,7 @@ it('knows the line of the menu a page belongs to', () => {
   expect(lineOf(at('home'), '/')).toBe('home')
   expect(lineOf(at('home'), '/problems')).toBe('alerts')
   expect(lineOf(at('here'), '/logs')).toBe('computers')
-  expect(lineOf(at('apps', { lost: true }), '/x')).toBe(null)
+  expect(lineOf(at('home', { lost: true }), '/x')).toBe(null)
 })
 
 it('writes one unit where both amounts have it', () => {

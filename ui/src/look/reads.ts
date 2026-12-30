@@ -8,14 +8,14 @@ import { useLink } from '../lib/client/link'
 import { homeComputer } from '../lib/home-computer'
 import { type Tile, tilesOf } from '../lib/home-tiles'
 import type { ModuleManifest } from '../lib/modules/manifest'
+import { fetchList } from '../server/list'
 import { fetchMachineNodesFn } from '../server/machines'
-import { fetchModuleSwitches } from '../server/modules'
-import { fetchApps } from '../server/registry'
 import { computersOf, tally } from './facts'
+import type { MenuId } from './menu'
 
 // What the menu and Home read together: each asked once for both.
 
-const useList = live(() => Promise.all([fetchApps(), fetchModuleSwitches()]), 60_000)
+const useList = live(fetchList, 60_000)
 const useNodes = live(fetchMachineNodesFn, 60_000)
 
 export { useActivity, useList, useNodes, useVerdict, useWaiting }
@@ -64,10 +64,7 @@ export function useComputers() {
 export type Count = { n: number; bad?: string } | undefined
 
 /** The number at the right of each line of the menu; none before it was read, and none for nothing. */
-export function useCounts(): Record<
-  'apps' | 'computers' | 'updates' | 'waiting' | 'alerts',
-  Count
-> {
+export function useCounts(): Record<Exclude<MenuId, 'home' | 'activity' | 'settings'>, Count> {
   const modules = useModules()
   const { tiles } = useTiles(modules)
   const { computers } = useComputers()

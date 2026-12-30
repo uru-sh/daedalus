@@ -2,36 +2,34 @@ import type { NavigateOptions } from '@tanstack/react-router'
 import { useRouterState } from '@tanstack/react-router'
 import type { Open } from '../components/shell/open'
 import type { ModuleManifest } from '../lib/modules/manifest'
-import { allPages, HERE } from '../lib/places'
+import { allPages, HERE, PLACES, type Place, type PlaceId, SETTINGS } from '../lib/places'
 import type { IconName } from './dots'
 
 // The menu: what the bar holds from top to foot. A phone has the first three and Search at the bottom,
 // and the rest inside Search.
 
-export type MenuId =
-  | 'home'
-  | 'apps'
-  | 'computers'
-  | 'updates'
-  | 'waiting'
-  | 'alerts'
-  | 'activity'
-  | 'settings'
+type Main = Exclude<PlaceId, 'here'>
+export type MenuId = Main | 'updates' | 'waiting' | 'alerts' | 'activity'
 
 type Line = { id: MenuId; label: string; icon: IconName; to: NavigateOptions }
 
-export const FIRST: readonly Line[] = [
-  { id: 'home', label: 'Home', icon: 'home', to: { to: '/' } },
-  { id: 'apps', label: 'Apps', icon: 'apps', to: { to: '/apps', search: {} } as NavigateOptions },
-  { id: 'computers', label: 'Computers', icon: 'computers', to: { to: '/computers' } },
-]
-
-export const SETTINGS_LINE: Line = {
-  id: 'settings',
-  label: 'Settings',
-  icon: 'settings',
-  to: { to: '/settings', search: {} } as NavigateOptions,
+const PICTURE: Record<Main, IconName> = {
+  home: 'home',
+  apps: 'grid',
+  computers: 'computers',
+  settings: 'settings',
 }
+const lineFor = ({ id, label }: Place): Line => ({
+  id: id as Main,
+  label,
+  icon: PICTURE[id as Main],
+  to: { to: id === 'home' ? '/' : `/${id}`, search: {} } as NavigateOptions,
+})
+
+export const FIRST: readonly Line[] = PLACES.map(lineFor)
+export const SETTINGS_LINE: Line = lineFor(SETTINGS)
+/** What the map calls a place. */
+export const NAMED = Object.fromEntries(FIRST.map((l) => [l.id, l.label])) as Record<Main, string>
 
 /** Updates is a page a module brings: where it is not, the line is not. */
 export function second(modules: readonly ModuleManifest[]): Line[] {

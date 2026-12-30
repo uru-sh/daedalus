@@ -8,7 +8,6 @@ import { useCounts } from './reads'
 const PLACE =
   'relative grid min-h-11 cursor-pointer select-none content-start justify-items-center gap-[5px] border-0 bg-transparent p-0 text-[11px] text-muted-foreground leading-[14px] no-underline hover:no-underline [&>svg]:text-foreground'
 const ON = 'font-medium text-foreground'
-const MAIN: readonly MenuId[] = ['home', 'apps', 'computers']
 
 /** The foot of a phone: three places and Search, which holds the rest of the menu. */
 export function PhoneBar({
@@ -23,7 +22,7 @@ export function PhoneBar({
   const at = useLine(open)
   const counts = useCounts()
   // What is reached from Search is marked there.
-  const inside = searching || (at !== null && !MAIN.includes(at))
+  const inside = searching || (at !== null && !FIRST.some((l) => l.id === at))
   const bad: Partial<Record<MenuId, string | undefined>> = {
     apps: counts.apps?.bad,
     computers: counts.computers?.bad,

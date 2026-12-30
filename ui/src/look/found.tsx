@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import type { Found } from '../components/shell/search-items'
 import { cn } from '../lib/cn'
 import type { ModuleManifest } from '../lib/modules/manifest'
+import { placeOf } from '../lib/places'
 import { AppPicture, Icon, type IconName } from './dots'
 import { pictureOf } from './mark'
 import { SETTINGS_LINE, second } from './menu'
@@ -25,14 +26,14 @@ const BY_ID: readonly [start: string, icon: IconName][] = [
   ['logs?', 'logs'],
   ['settings:', 'settings'],
   ['do:out', 'door'],
-  ['do:add', 'apps'],
+  ['do:add', 'grid'],
   ['do:fold', 'more'],
   ['do:', 'settings'],
   ['/problems', 'alerts'],
   ['/waiting', 'waiting'],
   ['/lately', 'activity'],
   ['/logs', 'logs'],
-  ['monitoring/logs', 'logs'],
+
   ['/computers', 'computers'],
   ['/profile', 'key'],
   ['home/signin', 'key'],
@@ -40,10 +41,13 @@ const BY_ID: readonly [start: string, icon: IconName][] = [
   ['network', 'net'],
   ['storage', 'files'],
   ['system', 'computers'],
-  ['monitoring', 'activity'],
 ]
+/** A page nothing above names goes by the line it stands under in the map. */
+const BY_ITEM: Record<string, IconName> = { health: 'activity', logs: 'logs', system: 'computers' }
 const iconOf = (id: string): IconName =>
-  id === '/' ? 'home' : (BY_ID.find(([start]) => id.startsWith(start))?.[1] ?? 'apps')
+  id === '/'
+    ? 'home'
+    : (BY_ID.find(([start]) => id.startsWith(start))?.[1] ?? BY_ITEM[placeOf(id)[1].id] ?? 'grid')
 
 export function FoundPicture({ item }: { item: Found }) {
   return (

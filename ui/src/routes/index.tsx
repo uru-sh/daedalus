@@ -19,14 +19,13 @@ import { useLink } from '../lib/client/link'
 import { told, whenOf } from '../lib/home'
 import { LookHome } from '../look/home'
 import { either } from '../look/on'
-import { fetchModuleSwitches } from '../server/modules'
-import { fetchApps } from '../server/registry'
+import { fetchList } from '../server/list'
 
 // Home: whether everything is fine, what is on, the way into each app, what waits for the owner and
 // what happened.
 
 export const Route = createFileRoute('/')({
-  loader: () => ({ apps: Promise.all([fetchApps(), fetchModuleSwitches()]) }),
+  loader: () => ({ apps: fetchList() }),
   component: either(Home, LookHome),
 })
 

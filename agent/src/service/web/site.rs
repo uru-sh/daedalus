@@ -229,7 +229,9 @@ async fn committed() -> Option<Value> {
 /// The home's time zone as Settings has it: the picture on Home takes its hour from it.
 pub(super) async fn timezone() -> String {
     let zone = committed().await;
-    let zone = zone.as_ref().and_then(|d| d["identity"]["timezone"].as_str());
+    let zone = zone
+        .as_ref()
+        .and_then(|d| d["identity"]["timezone"].as_str());
     zone.unwrap_or("UTC").to_owned()
 }
 

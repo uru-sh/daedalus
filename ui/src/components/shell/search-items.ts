@@ -40,6 +40,8 @@ export type Found = {
   go: { to: NavigateOptions } | { href: string } | { verb: Verb }
 }
 
+const APPS: Found['group'] = 'Apps'
+
 export type SearchData = {
   apps: readonly string[]
   nodes: readonly NodeRow[]
@@ -55,11 +57,11 @@ export function searchItems(
     const [place, item] = placeOf(p.key)
     const first = pagesOf(item, modules)[0]?.key === p.key
     // In the new look the page of an app is that app, under its own name.
-    const module = LOOK && place.id === 'apps' ? p.fronts[0] : undefined
+    const module = LOOK && place.label === APPS ? p.fronts[0] : undefined
     if (module !== undefined)
       return {
         id: p.key,
-        group: 'Apps',
+        group: APPS,
         label: p.label,
         words: [item.label, item.words, p.words].join(' '),
         icon: item.icon,
@@ -80,7 +82,7 @@ export function searchItems(
     APP_ITEMS.map(
       (t): Found => ({
         id: `app:${name}/${t.id}`,
-        group: 'Apps',
+        group: APPS,
         label: name,
         ...(t.id === 'overview' ? {} : { sub: t.label }),
         words: `app ${t.words}`,

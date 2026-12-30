@@ -62,7 +62,7 @@ export const SEGMENT_TRACK = either(
 )
 export const SEGMENT_ITEM = either(
   'inline-flex h-7 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] border-0 bg-transparent px-3 text-ui font-medium text-muted-foreground no-underline transition-colors duration-[120ms] hover:text-foreground hover:no-underline max-rail:relative max-rail:h-9 max-rail:min-w-10 max-rail:justify-center max-rail:after:absolute max-rail:after:inset-x-0 max-rail:after:-inset-y-1 [&>svg]:size-4',
-  'inline-flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-transparent px-3 text-ui font-normal text-muted-foreground no-underline transition-colors duration-[120ms] hover:text-foreground hover:no-underline max-rail:min-w-11 [&>svg]:size-4',
+  'inline-flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 bg-transparent px-3 text-ui font-normal text-muted-foreground no-underline transition-colors duration-[120ms] hover:text-foreground hover:no-underline max-rail:min-w-11 max-rail:flex-[1_0_auto] relative after:absolute after:inset-0 [&>svg]:size-4',
 )
 export const SEGMENT_ITEM_ON = either(
   'bg-lifted-chip font-semibold text-foreground shadow-[0_0_0_0.5px_var(--rim),0_1px_2px_color-mix(in_srgb,var(--overlay)_8%,transparent)]',

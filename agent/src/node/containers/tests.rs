@@ -319,6 +319,16 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             copies::gone(w, path);
             Ok(String::new())
         }
+        ["stop", "--ignore", ref names @ ..] => {
+            for (_, b) in w
+                .boxes
+                .iter_mut()
+                .filter(|(n, _)| names.contains(&n.as_str()))
+            {
+                b.running = false;
+            }
+            Ok(String::new())
+        }
         ["stop", name] => {
             w.boxes.get_mut(name).unwrap().running = false;
             Ok(String::new())

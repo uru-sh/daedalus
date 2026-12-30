@@ -322,16 +322,12 @@ impl Linux {
         self.dir.join("image.json").exists()
     }
 
-    /// What its apps have together: the size it came up with last.
-    pub fn memory(&self) -> AppsMemory {
-        let all = AppsMemory::of(super::memory_bytes().unwrap_or(0));
-        let kept = std::fs::read(self.dir.join(SIZE)).ok();
-        let kept = kept.and_then(|b| serde_json::from_slice(&b).ok());
-        AppsMemory {
-            // The folder may have come from another Mac.
-            now: kept.unwrap_or(all.least).clamp(all.least, all.most),
-            ..all
-        }
+    /// What its apps have together: the size it came up with last. None while
+    /// this Mac does not say what it has.
+    pub fn memory(&self) -> Option<AppsMemory> {
+        let size = std::fs::read(self.dir.join(SIZE)).ok();
+        let size = size.and_then(|b| serde_json::from_slice(&b).ok());
+        AppsMemory::kept(super::memory_bytes(), size)
     }
 
     /// It came up with `mb`, and starts with that from now on.
@@ -421,12 +417,12 @@ impl Linux {
     }
 
     /// The image the list has next, or the one that is here.
-    /// Only to remove the apps (`leaving`), the one that is here: another is
-    /// not downloaded for that.
-    fn image(&self, leaving: bool, stopping: &dyn Fn() -> bool) -> Result<Images, String> {
+    /// Only the one that is here to remove the apps, or to try another size
+    /// (`stays`): another is not downloaded for that.
+    fn image(&self, stays: bool, stopping: &dyn Fn() -> bool) -> Result<Images, String> {
         let mut kept = self.images()?;
         let here = |sha: &String| self.dir.join("images").join(sha).exists();
-        if leaving && kept.current.as_ref().is_some_and(here) {
+        if stays && kept.current.as_ref().is_some_and(here) {
             return Ok(kept);
         }
         let lists = lists();
@@ -477,7 +473,8 @@ impl Linux {
         stopping: &dyn Fn() -> bool,
     ) -> Result<BTreeMap<String, String>, String> {
         self.make()?;
-        let mut kept = self.image(leaving, stopping)?;
+        // Nor is it the moment for a download: every app is away.
+        let mut kept = self.image(leaving || tried.is_some(), stopping)?;
         loop {
             let up = self.start(&kept, folders, tried, leaving, stopping);
             let why = match up {
@@ -507,11 +504,14 @@ impl Linux {
         let empty = BTreeMap::new();
         let folders = at_places(was.as_ref().map_or(&empty, |w| &w.folders), folders)?;
         let cpus = std::thread::available_parallelism().map_or(2, usize::from);
+        // A Mac that does not say what it has: as it ran before.
+        let size = tried.or_else(|| self.memory().map(|m| m.now));
+        let size = size.or(was.as_ref().map(|w| w.memory_mb));
         let wanted = Wanted {
             label: label(),
             app: super::bundle::BUNDLE_ID.into(),
             cpus: cpus.min(4),
-            memory_mb: tried.unwrap_or_else(|| self.memory().now),
+            memory_mb: size.ok_or("this Mac did not say how much memory it has")?,
             image: self.dir.join("images").join(sha).display().to_string(),
             // Room it may take, not room it takes: half of what is free, once.
             data_gb: was.as_ref().map_or_else(

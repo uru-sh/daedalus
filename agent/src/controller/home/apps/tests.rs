@@ -349,6 +349,62 @@ fn an_app_says_that_the_others_are_away_for_it() {
     assert_eq!(said(&here), (false, false), "nobody is there");
 }
 
+/// Two picked one after the other: the first is not there yet, and counts.
+#[test]
+fn an_app_that_is_still_coming_counts_already() {
+    let Some([one, other]) = two() else { return };
+    let app = serde_json::from_value(json!({
+        "id": "here", "name": "here", "waiting": null, "addresses": [], "runs": [],
+    }));
+    let mut here = ContainersReport {
+        apps: vec![app.unwrap()],
+        ..nothing()
+    };
+    let mut memory = AppsMemory::of(8 << 30);
+    memory.apps = memory.least - 512 - known(other).unwrap().memory_mb;
+    here.memory = Some(memory);
+    let away = |wanted: &[&str]| {
+        let home = page(Stand {
+            wanted: wanted.iter().map(|id| id.to_string()).collect(),
+            runs: BTreeSet::new(),
+            doing: None,
+            problem: None,
+            report: &here,
+            stops: None,
+            server: false,
+            address: &|_| None,
+        });
+        let of = home.apps.iter().find(|a| a.id == other);
+        of.unwrap().others_wait
+    };
+    assert!(!away(&[]) && away(&[one]));
+}
+
+/// One more app comes, and nobody was told that those here would be away.
+#[test]
+fn an_app_that_is_here_keeps_its_version_and_its_memory() {
+    let Some([one, _]) = two() else { return };
+    let its = chosen(can().filter(|s| s.id == one), &tested::list(), &nothing());
+    let new = plan("Etc/UTC".into(), &its).unwrap();
+    let (name, run) = new.apps[one].runs.first_key_value().unwrap();
+    assert!(run.limits.as_ref().unwrap().memory_mb.unwrap() > 1);
+    for had in [Some(1), None] {
+        let app = serde_json::from_value(json!({
+            "id": one, "name": one, "waiting": null, "addresses": [],
+            "runs": [{"name": name, "image": "old", "running": true, "memory": had}],
+        }));
+        let here = ContainersReport {
+            apps: vec![app.unwrap()],
+            ..nothing()
+        };
+        let mut put = new.clone();
+        stay(&mut put, &here);
+        let run = &put.apps[one].runs[name];
+        let memory = run.limits.as_ref().and_then(|l| l.memory_mb);
+        assert_eq!((run.image.as_str(), memory), ("old", had));
+    }
+}
+
 /// A wrong folder holds nobody up: its app stays as it runs, and the runner is
 /// asked for the others alone.
 #[test]

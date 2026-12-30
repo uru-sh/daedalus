@@ -134,7 +134,7 @@ function AppRow({
         )}
         {stands === 'offered' && app.othersWait && problem === null && (
           <p className="m-0 mt-1 text-note">
-            Your other apps are away for a moment while it is added.
+            Your other apps are away for a minute or more while it is added.
           </p>
         )}
         {stands === 'runs' && address === null && (

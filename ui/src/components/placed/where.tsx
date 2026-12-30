@@ -78,7 +78,13 @@ export function Body({
   return (
     <>
       <Now at={at} placed={placed} />
-      <Choices p={placed} newer={at.newer} link={page} onChanged={load} />
+      <Choices
+        p={placed}
+        newer={at.newer}
+        othersWait={at.othersWait}
+        link={page}
+        onChanged={load}
+      />
       {!page && placed.now === 'runs' && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
           {`Open it in Daedalus on your phone, or in the browser of ${placed.computerName}, at http://${placed.app}.localhost`}
@@ -142,7 +148,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
               )}
               {c.why === null && c.othersWait && (
                 <span className="block text-ui">
-                  Your other apps there are away for a moment while it is added.
+                  Your other apps there are away for a minute or more while it is added.
                 </span>
               )}
             </span>
@@ -214,6 +220,11 @@ function Again({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
       >
         {busy ? 'Asking it' : 'Use this instead'}
       </Button>
+      {at.othersWait && (
+        <p className="mt-2 mb-0 text-ui">
+          {`Your other apps on ${on.computerName} are away for a minute or more when you use this instead.`}
+        </p>
+      )}
       {error !== null && (
         <p role="alert" className="mt-2 mb-0 text-danger-ink text-ui">
           {error}

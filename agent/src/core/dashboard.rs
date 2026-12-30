@@ -131,6 +131,7 @@ pub fn sample() -> Dashboard {
                 runs: vec![crate::node::containers::ContainerRun {
                     name: "web".into(),
                     image: "ghcr.io/alexta69/metube:1".into(),
+                    memory: Some(512),
                     running: true,
                 }],
                 addresses: vec![crate::node::containers::ContainerAddress {

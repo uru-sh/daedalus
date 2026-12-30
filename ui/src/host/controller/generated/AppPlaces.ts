@@ -28,4 +28,9 @@ without: Array<string>, asks: Array<PlaceAsks>, placed: PlacedApp | null,
 /**
  * The catalog has another version than the one that runs there.
  */
-newer: boolean, computers: Array<PlaceComputer>, };
+newer: boolean, 
+/**
+ * The other apps there are away for a minute or more when it starts again
+ * as the catalog has it.
+ */
+othersWait: boolean, computers: Array<PlaceComputer>, };

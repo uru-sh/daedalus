@@ -20,7 +20,7 @@ use anyhow::{anyhow, Context, Result};
 use daedalus_folders::home::{gone, not_here};
 use daedalus_folders::{Entry, From};
 use daedalus_pins::{Build, List};
-use daedalus_plan::document::Plan;
+use daedalus_plan::document::{Limits, Plan};
 use daedalus_plan::resolve::{resolve, Choices, Input};
 use daedalus_plan::rows;
 use serde::Serialize;
@@ -110,7 +110,7 @@ pub struct HomeApp {
     pub problem: Option<String>,
     /// What this home does not do for it yet.
     pub says: Vec<String>,
-    /// The other apps are away for a moment while it is added (containers/memory.rs).
+    /// The other apps are away for a minute or more while it is added (containers/memory.rs).
     pub others_wait: bool,
 }
 
@@ -509,13 +509,25 @@ fn lacks(wanted: &BTreeSet<String>, chosen: &Chosen) -> Option<String> {
     Some(format!("{}.", no_build(&of.name, architecture)))
 }
 
-/// One more app moves none that is here to another version.
+/// One more app moves none that is here to another version, and gives it no
+/// more memory: on a Mac that would take the others away, and nobody was told.
 fn stay(plan: &mut Plan, here: &ContainersReport) {
     for app in &here.apps {
         let runs = plan.apps.get_mut(&app.id).map(|a| &mut a.runs);
         for (name, run) in runs.into_iter().flatten() {
             if let Some(now) = app.runs.iter().find(|r| r.name == *name) {
                 run.image.clone_from(&now.image);
+                match &mut run.limits {
+                    Some(limits) => limits.memory_mb = now.memory,
+                    none => {
+                        *none = now.memory.map(|mb| Limits {
+                            memory_mb: Some(mb),
+                            swap_mb: None,
+                            cpus: None,
+                            pids: None,
+                        })
+                    }
+                }
             }
         }
     }
@@ -719,6 +731,10 @@ fn page(of: Stand<'_>) -> OwnHome {
     let here = this_computer();
     let kept = of.wanted.iter().filter_map(|id| known(id));
     let kept: u64 = kept.map(|s| s.memory_mb * MB).sum();
+    let mut report = of.report.clone();
+    for s in of.wanted.iter().filter_map(|id| known(id)) {
+        report.expect(&s.id, s.memory_mb);
+    }
     let (list, architecture) = (tested::list(), architecture(&here));
     let is_shown = |s: &&Starter| match of.server {
         true => s.on_server,
@@ -751,7 +767,7 @@ fn page(of: Stand<'_>) -> OwnHome {
             says: s.says.clone(),
             icon: icon_of(&s.id),
             download: sizes.sum::<u64>().div_ceil(1_000_000),
-            others_wait: stands == Stands::Offered && of.report.others_wait(&s.id, s.memory_mb),
+            others_wait: stands == Stands::Offered && report.others_wait(&s.id, s.memory_mb),
             memory: s.memory_mb,
             stands,
         }

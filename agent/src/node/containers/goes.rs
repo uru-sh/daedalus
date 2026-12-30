@@ -162,7 +162,7 @@ impl<M: Machine> Containers<M> {
             said += &format!(" {at} is yours and stays in either case.");
         }
         if self.others_wait(app) {
-            said += " Your other apps here are away for a moment when it goes.";
+            said += " Your other apps here are away for a minute or more when it goes.";
         }
         let dirs = self.own_folders(app)?;
         if let Err(why) = self.stands(app, &dirs) {
@@ -173,12 +173,11 @@ impl<M: Machine> Containers<M> {
 
     /// A Mac has less to give once `app` left, and starts the others again.
     fn others_wait(&self, app: &str) -> bool {
-        let Some(plan) = self.state.current.as_ref().filter(|p| p.apps.len() > 1) else {
+        let Some(plan) = &self.state.current else {
             return false;
         };
-        let mb = plan.apps.get(app).map(needs_mb);
-        mb.zip(self.memory())
-            .is_some_and(|(mb, all)| all.shrinks(mb))
+        let mb = plan.apps.get(app).map_or(0, needs_mb);
+        plan.apps.keys().any(|id| id != app) && self.memory().is_some_and(|m| m.shrinks(mb))
     }
 
     fn here(&mut self, app: &str) -> Result<(), String> {
@@ -216,7 +215,6 @@ impl<M: Machine> Containers<M> {
         });
         self.save()?;
         self.finish_removing()?;
-        self.smaller();
         let mut said = if data {
             format!("{name} is gone, and its data with it.")
         } else {
@@ -254,6 +252,7 @@ impl<M: Machine> Containers<M> {
         if data {
             self.wipe(&app)?;
         }
+        self.smaller();
         self.state.removing = None;
         self.save()?;
         Ok(true)

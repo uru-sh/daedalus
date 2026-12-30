@@ -32,11 +32,12 @@ use sha2::{Digest, Sha256};
 
 use super::link::Registry;
 use super::rotation::Keys;
+use crate::api::wire::NodeSummary;
 use crate::line::talk;
 use crate::link::wire::NodeState;
 use crate::meeting::number;
 use crate::net::Sock;
-use crate::node::containers::needs_mb;
+use crate::node::containers::{needs_mb, ContainersReport};
 use crate::node::front::line;
 use crate::orders::{step, Order, Said, Stand, SAID};
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
@@ -143,7 +144,7 @@ pub struct Placed {
     pub now: Now,
     /// Its data is there.
     pub data: bool,
-    /// The other apps there are away for a moment when it leaves, or comes back.
+    /// The other apps there are away for a minute or more when it leaves, or comes back.
     pub others_wait: bool,
     /// What it kept goes with it.
     pub deleting: bool,
@@ -325,10 +326,21 @@ impl Places {
 
     /// Every app that is, or is to be, on another computer.
     pub fn all(&self, registry: &Registry) -> Result<Vec<Placed>, String> {
+        self.on(registry, &registry.list())
+    }
+
+    fn on(&self, registry: &Registry, nodes: &[NodeSummary]) -> Result<Vec<Placed>, String> {
         let rows = self.held().rows()?.clone();
         let doing = self.doing.lock_ok().clone();
         let line = registry.line();
-        let nodes = registry.list();
+        let away = |app: &str, r: &Row| {
+            let node = nodes.iter().find(|n| is(n, &r.on.key))?;
+            let there = says(&rows, node, app)?;
+            Some(match there.apps.iter().any(|a| a.id == app) {
+                true => there.others_wait_after(app),
+                false => there.others_wait(app, r.memory),
+            })
+        };
         let row = |(app, r): (String, Row)| {
             let name = called(registry, &r.on);
             let at_it = doing.get(&app).cloned();
@@ -340,13 +352,8 @@ impl Places {
                 None if r.data => Now::Off,
                 None => Now::Refused,
             };
-            let key = hex::encode(r.on.key.0);
-            let there = nodes
-                .iter()
-                .find(|n| n.public_key.eq_ignore_ascii_case(&key));
-            let there = there.and_then(|n| n.status.as_ref()?.containers.as_ref());
             Placed {
-                others_wait: there.is_some_and(|c| c.others_wait(&app, r.memory)),
+                others_wait: away(&app, &r).unwrap_or_default(),
                 gone: name.is_none(),
                 computer_name: name.unwrap_or_else(|| r.on.name.clone()),
                 reached: line.as_ref().is_some_and(|l| l.held(&r.on.key.0).is_some()),
@@ -363,7 +370,13 @@ impl Places {
                 app,
             }
         };
-        Ok(rows.into_iter().map(row).collect())
+        Ok(rows.clone().into_iter().map(row).collect())
+    }
+
+    /// What a computer last said of its apps, for a question about `app`: the
+    /// others that are on their way there count already.
+    pub fn there(&self, node: &NodeSummary, app: &str) -> Option<ContainersReport> {
+        says(self.held().rows().ok()?, node, app)
     }
 
     /// The first order of each computer that has one: an older one is said
@@ -619,11 +632,28 @@ fn foreign(registry: &Registry, only: Option<i64>, on: &Computer) -> Option<Stri
     })
 }
 
+fn is(node: &NodeSummary, key: &Bytes32) -> bool {
+    (node.public_key).eq_ignore_ascii_case(&hex::encode(key.0))
+}
+
+fn says(rows: &Rows, node: &NodeSummary, app: &str) -> Option<ContainersReport> {
+    let mut said = node.status.as_ref()?.containers.clone()?;
+    for (other, row) in rows.iter().filter(|(_, r)| is(node, &r.on.key)) {
+        let comes = row.order.as_ref().is_some_and(|o| o.put.is_some());
+        if comes && other != app {
+            said.expect(other, row.memory);
+        }
+    }
+    Some(said)
+}
+
 /// What a computer of the home is called today; None when it left.
 fn called(registry: &Registry, on: &Computer) -> Option<String> {
     let mut all = registry.list().into_iter();
-    let key = hex::encode(on.key.0);
-    let there = all.find(|n| n.public_key.eq_ignore_ascii_case(&key));
+    let there = all.find(|n| is(n, &on.key));
     let there = there.filter(|n| matches!(n.state, NodeState::Approved))?;
     Some(registry.node_name(&there.id).unwrap_or(on.name.clone()))
 }
+
+#[cfg(test)]
+mod tests;

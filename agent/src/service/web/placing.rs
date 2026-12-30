@@ -94,7 +94,7 @@ pub(crate) struct Offered {
     reached: bool,
     /// Why it cannot have the app.
     why: Option<String>,
-    /// Its other apps are away for a moment while this one is added.
+    /// Its other apps are away for a minute or more while this one is added.
     others_wait: bool,
 }
 
@@ -119,6 +119,9 @@ pub(crate) struct AppPlaces {
     placed: Option<Placed>,
     /// The catalog has another version than the one that runs there.
     newer: bool,
+    /// The other apps there are away for a minute or more when it starts again
+    /// as the catalog has it.
+    others_wait: bool,
     computers: Vec<Offered>,
 }
 
@@ -145,12 +148,17 @@ fn processor<'a>(all: &'a [Known], id: &str) -> Option<&'a str> {
     all.iter().find(|k| k.node.id == id)?.processor()
 }
 
-fn known(registry: &Registry) -> Vec<Known> {
+/// Every computer of the home, for a question about `app`.
+fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
     let line = registry.line();
     let all = registry.list().into_iter();
     let mine = all.filter(|n| n.kind == NodeKind::Agent && n.state == NodeState::Approved);
-    let known = mine.filter_map(|node| {
+    let known = mine.filter_map(|mut node| {
         let key = key(&node)?;
+        let there = record.there(&node, app);
+        if let Some(status) = &mut node.status {
+            status.containers = there;
+        }
         Some(Known {
             name: registry.node_name(&node.id).unwrap_or(node.id.clone()),
             owner: registry.owner_of(&key),
@@ -218,16 +226,19 @@ fn places(
             .plan(app, &p.computer_name, processor(all, &p.computer), &entered)
             .ok()
     });
+    let need = |plan: &daedalus_plan::document::Plan| plan.apps.get(app).map_or(0, needs_mb);
+    let its = placed.as_ref().zip(today.as_ref());
+    let others_wait = its.is_some_and(|(p, plan)| {
+        let on = all.iter().find(|k| k.node.id == p.computer);
+        on.and_then(Known::apps)
+            .is_some_and(|c| c.others_wait(app, need(plan)))
+    });
     let newer = match (&placed, today) {
         (Some(p), Some(plan)) => p.now == Now::Runs && p.mark != mark(&plan, app),
         _ => false,
     };
     let only = entry.private().then_some(person);
-    let mb = plan
-        .as_ref()
-        .ok()
-        .and_then(|p| p.apps.get(app))
-        .map_or(0, needs_mb);
+    let mb = plan.as_ref().map_or(0, need);
     let computers = all.iter().map(|k| Offered {
         id: k.node.id.clone(),
         name: k.name.clone(),
@@ -248,6 +259,7 @@ fn places(
         asks,
         placed,
         newer,
+        others_wait,
         computers,
     })
 }
@@ -279,7 +291,7 @@ pub(super) fn places_entry(ctx: &Context, value: Value) -> Boxed<'_> {
         let found = work(move |registry, record| {
             let rows = record.all(registry).map_err(|_| OpError::Failed)?;
             let placed = rows.into_iter().find(|p| p.app == app);
-            let all = known(registry);
+            let all = known(registry, record, &app);
             Ok(places(&app, &placing, &all, placed, person(&actor)))
         });
         output(&found.await?)
@@ -439,7 +451,7 @@ pub(super) fn put_entry(ctx: &Context, value: Value) -> Boxed<'_> {
         let did = work(move |registry, record| {
             let rows = record.all(registry).map_err(|_| OpError::Failed)?;
             let had = rows.into_iter().find(|p| p.app == asked.app);
-            let (all, person) = (known(registry), person(&actor));
+            let (all, person) = (known(registry, record, &asked.app), person(&actor));
             let put = decide(asked, &placing, &all, had, person, wanted);
             Ok(put.and_then(|put| record.put(registry, put)))
         });

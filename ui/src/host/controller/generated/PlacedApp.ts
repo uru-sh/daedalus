@@ -22,7 +22,7 @@ reached: boolean, now: PlacedNow,
  */
 data: boolean, 
 /**
- * The other apps there are away for a moment when it leaves, or comes back.
+ * The other apps there are away for a minute or more when it leaves, or comes back.
  */
 othersWait: boolean, 
 /**

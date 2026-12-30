@@ -4,6 +4,7 @@
 
 use super::runner::{nothing_started, Containers, Machine};
 use super::state::nothing;
+use daedalus_plan::document::Plan;
 use std::collections::BTreeMap;
 
 /// Why a change did not come, and what runs now.
@@ -133,7 +134,12 @@ impl<M: Machine> Containers<M> {
             refused(format!(
                 "it runs, but what it replaced is not all removed: {e}"
             ))
-        })
+        })?;
+        let left = |p: &Plan| p.apps.keys().any(|id| !next.apps.contains_key(id));
+        if self.state.previous.as_ref().is_some_and(left) {
+            self.smaller();
+        }
+        Ok(())
     }
 }
 

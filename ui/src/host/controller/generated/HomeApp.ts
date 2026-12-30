@@ -23,6 +23,6 @@ problem: string | null,
  */
 says: Array<string>, 
 /**
- * The other apps are away for a moment while it is added (containers/memory.rs).
+ * The other apps are away for a minute or more while it is added (containers/memory.rs).
  */
 othersWait: boolean, };

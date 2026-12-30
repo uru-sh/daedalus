@@ -333,3 +333,27 @@ fn the_page_says_when_the_other_apps_are_away_for_it() {
     assert_eq!(said(&["notes"], 4096), (false, false), "it cannot grow");
     assert_eq!(said(&[], 2048), (false, false), "nobody is there");
 }
+
+/// Under *Update* and *Use this instead*: only what it asks for more counts.
+#[test]
+fn the_page_says_when_an_update_takes_the_other_apps_away() {
+    let there = on("c2", "mini", Now::Runs);
+    let plan = catalog().plan(&there.app, "studio", None, &[]).unwrap();
+    let mb = needs_mb(&plan.apps[&there.app]);
+    let said = |had: u64, others: &[&str]| {
+        let mut containers = report(&[&[there.app.as_str()], others].concat());
+        containers.apps[0].memory = had;
+        containers.memory = Some(AppsMemory {
+            least: 2048,
+            most: 4096,
+            now: 2048,
+            apps: 1536,
+        });
+        let all = [studio(), computer(2, "mini", Some(containers))];
+        offered(&all, Some(there.clone())).others_wait
+    };
+    assert!(said(mb - 1, &["notes"]));
+    assert!(!said(mb, &["notes"]), "it asks for no more");
+    assert!(!said(mb - 1, &[]), "nobody else is there");
+    assert!(!offered(&[studio()], None).others_wait);
+}

@@ -14,6 +14,9 @@ fn mac() -> Fake {
     let f = Fake::new();
     let mut here = checks::Here::plenty();
     here.kind = checks::Kind::Mac;
+    here.arch = Some(checks::Arch::Arm64);
+    here.system = checks::read::mac_system("ProductVersion: 26.1\n");
+    here.virtualization = Some(true);
     let memory = AppsMemory::of(8 * GB);
     here.memory_for_apps = Some(memory.for_apps() * checks::MB);
     {
@@ -70,6 +73,10 @@ fn it_grows_once_for_an_app_and_the_others_come_back() {
     assert!(starts(&f).is_empty());
     assert_eq!(f.born("daedalus-a.web"), born);
     let said = report(&mut f.runner(), None);
+    // The home counts with what each of them has.
+    let each = said.apps.iter().map(|a| (a.memory, a.runs[0].memory));
+    let has = [(500, Some(500)), (2000, Some(2000)), (0, None)];
+    assert_eq!(each.collect::<Vec<_>>(), has);
     assert_eq!(said.memory.map(|m| (m.now, m.apps)), Some((3012, 2500)));
 }
 
@@ -83,10 +90,18 @@ fn a_size_that_does_not_start_leaves_the_others_as_they_were() {
     assert_eq!(
         r.apply().unwrap_err(),
         "The apps here need 3 GB of memory together, and this Mac could not start them with \
-         that: it did not answer. What ran before runs again."
+         that: it did not answer. Restart this Mac, and try again. What ran before runs again."
     );
     holds_only(&f, &small(), "refused");
     assert_eq!(starts(&f), ["linux 3012"]);
+    // Asked again it is refused before anything is downloaded or copied.
+    let why = r.may_add(&both()).unwrap_err();
+    assert!(
+        why.ends_with("Restart this Mac, and try again. Nothing was started."),
+        "{why}"
+    );
+    assert_eq!(r.may_add(&small()), Ok(()));
+    assert!(f.0.borrow().did.is_empty());
     // The home asks again and again: the same words, and nobody is away.
     let born = f.born("daedalus-a.web");
     r.check(&both()).unwrap();
@@ -111,7 +126,7 @@ fn an_app_that_does_not_start_takes_the_others_away_once() {
 
 #[test]
 fn it_gets_smaller_when_an_app_leaves_and_says_so_before() {
-    let away = "Your other apps here are away for a moment when it goes.";
+    let away = "Your other apps here are away for a minute or more when it goes.";
     let f = both_run();
     assert!(f.runner().goes("b").unwrap().ends_with(away));
     f.runner().remove_app("b", false).unwrap();
@@ -137,34 +152,125 @@ fn it_gets_smaller_when_an_app_leaves_and_says_so_before() {
     assert_eq!(f.0.borrow().memory.as_ref().unwrap().now, 3012);
 }
 
-/// A home from before this had apps in all of a quarter.
-#[test]
-fn apps_that_ran_with_less_run_on_and_the_page_says_why() {
+/// A home from before sizes followed the apps, where `extra` ran beside one
+/// that asks for all of a quarter. The Mac cannot start more.
+fn from_before(extra: &[(&str, Value)]) -> (Fake, Plan) {
     let f = mac();
     f.0.borrow_mut().memory = None;
-    let full = plan(&[("a", needs("a", 'a', 2048))]);
+    let mut apps = vec![("a", needs("a", 'a', 2048))];
+    apps.extend(extra.iter().cloned());
+    let full = plan(&apps);
     run(&f, &full).unwrap();
+    let mut w = f.0.borrow_mut();
+    w.memory = Some(AppsMemory::of(8 * GB));
+    w.too_much = Some(2049);
+    w.did.clear();
+    drop(w);
+    (f, full)
+}
+
+const SHORT: &str = "The apps here ask for 2 GB of memory together and have 1.5 GB.";
+
+/// Nobody was asked, so nobody is away: not at the first look after the
+/// update, and not at the next start of Daedalus.
+#[test]
+fn a_look_never_changes_the_size_and_the_page_says_what_is_short() {
+    let (f, full) = from_before(&[]);
+    let mut r = f.runner();
+    r.recover().unwrap();
+    r.keep().unwrap();
+    f.runner().keep().unwrap();
+    assert!(starts(&f).is_empty());
+    holds_only(&f, &full, "in the size there is");
+    let short = |r: &mut Containers<Fake>| report(r, None).notes.contains(&SHORT.to_string());
+    assert!(short(&mut r));
+    // The next change that asks for more gives them all what they ask for.
+    f.0.borrow_mut().too_much = None;
+    let more = plan(&[("a", needs("a", 'a', 2100)), ("b", app("b", 'b'))]);
+    r.check(&more).unwrap();
+    r.apply().unwrap();
+    assert_eq!(starts(&f), ["linux 2612"]);
+    assert!(!short(&mut r), "the note goes when it is over");
+}
+
+/// Its apps have less than they ask for, and more does not start: only what
+/// asks for more is refused, and it takes the others away once.
+#[test]
+fn where_more_does_not_start_only_what_asks_for_more_is_refused() {
+    let (f, full) = from_before(&[("c", needs("c", 'c', 100))]);
+    let mut r = f.runner();
+    let mut more = full.clone();
+    let b = plan(&[("b", needs("b", 'b', 300))]);
+    more.apps.extend(b.apps);
+    more.homes.extend(b.homes);
+    for starts_now in [vec!["linux 2960"], vec![]] {
+        let did = r.check(&more).and_then(|_| r.apply());
+        assert!(did.unwrap_err().contains("What ran before runs again."));
+        assert_eq!(starts(&f), starts_now);
+        holds_only(&f, &full, "one more was refused");
+    }
+    // Another version that asks for no more.
+    let newer = plan(&[("a", needs("a", 'e', 2048)), ("c", needs("c", 'c', 100))]);
+    r.check(&newer).unwrap();
+    r.apply().unwrap();
+    holds_only(&f, &newer, "updated");
+    // And one goes: what is left still asks for more than there is.
+    let off = goes::order(plan(&[]), &["c"], &[]);
+    r.carry(&off).unwrap();
+    holds_only(&f, &plan(&[("a", needs("a", 'e', 2048))]), "taken off");
+    assert!(starts(&f).is_empty());
+}
+
+/// The one that stays does not answer, and that keeps no other here.
+#[test]
+fn an_app_leaves_beside_one_that_does_not_answer() {
+    let f = both_run();
+    f.0.borrow_mut().mute.insert(image('a'));
+    let mut r = f.runner();
+    let off = goes::order(plan(&[]), &["b"], &[]);
+    r.carry(&off).unwrap();
+    assert_eq!(starts(&f), ["linux 2048"]);
+    holds_only(&f, &small(), "b is gone");
+    r.carry(&off).unwrap();
+    assert!(starts(&f).is_empty(), "once");
+}
+
+/// "It is gone" is said when the others are back.
+#[test]
+fn the_others_are_waited_for_when_one_left() {
+    let f = both_run();
     {
         let mut w = f.0.borrow_mut();
-        w.memory = Some(AppsMemory::of(8 * GB));
-        w.too_much = Some(2049);
+        w.mute.insert(image('a'));
+        w.data.wakes = Some(Duration::from_secs(30));
     }
-    let mut r = f.runner();
-    r.keep().unwrap();
-    r.keep().unwrap();
-    assert_eq!(starts(&f), ["linux 2560"]);
-    holds_only(&f, &full, "in the size there is");
-    let notes = report(&mut r, None).notes;
-    assert!(notes
-        .iter()
-        .any(|n| n.starts_with("The apps here need 2.5 GB")));
-    // Another start of Daedalus tries it again.
-    f.0.borrow_mut().too_much = None;
-    let mut r = f.runner();
-    r.keep().unwrap();
-    assert_eq!(starts(&f), ["linux 2560"]);
-    assert_eq!(r.short, None);
-    holds_only(&f, &full, "in its own size");
+    f.runner().remove_app("b", false).unwrap();
+    assert!(f.0.borrow().mute.is_empty(), "it answers again");
+}
+
+#[test]
+fn before_another_size_each_app_ends_before_its_database() {
+    let f = mac();
+    let of = |more: &[(&str, Value)]| {
+        let mut all = vec![("a", parts('1', '2', '3')), ("c", needs("c", 'c', 100))];
+        all.extend(more.iter().cloned());
+        plan(&all)
+    };
+    run(&f, &of(&[])).unwrap();
+    f.0.borrow_mut().did.clear();
+    run(&f, &of(&[("b", needs("b", 'b', 2000))])).unwrap();
+    let did = f.0.borrow().did.clone();
+    let of = |d: &&String| d.starts_with("stop") || d.starts_with("linux");
+    let did: Vec<_> = did.iter().filter(of).map(String::as_str).collect();
+    assert_eq!(
+        did,
+        [
+            "stop --ignore daedalus-a.a daedalus-c.web",
+            "stop --ignore daedalus-a.database",
+            "stop --ignore daedalus-a.cache",
+            "linux 2612",
+        ]
+    );
 }
 
 #[test]
@@ -186,5 +292,7 @@ fn a_power_cut_around_another_size_leaves_a_whole_plan() {
         let current = f.0.borrow().disk.current.clone().unwrap();
         assert!([small().apps, both().apps].contains(&current.apps), "{at}");
         holds_only(f, &current, at);
+        let size = if current.apps.len() == 1 { 2048 } else { 3012 };
+        assert_eq!(f.0.borrow().memory.as_ref().unwrap().now, size, "{at}");
     });
 }

@@ -324,6 +324,10 @@ pub struct ContainerCopy {
 pub struct ContainerRun {
     pub name: String,
     pub image: String,
+    /// The MB it may use, where its app says.
+    #[cfg_attr(test, ts(type = "number | null"))]
+    #[serde(default)]
+    pub memory: Option<u64>,
     pub running: bool,
 }
 
@@ -459,7 +463,8 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         ..Default::default()
     };
     out.notes.extend(r.state.unread.clone());
-    out.notes.extend(r.short.clone());
+    out.notes
+        .extend(out.memory.as_ref().and_then(AppsMemory::short));
     if let Some(why) = full(r) {
         out.problem = Some(why);
     }
@@ -492,6 +497,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
                 .map(|(run, x)| ContainerRun {
                     name: run.clone(),
                     image: x.image.clone(),
+                    memory: x.limits.as_ref().and_then(|l| l.memory_mb),
                     running: !seen.down.contains(&format!("{id}/{run}")),
                 })
                 .collect(),

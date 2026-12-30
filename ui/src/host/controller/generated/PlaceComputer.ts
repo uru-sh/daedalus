@@ -13,6 +13,6 @@ reached: boolean,
  */
 why: string | null, 
 /**
- * Its other apps are away for a moment while this one is added.
+ * Its other apps are away for a minute or more while this one is added.
  */
 othersWait: boolean, };

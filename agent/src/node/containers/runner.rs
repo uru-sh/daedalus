@@ -46,7 +46,7 @@ use std::time::{Duration, Instant};
 /// A `podman` that only reads or starts something.
 const QUICK: Duration = Duration::from_secs(120);
 /// More than the most a run may take to stop (two minutes).
-const STOP: Duration = Duration::from_secs(180);
+pub(super) const STOP: Duration = Duration::from_secs(180);
 /// One image over a slow line.
 const PULL: Duration = Duration::from_secs(45 * 60);
 /// How long what just started has to answer, but for `patience`.
@@ -231,8 +231,6 @@ pub struct Containers<M> {
     /// A size a Mac's small Linux did not start with, and why: not tried again
     /// before Daedalus starts again.
     pub(super) refused: Option<(u64, String)>,
-    /// The apps have less memory than they ask for, and why.
-    pub short: Option<String>,
     /// What was asked last could not be downloaded, because nobody answered.
     pub offline: bool,
 }
@@ -339,7 +337,7 @@ pub(super) fn in_words(id: &str, app: &App, mut why: String) -> String {
 }
 
 /// An app's runs, each after those it starts after.
-fn in_order(app: &App) -> Vec<(&String, &Run)> {
+pub(super) fn in_order(app: &App) -> Vec<(&String, &Run)> {
     let mut left: Vec<_> = app.runs.iter().collect();
     let mut all: Vec<(&String, &Run)> = Vec::new();
     while !left.is_empty() {
@@ -380,7 +378,6 @@ impl<M: Machine> Containers<M> {
             pids: Vec::new(),
             crashes: BTreeMap::new(),
             refused: None,
-            short: None,
             offline: false,
         }
     }
@@ -576,7 +573,11 @@ impl<M: Machine> Containers<M> {
             }
         }
         let all = checks::adding(&self.m.here(), &added, kept);
-        checks::wrong(&all).map_or(Ok(()), |why| Err(nothing_started(&why)))
+        if let Some(why) = checks::wrong(&all) {
+            return Err(nothing_started(&why));
+        }
+        let more = self.more(plan).map(|_| ());
+        more.map_err(|why| nothing_started(&format!("{why}.")))
     }
 
     /// Whether the images of `plan` that are not here yet fit.
@@ -769,7 +770,7 @@ impl<M: Machine> Containers<M> {
         plan: &Plan,
         wait: bool,
     ) -> Result<BTreeSet<(String, String)>, String> {
-        self.follow(plan, wait)?;
+        self.follow(plan)?;
         let mut touched = BTreeSet::new();
         let mut todo = Vec::new();
         if wait {
@@ -1113,9 +1114,7 @@ impl<M: Machine> Containers<M> {
     /// Finish what an interruption left: a plan half applied is taken back.
     /// True when there was one.
     pub fn recover(&mut self) -> Result<bool, String> {
-        if self.finish_removing()? {
-            self.smaller();
-        }
+        self.finish_removing()?;
         let interrupted = self.state.next.is_some();
         if interrupted {
             self.back(false)?;

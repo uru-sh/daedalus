@@ -1,6 +1,8 @@
 //! What this Mac is: `sw_vers` and `sysctl` for the OS, the processor and
 //! the memory, and the name the user gave it.
 
+use std::sync::OnceLock;
+
 use super::stdout_of;
 
 /// One line of a command's stdout, trimmed; empty when it fails.
@@ -28,8 +30,14 @@ pub fn cpu_name() -> String {
     line("sysctl", &["-n", "machdep.cpu.brand_string"])
 }
 
+/// Read once: it does not change, and a program may fail to start when memory
+/// is short.
 pub fn memory_bytes() -> Option<u64> {
-    line("sysctl", &["-n", "hw.memsize"]).parse().ok()
+    static READ: OnceLock<u64> = OnceLock::new();
+    READ.get().copied().or_else(|| {
+        let bytes = line("sysctl", &["-n", "hw.memsize"]).parse().ok()?;
+        Some(*READ.get_or_init(|| bytes))
+    })
 }
 
 /// The name the user gave the Mac in System Settings (`scutil --get

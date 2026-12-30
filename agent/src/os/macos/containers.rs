@@ -106,9 +106,10 @@ pub struct Podman {
 
 /// What a person should know of apps on this Mac.
 pub fn notes() -> Vec<String> {
-    let most = Linux::new().memory().for_apps_said();
+    let most = Linux::new().memory().map(|m| m.for_apps_said());
+    let most = most.map_or(String::new(), |most| format!(", up to {most} together"));
     vec![
-        format!("Apps on this Mac get the memory they ask for, up to {most} together. macOS has it back when the last one is off."),
+        format!("Apps on this Mac get the memory they ask for{most}. macOS has it back when the last one is off."),
         "Apps stop while this Mac sleeps. After a restart, sign in once.".into(),
     ]
 }
@@ -434,18 +435,17 @@ impl Machine for Podman {
     }
 
     fn memory(&self) -> Option<AppsMemory> {
-        Some(self.linux.memory())
+        self.linux.memory()
     }
 
     fn resize(&mut self, mb: u64) -> Result<Resized, String> {
-        let up = self.raise(Some(mb));
-        let Err(why) = up.and_then(|()| self.linux.works_with(mb)) else {
-            return Ok(Resized::Yes);
-        };
-        if self.stopping() {
-            return Err(why);
+        // One that does not stop in time says nothing of the size.
+        self.linux.stop()?;
+        match self.raise(Some(mb)) {
+            Ok(()) => self.linux.works_with(mb).map(|()| Resized::Yes),
+            Err(why) if self.stopping() => Err(why),
+            Err(why) => self.raise(None).map(|()| Resized::No(why)),
         }
-        self.raise(None).map(|()| Resized::No(why))
     }
 
     fn sleep(&mut self, time: Duration) {

@@ -35,7 +35,7 @@ pub(super) struct Data {
     /// Every record that was written.
     pub(super) saves: Vec<State>,
     /// How long the apps that say nothing still take.
-    wakes: Option<Duration>,
+    pub(super) wakes: Option<Duration>,
 }
 
 /// The record as its files have it. A copy is said to be back only once that is

@@ -11,12 +11,15 @@ import { useAction } from '../use-action'
 export function Choices({
   p,
   newer = false,
+  othersWait = false,
   link = false,
   onChanged,
 }: {
   p: PlacedApp
   /** There is another version than the one that runs. */
   newer?: boolean
+  /** The other apps there are away while it starts again as the catalog has it. */
+  othersWait?: boolean
   /** A way to the page of its computer, where the app is opened. */
   link?: boolean
   onChanged: () => unknown
@@ -26,7 +29,9 @@ export function Choices({
   const { app, name, computerName: on } = p
   // A Mac starts its other apps again to give them more memory, or less.
   const away =
-    p.now === 'runs' && p.othersWait ? ` Your other apps on ${on} are away for a moment.` : ''
+    p.now === 'runs' && p.othersWait
+      ? ` Your other apps on ${on} are away for a minute or more.`
+      : ''
   const put = () =>
     run(() => putAppFn({ data: { app, computer: p.computer, values: {} } }), {
       onDone: onChanged,
@@ -94,9 +99,14 @@ export function Choices({
           </>
         )}
       </div>
-      {p.now === 'off' && p.othersWait && (
+      {(p.now === 'off' || p.now === 'refused') && !p.gone && p.othersWait && (
         <p className="mt-2 mb-0 text-ui">
-          {`Your other apps on ${on} are away for a moment when you run it again.`}
+          {`Your other apps on ${on} are away for a minute or more when you ${p.now === 'off' ? 'run it' : 'try'} again.`}
+        </p>
+      )}
+      {p.now === 'runs' && !p.gone && newer && othersWait && (
+        <p className="mt-2 mb-0 text-ui">
+          {`Your other apps on ${on} are away for a minute or more when you update it.`}
         </p>
       )}
       {error !== null && (

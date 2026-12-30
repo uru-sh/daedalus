@@ -7,6 +7,7 @@ import type { PlaceDots } from '../../lib/home'
 import type { ModuleManifest } from '../../lib/modules/manifest'
 import { PLACES } from '../../lib/places'
 import type { ThemeChoice } from '../../lib/theme'
+import { useLine } from '../../look/menu'
 import { either, LOOK } from '../../look/on'
 import { AccountMenu } from '../account-menu'
 import { Dot } from '../viz'
@@ -32,8 +33,10 @@ export function PhoneTop({
   onSearch: () => void
 }) {
   const past = usePast(44)
-  // In the new look Alerts, Waiting and Activity are lines of the menu, not pages under Home.
-  const up = LOOK && open.place.id === 'home' ? undefined : open.up.at(-1)
+  const line = useLine(open)
+  // In the new look Alerts, Waiting and Activity are lines of the menu, not pages under Home, and
+  // every part of Settings is chosen on its page.
+  const up = LOOK && (open.place.id === 'home' || line === 'settings') ? undefined : open.up.at(-1)
   if (up === undefined)
     // In the new look both are in Search, at the bottom.
     return alone || LOOK ? null : (

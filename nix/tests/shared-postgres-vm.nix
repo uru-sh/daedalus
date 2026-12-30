@@ -40,7 +40,10 @@ pkgs.testers.runNixOSTest {
     virtualisation.memorySize = 2048;
     virtualisation.diskSize = 4096;
     virtualisation.podman.enable = true;
-    environment.systemPackages = [ bootstrap ];
+    environment.systemPackages = [
+      bootstrap
+      pkgs.openssl
+    ];
     users.users.alice = {
       isNormalUser = true;
       uid = 1000;

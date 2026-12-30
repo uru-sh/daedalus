@@ -14,7 +14,7 @@ import { errorText } from '../../lib/redact'
 import { fetchSetupSteps } from '../../server/catalog'
 import { setModuleEnabledFn } from '../../server/modules'
 import { SidePanel } from '../parts/panel'
-import { answersOf, type Said } from '../placed/asks'
+import { answersOf, askingOf, type Said } from '../placed/asks'
 import { Questions } from '../placed/questions'
 import { says } from '../placed/says'
 import { Where } from '../placed/where'
@@ -107,20 +107,22 @@ function Entry({
   const addTo = pkg || entry.form === 'connector' ? 'Add it' : `Add it to ${homeComputer()}`
 
   /** What it asks when it is added here. Later it is answered in its settings. */
-  const asks = next && !off ? (switches.find((s) => s.id === id)?.questions ?? []) : []
-  const [said, setSaid] = useState<Said>({})
+  const diff = pkg ? packageDiff(id, catalog, switches, next) : null
+  const asks = next && !off ? askingOf(pkg ? (diff?.changes ?? {}) : { [id]: true }, switches) : []
+  /** By the app that asks. */
+  const [said, setSaid] = useState<Record<string, Said>>({})
+  const answers = (m: string) =>
+    answersOf(asks.find((a) => a.id === m)?.questions ?? [], said[m] ?? {})
   const [turning, setTurning] = useState('')
   const turn = () => {
     setTurning(pending ? 'Leaving it' : next ? 'Adding' : 'Removing')
     run(async () => {
-      if (!pkg)
-        return setModuleEnabledFn({ data: { id, enabled: next, answers: answersOf(asks, said) } })
-      const d = packageDiff(id, catalog, switches, next)
-      const all = Object.entries(d?.changes ?? {})
+      if (!pkg) return setModuleEnabledFn({ data: { id, enabled: next, answers: answers(id) } })
+      const all = Object.entries(diff?.changes ?? {})
       for (const [i, [m, on]] of all.entries()) {
-        const answer = await setModuleEnabledFn({ data: { id: m, enabled: on } }).catch(
-          (e: unknown) => ({ ok: false as const, reason: errorText(e) }),
-        )
+        const answer = await setModuleEnabledFn({
+          data: { id: m, enabled: on, answers: answers(m) },
+        }).catch((e: unknown) => ({ ok: false as const, reason: errorText(e) }))
         if (!answer.ok) {
           const first = i === 0 ? '' : `Only ${String(i)} of ${String(all.length)} went through. `
           return { ok: false as const, reason: first + answer.reason }
@@ -184,11 +186,19 @@ function Entry({
     >
       <div className="flex flex-col gap-7">
         {!pkg && entry.form !== 'connector' && <Where app={id} />}
-        {asks.length > 0 && (
-          <Part title={`What it does on ${homeComputer()}`}>
-            <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
+        {asks.map((a) => (
+          <Part
+            key={a.id}
+            title={`What ${pkg ? (catalog.entries[a.id]?.name ?? a.id) : 'it'} does on ${homeComputer()}`}
+          >
+            <Questions
+              all={a.questions}
+              said={said[a.id] ?? {}}
+              onSay={(next) => setSaid({ ...said, [a.id]: next })}
+              disabled={busy}
+            />
           </Part>
-        )}
+        ))}
         {needs.length > 0 && (
           <Part title="What it needs">
             <ul className="m-0 list-none p-0">

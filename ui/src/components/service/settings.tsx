@@ -87,8 +87,8 @@ export function ServiceForm({
   )
 }
 
-/** What it was asked when it was added, answered anew: it changes when you apply. */
-function Asked({ m, onMoved }: { m: ModuleSwitch; onMoved: () => void }) {
+/** What it asks, answered or answered anew: each answer is kept at once and done when you apply. */
+export function Asked({ m, onMoved }: { m: ModuleSwitch; onMoved?: () => void }) {
   const { run, busy, error } = useAction()
   return (
     <>
@@ -99,7 +99,7 @@ function Asked({ m, onMoved }: { m: ModuleSwitch; onMoved: () => void }) {
         onSay={(answers) =>
           run(async () => {
             const r = await setModuleEnabledFn({ data: { id: m.id, enabled: true, answers } })
-            onMoved()
+            onMoved?.()
             return r
           })
         }

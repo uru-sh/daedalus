@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { AppPlaces, PlaceAsks } from '../../host/controller/generated'
+import type { AppPlaces } from '../../host/controller/generated'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
 import { OutIcon } from '../out-icon'
 import { usePoll } from '../poll'
@@ -8,7 +8,7 @@ import { Button } from '../ui/button'
 import { Textarea } from '../ui/textarea'
 import { useAction } from '../use-action'
 import { Dot } from '../viz'
-import { answersOf, type Said } from './asks'
+import { answersOf, isNeeded, type Said } from './asks'
 import { Choices } from './choices'
 import { AnswerAnew, Questions } from './questions'
 import { moving, says } from './says'
@@ -89,6 +89,7 @@ export function Body({
       {!placed.gone && placed.now === 'runs' && (
         <AnswerAnew
           all={at.computers.find((c) => c.id === placed.computer)?.questions ?? []}
+          newer={at.newer}
           send={(answers) =>
             putAppFn({
               data: { app: at.app, computer: placed.computer, values: {}, answers },
@@ -138,12 +139,14 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
   /** What was said for each computer: what fits is not the same on all. */
   const [said, setSaid] = useState<Record<string, Said>>({})
   const { run, busy, error, what } = useAction()
-  const missing = at.asks.some((a) => a.required && (typed[a.id] ?? '').trim() === '')
+  const answers = (c: AppPlaces['computers'][number]) => answersOf(c.questions, said[c.id] ?? {})
+  const missing = (c: AppPlaces['computers'][number]) =>
+    at.asks.some((a) => isNeeded(a, answers(c)) && (typed[a.id] ?? '').trim() === '')
   if (at.computers.length === 0)
     return <p className={QUIET}>You have no other computer here yet.</p>
   return (
     <>
-      <Entered asks={at.asks} typed={typed} onType={setTyped} />
+      <Entered at={at} typed={typed} onType={setTyped} />
       <ul className="m-0 list-none p-0">
         {at.computers.map((c) => (
           <li
@@ -163,7 +166,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                 size="sm"
                 variant="outline"
                 aria-label={`Run ${at.name} on ${c.name}`}
-                disabled={busy || missing}
+                disabled={busy || missing(c)}
                 onClick={() =>
                   run(
                     () =>
@@ -172,7 +175,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                           app: at.app,
                           computer: c.id,
                           values: typed,
-                          answers: answersOf(c.questions, said[c.id] ?? {}),
+                          answers: answers(c),
                         },
                       }),
                     {
@@ -238,7 +241,7 @@ function Again({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
         })
       }}
     >
-      <Entered asks={at.asks} typed={typed} onType={setTyped} kept={on.entered} />
+      <Entered at={at} typed={typed} onType={setTyped} kept={on.entered} />
       <Button
         type="submit"
         size="sm"
@@ -258,18 +261,21 @@ function Again({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
 
 /** Fields for what the app needs from a person. It goes to its computer alone. */
 function Entered({
-  asks,
+  at: { asks, computers },
   typed,
   onType,
   kept = [],
 }: {
-  asks: readonly PlaceAsks[]
+  at: AppPlaces
   typed: Record<string, string>
   onType: (next: Record<string, string>) => void
   /** Those its computer has already. */
   kept?: readonly string[]
 }) {
   if (asks.length === 0) return null
+  const all = computers.flatMap((c) => c.questions)
+  const labels = (ids: readonly string[]) =>
+    ids.map((id) => all.find((q) => q.id === id)?.label ?? id).join(', ')
   return (
     <div className="mb-4 grid gap-3">
       {asks.map((a) => {
@@ -278,7 +284,8 @@ function Entered({
         const type = (v: string) => onType({ ...typed, [a.id]: v })
         const hint = (
           <>
-            {a.text ?? (a.required ? 'It does not start without it.' : 'It also runs without it.')}
+            {a.text ?? (a.required ? 'It does not run without it.' : 'It also runs without it.')}
+            {a.questions.length > 0 && ` Only for: ${labels(a.questions)}.`}
             {kept.includes(a.id) && ' It has one already.'}
             {a.url !== null && (
               <>

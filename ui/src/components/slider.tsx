@@ -103,12 +103,15 @@ export function Toggle({
   onChange,
   label,
   hint,
+  describedBy,
   disabled,
 }: {
   checked: boolean
   onChange: (v: boolean) => void
   label: string
   hint?: string
+  /** The id of what says more about it, beside the row. */
+  describedBy?: string
   disabled?: boolean
 }) {
   const id = useId()
@@ -132,6 +135,7 @@ export function Toggle({
         id={id}
         className="disabled:opacity-100"
         aria-label={label}
+        aria-describedby={describedBy}
         checked={checked}
         disabled={disabled}
         onCheckedChange={onChange}

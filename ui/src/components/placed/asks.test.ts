@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Question } from '../../host/controller/generated'
-import { answersOf, hintOf, isChanged, isShut, takes } from './asks'
+import type { PlaceAsks, Question } from '../../host/controller/generated'
+import type { ModuleSwitch } from '../../lib/module-switch'
+import { answersOf, askingOf, asksNow, hintOf, isChanged, isNeeded, isShut, takes } from './asks'
 
 const find: Question = {
   id: 'find',
@@ -29,11 +30,37 @@ describe('what an app asks before it runs', () => {
     expect(answersOf([find, maps], {})).toEqual({ find: true, maps: false })
     expect(answersOf([find, maps], { find: false })).toEqual({ find: false, maps: false })
   })
-  it('lets nobody say a yes that is not possible, and lets one be taken back', () => {
+  it('lets nobody say a yes that is not possible, and lets one be taken back and given again', () => {
     expect(isShut(find, {})).toBe(false)
     expect(isShut(maps, {})).toBe(true)
     expect(isShut({ ...maps, yes: true }, {})).toBe(false)
-    expect(isShut({ ...maps, yes: true }, { maps: false })).toBe(true)
+    expect(isShut({ ...maps, yes: true }, { maps: false })).toBe(false)
+  })
+  it('asks for each app that is turned on, and never says no for it in silence', () => {
+    const sw = (id: string, questions: Question[], on: Partial<ModuleSwitch> = {}) =>
+      ({ id, desired: false, running: false, questions, ...on }) as ModuleSwitch
+    const all = [sw('one', [find]), sw('two', []), sw('three', [maps]), sw('four', [find])]
+    expect(askingOf({ one: true, two: true, three: true, four: false }, all)).toEqual([
+      { id: 'one', questions: [find] },
+      { id: 'three', questions: [maps] },
+    ])
+    expect(asksNow(sw('one', [maps], { desired: true }))).toEqual([maps])
+    expect(asksNow(sw('one', [maps]))).toEqual([])
+    expect(asksNow(sw('one', [maps], { desired: true, running: true }))).toEqual([])
+  })
+  it('needs a key only while something that uses it is on', () => {
+    const key: PlaceAsks = {
+      id: 'key',
+      variable: 'KEY',
+      required: true,
+      questions: ['find', 'maps'],
+      text: null,
+      url: null,
+    }
+    expect(isNeeded(key, { find: false, maps: false })).toBe(false)
+    expect(isNeeded(key, { find: false, maps: true })).toBe(true)
+    expect(isNeeded({ ...key, questions: [] }, {})).toBe(true)
+    expect(isNeeded({ ...key, required: false }, { find: true })).toBe(false)
   })
   it('counts what was said yes to', () => {
     const app = { memory: 512, download: 90 }

@@ -9,7 +9,9 @@ import type { Catalog, Need, Offers } from '../../lib/operation-types'
 import { setModuleEnabledFn } from '../../server/modules'
 import { AllLink, Face, Row, Rows } from '../home/rows'
 import { PageState, SidePanel } from '../parts'
+import { asksNow } from '../placed/asks'
 import { useAddress } from '../server/addresses'
+import { Asked } from '../service/settings'
 import { ServiceSettingsButton } from '../service-settings'
 import { EMPTY } from '../tokens'
 import { Button } from '../ui/button'
@@ -271,6 +273,7 @@ function OfferPanel({
       ) : (
         <>
           {does !== '' && <p className="m-0 text-muted-foreground">{does}.</p>}
+          {j.sw !== undefined && asksNow(j.sw).length > 0 && <Asked m={j.sw} />}
           <Section title="What needs it" aside={num(j.needs.length)}>
             <Needs list={j.needs} />
           </Section>

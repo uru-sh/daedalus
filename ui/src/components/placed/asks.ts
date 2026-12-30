@@ -1,4 +1,5 @@
-import type { Question } from '../../host/controller/generated'
+import type { PlaceAsks, Question } from '../../host/controller/generated'
+import type { ModuleSwitch } from '../../lib/module-switch'
 import { sizeOf } from '../own-home/words'
 
 /** By the question's ID: what a person said, before it is sent. */
@@ -6,8 +7,10 @@ export type Said = Record<string, boolean>
 
 export const isYes = (q: Question, said: Said): boolean => said[q.id] ?? q.yes
 
-/** A yes that is not possible here cannot be given. One given before can be taken back. */
-export const isShut = (q: Question, said: Said): boolean => q.why !== null && !isYes(q, said)
+/** A yes that is not possible here cannot be given. One that stands can be taken back, and given
+ * again before that is sent. */
+export const isShut = (q: Question, said: Said): boolean =>
+  q.why !== null && !q.yes && !isYes(q, said)
 
 /** Every answer, also those nobody touched: what was shown is what is done. */
 export const answersOf = (all: readonly Question[], said: Said): Said =>
@@ -15,6 +18,31 @@ export const answersOf = (all: readonly Question[], said: Said): Said =>
 
 export const isChanged = (all: readonly Question[], said: Said): boolean =>
   all.some((q) => isYes(q, said) !== q.yes)
+
+/** Whether the app needs this entered, with these answers. */
+export const isNeeded = (a: PlaceAsks, answers: Said): boolean =>
+  a.required && (a.questions.length === 0 || a.questions.some((id) => answers[id] === true))
+
+type Asking = { id: string; questions: readonly Question[] }
+
+/** The apps that these switches turn on and that ask something, each with its questions. */
+export const askingOf = (
+  changes: Record<string, boolean>,
+  switches: readonly ModuleSwitch[],
+): Asking[] =>
+  switches
+    .filter((s) => changes[s.id] === true)
+    .map((s) => ({ id: s.id, questions: s.questions ?? [] }))
+    .filter((a) => a.questions.length > 0)
+
+/** What one asks that was switched on and waits for Apply. Later it is in its settings. */
+export const asksNow = (m: ModuleSwitch): readonly Question[] =>
+  m.desired && !m.running ? (m.questions ?? []) : []
+
+/** What another answer does to an app that runs. `newer`: there is another version of it, and it is
+ * sent whole. */
+export const againOf = (newer: boolean): string =>
+  `It starts again${newer ? ', in the other version' : ''}. What it keeps stays, also when you turn something off.`
 
 /** What a yes costs. */
 export function hintOf(q: Question): string | undefined {

@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { Question } from '../../host/controller/generated'
 import { Toggle } from '../slider'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { answersOf, hintOf, isChanged, isShut, isYes, type Said } from './asks'
+import { againOf, answersOf, hintOf, isChanged, isShut, isYes, type Said } from './asks'
 
 /** What an app asks before it runs: a switch for each, with what a yes costs. One that does not fit
  * is off and says why. */
@@ -18,6 +18,7 @@ export function Questions({
   onSay: (next: Said) => void
   disabled?: boolean
 }) {
+  const id = useId()
   if (all.length === 0) return null
   return (
     <div data-questions>
@@ -30,9 +31,14 @@ export function Questions({
               {...(hint === undefined ? {} : { hint })}
               checked={isYes(q, said)}
               disabled={disabled || isShut(q, said)}
+              {...(q.why === null ? {} : { describedBy: `${id}-${q.id}` })}
               onChange={(v) => onSay({ ...said, [q.id]: v })}
             />
-            {q.why !== null && <p className="m-0 pb-2.5 text-muted-foreground text-ui">{q.why}</p>}
+            {q.why !== null && (
+              <p id={`${id}-${q.id}`} className="m-0 pb-2.5 text-muted-foreground text-ui">
+                {q.why}
+              </p>
+            )}
           </div>
         )
       })}
@@ -43,9 +49,12 @@ export function Questions({
 /** The same for an app that runs: another answer is sent with its button. */
 export function AnswerAnew({
   all,
+  newer = false,
   send,
 }: {
   all: readonly Question[]
+  /** It comes in another version then: there is one, and it is sent whole. */
+  newer?: boolean
   send: (answers: Said) => Promise<unknown>
 }) {
   const [said, setSaid] = useState<Said>({})
@@ -69,9 +78,7 @@ export function AnswerAnew({
           >
             {busy ? 'One moment' : 'Change it'}
           </Button>
-          <span className="text-note text-muted-foreground">
-            It starts again. What it keeps stays, also when you turn something off.
-          </span>
+          <span className="text-note text-muted-foreground">{againOf(newer)}</span>
         </div>
       )}
       {error !== null && (

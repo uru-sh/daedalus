@@ -8,7 +8,9 @@ import { useShown } from '../../lib/shown'
 import { setModuleEnabledFn } from '../../server/modules'
 import { useCut } from '../cut'
 import { Face, Row, Rows } from '../home/rows'
+import { asksNow } from '../placed/asks'
 import { useAddress } from '../server/addresses'
+import { Asked } from '../service/settings'
 import { ServiceSettingsButton } from '../service-settings'
 import { Switch } from '../ui/switch'
 import { useAction } from '../use-action'
@@ -69,7 +71,7 @@ function Other({ m }: { m: ModuleSwitch }) {
       : m.containers.length === 0
         ? 'Runs nothing of its own'
         : m.containers.map(called).join(', ')
-  return (
+  const row = (
     <Row
       face={<Face owner={who.owner} icon={Blocks} />}
       name={name}
@@ -100,6 +102,15 @@ function Other({ m }: { m: ModuleSwitch }) {
         </>
       }
     />
+  )
+  if (asksNow(m).length === 0) return row
+  return (
+    <>
+      {row}
+      <li className="pb-2.5">
+        <Asked m={m} />
+      </li>
+    </>
   )
 }
 

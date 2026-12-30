@@ -113,7 +113,7 @@ export function kindOf(os: string): ComputerKind {
 }
 
 /**
- * An app, 32 px or 64: its picture, or the first letter of its name where nobody drew one. Never a
+ * An app, 32 px, 64 or 96: its picture, or the first letter of its name where nobody drew one. Never a
  * project's logo.
  */
 export function AppPicture({
@@ -124,7 +124,7 @@ export function AppPicture({
 }: {
   id: string
   name: string
-  size?: 1 | 2
+  size?: 1 | 2 | 3
   className?: string
 }): ReactNode {
   const text = PICTURES.get(id)
@@ -135,7 +135,11 @@ export function AppPicture({
       aria-hidden="true"
       className={cn(
         'grid flex-none place-items-center font-light text-foreground tracking-[-0.04em]',
-        size === 1 ? 'size-8 text-[28px] leading-8' : 'size-16 text-[56px] leading-[64px]',
+        size === 1
+          ? 'size-8 text-[28px] leading-8'
+          : size === 2
+            ? 'size-16 text-[56px] leading-[64px]'
+            : 'size-24 text-[84px] leading-[96px]',
         className,
       )}
     >

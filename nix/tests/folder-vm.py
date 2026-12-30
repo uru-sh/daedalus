@@ -2,8 +2,8 @@ import re
 
 LOOKS = "/var/tmp/looks"
 WHAT = ["disk", "written", "jobs", "accounts", "programs", "mounts", "firewall", "network"]
-# What the app kept, and its image, which the weekly prune takes (platform/podman-prune.nix).
-KEPT = re.compile(r"/(rows|shelf)(/|$)|/cache$|/share/containers/")
+# What the app kept, and the key that opens it.
+KEPT = re.compile(r"^(?!.*/cache/).*/(rows|shelf)(/|$)")
 # What the system itself writes while it runs.
 SYSTEM = re.compile(r" /var/(log|cache|tmp)(/|$)| /var/lib/(systemd|nixos|lastlog)(/|$)| /root/|\.pwd\.lock$")
 
@@ -14,6 +14,10 @@ def podman(words, tool="podman"):
 
 def look(name):
     machine.succeed(f"bash {LIST} {LOOKS}/{name}")
+    # Each switch writes these two in another order and starts the persons' jobs again.
+    machine.succeed(
+        f"cd {LOOKS}/{name} && sed -i '/ .etc.sub[ug]id$/d' written && sed -i 's/ --deserialize=[0-9]*//' programs"
+    )
 
 
 def switch(to):
@@ -31,6 +35,10 @@ with subtest("a home, with an app of its own"):
     machine.wait_until_succeeds(podman(f"network exists {NET}"), timeout=240)
     ask(f"run -d --name other --network {NET} {IMAGE} silent")
     base = machine.succeed("readlink -f /run/current-system").strip()
+    # What a first switch and a first container write, whoever's they are.
+    switch(base)
+    ask(f"run --rm --entrypoint '[\"true\"]' {IMAGE}")
+    ask("secret ls")
     look("without")
 
 with subtest("a folder nobody has heard of is put in, and runs"):

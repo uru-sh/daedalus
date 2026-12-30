@@ -177,12 +177,17 @@ def case_everything():
     m.shutdown()
 
 
+def own_log(w, line):
+    """The person's own part of the agent, which goes on writing."""
+    return w == "written" and re.search(r"/session\.log\.[\d-]+$", line) is not None
+
+
 def of_shelf(w, line):
-    """What an app kept, in folders with its name: what it wrote, what it can
-    make again, and its key. The image waits for the next change here."""
-    return w in ("disk", "written") and re.search(
-        r" /var/lib/(uru-apps|daedalus-agent)/\S*/shelf(/|$)| /var/lib/uru-apps/cache$"
-        r"| /var/lib/daedalus-agent/containers/secrets$| /var/lib/uru-apps/home/\S*/containers/", line) is not None
+    """What an app kept, in folders with its name, the key that opens it, and
+    which version last had it (copies.json)."""
+    return own_log(w, line) or (w in ("disk", "written") and re.search(
+        r" /var/lib/(uru-apps/apps|daedalus-agent/\S*)/shelf(/|$)"
+        r"| /var/lib/daedalus-agent/containers/(secrets|copies\.json)$", line) is not None)
 
 
 def case_folder():
@@ -221,7 +226,7 @@ def case_folder():
     m.succeed(f"rm -r {folder}")
     again(1)
     print(m.succeed("daedalus-agent containers remove shelf everything 2>&1"))
-    same(m, "gone", "after its data was deleted too", was="without")
+    same(m, "gone", "after its data was deleted too", own_log, was="without")
     m.shutdown()
 
 

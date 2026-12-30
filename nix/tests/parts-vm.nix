@@ -237,12 +237,13 @@ in
         hostUser
       ];
       systemd = {
-        units = unitsOf home before;
+        units = unitsOf home (before ++ [ "apps-gone" ]);
         # Where a home keeps the secrets it makes.
         tmpfiles.rules = [ "d ${home.fleet.machineState} 0700 ${apps.user} ${apps.group} -" ];
       };
       specialisation.shelf.configuration.systemd = {
-        units = unitsOf withFolder itsUnits;
+        units =
+          unitsOf withFolder itsUnits // lib.mapAttrs (_: lib.mkForce) (unitsOf withFolder [ "apps-gone" ]);
         services.its-folders = {
           wantedBy = [ "multi-user.target" ];
           before = map (unit: "${unit}.service") itsUnits;

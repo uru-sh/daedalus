@@ -32,14 +32,7 @@
 
 let
   inherit (config.fleet) appsUser;
-  kept = lib.unique (
-    lib.mapAttrsToList (_: c: c.image) config.virtualisation.oci-containers.containers
-    ++ map (id: config.fleet.images.${id}) config.fleet.imageRetention.alwaysKeep
-    ++ lib.mapAttrsToList (_: p: p.image) config.fleet.manualPins
-    ++ lib.concatMap (s: lib.optional (s.environment ? LOCAL_IMAGE) s.environment.LOCAL_IMAGE) (
-      lib.attrValues config.systemd.services
-    )
-  );
+  inherit (config.fleet.imageRetention) kept;
 
   prune = pkgs.writeShellScript "podman-image-prune" ''
     set -u
@@ -79,6 +72,21 @@ in
       all fleet.images entries. Enabled containers, active build bases and
       local build outputs are always kept independently of this list.
     '';
+  };
+
+  options.fleet.imageRetention.kept = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    internal = true;
+    readOnly = true;
+    description = "Every image somebody here runs or keeps.";
+    default = lib.unique (
+      lib.mapAttrsToList (_: c: c.image) config.virtualisation.oci-containers.containers
+      ++ map (id: config.fleet.images.${id}) config.fleet.imageRetention.alwaysKeep
+      ++ lib.filter (image: image != null) (lib.mapAttrsToList (_: p: p.image) config.fleet.manualPins)
+      ++ lib.concatMap (s: lib.optional (s.environment ? LOCAL_IMAGE) s.environment.LOCAL_IMAGE) (
+        lib.attrValues config.systemd.services
+      )
+    );
   };
 
   # OnFailure mail (platform/mail). No dead-man ping: a skipped prune only

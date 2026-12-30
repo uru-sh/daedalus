@@ -259,6 +259,10 @@
           inherit pkgs discover;
           host = mkTestHost ./nix/tests/all-modules;
         };
+        apps-gone = import ./nix/tests/apps-gone.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+        };
         made-secret = import ./nix/tests/made-secret.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;

@@ -289,7 +289,7 @@ impl Front {
         Self::new(Ways {
             caller: Box::new(crate::os::caller),
             allowed: Box::new(crate::os::operator_allowed),
-            tunnel: Box::new(|| crate::os::account_allowed(public::ACCOUNT)),
+            tunnel: Box::new(crate::os::tunnel_allowed),
             app: Box::new(|at| match at.strip_prefix(SOCKET) {
                 None if at == MODELS => crate::node::asks::at_home()
                     .unwrap_or_else(|| Err(io::ErrorKind::NotFound.into())),

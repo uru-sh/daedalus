@@ -1,0 +1,59 @@
+//! An app open to whoever brings its key from the internet (`Who::Keyed`).
+
+use super::*;
+
+impl Resolver<'_> {
+    /// Why this one is never open to a key, if so.
+    pub(super) fn not_keyed(&self) -> Option<String> {
+        let name = self.name();
+        if !self.here.front {
+            return Some(format!(
+                "{name} is on {}, where nothing asks for a key. Choose the people you invite",
+                self.input.machine
+            ));
+        }
+        let of_the_home = [rows::SIGN_IN, offers::MODELS, "database"];
+        let mut offers = of_the_home.iter().filter_map(|o| self.m["offers"].get(o));
+        offers
+            .next()
+            .map(|_| format!("{name} serves the whole home, so it never opens to the internet"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{alone, answer, moved, opens_to};
+    use crate::document::Need;
+    use serde_json::json;
+
+    #[test]
+    fn only_the_agent_s_front_opens_an_app_to_whoever_has_its_key() {
+        let mut s = alone("badge");
+        opens_to(&mut s, "badge", "keyed");
+        assert_eq!(
+            answer(s.clone()).unwrap_err(),
+            ["badge: Badge is on box, where nothing asks for a key. Choose the people you invite"]
+        );
+        s["home"]["computers"]["box"]["front"] = json!(true);
+        let plan = answer(s.clone()).unwrap();
+        let app = &plan.apps["badge"];
+        assert!(app.sign_in.is_none());
+        let route = app.route.as_ref().unwrap();
+        assert_eq!(serde_json::to_value(route).unwrap()["who"], "keyed");
+        assert!(!plan.needs().iter().any(|(_, n)| *n == Need::Public));
+        // Without a name on the internet there is nothing to open.
+        let mut none = s.clone();
+        moved(&mut none, "badge", None);
+        assert!(answer(none).unwrap_err()[0].contains("has no address on the internet"));
+        // Never what the whole home stands on.
+        for offer in ["sign-in", "models", "database"] {
+            let mut s = s.clone();
+            s["modules"]["badge"]["offers"][offer] = json!({});
+            assert_eq!(
+                answer(s).unwrap_err(),
+                ["badge: Badge serves the whole home, so it never opens to the internet"],
+                "{offer}"
+            );
+        }
+    }
+}

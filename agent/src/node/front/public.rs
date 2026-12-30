@@ -28,7 +28,6 @@ use std::fmt;
 use std::io::{self, ErrorKind, Write};
 use std::net::Shutdown;
 use std::sync::atomic::AtomicUsize;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use hmac::{Hmac, Mac};
 use rand_core::{OsRng, RngCore};
@@ -47,13 +46,6 @@ use crate::util::LockExt;
 
 /// Where the tunnel's program finds the front, below the data folder.
 pub const SOCKET: &str = "run/tunnel.sock";
-/// The account that program runs as, and nothing else does. Nobody else is
-/// heard on the socket, root neither.
-pub const ACCOUNT: &str = if cfg!(target_os = "macos") {
-    "_uru-tunnel"
-} else {
-    "uru-tunnel"
-};
 
 /// What a program sends the key in.
 pub const HEADER: &str = "x-door-key";
@@ -153,9 +145,9 @@ impl Address {
     }
 }
 
+/// A computer that does not know the time takes no cookie.
 fn now() -> u64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(u64::MAX, |d| d.as_secs())
+    crate::time::now_unix().unwrap_or(u64::MAX)
 }
 
 /// A visit that was let in, and its two ends once it has them.

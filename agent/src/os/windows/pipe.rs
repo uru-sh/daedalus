@@ -190,7 +190,7 @@ fn own_sid() -> Option<Peer> {
 }
 
 /// No tunnel runs on Windows yet, so nobody comes through one (node/front/public.rs).
-pub fn account_allowed(_: &str) -> Allowed {
+pub fn tunnel_allowed() -> Allowed {
     Allowed::default()
 }
 

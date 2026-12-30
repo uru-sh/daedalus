@@ -82,6 +82,11 @@ impl Door {
     }
 }
 
+/// No connection came: out of descriptors, say, and no reason to spin.
+fn pause() {
+    std::thread::sleep(Duration::from_millis(100));
+}
+
 fn accept<C>(front: &Arc<Front>, listener: &TcpListener, stop: &AtomicBool, came: &Arc<C>)
 where
     C: Fn(&Front, SocketAddr, SocketAddr) -> Came + Send + Sync + 'static,
@@ -92,8 +97,7 @@ where
             return;
         }
         let Ok((sock, from)) = next else {
-            // Out of descriptors, say: no reason to spin.
-            std::thread::sleep(Duration::from_millis(100));
+            pause();
             continue;
         };
         let Ok(at) = sock.local_addr() else { continue };
@@ -114,7 +118,7 @@ where
 fn from_tunnel(front: &Arc<Front>, visits: &crate::os::Accepts) {
     while let Some(next) = visits.next() {
         let Ok(sock) = next else {
-            std::thread::sleep(Duration::from_millis(100));
+            pause();
             continue;
         };
         let front = front.clone();

@@ -44,7 +44,7 @@ pub use here::{free_at, here};
 pub use holder::run as claude_holder;
 pub use net::{caller, primary_adapter};
 pub use pipe::{
-    account_allowed, connect_local, local_allowed, local_socket_path, serve_local, LocalSocket,
+    connect_local, local_allowed, local_socket_path, serve_local, tunnel_allowed, LocalSocket,
 };
 pub use power::{converge_plan, os_uptime_secs, requests_report, Hold};
 pub use service as svc;

@@ -2,17 +2,16 @@ import { Link } from '@tanstack/react-router'
 import { PlaceHead } from '../../components/place-head'
 import { useModules } from '../../components/tab-status'
 import { TabBar } from '../../components/tabs'
-import { Button } from '../../components/ui/button'
-import type { Concern, Verdict } from '../../host/controller/generated'
+import type { Verdict } from '../../host/controller/generated'
 import { called } from '../../lib/called'
 import { cn } from '../../lib/cn'
-import { concernTo, ownerTo, UNREAD } from '../../lib/home'
+import { ownerTo, UNREAD } from '../../lib/home'
 import { allPages, type Page } from '../../lib/places'
-import { FaceOf } from '../face'
 import { many } from '../facts'
 import { LEADS, LINES, Open, Part, Unread } from '../part'
 import { useComputers, useVerdict } from '../reads'
 import { Lines, Two, Words } from './bits'
+import { Concerns } from './concerns'
 import { ALERTS_PAGE, Watched, Where, watching } from './watched'
 
 // Alerts in the new look: what is wrong now with the way to mend it, what is watched, where it tells
@@ -75,42 +74,11 @@ export function LookAlerts() {
 }
 
 /** What is wrong, the worst first: its picture, why, and the one page where it is mended. */
-function Wrong({ verdict }: { verdict: Verdict }) {
-  const modules = useModules()
-  return (
-    <Part title="Wrong now" place="home/problems#Now" className="mb-[38px]">
-      <ul className={LINES}>
-        {verdict.home.concerns.map((c: Concern, i) => {
-          const { to, label } = concernTo(c, verdict, modules)
-          return (
-            <li
-              key={`${c.kind} ${c.name}`}
-              data-problem={c.status}
-              className="grid min-h-[72px] grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-[18px] py-2.5 max-rail:grid-cols-[32px_minmax(0,1fr)] max-rail:gap-y-3 max-rail:py-3.5"
-            >
-              <FaceOf concern={c} />
-              <span className="min-w-0">
-                <b className="block font-medium text-[15px] leading-5 [overflow-wrap:anywhere]">
-                  {c.name}
-                </b>
-                <span className="block text-muted-foreground text-ui [overflow-wrap:anywhere]">
-                  {c.says}
-                </span>
-              </span>
-              <Button
-                asChild
-                variant={i === 0 ? 'default' : 'outline'}
-                className="max-rail:col-start-2 max-rail:justify-self-start"
-              >
-                <Link {...to}>{label}</Link>
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
-    </Part>
-  )
-}
+const Wrong = ({ verdict }: { verdict: Verdict }) => (
+  <Part title="Wrong now" place="home/problems#Now" className="mb-[38px]">
+    <Concerns verdict={verdict} gold />
+  </Part>
+)
 
 function Rest({ value }: { value: Verdict | null }) {
   const modules = useModules()

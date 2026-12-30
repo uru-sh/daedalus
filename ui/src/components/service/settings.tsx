@@ -10,6 +10,8 @@ import {
 } from '../../lib/module-switch'
 import { useShown } from '../../lib/shown'
 import { useSite } from '../../lib/site-context'
+import { Ask } from '../../look/ask'
+import { either, LOOK } from '../../look/on'
 import { setModuleEnabledFn, setModuleWebFn } from '../../server/modules'
 import { Segmented } from '../controls'
 import { MONO } from '../tokens'
@@ -33,12 +35,26 @@ export function Setting({
   children: ReactNode
 }) {
   return (
-    <div className="border-border border-b py-2.5 last:border-b-0">
+    <div
+      className={either(
+        'border-border border-b py-2.5 last:border-b-0',
+        'border-line border-t py-3 first:border-t-0 first:pt-0',
+      )}
+    >
       <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 max-rail:has-[input]:grid-cols-1 max-rail:has-[[role=radiogroup]]:grid-cols-1">
         <div className="min-w-0">
-          <h2 className="m-0 font-semibold text-body">{name}</h2>
+          <h2 className={either('m-0 font-semibold text-body', 'm-0 font-normal text-ui')}>
+            {name}
+          </h2>
           {help !== undefined && (
-            <p className="m-0 max-w-[34rem] text-balance text-muted-foreground text-ui">{help}</p>
+            <p
+              className={either(
+                'm-0 max-w-[34rem] text-balance text-muted-foreground text-ui',
+                'm-0 max-w-[34rem] text-pretty text-muted-foreground text-note',
+              )}
+            >
+              {help}
+            </p>
           )}
         </div>
         <div className="min-w-0">{children}</div>
@@ -64,7 +80,7 @@ export function ServiceForm({
   onMoved: () => void
 }) {
   return (
-    <div className="-mt-2.5">
+    <div className={either('-mt-2.5', 'max-w-[46rem]')}>
       <OnOff m={m} name={name} alone={alone} onMoved={onMoved} />
       {web.map((w) => (
         <Web key={w.name} id={m.id} w={w} only={web.length === 1} onMoved={onMoved} />
@@ -72,7 +88,8 @@ export function ServiceForm({
       <Setting
         name="Made of"
         help={
-          m.containers.length > 0 && (
+          m.containers.length > 0 &&
+          (!LOOK || m.containers.join() !== m.id) && (
             <span className={cn(MONO, 'text-pretty')}>{m.containers.join(', ')}</span>
           )
         }
@@ -113,19 +130,29 @@ function OnOff({
     })
   }
   const waits = m.desired !== m.running
+  const stops = `${
+    m.hostnames.length > 0 ? `${m.hostnames.join(', ')} will stop answering.` : 'It will stop.'
+  } Its data stays, and you can turn it on again.`
   return (
     <Setting
       name="On"
       below={
         <>
-          {asking && (
+          {LOOK && (
+            <Ask
+              open={asking}
+              title={`Turn off ${name}?`}
+              act="Turn off"
+              keep="Keep it on"
+              onAct={() => move(false)}
+              onClose={keep}
+            >
+              {stops}
+            </Ask>
+          )}
+          {!LOOK && asking && (
             <div className="mt-3 mb-1.5 rounded-2xl bg-raised p-4.5">
-              <p className="m-0">
-                {m.hostnames.length > 0
-                  ? `${m.hostnames.join(', ')} will stop answering. `
-                  : 'It will stop. '}
-                Its data stays, and you can turn it on again.
-              </p>
+              <p className="m-0">{stops}</p>
               <div className="mt-3.5 flex gap-2">
                 <Button type="button" onClick={() => move(false)}>
                   Turn off

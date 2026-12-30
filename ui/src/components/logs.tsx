@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react'
 import { cn } from '../lib/cn'
 import type { Stream } from '../lib/log-source'
+import { either } from '../look/on'
 import { LiveToggle, LogMenu } from './log/menu'
 import { LogView, type Look } from './log/view'
 import { LogPart, useFolds } from './parts'
@@ -14,7 +15,10 @@ import { Board } from './viz'
    between them is enough separation, so the gap above is dropped between
    neighbours. The range bar inside only needs the breathing room the summary
    does not provide. */
-const SUBLOG = 'group mt-2 border-hairline border-t pt-3 [&+&]:mt-0 [&>summary+div]:mt-3'
+const SUBLOG = either(
+  'group mt-2 border-hairline border-t pt-3 [&+&]:mt-0 [&>summary+div]:mt-3',
+  'group mt-6 border-line border-t pt-3.5 [&+&]:mt-1 [&>summary+*]:mt-5',
+)
 const SUBLOG_SUMMARY = cn(
   'flex cursor-pointer list-none items-center gap-1.5 text-note text-muted-foreground transition-colors before:mr-0',
   'hover:text-foreground max-rail:min-h-11',

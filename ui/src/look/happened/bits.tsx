@@ -46,7 +46,9 @@ export const Line = ({
   bad?: boolean
 }) => (
   <li className="flex min-h-10 items-center justify-between gap-x-3 border-line border-t py-1.5 max-rail:min-h-[46px]">
-    <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{name}</span>
+    <span className="max-w-[62%] flex-none text-muted-foreground [overflow-wrap:anywhere]">
+      {name}
+    </span>
     <span
       className={cn('min-w-0 text-right [overflow-wrap:anywhere]', bad && 'font-medium text-bad')}
     >

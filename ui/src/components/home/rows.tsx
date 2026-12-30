@@ -5,6 +5,7 @@ import type { Owner } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
 import { either } from '../../look/on'
+import { ALL } from '../../look/part'
 import { AppIcon } from '../controls'
 import { IconTile } from '../icon-tile'
 import { Coming } from '../together'
@@ -173,7 +174,10 @@ export function AllLink({ to, children }: { to: NavigateOptions; children: React
   return (
     <Link
       {...to}
-      className="relative font-medium text-muted-foreground no-underline before:absolute before:-inset-x-2 before:-inset-y-3 hover:text-foreground hover:no-underline"
+      className={either(
+        'relative font-medium text-muted-foreground no-underline before:absolute before:-inset-x-2 before:-inset-y-3 hover:text-foreground hover:no-underline',
+        ALL,
+      )}
     >
       {children}
     </Link>

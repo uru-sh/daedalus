@@ -8,18 +8,22 @@ path-scoped rules load as you touch files.
 - **The control plane** (`agent/`, Rust: the controller serves the pages and
   answers every operation), its browser UI (`ui/`, React 19 + TanStack
   Router + Tailwind v4 + shadcn, built to static files by `controller-web/`)
-  and its public landing site (`website/`, a
+  and its public website (`website/`, a
   standalone pnpm project deployed to GitHub Pages by
   `.github/workflows/website.yml`; its docs page inventories the
   operator's external setup — keep it honest about what this repo
   contains). Public: `uru-sh/daedalus`.
-  The landing's services field ("Everything it touches") reads ONE file,
+  The front page is a build of its own (`website/landing/`,
+  `vite.landing.ts`): plain HTML and one script. It shows the apps that have
+  a picture in dots in their folder. What everything looks like is in
+  [look/](look/AGENTS.md).
+  `/integrations` reads
   `website/src/data/services.ts`. An entry means the engine or the reference
   box really runs or reaches that service; add or remove one by editing the
   file, and nothing on the page prints a count. Each entry names its vendored
   official mark (`website/src/assets/icons/<id>.*`) and where it came from
   (the credits table); a service with no official mark is left out, never
-  given a monogram, and the Daedalus mark never appears in that section. The
+  given a monogram. The
   site build fails if a `nix/modules/<id>` has no entry (give a module with no
   mark of its own `hidden: true`) or an entry has no icon file.
 - **The app builder.** The box's GitHub App takes the push webhook; the

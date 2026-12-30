@@ -294,18 +294,6 @@
           12
         ],
         "nix": "getbased"
-      },
-      {
-        "id": "pantry",
-        "label": "Pantry",
-        "probe": "grocy",
-        "boardSpans": [
-          8,
-          4,
-          12,
-          12
-        ],
-        "nix": "grocy"
       }
     ]
   },

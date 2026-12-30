@@ -1,7 +1,7 @@
 # The daedalus agent (agent/), as the box runs it: the controller and the root
 # helper (stacks/daedalus/controller.nix, root-helper.nix). Built from the crate's own files
 # (Cargo.toml, Cargo.lock, build.rs, src/) and the integrations' in the
-# catalog (modules/<id>/ with a mod.rs), so a commit that touches anything
+# catalog (modules/<id>/ with a mod.rs, there or in code/), so a commit that touches anything
 # else in the repository does not rebuild it; its version names that source
 # (`+src.<hash>`, agent/README.md "Versions"). With the controller, and
 # without the desktop app. The tests are `./dev check agent`, not here.
@@ -22,9 +22,13 @@ let
   # An integration's Rust and the files it compiles in (two JSON, a
   # certificate); its page and its tests' fixtures build nothing here.
   catalog = ../modules;
-  integrations = lib.filter (id: builtins.pathExists (catalog + "/${id}/mod.rs")) (
-    lib.attrNames (builtins.readDir catalog)
-  );
+  integrations = lib.filter (
+    id:
+    lib.any (at: builtins.pathExists (catalog + "/${id}/${at}")) [
+      "mod.rs"
+      "code/mod.rs"
+    ]
+  ) (lib.attrNames (builtins.readDir catalog));
   folders = import ../lib/manifest/folders-in.nix { inherit lib; } { root = catalog; };
   # Of the older ones, the file that takes a name (17.10): build.rs reads it.
   older = map (id: lib.fileset.maybeMissing (catalog + "/${id}/module.json")) (
@@ -44,6 +48,7 @@ let
       ++ import ./workspace-manifests.nix
       ++ [
         (crate + "/build.rs")
+        (crate + "/found.rs")
         (crate + "/src")
         (crate + "/core/src")
         (crate + "/plan/src")

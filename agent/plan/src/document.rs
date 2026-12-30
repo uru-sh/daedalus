@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ops::Not;
 
-/// 4 (17.12): `runs.<name>.withoutInternet`.
+/// 4: a run may be `withoutInternet`.
 pub const VERSION: u32 = 4;
 
 /// Where an app that may ask the models of the home finds them: this port of
@@ -77,6 +77,23 @@ pub struct App {
     /// has them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub models: Option<String>,
+    /// What it offers to the assistants of the home. Absent: nothing, or
+    /// nobody here hands them to an assistant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistants: Option<Assistants>,
+}
+
+/// Tools for an assistant (MCP), and who asks for them here.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Assistants {
+    pub name: String,
+    pub about: String,
+    pub run: String,
+    pub port: u16,
+    pub path: String,
+    /// The container that hands them on.
+    pub to: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -213,8 +230,7 @@ pub struct Run {
     /// So must the box's sign-in.
     #[serde(default, skip_serializing_if = "Not::not")]
     pub waits_for_sign_in: bool,
-    /// It has no way to the internet: the app's other parts and who visits it
-    /// are all it reaches.
+    /// It reaches the app's other parts and who visits it, and nothing else.
     #[serde(default, skip_serializing_if = "Not::not")]
     pub without_internet: bool,
 }
@@ -505,6 +521,7 @@ pub enum Need<'a> {
     SignedInAs,
     Clients,
     Dashboards,
+    Assistants,
     MayBePublic,
     /// Others than my devices can open it.
     Public,
@@ -773,6 +790,11 @@ impl Plan {
                 "dashboards".into(),
                 Need::Dashboards,
             );
+            need(
+                app.assistants.is_some(),
+                "assistants".into(),
+                Need::Assistants,
+            );
             let route = app.route.as_ref();
             need(
                 route.is_some_and(|r| r.may_be_public),
@@ -933,16 +955,15 @@ mod tests {
         assert_eq!(
             needs,
             [
+                "apps.badge.addresses.web.isolated",
+                "apps.badge.signIn.as",
+                "apps.badge.route.mayBePublic",
                 "apps.calibre-web.addresses.web.healthKey",
                 "apps.calibre-web.addresses.web.isolated",
                 "apps.calibre-web.signIn.open",
                 "apps.calibre-web.signIn.as",
                 "apps.cleanuparr.addresses.web.isolated",
                 "apps.cleanuparr.clients",
-                "apps.grocy.files",
-                "apps.grocy.addresses.web.isolated",
-                "apps.grocy.signIn.open",
-                "apps.grocy.signIn.as",
                 "apps.healthchecks.secrets.database",
                 "apps.healthchecks.secrets.env",
                 "apps.healthchecks.secrets.mail",
@@ -994,14 +1015,14 @@ mod tests {
             d["apps"]
                 .as_object_mut()
                 .unwrap()
-                .retain(|id, _| matches!(id.as_str(), "grocy" | "metube"));
+                .retain(|id, _| matches!(id.as_str(), "badge" | "metube"));
             d
         };
         let mut d = document();
         d["apps"]["metube"]["runs"]["metube"]["limits"] = json!({"memoryMb": 512});
         assert_eq!(
             runner.check(&Plan::read(&d).unwrap()).unwrap_err(),
-            "plan for box: its runner (plain) cannot carry out apps.grocy.signIn.as, apps.metube.runs.metube.limits. Nothing was started."
+            "plan for box: its runner (plain) cannot carry out apps.badge.signIn.as, apps.metube.runs.metube.limits. Nothing was started."
         );
         assert_eq!(runner.prepared, 0);
         let mut d = document();
@@ -1011,7 +1032,7 @@ mod tests {
             .unwrap_err()
             .contains("apps.metube.native.devices"));
         let mut d = document();
-        d["apps"].as_object_mut().unwrap().remove("grocy");
+        d["apps"].as_object_mut().unwrap().remove("badge");
         assert!(runner.check(&Plan::read(&d).unwrap()).is_ok());
         assert_eq!(runner.prepared, 1);
     }
@@ -1054,20 +1075,16 @@ mod tests {
         assert!(refused("/apps/metube/folders", json!({}))
             .contains("apps.metube.runs.metube mounts the folder downloads"));
         // A folder's place is its computer's to know, and never in a plan.
-        assert!(
-            refused("/apps/metube/folders/downloads/path", json!("/data/tv"))
-                .contains("unknown field `path`")
-        );
-        assert!(
-            refused("/apps/metube/folders/downloads/kind", json!("data"))
-                .contains("unknown variant `data`")
-        );
-        assert!(
-            refused("/apps/metube/folders/downloads/owner", json!("person:"))
-                .contains("apps.metube.folders.downloads has no name or no owner")
-        );
-        assert!(refused("/apps/grocy/files", json!({}))
-            .contains("apps.grocy.runs.grocy mounts the file auth-class"));
+        for (field, value, why) in [
+            ("path", "/data/tv", "unknown field `path`"),
+            ("kind", "data", "unknown variant `data`"),
+            ("owner", "person:", "has no name or no owner"),
+        ] {
+            let at = format!("/apps/metube/folders/downloads/{field}");
+            assert!(refused(&at, json!(value)).contains(why));
+        }
+        assert!(refused("/apps/notes/files", json!({}))
+            .contains("apps.notes.runs.notes mounts the file rules"));
         assert!(refused("/apps/recyclarr/secrets", json!({}))
             .contains("apps.recyclarr.runs.recyclarr reads the secret env"));
         assert!(refused("/apps/n8n/clients/n8n/credentials/run", json!("x"))

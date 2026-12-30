@@ -603,12 +603,12 @@ mod tests {
             "runners",
             "screenshot",
             "screenshot",
-            " league ",
+            " sample ",
         ])));
         assert_eq!(a.unknown(), ["screenshot"]);
         assert_eq!(
             a.entries(),
-            Some(vec![Entry::Runners, Entry::Integration("league")])
+            Some(vec![Entry::Runners, Entry::Integration("sample")])
         );
         assert!(!a.permits(Entry::Screenshots));
     }

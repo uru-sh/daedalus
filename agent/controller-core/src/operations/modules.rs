@@ -102,6 +102,11 @@ pub(super) const ACTIONS: &[Action] = &[
         .answers("ModuleTabs")
         .browser("modules", "fetchModuleTabs")
         .keep(),
+    // What an app's page.json takes of its answers, for its boards (page_values.rs).
+    read("modules.values", Owner)
+        .takes("{ module: string }")
+        .answers("PageValues | null")
+        .browser("modules", "fetchPageValues"),
     read("setup.steps", Owner)
         .takes("{ module: string }")
         .answers("SetupSteps | null")

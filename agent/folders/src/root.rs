@@ -300,6 +300,7 @@ pub(crate) fn read(index: &mut Index, from: From, name: &str, found: &Found) {
         group,
         icon,
         page,
+        page_said,
         ..
     } = r;
     match (said.is_empty(), group, icon) {
@@ -311,6 +312,7 @@ pub(crate) fn read(index: &mut Index, from: From, name: &str, found: &Found) {
                 icon,
                 picture: found.tree[icon].clone(),
                 page,
+                page_says: page_said,
             };
             index.groups.insert(name.into(), entry);
         }
@@ -361,7 +363,10 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
         app,
         icon,
         page,
+        page_said,
+        shown,
         versions,
+        code: brings,
         ..
     } = r;
     let (true, Some(app), Some(icon)) = (said.is_empty(), app, icon) else {
@@ -375,9 +380,12 @@ fn app(index: &mut Index, from: From, name: &str, group: Option<&str>, found: &F
         icon,
         picture: found.tree[icon].clone(),
         page,
+        page_says: page_said,
+        shown,
         versions,
         files,
         code,
+        brings,
     };
     index.apps.insert(name.into(), entry);
 }

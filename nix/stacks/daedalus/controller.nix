@@ -809,7 +809,6 @@ in
       "home.signin.feeds" = "SIGNIN_FEEDS";
       "health.nutrition.feeds" = "NUTRITION_FEEDS";
       "health.training.feeds" = "TRAINING_FEEDS";
-      "health.pantry.feeds" = "PANTRY_FEEDS";
       "health.record.feeds" = "RECORD_FEEDS";
       "ai.gateway.feeds" = "GATEWAY_FEEDS";
       "ai.hermes-agent.feeds" = "HERMES_FEEDS";

@@ -1,5 +1,5 @@
-//! Age of Empires II: Definitive Edition, as one integration: compiled into
-//! the agent by its line in agent/src/integrations/mod.rs.
+//! Age of Empires II: Definitive Edition, as one integration: found by
+//! its files when the agent is built (agent/found.rs).
 //!
 //! - `module.json`: its manifest. `wire.rs`: the body of its messages.
 //! - `machine/`: the reader of the game's recordings.
@@ -15,7 +15,7 @@ pub mod wire;
 
 pub static INTEGRATION: crate::integrations::Integration = crate::integrations::Integration {
     id: "aoe",
-    manifest: include_str!("module.json"),
+    manifest: crate::integrations::Manifest::Module(include_str!("module.json")),
     reader: machine::READER,
     #[cfg(feature = "controller")]
     controller: controller::PART,

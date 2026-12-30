@@ -28,7 +28,7 @@ pub(super) fn beside(dir: &Path, mut state: State) -> State {
         }
         Err(e) => {
             state.unread = Some(format!(
-                "The record of the copies ({}) cannot be read, so nothing is done that needs one: {e}. Bring that file back from a backup. Or delete it: the copies are then forgotten, and new ones can be made.",
+                "The record of the copies ({}) cannot be read, so nothing is done that needs one: {e}. Bring that file back from a backup. Or delete it: the copies are then forgotten, and so is which version each app that is off had. Put such an app on again only in a version at least as new.",
                 path.display()
             ));
             state

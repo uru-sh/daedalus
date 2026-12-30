@@ -24,6 +24,11 @@ let
             modules.board.enable = true;
             images = lib.genAttrs [ "board" "board-rows" "board-quick" ] pin;
             front.apps = front;
+            # One that may be open to all is.
+            # What the site says when it opens the app to all.
+            planned.board = lib.mkIf (changes ? services.web.allowPublic) (
+              lib.mkForce (before.fleet.planned.board // { who = "invited"; })
+            );
           };
         }
       ];
@@ -67,16 +72,7 @@ assert
 # Which ones may not.
 assert refused { nothing = 18100; } { } "not an app of this computer";
 assert refused { board = 18100; } {
-  settings.open = {
-    type = "boolean";
-    scope = "box";
-    label = "Open to all";
-    default = true;
-  };
-  services.web = {
-    remote = "open";
-    allowPublic = true;
-  };
+  services.web.allowPublic = true;
 } "only the proxy can do that";
 assert refused { board = 18100; } {
   services.web = {

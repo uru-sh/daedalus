@@ -30,8 +30,8 @@ export type Service = {
 export type ModuleService = Service & {
   /** The entry of the Apps menu it stands under (lib/places.ts). */
   place: string
-  /** Its picture, `public/icon-<mark>.svg`. */
-  mark: string
+  /** Its picture, `public/icon-<mark>.svg`; a folder with an app.json has its own. */
+  mark?: string
 }
 
 export const MODULE_SERVICES: readonly ModuleService[] = Object.values(
@@ -135,7 +135,6 @@ export const SERVICES: readonly Service[] = [
   }),
   s('t3code', 'T3 Code', 'Coding agents in the browser', 'system/t3code'),
   s('getbased', 'getbased', 'Your blood tests', 'health/record', 'getbased', { words: 'labs' }),
-  s('grocy', 'Grocy', 'Food at home and shopping', 'health/pantry', 'grocy', { words: 'pantry' }),
   s('minecraft', 'Minecraft', 'Your Paper server', 'gaming/minecraft'),
   s('factorio', 'Factorio', 'Your factory server', 'gaming/factorio'),
   s(

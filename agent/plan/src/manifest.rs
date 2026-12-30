@@ -318,6 +318,11 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
             "root.runs.{key}.waitsFor"
         );
         ensure!(
+            r.get("when")
+                .is_none_or(|w| m["needs"][w.as_str().unwrap()]["missing"] == "degrade"),
+            "root.runs.{key}.when"
+        );
+        ensure!(
             r["dependsOn"]
                 .as_array()
                 .into_iter()
@@ -481,6 +486,16 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
             "root.scrape"
         );
     }
+    if let Some(a) = m.get("assistants") {
+        let port = a["port"].as_i64();
+        ensure!(
+            runs.contains_key(a["run"].as_str().unwrap())
+                && port.is_some_and(|p| (1..=65535).contains(&p))
+                && path(&a["path"])
+                && needs(&m, "assistants"),
+            "root.assistants"
+        );
+    }
     if let Some(n) = m.get("native") {
         let effects = n["requires"].as_object().unwrap();
         ensure!(
@@ -601,11 +616,6 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
             "root.services.{key}.healthKey"
         );
         ensure!(
-            w.get("remote")
-                .is_none_or(|s| m["settings"][s.as_str().unwrap()]["type"] == "boolean"),
-            "root.services.{key}.remote"
-        );
-        ensure!(
             w.get("unauthenticatedGet").is_none_or(|p| p
                 .as_str()
                 .unwrap()
@@ -647,12 +657,16 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
         ensure!(
             calls["calls"].as_object().unwrap().values().all(|c| {
                 let fields = strings(&c["fields"]);
+                let takes = c["take"].as_object().is_some_and(|t| !t.is_empty());
                 calls["services"]
                     .get(c["service"].as_str().unwrap())
                     .is_some()
                     && c["path"].as_str().unwrap().starts_with('/')
-                    && !fields.is_empty()
+                    && fields.is_empty() == takes
                     && fields.iter().all(|f| f.starts_with('/'))
+            }) && calls["services"].as_object().unwrap().values().all(|s| {
+                s.get("secret")
+                    .is_none_or(|name| m["secrets"].get(name.as_str().unwrap()).is_some())
             }),
             "root.calls"
         );

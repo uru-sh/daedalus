@@ -91,7 +91,7 @@ in
                 webApps materializes this automatically from either
                 `serviceName` (preferred) or `serviceUrl`.
               '';
-              example = "http://grocy:80";
+              example = "http://notes:80";
             };
             service = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
@@ -739,7 +739,7 @@ in
                   netns, native NixOS services), leave null and set
                   `serviceUrl` instead. Exactly one of the two must be set.
                 '';
-                example = "grocy";
+                example = "notes";
               };
               serviceUrl = lib.mkOption {
                 type = lib.types.nullOr lib.types.str;

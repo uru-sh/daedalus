@@ -3,8 +3,9 @@
 #
 # **On which networks.** `own-<app>` has no way out: the app's parts are on
 # it, and what was asked of them on a network many share comes to it (the
-# door, the database, whoever reads their numbers, whom they ask). A part that
+# door, the database, whoever reads their numbers). A part that
 # says it needs the internet is on `out-<app>` as well, where nobody else is.
+# Two apps meet only if one says that it asks the other, on `link-<a>-<b>`.
 # lib/own-networks.nix works it out from what each module attaches to.
 # The home's own containers (`fleet.homeRuns`) stay on the networks they share.
 #
@@ -65,6 +66,8 @@ let
 
   on = cfg.ownNetworks;
   own = lib.mapAttrs' (_: a: lib.nameValuePair a.network a) plan.apps;
+  # Nobody but whom it is made for gets into one of these.
+  mine = lib.attrNames own ++ plan.links;
   shut = lib.filterAttrs (_: a: a.closed) plan.apps;
   door = cfg.offers.ingress.run or "";
   # Where the home's own containers meet it.
@@ -90,8 +93,8 @@ let
       if isDoor then at cfg.bridgeSubnets.${network} 254 else "-"
     } ${words names}\n";
   list = lib.concatStrings (
-    map (n: "net ${n}-net ${if own ? ${n} then cfg.bridgeSubnets.${n} else "-"}\n") (
-      lib.attrNames own ++ plan.open ++ lib.attrNames cfg.privateBridges
+    map (n: "net ${n}-net ${if lib.elem n mine then cfg.bridgeSubnets.${n} else "-"}\n") (
+      mine ++ plan.open ++ lib.attrNames cfg.privateBridges
     )
     ++ lib.concatLists (
       lib.mapAttrsToList (network: hosts: lib.mapAttrsToList (joinLine network) hosts) plan.joins
@@ -227,9 +230,9 @@ in
           {
             inherit (plan) attachments joins;
             # Those with no way out.
-            closed = cfg.internalBridges ++ lib.attrNames own;
+            closed = cfg.internalBridges ++ mine;
             flags =
-              lib.genAttrs (lib.attrNames own ++ lib.attrNames cfg.privateBridges) (_: [
+              lib.genAttrs (mine ++ lib.attrNames cfg.privateBridges) (_: [
                 "--label=daedalus.own=1"
               ])
               // lib.genAttrs plan.open (_: [
@@ -287,9 +290,7 @@ in
       '';
     })
     (lib.mkIf on {
-      fleet.bridgeSubnets = lib.mapAttrs (
-        n: _: lib.mkDefault (cfg.allocations.subnet n (usual.of n))
-      ) own;
+      fleet.bridgeSubnets = lib.genAttrs mine (n: lib.mkDefault (cfg.allocations.subnet n (usual.of n)));
 
       environment.etc.${listAt}.text = list;
 
@@ -322,9 +323,7 @@ in
       );
 
       assertions =
-        lib.mapAttrsToList (
-          app: a: usual.says config a.network "of ${app}" (usual.met config a.network)
-        ) plan.apps
+        map (n: usual.says config n "of the apps in its name" (usual.met config n)) mine
         ++ map (id: {
           assertion =
             runs.${id}.alone

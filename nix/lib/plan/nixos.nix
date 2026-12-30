@@ -31,6 +31,15 @@ in
       "route"
       "native"
       "without"
+      "assistants"
+    ];
+    assistants = [
+      "name"
+      "about"
+      "run"
+      "port"
+      "path"
+      "to"
     ];
     piece = [
       "secret"
@@ -210,6 +219,11 @@ in
           ) planned.runs;
           addresses = renamed planned.addresses;
         }
+        // lib.optionalAttrs (planned ? assistants) {
+          assistants = planned.assistants // {
+            run = own planned.assistants.run;
+          };
+        }
         // lib.optionalAttrs (planned ? clients) {
           clients = lib.mapAttrs (
             _: c:
@@ -366,7 +380,10 @@ in
         run:
         lib.optional (!isolated && (routed && web.run == run || app.runs.${run} ? waitsFor)) "traefik"
         ++ lib.optional (!isolated && !several && reads "database" run) "app-db"
-        ++ lib.optional (scraped run) "monitoring";
+        ++ lib.optional (scraped run) "monitoring"
+        ++ lib.optional (tools.run or null == run) "tools-${id}";
+      # Offered to assistants, on a network with only the one that hands it on.
+      tools = app.assistants or { };
       # The run a scrape reaches where no proxy does.
       scraped =
         run: lib.any (a: a ? metrics && a.run == run && !(a ? health)) (lib.attrValues app.addresses);
@@ -441,15 +458,23 @@ in
             );
           }
         ) app.runs
+        // lib.optionalAttrs (tools != { }) { ${tools.to}.attachments = [ "tools-${id}" ]; }
         // lib.optionalAttrs (isolated && !several && stored != [ ]) {
           pg.attachments = lib.mkBefore [ "iso-${id}" ];
         };
+      fleet.privateBridges = lib.optionalAttrs (tools != { }) { "tools-${id}" = id; };
       fleet.appParts.${id} = {
         database = stored != [ ];
         parts = lib.mapAttrs (_: r: {
           inherit (r) dependsOn;
           ready = r.ready or null;
         }) app.runs;
+      };
+      fleet.services.connectors = lib.optionalAttrs (tools != { }) {
+        ${tools.name} = {
+          url = "http://${tools.run}:${toString tools.port}${tools.path}";
+          description = tools.about;
+        };
       };
       fleet.sso.discoveryConsumers = lib.attrNames (
         lib.filterAttrs (_: r: r.waitsForSignIn or false) app.runs

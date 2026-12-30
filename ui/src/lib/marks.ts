@@ -25,7 +25,7 @@ const RUNS: Record<string, string> = {
   'matrix-mcp-linkedin': 'linkedin',
   'matrix-whatsapp': 'whatsapp',
   'nextcloud-redis': 'redis',
-  ...Object.fromEntries(MODULE_SERVICES.map((s) => [s.module, s.mark])),
+  ...Object.fromEntries(MODULE_SERVICES.flatMap((s) => (s.mark ? [[s.module, s.mark]] : []))),
 }
 
 const FILES = new Map(

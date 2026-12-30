@@ -267,7 +267,7 @@ fn an_app_removed_at_its_computer_does_not_come_back() {
     let node = world.node("a", &a, &world.at());
     node.wait("way", "direct", 30);
     std::thread::sleep(Duration::from_secs(1));
-    assert!(node.is("apps", gone), "{:?}", node.all("apps"));
+    node.wait("apps", gone, 1);
     // The home hears it; what is older than its last order says nothing.
     home.tell(&format!("left notes {studio} 0"));
     std::thread::sleep(Duration::from_millis(500));
@@ -376,7 +376,7 @@ fn a_private_app_goes_to_no_computer_of_another_person() {
     node.tell("apps_on -");
     node.wait("way", "direct", 30);
     std::thread::sleep(Duration::from_secs(4));
-    assert!(node.is("apps", NOTHING), "{:?}", node.all("apps"));
+    node.wait("apps", NOTHING, 1);
     home.wait("placed", "notes Waiting  ;", 1);
 }
 

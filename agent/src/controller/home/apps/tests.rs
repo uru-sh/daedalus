@@ -28,7 +28,7 @@ fn a_pick_is_kept_once_beside_what_was_there() {
     let ids: Vec<_> = picked(at).unwrap().into_iter().collect();
     assert_eq!(ids, [one, other]);
     // Nothing that is not offered, and no path.
-    for no in ["grocy", "../x", ""] {
+    for no in ["nobody", "../x", ""] {
         assert!(pick(at, no).is_err(), "{no}");
     }
     // A record cut short is not taken for "nothing was picked".
@@ -270,6 +270,18 @@ fn an_unknown_folder_is_one_more_app() {
         let there = on(&[&tested::list(), versions], image, processor).unwrap();
         assert!(there.ends_with(&digit.repeat(64)), "{there}");
     }
+
+    // A program nobody tried stops the app, unless it is for a need it can do
+    // without: then that part alone is left out.
+    let mut all = starters_of(&of("folders"));
+    let notes = all.iter_mut().find(|s| s.id == "notes").unwrap();
+    notes.manifest["components"]["more"] = json!({"pin": "notes-more"});
+    notes.manifest["runs"]["more"] = json!({"component": "more"});
+    assert_eq!(notes.images(versions, "amd64"), None);
+    notes.manifest["runs"]["more"]["when"] = json!("assistants");
+    assert_eq!(notes.images(versions, "amd64").unwrap().len(), 1);
+    let its = chosen(std::iter::once(&*notes), versions, &nothing());
+    assert_eq!(its[0].1.len(), 1);
 
     // Ours stand as they stood, whatever is wrong beside them.
     let beside = of("folders-wrong");

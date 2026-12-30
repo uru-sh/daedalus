@@ -106,11 +106,12 @@ fn every_word() -> Tree {
             "all": {"get": "/all", "take": {
                 "late": test(json!({"before": "today"})), "same": test(json!({"is": "x"})),
                 "other": test(json!({"not": "x"})),
-                "last": {"list": "notes", "fields": {"title": "title"}, "first": 1},
+                "last": {"list": "notes", "fields": {"title": "title", "day": "due"}, "first": 1},
             }},
         },
         "runningVersion": "stats.version",
-        "boards": [{"title": "Notes", "text": "Your notes.", "rows": "all.last",
+        "boards": [{"title": "Notes", "text": "Your notes.", "rows": "all.last", "front": true,
+            "lines": [{"name": "Lengths", "rows": "all.last", "at": "day", "value": "title"}],
             "facts": [{"name": "Late", "value": "all.late", "warnAbove": 0, "unit": "bytes"}]}],
     });
     let versions = json!({"format": 1, "things": {
@@ -119,7 +120,7 @@ fn every_word() -> Tree {
             "before": [{"version": "1.3", "builds": build}]}, "db": {"version": "17", "builds": build},
     }});
     let expect = json!({"today": "2026-12-28", "stats": {"version": "1.4.0"}, "all": {
-        "late": 1, "same": 0, "other": 2, "last": [{"title": "Buy salt"}],
+        "late": 1, "same": 0, "other": 2, "last": [{"title": "Buy salt", "day": "2020-01-01"}],
     }});
     for (file, value) in [
         ("app.json", app),
@@ -294,7 +295,7 @@ fn every_word_is_here() {
             words(&serde_json::from_slice(&tree[file]).unwrap(), &mut here);
         }
     }
-    for file in ["app.rs", "page.rs", "versions.rs"] {
+    for file in ["app.rs", "page.rs", "take.rs", "versions.rs"] {
         let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("src")
             .join(file);

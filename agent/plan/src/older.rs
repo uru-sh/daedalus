@@ -27,6 +27,8 @@ impl Plan {
                     app.name, self.machine
                 ));
             }
+            // Theirs is a word it does not know, and nobody there asks for it.
+            plan.apps.values_mut().for_each(|a| a.assistants = None);
             plan.version = 3;
         }
         serde_json::to_value(plan).map_err(|e| e.to_string())
@@ -36,7 +38,7 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::Need;
+    use crate::document::{Assistants, Need};
 
     /// Computers of 0.50 and 0.51 read version 3.
     #[test]
@@ -48,6 +50,16 @@ mod tests {
         for old in [None, Some("0.50.0"), Some("0.51.7"), Some("dev")] {
             assert_eq!(plan.for_daedalus(old).unwrap(), doc, "{old:?}");
         }
+        let mut offers = plan.clone();
+        offers.apps.values_mut().next().unwrap().assistants = Some(Assistants {
+            name: "Notes".into(),
+            about: "What is written.".into(),
+            run: "notes".into(),
+            port: 8080,
+            path: "/mcp".into(),
+            to: "gateway".into(),
+        });
+        assert_eq!(offers.for_daedalus(Some("0.51.0")).unwrap(), doc);
         doc["version"] = 4.into();
         for new in ["0.52.0", "1.0.0"] {
             assert_eq!(plan.for_daedalus(Some(new)).unwrap(), doc, "{new}");

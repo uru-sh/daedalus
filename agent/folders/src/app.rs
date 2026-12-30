@@ -676,7 +676,7 @@ impl Check<'_, '_> {
             "exit" | "graphics" if n.runs.is_empty() => &["runs"],
             "dashboards" if n.show.is_empty() => &["show"],
             // Code of ours may answer instead of a run.
-            "assistants" | "metrics" if a.answers(n).is_none() && !self.r.code() => {
+            "assistants" | "metrics" if a.answers(n).is_none() && !self.r.brings_code() => {
                 &["run", "port"]
             }
             _ => &[],

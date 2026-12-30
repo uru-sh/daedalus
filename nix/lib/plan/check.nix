@@ -19,6 +19,7 @@ let
       clients = "map:client";
       route = "route";
       native = "native";
+      assistants = "assistants";
     };
     file.text = "value";
     piece.peer = "peer";

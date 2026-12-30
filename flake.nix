@@ -355,7 +355,8 @@
           # The declared calls (leaves.nix) reach the table, with their
           # services' addresses.
           assert
-            host.config.fleet.daedalus.callsTable.services."grocy.grocy".address == "grocy:80"
+            host.config.fleet.daedalus.callsTable.services."calibre-web.calibre-web".address
+            == "calibre-web:8083"
             && host.config.fleet.daedalus.callsTable.calls.metube ? history
             || throw "the declared calls are not in the modules reader's table";
           # The controller checks the shotter's reader token itself.

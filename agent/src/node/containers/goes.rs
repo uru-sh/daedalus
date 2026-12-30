@@ -49,7 +49,10 @@ impl<M: Machine> Containers<M> {
     /// not, it is noted what can open that.
     pub(super) fn now_runs(&mut self, plan: Plan) {
         for (id, app) in self.state.current.take().into_iter().flat_map(|p| p.apps) {
-            let kept = self.state.folders.values().any(|made| made.app == id);
+            let state =
+                |f: &daedalus_plan::document::Folder| f.owner == id && f.kind == Kind::State;
+            let kept = self.state.folders.values().any(|made| made.app == id)
+                || app.folders.values().any(state);
             if kept && !plan.apps.contains_key(&id) {
                 self.state.moved.insert(id, images(&app));
             }

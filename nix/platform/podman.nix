@@ -524,7 +524,7 @@ in
       '';
       example = lib.literalExpression ''
         {
-          "${config.fleet.stateRoot}/grocy/config" = { uid = 911; };
+          "${config.fleet.stateRoot}/notes/config" = { uid = 911; };
           "${config.fleet.stateRoot}/app-db/postgres" = { uid = 70; mode = "0700"; };
         }
       '';

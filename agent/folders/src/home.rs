@@ -36,10 +36,12 @@ impl Index {
 }
 
 impl Entry {
-    /// What it is told of, and no home does yet: its own page (17.2), and some
-    /// jobs.
+    /// What it is told of, and no home does yet: a page of its own, and some jobs.
+    /// And what is wrong with its page, which is not a reason to stop it.
     pub fn not_yet(&self) -> Vec<String> {
-        let page = self.page.iter().map(|_| not_drawn(&self.app.name));
+        let page = self.page.iter().filter(|p| p.own.is_some());
+        let page = page.map(|_| not_drawn(&self.app.name));
+        let page = page.chain(self.page_says.iter().cloned());
         let later = needs::LATER.iter().filter_map(|offer| {
             let lost = self.app.needs.get(*offer)?.optional.as_ref()?;
             Some(says::NOT_GIVEN.with(&[
@@ -48,7 +50,7 @@ impl Entry {
                 ("lost", &lost.trim_end_matches('.')),
             ]))
         });
-        page.into_iter().chain(later).collect()
+        page.chain(later).collect()
     }
 
     /// Nobody said which version works.
@@ -57,7 +59,7 @@ impl Entry {
     }
 }
 
-/// `page.json` of an app or a group.
+/// A page that is the app's own, or a group's.
 pub fn not_drawn(name: &str) -> String {
     says::NOT_DRAWN.with(&[("name", &name)])
 }

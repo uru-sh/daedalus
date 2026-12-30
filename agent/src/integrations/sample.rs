@@ -12,7 +12,7 @@ pub const ID: &str = "sample";
 
 pub static INTEGRATION: Integration = Integration {
     id: ID,
-    manifest: include_str!("sample.json"),
+    manifest: super::Manifest::Module(include_str!("sample.json")),
     reader: Reader {
         run,
         answer: Some(answer),

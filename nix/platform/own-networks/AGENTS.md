@@ -27,6 +27,8 @@ name or address. How it works is the header of `own-networks.nix`; the agent doe
   `/etc/daedalus/own-networks` is read by the scripts, not by a unit.
 - **A door that cannot join still starts.** The ways in are on its first network. An app without its
   door is one app; the other way round nobody gets in.
+- **Two apps that ask each other have a closed network of the two** (`link-<a>-<b>`). On the network of the
+  one that asks, all those it asks would meet each other.
 - **An app that is held back asks the door for the sign-in and nothing else.** It is on the door's
   network, and the door has every page of the home.
 - An app that has the internet can open the home's pages as any visitor can, and what this computer

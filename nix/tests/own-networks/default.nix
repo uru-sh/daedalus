@@ -131,9 +131,61 @@ assert lib.any (
 ) off.warnings;
 # Who calls another app says so, or the host is not built.
 assert lib.any (lib.hasInfix "caller calls quiet") (failures (with' (quiet ++ caller [ ])));
+# They meet on a network of the two, so one that is asked too does not meet it.
 assert
   let
-    c = with' (quiet ++ caller [ "quiet" ]);
+    c = with' (
+      quiet
+      ++ caller [
+        "quiet"
+        "other"
+      ]
+      ++ [
+        (
+          { mkRootlessContainer, ... }:
+          {
+            fleet.networkRuns.other.attachments = [ door ];
+            virtualisation.oci-containers.containers.other = mkRootlessContainer { image = pin "other"; };
+          }
+        )
+      ]
+    );
+    of = id: on c id ++ lib.attrNames (lib.filterAttrs (_: hosts: hosts ? ${id}) (joins c));
+    both = a: b: lib.intersectLists (of a) (of b);
   in
-  failures c == [ ] && lib.elem "quiet" (lib.attrNames (joins c).own-caller);
+  failures c == [ ]
+  && both "caller" "quiet" == [ "link-caller-quiet" ]
+  && both "caller" "other" == [ "link-caller-other" ]
+  && both "quiet" "other" == [ ]
+  && lib.hasInfix " --internal " (makes c "link-caller-quiet")
+  &&
+    lib.hasInfix "net link-caller-quiet-net ${c.fleet.bridgeSubnets.link-caller-quiet}\n"
+      c.environment.etc."daedalus/own-networks".text;
+# One that offers tools to assistants had a network with who hands them on, and
+# that one has the internet: it comes to the app's own instead.
+assert
+  let
+    c = with' (
+      caller [ ]
+      ++ [
+        (
+          { mkRootlessContainer, ... }:
+          {
+            fleet.networkRuns = lib.genAttrs [ "tools" "caller" ] (run: {
+              internet = run == "caller";
+              asks = lib.optional (run == "caller") "tools";
+              attachments = [ "link" ];
+            });
+            fleet.privateBridges.link = "tools";
+            virtualisation.oci-containers.containers.tools = mkRootlessContainer { image = pin "tools"; };
+          }
+        )
+      ]
+    );
+  in
+  failures c == [ ]
+  && on c "tools" == [ "own-tools" ]
+  && !lib.elem "link" (on c "caller")
+  && (joins c).own-tools ? caller
+  && !((joins c).own-caller ? tools);
 pkgs.runCommand "own-networks" { } "touch $out"

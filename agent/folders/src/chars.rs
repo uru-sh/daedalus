@@ -105,6 +105,46 @@ pub fn key_header(x: &str) -> bool {
     header(&x) && !x.starts_with("sec-") && x.split('-').any(secret)
 }
 
+/// One a home sends with a read of a page, in small letters: never one a proxy or
+/// a sign-in sets, which an app that trusts them would take as somebody signed
+/// in, nor one the connection itself owns.
+pub fn sent_header(x: &str) -> bool {
+    const OWNED: &[&str] = &[
+        "host",
+        "connection",
+        "cookie",
+        "content-length",
+        "content-type",
+        "transfer-encoding",
+        "te",
+        "upgrade",
+        "forwarded",
+        "x-real-ip",
+        "referer",
+        "origin",
+    ];
+    const PROXY: &[&str] = &[
+        "remote-",
+        "x-remote-",
+        "x-forwarded-",
+        "x-auth",
+        "x-user",
+        "x-email",
+        "x-webauth",
+        "x-authentik",
+        "x-pomerium",
+        "x-vouch",
+        "x-tailscale",
+        "proxy-",
+        "cf-",
+    ];
+    x.len() <= 64
+        && small(x)
+        && only(x, b"-")
+        && !OWNED.contains(&x)
+        && !PROXY.iter().any(|p| x.starts_with(p))
+}
+
 /// Who somebody is, in a header: no words of the proxy's own language.
 pub fn person(x: &str) -> bool {
     only(x, b"._@-")

@@ -47,7 +47,7 @@ describe('Search', () => {
   it('takes the starts of words as an abbreviation, not any letters in order', () => {
     expect(names('dewo')).toContain('demo-worker')
     expect(names('gau')).toContain('gluetun-argus-uplink.service')
-    expect(names('league')).not.toContain('gluetun-argus-uplink.service')
+    expect(names('glean')).not.toContain('gluetun-argus-uplink.service')
   })
 
   it('answers to everyday words', () => {

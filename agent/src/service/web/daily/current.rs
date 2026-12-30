@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 pub(super) async fn populate(data: &mut Value, path: PathBuf, time: Daily) -> Result<()> {
     ensure!(
         data["currentState"] == "pending"
-            && data["line"].is_object()
             && data["wire"].is_object()
             && data["proxy"].is_object()
             && data["services"] == json!([])
@@ -26,9 +25,6 @@ pub(super) async fn populate(data: &mut Value, path: PathBuf, time: Daily) -> Re
 }
 
 fn project(data: &mut Value, p: Projection) {
-    for name in ["down", "up", "ping"] {
-        data["line"][name] = json!(p.scalar(name));
-    }
     for name in ["inMbps", "outMbps", "inDay", "outDay", "linkMbps"] {
         data["wire"][name] = json!(p.scalar(name));
     }
@@ -75,13 +71,12 @@ mod tests {
         ]"#,
             )
             .unwrap();
-        let mut data =
-            json!({"line":{"downHistory":[1]},"wire":{},"proxy":{"routers":1},"hops":[{},{}]});
+        let mut data = json!({"wire":{"inHistory":[1]},"proxy":{"routers":1},"hops":[{},{}]});
         project(&mut data, p);
         assert_eq!(data["services"][0], json!({"name":"b","in":0.0,"out":8.0}));
         assert_eq!(data["hops"][1]["up"], false);
         assert!(data["hops"][0]["up"].is_null());
         assert_eq!(data["proxy"]["routers"], 1);
-        assert_eq!(data["line"]["downHistory"], json!([1]));
+        assert_eq!(data["wire"]["inHistory"], json!([1]));
     }
 }

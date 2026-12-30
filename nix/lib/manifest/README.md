@@ -28,17 +28,20 @@ image versions and addresses in the site or runtime.
   existing network plan. Route auth describes the proxy gate only. A value
   of none can mean the app handles authentication itself.
 * An integration reads something on the owner's machines (a game, a player).
-  Its folder holds the manifest, the reader the agent runs (`machine/`), what
-  the Controller does with it (`controller/`), the shapes both sides share and
-  its pages. In the manifest `agent` says which systems it runs on, `tools`
-  the connector the gateway shows for `/mcp/<id>`, and `keeps` its tables:
-  their keys, and for a detail table whose detail it is, for how many days and
-  which field of its owner counts it. A reader may name the game's window
+  What it is stands in its `app.json`, and what data cannot say in `code/`: the
+  reader the agent runs (`reader/`), what the home does with it (`home/`), the
+  shapes both share, its page (`page/`), and in `code.json` the systems it runs
+  on, the name of its connector and its tables. An older one has a
+  `module.json`, `machine/`, `controller/` and `page/` instead,
+  whose `agent`, `tools` and `keeps` say what `code.json` does. A detail table
+  names whose detail it is, for how many days it is kept, and the field of its
+  owner that counts it. A reader may name the game's window
   (`Window`): the shared taker then sends its picture, and any page or tool of
   the module reads the newest one.
-  One line per side registers it: `agent/src/integrations/mod.rs`,
-  `agent/controller-core/src/operations.rs` and
-  `agent/edge/src/feed/datasets.rs`.
+  Nothing registers it: a build finds `mod.rs`, `actions.rs` and `datasets.rs`
+  (`agent/found.rs`). Only a folder that comes with Daedalus may have `code/`,
+  and a guard counts those that bring code: the number only falls
+  (`agent/guards`, `code_folders`).
 
 Before rendering, compare required effects with target support using
 the reader's unsupported function. An empty difference alone cannot prove
@@ -101,7 +104,6 @@ with a secret in it is filled in when the app starts, in memory.
 | `isolated`, `subnet` | Only the proxy reaches it, on a network of its own with this range. |
 | `open` | What passes the gate without a sign-in, because the app checks it: `prefixes`, `paths`, `headers`. |
 | `signedInAs` | The `header` that tells the app who passed: always one `user`, the account a `setting` names, or the person's `claim` (`email`). Needs `isolated`. |
-| `remote` | The boolean setting that opens it to the internet, where the site does not say. |
 | `host` | The name the app asks for, when that is not its ID. The site can choose another. |
 | `healthKey` | The probe's own key: `header`, `scheme`, and the `variable` the prober holds. |
 

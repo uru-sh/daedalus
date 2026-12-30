@@ -25,6 +25,9 @@ let
       actual = inv.${id};
       n = m.native or { };
       container = run: containerOf id run m;
+      # A part for a need it goes without does not run, and the plan says so.
+      without = (fleet.plans.${config.networking.hostName}.apps.${id} or { }).without or { };
+      runs = lib.filterAttrs (_: r: !(r ? when && without ? ${r.when})) m.runs;
       generic = m.services ? web;
       # The container behind one of its needs.
       does = need: fleet.offers.${m.needs.${need}.role}.run;
@@ -154,8 +157,8 @@ let
     if !actual.enabled then
       require "disabled runs" (actual.runs == { })
     else
-      require "container ownership" (same (names actual.runs) (map container (names m.runs)))
-      && lib.all (k: checkRun k m.runs.${k}) (names m.runs)
+      require "container ownership" (same (names actual.runs) (map container (names runs)))
+      && lib.all (k: checkRun k runs.${k}) (names runs)
       && require "state" (extra == [ ] && lib.subtractLists (map full actual.state) states == [ ])
       &&
         lib.all
@@ -185,7 +188,7 @@ let
       && require "services" (
         same (lib.unique (map unit actual.unitContributions)) (
           n.units
-            or (lib.optional (has "mail") "${id}-smtp-env" ++ map (r: "podman-${container r}") (names m.runs))
+            or (lib.optional (has "mail") "${id}-smtp-env" ++ map (r: "podman-${container r}") (names runs))
         )
       )
       && require "timers" (

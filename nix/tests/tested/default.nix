@@ -11,18 +11,6 @@ let
   read = import ../../platform/lib/tested-images.nix { inherit lib; };
   list = lib.importJSON ../../tested/list.json;
   shipped = read "linux-x64" list;
-  # The first apps that a server has another for, by their own manifests. What
-  # else no server proves is not looked at here: the Linux of the Mac, and an
-  # app whose folder is gone.
-  others = lib.mapAttrs (_: t: t.from) (
-    lib.filterAttrs (id: _: !(shipped ? ${id}) && lib.elem id offered) list.things
-  );
-  home = ../../../agent/src/controller/home;
-  # One whose folder was taken out is offered no more.
-  offered = lib.filter (id: public ? ${id} || builtins.pathExists (home + "/${id}.json")) (
-    map (app: app.id) (lib.importJSON (home + "/starters.json")).apps
-  );
-  own = pin: (lib.importJSON (home + "/${pin}.json")).components;
   digest = "sha256:" + lib.concatStrings (lib.replicate 64 "e");
   # One of them, in a version made up here.
   pin = lib.head (lib.attrNames shipped);
@@ -47,12 +35,13 @@ let
   };
   catalog = import ../../lib/manifest/catalog.nix { inherit lib; } [ ../../modules ];
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
+  thingsOf = app: (lib.importJSON (app.dir + "/app.json")).things or { };
   # A folder's images are held under its ID, and under both for a part of it.
   ofFolder =
     app:
     lib.mapAttrsToList (
       thing: t: lib.nameValuePair (if thing == app.id then thing else "${app.id}-${thing}") t.from.at
-    ) (lib.importJSON (app.dir + "/app.json")).things or { };
+    ) (thingsOf app);
   public = lib.listToAttrs (
     lib.concatMap ofFolder folders.apps
     ++ lib.concatMap (
@@ -74,14 +63,12 @@ assert !(builtins.tryEval (one pin (thing // { builds.linux-x64.digest = "sha256
 assert !(builtins.tryEval (read "linux-x64" (list // { format = 2; }))).success;
 # Each is an image the public catalog names.
 assert lib.all (pin: lib.hasPrefix "${public.${pin}}:" shipped.${pin}) (lib.attrNames shipped);
+# Every app that is a folder has a version there, or brings its own. A part of one
+# that has none is left out, and what the list says of one that is gone stays.
 assert lib.all (
-  pin:
-  lib.any (c: c.pin or "" == pin && lib.hasPrefix "${c.repository}:" others.${pin}) (
-    lib.attrValues (own pin)
-  )
-) (lib.attrNames others);
-# Each first app has one version.
-assert lib.all (id: (shipped ? ${id}) != (others ? ${id})) offered;
+  app:
+  thingsOf app == { } || shipped ? ${app.id} || builtins.pathExists (app.dir + "/versions.json")
+) folders.apps;
 # A host's own choice stands; where it made none, the proven one.
 assert lib.all (pin: images.${pin} == locked.${pin} or shipped.${pin}) (lib.attrNames shipped);
 assert lib.all (pin: images.${pin} == locked.${pin}) (lib.attrNames locked);

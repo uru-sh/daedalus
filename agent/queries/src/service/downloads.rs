@@ -1,4 +1,4 @@
-//! Media › Downloads: NZBGet, MeTube, the tunnel's control port, Shelfmark's
+//! Media › Downloads: NZBGet, the tunnel's control port, Shelfmark's
 //! queue and qBittorrent. Server names, file paths, peers, categories, trackers
 //! and every credential stay at the service boundary.
 use super::projection::{rows, text, Ordered, Projection};
@@ -82,30 +82,6 @@ impl Flatten for Option<Value> {
     fn flatten_result(self) -> Value {
         self.filter(Value::is_object).unwrap_or(json!({}))
     }
-}
-
-/// MeTube's GET /history: counts and the six newest finished titles.
-pub fn metube(history: Option<&[u8]>) -> Option<Value> {
-    let mut p = Projection::default();
-    let h = p.read("history", history, |v| Some(v.clone()));
-    let h = h.as_ref().unwrap_or(&Value::Null);
-    let count = |k: &str| h[k].as_array().map(Vec::len);
-    let done = h["done"].as_array().map(Vec::as_slice).unwrap_or_default();
-    let recent: Vec<_> = done
-        .iter()
-        .rev()
-        .take(6)
-        .map(|d| {
-            json!({
-                "title": text(&d["title"]).as_deref().unwrap_or("?"),
-                "status": text(&d["status"]).as_deref().unwrap_or("finished"),
-            })
-        })
-        .collect();
-    p.finish(json!({
-        "queued": count("queue"), "pending": count("pending"),
-        "done": done.len(), "recent": recent,
-    }))
 }
 
 /// The tunnel's control server: exit country and forwarded port only, never

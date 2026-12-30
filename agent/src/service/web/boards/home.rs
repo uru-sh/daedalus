@@ -1,18 +1,12 @@
 //! Home (ui/src/modules/home/data/): house, photos and files are their
-//! modules' pages alone; signin and tools are the category's.
+//! modules' pages alone; signin is the category's.
 use super::super::operations::OpError;
 use super::pages::{local_day, now_ms};
-use super::{arr, b, empty_gap, n, o, pending_gap, s, Facts, Load, NULL};
+use super::{arr, b, n, o, pending_gap, s, Facts, Load, NULL};
 
 pub(super) async fn load(f: &Facts, tab: &str) -> Load {
     match tab {
         "signin" => signin(f).await,
-        // `loadTools`.
-        "tools" => Ok(o(vec![
-            ("version", NULL),
-            ("gap", empty_gap()),
-            ("status", NULL),
-        ])),
         _ => Err(OpError::Failed),
     }
 }

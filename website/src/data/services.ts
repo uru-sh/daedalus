@@ -14,15 +14,15 @@
  * no official mark found is left out (Mojang, GitHub Pages), never given a monogram. The reference box's
  * download stack (the *arrs, their clients and the VPN they ride) is left out on purpose: the page is
  * about what daedalus is, and the downloads one house runs beside it are no part of that. MeTube, the
- * catalog's one downloader, is covered but has no tile for the same reason. Vercel has none either: the
+ * catalog's one downloader, has no tile for the same reason. Vercel has none either: the
  * landing says the one-click move to it is not built yet, and a tile among the services the box talks
  * to would say otherwise.
  *
  * An app whose folder has an app.json is not listed here: its folder says its name and has its picture
- * (folders.ts). `module` is any other module id under nix/modules; the site build fails if such a directory
+ * (folders.ts), unless it is `hidden` here. `module` is any other module id under nix/modules; the site build fails if such a directory
  * has no entry here or an entry names one that does not exist. `hidden` keeps a module covered without a tile
  * (the apps platform and cloudflared have no mark of their own apart from Daedalus and Cloudflare;
- * MeTube, the download tier and the helpers are left off the wall, and so is a game
+ * the download tier and the helpers are left off the wall, and so is a game
  * reader, which is a part of the agent and not a service). */
 
 export type IconSource = "app" | "di" | "si" | "sso";
@@ -65,8 +65,7 @@ export const SERVICES: Service[] = [
   cat("wg-easy", "wg-easy", "sso", { module: "wg-easy" }),
   cat("factorio", "Factorio", "app", { module: "factorio" }),
   cat("memos", "Memos", "app", { module: "memos", hidden: true }),
-  cat("metube", "MeTube", "app", { module: "metube", hidden: true }),
-  cat("stirling-pdf", "Stirling PDF", "app", { module: "stirling-pdf" }),
+  cat("metube", "MeTube", "app", { hidden: true }),
   cat("intel-gpu", "Intel GPU exporter", "si", { module: "intel-gpu-exporter" }),
   cat("age-of-empires", "Age of Empires II", "app", { module: "aoe", hidden: true }),
   cat("apps", "Apps platform", "app", { module: "apps", hidden: true }),

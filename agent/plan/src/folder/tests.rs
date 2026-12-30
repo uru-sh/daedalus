@@ -94,6 +94,18 @@ fn a_file_inside_a_folder_is_its_owners() {
     assert!(of(0, "/data/a/rules.txt").is_empty());
 }
 
+/// An app writes to its folder also when a person's is given to it, unless it
+/// says that it only looks.
+#[test]
+fn a_folder_is_written_to_unless_the_app_only_looks() {
+    let mode = |only: Value| {
+        let index = with(|app| app["folders"]["data"]["readOnly"] = only.clone());
+        manifest_of(&index.apps["notes"]).unwrap()["resources"]["data"]["mode"].clone()
+    };
+    assert_eq!(mode(false.into()), "rw");
+    assert_eq!(mode(true.into()), "ro");
+}
+
 /// Tools for assistants, by a name that can be in an address.
 #[test]
 fn what_it_offers_to_assistants() {

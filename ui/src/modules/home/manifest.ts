@@ -44,12 +44,5 @@ export const manifest = {
       boardSpans: [12, 4, 4, 4, 12],
       nix: 'pocket-id',
     },
-    {
-      id: 'tools',
-      label: 'Tools',
-      probe: 'stirling-pdf',
-      boardSpans: [12, 12],
-      nix: 'stirling-pdf',
-    },
   ],
 } as const satisfies ModuleManifest

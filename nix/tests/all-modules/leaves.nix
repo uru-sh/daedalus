@@ -24,14 +24,16 @@ let
     ]
   );
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
+  # NixOS gives no folder the home's models yet, so one that needs them stays off.
+  models = app: (lib.importJSON (app.dir + "/app.json")).needs or { } ? models;
 in
 {
   # An app that is a folder needs nothing said here.
   imports = [
     {
-      fleet.modules = lib.genAttrs (map (app: app.id) folders.apps) (_: {
-        enable = lib.mkDefault true;
-      });
+      fleet.modules = lib.listToAttrs (
+        map (app: lib.nameValuePair app.id { enable = lib.mkDefault (!models app); }) folders.apps
+      );
     }
   ];
   fleet = {
@@ -46,10 +48,10 @@ in
     daedalus.deployReader.enable = true;
     # A module's declared calls (D19), beside the ones the catalog declares.
     daedalus.calls = {
-      metube = {
-        services.metube = { };
+      memos = {
+        services.memos = { };
         calls.history = {
-          service = "metube";
+          service = "memos";
           path = "/history?days={days}";
           inputs.days.kind = "int";
           fields = [ "/done/*/status" ];

@@ -16,7 +16,7 @@ const pocket: Provider = {
   enabled: true,
   provides: ['sign-in'],
   required: true,
-  dependents: [need('notes', 'block'), need('immich', 'degrade'), need('metube', 'block', false)],
+  dependents: [need('notes', 'block'), need('immich', 'degrade'), need('music', 'block', false)],
   impact: { runs: ['pocket-id'], units: ['pocket-id-clients'] },
 }
 

@@ -62,7 +62,12 @@ let
     id: raw:
     let
       path = "modules.${id}";
-      entry = keys path [ "enabled" "settings" "parts" ] raw;
+      entry = keys path [
+        "enabled"
+        "from"
+        "settings"
+        "parts"
+      ] raw;
       opts = declarations.${id} or { };
       all = object "${path}.settings" (entry.settings or { });
       settings = removeAttrs all (builtins.attrNames (platformOf opts all));
@@ -113,6 +118,19 @@ in
         { }
     ) entries
   );
+  # Whose each app is, where the home wrote it down.
+  from = lib.mapAttrs (
+    id: raw:
+    if
+      builtins.elem raw.from [
+        "daedalus"
+        "own"
+      ]
+    then
+      raw.from
+    else
+      fail "modules.${id}.from" "expected daedalus or own"
+  ) (lib.filterAttrs (_: raw: builtins.isAttrs raw && raw ? from) entries);
   # Of these there is no folder here: nothing runs, and whoever had it on is told.
   gone = lib.mapAttrs (id: _: entries.${id}.enabled) (lib.filterAttrs (_: v: v == null) parsed);
 }

@@ -3,7 +3,7 @@
 //! controller's inputs fill (`media.<tab>.*`).
 use super::super::operations::OpError;
 use super::super::reports::J;
-use super::{arr, b, empty_gap, field, n, o, pending_gap, s, Facts, Load, NULL};
+use super::{arr, b, field, n, o, pending_gap, s, Facts, Load, NULL};
 
 /// `CLEANUP_DAYS` (shared.ts).
 const CLEANUP_DAYS: f64 = 7.0;
@@ -76,36 +76,13 @@ fn recyclarr(f: &Facts) -> J {
     ])
 }
 
-/// `loadDownloads` (downloaders.ts): metube's switch, its pin, and the one
-/// VPN exit the tab's containers ride (the private `metricsJob` and
+/// `loadDownloads` (downloaders.ts): the one VPN
+/// exit the tab's containers ride (the private `metricsJob` and
 /// `vpnExit` the controller's fills join on and strip).
 async fn downloads(f: &Facts) -> Load {
-    const NIX: &[&str] = &["tv", "metube", "shelfmark", "downloads"];
-    let metube = f.on("metube");
+    const NIX: &[&str] = &["tv", "shelfmark", "downloads"];
     let tunnel = f.tab_tunnel(NIX).await?;
-    let version = if metube {
-        f.image_tag_j("metube")
-    } else {
-        NULL
-    };
-    let gap = if metube {
-        pending_gap(version.clone())
-    } else {
-        empty_gap()
-    };
     Ok(o(vec![
-        ("available", o(vec![("metube", b(metube))])),
-        (
-            "metube",
-            o(vec![
-                ("version", version),
-                ("gap", gap),
-                ("queued", NULL),
-                ("pending", NULL),
-                ("done", n(0.0)),
-                ("recent", arr()),
-            ]),
-        ),
         ("metricsState", s("pending")),
         ("metricsJob", tunnel.as_ref().map_or(NULL, |t| s(&t.job))),
         (

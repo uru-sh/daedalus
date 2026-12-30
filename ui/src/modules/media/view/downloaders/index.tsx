@@ -1,8 +1,7 @@
 import type { PageOption } from '../../../../lib/modules/pages'
-import { MetubePage } from './metube'
 import type { Downloaders } from './shared'
 
-/* ── Downloaders: qBittorrent, NZBGet, MeTube, Shelfmark ──────────────── */
+/* ── Downloaders: qBittorrent, NZBGet, Shelfmark ──────────────────────── */
 
 /**
  * A place on the switch for a client its own module's page draws (D19): the
@@ -22,15 +21,5 @@ const placeOf = (value: string, label: string): PageOption<Downloaders> => ({
 export const DOWNLOADER_OPTIONS: readonly PageOption<Downloaders>[] = [
   placeOf('qbt', 'qBittorrent'),
   placeOf('nzb', 'NZBGet'),
-  {
-    value: 'metube',
-    label: 'MeTube',
-    dot: (d) => d.metube.done !== null,
-    shown: (d) => d.available.metube,
-  },
   placeOf('shelfmark', 'Shelfmark'),
 ]
-
-export function DownloadersView({ d }: { d: Downloaders; option?: string }) {
-  return <MetubePage d={d.metube} />
-}

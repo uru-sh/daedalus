@@ -89,7 +89,7 @@ export function Running() {
         <Find value={q} onChange={setQ} />
       </div>
       {value === null ? (
-        <NoRows failed={failed} n={8} />
+        <NoRows failed={failed} n={8} again={() => void useRuns.again()} />
       ) : (
         <>
           <ul className={TABLE} aria-label="Everything that runs">

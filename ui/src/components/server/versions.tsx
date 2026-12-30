@@ -47,7 +47,11 @@ export function Versions() {
   return (
     <PlacePage page="/computers/home/versions" state={<UpdatesLine d={d} />}>
       <MadeOf of="updates" />
-      {d === null ? <NoRows failed={failed} n={10} /> : <All d={d} />}
+      {d === null ? (
+        <NoRows failed={failed} n={10} again={() => void useUpdates.again()} />
+      ) : (
+        <All d={d} />
+      )}
     </PlacePage>
   )
 }

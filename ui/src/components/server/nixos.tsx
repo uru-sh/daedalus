@@ -45,7 +45,7 @@ export function Nixos() {
                 ...(nixos === undefined || host === null || nixos.kernel === host.kernel
                   ? []
                   : [{ k: 'Next kernel', v: `${nixos.kernel}, at the restart` }]),
-                { k: 'On for', v: duration(host?.uptimeSeconds) },
+                { k: 'On for', v: host === null ? UNKNOWN : duration(host.uptimeSeconds) },
                 {
                   k: 'Next restart',
                   v:
@@ -73,7 +73,7 @@ export function Nixos() {
           place="computers/home/system/nixos#Go back to"
         >
           {host === null ? (
-            <NoRows failed={failed} n={6} />
+            <NoRows failed={failed} n={6} again={() => void useHost.again()} />
           ) : (
             <States all={[...host.generations].reverse()} now={now} />
           )}

@@ -14,12 +14,20 @@ const useBuilderTab = live(fetchBuilderTab, 30_000)
 const useImages = live(fetchImagesTab, 60_000)
 const usePackages = live(fetchPackagesTab, 60_000)
 
-function Read<T>({ of, children }: { of: Live<T>; children: (d: T) => ReactNode }) {
+function Read<T>({
+  of,
+  again,
+  children,
+}: {
+  of: Live<T>
+  again: () => void
+  children: (d: T) => ReactNode
+}) {
   if (of.value !== null) return children(of.value)
   return (
     <>
       {!of.failed && <PageStateSoon />}
-      <NoRows failed={of.failed} n={6} />
+      <NoRows failed={of.failed} n={6} again={again} />
     </>
   )
 }
@@ -28,21 +36,27 @@ export function Builds() {
   return (
     <PlacePage page="/computers/home/builds">
       <MadeOf of="builds" />
-      <Read of={useBuilderTab()}>{(d) => <BuilderView d={d} />}</Read>
+      <Read of={useBuilderTab()} again={() => void useBuilderTab.again()}>
+        {(d) => <BuilderView d={d} />}
+      </Read>
     </PlacePage>
   )
 }
 export function Images() {
   return (
     <PlacePage page="/computers/home/images">
-      <Read of={useImages()}>{(d) => <ImagesView d={d} />}</Read>
+      <Read of={useImages()} again={() => void useImages.again()}>
+        {(d) => <ImagesView d={d} />}
+      </Read>
     </PlacePage>
   )
 }
 export function Packages() {
   return (
     <PlacePage page="/computers/home/packages">
-      <Read of={usePackages()}>{(d) => <PackagesView d={d} />}</Read>
+      <Read of={usePackages()} again={() => void usePackages.again()}>
+        {(d) => <PackagesView d={d} />}
+      </Read>
     </PlacePage>
   )
 }

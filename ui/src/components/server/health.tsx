@@ -108,7 +108,7 @@ export function Month() {
   const { value, failed } = useBroke()
   const now = useNow(true) ?? Date.now()
   if (value === null || value.times === null)
-    return <NoRows failed={failed || value !== null} n={1} />
+    return <NoRows failed={failed || value !== null} n={1} again={() => void useBroke.again()} />
   const month = monthOf(value.times, now)
   const off = month.filter((d) => d.times.length > 0).length
   return (
@@ -146,7 +146,7 @@ export function HealthHistory() {
         </Section>
         <Section title="What went wrong" place="computers/home/health/history#What went wrong">
           {times === null ? (
-            <NoRows failed={failed || value !== null} n={4} />
+            <NoRows failed={failed || value !== null} n={4} again={() => void useBroke.again()} />
           ) : times.length === 0 ? (
             <p className={EMPTY}>Every address answered all the time.</p>
           ) : (

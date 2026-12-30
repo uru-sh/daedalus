@@ -65,6 +65,7 @@ export function OperatorSecrets({ app, keys }: { app: string; keys: AppSecretKey
   const busy = running
   const opener = useOpener(form !== null, !busy)
   const now = answer === read ? null : answer
+  const file = <code>site/vault/apps/{app}-env.sops</code>
   const error =
     now === null || now.outcome === 'done' ? null : now.detail || 'Your home did not do it.'
   const open = (row: string) => {
@@ -99,20 +100,18 @@ export function OperatorSecrets({ app, keys }: { app: string; keys: AppSecretKey
       <p className={SECTION_EXPLAIN}>
         {LOOK ? (
           <>
-            They are kept locked in <code>site/vault/apps/{app}-env.sops</code>. A secret can be
-            added, replaced or removed, but never shown. To make one a plain variable, remove it
-            here and add it on <b>Variables</b>. The app has the new value after the next Apply,
-            which starts it again.
+            They are kept locked in {file}. A secret can be added, replaced or removed, but never
+            shown. To make one a plain variable, remove it here and add it on <b>Variables</b>. The
+            app has the new value after the next Apply, which starts it again.
           </>
         ) : (
           <>
-            The encrypted file behind the <code>secrets</code> rows above:{' '}
-            <code>site/vault/apps/{app}-env.sops</code>. daedalus can seal a value into it and never
-            read one back out — so a secret can be added, replaced or removed, never shown. To turn
-            one back into a plain variable, remove it here and add it again on <b>Variables</b> —
-            the same environment, the half that is committed in the clear. A write commits the
-            encrypted file straight away; the container picks the new value up on the next Apply,
-            which is what rebuilds and restarts it.
+            The encrypted file behind the <code>secrets</code> rows above: {file}. daedalus can seal
+            a value into it and never read one back out — so a secret can be added, replaced or
+            removed, never shown. To turn one back into a plain variable, remove it here and add it
+            again on <b>Variables</b> — the same environment, the half that is committed in the
+            clear. A write commits the encrypted file straight away; the container picks the new
+            value up on the next Apply, which is what rebuilds and restarts it.
           </>
         )}
       </p>

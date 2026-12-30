@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import type { ComputerVerdict } from '../host/controller/generated'
 import type { Tile } from '../lib/home-tiles'
 import type { NodeRow } from '../lib/repo/nodes'
-import { firstOf, hasPicture } from './dots'
+import { firstOf, hasPicture, hasSmall } from './dots'
 import { computersOf, fault, tally } from './facts'
 import { bayer } from './graph'
 import { amount } from './home-parts'
@@ -53,6 +53,10 @@ it('shows our own drawing of an app, or the first letter of its name', () => {
   expect(pictureOf('tv')).toBe('jellyfin')
   expect(pictureOf('monitoring')).toBe('grafana')
   expect(hasPicture(pictureOf('nobody-drew-this'))).toBe(false)
+  // Outside accounts too, wherever the file is.
+  for (const id of ['cloudflare', 'gmail', 'lemonade', 'claude-code', 'proton-bridge'])
+    expect(hasPicture(pictureOf(id)), id).toBe(true)
+  expect([hasSmall('github'), hasSmall('gmail')]).toEqual([true, false])
   expect([idOf('/icons/memos'), idOf('/icon-immich.svg')]).toEqual(['memos', 'immich'])
   expect(['recipes', '  élan', '9 lives', '…'].map(firstOf)).toEqual(['R', 'É', '9', '?'])
 })

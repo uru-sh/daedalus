@@ -23,8 +23,9 @@ let
         "look"
       ]
       ++ [
-        # The apps' pictures in dots.
+        # The pictures in dots of apps and of who runs models.
         (lib.fileset.fileFilter (file: lib.hasSuffix ".dots.txt" file.name) (root + "/nix/modules"))
+        (lib.fileset.fileFilter (file: lib.hasSuffix ".dots.txt" file.name) (root + "/nix/providers"))
       ]
     );
   };

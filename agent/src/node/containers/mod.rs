@@ -397,7 +397,7 @@ impl ContainersHub {
         });
     }
 
-    fn publish(&self, report: ContainersReport) {
+    pub(crate) fn publish(&self, report: ContainersReport) {
         self.0.lock_ok().report = Some(ContainersReport {
             takes_orders: true,
             left: crate::node::orders::left_here(),
@@ -476,7 +476,9 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
                 until: copies::until(c),
             }),
             waiting: r.waiting.get(id).cloned(),
-            stopped: r.too_much(id, a).then(|| format!("It {}.", ends::TOO_MUCH)),
+            stopped: r
+                .too_much(id, a)
+                .then(|| format!("It {} and was started again.", ends::TOO_MUCH)),
             without: a.goes_without(),
             runs: a
                 .runs
@@ -518,8 +520,8 @@ fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<f
                 Some(a) if a.waiting.is_some() => a.waiting.clone(),
                 Some(a) => {
                     let up = a.runs.iter().any(|r| r.name == x.run && r.running);
-                    let why = a.stopped.as_deref().unwrap_or("It stopped.");
-                    (!up).then(|| format!("{why} It is being started again."))
+                    let why = a.stopped.as_ref().map_or("stopped", |_| ends::TOO_MUCH);
+                    (!up).then(|| format!("It {why}. It is being started again."))
                 }
             },
         };

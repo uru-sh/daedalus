@@ -1,1 +1,1 @@
-{ "kind": "fixed", "text": "When an app needs more memory than it may use, only that app stops, and its page says so. Daedalus itself keeps running." }
+{ "kind": "fixed", "text": "When memory runs out, one app stops and is started again, and its page says so. Daedalus itself keeps running." }

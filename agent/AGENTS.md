@@ -24,6 +24,9 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
 - **A container gets the agent's own score for a full memory** unless it is given one. The agent's says
   "never", so every container has to say its own (`src/node/containers/render.rs`).
+- **Podman's `OOMKilled` stays true until the container is made again.** The exit code of the newest
+  `died` event (137) says whether it was that end. `uru-apps` cannot read the journal, where podman
+  writes events by default: every call says `--events-backend=file`.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided

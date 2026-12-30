@@ -26,6 +26,7 @@ use crate::link::{PREAUTH_PER_IP, UNKNOWN_ADDRESSES};
 use crate::node::link::{connect_once, hello_of, Cadence, Ended, Target};
 use crate::telemetry::Telemetry;
 
+mod apps;
 mod clear;
 mod older;
 

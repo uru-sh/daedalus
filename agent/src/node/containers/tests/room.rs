@@ -78,9 +78,14 @@ fn an_app_gets_the_memory_it_says_and_no_more() {
     let has = |arg: &str| f.running()["daedalus-a.web"].1.iter().any(|x| x == arg);
     assert!(has("--memory=64m") && has("--memory-swap=64m"));
     assert!(has("--oom-score-adj=500"));
-    a["runs"]["web"]["limits"]["swapMb"] = json!(96);
-    run(&f, &plan(&[("a", a)])).unwrap();
+    // Where only compressed memory swaps, half as much again.
+    f.0.borrow_mut().compresses = true;
+    run(&f, &plan(&[("a", a.clone())])).unwrap();
     assert!(has("--memory=64m") && has("--memory-swap=96m"));
+    // Its own word wins.
+    a["runs"]["web"]["limits"]["swapMb"] = json!(80);
+    run(&f, &plan(&[("a", a)])).unwrap();
+    assert!(has("--memory=64m") && has("--memory-swap=80m"));
 }
 
 #[test]
@@ -93,9 +98,14 @@ fn an_end_for_want_of_memory_is_said_for_a_day() {
     // Another end is not one of these.
     f.0.borrow_mut().again.insert(web.into(), 1);
     assert_eq!(stopped(&mut r), None);
+    let ends = |codes: &str, again: u32| {
+        let mut w = f.0.borrow_mut();
+        w.codes.insert(web.into(), codes.into());
+        w.again.insert(web.into(), again);
+    };
     f.0.borrow_mut().too_much.insert(web.into());
-    f.0.borrow_mut().again.insert(web.into(), 2);
-    let why = "It needed more memory than it may use.";
+    ends("7\n137\n", 2);
+    let why = "It ran out of memory and was started again.";
     assert_eq!(stopped(&mut r).as_deref(), Some(why));
     // Podman is asked once for each start.
     let asked = || {
@@ -107,13 +117,84 @@ fn an_end_for_want_of_memory_is_said_for_a_day() {
     assert_eq!(asked(), before);
     f.0.borrow_mut().later = 25 * 60 * 60;
     assert_eq!(stopped(&mut r), None);
-    // One that ends for it all the time says so while it rests.
-    f.0.borrow_mut().again.insert(web.into(), 9);
-    r.keep().unwrap();
-    assert_eq!(
-        r.waiting["a"],
-        "Its part \"web\" keeps stopping: it needed more memory than it may use. \
-         It is tried again every minute."
+    // Podman's flag stays: a later end for another reason, and one that nobody
+    // wrote down before the computer started, are not said.
+    ends("137\n7\n", 3);
+    assert_eq!(stopped(&mut r), None);
+    ends("", 4);
+    assert_eq!(stopped(&mut r), None);
+}
+
+#[test]
+fn a_part_that_keeps_ending_says_why_only_when_it_is_known() {
+    for (codes, why) in [("7\n137\n", ": it ran out of memory"), ("137\n7\n", "")] {
+        let f = one_runs(|_| {});
+        let web = "daedalus-a.web";
+        let mut r = f.runner();
+        r.keep().unwrap();
+        f.0.borrow_mut().too_much.insert(web.into());
+        f.0.borrow_mut().codes.insert(web.into(), codes.into());
+        f.0.borrow_mut().again.insert(web.into(), 9);
+        r.keep().unwrap();
+        let said = format!("Its part \"web\" keeps stopping{why}. It is tried again every minute.");
+        assert_eq!(r.waiting["a"], said);
+    }
+}
+
+/// The day is counted from the end itself, also by an agent that came later.
+#[test]
+fn an_end_keeps_its_day_when_the_agent_starts_again() {
+    let f = one_runs(|_| {});
+    let web = "daedalus-a.web";
+    let day = 24 * 60 * 60;
+    f.0.borrow_mut().too_much.insert(web.into());
+    f.0.borrow_mut().codes.insert(web.into(), "137\n".into());
+    let started = crate::who::now() - day + 60 * 60;
+    f.0.borrow_mut().started.insert(web.into(), started);
+    // This computer is on for longer than that.
+    let on = 10 * day;
+    f.0.borrow_mut().later = on;
+    let mut r = f.runner();
+    assert!(report(&mut r, None).apps[0].stopped.is_some());
+    f.0.borrow_mut().later = on + 2 * 60 * 60;
+    assert_eq!(report(&mut r, None).apps[0].stopped, None);
+}
+
+/// Whoever opens it meanwhile reads the same reason.
+#[test]
+fn a_visitor_reads_why_it_is_away() {
+    let f = Fake::new();
+    let mut a = app("a", '1');
+    a["route"] = json!({"address": "web", "name": "a.localhost"});
+    run(&f, &plan(&[("a", a)])).unwrap();
+    let web = "daedalus-a.web";
+    let mut r = f.runner();
+    let mut not = || {
+        let now = report(&mut r, None);
+        opens(&r, Some(&now)).remove(0).not
+    };
+    assert_eq!(not(), None);
+    f.0.borrow_mut().boxes.get_mut(web).unwrap().running = false;
+    let said = "It stopped. It is being started again.";
+    assert_eq!(not().as_deref(), Some(said));
+    f.0.borrow_mut().too_much.insert(web.into());
+    f.0.borrow_mut().codes.insert(web.into(), "137\n".into());
+    f.0.borrow_mut().again.insert(web.into(), 1);
+    let said = "It ran out of memory. It is being started again.";
+    assert_eq!(not().as_deref(), Some(said));
+}
+
+#[test]
+fn a_start_that_fails_for_want_of_memory_says_so() {
+    let f = Fake::new();
+    let web = "daedalus-a.web";
+    f.0.borrow_mut().broken.insert(image('d'));
+    f.0.borrow_mut().too_much.insert(web.into());
+    f.0.borrow_mut().codes.insert(web.into(), "137\n".into());
+    let why = run(&f, &plan(&[("a", app("a", 'd'))])).unwrap_err();
+    assert!(
+        why.contains("apps.a.runs.web stops as soon as it starts: it ran out of memory"),
+        "{why}"
     );
 }
 

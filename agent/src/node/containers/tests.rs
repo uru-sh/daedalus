@@ -80,10 +80,16 @@ struct World {
     no_init: bool,
     /// Processes that ended with nobody there to tell podman.
     dead: BTreeSet<usize>,
+    /// When each started, where a test says so: seconds since 1970.
+    started: BTreeMap<String, u64>,
     /// How often podman started each again, and how much later it is.
     again: BTreeMap<String, u32>,
-    /// Those whose last end was for want of memory.
+    /// Those podman ever saw ending for want of memory.
     too_much: BTreeSet<String>,
+    /// How each ended lately, the newest last.
+    codes: BTreeMap<String, String>,
+    /// What swaps here only compresses the memory.
+    compresses: bool,
     later: u64,
     /// Images for another processor.
     foreign: BTreeSet<String>,
@@ -207,7 +213,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 .iter()
                 .map(|(n, b)| {
                     let state = if b.running { "running" } else { "exited" };
-                    json!({"Names": [n], "Labels": b.labels, "State": state, "Id": "x", "Pid": b.born, "Restarts": w.again.get(n).copied().unwrap_or(0), "StartedAt": u64::from(u32::MAX) + b.born as u64 + u64::from(w.again.get(n).copied().unwrap_or(0))})
+                    json!({"Names": [n], "Labels": b.labels, "State": state, "Id": "x", "Pid": b.born, "Restarts": w.again.get(n).copied().unwrap_or(0), "StartedAt": w.started.get(n).copied().unwrap_or(u64::from(u32::MAX) + b.born as u64) + u64::from(w.again.get(n).copied().unwrap_or(0))})
                 })
                 .chain(half)
                 .collect();
@@ -344,6 +350,11 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
         ["container", "inspect", what, name] if what.contains("OOMKilled") => {
             Ok(w.too_much.contains(name).to_string())
         }
+        ["events", "--stream=false", since, name, "--filter=event=died", format] => {
+            assert!(since.starts_with("--since=") && format.contains("ContainerExitCode"));
+            let name = name.strip_prefix("--filter=container=").unwrap();
+            Ok(w.codes.get(name).cloned().unwrap_or_default())
+        }
         ["container", "inspect", _, name] => {
             let Some(b) = w.boxes.get(name) else {
                 return no("no such container");
@@ -401,6 +412,9 @@ impl Machine for Fake {
     fn here(&mut self) -> checks::Here {
         let here = self.0.borrow().here.clone();
         here.unwrap_or_else(checks::Here::plenty)
+    }
+    fn compresses(&self) -> bool {
+        self.0.borrow().compresses
     }
     fn architecture(&self) -> &'static str {
         match self.0.borrow().arm {

@@ -12,8 +12,8 @@ const WITHIN: Duration = Duration::from_secs(300);
 const PAUSE: Duration = Duration::from_secs(60);
 /// An end for want of memory is said this long.
 const SAID: Duration = Duration::from_secs(24 * 60 * 60);
-/// What such a part did, for a person.
-pub(super) const TOO_MUCH: &str = "needed more memory than it may use";
+/// What such a part did, for a person: true at its own limit, and on a full computer.
+pub(super) const TOO_MUCH: &str = "ran out of memory";
 
 #[derive(Default)]
 pub(super) struct Crashes {
@@ -54,10 +54,10 @@ impl Crashes {
 
 impl<M: Machine> Containers<M> {
     /// Which of those that started or ended since the last look had ended for
-    /// want of memory: podman says it of the end before, also once it runs again.
+    /// want of memory.
     pub(super) fn ask_why(&mut self, new: &[(String, (u64, bool))], now: Instant) {
         for (name, (started, running)) in new {
-            if !self.wanted_more(name) {
+            if !self.wanted_more(name, *started) {
                 continue;
             }
             let since = Duration::from_secs(crate::who::now().saturating_sub(*started));
@@ -71,14 +71,24 @@ impl<M: Machine> Containers<M> {
         }
     }
 
-    pub(super) fn wanted_more(&mut self, name: &str) -> bool {
-        let asked = [
-            "container",
-            "inspect",
-            "--format={{.State.OOMKilled}}",
-            name,
-        ];
-        self.podman(&asked).is_ok_and(|said| said.trim() == "true")
+    /// Whether the end around `at`, a time in seconds since 1970, was for want
+    /// of memory. Podman's flag stays for every later end, so that end has to
+    /// have been a kill too. Nothing is known of one before the computer started.
+    pub(super) fn wanted_more(&mut self, name: &str, at: u64) -> bool {
+        let flag = "--format={{.State.OOMKilled}}";
+        let flag = self.podman(&["container", "inspect", flag, name]);
+        if !flag.is_ok_and(|said| said.trim() == "true") {
+            return false;
+        }
+        let ends = self.podman(&[
+            "events",
+            "--stream=false",
+            &format!("--since={}", at.saturating_sub(WITHIN.as_secs())),
+            &format!("--filter=container={name}"),
+            "--filter=event=died",
+            "--format={{.ContainerExitCode}}",
+        ]);
+        ends.is_ok_and(|said| said.split_whitespace().last() == Some("137"))
     }
 
     /// An app of which a part ended lately because it needed more memory.

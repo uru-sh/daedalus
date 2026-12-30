@@ -648,7 +648,9 @@ No firewall rule and no line in a file of the system's. One setting of the
 kernel, and only on a computer that has no swap at all: its memory is
 compressed (zram), by the system's own package `systemd-zram-generator` with
 the size that package chooses (half the memory, 4 GB at most). A person's own
-swap is left alone, and `uninstall` turns ours off before the package goes.
+swap is left alone, so is a computer with Kubernetes, and `uninstall` turns ours
+off before the package goes. An agent that updates itself adds none of it: run
+the installer again. The small Linux on a Mac compresses nothing.
 Run again, it brings the newest release and otherwise changes nothing; after
 a cut it finishes what was left half done.
 
@@ -842,10 +844,13 @@ what it was tried on.
   changed app is held against the memory it says it needs (its parts'
   `memoryMb`) and the disk its images take, which their registry says. The
   disk is asked again before it starts.
-- **An app ends at the memory it says**, and none of it is swapped. When the whole
+- **An app ends at the memory it says**, and nothing of it goes to a disk. Where all that
+  swaps is compressed memory, it may have half as much again there; its own `swapMb`
+  wins. `/proc/swaps` is read once, at the start. When the whole
   computer is full, the largest app goes first and the agent last (`OOMScoreAdjust`
   in its unit, `--oom-score-adj` on every container). Podman starts the app again,
-  and for a day its page says that it needed more memory than it may use.
+  and for a day its page says that it ran out of memory and was started again. A
+  server on NixOS does not say so yet.
 - **Refused before anything is pulled**, by field: what a plan asks that this
   cannot do (a header that says who signed in, an isolated address, a
   database, mail, another app to wait for), a person's folder nobody has

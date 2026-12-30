@@ -286,7 +286,7 @@ function Limits({ app, readOnly }: Edit) {
           {(shown, save) => (
             <Slider
               label="Memory"
-              hint="Slower past it, stopped at twice it"
+              hint="Stopped past it"
               value={shown}
               min={128}
               max={4096}

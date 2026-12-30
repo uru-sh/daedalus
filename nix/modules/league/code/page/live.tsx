@@ -10,7 +10,7 @@ import {
 import { CAPTION, MONO } from '@daedalus/ui/components/tokens'
 import { Board, Chip, Measures } from '@daedalus/ui/components/viz'
 import { compact, duration, num } from '@daedalus/ui/lib/format'
-import { ChampIcon, Items, KdaCell } from './parts'
+import { ChampIcon, Items, KdaCell, LEVEL } from './parts'
 import type { LivePlayer, LiveSummary, LiveTeam } from './summary'
 
 // The game being played, from the game's own API, read every second: both
@@ -132,11 +132,7 @@ function PlayerCell({ p, id, me }: { p: LivePlayer; id: number | null; me: boole
     <span className="flex items-center gap-2.5">
       <span className="relative">
         <ChampIcon id={id} name={p.champion} size={32} dim={p.isDead} />
-        {p.level !== null && (
-          <span className="absolute -right-1 -bottom-1 rounded-full bg-background px-1 text-axis tabular-nums ring-1 ring-hairline">
-            {p.level}
-          </span>
-        )}
+        {p.level !== null && <span className={LEVEL}>{p.level}</span>}
       </span>
       <span className="min-w-0">
         <span className={`${CELL_NAME} flex items-center gap-1.5`}>

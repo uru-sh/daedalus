@@ -5,11 +5,14 @@ import { Button } from '@daedalus/ui/components/ui/button'
 import { Board, Chip } from '@daedalus/ui/components/viz'
 import type { VersionUpdateStatus } from '@daedalus/ui/host/update-status'
 import { cn } from '@daedalus/ui/lib/cn'
+import { MoveButton } from '@daedalus/ui/look/apps/move'
+import { either, LOOK } from '@daedalus/ui/look/on'
 import type { FactorioOption } from '@daedalus/ui/modules/gaming/data/factorio'
 import {
   CONFIRM,
   OPTION,
   OPTION_ON,
+  OPTIONS,
   VersionProgress,
 } from '@daedalus/ui/modules/gaming/view/version-progress'
 import { fetchVersionUpdateStatus, requestVersionUpdateFn } from '@daedalus/ui/server/versions'
@@ -23,6 +26,23 @@ import { useId, useState } from 'react'
 // turns away every client not on it, and the first load converts a save for
 // good. The update itself never starts a game — ofsm idles until someone
 // starts one from the manager, and that is the moment a save converts.
+
+/** Who is turned away, and what cannot be undone. */
+function Costs({ to, installed }: { to: string; installed: string | null }) {
+  const from = installed ?? 'the old version'
+  return (
+    <>
+      <p className="m-0 text-ui">
+        <strong>Clients must match.</strong> A Factorio client joins only a server on its own
+        version, so anyone still on {from} is turned away until their game updates.
+      </p>
+      <p className={either('m-0 mt-1.5 text-ui', 'm-0 text-ui')}>
+        <strong>One way for saves.</strong> The update does not start a game. The first time {to}{' '}
+        loads a save it converts it, and {from} cannot open it afterwards.
+      </p>
+    </>
+  )
+}
 
 export function FactorioVersionBoard({
   installed,
@@ -48,6 +68,17 @@ export function FactorioVersionBoard({
 
   const chosen = options.find((o) => o.version === picked) ?? options[0] ?? null
   const armed = chosen !== null && typed.trim() === chosen.version
+  const game =
+    gameRunning === true
+      ? 'A game is running. The restart stops it, after saving once more.'
+      : gameRunning === false
+        ? 'No game is running.'
+        : 'Whether a game is running is not known.'
+  const go = (version: string) =>
+    start(async () => {
+      const r = await requestVersionUpdateFn({ data: { target: 'factorio', values: { version } } })
+      return r.ok ? { ok: true, value: r.id } : { ok: false, reason: r.reason }
+    })
 
   return (
     <Board
@@ -64,7 +95,7 @@ export function FactorioVersionBoard({
           Nothing newer to move to: this server is on the newest stable version.
         </p>
       ) : (
-        <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+        <fieldset className={OPTIONS}>
           <legend className="sr-only">Version to move to</legend>
           {options.map((o) => (
             <label
@@ -96,48 +127,41 @@ export function FactorioVersionBoard({
 
       {chosen !== null && (
         <div className="flex flex-col gap-2">
-          <div className={CONFIRM}>
-            <p className="m-0 text-ui">
-              <strong>Clients must match.</strong> A Factorio client joins only a server on its own
-              version, so anyone still on {installed ?? 'the old version'} is turned away until
-              their game updates.
-            </p>
-            <p className="m-0 mt-1.5 text-ui">
-              <strong>One way for saves.</strong> The update does not start a game. The first time{' '}
-              {chosen.version} loads a save it converts it, and {installed ?? 'the old version'}{' '}
-              cannot open it afterwards.
-            </p>
-            <TypedConfirm
-              name={chosen.version}
-              value={typed}
-              disabled={running}
-              onChange={setTyped}
-              className="mt-2.5"
-            />
-          </div>
+          {!LOOK && (
+            <div className={CONFIRM}>
+              <Costs to={chosen.version} installed={installed} />
+              <TypedConfirm
+                name={chosen.version}
+                value={typed}
+                disabled={running}
+                onChange={setTyped}
+                className="mt-2.5"
+              />
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              type="button"
-              size="sm"
-              disabled={running || !armed}
-              onClick={() =>
-                start(async () => {
-                  const r = await requestVersionUpdateFn({
-                    data: { target: 'factorio', values: { version: chosen.version } },
-                  })
-                  return r.ok ? { ok: true, value: r.id } : { ok: false, reason: r.reason }
-                })
-              }
-            >
-              {running ? 'Updating' : `Update to ${chosen.version}`}
-            </Button>
-            <span className={NOTE}>
-              {gameRunning === true
-                ? 'A game is running. The restart stops it, after saving once more.'
-                : gameRunning === false
-                  ? 'No game is running.'
-                  : 'Whether a game is running is not known.'}
-            </span>
+            {LOOK ? (
+              <MoveButton
+                game="Factorio"
+                to={chosen.version}
+                label={`Update to ${chosen.version}`}
+                running={running}
+                onGo={() => go(chosen.version)}
+              >
+                <p className="m-0">{game}</p>
+                <Costs to={chosen.version} installed={installed} />
+              </MoveButton>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                disabled={running || !armed}
+                onClick={() => go(chosen.version)}
+              >
+                {running ? 'Updating' : `Update to ${chosen.version}`}
+              </Button>
+            )}
+            <span className={NOTE}>{game}</span>
           </div>
         </div>
       )}

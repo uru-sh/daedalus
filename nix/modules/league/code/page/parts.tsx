@@ -1,4 +1,5 @@
 import { cn } from '@daedalus/ui/lib/cn'
+import { either } from '@daedalus/ui/look/on'
 import { useState } from 'react'
 import { championIcon, itemIcon, profileIcon } from './board'
 import { kda } from './form'
@@ -20,7 +21,10 @@ export function ChampIcon({
   dim?: boolean
 }) {
   const [failed, setFailed] = useState(false)
-  const box = 'flex-none overflow-hidden rounded-md bg-lifted ring-1 ring-hairline'
+  const box = either(
+    'flex-none overflow-hidden rounded-md bg-lifted ring-1 ring-hairline',
+    'flex-none overflow-hidden',
+  )
   if (id === null || id <= 0 || failed) {
     return (
       <span
@@ -46,13 +50,19 @@ export function ChampIcon({
   )
 }
 
+/** How far a champion is, on the corner of its picture. */
+export const LEVEL = either(
+  'absolute -right-1 -bottom-1 rounded-full bg-background px-1 text-axis tabular-nums ring-1 ring-hairline',
+  'absolute -right-1 -bottom-1 bg-background px-1 text-axis tabular-nums leading-[14px]',
+)
+
 /** The summoner's profile icon, round. */
 export function ProfileIcon({ id, size = 44 }: { id: number | null; size?: number }) {
   const [failed, setFailed] = useState(false)
   if (id === null || failed) return null
   return (
     <img
-      className="flex-none rounded-full ring-1 ring-hairline"
+      className={either('flex-none rounded-full ring-1 ring-hairline', 'flex-none')}
       src={profileIcon(id)}
       alt=""
       width={size}
@@ -77,7 +87,10 @@ export function Items({ ids, patch }: { ids: number[]; patch: string | null }) {
 
 function ItemSlot({ id, patch }: { id: number; patch: string | null }) {
   const [failed, setFailed] = useState(false)
-  const box = 'size-[22px] flex-none rounded-sm bg-lifted ring-1 ring-hairline'
+  const box = either(
+    'size-[22px] flex-none rounded-sm bg-lifted ring-1 ring-hairline',
+    'size-[22px] flex-none bg-pick',
+  )
   if (id === 0 || patch === null || failed) return <span className={box} />
   return (
     <img

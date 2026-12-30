@@ -358,6 +358,8 @@ fn an_app_given_up_and_put_on_another_computer_has_the_next_number() {
     lives(&world, &b, 3);
     home.tell("delete notes");
     home.wait("placed", "", 30);
+    // The computer says how it is every two seconds.
+    std::thread::sleep(Duration::from_secs(4));
     home.tell("comes_home notes");
     assert_eq!(home.answer("comes_home", 1, 5), "done");
     let row = table(&world.dir.join("home")).table().unwrap().of("notes");

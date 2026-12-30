@@ -41,8 +41,8 @@ outside() { python "$1" "import socket; socket.create_connection(('${E2E_OUTSIDE
 send() { python "$1" "import socket; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b'$3', ('$2', 9998))" 2>/dev/null || :; }
 at() { podman inspect --format "{{(index .NetworkSettings.Networks \"$2\").IPAddress}}" "$1"; }
 on() { podman inspect --format '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$1" | grep . | sort | tr '\n' ' '; }
-# The network its visits outside go by.
-way() { podman exec "$1" awk '$2 == "00000000" { print $7, $1 }' /proc/net/route | sort -n | sed -n '1s/.* //p'; }
+# The address its visits outside come from.
+way() { python "$1" "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('${E2E_OUTSIDE%:*}', 9)); print(s.getsockname()[0])"; }
 start() { # NAME WORDS...
   local name=$1
   shift
@@ -102,7 +102,7 @@ wait "$open"
 can visit "$p-door" "$p-quiet"
 can visit "$p-door" "$p-loud"
 [[ "$(on "$p-door")" = *"$p-out-net "* ]] || fail "the door is on $(on "$p-door")"
-[ "$(way "$p-door")" = "$way" ] || fail "the door goes outside by $(way "$p-door"), an app's network, and not by $way"
+[ "$(way "$p-door")" = "$way" ] || fail "the door goes outside from $(way "$p-door"), an app's network, and not from $way"
 can "$work/networks" joins "$p-door"
 
 echo "- a closed app has the sign-in at the door, and nothing outside"

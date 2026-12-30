@@ -106,17 +106,10 @@ pub fn resolve(input: &Input) -> Result<Plan, Vec<String>> {
     }
     conflicts(&apps, &modules, &mut refused);
     if refused.is_empty() {
-        let mut homes = rows::on(&input.home, &input.machine);
-        for (id, app) in &apps {
-            homes.extend(app.runs.keys().filter_map(|part| {
-                let row = input.home.row_of(id, part)?;
-                Some((rows::app(id, part), row.number))
-            }));
-        }
         Ok(Plan {
             version: VERSION,
             machine: input.machine.clone(),
-            homes,
+            homes: rows::on(&input.home, &input.machine, &apps),
             timezone: Some(here.timezone.clone()),
             apps,
         })

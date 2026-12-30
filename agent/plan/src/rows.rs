@@ -2,6 +2,7 @@
 //! lives. The rules are here too: what is refused before any app is looked at,
 //! in words that say what to do.
 
+use crate::document::App;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -109,12 +110,19 @@ impl Home {
     }
 }
 
-/// What lives on this computer beside apps, each with its number.
-pub fn on(home: &Home, machine: &str) -> BTreeMap<String, u32> {
-    let here = home.homes.iter();
-    let here = here.filter(|(thing, row)| row.home == machine && app_of(thing).is_none());
-    here.map(|(thing, row)| (thing.clone(), row.number))
-        .collect()
+/// What lives on this computer, each with its number: the parts of its apps,
+/// and what it has beside them.
+pub fn on(home: &Home, machine: &str, apps: &BTreeMap<String, App>) -> BTreeMap<String, u32> {
+    let beside = home.homes.iter();
+    let beside = beside.filter(|(thing, row)| row.home == machine && app_of(thing).is_none());
+    let mut all: BTreeMap<_, _> = beside.map(|(t, row)| (t.clone(), row.number)).collect();
+    for (id, its) in apps {
+        all.extend(its.runs.keys().filter_map(|part| {
+            let row = home.row_of(id, part)?;
+            Some((app(id, part), row.number))
+        }));
+    }
+    all
 }
 
 /// Everything wrong with the rows.

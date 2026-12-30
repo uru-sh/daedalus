@@ -239,9 +239,9 @@ mod tests {
     fn the_number_rises_when_an_app_moves_and_at_nothing_else() {
         let dir = at("number");
         let homes = Homes::new(&dir, plainly);
-        assert_eq!(homes.table().unwrap().of("ryot"), row(FIRST, 1));
+        assert_eq!(homes.table().unwrap().of("photos"), row(FIRST, 1));
         // Said to be where it is: no row, and no file.
-        assert_eq!(homes.moves("ryot", FIRST, "ada").unwrap(), row(FIRST, 1));
+        assert_eq!(homes.moves("photos", FIRST, "ada").unwrap(), row(FIRST, 1));
         assert!(!dir.join(FILE).exists());
         for (to, number) in [
             ("aa", 2),
@@ -251,14 +251,25 @@ mod tests {
             (FIRST, 4),
             ("aa", 5),
         ] {
-            assert_eq!(homes.moves("ryot", to, "ada").unwrap(), row(to, number));
+            assert_eq!(homes.moves("photos", to, "ada").unwrap(), row(to, number));
             // Another one, that opens the same folder.
             let again = Homes::new(&dir, plainly).table().unwrap();
-            assert_eq!(again.of("ryot"), row(to, number));
+            assert_eq!(again.of("photos"), row(to, number));
         }
-        assert_eq!(homes.table().unwrap().of("calibre-web"), row(FIRST, 1));
+        assert_eq!(homes.table().unwrap().of("notes"), row(FIRST, 1));
         let text = std::fs::read_to_string(dir.join(FILE)).unwrap();
-        assert!(text.contains("\"app/ryot#ryot\""), "{text}");
+        assert!(text.contains("\"app/photos#photos\""), "{text}");
+    }
+
+    /// The part the address of an app opens, as its files say.
+    #[test]
+    fn a_row_is_named_by_the_part_with_the_page() {
+        let mut all = folders().manifests.iter();
+        let (id, its) = all.find(|(id, m)| rows::main_part(m) != **id).unwrap();
+        let homes = Homes::new(&at("part"), plainly);
+        homes.moves(id, "aa", "ada").unwrap();
+        let name = rows::app(id, rows::main_part(its));
+        assert_eq!(homes.table().unwrap().rows()[&name], row("aa", 2));
     }
 
     /// A version of the app that names its parts otherwise keeps its row.
@@ -266,15 +277,15 @@ mod tests {
     fn a_row_keeps_its_name_and_its_parts_move_together() {
         let dir = at("parts");
         let rows = r#"{"version": 1, "rows": {
-            "app/ryot#old": {"computer": "aa", "number": 7},
-            "app/ryot#more": {"computer": "aa", "number": 3}}}"#;
+            "app/photos#old": {"computer": "aa", "number": 7},
+            "app/photos#more": {"computer": "aa", "number": 3}}}"#;
         std::fs::write(dir.join(FILE), rows).unwrap();
         let homes = Homes::new(&dir, plainly);
-        homes.moves("ryot", "bb", "ada").unwrap();
+        homes.moves("photos", "bb", "ada").unwrap();
         let table = homes.table().unwrap();
         assert_eq!(table.rows.len(), 2);
         assert!(table.rows.values().all(|r| r.computer == "bb"));
-        assert_eq!(table.of("ryot"), row("bb", 8));
+        assert_eq!(table.of("photos"), row("bb", 8));
     }
 
     #[test]
@@ -286,13 +297,13 @@ mod tests {
             "",
             r#"{"version": 2, "rows": {}}"#,
             r#"{"version": 1, "rows": {}, "more": 1}"#,
-            r#"{"version": 1, "rows": {"ryot": {"computer": "aa", "number": 2}}}"#,
-            r#"{"version": 1, "rows": {"app/ryot#a": {"computer": "aa", "number": 0}}}"#,
-            r#"{"version": 1, "rows": {"app/ryot#a": {"computer": "aa", "number": 2},
-                "app/ryot#b": {"computer": "bb", "number": 2}}}"#,
+            r#"{"version": 1, "rows": {"photos": {"computer": "aa", "number": 2}}}"#,
+            r#"{"version": 1, "rows": {"app/photos#a": {"computer": "aa", "number": 0}}}"#,
+            r#"{"version": 1, "rows": {"app/photos#a": {"computer": "aa", "number": 2},
+                "app/photos#b": {"computer": "bb", "number": 2}}}"#,
         ] {
             std::fs::write(dir.join(FILE), text).unwrap();
-            let why = homes.moves("ryot", "cc", "ada").unwrap_err();
+            let why = homes.moves("photos", "cc", "ada").unwrap_err();
             assert!(why.contains("nothing is changed"), "{why}");
             assert!(homes.table().is_err());
             assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), text);
@@ -301,9 +312,9 @@ mod tests {
         std::fs::remove_file(dir.join(FILE)).unwrap();
         let no = Homes::new(&dir, |_| Err("an update runs".into()));
         assert!(no
-            .moves("ryot", "cc", "ada")
+            .moves("photos", "cc", "ada")
             .unwrap_err()
             .contains("an update runs"));
-        assert_eq!(no.table().unwrap().of("ryot"), row(FIRST, 1));
+        assert_eq!(no.table().unwrap().of("photos"), row(FIRST, 1));
     }
 }

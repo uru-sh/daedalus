@@ -138,7 +138,7 @@ mod tests {
         old["version"] = 3.into();
         let homes = old["homes"].as_object_mut().unwrap();
         homes.retain(|thing, _| !thing.starts_with("app/"));
-        for id in doc["apps"].as_object().unwrap().keys() {
+        for id in Plan::read(doc).unwrap().apps.keys() {
             homes.insert(id.clone(), number.into());
         }
         old
@@ -172,7 +172,7 @@ mod tests {
         let doc = saved();
         let file = |plan: &dyn Fn(u64) -> Value| {
             json!({
-                "apps": {"notes": {"number": 5, "now": {"plan": plan(5)}}},
+                "placed": {"notes": {"number": 5, "now": {"plan": plan(5)}}},
                 "waits": [{"number": 6, "plan": plan(6)}, {"plan": plan(1)}],
                 "version": 4,
             })

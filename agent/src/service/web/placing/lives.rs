@@ -192,10 +192,11 @@ mod tests {
     fn every_app_is_under_the_computer_it_lives_on() {
         let all = [studio(), computer(2, "Attic", None)];
         let mut gone = on("c9", "old laptop", Now::Off);
-        (gone.app, gone.gone) = ("ryot".into(), true);
+        (gone.app, gone.gone) = ("notes".into(), true);
         let placed = [on("c1", "studio", Now::Runs), gone];
-        let rows = r#"{"app/memos#memos": {"computer": "c1", "number": 3}}"#;
-        let said = lives(&catalog(), first(), &all, &placed, table(rows));
+        let app = placed[0].app.as_str();
+        let rows = format!(r#"{{"app/{app}#{app}": {{"computer": "c1", "number": 3}}}}"#);
+        let said = lives(&catalog(), first(), &all, &placed, table(&rows));
         assert_eq!(said.problem, None);
         let order: Vec<_> = said.computers.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(order[1..], ["Attic", "old laptop", "studio"]);
@@ -204,10 +205,10 @@ mod tests {
         };
         assert!(home.id.is_none() && home.database && home.door);
         assert!(names(home).contains(&"badge"));
-        assert!(!names(home).contains(&"memos"));
+        assert!(!names(home).contains(&app));
         assert_eq!((attic.door, names(attic)), (false, vec![]));
-        assert!(old.apps[0].off && old.apps[0].app == "ryot");
-        assert_eq!((studio.door, names(studio)), (true, vec!["memos"]));
+        assert!(old.apps[0].off && old.apps[0].app == "notes");
+        assert_eq!((studio.door, names(studio)), (true, vec![app]));
         assert_eq!((studio.apps[0].moved, studio.apps[0].off), (2, false));
     }
 
@@ -223,6 +224,6 @@ mod tests {
         let placed = [on("c1", "studio", Now::Runs)];
         let said = lives(&catalog(), first(), &[studio()], &placed, Err("no".into()));
         assert_eq!(said.problem.as_deref(), Some("no"));
-        assert_eq!(names(&said.computers[1]), ["memos"]);
+        assert_eq!(names(&said.computers[1]), [&placed[0].app]);
     }
 }

@@ -581,18 +581,18 @@ check "every nodes commit holds site/nodes.json alone" \
 # not wait for a rebuild, and nothing else is written by this verb.
 hf_run() {
   jq -n --rawfile f "$2" --arg n "$1" --arg s "$(sha "$2")" --arg b "$3" \
-    '{id: "n3", verb: "site-file", selectors: {}, payload: ({name: $n, actor: "ada", summary: "ryot lives on aa", base: $b, sha256: $s, file: $f} | tojson)}' \
+    '{id: "n3", verb: "site-file", selectors: {}, payload: ({name: $n, actor: "ada", summary: "photos lives on aa", base: $b, sha256: $s, file: $f} | tojson)}' \
     >"$N/creds/request"
   : >"$LOGGED"
   CREDENTIALS_DIRECTORY="$N/creds" bash "$T/site-file.sh" >"$T/nf.out" 2>&1 || true
   sed -n 's/^DAEDALUS_OUTCOME=//p; s/^DAEDALUS_DETAIL=//p' "$LOGGED" | paste -sd' ' >"$T/nf.outcome"
 }
 H1="$T/homes-1.json" H2="$T/homes-2.json"
-echo '{"version":1,"rows":{"app/ryot#ryot":{"computer":"aa","number":2}}}' >"$H1"
+echo '{"version":1,"rows":{"app/photos#photos":{"computer":"aa","number":2}}}' >"$H1"
 echo '{"version":2,"rows":{}}' >"$H2"
 hf_run homes.json "$H1" absent
 check "a table of homes is committed alone, the first one too" \
-  'said "^done committed" && [ "$(git -C "$N" diff --name-only HEAD~1 HEAD)" = site/homes.json ] && [ "$(git -C "$N" log -1 --format=%s)" = "homes: ryot lives on aa" ]'
+  'said "^done committed" && [ "$(git -C "$N" diff --name-only HEAD~1 HEAD)" = site/homes.json ] && [ "$(git -C "$N" log -1 --format=%s)" = "homes: photos lives on aa" ]'
 h5="$(git -C "$N" rev-parse HEAD)"
 hf_run homes.json "$H1" absent
 check "a table made from another one is stale" 'refused_as "stale: site/homes.json"'

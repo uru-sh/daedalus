@@ -92,6 +92,7 @@ pub(crate) mod apply;
 mod builds;
 mod calls;
 mod deploy_effect;
+mod homes;
 pub(crate) mod phone;
 mod updates;
 pub(crate) use calls::{declared as declared_call, is_a_call};
@@ -1055,33 +1056,6 @@ impl Api {
         out.detail = ran.detail;
         out.run = Some(ran.run);
         Ok(out)
-    }
-
-    /// The table of what lives on which computer (controller/homes.rs), into
-    /// the site and its git by the same verb. A table that is no table is
-    /// refused there too.
-    pub fn homes_write(&self, w: &crate::controller::homes::Write<'_>) -> Result<(), String> {
-        use daedalus_controller_core::nodes_file::sha256_hex;
-        use wire::NodesFileOutcome as O;
-        let payload = serde_json::json!({
-            "name": crate::controller::homes::FILE,
-            "actor": w.by,
-            "summary": w.says,
-            "base": w.was.map_or("absent".into(), sha256_hex),
-            "sha256": sha256_hex(w.text.as_bytes()),
-            "file": w.text,
-        });
-        let ran = self.root_run(wire::RootRun {
-            verb: SITE_FILE_VERB.into(),
-            selectors: Default::default(),
-            payload: Some(payload.to_string()),
-            detach: None,
-        });
-        let ran = ran.map_err(|e| e.msg)?;
-        match site_file_outcome(ran.outcome, &ran.detail).0 {
-            O::Committed | O::Unchanged => Ok(()),
-            _ => Err(ran.detail),
-        }
     }
 
     /// `root.follow`: a run's lines past `after`, and how it stands.

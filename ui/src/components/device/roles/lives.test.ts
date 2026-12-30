@@ -11,8 +11,8 @@ const on = (more: Partial<LivesOn>): LivesOn => ({
   ...more,
 })
 const app = (more: Partial<LivesApp>): LivesApp => ({
-  app: 'memos',
-  name: 'Memos',
+  app: 'notes',
+  name: 'Notes',
   parts: [],
   off: false,
   moved: 0,

@@ -195,7 +195,8 @@ fn the_plans_on_the_disk_go_back_with_the_config() {
     back(&path, dir).unwrap();
     let there: serde_json::Value = serde_json::from_str(&text(&file)).unwrap();
     assert_eq!(there["current"]["version"], 3);
-    assert_eq!(there["current"]["homes"]["ryot"], 1);
+    let homes = there["current"]["homes"].as_object().unwrap();
+    assert!(homes.keys().all(|thing| !thing.contains('#')));
     let ours: crate::node::containers::State = serde_json::from_value(there).unwrap();
     assert_eq!(serde_json::to_value(ours.current.unwrap()).unwrap(), doc);
     assert_eq!(text(&dir.join("placed.json")), "{");

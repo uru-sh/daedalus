@@ -26,6 +26,7 @@ use crate::link::{PREAUTH_PER_IP, UNKNOWN_ADDRESSES};
 use crate::node::link::{connect_once, hello_of, Cadence, Ended, Target};
 use crate::telemetry::Telemetry;
 
+mod clear;
 mod jobs;
 
 fn id(n: u8) -> Identity {
@@ -2873,31 +2874,4 @@ fn a_computer_that_slept_through_a_change_of_the_tools_gets_it_when_it_wakes() {
     ctl.registry.set_tools(Some(list("2.0.0", &["home"])));
     wait_for("an empty list", 5, || versions(&node) == Some(vec![]));
     node.stop();
-}
-
-/// A question to a model goes in the clear to agent 0.50 alone, and never
-/// again to one that was newer once (net/SPEC.md, What still goes in the clear).
-#[test]
-fn only_a_computer_that_never_spoke_the_newer_line_is_asked_in_the_clear() {
-    let ctl = controller(fast());
-    let nid = id(91);
-    let key = nid.public_key().to_bytes();
-    assert!(!ctl.registry.in_the_clear(&key), "nobody knows it");
-    approve(&ctl.registry, &nid, Default::default());
-    let old = |talks: bool| {
-        let (t, first) = raw_hello(&ctl, &nid, |h| h.line_talks = talks).unwrap();
-        assert!(first.contains(r#""state":"approved""#), "{first}");
-        drop(t);
-    };
-    old(false);
-    assert!(ctl.registry.in_the_clear(&key));
-    old(true);
-    assert!(!ctl.registry.in_the_clear(&key));
-    // Agent 0.51 says it in another word.
-    let v51 = serde_json::to_string(&hello_of(&Config::default(), &nid, &facts())).unwrap();
-    let v51 = v51.replace("line_talks", "line_beats");
-    assert!(serde_json::from_str::<Hello>(&v51).unwrap().line_talks);
-    // It went back, or somebody says so for it.
-    old(false);
-    assert!(!ctl.registry.in_the_clear(&key));
 }

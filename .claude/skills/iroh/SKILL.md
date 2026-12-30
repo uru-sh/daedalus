@@ -29,7 +29,7 @@ One line joins two computers. Everything they say goes over it, each thing in a 
 | The signed address note | `agent/core/src/meeting/address.rs` |
 | A home's pass to its relay | `agent/core/src/meeting/pass.rs` |
 | The names of the talks, and what is kept | `agent/src/line.rs` |
-| A computer's end / the home's end | `agent/src/node/line.rs` / `agent/src/controller/line.rs` |
+| A computer's end / the home's end | `agent/src/node/link.rs`, `net/home/node.rs` / `agent/src/controller/line.rs`, `controller/link/` |
 | The relay and the meeting server | `agent/meet/`, `nix/modules/meeting/` |
 | The format on the wire. **Change it here first** | `agent/core/src/net/SPEC.md`: the note, the protocol, the talks. `agent/core/src/meeting/SPEC.md`: the code, signed texts, passes |
 

@@ -122,18 +122,19 @@ with subtest("nobody else: refused, and the model is asked nothing"):
         print("NO KEY", code, said)
         assert code == 401, said
     # Another app has no such address, and cannot reach the owner's.
-    browse("pick", "metube")
-    browse("runs", "metube", within=300)
-    metube = desk.succeed("pgrep -f 'app/main.py' | head -1").strip()
-    assert metube
+    another = "metube"
+    browse("pick", another)
+    browse("runs", another, within=300)
+    inside = desk.succeed("pgrep -f 'app/main.py' | head -1").strip()
+    assert inside
     for to in ("127.0.0.1:7790", "127.0.0.1:80", f"{ip}:7790", f"{ip}:80"):
-        desk.fail(f"nsenter -t {metube} -n curl -sS --fail -m 5 -H 'Host: models.localhost' http://{to}/v1/models")
+        desk.fail(f"nsenter -t {inside} -n curl -sS --fail -m 5 -H 'Host: models.localhost' http://{to}/v1/models")
     # Another site's page in the owner's own browser, and the page of another app.
     desk.succeed("printf 'HTTP/1.0 200 OK\\r\\nContent-Type: text/html\\r\\n\\r\\n<h1>Free prizes</h1>' >/tmp/site; "
                  "systemd-run --unit=site --collect --setenv=PATH=/run/current-system/sw/bin "
                  "socat TCP-LISTEN:8099,bind=127.0.0.1,fork,reuseaddr 'EXEC:cat /tmp/site'")
     desk.wait_for_open_port(8099)
-    for site in ("http://127.0.0.1:8099/", "http://prizes.localhost:8099/", "http://metube.localhost/"):
+    for site in ("http://127.0.0.1:8099/", "http://prizes.localhost:8099/", f"http://{another}.localhost/"):
         got = browse("other", site, f"{MODELS}/v1/models", f"{MODELS}/v1/chat/completions", "http://chat.localhost/api/models")
         print("ANOTHER SITE", site, json.dumps(got))
         assert not [w for w in got.values() if w.startswith(("basic", "cors", "default"))], got

@@ -1,7 +1,7 @@
 # A phone opens an app at home from another network (card 18.3). The home has no
 # domain, no tunnel and no way in from outside; once the phone's Wi-Fi is off, only
 # the meeting server is on both networks, and it passes nothing on but its relay.
-APP = "http://metube.localhost/"
+APP = "metube"
 # What the phone says to the app, and what the app shows.
 SAID, SHOWN = "forty-two herons", "<title>MeTube</title>"
 
@@ -27,7 +27,7 @@ def opens(its):
     begun = time.monotonic()
     words = ("--retry", "25", "--retry-delay", "1", "--retry-max-time", "60", "--retry-all-errors")
     try:
-        page = by_phone(its["apps"], APP, "-H", f"X-Said: {SAID}", *words)
+        page = app_by_phone(its, APP, "-H", f"X-Said: {SAID}", *words)
     except Exception:
         way()
         print("HOME SAYS", desk.succeed(f"tail -n 60 /var/lib/{AGENT}/logs/agent.log*"))
@@ -39,8 +39,8 @@ def opens(its):
 with subtest("a home, an app, and a phone that joins at home"):
     fresh()
     browse("owner", start_here(), "Ana")
-    browse("pick", "metube")
-    browse("open", "metube", within=300)
+    browse("pick", APP)
+    browse("open", APP, within=300)
     # The one thing its owner has to ask for: the relay serves the homes on its list.
     key = desk.wait_until_succeeds(f"grep -ohE \"this home's key.*\" /var/lib/{AGENT}/logs/agent.log* | grep -oE '[0-9a-f]{{64}}' | tail -1").strip()
     net.succeed(f"sed 's/\"homes\":\\[\\]/\"homes\":[\"{key}\"]/' /etc/meet.json >/run/meet.json; grep -q {key} /run/meet.json; systemctl restart meet")
@@ -59,8 +59,7 @@ with subtest("its Wi-Fi goes: another network, and no way to the home but the re
     other.fail(f"ping -c 1 -W 2 {address}")
     other.fail(f"curl -sSk -m 5 https://{address}:7788/")
     for machine in (desk, other):
-        machine.fail("ip -o link | grep -iE 'wireguard|wg[0-9]|tun[0-9]'")
-        machine.fail("ip -d link show type wireguard | grep .")
+        machine.fail("ip -d link | grep -iE 'wireguard|wg[0-9]|tun[0-9]'")
     print("AWAY", opens(its), "s")
     retry(lambda _: way() == "relay", timeout_seconds=30)
 
@@ -70,7 +69,7 @@ with subtest("the app of the phone is ended and started there, away from home"):
     its = json.loads(other.succeed("tail -n 1 /tmp/phone"))
     print("STARTED AWAY", opens(its), "s")
     # The home's own page too: there the app is chosen.
-    said = json.loads(by_phone(its["pages"], its["app"] + "/operations/bootstrap", "-H", f"Authorization: Bearer {its['token']}"))
+    said = home_by_phone(its)
     assert said["signedIn"] is True and said["ownHome"] is True, said
     assert way() == "relay"
 

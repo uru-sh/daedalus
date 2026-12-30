@@ -110,7 +110,14 @@ fn a_phone_begins_a_link_and_visits_and_nothing_else() {
     join(cfg, &mut home.site.db, &phone, Purpose::Device).unwrap();
     for as_a in [Who::Phone, Who::Computer] {
         let (_line, held) = home.call(&phone, as_a).unwrap();
-        for what in ["ask", "apps", "sessions", "model", "run", "next"] {
+        for what in [
+            talk::ASK,
+            talk::APPS,
+            talk::SESSIONS,
+            talk::MODEL,
+            talk::RUN,
+            "next",
+        ] {
             let no = held.open(what, SOON).err().unwrap();
             assert_eq!(no.no, Some(No::NotAllowed), "{what}: {no}");
         }

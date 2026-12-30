@@ -410,6 +410,7 @@ impl Http {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use daedalus_controller_core::litellm::{offered, plan};
     use tiny_http::{Header, Response, Server};
 
     /// Nothing the gateway holds leads to another computer's own address.
@@ -429,7 +430,6 @@ mod tests {
         let all = || vec![read(BOX), read(far)];
         let bases = |reads: Vec<Read>| {
             let none = Default::default();
-            let plan = daedalus_controller_core::litellm::plan;
             let each = reads.into_iter().flat_map(|r| {
                 let plan = plan(&[r], &|_| None, &[], &none);
                 plan.desired
@@ -448,10 +448,7 @@ mod tests {
         let name = format!("{far}/lemonade/whisper");
         assert_eq!(to[1]["api_base"], format!("http://models:8080/{name}/v1"));
         assert_eq!(to[1]["api_key"], "word");
-        assert_eq!(
-            daedalus_controller_core::litellm::offered(&name),
-            Some((far, "lemonade", "whisper"))
-        );
+        assert_eq!(offered(&name), Some((far, "lemonade", "whisper")));
         assert_eq!(bases(through(all(), None)).len(), 1, "without a way in");
     }
 

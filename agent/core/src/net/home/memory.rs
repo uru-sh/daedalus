@@ -2,7 +2,6 @@
 //! the text in when it starts, and reads it back when it changed.
 
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -42,7 +41,7 @@ impl Store for Memory {
     }
     /// The app may be ended before it kept this one: the clock is past it then.
     fn number(&self) -> Result<u64> {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        let now = crate::time::unix().as_secs();
         let mut kept = self.0.lock_ok();
         kept.number = now.max(kept.number + 1);
         Ok(kept.number)

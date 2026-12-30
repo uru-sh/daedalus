@@ -288,21 +288,17 @@ fn route_for(
         120
     };
     let (base, key) = way_to(provider, alias);
-    let mut route = json!({
-        "model_name": alias,
-        "litellm_params": {
-            "model": upstream_for(mode, &model.id),
-            "api_base": base,
-            "api_key": key,
-            "timeout": timeout,
-        },
-        "model_info": info,
+    let mut params = json!({
+        "model": upstream_for(mode, &model.id),
+        "api_base": base,
+        "api_key": key,
+        "timeout": timeout,
     });
     if provider.door.is_some() {
         // The gateway would ask once more, unseen, when a computer stops half way.
-        route["litellm_params"]["num_retries"] = json!(0);
+        params["num_retries"] = json!(0);
     }
-    route
+    json!({ "model_name": alias, "litellm_params": params, "model_info": info })
 }
 
 /// `contextFor`: what the provider reports while the model is loaded, else

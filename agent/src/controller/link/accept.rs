@@ -17,13 +17,11 @@ use crate::ipc::rpc::{ApiError, ErrorCode, Request, Response};
 use crate::link::asked::Asked;
 use crate::link::conn::Conn;
 use crate::link::stream::Stream;
-use crate::link::talks::Talks;
 use crate::link::tls::{Recv, Tls};
 use crate::link::wire::{
     self, name, Command, CommandParams, Hello, Incoming, NodeState, MAX_HELLO_LINE, PROTO,
 };
 use crate::net::Sock;
-use crate::util::Shutdown;
 
 use super::registry::{busy, ip_bucket, Admission, Out, PreauthSlot, Registry};
 
@@ -239,59 +237,10 @@ fn pre_admission(conn: &mut Conn, deadline: Instant, known: bool) -> Option<(u64
     }
 }
 
-/// The same with agents 0.50 and 0.51, as one talk over its line (controller/line.rs),
-/// under the same limits.
-pub(crate) fn serve_line(
-    asked: daedalus_core::net::line::Asked,
-    registry: &Arc<Registry>,
-    keys: &Arc<Keys>,
-    stop: &Shutdown,
-) {
-    let held = asked.held().clone();
-    let from = From::Line(held.peer);
-    let Some(slot) = registry.preauth_slot(from.bucket()) else {
-        return asked.no(daedalus_core::net::line::No::Busy, "");
-    };
-    let Ok(talk) = asked.yes() else {
-        return;
-    };
-    let stopped = || stop.is_stopped();
-    serve_connection(Sock::Line(talk), from, slot, registry, keys, &stopped);
-    if let Some(why) = crate::line::away(&held) {
-        registry.line_over(&held.peer, Some(why));
-    }
-}
-
-/// The same over a line of today: what the TLS and its handshake said there,
-/// the line has proved.
-pub(crate) fn serve_talks(
-    talks: Talks,
-    registry: &Arc<Registry>,
-    keys: &Arc<Keys>,
-    stop: &Shutdown,
-) {
-    let held = talks.held().clone();
-    let from = From::Line(held.peer);
-    let Some(slot) = registry.preauth_slot(from.bucket()) else {
-        return;
-    };
-    let deadline = Instant::now() + registry.limits.preauth_budget;
-    let served = Served {
-        fingerprint: keys.forward().fingerprint(),
-        statement: None,
-    };
-    let stopped = || stop.is_stopped();
-    let met = (Box::new(talks).into(), held.peer, served);
-    serve_met(met, from, slot, deadline, registry, keys, &stopped);
-    if let Some(why) = crate::line::away(&held) {
-        registry.line_over(&held.peer, Some(why));
-    }
-}
-
 /// Where a connection comes from: an address, or the line of the computer
 /// with this key.
 #[derive(Clone, Copy)]
-enum From {
+pub(super) enum From {
     Tcp(SocketAddr),
     Line([u8; 32]),
 }
@@ -299,7 +248,7 @@ impl From {
     /// What its limits are counted by. A line has no address: its key makes
     /// one out of a range that is nobody's (RFC 4193), so each computer
     /// counts for itself.
-    fn bucket(self) -> std::net::IpAddr {
+    pub(super) fn bucket(self) -> std::net::IpAddr {
         match self {
             Self::Tcp(at) => ip_bucket(at.ip()),
             Self::Line(key) => {
@@ -334,7 +283,7 @@ enum Beat {
 
 /// One machine's connection (module doc), holding the pre-auth `slot` taken
 /// for it until it is admitted.
-fn serve_connection(
+pub(super) fn serve_connection(
     sock: Sock,
     peer: From,
     slot: PreauthSlot,
@@ -379,7 +328,7 @@ fn serve_connection(
 
 /// The same once the other side proved its key, on what it says things over,
 /// and to which key of ours it speaks.
-fn serve_met(
+pub(super) fn serve_met(
     (mut conn, key, served): (Conn, [u8; 32], Served),
     peer: From,
     slot: PreauthSlot,

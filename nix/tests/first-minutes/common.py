@@ -100,6 +100,16 @@ def by_phone(door, url, *more):
     )
 
 
+def app_by_phone(its, app, *more):
+    return by_phone(its["apps"], f"http://{app}.localhost/", *more)
+
+
+def home_by_phone(its):
+    """The home's own page, as its first answer says it."""
+    word = f"Authorization: Bearer {its['token']}"
+    return json.loads(by_phone(its["pages"], its["app"] + "/operations/bootstrap", "-H", word))
+
+
 def window(on=None):
     """What the Daedalus window on this computer has to show."""
     ask = shlex.quote(json.dumps({"id": 1, "m": "dashboard", "p": {}}))

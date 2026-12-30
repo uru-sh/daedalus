@@ -34,7 +34,7 @@ def joins(says, within=60):
 def opens_on_phone(app):
     def there(_):
         try:
-            return "<html" in by_phone(its["apps"], f"http://{app}.localhost/").lower()
+            return "<html" in app_by_phone(its, app).lower()
         except Exception:
             return False
 

@@ -17,6 +17,9 @@ dependencies and without a build: `website/` and `ui/` import them as they are.
 a folder still holds several, `tv` and `monitoring`): 32 lines of 32, `#` ink
 and `.` paper, drawn at 2 CSS px a dot. It is found by itself; no list here names an app.
 
+**The app** wears it behind a switch that is off: `ui/src/look/on.ts`, and how to write a page in it is in
+`.claude/rules/daedalus-ui.md`.
+
 ## Traps
 
 - **One dot is 2 x 2 CSS px, always**, and an icon's dot 1, 2 or 3. A picture scaled to fit is a grey mush:

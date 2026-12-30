@@ -77,6 +77,21 @@ checks). What a component looks like:
    (`BOARD`, `STAT_STRIP`, `TABLE`…) rather than approximating it,
    so nothing reflows when data lands.
 
+## The new look, behind its switch
+
+`?look=new` turns it on in one browser, `?look=old` off (`src/look/on.ts`). It is off for everybody until
+card 16.10, and **off, every picture stays the same**.
+
+- What changes goes through `either(old, next)` or `LOOK`, never through a colour mode or a class on `html`.
+  On 16.10 `either(old, next)` becomes `next` and the old half goes.
+- Colours, type and the dots are in `look/` (its `AGENTS.md`); `src/look/look.css` gives every name of
+  `theme.css` its new value. A component that uses the names needs nothing.
+- A page is made of `Part` with `LINES` (`src/look/part.tsx`); a list is lines, not boxes. A question that
+  cannot be undone is `Ask`, never a second press in the same place.
+- Pictures: `Icon` (20 px, the menu's), `Mark` and `AppPicture` (32 or 64 px, never scaled; under 32 the first
+  letter), `ComputerPicture`. **No maker's mark**, not of an app, an account or a system.
+- Gold is one button on a page. Two is a mistake of the page.
+
 ## The look
 
 The design system is

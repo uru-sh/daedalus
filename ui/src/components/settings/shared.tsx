@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 
 import type { SourceMeta } from '../../core/settings/types'
 import { cn } from '../../lib/cn'
+import { idOf, Mark } from '../../look/mark'
+import { LOOK } from '../../look/on'
 import { Ago, When } from '../ago'
 import { ExplainToggle } from '../explain'
 import { TABLE } from '../table'
@@ -121,7 +123,9 @@ export function Section({
           title
         ) : (
           <span className="flex items-center gap-2.5">
-            {typeof icon === 'string' ? (
+            {typeof icon === 'string' && LOOK ? (
+              <Mark id={idOf(icon)} size={20} />
+            ) : typeof icon === 'string' ? (
               <img
                 src={icon}
                 alt=""

@@ -185,7 +185,7 @@ def swaps(m):
     return m.succeed("swapon --show=NAME --noheadings").split()
 
 
-def out_of_memory(m):
+def out_of_memory(m, system):
     """What the agent asks podman (src/node/containers/ends.rs), of this
     system's podman and as the apps' user: a part that ran out of memory, and
     then ended for another reason."""
@@ -206,7 +206,9 @@ def out_of_memory(m):
 
     was = asked(1)
     print("ran out of memory:", was)
-    assert was == ("true", ["137"]), was
+    # Ubuntu 24.04's podman (4.9) never says it, so no reason is given there.
+    flag = "false" if system == "ubuntu-24.04" else "true"
+    assert was == (flag, ["137"]), was
     m.succeed(podman(f"{kept} start light"))
     was = asked(2)
     print("then ended by itself:", was)
@@ -288,7 +290,7 @@ def case_whole(system, image, key):
     sql(m, "create table the_test as select 42 as n")
     may = m.succeed(podman("container inspect --format={{.HostConfig.MemorySwap}} " + APP + ".memos"))
     assert int(may) == (768 if zram else 512) << 20, may
-    out_of_memory(m)
+    out_of_memory(m, system)
     # Nobody runs a container as root.
     m.fail("pgrep -u root conmon")
     assert m.succeed(f"ps -o user:32= -C memos | sort -u").split() != ["root"]

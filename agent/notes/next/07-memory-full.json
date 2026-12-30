@@ -1,1 +1,1 @@
-{ "kind": "fixed", "text": "When memory runs out, one app stops and is started again, and its page says so. Daedalus itself keeps running." }
+{ "kind": "fixed", "text": "When memory runs out, one app stops and is started again, and its page says so (not yet on NixOS or Ubuntu 24.04). Daedalus itself keeps running." }

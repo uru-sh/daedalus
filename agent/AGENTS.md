@@ -27,6 +27,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **Podman's `OOMKilled` stays true until the container is made again.** The exit code of the newest
   `died` event (137) says whether it was that end. `uru-apps` cannot read the journal, where podman
   writes events by default: every call says `--events-backend=file`.
+  Ubuntu 24.04 (podman 4.9.3, conmon 2.1.10) never sets the flag, so there no reason is given; the
+  kernel's log names the container (`oom-kill:… task_memcg=…libpod-<id>`).
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided

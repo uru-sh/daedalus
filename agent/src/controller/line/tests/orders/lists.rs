@@ -171,7 +171,7 @@ fn an_app_without_a_line_stops_and_keeps_its_data() {
     let file = world.dir.join("home/placed.json");
     let mut kept: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-    kept["apps"]["gone-clock"]["done"] = 0.into();
+    kept[APPS]["gone-clock"]["done"] = 0.into();
     std::fs::write(&file, kept.to_string()).unwrap();
     let home = first(&world, &[]);
     home.wait("answers", "yes", 30);

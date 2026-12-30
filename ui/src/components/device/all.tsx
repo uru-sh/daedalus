@@ -3,13 +3,13 @@ import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { StatusDocument } from '../../host/controller/generated'
 import { accessoryOf, watchSays } from '../../lib/agent/accessory'
-import { called, newer, updateAllOf, waitsForPress } from '../../lib/agent/updates'
+import { called, newer, waitsForPress } from '../../lib/agent/updates'
 import type { Machine, MachinesData } from '../../lib/dashboard/machines'
 import { num } from '../../lib/format'
 import { HERE } from '../../lib/places'
-import { errorText } from '../../lib/redact'
 import type { NodeRow } from '../../lib/repo/nodes'
-import { saveNodePolicyFn } from '../../server/nodes'
+import { LookDevices } from '../../look/computers/list'
+import { either } from '../../look/on'
 import { Ago } from '../ago'
 import { GuardedAwait } from '../error'
 import { PlaceHead } from '../place-head'
@@ -17,12 +17,12 @@ import { deviceTo, rootOf } from '../shell/open'
 import { useModules } from '../tab-status'
 import { useOwn } from '../this-computer/own'
 import { Button } from '../ui/button'
-import { useAction } from '../use-action'
 import { Dot, type DotState } from '../viz'
 import { BelongsFirst, NotHeard } from './belongs'
-import { Details, OpenRow, Wrong } from './kit'
-import { spaced } from './manage/digits'
+import { Details, OpenRow } from './kit'
 import { DevicePhoto, ServerPhoto } from './photo'
+import { UpdateAll } from './update-all'
+import { Wants } from './wants'
 
 /** Away is how a phone spends its day and asleep how a computer does: neither is a fault. */
 function state(n: NodeRow, own: string | null): { dot: DotState; words: ReactNode } {
@@ -39,13 +39,9 @@ function state(n: NodeRow, own: string | null): { dot: DotState; words: ReactNod
   }
 }
 
-export function Devices({
-  nodes,
-  machines,
-}: {
-  nodes: NodeRow[]
-  machines: Promise<MachinesData>
-}) {
+export const Devices = either(OldDevices, LookDevices)
+
+function OldDevices({ nodes, machines }: { nodes: NodeRow[]; machines: Promise<MachinesData> }) {
   const own = useOwn()
   const modules = useModules()
   const mine = nodes.filter((n) => n.state === 'approved')
@@ -235,36 +231,6 @@ function Tile({
   )
 }
 
-/** A computer at the door: seen here first, let in on its own page. */
-function Wants({ m }: { m: Machine }) {
-  const p = m.pending
-  if (p === null) return null
-  return (
-    <section
-      className="mb-11 flex flex-wrap items-center gap-5 rounded-2xl bg-raised p-5"
-      data-place="computers#Wants to join"
-    >
-      <DevicePhoto os={p.os ?? ''} className="size-16" />
-      <div className="min-w-48 flex-1">
-        <h2 className="m-0 text-detail">{p.hostname ?? 'A computer'} wants to join</h2>
-        <p className="m-0 text-body text-muted-foreground">
-          {p.pairing_code === null ? (
-            'Compare its key with the one it shows.'
-          ) : (
-            <>
-              Its screen should show{' '}
-              <b className="font-semibold text-foreground tabular-nums">{spaced(p.pairing_code)}</b>
-            </>
-          )}
-        </p>
-      </div>
-      <Button asChild>
-        <Link to="/computers/manage">Look and approve</Link>
-      </Button>
-    </section>
-  )
-}
-
 /** What is to be known of its version: a word beside it, or a line of its own when it waits. */
 function updateWord(
   s: StatusDocument,
@@ -293,9 +259,7 @@ function Versions({
   machines: readonly Machine[]
   own: string | null
 }) {
-  const { run, busy, error, notice } = useAction()
   if (nodes.length === 0) return null
-  const all = updateAllOf(machines)
   const newest = machines.reduce<string | null>((best, m) => {
     const v = m.status?.update_ready ?? m.status?.version ?? null
     return best === null || newer(v, best) ? v : best
@@ -335,34 +299,7 @@ function Versions({
           )
         })}
       </ul>
-      {all !== null && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              run(
-                async () => {
-                  for (const t of all.targets)
-                    await saveNodePolicyFn({
-                      data: { id: t.id, set: { agentPin: all.version }, unset: [] },
-                    }).catch((e: unknown) => {
-                      throw new Error(`${t.name} was not asked. ${errorText(e)}`)
-                    })
-                },
-                { notice: `Asked ${all.targets.map((t) => t.name).join(', ')}.` },
-              )
-            }
-          >
-            {busy ? 'Asking them' : `Update all to ${name(all.version)}`}
-          </Button>
-          <span className="text-ui text-muted-foreground">
-            {all.targets.map((t) => t.name).join(', ')}
-          </span>
-        </div>
-      )}
-      {error !== null && <Wrong>{error}</Wrong>}
-      {notice !== null && <p className="m-0 text-ui text-muted-foreground">{notice}</p>}
+      <UpdateAll machines={machines} />
     </Details>
   )
 }

@@ -34,7 +34,7 @@ const WHAT: Record<string, { name: string; what: string }> = {
   'deploy-platform': { name: 'Your apps', what: 'Builds them and keeps them running' },
   workspaces: { name: 'Projects', what: 'A copy of every repository, kept current' },
 }
-const nameOf = (f: FeatureDef) => WHAT[f.id]?.name ?? f.label
+export const nameOf = (f: FeatureDef) => WHAT[f.id]?.name ?? f.label
 const whatOf = (f: FeatureDef) => WHAT[f.id]?.what ?? 'Reads your games while you play'
 
 /** What the computer last said it was asked, for a key, if it said (agent core/status.rs `Policy`). */

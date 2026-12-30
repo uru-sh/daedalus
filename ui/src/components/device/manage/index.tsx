@@ -97,6 +97,8 @@ export function Manage({ d, app = null }: { d: MachinesData; app?: string | null
 function Add({ d, paired }: { d: MachinesData; paired: ReturnType<typeof usePaired> }) {
   const { m, set } = useMeeting(paired.why !== 'owner')
   const joining = paired.list?.joining?.state
+  // One gold button on the page: letting in whoever waits, then a code, then a way without one.
+  const waits = LOOK && d.machines.some((x) => x.pending !== null)
   const ways = (
     <div className="grid gap-x-14 gap-y-11 @min-[56rem]/page:grid-cols-2">
       <section data-place="computers/manage#A computer" className="min-w-0">
@@ -115,6 +117,7 @@ function Add({ d, paired }: { d: MachinesData; paired: ReturnType<typeof usePair
             joining={paired.list.joining}
             people={paired.people}
             onChanged={paired.load}
+            quiet={waits || (LOOK && m?.on === true)}
           />
         )}
       </section>
@@ -135,7 +138,7 @@ function Add({ d, paired }: { d: MachinesData; paired: ReturnType<typeof usePair
   if (m === null || !m.on) return plain
   return (
     <>
-      <Meet now={m.now} set={set} />
+      <Meet now={m.now} set={set} quiet={waits} />
       {folded}
     </>
   )

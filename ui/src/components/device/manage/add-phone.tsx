@@ -25,11 +25,14 @@ export function AddPhone({
   joining,
   people,
   onChanged,
+  quiet,
 }: {
   tunnels: boolean
   joining: Joining | null
   people: Person[]
   onChanged: () => Promise<void>
+  /** Something else on the page comes first. */
+  quiet: boolean
 }) {
   const [offer, setOffer] = useState<Offer | null>(null)
   const [seen, setSeen] = useState<string | null>(null)
@@ -71,6 +74,7 @@ export function AddPhone({
       <Ask
         tunnels={tunnels}
         people={people}
+        quiet={quiet}
         onOffer={(o) => {
           setOffer(o)
           return onChanged()
@@ -84,10 +88,12 @@ export function AddPhone({
 function Ask({
   tunnels,
   people,
+  quiet,
   onOffer,
 }: {
   tunnels: boolean
   people: Person[]
+  quiet: boolean
   onOffer: (o: Offer) => Promise<void>
 }) {
   const ids = { who: useId(), level: useId() }
@@ -146,7 +152,12 @@ function Ask({
             className={`${CONTROL_H} w-44`}
           />
         </div>
-        <Button size="sm" disabled={busy || username === ''} onClick={add}>
+        <Button
+          size="sm"
+          variant={quiet ? 'outline' : 'default'}
+          disabled={busy || username === ''}
+          onClick={add}
+        >
           {busy ? 'Making a code' : 'Add a phone or computer'}
         </Button>
       </div>

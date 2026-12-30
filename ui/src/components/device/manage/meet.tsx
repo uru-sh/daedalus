@@ -61,7 +61,16 @@ export function useMeeting(owner: boolean): Meets {
   return { m: active ? m : null, set }
 }
 
-export function Meet({ now, set }: { now: MeetingNow | null; set: Meets['set'] }) {
+export function Meet({
+  now,
+  set,
+  quiet = false,
+}: {
+  now: MeetingNow | null
+  set: Meets['set']
+  /** Something else on the page comes first. */
+  quiet?: boolean
+}) {
   // How one came out is told to whoever saw it begin, and until they are done with it.
   const [saw, setSaw] = useState<string | null>(null)
   const moving = now !== null && MOVING.includes(now.stage)
@@ -75,7 +84,9 @@ export function Meet({ now, set }: { now: MeetingNow | null; set: Meets['set'] }
       {shown === null ? (
         <Plain title="Add a computer or a phone">
           <p className={LINE}>You get a code to type or scan there. It works once.</p>
-          <Show set={set}>Show a code</Show>
+          <Show set={set} quiet={quiet}>
+            Show a code
+          </Show>
         </Plain>
       ) : (
         <Stage now={shown} set={set} onDone={() => setSaw(null)} />
@@ -139,11 +150,20 @@ export const Plain = ({ title, children }: { title: string; children: ReactNode 
   </div>
 )
 
-function Show({ set, children }: { set: Meets['set']; children: string }) {
+function Show({
+  set,
+  quiet = false,
+  children,
+}: {
+  set: Meets['set']
+  quiet?: boolean
+  children: string
+}) {
   const { run, busy, error } = useAction()
   return (
     <>
       <Button
+        variant={quiet ? 'outline' : 'default'}
         disabled={busy}
         onClick={() => run(() => post('meeting/show'), { invalidate: false, onDone: set })}
       >

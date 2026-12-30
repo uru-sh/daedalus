@@ -72,6 +72,11 @@ const MADE: &[(&str, usize, &str)] = &[
     ("src/line.rs", 1, "data"),
     ("src/meeting/number.rs", 1, "data"),
     (
+        "src/node/containers/closed.rs",
+        1,
+        "= a rule in podman's own network, gone with the last app",
+    ),
+    (
         "src/node/containers/files.rs",
         8,
         "apps-record apps-secrets",

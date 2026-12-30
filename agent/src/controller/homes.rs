@@ -12,14 +12,17 @@
 //! first computer and never moved.
 //!
 //! **The number** rises when the computer changes and at nothing else, so what
-//! an old copy says is known as old. A row is never taken out: an app that
-//! comes back later goes on counting.
+//! an old copy says is known as old. It is never lower than what the computer
+//! has: a table that was lost or put back goes on from there. A row is never
+//! taken out: an app that comes back later goes on counting.
 //!
 //! **One writer**, `moves`. A table that cannot be read is written by nobody,
 //! and nothing is put anywhere while it is so. On NixOS the site is in git and
-//! root writes it (`site-file`, controller/api).
+//! root writes it (`site-file`, controller/api). A write can be cut between the
+//! disk and git, so what is on the disk goes through the writer once more
+//! before it is trusted (`finish`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -34,6 +37,8 @@ pub const FILE: &str = "homes.json";
 /// The computer that keeps the settings.
 pub const FIRST: &str = "first";
 const VERSION: u32 = 1;
+/// Who moved an app when no person did now.
+pub const DAEDALUS: &str = "daedalus";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,14 +84,14 @@ impl Table {
         if table.version != VERSION {
             return Err(format!("it is version {}", table.version));
         }
-        let mut seen = BTreeMap::new();
+        let mut seen = BTreeSet::new();
         for (thing, row) in &table.rows {
             let app = rows::app_of(thing).ok_or(format!("{thing} is not a part of an app"))?;
             if row.number == 0 || row.computer.is_empty() {
                 return Err(format!("the row of {thing} is not one"));
             }
-            if *seen.entry(app).or_insert(&row.computer) != &row.computer {
-                return Err(format!("the parts of {app} are on two computers"));
+            if !seen.insert(app) {
+                return Err(format!("{app} has two rows"));
             }
         }
         Ok(table)
@@ -98,34 +103,28 @@ impl Table {
 
     /// Where an app lives, whichever part its row is named by.
     pub fn of(&self, app: &str) -> Row {
-        let its = self.rows.iter();
-        let its = its.filter(|(thing, _)| rows::app_of(thing) == Some(app));
-        let row = its.map(|(_, row)| row).max_by_key(|row| row.number);
-        row.cloned().unwrap_or_default()
+        let mut its = self.rows.iter();
+        let its = its.find(|(thing, _)| rows::app_of(thing) == Some(app));
+        its.map(|(_, row)| row.clone()).unwrap_or_default()
     }
 
-    /// The app lives on `computer` from now on. False: it did already.
-    fn moves(&mut self, app: &str, computer: &str) -> bool {
+    /// The app lives on `computer` from now on, with the number `known` there or
+    /// a higher one. False: it did already.
+    fn moves(&mut self, app: &str, computer: &str, known: u32) -> bool {
         let was = self.of(app);
-        if was.computer == computer {
-            return false;
-        }
+        let next = was.number + u32::from(was.computer != computer);
         let row = Row {
             computer: computer.into(),
-            number: was.number + 1,
+            number: next.max(known),
         };
-        let mut had = false;
-        for (_, its) in self
-            .rows
-            .iter_mut()
-            .filter(|(t, _)| rows::app_of(t) == Some(app))
-        {
-            *its = row.clone();
-            had = true;
+        if row == was {
+            return false;
         }
-        if !had {
-            self.rows.insert(thing(app), row);
-        }
+        let mut names = self.rows.keys();
+        let name = names.find(|thing| rows::app_of(thing) == Some(app));
+        let name = name.cloned();
+        let name = name.unwrap_or_else(|| thing(app));
+        self.rows.insert(name, row);
         true
     }
 }
@@ -156,7 +155,8 @@ pub type Writer = fn(Write<'_>) -> Result<(), String>;
 pub struct Homes {
     path: PathBuf,
     write: Writer,
-    one: Mutex<()>,
+    /// One write at a time; true once what is on the disk went through `write`.
+    one: Mutex<bool>,
 }
 
 /// The file itself, where the home keeps its own site.
@@ -186,15 +186,38 @@ impl Homes {
         parse(self.text()?.as_deref())
     }
 
-    /// `app` lives on `computer` from now on: its row, on the disk when this
-    /// returns. Nothing is written where it lives there already.
-    pub fn moves(&self, app: &str, computer: &str, by: &str) -> Result<Row, String> {
-        let _one = self.one.lock_ok();
+    /// A write that was cut is finished: on the disk, and in git where the site is.
+    pub fn finish(&self) -> Result<(), String> {
+        self.whole(&mut self.one.lock_ok()).map(|_| ())
+    }
+
+    fn whole(&self, whole: &mut bool) -> Result<(Option<Vec<u8>>, Table), String> {
         let was = self.text()?;
-        let mut table = parse(was.as_deref())?;
-        if table.moves(app, computer) {
+        let table = parse(was.as_deref())?;
+        if let Some(text) = was.as_deref().filter(|_| !*whole) {
+            (self.write)(Write {
+                path: &self.path,
+                by: DAEDALUS,
+                says: "the write that was cut",
+                was: Some(text),
+                text: String::from_utf8_lossy(text).into_owned(),
+            })
+            .map_err(|e| format!("What lives on which computer is not written down yet: {e}."))?;
+        }
+        *whole = true;
+        Ok((was, table))
+    }
+
+    /// `app` lives on `computer` from now on, whose copy has the number `known`
+    /// (0: it has none): its row, on the disk when this returns. Nothing is
+    /// written where that is so already.
+    pub fn moves(&self, app: &str, computer: &str, known: u32, by: &str) -> Result<Row, String> {
+        let mut whole = self.one.lock_ok();
+        let (was, mut table) = self.whole(&mut whole)?;
+        if table.moves(app, computer, known) {
             let text = serde_json::to_string_pretty(&table).map_err(|e| e.to_string())?;
             step();
+            *whole = false;
             (self.write)(Write {
                 path: &self.path,
                 by,
@@ -203,6 +226,7 @@ impl Homes {
                 text: text + "\n",
             })
             .map_err(|e| format!("Where {app} lives was not written down: {e}."))?;
+            *whole = true;
             step();
             tracing::info!(app, computer, by, "homes: moved");
         }
@@ -246,7 +270,10 @@ mod tests {
         let homes = Homes::new(&dir, plainly);
         assert_eq!(homes.table().unwrap().of("photos"), row(FIRST, 1));
         // Said to be where it is: no row, and no file.
-        assert_eq!(homes.moves("photos", FIRST, "ada").unwrap(), row(FIRST, 1));
+        assert_eq!(
+            homes.moves("photos", FIRST, 0, "ada").unwrap(),
+            row(FIRST, 1)
+        );
         assert!(!dir.join(FILE).exists());
         for (to, number) in [
             ("aa", 2),
@@ -256,7 +283,10 @@ mod tests {
             (FIRST, 4),
             ("aa", 5),
         ] {
-            assert_eq!(homes.moves("photos", to, "ada").unwrap(), row(to, number));
+            assert_eq!(
+                homes.moves("photos", to, 0, "ada").unwrap(),
+                row(to, number)
+            );
             // Another one, that opens the same folder.
             let again = Homes::new(&dir, plainly).table().unwrap();
             assert_eq!(again.of("photos"), row(to, number));
@@ -274,43 +304,99 @@ mod tests {
             return;
         };
         let homes = Homes::new(&at("part"), plainly);
-        homes.moves(id, "aa", "ada").unwrap();
+        homes.moves(id, "aa", 0, "ada").unwrap();
         let name = rows::app(id, rows::main_part(its));
         assert_eq!(homes.table().unwrap().rows()[&name], row("aa", 2));
     }
 
     /// A version of the app that names its parts otherwise keeps its row.
     #[test]
-    fn a_row_keeps_its_name_and_its_parts_move_together() {
-        let dir = at("parts");
-        let rows = r#"{"version": 1, "rows": {
-            "app/photos#old": {"computer": "aa", "number": 7},
-            "app/photos#more": {"computer": "aa", "number": 3}}}"#;
+    fn a_row_keeps_its_name() {
+        let dir = at("name");
+        let rows = r#"{"version": 1, "rows": {"app/photos#old": {"computer": "aa", "number": 7}}}"#;
         std::fs::write(dir.join(FILE), rows).unwrap();
         let homes = Homes::new(&dir, plainly);
-        homes.moves("photos", "bb", "ada").unwrap();
+        homes.moves("photos", "bb", 0, "ada").unwrap();
         let table = homes.table().unwrap();
-        assert_eq!(table.rows.len(), 2);
-        assert!(table.rows.values().all(|r| r.computer == "bb"));
-        assert_eq!(table.of("photos"), row("bb", 8));
+        assert_eq!(table.rows().len(), 1);
+        assert_eq!(table.rows()["app/photos#old"], row("bb", 8));
+    }
+
+    /// A table that was lost or put back goes on from what the computer has.
+    #[test]
+    fn a_number_is_never_lower_than_the_copy_that_is_there() {
+        let homes = Homes::new(&at("known"), plainly);
+        for (to, known, number) in [
+            ("aa", 7, 7),
+            ("aa", 3, 7),
+            ("bb", 3, 8),
+            ("bb", 9, 9),
+            (FIRST, 0, 10),
+            (FIRST, 12, 12),
+        ] {
+            let now = homes.moves("photos", to, known, "ada").unwrap();
+            assert_eq!(now, row(to, number));
+        }
+    }
+
+    /// The power went between the disk and git: the row is on the disk alone.
+    #[test]
+    fn a_write_that_was_cut_is_finished_before_it_is_trusted() {
+        static GIT: Mutex<(Vec<String>, bool)> = Mutex::new((Vec::new(), true));
+        fn git(w: Write<'_>) -> Result<(), String> {
+            let on_disk = std::fs::read(w.path).ok();
+            assert_eq!(on_disk.as_deref(), w.was);
+            std::fs::write(w.path, &w.text).unwrap();
+            let mut git = GIT.lock_ok();
+            if git.1 {
+                return Err("the power went".into());
+            }
+            git.0.push(w.text);
+            Ok(())
+        }
+        let dir = at("cut");
+        let homes = Homes::new(&dir, git);
+        let cut = |yes| GIT.lock_ok().1 = yes;
+        let text = || std::fs::read_to_string(dir.join(FILE)).unwrap();
+        assert!(homes.moves("photos", "aa", 0, "ada").is_err());
+        assert_eq!(homes.table().unwrap().of("photos"), row("aa", 2));
+        // The same home, and one that starts.
+        assert!(homes.moves("photos", "aa", 0, "ada").is_err());
+        let homes = Homes::new(&dir, git);
+        assert!(homes.moves("photos", "aa", 0, "ada").is_err());
+        cut(false);
+        let now = homes.moves("photos", "aa", 0, "ada").unwrap();
+        assert_eq!(now, row("aa", 2));
+        assert_eq!(GIT.lock_ok().0, [text()]);
+        // Once is enough.
+        homes.finish().unwrap();
+        assert_eq!(GIT.lock_ok().0.len(), 1);
+        Homes::new(&dir, git).finish().unwrap();
+        assert_eq!(GIT.lock_ok().0, [text(), text()]);
+    }
+
+    /// Nix reads the same tables, and refuses the same (nix/tests/plan.nix).
+    #[test]
+    fn the_table_is_read_as_nix_reads_it() {
+        let all = include_str!("../../../nix/tests/homes-tables.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        let read = |t: &serde_json::Value| Table::read(t.to_string().as_bytes());
+        for one in all["read"].as_array().unwrap() {
+            let its = read(&one["table"]).unwrap().of("shelf");
+            assert_eq!(format!("{} {}", its.computer, its.number), one["row"]);
+        }
+        for one in all["refused"].as_array().unwrap() {
+            assert!(read(one).is_err(), "{one}");
+        }
     }
 
     #[test]
     fn a_table_that_cannot_be_read_is_never_written() {
         let dir = at("unread");
         let homes = Homes::new(&dir, plainly);
-        for text in [
-            "{",
-            "",
-            r#"{"version": 2, "rows": {}}"#,
-            r#"{"version": 1, "rows": {}, "more": 1}"#,
-            r#"{"version": 1, "rows": {"photos": {"computer": "aa", "number": 2}}}"#,
-            r#"{"version": 1, "rows": {"app/photos#a": {"computer": "aa", "number": 0}}}"#,
-            r#"{"version": 1, "rows": {"app/photos#a": {"computer": "aa", "number": 2},
-                "app/photos#b": {"computer": "bb", "number": 2}}}"#,
-        ] {
+        for text in ["{", "", r#"{"version": 2, "rows": {}}"#] {
             std::fs::write(dir.join(FILE), text).unwrap();
-            let why = homes.moves("photos", "cc", "ada").unwrap_err();
+            let why = homes.moves("photos", "cc", 0, "ada").unwrap_err();
             assert!(why.contains("nothing is changed"), "{why}");
             assert!(homes.table().is_err());
             assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), text);
@@ -319,7 +405,7 @@ mod tests {
         std::fs::remove_file(dir.join(FILE)).unwrap();
         let no = Homes::new(&dir, |_| Err("an update runs".into()));
         assert!(no
-            .moves("photos", "cc", "ada")
+            .moves("photos", "cc", 0, "ada")
             .unwrap_err()
             .contains("an update runs"));
         assert_eq!(no.table().unwrap().of("photos"), row(FIRST, 1));

@@ -36,6 +36,8 @@ use crate::link::{
     PENDING_TTL, POLICY_REQUESTS_PER_MINUTE, PREAUTH_BUDGET, PREAUTH_PER_IP, UNKNOWN_ADDRESSES,
     UNKNOWN_PER_MINUTE,
 };
+#[cfg(test)]
+use crate::node::containers::ContainersReport;
 use crate::node::providers::{ProviderKind, ProviderReport};
 use crate::telemetry::Telemetry;
 use crate::util::LockExt;
@@ -2311,6 +2313,18 @@ impl Registry {
             agent_version: version.into(),
             ..Hello::default()
         });
+    }
+
+    /// What a computer says of its apps, without its connection.
+    #[cfg(test)]
+    pub(in crate::controller) fn says_apps(&self, key: [u8; 32], apps: ContainersReport) {
+        let status = StatusDocument {
+            containers: Some(apps),
+            ..Default::default()
+        };
+        let mut reg = self.lock();
+        let node = reg.nodes.entry(node_id_of(&key));
+        node.or_insert_with(|| Entry::new(key)).status = Some((status, now_rfc3339()));
     }
 
     /// Any request, whatever the machine offers: a server that asks what it

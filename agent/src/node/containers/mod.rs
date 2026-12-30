@@ -278,6 +278,10 @@ pub struct ContainersReport {
 pub struct ContainerApp {
     pub id: String,
     pub name: String,
+    /// The number of its home here, of which this is the copy; 0 from an agent
+    /// that does not say it.
+    #[serde(default)]
+    pub number: u32,
     /// The version it runs, as its maker calls it; null when its image does not say.
     #[serde(default)]
     pub version: Option<String>,
@@ -485,11 +489,12 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
             return out;
         }
     };
-    let apps = r.state.current.as_ref().map(|p| p.apps.clone());
-    for (id, a) in &apps.unwrap_or_default() {
+    let plan = r.state.current.clone();
+    for (id, a) in plan.iter().flat_map(|p| &p.apps) {
         out.apps.push(ContainerApp {
             id: id.clone(),
             name: a.name.clone(),
+            number: plan.as_ref().and_then(|p| p.home_of(id)).unwrap_or(0),
             version: tested.version(id, a),
             newer: r.newer(id, a),
             copy: r.copy_of(id).map(|c| ContainerCopy {

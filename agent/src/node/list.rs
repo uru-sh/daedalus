@@ -349,6 +349,23 @@ impl Lines {
         now.as_ref().map(|k| k.off.clone()).unwrap_or_default()
     }
 
+    /// The home put `app` here, or something of it is here.
+    pub fn has(&self, app: &str) -> Result<bool, String> {
+        let now = self.now.lock_ok();
+        let kept = now
+            .as_ref()
+            .map_err(|why| format!("Nothing is changed: {why}."))?;
+        let comes = kept.lines.get(app).is_some_and(|e| e.is.moves());
+        Ok(kept.has(app) || comes || self.runs.keeps(app))
+    }
+
+    /// The number of the home of `app` here, of which this is the copy.
+    pub fn number(&self, app: &str) -> u32 {
+        let now = self.now.lock_ok();
+        let runs = now.as_ref().ok().and_then(|k| k.runs.as_ref());
+        runs.and_then(|plan| plan.home_of(app)).unwrap_or(0)
+    }
+
     fn keep(&self, kept: &Kept) -> Result<(), String> {
         step();
         write(&self.dir, kept)?;
@@ -409,7 +426,13 @@ impl Lines {
         let mut now = self.now.lock_ok();
         let kept = match &mut *now {
             Ok(kept) => kept,
-            Err(why) => return no(Word::NotRead, &format!("{why}."), vec![]),
+            Err(why) => {
+                return no(
+                    Word::NotRead,
+                    &format!("Nothing was changed: {why}."),
+                    vec![],
+                )
+            }
         };
         if number < kept.number {
             let says = "It was asked something newer since. Nothing was changed.";
@@ -454,7 +477,8 @@ impl Lines {
                 next.off.remove(app);
             }
             if let Some(runs) = next.runs.as_mut().filter(|p| p.apps.contains_key(app)) {
-                if line.home > 0 {
+                // A table that was lost says less than is here.
+                if Some(line.home) > runs.home_of(app) {
                     runs.lives(app, line.home);
                 }
             }

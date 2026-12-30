@@ -99,7 +99,8 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
     let keys = Arc::new(Keys::load(dir).unwrap());
     let registry = Registry::new(Arc::default(), Limits::default());
     let registry = registry.with_who(Arc::new(belongs::Home::open(dir, keys.clone())));
-    let placed = crate::controller::placed::Places::open(dir, orders::table(dir));
+    let table = orders::table(dir);
+    let placed = crate::controller::placed::Places::open(dir, table, orders::at_first);
     let registry = Arc::new(registry.with_placed(placed.clone()));
     // An older home knows no such talk.
     if std::env::var(format!("{ROLE}_OLDER")).is_err() {
@@ -279,6 +280,10 @@ fn node(dir: &Path, id: Identity, at: &str, pin: String) {
         Err(e) => say(key, &format!("failed: {:?}", e.kind())),
     };
     std::thread::scope(|s| {
+        s.spawn(|| loop {
+            alone.show(&shared.containers);
+            std::thread::sleep(Duration::from_millis(200));
+        });
         s.spawn(|| {
             let mut last = String::new();
             let mut who = None;

@@ -7,8 +7,9 @@ config:
 let
   inherit (config) fleet;
   machine = config.networking.hostName;
-  # The controller writes it (agent/src/controller/homes.rs), and a home where
-  # nothing moved has none.
+  # The controller writes it (agent/src/controller/homes.rs), and refuses what is
+  # refused here; a home where nothing moved has none. By app, whichever part
+  # its row is named by.
   file = "${fleet.site.source}/homes.json";
   table =
     if !builtins.pathExists file then
@@ -16,20 +17,52 @@ let
     else
       let
         read = builtins.fromJSON (builtins.readFile file);
+        wrong = why: throw "site/homes.json cannot be read: ${why}";
+        isRow =
+          row:
+          lib.attrNames row == [
+            "computer"
+            "number"
+          ]
+          && lib.isString row.computer
+          && row.computer != ""
+          && lib.isInt row.number
+          && row.number > 0;
+        rows = lib.mapAttrsToList (
+          thing: row:
+          let
+            app = builtins.match "app/([^#]*)#.*" thing;
+          in
+          if app == null then
+            wrong "${thing} is not a part of an app"
+          else if !isRow row then
+            wrong "the row of ${thing} is not one"
+          else
+            { ${lib.head app} = row; }
+        ) (read.rows or (wrong "it has no rows"));
+        byApp = lib.zipAttrsWith (
+          app: its: if lib.length its == 1 then lib.head its else wrong "${app} has two rows"
+        ) rows;
       in
-      if read.version or null == 1 then
-        read.rows
-      else
+      if read.version or null != 1 then
         throw "site/homes.json is version ${
           toString (read.version or "unknown")
-        }, and this Daedalus reads 1. Update Daedalus first";
-  # An app's row, whichever part it is named by.
+        }, and this Daedalus reads 1. Update Daedalus first"
+      else if
+        removeAttrs read [
+          "version"
+          "rows"
+        ] != { }
+      then
+        wrong "it says more than rows"
+      else
+        lib.deepSeq byApp byApp;
   rowOf =
     id:
-    lib.foldl' (a: b: if b.number > a.number then b else a) {
+    table.${id} or {
       computer = "first";
       number = 1;
-    } (lib.attrValues (lib.filterAttrs (thing: _: lib.hasPrefix "app/${id}#" thing) table));
+    };
   # What the machine itself has never moves.
   own = {
     home = machine;
@@ -62,6 +95,12 @@ rec {
     in
     if computer == "first" then null else node.name;
 
+  # Why it is not built here. Its row changes when Daedalus turns it on, and
+  # at nothing that is done in the settings by hand.
+  away =
+    id:
+    "${id} lives on ${elsewhere id}, so ${machine} does not run it. To have it here, delete it there and turn it on in Daedalus; else switch it off here";
+
   # An app of this machine, with the number of its home.
   app =
     id: part:
@@ -72,7 +111,7 @@ rec {
         };
       }
     else
-      throw "${id} lives on ${elsewhere id}, so ${machine} does not run it. Take it off there first, or switch it off here";
+      throw (away id);
 
   # Where the home's sign-in answers.
   signIn = lib.optional (fleet.sso.issuerUrl != "" && hasDoor) {

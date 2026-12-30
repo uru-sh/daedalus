@@ -87,10 +87,14 @@ in
   skipTypeCheck = true;
   skipLint = true;
   nodes = {
-    home.imports = [
-      machines.home
-      machines.writes
-    ];
+    home = {
+      imports = [
+        machines.home
+        machines.writes
+      ];
+      # A test asks it what the home committed.
+      environment.systemPackages = [ pkgs.git ];
+    };
     studio = {
       imports = [
         machines.computer

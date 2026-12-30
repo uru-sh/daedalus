@@ -78,6 +78,33 @@ impl Alone {
         said.1.clone()
     }
 
+    /// What the home is told of the apps here.
+    pub fn show(&self, hub: &ContainersHub) {
+        let state = world(&self.dir).disk;
+        let plan = state.current.unwrap_or_else(|| plan(&[]));
+        let app = |(id, a): (&String, &daedalus_plan::document::App)| ContainerApp {
+            id: id.clone(),
+            name: a.name.clone(),
+            number: plan.home_of(id).unwrap_or(0),
+            version: None,
+            newer: None,
+            copy: None,
+            waiting: None,
+            without: vec![],
+            runs: vec![],
+            addresses: vec![],
+        };
+        let kept = state.folders.into_values().map(|made| made.app);
+        let kept: BTreeSet<_> = kept.filter(|id| !plan.apps.contains_key(id)).collect();
+        hub.publish(ContainersReport {
+            on: self.on().is_some(),
+            doing: self.doing(),
+            apps: plan.apps.iter().map(app).collect(),
+            kept: kept.into_iter().collect(),
+            ..Default::default()
+        });
+    }
+
     fn look(&self) -> String {
         let w = world(&self.dir);
         let runs = w.boxes.iter().filter(|(_, b)| b.running).map(|(name, _)| {

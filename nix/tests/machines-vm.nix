@@ -12,6 +12,10 @@ let
   real = config.systemd.services.daedalus-controller;
   inherit (config.fleet.operator) user uid;
   store = "${config.fleet.machineState}/controller";
+  # Where a root verb keeps a file before it writes it.
+  prev = lib.findFirst (lib.hasSuffix "/daedalus/prev") (throw "no such folder") (
+    lib.attrNames config.fleet.statePaths
+  );
   assets = pkgs.runCommand "assets-1" { } "mkdir $out && echo shell > $out/index.html";
 in
 {
@@ -40,7 +44,7 @@ in
           # Its line to its computers is on from the first word of a meeting
           # server; this one had it before the test, which has no internet.
           script = ''
-            install -d -m 0700 -o ${user} -g users ${store} ${real.serviceConfig.WorkingDirectory}
+            install -d -m 0700 -o ${user} -g users ${store} ${real.serviceConfig.WorkingDirectory} ${prev}
             cd ${real.serviceConfig.WorkingDirectory}
             test -s home-line.json ||
               echo "{\"on\":true,\"address_key\":\"$(head -c 32 /dev/urandom | basenc --base64url | tr -d =)\"}" > home-line.json
@@ -52,6 +56,10 @@ in
         daedalus-export-publish = {
           inherit (config.systemd.services.daedalus-export-publish) script serviceConfig;
           wantedBy = [ "multi-user.target" ];
+        };
+        # The apps the home builds itself, which every home says.
+        daedalus-registry-snapshot = {
+          inherit (config.systemd.services.daedalus-registry-snapshot) before wantedBy serviceConfig;
         };
         daedalus-controller = {
           wantedBy = [ "multi-user.target" ];

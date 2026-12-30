@@ -340,6 +340,8 @@ fn an_old_record_starts_no_app_a_second_time() {
     home.wait("placed", "", 5);
     home.tell(&format!("known {studio} {laptop}"));
     has(&node, APPS, "runs  folders /d", 40);
+    // The computer says how it is every two seconds.
+    quiet(4);
     let mut other = world.node("b", &b, &world.at());
     other.tell("apps_on -");
     other.wait("way", "direct", 30);
@@ -451,8 +453,17 @@ fn a_private_app_that_waits_holds_up_no_other() {
     let node = world.node("a", &a, &world.at());
     node.wait("way", "direct", 30);
     home.tell("delete clock");
-    // Not marked as sent.
-    home.wait("placed", "notes Coming  ;", 40);
+    // Alone, not marked as sent, and the page says why.
+    let started = Instant::now();
+    let waits = |l: &String| l.starts_with("notes Coming  This app is private");
+    while !home.all("placed").last().is_some_and(waits) {
+        assert!(
+            started.elapsed() < Duration::from_secs(40),
+            "{:?}",
+            home.all("placed")
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
     nothing_there(&node);
     let there = std::fs::read_to_string(world.dir.join("a/containers/orders.json"));
     assert!(!there.unwrap().contains("notes"));
@@ -481,10 +492,61 @@ fn a_choice_from_before_a_move_counts_no_more() {
     has(&home, "placed", "It moved to another computer since", 40);
     assert!(node.is(APPS, NOTHING), "{:?}", node.all(APPS));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), moved);
+    // Nor in the next list, which another app makes.
+    home.tell(&format!("put diary {studio}"));
+    has(&home, "placed", "diary Runs data", 40);
+    quiet(3);
+    has(&home, "placed", "notes Stuck  It moved", 1);
+    let last = node.all(APPS).last().cloned().unwrap();
+    assert!(!last.contains("notes"), "{last}");
+    assert_eq!(
+        std::fs::read_to_string(&file)
+            .unwrap()
+            .matches("c9")
+            .count(),
+        1
+    );
     // Chosen again, it is a move that somebody saw.
     home.tell(&format!("put notes {studio}"));
-    home.wait("placed", RUNS, 40);
+    home.wait("placed", "diary Runs data ;notes Runs data ;", 40);
     lives(&world, &a, 5);
+}
+
+/// The first computer says itself what it has: its number when the table is
+/// lost or older, and that the app stays there when the record is.
+#[test]
+fn the_first_computer_says_what_it_has_when_the_home_lost_it() {
+    let world = World::new("own-says");
+    let at = |name: &str| world.dir.join("home").join(name);
+    let six = r#"{"version": 1, "rows": {"app/notes#web": {"computer": "first", "number": 6}}}"#;
+    std::fs::create_dir_all(world.dir.join("home")).unwrap();
+    std::fs::write(at(homes::FILE), six).unwrap();
+    let mut home = first(&world, &[]);
+    home.tell("here notes");
+    home.wait("own", "notes Runs ;", 30);
+    let row = || table(&world.dir.join("home")).table().unwrap().of("notes");
+    for back in [None, Some(six.replace('6', "3"))] {
+        match back {
+            None => std::fs::remove_file(at(homes::FILE)).unwrap(),
+            Some(text) => std::fs::write(at(homes::FILE), text).unwrap(),
+        }
+        quiet(4);
+        assert!(row().is_first() && row().number == 6, "{:?}", row());
+    }
+    home.kill();
+    std::fs::remove_file(at("placed.json")).unwrap();
+    let mut home = first(&world, &[]);
+    home.wait("answers", "yes", 30);
+    let a = one();
+    let studio = on(&a, "studio");
+    home.tell(&format!("known {studio}"));
+    home.tell(&format!("put notes {studio}"));
+    let mut node = world.node("a", &a, &world.at());
+    node.tell("apps_on -");
+    has(&home, "placed", "It stays there", 40);
+    has(&home, "placed", "notes Stuck  ", 1);
+    assert!(node.is(APPS, NOTHING), "{:?}", node.all(APPS));
+    assert!(row().is_first() && row().number == 6, "{:?}", row());
 }
 
 /// Away for long: one list with all that changed, and what changed twice is

@@ -7,10 +7,11 @@
 //!
 //! **Where it lives** is a row of the home's table (homes.rs), and only what
 //! that says is asked for: just before a computer hears for the first time that
-//! it gets an app, the row says so. A choice nobody heard moves nothing, and
-//! one that was made before the app moved elsewhere counts no more
-//! (`Row::home`). What runs or keeps its data somewhere has its row there too:
-//! this record knows it first, and `written_down` sees to it.
+//! it gets an app, the row says so. A choice nobody heard moves nothing, and may
+//! wait for weeks: the app can live somewhere else by then, so what was asked at
+//! the choice is asked once more (`may_go`). What runs or keeps its data
+//! somewhere has its row there too: this record knows it first, and
+//! `written_down` sees to it, but takes no app from a computer that has it.
 //!
 //! **What is kept** is one private file of the home's, `placed.json`: for each
 //! app what is wanted of it and what its computer last said of it, for each
@@ -37,24 +38,25 @@ use daedalus_plan::document::Plan;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::homes::{self, Homes};
+use super::homes::{self, Homes, DAEDALUS};
 use super::link::Registry;
 use crate::api::wire::NodeSummary;
 use crate::link::wire::NodeState;
-use crate::list::{before, step, Answer, Here, Images, Is, Seen, Why};
+use crate::list::{before, step, Answer, Here, Images, Is, Seen, Why, Word};
 use crate::meeting::number;
 use crate::node::containers;
 use crate::node::list::Lines;
 use crate::util::{write_atomic, Access, LockExt};
 
+mod lives;
 mod own;
 mod say;
+use lives::runs_already;
+pub use lives::{has, stays_on};
 pub use own::Folder;
 
 pub const FILE: &str = "placed.json";
 const NUMBER: &str = "order-number";
-/// Who moved an app when no person did now.
-const DAEDALUS: &str = "daedalus";
 
 /// The computer a person picked. The one that keeps the home is `first`
 /// (homes.rs).
@@ -100,7 +102,7 @@ struct Row {
     /// Its computer may have heard it.
     #[serde(default)]
     sent: bool,
-    /// The list was said without it: its computer is another person's now.
+    /// The list is said without it: it waits, or this home refused it itself.
     #[serde(default)]
     held_back: bool,
     /// The number of the last choice whose end its computer said, and all
@@ -227,10 +229,16 @@ impl Placed {
 /// By app: what is done now, or why it waits.
 type Doing = BTreeMap<String, (Option<String>, Option<Why>)>;
 
+/// Why an app stays at the first computer, if something of it is there; an
+/// error where that cannot be seen.
+pub type AtFirst = fn(&str) -> Result<Option<String>, String>;
+
 pub struct Places {
     dir: PathBuf,
     /// Which computer each app lives on.
     pub homes: Arc<Homes>,
+    /// Asked where NixOS makes that computer.
+    at_first: AtFirst,
     kept: Mutex<Result<Kept, String>>,
     /// What each app's computer does now, or why it waits, as it last said.
     doing: Mutex<Doing>,
@@ -285,7 +293,7 @@ impl Held<'_> {
 const NOT_THERE: &str = "This app is on no other computer.";
 
 impl Places {
-    pub fn open(dir: &Path, homes: Arc<Homes>) -> Arc<Self> {
+    pub fn open(dir: &Path, homes: Arc<Homes>, at_first: AtFirst) -> Arc<Self> {
         let kept = read(dir);
         if let Err(e) = &kept {
             tracing::error!(error = %e, "placed");
@@ -293,6 +301,7 @@ impl Places {
         Arc::new(Self {
             dir: dir.into(),
             homes,
+            at_first,
             kept: Mutex::new(kept),
             doing: Mutex::default(),
             own: OnceLock::new(),
@@ -445,9 +454,11 @@ impl Places {
     /// `app` is turned on at the first computer: it lives there from now on,
     /// or this is why it cannot.
     pub fn comes_home(&self, registry: &Registry, app: &str, by: &str) -> Result<(), String> {
-        match self.elsewhere(registry, app) {
+        // Also one that this record does not know: it can be an old one.
+        let why = (self.elsewhere(registry, app)).or_else(|| runs_already(registry, app, None));
+        match why {
             Some(why) => Err(why),
-            None => self.homes.moves(app, homes::FIRST, by).map(|_| ()),
+            None => self.homes.moves(app, homes::FIRST, 0, by).map(|_| ()),
         }
     }
 
@@ -602,20 +613,6 @@ impl Places {
                 self.left_there(homes::FIRST, &left, &keeps);
             }
         }
-    }
-
-    /// The table says where each app is that runs or keeps something at a
-    /// computer, or may: what 0.51 put there has no row yet, and a site that
-    /// was put back to an older one has an old row.
-    fn written_down(&self) -> Result<(), String> {
-        let table = self.homes.table()?;
-        let rows = self.held().kept()?.apps.clone();
-        for (app, row) in rows {
-            if !row.on.is_first() && row.is_there() && table.of(&app).computer != row.on.id {
-                self.homes.moves(&app, &row.on.id, DAEDALUS)?;
-            }
-        }
-        Ok(())
     }
 }
 

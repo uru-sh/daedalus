@@ -49,6 +49,7 @@ let
       pkgs.gnugrep
       pkgs.jq
       pkgs.openssh # git push over ssh, as the operator
+      pkgs.systemd # systemd-run: the push
       pkgs.util-linux # setpriv, flock
     ];
     vars =
@@ -222,7 +223,7 @@ in
         description = "Commit a file of site/ that the controller alone writes";
         verbDescription = "Commit site/nodes.json or site/homes.json; no rebuild";
         script = siteFileScript;
-        # The rebuild lock's 20-minute wait, a commit and a push.
+        # The rebuild lock's 20-minute wait, and a commit.
         timeoutStartSec = 25 * 60;
         # The file and its digests: a few hundred bytes a machine.
         payloadMax = 131072;

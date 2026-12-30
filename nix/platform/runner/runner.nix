@@ -155,7 +155,7 @@ in
     # Every app that is on, planned or with Nix of its own.
     map (id: {
       assertion = rows.elsewhere id == null;
-      message = "${id} lives on ${toString (rows.elsewhere id)}, so ${machine} does not run it. Take it off there first, or switch it off here.";
+      message = "${rows.away id}.";
     }) (lib.filter (id: fleet.modules.${id}.enable or false) (lib.attrNames fleet.moduleDefinitions))
     ++
       lib.mapAttrsToList

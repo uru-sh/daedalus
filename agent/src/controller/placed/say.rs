@@ -11,13 +11,14 @@ use anyhow::{bail, ensure, Context, Result};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_core::net::line::{Held, No, NoTalk};
 
-use super::{foreign, version, Answer, Computer, Folder, Places, Row, DAEDALUS};
+use super::lives::Not;
+use super::{foreign, settle, version, Answer, Computer, Folder, Places, Row, DAEDALUS};
 use crate::controller::homes;
 use crate::controller::link::Registry;
 use crate::controller::rotation::Keys;
 use crate::identity::Identity;
 use crate::line::talk;
-use crate::list::{step, Line, List, Values, Wants, Why, Word, ANSWER};
+use crate::list::{step, Is, Line, List, Seen, Values, Wants, Why, Word, ANSWER};
 use crate::net::Sock;
 use crate::node::front::line;
 use crate::util::{LockExt, Shutdown};
@@ -91,7 +92,7 @@ impl Places {
                 number: list.number,
                 gone: list.gone.clone(),
                 heard: list.heard,
-                rows: (its.filter(|(_, r)| !r.gone))
+                rows: (its.filter(|(_, r)| !r.gone && !r.held_back))
                     .map(|(app, r)| (app.clone(), r.clone()))
                     .collect(),
             })
@@ -112,52 +113,83 @@ impl Places {
         }
     }
 
-    /// A choice ends here, before its computer heard it.
-    fn ends(&self, next: &Next, app: &str, row: &Row, why: Why) {
-        let seen = crate::list::Seen {
-            thing: homes::thing(app),
-            of: row.since,
-            is: if row.runs() {
-                crate::list::Is::Runs
-            } else {
-                crate::list::Is::Stuck
-            },
-            next: None,
-            why: Some(why),
-            here: None,
-            keeps: row.data,
-        };
-        self.heard(&next.on, next.number, vec![seen]);
+    /// The list is said without these. One whose choice is over stands as it
+    /// stood before.
+    fn leaves_out(&self, next: &Next, out: Vec<(&String, Not)>) {
+        self.change(|kept| {
+            let list = kept.lists.get(&next.on.id);
+            if list.is_none_or(|l| l.number != next.number) {
+                return false;
+            }
+            for (app, not) in out {
+                let Some(row) = kept.apps.get_mut(app) else {
+                    continue;
+                };
+                row.held_back = true;
+                let mut doing = self.doing.lock_ok();
+                doing.remove(app);
+                match not {
+                    Not::Now(why) => {
+                        doing.insert(app.clone(), (None, Some(Word::Other.says(why))));
+                    }
+                    Not::AtAll(why) => {
+                        let seen = Seen {
+                            thing: homes::thing(app),
+                            of: row.since,
+                            is: if row.runs() { Is::Runs } else { Is::Stuck },
+                            next: None,
+                            why: Some(why),
+                            here: None,
+                            keeps: row.data,
+                        };
+                        settle(row, seen);
+                    }
+                }
+            }
+            true
+        });
     }
 
     /// The lines, once the table says that what they name lives there. None:
-    /// one of them ended meanwhile, so there is another list.
-    fn lines(&self, next: &Next) -> Result<Option<Vec<Line>>> {
-        let table = self.homes.table();
-        let table = table.map_err(|why| {
-            // The page says what it waits for.
+    /// something is left out, so the list is another one.
+    fn lines(&self, registry: &Registry, next: &Next) -> Result<Option<Vec<Line>>> {
+        // The page says what it waits for.
+        let waits = |why: String| {
             self.waits(next, &Word::NotRead.says(why.clone()));
             anyhow::anyhow!(why)
-        })?;
+        };
+        let table = self.homes.table().map_err(waits)?;
+        let new = |row: &Row| !row.settled();
+        let asked = next.rows.iter().filter(|(_, row)| new(row));
+        let asked = asked.map(|(app, row)| (app, self.may_go(registry, app, row)));
+        let out: Vec<_> = asked
+            .filter_map(|(app, may)| Some((app, may.err()?)))
+            .collect();
+        if !out.is_empty() {
+            self.leaves_out(next, out);
+            return Ok(None);
+        }
         let mut lines = Vec::new();
         for (app, row) in &next.rows {
             let mut home = table.of(app);
-            if row.wanted && !row.settled() && home.computer != next.on.id {
-                let moved = row.home.is_some_and(|number| number != home.number);
-                if moved && !row.sent {
-                    let says = "It moved to another computer since this was chosen. Choose again.";
-                    self.ends(next, app, row, Word::Moved.says(says));
-                    return Ok(None);
-                }
+            if row.wanted && new(row) {
                 let by = Some(row.by.as_str()).filter(|by| !by.is_empty());
-                home = (self.homes.moves(app, &next.on.id, by.unwrap_or(DAEDALUS))).map_err(
-                    |why| {
-                        self.waits(next, &Word::NotRead.says(why.clone()));
-                        anyhow::anyhow!(why)
-                    },
-                )?;
+                let known = self.number_at(registry, &next.on, app);
+                let moved = (self.homes).moves(app, &next.on.id, known, by.unwrap_or(DAEDALUS));
+                home = moved.map_err(waits)?;
             }
-            lines.push(line_of(app, row, home.number)?);
+            // The number of a home that is elsewhere is not this copy's.
+            let number = if home.computer == next.on.id {
+                home.number
+            } else {
+                0
+            };
+            let mut line = line_of(app, row, number)?;
+            if foreign(registry, row.only, &row.on).is_some() {
+                // It stays as it is there, and its plan is not said again.
+                line.wants = Wants::Stays;
+            }
+            lines.push(line);
         }
         lines.extend(next.gone.iter().map(|(app, since)| Line {
             thing: homes::thing(app),
@@ -200,9 +232,10 @@ impl Places {
         let goes_on = answer.goes_on();
         match answer.why.clone() {
             Some(why) if why.word == Word::Old => {
-                for (app, row) in next.rows.iter().filter(|(_, r)| !r.settled()) {
-                    self.ends(next, app, row, why.clone());
-                }
+                let new = next.rows.iter().filter(|(_, r)| !r.settled());
+                let out = new.map(|(app, _)| (app, Not::AtAll(why.clone())));
+                self.leaves_out(next, out.collect());
+                self.heard(&next.on, next.number, vec![]);
                 return Ok(false);
             }
             Some(why) => {
@@ -234,7 +267,7 @@ impl Places {
 
     /// Says one list, and hears what becomes of it.
     fn say(&self, registry: &Registry, keys: &Keys, next: &Next) -> Result<()> {
-        let Some(lines) = self.lines(next)? else {
+        let Some(lines) = self.lines(registry, next)? else {
             return Ok(());
         };
         let home = keys.forward();
@@ -314,7 +347,7 @@ impl Places {
                 }
                 if Instant::now() >= write.0 {
                     let mut did = this
-                        .written_down()
+                        .written_down(&registry)
                         .and_then(|()| this.says_again(&registry));
                     // The folders are read once, so this is asked once.
                     if did.is_ok() && !looked && this.own.get().is_some() {
@@ -360,25 +393,25 @@ impl Places {
             && talking.now.lock_ok().insert(id.clone())
     }
 
-    /// These are not in the list as it is said now.
-    fn hold_back(&self, next: &Next, apps: &BTreeSet<String>) -> bool {
-        self.change(|kept| {
-            let same = kept.lists.get(&next.on.id).map(|l| l.number) == Some(next.number);
-            let its = kept.apps.iter_mut().filter(|(app, _)| apps.contains(*app));
-            its.for_each(|(_, row)| row.held_back = true);
-            same
-        })
-    }
-
-    /// What was held back and may be said now is in a new list: its computer has
-    /// taken the one without it.
+    /// What waited and may be said now is in a new list: its computer has taken
+    /// the one without it.
     fn says_again(&self, registry: &Registry) -> Result<(), String> {
         let rows = self.held().kept()?.apps.clone();
-        let may = |r: &Row| r.held_back && foreign(registry, r.only, &r.on).is_none();
-        for app in rows.into_iter().filter(|(_, r)| may(r)).map(|(app, _)| app) {
+        for (app, row) in rows
+            .into_iter()
+            .filter(|(_, r)| r.held_back && !r.settled())
+        {
+            let may = self.may_go(registry, &app, &row);
+            let mut doing = self.doing.lock_ok();
+            if let Err(Not::Now(why)) = may {
+                doing.insert(app, (None, Some(Word::Other.says(why))));
+                continue;
+            }
+            doing.remove(&app);
+            drop(doing);
             let mut held = self.held();
             let mut kept = held.kept()?.clone();
-            let row = kept.apps.get(&app).filter(|r| r.held_back);
+            let row = kept.apps.get(&app).filter(|r| r.held_back && !r.settled());
             let Some(mut row) = row.cloned() else {
                 continue;
             };
@@ -395,27 +428,9 @@ impl Places {
         registry: &Arc<Registry>,
         keys: &Arc<Keys>,
         talking: &Arc<Talking>,
-        mut next: Next,
+        next: Next,
     ) {
         let id = next.on.id.clone();
-        let mut back = BTreeSet::new();
-        next.rows.retain(|app, row| {
-            let theirs = foreign(registry, row.only, &row.on).is_some();
-            if theirs {
-                // It stays as it is there, and its plan is not said again.
-                row.plan = None;
-            }
-            // A new choice waits, and the other apps do not wait with it.
-            let says = !theirs || row.settled();
-            if !says && !row.held_back {
-                back.insert(app.clone());
-            }
-            says
-        });
-        if !back.is_empty() && !self.hold_back(&next, &back) {
-            talking.now.lock_ok().remove(&id);
-            return;
-        }
         let (this, registry) = (self.clone(), registry.clone());
         let (keys, all) = (keys.clone(), talking.clone());
         let say = move || {

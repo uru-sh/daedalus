@@ -210,7 +210,7 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
 fn each_app_can_go_to_another_computer() {
     let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
     let homes = crate::controller::homes::Homes::new(&dir, crate::controller::homes::plainly);
-    let all = placing(&Places::open(&dir, homes)).unwrap();
+    let all = placing(&Places::open(&dir, homes, |_| Ok(None))).unwrap();
     for id in can().map(|s| s.id.as_str()) {
         assert_eq!(all.cannot(id), Vec::<String>::new(), "{id}");
         assert!(all.apps[id].asks().is_empty(), "{id}");

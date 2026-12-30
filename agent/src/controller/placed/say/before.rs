@@ -34,9 +34,8 @@ impl Places {
             let order = match Order::of(&its, by, &theirs, &next.values()) {
                 Ok(order) => order,
                 Err(why) => {
-                    if let Some(row) = row {
-                        self.ends(next, app, row, Word::Failed.says(why));
-                    }
+                    let not = Not::AtAll(Word::Failed.says(why));
+                    self.leaves_out(next, vec![(&app.to_string(), not)]);
                     continue;
                 }
             };

@@ -8,13 +8,16 @@ use crate::controller::homes::{self, Homes};
 use crate::controller::placed::{Computer, Folder, Places, Put};
 use crate::list::before::{Order, Said, Stand, SAID};
 use crate::node::containers::tests::alone::{notes, own, Alone};
+use crate::node::containers::{ContainerApp, ContainersReport};
 use crate::node::front::line;
 use crate::node::list::Lines;
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_folders::From as Whose;
+use serde_json::json;
 
 mod cut;
 mod lists;
+mod since;
 
 /// What a person enters: it is looked for where it must never be.
 const VALUE: &str = "KEY=the-entered-value";
@@ -47,6 +50,16 @@ pub fn table(dir: &Path) -> Arc<Homes> {
 
 pub fn say_apps(alone: &Alone) {
     say(APPS, &alone.say());
+}
+
+/// What stays at the first computer: the words of the file `first` beside the
+/// table, `?` where that cannot be seen.
+pub fn at_first(_: &str) -> Result<Option<String>, String> {
+    let dir = std::env::var(format!("{ROLE}_DIR")).unwrap();
+    match std::fs::read_to_string(Path::new(&dir).join("first")).ok() {
+        Some(why) if why == "?" => Err("nobody can say".into()),
+        why => Ok(why),
+    }
 }
 
 pub fn say_home(placed: &Places, registry: &Registry) {
@@ -142,6 +155,20 @@ pub fn told(
                 &lists::by_hand(registry, keys, &computer(on), number, by, apps),
             );
             return true;
+        }
+        // One that is not in the test: the app it says it has, or none.
+        ("says", [on, apps @ ..]) => {
+            let app = |id: &&str| -> ContainerApp {
+                let app = json!({"id": id, "name": id, "runs": [], "addresses": []});
+                serde_json::from_value(app).unwrap()
+            };
+            let report = ContainersReport {
+                on: true,
+                apps: apps.iter().map(app).collect(),
+                ..Default::default()
+            };
+            registry.says_apps(computer(on).key.0, report);
+            Ok(())
         }
         ("comes_home", [app]) => placed.comes_home(registry, app, "ada"),
         ("off", [app]) => placed.take_off(app, false),
@@ -367,6 +394,8 @@ fn an_app_given_up_and_put_on_another_computer_has_the_next_number() {
     lives(&world, &b, 3);
     home.tell("delete notes");
     home.wait("placed", "", 30);
+    // The computer says how it is every two seconds.
+    std::thread::sleep(Duration::from_secs(4));
     home.tell("comes_home notes");
     assert_eq!(home.answer("comes_home", 1, 5), "done");
     let row = table(&world.dir.join("home")).table().unwrap().of("notes");
@@ -431,7 +460,19 @@ fn what_runs_on_a_computer_gets_its_row_by_itself() {
     // While it runs.
     let old = r#"{"version": 1, "rows": {"app/notes#web": {"computer": "first", "number": 5}}}"#;
     std::fs::write(&file, old).unwrap();
-    started(&home);
+    // Not while the first computer has it, or cannot be asked.
+    for first in ["notes is on server", "?"] {
+        std::fs::write(world.dir.join("home/first"), first).unwrap();
+        std::fs::write(&file, old).unwrap();
+        started(&home);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), old);
+    }
+    std::fs::remove_file(world.dir.join("home/first")).unwrap();
+    let asked = Instant::now();
+    while std::fs::read_to_string(&file).unwrap() == old {
+        assert!(asked.elapsed() < Duration::from_secs(70), "no new row");
+        std::thread::sleep(Duration::from_millis(100));
+    }
     lives(&world, &a, 6);
     // A computer that still has 0.51 is told in its words, and its app goes on.
     node.kill();
@@ -592,7 +633,7 @@ fn a_private_app_goes_to_no_computer_of_another_person() {
     node.wait("way", "direct", 30);
     std::thread::sleep(Duration::from_secs(4));
     node.wait(APPS, NOTHING, 1);
-    home.wait("placed", "notes Coming  ;", 1);
+    has(&home, "placed", "notes Coming  This app is private", 1);
 }
 
 #[test]

@@ -10,19 +10,21 @@
 //! What a person enters is checked here, handed to the record, and in no
 //! answer and no log.
 use super::before;
-use super::operations::{ignored, input, output, read_bounded, Context, OpError, Reply};
+use super::operations::{ignored, input, output, Context, OpError, Reply};
 use super::site::actor;
 use crate::api::wire::{NodeKind, NodeSummary};
 use crate::controller::link::Registry;
-use crate::controller::placed::{mark, Computer, Placed, Places, Put};
+use crate::controller::placed::{has, mark, stays_on, Computer, Placed, Places, Put};
 use crate::controller::placing::{Asks, Placing, There};
 use crate::link::wire::NodeState;
 use crate::list::Is;
+use anyhow::{ensure, Result};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::{future::Future, pin::Pin};
 
@@ -30,7 +32,6 @@ type Boxed<'a> = Pin<Box<dyn Future<Output = Reply> + Send + 'a>>;
 
 /// The longest value a person enters.
 const VALUE: usize = 64 * 1024;
-const LIMIT: u64 = 8 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,21 +41,37 @@ struct Export {
     data: Placing,
 }
 
+/// What NixOS says of the apps of its computer.
+fn said(export: &Path) -> Result<Placing> {
+    let text = std::fs::read(export.join("placing.json"))?;
+    let export: Export = serde_json::from_slice(&text)?;
+    let known = export.domain == "placing" && export.schema_version == 1;
+    ensure!(known, "it is of another version");
+    Ok(export.data)
+}
+
 async fn placing(ctx: &Context) -> Option<Placing> {
+    let warn = |e| tracing::warn!(error = format!("{e:#}"), "placing: what the host says");
     if super::own_home::here() {
         let read = work(|_, record| Ok(crate::controller::home::apps::placing(record)));
-        return read
-            .await
-            .ok()?
-            .map_err(|e| tracing::warn!(error = format!("{e:#}"), "placing: the first apps"))
-            .ok();
+        return read.await.ok()?.map_err(warn).ok();
     }
-    let path = ctx.export.as_ref()?.join("placing.json");
-    let bytes = read_bounded(&path, LIMIT).await?;
-    let export: Export = serde_json::from_slice(&bytes)
-        .map_err(|e| tracing::warn!(error = %e, "placing: the export cannot be read"))
-        .ok()?;
-    (export.domain == "placing" && export.schema_version == 1).then_some(export.data)
+    let export = ctx.export.clone()?;
+    let read = tokio::task::spawn_blocking(move || said(&export));
+    read.await.ok()?.map_err(warn).ok()
+}
+
+/// Why an app stays at a first computer that NixOS makes, asked again just
+/// before another one gets it (controller/placed/lives.rs).
+pub(crate) fn at_first(app: &str) -> Result<Option<String>, String> {
+    let export = std::env::var_os("DAEDALUS_CONTROLLER_EXPORT").map(PathBuf::from);
+    let export = export.filter(|_| !super::own_home::here());
+    let export = export.ok_or("Daedalus is still starting.")?;
+    let placing = said(&export);
+    let placing = placing.map_err(|e| {
+        format!("Whether it is on at the first computer cannot be seen now: {e:#}.")
+    })?;
+    Ok(placing.stays(app))
 }
 
 fn registry() -> Result<Arc<Registry>, OpError> {
@@ -193,11 +210,7 @@ fn why_not(k: &Known, only: Option<Option<i64>>) -> Option<String> {
 
 /// A computer that runs the app without the home having put it there.
 fn runs_at(all: &[Known], app: &str, placed: Option<&Placed>) -> Option<String> {
-    let has = |k: &&Known| {
-        let apps = k.node.status.as_ref().and_then(|s| s.containers.as_ref());
-        apps.is_some_and(|c| c.apps.iter().any(|a| a.id == app))
-    };
-    let mut there = all.iter().filter(has);
+    let mut there = all.iter().filter(|k| has(&k.node, app).is_some());
     let other = there.find(|k| placed.is_none_or(|p| p.computer != k.node.id))?;
     Some(other.name.clone())
 }
@@ -339,21 +352,9 @@ fn lines(asks: &Asks, value: &str) -> Result<String, String> {
 }
 
 /// Why it can be put nowhere but where it is.
-fn at_home(p: &AppPlaces) -> Option<String> {
-    let AppPlaces { name, server, .. } = p;
-    if let Some(there) = p.there {
-        let what = match there {
-            There::On => format!("{name} is on {server}, and so is its data."),
-            There::Data => format!("The data of {name} is on {server}."),
-        };
-        return Some(format!(
-            "{what} It stays there: Daedalus cannot move it yet."
-        ));
-    }
-    let other = p.elsewhere.as_ref()?;
-    Some(format!(
-        "{name} runs on {other} already. It stays there: Daedalus cannot move it yet."
-    ))
+fn at_home(p: &AppPlaces, placing: &Placing) -> Option<String> {
+    let elsewhere = || Some(stays_on(&p.name, p.elsewhere.as_ref()?));
+    placing.stays(&p.app).or_else(elsewhere)
 }
 
 /// What a person asked, as the record takes it; or why it cannot be.
@@ -371,7 +372,7 @@ fn decide(
 ) -> Result<Put, String> {
     let now = places(&app, placing, all, had.clone(), person);
     let now = now.ok_or("The catalog has no such app.")?;
-    if let Some(why) = at_home(&now) {
+    if let Some(why) = at_home(&now, placing) {
         return Err(why);
     }
     let (name, server) = (&now.name, &now.server);

@@ -55,7 +55,7 @@ let
       timezone = "Europe/Lisbon";
       homes = {
         "app/films#web" = 1;
-        "app/notes#database" = 1;
+        "app/notes#web" = 1;
       };
       apps =
         let

@@ -23,16 +23,18 @@
 #      marker in $PREV_DIR names its digest), which is finished when it is
 #      these bytes and put back when it is not; any other change is a hand
 #      edit, and refused;
-#   3. the base: HEAD's file is still the one these were made
-#      from, or the run is refused `stale:` and the app reads both again;
+#   3. the base: HEAD's file is still the one these were made from, or the run
+#      is refused `stale:` and the app reads both again. An interrupted write
+#      had its base checked, and who finishes it may know its bytes alone;
 #   4. the write: previous bytes kept, the new written and staged, and ONE
 #      path committed (`git commit -- site/<name>`), whatever else the
 #      index holds; HEAD's blob checked against the digest. A failure puts
 #      the previous bytes back.
 #
-# Then the locks go, and the push is best-effort. The last word is
-# `committed <commit>` or `unchanged` (`done`), or a refusal; agent
-# controller/api/mod.rs `site_file_outcome` reads it.
+# Then the push is best-effort, in a unit of its own: who asked waits for this
+# one to end, and a push can hang. The last word is `committed <commit>` or
+# `unchanged` (`done`), or a refusal; agent controller/api/mod.rs
+# `site_file_outcome` reads it.
 
 set -euo pipefail
 
@@ -130,7 +132,8 @@ if git_op "$TOP" cat-file -e "HEAD:$REL" 2>/dev/null; then
 else
   COMMITTED=absent
 fi
-[ "$COMMITTED" = "$BASE" ] || refuse "stale: site/$NAME at HEAD is not the base this was made from"
+[ "${RESUME-}" = yes ] || [ "$COMMITTED" = "$BASE" ] ||
+  refuse "stale: site/$NAME at HEAD is not the base this was made from"
 if [ "$COMMITTED" = "$SHA" ] && [ "${RESUME-}" != yes ]; then
   verb_done unchanged
   exit 0
@@ -168,9 +171,14 @@ as_operator rm -f -- "$PENDING"
   exit 1
 }
 
-# --- the push, after the locks ----------------------------------------------
-exec 7>&- 9>&-
+# --- the push ---------------------------------------------------------------
+# With git_op's environment. Without the network the commit waits for the next push.
 if git_op "$TOP" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
-  git_op "$TOP" push -q >/dev/null 2>&1 || echo "site-file: push failed (the commit is local only)"
+  systemd-run --quiet --collect --no-block \
+    --description "Push site/$NAME" --property RuntimeMaxSec=60 \
+    --uid "$OPERATOR_USER" --gid "$OPERATOR_GROUP" \
+    --setenv HOME="$OPERATOR_HOME" --setenv PATH="$PATH" --setenv GIT_TERMINAL_PROMPT=0 \
+    --setenv GIT_SSH_COMMAND="ssh -o BatchMode=yes" \
+    "$GIT" -C "$TOP" push -q || echo "site-file: not pushed (the commit is local only)"
 fi
 verb_done "committed $COMMIT"

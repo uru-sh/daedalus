@@ -598,6 +598,36 @@ hf_run homes.json "$H1" absent
 check "a table made from another one is stale" 'refused_as "stale: site/homes.json"'
 hf_run homes.json "$H2" "$(sha "$H1")"
 check "what is no table is refused" 'refused_as "the file is not a v1 table of homes"'
+# The power went between the write and its commit. The controller hands what is
+# on the disk back when it starts (agent src/controller/homes.rs), and knows no
+# other base: it is finished, and other files can be written again. The first
+# table is not in git at all.
+cut_write() {
+  cp "$N/site/homes.json" "$NP/homes.json" 2>/dev/null || : >"$NP/homes.json.absent"
+  cp "$1" "$N/site/homes.json"
+  printf '%s' "$(sha "$1")" >"$NP/homes.json.pending"
+}
+finished() {
+  said "^done committed" && [ ! -e "$NP/homes.json.pending" ] &&
+    git -C "$N" show HEAD:site/homes.json | cmp -s - "$1" && [ -z "$(git -C "$N" status --porcelain -- site)" ]
+}
+H3="$T/homes-3.json"
+echo '{"version":1,"rows":{"app/photos#photos":{"computer":"bb","number":3}}}' >"$H3"
+cut_write "$H3"
+nf_run "$V2" "$(sha "$V3")"
+check "after a cut nothing else is written until it is finished" 'refused_as "unexpected changes under site/ (site/homes.json)"'
+hf_run homes.json "$H3" "$(sha "$H3")"
+check "a write that was cut is finished from its bytes alone" 'finished "$H3"'
+nf_run "$V2" "$(sha "$V3")"
+check "and nodes.json is written again" 'said "^done committed"'
+git -C "$N" rm -q site/homes.json
+git -C "$N" commit -qm "no table"
+cut_write "$H1"
+hf_run homes.json "$H1" "$(sha "$H1")"
+check "so is the first table, which git has not" 'finished "$H1"'
+hf_run homes.json "$H1" "$(sha "$H1")"
+check "one that was not cut is left as it is" 'said "^done unchanged$"'
+h5="$(git -C "$N" rev-parse HEAD)"
 hf_run site.json "$H1" absent
 check "the verb writes no third file" 'refused_as "the request is not one: no file this verb writes" && [ ! -e "$N/site/site.json" ]'
 exec 8>"$T/rebuild.lock"
@@ -610,6 +640,25 @@ hf_run homes.json "$H2" "$(sha "$H1")"
 check "during a rebuild it says so soon, and nothing is written" \
   'refused_as "your home is being updated" && [ "$SECONDS" -lt 20 ] && cmp -s "$N/site/homes.json" "$H1"'
 exec 8>&-
+
+# An order waits for the answer, and a push can hang: it has a unit of its own,
+# with an end. Here the unit is what systemd-run was asked.
+stub systemd-run <<'EOF'
+printf '%s\n' "$@" >"$PUSHED"
+EOF
+export PUSHED="$T/pushed"
+: >"$PUSHED"
+git init -q --bare "$T/upstream"
+git -C "$N" remote add origin "$T/upstream"
+git -C "$N" push -qu origin HEAD
+{ echo "#!$BASH"; echo "sleep 30"; } >"$N/.git/hooks/pre-push"
+chmod +x "$N/.git/hooks/pre-push"
+SECONDS=0
+hf_run homes.json "$H2" "$(sha "$H1")"
+check "a push that hangs holds up nobody" 'said "^done committed" && [ "$SECONDS" -lt 20 ]'
+check "it is asked for, as the operator, with an end" \
+  'grep -qx "RuntimeMaxSec=60" "$PUSHED" && grep -qx "$OPERATOR_USER" "$PUSHED" && [ "$(tail -4 "$PUSHED" | paste -sd" ")" = "-C $N push -q" ]'
+rm "$N/.git/hooks/pre-push"
 
 # The feed reader's grant (host/feeds-grant.sh), the real script with
 # stubbed signing and HTTP: what it publishes, what it refuses and revokes.

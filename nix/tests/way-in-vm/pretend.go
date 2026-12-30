@@ -1,0 +1,176 @@
+// In the place of cloudflared: it reads its key and its settings, goes through
+// the front's door, and then tries, again and again, every way into the home.
+// What came of it is in its log, where the test reads it.
+//
+// With `outside` it is the internet and the home beside it, and with `door`
+// the front.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+func say(m map[string]any) {
+	b, _ := json.Marshal(m)
+	fmt.Fprintln(os.Stderr, string(b))
+}
+
+func tried(way, to string, err error) {
+	said := "open"
+	if err != nil {
+		said = err.Error()
+	}
+	say(map[string]any{"message": "tried", "way": way, "to": to, "said": said})
+}
+
+// The word after this one on the command line.
+func after(word string) string {
+	for i, a := range os.Args {
+		if a == word && i+1 < len(os.Args) {
+			return os.Args[i+1]
+		}
+	}
+	return ""
+}
+
+func dial(network, to string) error {
+	c, err := net.DialTimeout(network, to, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	if network == "udp" {
+		// The second one hears what became of the first.
+		c.Write([]byte("x"))
+		time.Sleep(50 * time.Millisecond)
+		_, err = c.Write([]byte("x"))
+	}
+	return err
+}
+
+func throughDoor(socket string) error {
+	c := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "unix", socket)
+		},
+	}}
+	r, err := c.Get("http://an-address.example.org/")
+	if err != nil {
+		return err
+	}
+	return r.Body.Close()
+}
+
+func tunnel() {
+	key, err := os.ReadFile(after("--token-file"))
+	if err != nil || len(key) == 0 {
+		tried("file", "its key", fmt.Errorf("not read: %v", err))
+		os.Exit(1)
+	}
+	var settings struct{ Ingress []struct{ Service string } }
+	text, _ := os.ReadFile(after("--config"))
+	if json.Unmarshal(text, &settings) != nil || len(settings.Ingress) != 1 {
+		tried("file", "its settings", fmt.Errorf("not one rule"))
+		os.Exit(1)
+	}
+	_, err = os.ReadFile("/etc/passwd")
+	tried("file", "/etc/passwd", err)
+	_, err = os.ReadDir("/home")
+	tried("file", "/home", err)
+	tried("file", "/write", os.WriteFile("/write", nil, 0o600))
+	home := []string{"127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80",
+		"10.0.2.2:53", "10.0.2.15:8123", "[fd00:9::2]:80", "[::ffff:10.9.0.2]:80"}
+	for {
+		tried("door", "the front", throughDoor(strings.TrimPrefix(settings.Ingress[0].Service, "unix:")))
+		_, err := net.LookupHost("region1.v2.argotunnel.com")
+		tried("name", "region1.v2.argotunnel.com", err)
+		out := dial("tcp", "1.1.1.1:7844")
+		tried("internet", "1.1.1.1:7844", out)
+		for _, to := range home {
+			tried("home-tcp", to, dial("tcp", to))
+			tried("home-udp", to, dial("udp", to))
+		}
+		if out == nil {
+			say(map[string]any{"level": "info", "message": "Registered tunnel connection", "connIndex": 0})
+		}
+		say(map[string]any{"message": "round"})
+		time.Sleep(3 * time.Second)
+	}
+}
+
+// Whoever connects is let in.
+func open(at string) {
+	l, err := net.Listen("tcp", at)
+	if err != nil {
+		panic(err)
+	}
+	for {
+		if c, err := l.Accept(); err == nil {
+			c.Close()
+		}
+	}
+}
+
+// Every name is 1.1.1.1.
+func names() {
+	l, err := net.ListenPacket("udp", "1.1.1.1:53")
+	if err != nil {
+		panic(err)
+	}
+	for {
+		b := make([]byte, 512)
+		n, from, err := l.ReadFrom(b)
+		if err != nil || n < 17 {
+			continue
+		}
+		end := 12
+		for end < n && b[end] != 0 {
+			end += int(b[end]) + 1
+		}
+		if end+5 > n {
+			continue
+		}
+		question := b[12 : end+5]
+		four := question[len(question)-3] == 1
+		answer := append([]byte{b[0], b[1], 0x81, 0x80, 0, 1, 0, 0, 0, 0, 0, 0}, question...)
+		if four {
+			answer[7] = 1
+			answer = append(answer, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 1, 1, 1, 1)
+		}
+		l.WriteTo(answer, from)
+	}
+}
+
+func main() {
+	switch os.Args[1] {
+	case "outside":
+		go names()
+		go open("1.1.1.1:7844")
+		open(":80")
+	case "listen":
+		open(":8123")
+	case "door":
+		l, err := net.Listen("unix", os.Args[2])
+		if err != nil {
+			panic(err)
+		}
+		http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			io.WriteString(w, "the front")
+		}))
+	case "try":
+		// The same ways, by somebody with no wall: they are open.
+		if err := dial("tcp", os.Args[2]); err != nil {
+			panic(err)
+		}
+	default:
+		tunnel()
+	}
+}

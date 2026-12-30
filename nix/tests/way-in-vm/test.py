@@ -1,0 +1,161 @@
+import base64
+import json
+import os
+import subprocess
+
+DATA = "/var/lib/daedalus-agent"
+OURS = f"{DATA}/way-in"
+PLACE = "/opt/daedalus-agent/way-in"
+UNIT = "daedalus-agent-way-in.service"
+DOOR = f"{DATA}/run/tunnel.sock"
+ID = "00000000-1111-2222-3333-444444444444"
+SECRET = "bm90IGEgcmVhbCBvbmU="
+KEY = base64.b64encode(json.dumps({"a": "acc", "t": ID, "s": SECRET}).encode()).decode()
+# What the pretend one tries, and somebody without a wall reaches.
+HOME = ["127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80", "[fd00:9::2]:80"]
+
+at = f"{os.getcwd()}/desk.qcow2"
+subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", DISK, "-f", "qcow2", at], check=True)
+m = create_machine(
+    f"{QEMU}/qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -smp 2 -no-reboot"
+    f" -kernel {KERNEL} -initrd {INITRD}"
+    " -append 'root=/dev/vda rw console=ttyS0 net.ifnames=0 quiet'"
+    f" -drive file={at},if=virtio,format=qcow2"
+    " -netdev user,id=n -device virtio-net-pci,netdev=n"
+    " -virtfs local,path=/nix/store,security_model=none,mount_tag=nix-store,readonly=on"
+    " $QEMU_OPTS",
+    name="desk",
+)
+
+
+def state(want, timeout=90):
+    m.wait_until_succeeds(f"grep -q '\"state\":\"{want}\"' {OURS}/state.json", timeout=timeout)
+
+
+def log():
+    lines = m.succeed(f"cat {OURS}/log").splitlines()
+    return [json.loads(line) for line in lines if line.startswith("{")]
+
+
+def put(program, note):
+    """The program, as if it had been downloaded. The agent stands still: it
+    takes away what no address asks for."""
+    m.succeed("systemctl stop daedalus-agent")
+    m.succeed(f"mkdir -p {PLACE} {OURS} && cp {program} {PLACE}/way-in && chmod 755 {PLACE}/way-in"
+              f" && cp {note} {OURS}/program.json")
+    m.succeed(f"printf %s {KEY} | daedalus-agent way-in start {ID}")
+    m.succeed("systemctl start daedalus-agent")
+    # The front's own door, where this build has one; else one that stands for it.
+    m.execute(f"for i in 1 2 3 4 5; do test -S {DOOR} && exit; sleep 1; done; mkdir -p {DATA}/run;"
+              f" systemd-run --unit=test-door-of-front --collect {PRETEND} door {DOOR}")
+
+
+def room_for_this_build():
+    """The agent as released is linked to nothing. The one here is, to the store."""
+    m.succeed(f"mkdir -p /run/systemd/system/{UNIT}.d"
+              f" && printf '[Service]\\nBindReadOnlyPaths=/nix/store\\n' > /run/systemd/system/{UNIT}.d/build.conf")
+
+
+def nothing_left(what):
+    for gone in [PLACE, OURS, f"/run/systemd/system/{UNIT}"]:
+        m.wait_until_fails(f"test -e {gone}", timeout=60)
+    m.wait_until_fails("getent passwd uru-tunnel", timeout=60)
+    m.fail("getent group uru-tunnel")
+    m.fail(f"systemctl is-active {UNIT}")
+    m.fail("pgrep -x way-in")
+    print("nothing is left after", what)
+
+
+try:
+    with subtest("a Debian, a home beside it, and an internet"):
+        m.start()
+        m.wait_until_succeeds("mkdir -p /run/test && { mountpoint -q /nix/store ||"
+                              " mount -t 9p -o trans=virtio,version=9p2000.L,ro,msize=262144 nix-store /nix/store; }", timeout=60)
+        m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
+        m.succeed(
+            "ip netns add out",
+            "ip link add home type veth peer name eth0 netns out",
+            "ip addr add 10.9.0.1/24 dev home && ip addr add fd00:9::1/64 dev home nodad && ip link set home up",
+            "ip -n out addr add 10.9.0.2/24 dev eth0 && ip -n out addr add fd00:9::2/64 dev eth0 nodad",
+            "ip -n out link set eth0 up && ip -n out link set lo up && ip -n out addr add 1.1.1.1/32 dev lo",
+            "ip route add 1.1.1.1/32 via 10.9.0.2",
+            f"systemd-run --unit=test-outside --collect ip netns exec out {PRETEND} outside",
+            f"systemd-run --unit=test-listen --collect {PRETEND} listen",
+        )
+        # Without a wall every one of them is open, or the test shows nothing.
+        for to in [*HOME, "1.1.1.1:7844"]:
+            m.wait_until_succeeds(f"{PRETEND} try {to}", timeout=30)
+
+    with subtest("the agent, installed: no address, and nothing of it is here"):
+        m.succeed(
+            "mkdir -p /opt/daedalus-agent/bin /usr/local/bin && "
+            f"cp {AGENT} /opt/daedalus-agent/bin/daedalus-agent && chmod 755 /opt/daedalus-agent /opt/daedalus-agent/bin && "
+            "ln -sf /opt/daedalus-agent/bin/daedalus-agent /usr/local/bin/daedalus-agent && "
+            "SUDO_USER=ana /opt/daedalus-agent/bin/daedalus-agent install 2>&1 | tee /dev/stderr"
+        )
+        m.wait_until_succeeds("timeout 5 daedalus-agent status >/dev/null 2>&1", timeout=60)
+        assert "no address" in m.succeed("daedalus-agent way-in status")
+        nothing_left("installing")
+        room_for_this_build()
+
+    with subtest("the maker's own program lives in its room"):
+        put(REAL, REAL_NOTE)
+        # It says so itself, and the pretend internet does not speak its language.
+        m.wait_until_succeeds(f"grep -q 'Starting tunnel' {OURS}/log", timeout=90)
+        assert m.succeed(f"systemctl show -p User --value {UNIT}").strip() == "uru-tunnel"
+
+    with subtest("it reaches the front and the internet, and nothing of the home"):
+        put(PRETEND, PRETEND_NOTE)
+        state("answering")
+        m.wait_until_succeeds(f"grep -q '\"round\"' {OURS}/log", timeout=120)
+        tried = [line for line in log() if line.get("message") == "tried"]
+        ways = {}
+        for t in tried:
+            ways.setdefault(t["way"], []).append((t["to"], t["said"]))
+        print(json.dumps(ways, indent=1))
+        for open_ in ["door", "name", "internet"]:
+            assert all(said == "open" for _, said in ways[open_]), ways[open_]
+        assert not any(said == "open" for _, said in ways["file"]), ways["file"]
+        for home in ["home-tcp", "home-udp"]:
+            assert {to for to, _ in ways[home]} >= set(HOME), ways[home]
+            assert not any(said == "open" for _, said in ways[home]), ways[home]
+        said = m.succeed("daedalus-agent way-in status")
+        assert "walled: no" not in said, said
+
+    with subtest("its key is its account's, and in no command line and no journal"):
+        assert m.succeed(f"stat -c '%a %U' {OURS}/key").strip() == "400 uru-tunnel"
+        m.fail(f"su - ana -c 'cat {OURS}/key'")
+        m.fail(f"cat /proc/[0-9]*/cmdline | tr '\\0' ' ' | grep -F -e {KEY[:30]}")
+        m.fail(f"journalctl --no-pager | grep -F -e {KEY[:30]}")
+
+    with subtest("killed, it comes back"):
+        for _ in range(2):
+            was = m.succeed(f"systemctl show -p MainPID --value {UNIT}").strip()
+            m.succeed(f"systemctl kill -s KILL {UNIT}")
+            m.wait_until_succeeds(
+                f"now=$(systemctl show -p MainPID --value {UNIT}); [ $now != 0 ] && [ $now != {was} ]", timeout=60)
+            state("answering")
+
+    with subtest("without the wall it is not started"):
+        # What a system without one does: it says nothing, and starts the unit.
+        m.succeed(f"mkdir -p /run/systemd/system/{UNIT}.d"
+                  f" && printf '[Service]\\nIPAddressDeny=\\n' > /run/systemd/system/{UNIT}.d/open.conf")
+        m.succeed(f"systemctl daemon-reload && systemctl kill -s KILL {UNIT}")
+        state("no-wall")
+        m.fail("pgrep -x way-in")
+        m.succeed(f"rm /run/systemd/system/{UNIT}.d/open.conf && systemctl daemon-reload")
+        state("answering", timeout=400)
+
+    with subtest("the last address gone, all of it is"):
+        m.succeed("daedalus-agent way-in remove")
+        nothing_left("the last address")
+
+    with subtest("and so with uninstall, while it runs"):
+        put(PRETEND, PRETEND_NOTE)
+        state("answering")
+        print(m.succeed("daedalus-agent uninstall keep-data --sure 2>&1"))
+        nothing_left("uninstall")
+finally:
+    # The driver waits for ever for a computer it did not start by itself.
+    if m.booted:
+        m.crash()

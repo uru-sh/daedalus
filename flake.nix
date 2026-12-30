@@ -146,6 +146,11 @@
           inherit pkgs;
           agent = self.packages.${system}.daedalus-agent-with-pages;
         };
+        # The way in from the internet on a Debian, and the wall around it.
+        vmtest-way-in = import ./nix/tests/way-in-vm {
+          inherit pkgs;
+          agent = self.packages.${system}.daedalus-agent-with-pages;
+        };
         # Somebody's first ten minutes with one computer, whole and stopped.
         vmtest-first-minutes = firstMinutes.whole;
         vmtest-first-minutes-stopped = firstMinutes.stopped;

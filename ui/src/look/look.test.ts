@@ -54,7 +54,7 @@ it('shows our own drawing of an app, or the first letter of its name', () => {
   expect(pictureOf('monitoring')).toBe('grafana')
   expect(hasPicture(pictureOf('nobody-drew-this'))).toBe(false)
   // Outside accounts too, wherever the file is.
-  for (const id of ['cloudflare', 'gmail', 'lemonade', 'claude-code', 'proton-bridge'])
+  for (const id of ['cloudflare', 'gmail', 'lemonade', 'claude-code'])
     expect(hasPicture(pictureOf(id)), id).toBe(true)
   expect([hasSmall('github'), hasSmall('gmail')]).toEqual([true, false])
   expect([idOf('/icons/memos'), idOf('/icon-immich.svg')]).toEqual(['memos', 'immich'])

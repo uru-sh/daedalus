@@ -70,7 +70,7 @@ function WithPasskey() {
     <>
       <Button
         size="lg"
-        className={either('w-full', 'self-start px-[22px] text-body max-rail:self-stretch')}
+        className={either('w-full', 'self-start px-[22px] text-body')}
         disabled={busy}
         onClick={() =>
           run(

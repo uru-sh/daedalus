@@ -171,7 +171,12 @@ function Person({ profile: p, role }: { profile: Profile; role: keyof typeof ROL
   const locked = p.managedByLdap
   return (
     <div className={LOOK ? '' : FACE} data-place="settings#Profile">
-      <Picture profile={p} name={name} locked={locked} />
+      <Picture
+        profile={p}
+        name={name}
+        locked={locked}
+        gone="Pocket ID shows your initials in its place, here and in every app."
+      />
       <div className={LOOK ? '' : 'w-full min-w-0 max-w-[34rem]'} data-place="settings#Details">
         <div
           className={

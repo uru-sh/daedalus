@@ -27,10 +27,13 @@ export function Picture({
   profile: p,
   name,
   locked,
+  gone,
 }: {
   profile: Profile
   name: string
   locked: boolean
+  /** What stands there once it is removed. */
+  gone: string
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   // The picture's URL carries `pictureVersion`, which the server bumps on a change; the reload after
@@ -92,7 +95,7 @@ export function Picture({
         asking
           ? {
               title: 'Remove your picture?',
-              detail: 'Pocket ID shows your initials in its place, here and in every app.',
+              detail: gone,
               yes: 'Remove',
               go: () => {
                 setProblem(null)

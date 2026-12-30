@@ -8,8 +8,8 @@ import { Place } from './place'
 
 const SHAPES = { wide: 'wide', phone: 'tall' } as const
 const FADE: Partial<Record<Where, Fade>> = {
-  wide: { left: 0, foot: 0, soft: 44 },
-  tall: { left: 0, foot: 0, soft: 26 },
+  wide: { soft: 44 },
+  tall: { soft: 26 },
 }
 const SOME = [true, true, true, false]
 const NONE = [false, false, false, false]

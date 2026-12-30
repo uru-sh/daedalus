@@ -26,6 +26,11 @@ cannot: Array<string>,
  */
 without: Array<string>, asks: Array<PlaceAsks>, placed: PlacedApp | null, 
 /**
+ * That it says it needs no internet, and has it there: it was put there
+ * before a computer could hold it back.
+ */
+notHeld: string | null, 
+/**
  * The catalog has another version than the one that runs there.
  */
 newer: boolean, computers: Array<PlaceComputer>, };

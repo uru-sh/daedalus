@@ -165,10 +165,11 @@ h1 {
  * three buttons share one cell, so the width stays. Without a script it is the Mac's, and the menu opens too. */
 .get {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 20px;
-  margin-top: 34px;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 32px;
+  font-size: 15px;
+  line-height: 22px;
 }
 .split-button {
   display: flex;
@@ -180,6 +181,7 @@ h1 {
   display: grid;
 }
 .downloads .button {
+  min-width: 246px;
   grid-area: 1 / 1;
   justify-content: center;
   visibility: hidden;
@@ -190,6 +192,9 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
 [data-system="linux"] .for-linux {
   visibility: visible;
 }
+.marks {
+  position: absolute;
+}
 .others summary {
   width: 48px;
   padding: 0;
@@ -198,21 +203,22 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
   cursor: pointer;
   list-style: none;
 }
+.others[open] summary {
+  background: var(--gold-down);
+}
 .others summary::-webkit-details-marker {
   display: none;
 }
 .others ul {
   position: absolute;
-  top: 54px;
+  top: 56px;
   left: 0;
   right: 0;
   padding: 6px;
   list-style: none;
   border-radius: 12px;
   background: var(--paper);
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 12px 32px rgb(0 0 0 / 0.14);
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
 .others a {
   display: flex;
@@ -222,6 +228,12 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
   padding: 0 12px;
   border-radius: var(--round);
 }
+.others b {
+  font-weight: 500;
+}
+[data-system="mac"] .in-mac,
+[data-system="windows"] .in-windows,
+[data-system="linux"] .in-linux,
 .others a:hover,
 .others a:focus-visible {
   background: var(--pick);
@@ -240,49 +252,84 @@ html:not([data-system="windows"], [data-system="linux"]) .for-mac,
 [data-system="linux"] .in-linux > :last-child {
   visibility: visible;
 }
-/* the apps for the phone: not there yet, so nothing in this row looks as if it could be pressed */
+.free {
+  margin-top: 14px;
+}
+.on-github,
+.on-phone {
+  display: none;
+}
+[data-system="windows"] .on-github,
+[data-system="linux"] .on-github {
+  display: inline;
+}
+/* the apps for the phone: not there yet, so they are words and nothing to press */
 .phones {
-  flex: 1 0 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 4px 26px;
+  margin-top: 12px;
   list-style: none;
-  font-size: 13px;
-  line-height: 18px;
+  color: var(--muted);
 }
 .phones li > * {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 16px 0 10px;
-  border-radius: 10px;
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--muted);
 }
-.phones b {
-  display: block;
-  font-size: 15px;
+.phones svg {
+  margin-right: 8px;
   color: var(--ink);
 }
-.phones a {
-  box-shadow: inset 0 0 0 1px var(--edge);
+.phones b {
+  font-weight: 400;
 }
-.on-phone {
-  display: none;
+.phones b::after {
+  content: ":\00a0";
 }
-[data-system="phone"] .get {
-  flex-direction: column;
-  align-items: flex-start;
-}
-[data-system="phone"] .phones {
-  order: -2;
-  flex: none;
-}
-[data-system="phone"] .on-phone {
-  display: block;
-  order: -1;
+/* on a phone they are what the visitor can hope for, so they come first */
+[data-system="phone"] {
+  .get {
+    align-items: stretch;
+    max-width: 420px;
+  }
+  .phones {
+    order: -2;
+    display: block;
+    margin-top: 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .phones li > * {
+    height: 48px;
+    border-top: 1px solid var(--line);
+  }
+  .phones svg {
+    margin-right: 12px;
+  }
+  .phones b {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .phones b::after {
+    content: none;
+  }
+  .phones span {
+    margin-left: auto;
+  }
+  .phones span::first-letter {
+    text-transform: uppercase;
+  }
+  .on-phone {
+    display: block;
+    order: -1;
+    margin: 12px 0;
+  }
+  .free {
+    display: none;
+  }
+  .downloads {
+    flex: 1;
+  }
 }
 
 /* ---- the parts under it: a title at the left, what it says at the right ---- */
@@ -496,6 +543,13 @@ footer nav a {
 }
 
 @media (max-width: 1240px) {
+  /* the lighthouse is under the words here: the picture goes lower */
+  .top {
+    height: 970px;
+  }
+  .top .scene {
+    top: 70px;
+  }
   header,
   .hero,
   main > *,
@@ -527,13 +581,6 @@ footer nav a {
   }
 }
 @media (max-width: 1000px) {
-  /* the lighthouse is under the words here: the picture goes lower */
-  .top {
-    height: 970px;
-  }
-  .top .scene {
-    top: 70px;
-  }
   .split,
   .home {
     grid-template-columns: minmax(0, 1fr);
@@ -567,7 +614,7 @@ footer nav a {
   }
   .top {
     height: auto;
-    padding-bottom: 384px;
+    padding-bottom: 420px;
   }
   .top .scene {
     top: auto;
@@ -593,8 +640,14 @@ footer nav a {
     margin-top: 16px;
   }
   .get {
-    gap: 12px;
     margin-top: 22px;
+    align-items: stretch;
+  }
+  .downloads {
+    flex: 1;
+  }
+  .others a {
+    height: 48px;
   }
   .split,
   #apps {

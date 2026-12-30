@@ -29,8 +29,8 @@ and `.` paper, drawn at 2 CSS px a dot. It is found by itself; no list here name
 ## Decided
 
 - **An app's picture is ours and shows what the app does. Never a project's logo, not in dots either**: most
-  owners forbid a changed one. An app that nobody drew has the plain box of `icons/app.txt`; its own logo is
-  not turned into dots, for the same reason.
+  owners forbid a changed one. An app that nobody drew has the first letter of its
+  name, in Geist 300 at 28 in a 32 x 32 field, without a plate.
 - **Gold is the one thing to do on a screen.** What stands beside it has an edge and no fill. Ink with paper
   text is only for what cannot be undone, inside a dialog. Vermilion is the sun, `--bad` is a fault; neither
   is a button.

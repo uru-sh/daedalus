@@ -17,7 +17,7 @@ test('an icon is a square of dots, 32 for apps and computers, 20 for the menu', 
     const rows = readFileSync(root + file, 'utf8')
       .trimEnd()
       .split('\n')
-    const size = file.startsWith('look/') && !/icons\/(app|computer-.*)\.txt$/.test(file) ? 20 : 32
+    const size = file.startsWith('look/') && !/icons\/computer-.*\.txt$/.test(file) ? 20 : 32
     assert.equal(rows.length, size, file)
     for (const row of rows) assert.match(row, new RegExp(`^[#.]{${size}}$`), file)
   }

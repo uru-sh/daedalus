@@ -31,8 +31,11 @@ export function PhoneBar({
     <nav
       aria-label="Places"
       data-place="frame/bar#Phone"
-      // Over Search, whose room ends where this begins, and pressed while that is open.
-      className="pointer-events-auto! fixed inset-x-0 bottom-0 z-[96] hidden h-[calc(56px+max(26px,env(safe-area-inset-bottom)))] grid-cols-4 border-line border-t bg-background pt-[11px] max-rail:grid"
+      className={cn(
+        'pointer-events-auto! fixed inset-x-0 bottom-0 hidden h-[calc(56px+max(26px,env(safe-area-inset-bottom)))] grid-cols-4 border-line border-t bg-background pt-[11px] max-rail:grid',
+        // Over Search, whose room ends where this begins, and under every panel and question.
+        searching ? 'z-[96]' : 'z-20',
+      )}
     >
       {FIRST.map((l) => {
         const here = !inside && at === l.id

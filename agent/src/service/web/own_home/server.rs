@@ -77,7 +77,7 @@ pub(in crate::service) fn keep(front: Vec<MovedApp>, stop: &Shutdown) -> anyhow:
 
 /// One look: None while there is nothing to apply, else how that went.
 async fn step(ctx: &Context) -> Result<Option<Option<String>>, OpError> {
-    let stand = site::switches::first_apps(ctx, &apps::ids()).await?;
+    let stand = site::switches::first_apps(ctx, &apps::server_ids()).await?;
     if stand.waiting.is_empty() {
         TRIED.lock_ok().0 = None;
         return Ok(None);
@@ -147,7 +147,7 @@ async fn ended() -> Option<String> {
 }
 
 pub(super) async fn add(ctx: &Context, id: &str) -> Result<(), OpError> {
-    if !apps::ids().contains(&id) {
+    if !apps::server_ids().contains(&id) {
         return Err(OpError::Failed);
     }
     let stand = site::switches::first_apps(ctx, &[id]).await?;
@@ -160,7 +160,7 @@ pub(super) async fn add(ctx: &Context, id: &str) -> Result<(), OpError> {
 }
 
 pub(super) async fn own(ctx: &Context) -> Result<OwnHome, OpError> {
-    let stand = site::switches::first_apps(ctx, &apps::ids()).await?;
+    let stand = site::switches::first_apps(ctx, &apps::server_ids()).await?;
     let doing = applying().await;
     let tried = TRIED.lock_ok().0.clone();
     let problem = match (&doing, tried) {
@@ -191,6 +191,6 @@ pub(super) async fn own(ctx: &Context) -> Result<OwnHome, OpError> {
 }
 
 pub(super) async fn begins(ctx: &Context) -> bool {
-    let stand = site::switches::first_apps(ctx, &apps::ids()).await;
+    let stand = site::switches::first_apps(ctx, &apps::server_ids()).await;
     stand.is_ok_and(|s| s.runs.is_empty())
 }

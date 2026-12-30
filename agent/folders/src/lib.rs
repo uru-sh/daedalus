@@ -26,7 +26,7 @@ pub use root::Root;
 
 use json::At;
 use serde::de::DeserializeOwned;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The newest contract this program reads, and so far the only one.
@@ -40,7 +40,7 @@ pub const DEEP: usize = 8;
 pub const MANY: usize = 20;
 
 /// Whose a folder is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum From {
     /// It comes with Daedalus.
@@ -235,6 +235,30 @@ pub const GROUP_KINDS: &[Kind] = &[
     README,
     AGENTS,
 ];
+
+/// Every folder of a home. A name belongs to who had it first in it: `others`
+/// are no folder, and `written` is what the home wrote down of each app
+/// (`from` beside `enabled` in `site/modules.json`). So its own come before
+/// ours. Nobody gets a name whose folder is gone: its data is still there.
+pub fn home_of(
+    others: Root,
+    ours: Root,
+    own: Vec<Root>,
+    written: &BTreeMap<String, From>,
+) -> Index {
+    let of = |from| {
+        let all = written.iter().filter(move |(_, f)| **f == from);
+        all.map(|(id, _)| id.clone()).collect::<BTreeSet<_>>()
+    };
+    let theirs = of(From::Own);
+    let (mut all, rest): (Vec<_>, Vec<_>) = own.into_iter().map(|r| r.parted(&theirs)).unzip();
+    let gone = Root::reserved(theirs.iter().filter(|id| !all.iter().any(|r| r.has(id))));
+    let not_ours = Root::reserved(of(From::Daedalus).iter().filter(|id| !ours.has(id)));
+    all.insert(0, others);
+    all.extend([gone, ours, not_ours]);
+    all.extend(rest);
+    walk(&all)
+}
 
 /// Reads every folder of every root. A name belongs to the first that has it.
 pub fn walk(roots: &[Root]) -> Index {

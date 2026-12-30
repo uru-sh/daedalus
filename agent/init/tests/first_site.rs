@@ -1,6 +1,7 @@
 //! What `init` writes, held to the readers that exist: the example host in
 //! this repository is that, and the first plan comes out of it.
 use daedalus_controller_core::{render, site_modules::render_version};
+use daedalus_folders::{From, Root};
 use daedalus_init::{nixos, Answers, Files};
 use daedalus_plan::resolve::{resolve, Input};
 use serde_json::{json, Map, Value};
@@ -19,8 +20,6 @@ fn answers() -> Answers {
 fn files() -> Files {
     let machine = nixos::Machine {
         uid: 1000,
-        // Whatever computer the test runs on.
-        system: "linux-x64",
         engine: nixos::ENGINE.into(),
         // Not keys: nothing can be opened with these.
         machine_key: format!("age1{}", "m".repeat(58)),
@@ -146,13 +145,10 @@ fn a_site_needs_no_nixos() {
 fn the_first_plan_resolves() {
     let files = files();
     let site: Value = serde_json::from_str(&files["site/site.json"]).unwrap();
-    let manifest = |id: &str| -> Value {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../nix/modules")
-            .join(id)
-            .join("module.json");
-        daedalus_plan::manifest::parse(id, &fs::read_to_string(path).unwrap()).unwrap()
-    };
+    let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/modules");
+    let mut index = Root::on_disk(From::Daedalus, &ours).walk();
+    let folders = daedalus_plan::folder::manifests(&mut index);
+    let manifest = |id: &str| folders[id].clone();
     let input = |app: Option<&str>| -> Input {
         let modules: BTreeMap<_, _> = app.map(|id| (id, manifest(id))).into_iter().collect();
         let apps: BTreeMap<_, _> = app.map(|id| (id, json!({}))).into_iter().collect();

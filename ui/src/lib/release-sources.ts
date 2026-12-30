@@ -30,8 +30,6 @@ function options(format: string | undefined): GapOptions {
       return { tag: /^n8n@(\d+\.\d+\.\d+)$/ }
     case 'torrent':
       return { tag: /^release-(\d+\.\d+\.\d+)$/ }
-    case 'date':
-      return { tag: /^(\d{4}\.\d{2}\.\d{2})$/ }
     case 'hermes':
       return { tag: CALENDAR_TAG, byName: /^Hermes Agent v(\d+\.\d+\.\d+)/ }
     default:

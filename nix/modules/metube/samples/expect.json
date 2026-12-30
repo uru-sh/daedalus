@@ -1,0 +1,9 @@
+{
+  "history": {
+    "queued": 1,
+    "pending": 0,
+    "done": 2,
+    "failed": 1,
+    "lost": [{ "title": "A film that is gone", "text": "Video unavailable" }]
+  }
+}

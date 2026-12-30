@@ -396,7 +396,8 @@ impl Bridge<'_> {
                         ("uid", f.uid.into()),
                         ("target", target.into()),
                         ("folder", (mount != own).then_some(own).into()),
-                        ("mode", f.read_only.then_some("ro").into()),
+                        // Said, or a folder of a person's would only be read.
+                        ("mode", if f.read_only { "ro" } else { "rw" }.into()),
                     ])
                 }
                 None => {

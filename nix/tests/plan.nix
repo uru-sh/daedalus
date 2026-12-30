@@ -243,12 +243,6 @@ assert stops { fleet.webApps.metube.hostname = lib.mkForce "elsewhere.example.or
 assert whoOf host.config == "devices";
 assert
   whoOf (changed {
-    # Of an app that may be.
-    fleet.moduleDefinitions.${subject} = lib.mkForce (
-      lib.recursiveUpdate host.config.fleet.moduleDefinitions.${subject} {
-        services.web.allowPublic = true;
-      }
-    );
     fleet.networkLedger = lib.mkForce (
       builtins.toFile "network.json" (
         builtins.toJSON (

@@ -22,6 +22,7 @@ mod copies;
 mod goes;
 mod kept;
 mod room;
+mod secrets;
 mod versions;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

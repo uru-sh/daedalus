@@ -37,6 +37,10 @@ const ORDINARY: [&str; 11] = [
     "tv",
 ];
 
+/// Also a kind of model, in every list of models, so quoted it says nothing.
+/// It counts only as part of a path to its folder.
+const A_KIND_OF_MODEL: &str = "chat";
+
 const READ: [&str; 7] = [
     "agent/",
     "ui/src/",
@@ -127,6 +131,12 @@ impl Names {
         let (mut hints, mut text, mut path) = (Vec::new(), Vec::new(), Vec::new());
         for words in names {
             let name = words.join("[-_ ]?");
+            if words == [A_KIND_OF_MODEL] {
+                hints.push(name.clone());
+                text.push(format!(r"\bmodules[./]{name}\b"));
+                path.push(format!(r"(?:/modules/|/icon-){name}[/.]"));
+                continue;
+            }
             if ORDINARY.contains(&words.concat().as_str()) {
                 hints.extend(["\"", "'", "`", "/", "."].map(|c| format!("{c}{name}")));
                 text.push(format!(r#"["'`/](?i:{name})["'`/]|\bmodules\.{name}\b"#));
@@ -299,6 +309,8 @@ mod tests {
     fn an_ordinary_word_counts_quoted_or_in_a_path() {
         assert_eq!(hits(&["tv"], "the tv, a tv_show, tvOS, \"tvos\""), 0);
         assert_eq!(hits(&["tv"], "\"tv\" /modules/tv/x modules.tv.enable"), 3);
+        let chat = "\"mode\": \"chat\", modules.chat.enable, nix/modules/chat/app.json";
+        assert_eq!(hits(&["chat"], chat), 2);
     }
 
     #[test]

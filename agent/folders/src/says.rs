@@ -29,6 +29,8 @@ sentences! {
         "{folder}: add icon.svg or icon.png";
     TAKEN: "Name taken",
         "There is already an app called {id}. Give this folder and its id another name, for example {id}-2";
+    WAITS: "Ours has the name of yours",
+        "Daedalus has an app called {id} too, and in this home the name {name} was yours first. Yours stays as it is, and ours waits";
     MEETS: "Two names that meet",
         "{folder}: the name {name} is already taken by {what}. Give one of the two another name";
     CORE: "A name of Daedalus",

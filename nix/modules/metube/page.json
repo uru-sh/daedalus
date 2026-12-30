@@ -1,0 +1,27 @@
+{
+  "reads": {
+    "history": {
+      "get": "/history",
+      "take": {
+        "queued": { "count": "queue" },
+        "pending": { "count": "pending" },
+        "done": { "count": "done" },
+        "failed": { "count": "done", "where": { "status": { "is": "error" } } },
+        "lost": { "list": "done", "where": { "status": { "is": "error" } }, "fields": { "title": "title", "text": "msg" } }
+      }
+    }
+  },
+  "boards": [
+    {
+      "title": "Downloads",
+      "front": true,
+      "facts": [
+        { "name": "Downloading or next", "value": "history.queued" },
+        { "name": "Waiting for you to start them", "value": "history.pending" },
+        { "name": "Finished", "value": "history.done" },
+        { "name": "Did not work", "value": "history.failed", "warnAbove": 0 }
+      ]
+    },
+    { "title": "What did not work", "rows": "history.lost" }
+  ]
+}

@@ -31,7 +31,7 @@
   ["ryot", ["secrets", "other"], {"source": "generated", "variable": "OTHER"}],
   ["ryot", ["secrets", "env", "variable"], "lower"],
   ["ryot", ["runs", "ryot", "environmentFrom"], {"FRONTEND_URL": "url"}],
-  ["stirling-pdf", ["secrets"], {"env": {"source": "entered", "variable": "KEY"}}],
+  ["cleanuparr", ["secrets"], {"env": {"source": "entered", "variable": "KEY"}}],
   ["janitorr", ["resources", "config-application-yml", "peers"], ["series"]],
   ["janitorr", ["runs", "janitorr", "limits"], {}],
   ["janitorr", ["runs", "janitorr", "limits"], {"swapMb": 100}],

@@ -31,8 +31,6 @@ pub const REQUEST: usize = 256;
 /// file's name under `/run/binding`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Service {
-    StirlingPdf,
-    Metube,
     GetbasedRag,
     Immich,
     Nextcloud,
@@ -90,9 +88,7 @@ pub enum Auth {
 /// The one write a read makes: qBittorrent's login, which answers a cookie.
 pub const SESSION_LOGIN: &str = "/api/v2/auth/login";
 
-pub const SERVICES: [Service; 24] = [
-    Service::StirlingPdf,
-    Service::Metube,
+pub const SERVICES: [Service; 22] = [
     Service::GetbasedRag,
     Service::Immich,
     Service::Nextcloud,
@@ -120,8 +116,6 @@ pub const SERVICES: [Service; 24] = [
 impl Service {
     pub const fn id(self) -> &'static str {
         match self {
-            Self::StirlingPdf => "stirling-pdf",
-            Self::Metube => "metube",
             Self::GetbasedRag => "getbased-rag",
             Self::Immich => "immich",
             Self::Nextcloud => "nextcloud",
@@ -168,9 +162,7 @@ impl Service {
             Self::Jellyfin => Auth::MediaBrowser,
             Self::Nextcloud => Auth::NextcloudToken,
             Self::Qbittorrent => Auth::Session,
-            Self::StirlingPdf
-            | Self::Metube
-            | Self::GetbasedRag
+            Self::GetbasedRag
             | Self::Subgen
             | Self::Nzbget
             | Self::Shelfmark
@@ -201,10 +193,6 @@ const fn get(service: Service, operation: &'static str, path: &'static str) -> G
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Read {
-    /// Home › Tools: Stirling-PDF's status (`home/data/index.ts`, loadTools).
-    Tools,
-    /// Media › Downloads: MeTube's history (`media/data/downloaders.ts`).
-    Metube,
     /// Health › Record: the knowledge base's health (`health/data/index.ts`).
     Rag,
     /// Home › Photos: Immich (`home/data/index.ts`).
@@ -261,9 +249,7 @@ pub enum Read {
     Subgen,
 }
 
-pub const READS: [Read; 25] = [
-    Read::Tools,
-    Read::Metube,
+pub const READS: [Read; 23] = [
     Read::Rag,
     Read::Photos,
     Read::Files,
@@ -289,16 +275,6 @@ pub const READS: [Read; 25] = [
     Read::Subgen,
 ];
 
-const TOOLS: [Get; 1] = [get(
-    Service::StirlingPdf,
-    "home.tools.stirling.v1",
-    "/api/v1/info/status",
-)];
-const METUBE: [Get; 1] = [get(
-    Service::Metube,
-    "media.downloads.metube.v1",
-    "/history",
-)];
 const RAG: [Get; 1] = [get(Service::GetbasedRag, "health.record.rag.v1", "/health")];
 const IMMICH: &str = "home.photos.immich.v1";
 const PHOTOS: [Get; 2] = [
@@ -532,8 +508,6 @@ impl Read {
     /// The GETs, in the order the projection takes their replies.
     pub const fn gets(self) -> &'static [Get] {
         match self {
-            Self::Tools => &TOOLS,
-            Self::Metube => &METUBE,
             Self::Rag => &RAG,
             Self::Photos => &PHOTOS,
             Self::Files => &FILES,
@@ -695,8 +669,6 @@ impl Read {
     pub fn project(self, request: &Request, replies: &[Option<&[u8]>]) -> Vec<u8> {
         let r = |i: usize| replies.get(i).copied().flatten();
         let projected = match self {
-            Self::Tools => home::stirling(r(0)),
-            Self::Metube => downloads::metube(r(0)),
             Self::Rag => record::rag(r(0)),
             Self::Photos => home::immich(r(0), r(1)),
             Self::Files => home::nextcloud(r(0)),
@@ -1029,21 +1001,5 @@ mod tests {
             serde_json::from_slice(&Read::Photos.project(&request, &[None; 2])).unwrap();
         assert_eq!(reply["unavailable"], json!(["statistics", "version"]));
         assert_eq!(reply["data"]["version"], Value::Null);
-        let tools: Value = serde_json::from_slice(
-            &Read::Tools.project(&request, &[Some(br#"{"version":"1.2.3","status":"UP"}"#)]),
-        )
-        .unwrap();
-        assert_eq!(tools["data"], json!({"version":"1.2.3","status":"UP"}));
-        let metube: Value = serde_json::from_slice(&Read::Metube.project(
-            &request,
-            &[Some(br#"{"queue":[{}],"pending":[],"done":[{"title":"a"},{"title":"b","status":"error"}]}"#)],
-        ))
-        .unwrap();
-        assert_eq!(metube["data"]["queued"], 1);
-        assert_eq!(metube["data"]["done"], 2);
-        assert_eq!(
-            metube["data"]["recent"][0],
-            json!({"title":"b","status":"error"})
-        );
     }
 }

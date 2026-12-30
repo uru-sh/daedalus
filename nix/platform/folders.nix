@@ -38,9 +38,14 @@ let
             preferLocalBuild = true;
             allowSubstitutes = false;
           }
-          "${lib.getExe resolver} index ${platform} ${builtins.toFile "others.json" (builtins.toJSON others)} ${
-            lib.concatMapStringsSep " " (r: if r == null then pkgs.emptyDirectory else r) roots
-          } >$out"
+          "${lib.getExe resolver} index ${platform} ${
+            builtins.toFile "told.json" (
+              builtins.toJSON {
+                inherit others;
+                from = fleet.folders.written;
+              }
+            )
+          } ${lib.concatMapStringsSep " " (r: if r == null then pkgs.emptyDirectory else r) roots} >$out"
       );
 in
 {
@@ -60,6 +65,12 @@ in
       internal = true;
       default = [ ];
       description = "The home's own, in the same shape: `apps/` beside the site's documents.";
+    };
+    written = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      internal = true;
+      default = { };
+      description = "Whose an app is, `daedalus` or `own`, as the site wrote it down (`from` in modules.json).";
     };
     index = lib.mkOption {
       type = lib.types.raw;

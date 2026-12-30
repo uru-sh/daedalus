@@ -12,7 +12,7 @@ import type { ArrData, RecyclarrData } from './wanted'
  * Seven tabs rather than the containers behind them, because several of those
  * containers are one job split across processes for reasons of the software's
  * rather than the reader's. Seerr, Sonarr and Radarr answer one question —
- * what should be here that isn't. qBittorrent, NZBGet and MeTube answer
+ * what should be here that isn't. qBittorrent and NZBGet answer
  * another — what is coming down the wire. A tab each would make the reader
  * reassemble the job.
  *

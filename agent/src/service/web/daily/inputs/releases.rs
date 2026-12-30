@@ -112,7 +112,6 @@ input!(WANTED, "media.wanted.feeds", "media", "wanted", "WANTED_FEEDS", [
     Named("/seerrMcp/feed") at "/seerrMcp/gap",
 ]);
 input!(DOWNLOADERS, "media.downloaders.feeds", "media", "downloaders", "DOWNLOADERS_FEEDS", [
-    Gap("metube") at "/metube/gap",
     Gap("shelfmark") at "/shelfmark/gap",
     Named("/shelfmarkMcp/feed") at "/shelfmarkMcp/gap",
 ]);
@@ -693,7 +692,6 @@ mod tests {
             "sonarr",
             "radarr",
             "recyclarr",
-            "metube",
             "pocket-id",
             "supergateway",
             "hermes-agent",

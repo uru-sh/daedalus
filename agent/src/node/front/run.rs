@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 #[cfg(target_os = "macos")]
 use super::names;
-use super::{away, public, Came, Front, Switch};
+use super::{away, Came, Front, Switch};
 use crate::core::shared::Shared;
 use crate::net::Sock;
 use crate::util::{LockExt, Shutdown};
@@ -178,6 +178,7 @@ pub struct Doors {
 
 impl Doors {
     /// `dir`: the agent's data folder.
+    #[cfg_attr(windows, expect(unused_variables, reason = "no tunnel there yet"))]
     pub fn new(front: Arc<Front>, dir: &Path) -> Self {
         Self {
             front,
@@ -188,7 +189,7 @@ impl Doors {
             port: PORT,
             asked: None,
             #[cfg(unix)]
-            tunnel: (dir.join(public::SOCKET), None),
+            tunnel: (dir.join(super::public::SOCKET), None),
         }
     }
 

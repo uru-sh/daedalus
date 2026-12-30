@@ -55,9 +55,15 @@ fn stranger(asked: bool) {
     let all = Arc::new(all);
     let photos = app("private photos");
     all.front.here(vec![installed("photos", &photos)]);
-    crate::node::models::answer(&all, |asked| asked.no(daedalus_core::net::line::No::Unknown, ""));
+    crate::node::models::answer(&all, |asked| {
+        asked.no(daedalus_core::net::line::No::Unknown, "")
+    });
     let here = &all.link.line;
-    here.open(Arc::new(Files(dir.join(crate::line::FILE))), me, Who::Computer);
+    here.open(
+        Arc::new(Files(dir.join(crate::line::FILE))),
+        me,
+        Who::Computer,
+    );
     let told = Told {
         address: Some(note),
         ..Default::default()

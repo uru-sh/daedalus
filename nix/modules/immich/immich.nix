@@ -64,6 +64,9 @@ in
     # `immichPostgresImage`: a dump/restore or a reindex, never a pin edit.
     fleet.imageUpdates.immich-postgres.updatable = false;
 
+    # Two halves of one release: they move in one commit.
+    fleet.imageUpdates.immich.lockstep = [ "immich-machine-learning" ];
+
     # POSTGRES_PASSWORD + DB_PASSWORD (shared by db and server): sops-encrypted env.sops, decrypted to
     # /run/secrets/immich-env at activation. Edit with `sops env.sops`.
     sops.secrets."immich-env" = mkDotenvSecret (config.fleet.site.moduleVault + "/immich/env.sops");

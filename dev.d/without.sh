@@ -12,6 +12,7 @@ if git symbolic-ref -q HEAD >/dev/null || [ -n "$(git status --porcelain)" ]; th
 fi
 # In two halves: this file must not name it either.
 at=nix/modules new="found""ling"
+said="$(mktemp)"
 builds="guards knowledge agent-generated agent-test
   pages-install pages-types pages-test pages-build website-install website-types website-build nix-check"
 
@@ -28,7 +29,11 @@ built() { # what was changed
   # As whoever takes one out does: what is written from the folders is written again.
   ./dev fix guards knowledge agent-generated >/dev/null || true
   # shellcheck disable=SC2086
-  if ./dev check $builds; then echo "ok       $1"; else
+  if ./dev check $builds | tee "$said"; then echo "ok       $1"; else
+    # This tree goes away with its logs: what they say comes along.
+    grep -oE '/[^ ]+\.log$' "$said" | while read -r log; do
+      grep -nE -A8 'panicked|^error|^ *failures:' "$log" | head -n 60 || true
+    done
     echo "FAILED   $1"
     return 1
   fi

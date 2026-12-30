@@ -8,6 +8,9 @@ import { featurePatch } from '../../../lib/modules/features'
 import type { FeatureDef, FeatureMachine, Placement } from '../../../lib/operation-types'
 import { HERE } from '../../../lib/places'
 import { useShown } from '../../../lib/shown'
+import { kindFor } from '../../../look/computers/facts'
+import { ComputerPicture } from '../../../look/dots'
+import { either, LOOK } from '../../../look/on'
 import { saveNodePolicyFn } from '../../../server/nodes'
 import { Duties } from '../../server/duties'
 import { deviceTo } from '../../shell/open'
@@ -34,7 +37,7 @@ const WHAT: Record<string, { name: string; what: string }> = {
   'deploy-platform': { name: 'Your apps', what: 'Builds them and keeps them running' },
   workspaces: { name: 'Projects', what: 'A copy of every repository, kept current' },
 }
-const nameOf = (f: FeatureDef) => WHAT[f.id]?.name ?? f.label
+export const nameOf = (f: FeatureDef) => WHAT[f.id]?.name ?? f.label
 const whatOf = (f: FeatureDef) => WHAT[f.id]?.what ?? 'Reads your games while you play'
 
 /** What the computer last said it was asked, for a key, if it said (agent core/status.rs `Policy`). */
@@ -186,14 +189,28 @@ function Computers({
               {...deviceTo(m.id)}
               className="flex min-w-0 flex-col items-center gap-2 text-center text-ui font-semibold text-balance text-foreground"
             >
-              <DevicePhoto
-                os={m.os}
-                name={m.name}
-                model={shape?.shape?.model ?? shape?.node?.device?.model ?? null}
-                hardware={shape?.node?.policy.hardware}
-                asleep={!m.connected}
-                className="h-16 w-28"
-              />
+              {LOOK ? (
+                <span className={cn(!m.connected && 'opacity-60')}>
+                  <ComputerPicture
+                    kind={kindFor({
+                      os: m.os,
+                      form: shape?.shape?.form ?? null,
+                      model: shape?.shape?.model ?? null,
+                      name: m.name,
+                    })}
+                    size={2}
+                  />
+                </span>
+              ) : (
+                <DevicePhoto
+                  os={m.os}
+                  name={m.name}
+                  model={shape?.shape?.model ?? shape?.node?.device?.model ?? null}
+                  hardware={shape?.node?.policy.hardware}
+                  asleep={!m.connected}
+                  className="h-16 w-28"
+                />
+              )}
               <span className="line-clamp-2 w-full">{m.name}</span>
             </Link>
           )
@@ -201,7 +218,10 @@ function Computers({
       </div>
       <ul className="m-0 list-none p-0">
         {features.map((f) => (
-          <li key={f.id} className={cn(GRID, 'border-border border-t py-3.5')}>
+          <li
+            key={f.id}
+            className={cn(GRID, 'border-border border-t', either('py-3.5', 'py-[18px]'))}
+          >
             <span className="min-w-0">
               <span className="block text-body font-semibold">{nameOf(f)}</span>
               <span className="block text-ui text-muted-foreground">{whatOf(f)}</span>

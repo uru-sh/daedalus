@@ -3,8 +3,10 @@
 
 import { cn } from '../../../lib/cn'
 import { num } from '../../../lib/format'
+import { armedFor, Confirm } from '../../../look/computers/confirm'
+import { LOOK } from '../../../look/on'
 import { restartClaudeFn } from '../../../server/claude'
-import { ARM_MS, ArmedConfirm, RESTART, RESTART_STATE } from '../../armed-confirm'
+import { RESTART, RESTART_STATE } from '../../armed-confirm'
 import { MONO } from '../../tokens'
 import { Button } from '../../ui/button'
 import { useAction } from '../../use-action'
@@ -27,7 +29,7 @@ import { useArmed } from '../../use-armed'
  * new server on the next load.
  */
 export function RestartServerControl({ live, reporting }: { live: number; reporting: boolean }) {
-  const [armed, arm, disarm] = useArmed(ARM_MS)
+  const [armed, arm, disarm] = useArmed(armedFor())
   const { run, busy, error, notice } = useAction()
 
   if (busy) {
@@ -38,42 +40,43 @@ export function RestartServerControl({ live, reporting }: { live: number; report
     )
   }
 
-  if (armed) {
-    return (
-      <ArmedConfirm
-        cost={
-          <>
-            {live === 0
-              ? 'No session is connected, so nothing is lost.'
-              : live === 1
-                ? 'The one connected session ends.'
-                : `All ${num(live)} connected sessions end.`}{' '}
-            {live > 0 && (
-              <>
-                claude.ai cannot open an ended session again. Its conversation is kept here:{' '}
-                <span className={MONO}>claude --resume</span> on the home computer goes on with it.{' '}
-              </>
-            )}
-            The link at the top becomes a new one. Only Claude restarts, nothing else on the home
-            computer.
-          </>
-        }
-        confirm="Restart now"
-        onConfirm={() => {
-          disarm()
-          run(() => restartClaudeFn(), {
-            invalidate: false,
-            notice:
-              'Asked. It restarts within a minute, and this page shows the new one when you open it again.',
-          })
-        }}
-        onCancel={disarm}
-      />
-    )
-  }
+  const ask = armed && (
+    <Confirm
+      title="Restart Claude?"
+      cost={
+        <>
+          {live === 0
+            ? 'No session is connected, so nothing is lost.'
+            : live === 1
+              ? 'The one connected session ends.'
+              : `All ${num(live)} connected sessions end.`}{' '}
+          {live > 0 && (
+            <>
+              claude.ai cannot open an ended session again. Its conversation is kept here:{' '}
+              <span className={MONO}>claude --resume</span> on the home computer goes on with it.{' '}
+            </>
+          )}
+          The link at the top becomes a new one. Only Claude restarts, nothing else on the home
+          computer.
+        </>
+      }
+      confirm="Restart now"
+      onConfirm={() => {
+        disarm()
+        run(() => restartClaudeFn(), {
+          invalidate: false,
+          notice:
+            'Asked. It restarts within a minute, and this page shows the new one when you open it again.',
+        })
+      }}
+      onCancel={disarm}
+    />
+  )
+  if (ask !== false && !LOOK) return ask
 
   return (
     <div className={RESTART}>
+      {ask}
       {(error ?? notice) !== null && (
         <p className={cn(RESTART_STATE, error !== null ? 'text-danger-ink' : 'text-foreground')}>
           {error ?? notice}

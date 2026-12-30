@@ -1,8 +1,11 @@
 import { useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { post, session } from '../../../lib/browser-sign-in'
+import { cn } from '../../../lib/cn'
 import { isRecord } from '../../../lib/is-record'
 import { type Joining, LEVEL_OPTIONS, type Level } from '../../../lib/phones'
+import { BETWEEN } from '../../../look/computers/bits'
+import { either } from '../../../look/on'
 import { FIELD } from '../../access/frame'
 import { proven, useProof } from '../../access/proof'
 import { ERROR_NOTE, FIELD_LABEL } from '../../settings/shared'
@@ -188,7 +191,10 @@ export function LetAppIn({
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section
-      className="mb-11 flex flex-col items-start gap-4 rounded-2xl bg-raised p-6 max-rail:p-5"
+      className={cn(
+        'mb-11 flex flex-col items-start gap-4',
+        either('rounded-2xl bg-raised p-6 max-rail:p-5', BETWEEN),
+      )}
       data-place="computers/manage#Let this app in"
     >
       <h2 className="m-0 text-section">{title}</h2>

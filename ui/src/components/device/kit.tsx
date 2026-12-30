@@ -4,7 +4,8 @@ import { Fragment, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { DASH } from '../../lib/format'
 import { idOf, Mark } from '../../look/mark'
-import { either } from '../../look/on'
+import { either, LOOK } from '../../look/on'
+import { LEADS } from '../../look/part'
 import { Copy } from '../copy'
 import { keepOrBack } from '../esc'
 import { MONO } from '../tokens'
@@ -22,6 +23,8 @@ const FLUSH = cn(
   '[&>[data-levels]:first-child>li:first-child>div]:min-h-0 [&>[data-levels]:first-child>li:first-child>div]:pt-0 [&>[data-levels]:first-child>li:first-child>div]:pb-3',
   // On their baseline WebKit gives bars more height than they take, so they stand 2px down instead.
   '@min-[48rem]/page:[&:has(>[data-levels]:first-child)]:self-start @min-[48rem]/page:[&:has(>[data-levels]:first-child)]:pt-0.5',
+  // Rows that open something have their own height: their first name stands beside the title.
+  either('', '[&:has(>ul>li>[data-row])]:self-start [&:has(>ul>li>[data-row])]:-mt-2'),
   // Two lists of facts read as one.
   '[&>[data-levels]+dl]:-mt-4 [&>[data-levels]+dl]:border-t [&>[data-levels]+dl]:border-border',
 )
@@ -47,7 +50,7 @@ export function Details({
       className="grid min-w-0 scroll-mt-6 gap-x-10 gap-y-3 border-border border-t py-6 first-of-type:border-t-0 first-of-type:pt-0 @min-[48rem]/page:grid-cols-[200px_minmax(0,1fr)] @min-[48rem]/page:items-baseline"
     >
       <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 @min-[48rem]/page:flex-col @min-[48rem]/page:justify-start">
-        <h2 className="m-0 text-detail">{title}</h2>
+        <h2 className={either('m-0 text-detail', 'm-0 text-section')}>{title}</h2>
         {note !== undefined && <p className="m-0 text-ui text-muted-foreground">{note}</p>}
         {aside !== undefined && <div className="text-ui text-muted-foreground">{aside}</div>}
       </header>
@@ -79,12 +82,25 @@ export function Lines({ rows }: { rows: LineRow[] }) {
       {known(rows).map((r, i) => (
         <div
           key={r.id ?? (typeof r.k === 'string' ? r.k : String(i))}
-          className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-0.5 border-border border-b py-2 last:border-b-0"
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-x-6 gap-y-0.5 border-border border-b py-2 last:border-b-0',
+            either('min-h-12', 'min-h-10'),
+          )}
         >
-          <dt className="min-w-0 flex-[1_1_5.25rem] text-balance text-body font-semibold wrap-anywhere">
+          <dt
+            className={cn(
+              'min-w-0 flex-[1_1_5.25rem] text-balance text-body wrap-anywhere',
+              either('font-semibold', 'text-muted-foreground'),
+            )}
+          >
             {r.k}
           </dt>
-          <dd className="m-0 max-w-full min-w-0 text-body text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+          <dd
+            className={cn(
+              'm-0 max-w-full min-w-0 text-body tabular-nums [overflow-wrap:anywhere]',
+              either('text-muted-foreground', 'text-right text-foreground'),
+            )}
+          >
             {r.code === undefined ? (
               r.v
             ) : r.code !== null && r.code.length > LONG ? (
@@ -126,7 +142,10 @@ export function OpenRow({
       <Link
         {...to}
         data-row=""
-        className="-mx-3 flex min-h-13 items-center gap-3.5 rounded-lg px-3 py-2 text-foreground no-underline hover:bg-raised hover:no-underline max-rail:min-h-[58px]"
+        className={either(
+          '-mx-3 flex min-h-13 items-center gap-3.5 rounded-lg px-3 py-2 text-foreground no-underline hover:bg-raised hover:no-underline max-rail:min-h-[58px]',
+          cn(LEADS, 'flex min-h-[52px] items-center gap-[18px] py-2 hover:[&_b]:underline'),
+        )}
       >
         {face}
         <span className="flex min-w-0 flex-1 flex-col">
@@ -140,7 +159,7 @@ export function OpenRow({
             {typeof side === 'string' ? <span className="truncate">{side}</span> : side}
           </span>
         )}
-        <ChevronRight className="size-4 flex-none text-faint" />
+        {!LOOK && <ChevronRight className="size-4 flex-none text-faint" />}
       </Link>
     </li>
   )

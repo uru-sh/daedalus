@@ -4,6 +4,7 @@ import type { ProviderReport } from '../../host/controller/generated'
 import { withStats } from '../../lib/agent/roster'
 import { DASH, num, pct } from '../../lib/format'
 import { PROVIDER_NAME } from '../../lib/providers/kinds'
+import { either } from '../../look/on'
 import { Ago, Until } from '../ago'
 import { later } from '../later'
 import { NodeCommandButton } from '../node-command'
@@ -226,7 +227,10 @@ function Claude({ v }: { v: View }) {
         )}
       </Details>
       {claude !== null && on && (
-        <div className="border-border border-t pb-6" data-place="device/work#Sessions">
+        <div
+          className={either('border-border border-t pb-6', 'border-border border-t pt-6 pb-6')}
+          data-place="device/work#Sessions"
+        >
           <RosterBoard
             roster={claude.roster}
             sessions={withStats(r?.sessions ?? [], claude.roster?.session_stats ?? [])}

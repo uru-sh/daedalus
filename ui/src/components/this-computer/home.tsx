@@ -3,6 +3,10 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { HomeReport } from '../../host/controller/generated'
 import type { Computer } from '../../lib/client/computer'
+import { cn } from '../../lib/cn'
+import { BETWEEN } from '../../look/computers/bits'
+import { ComputerPicture } from '../../look/dots'
+import { either, LOOK } from '../../look/on'
 import { ERROR_NOTE } from '../settings/shared'
 import { Button } from '../ui/button'
 import { OwnTheme } from './frame'
@@ -30,7 +34,11 @@ export function First({ computer }: { computer: Computer }) {
       <OwnTheme scheme={here?.c.prefs.theme ?? 'system'} />
       {here !== null && (
         <div className="grid w-full max-w-[30rem] gap-6">
-          <img src="/icon.svg" alt="" className="size-14" />
+          {LOOK ? (
+            <ComputerPicture kind={here.c.platform === 'macos' ? 'laptop' : 'pc'} size={3} />
+          ) : (
+            <img src="/icon.svg" alt="" className="size-14" />
+          )}
           <Step here={here} />
         </div>
       )}
@@ -124,7 +132,10 @@ function Words({ title, line, children }: { title: string; line: string; childre
 
 /** On the page of a computer that keeps a home: the way into it. */
 export const OwnHomeHere = ({ here }: { here: Here }) => (
-  <section className="mb-10 max-w-[34rem] rounded-2xl bg-raised p-5" data-place="device/own home">
+  <section
+    className={cn('mb-10 max-w-[34rem]', either('rounded-2xl bg-raised p-5', BETWEEN))}
+    data-place="device/own home"
+  >
     <h2 className="m-0 mb-1 text-detail">Your home</h2>
     <p className="m-0 mb-4 text-ui text-muted-foreground">
       It lives only on {thisOne(here)}. If it breaks, what you keep here is gone.

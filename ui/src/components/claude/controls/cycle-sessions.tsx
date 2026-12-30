@@ -9,8 +9,10 @@ import { cn } from '../../../lib/cn'
 import { followRequest } from '../../../lib/follow-request'
 import { num, text } from '../../../lib/format'
 import { errorText } from '../../../lib/redact'
+import { armedFor, Confirm } from '../../../look/computers/confirm'
+import { LOOK } from '../../../look/on'
 import { claudeSessionFn, fetchClaudeActionFn } from '../../../server/claude'
-import { ARM_MS, ArmedConfirm, RESTART, RESTART_NOTE, RESTART_STATE } from '../../armed-confirm'
+import { RESTART, RESTART_NOTE, RESTART_STATE } from '../../armed-confirm'
 import { MONO } from '../../tokens'
 import { Button } from '../../ui/button'
 import { useArmed } from '../../use-armed'
@@ -68,7 +70,7 @@ export function CycleSessionsControl({
   boardBusy: boolean
 }) {
   const router = useRouter()
-  const [armed, arm, disarm] = useArmed(ARM_MS)
+  const [armed, arm, disarm] = useArmed(armedFor())
   const [at, setAt] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -114,30 +116,31 @@ export function CycleSessionsControl({
     )
   }
 
-  if (armed) {
-    return (
-      <ArmedConfirm
-        cost={
-          <>
-            {stale.length === 1
-              ? 'This session stops and starts again: '
-              : `These ${num(stale.length)} sessions stop and start again, one at a time: `}
-            <span className={MONO}>{stale.map((r) => r.label).join(', ')}</span>. The conversation
-            goes on where it was. An answer that is being written is lost.
-          </>
-        }
-        confirm="Restart now"
-        onConfirm={() => {
-          disarm()
-          void run()
-        }}
-        onCancel={disarm}
-      />
-    )
-  }
+  const ask = armed && (
+    <Confirm
+      title={stale.length === 1 ? 'Restart one session?' : `Restart ${num(stale.length)} sessions?`}
+      cost={
+        <>
+          {stale.length === 1
+            ? 'This session stops and starts again: '
+            : `These ${num(stale.length)} sessions stop and start again, one at a time: `}
+          <span className={MONO}>{stale.map((r) => r.label).join(', ')}</span>. The conversation
+          goes on where it was. An answer that is being written is lost.
+        </>
+      }
+      confirm="Restart now"
+      onConfirm={() => {
+        disarm()
+        void run()
+      }}
+      onCancel={disarm}
+    />
+  )
+  if (ask !== false && !LOOK) return ask
 
   return (
     <div className={RESTART}>
+      {ask}
       {error !== null && <p className={cn(RESTART_STATE, 'text-danger-ink')}>{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" disabled={boardBusy} onClick={arm}>

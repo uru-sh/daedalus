@@ -5,6 +5,9 @@ import { cn } from '../../lib/cn'
 import { namedBy, type Parts } from '../../lib/hardware/parts'
 import { canBeTold, type Piece } from '../../lib/hardware/piece'
 import { shrink } from '../../lib/hardware/shrink'
+import { kindFor } from '../../look/computers/facts'
+import { ComputerPicture } from '../../look/dots'
+import { either, LOOK } from '../../look/on'
 import { removePartFn, removePartPictureFn, savePartFn, setPartPictureFn } from '../../server/parts'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { ERROR_NOTE } from '../settings/shared'
@@ -30,6 +33,13 @@ import { readPartsAgain, useParts } from './use-parts'
 /** The picture alone. */
 export function PartImage({ p, className }: { p: Piece; className?: string }) {
   const photo = p.part?.photo ?? null
+  if (LOOK && photo === null && p.kind === 'machine' && p.os !== undefined)
+    return (
+      <ComputerPicture
+        kind={kindFor({ os: p.os, form: p.folds === false ? 'desktop' : null, name: p.name })}
+        size={3}
+      />
+    )
   return photo === null ? (
     <PartDrawing
       kind={p.kind}
@@ -154,7 +164,10 @@ export function PartPicture({ p, className }: { p: Piece; className?: string }) 
               aria-label={`${p.title}: ${p.name}`}
               className={cn(
                 'group/part relative cursor-pointer border-0 bg-transparent p-0 text-inherit transition-colors duration-[120ms]',
-                'hover:bg-lifted aria-expanded:bg-lifted disabled:cursor-default',
+                either(
+                  'hover:bg-lifted aria-expanded:bg-lifted disabled:cursor-default',
+                  'hover:border-foreground aria-expanded:border-foreground disabled:cursor-default',
+                ),
                 className,
               )}
             >

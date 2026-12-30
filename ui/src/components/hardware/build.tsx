@@ -1,5 +1,6 @@
 import { cn } from '../../lib/cn'
 import type { Piece } from '../../lib/hardware/piece'
+import { either } from '../../look/on'
 import { PartPicture } from './part-picture'
 
 // What a machine is built of: a picture for each part, its name, and one line. The same for the
@@ -32,7 +33,10 @@ export function Build({ of, className }: { of: readonly Piece[]; className?: str
         <li key={p.id} className="min-w-0">
           <PartPicture
             p={p}
-            className="flex h-36 w-full items-center justify-center rounded-xl bg-raised p-5 max-rail:h-28 max-rail:p-3"
+            className={cn(
+              'flex h-36 w-full items-center justify-center max-rail:h-28',
+              either('rounded-xl bg-raised p-5 max-rail:p-3', 'border-line border-b px-3 py-5'),
+            )}
           />
           <p className="m-0 mt-2.5 line-clamp-3 font-semibold text-body" title={p.shown ?? p.name}>
             <Whole words={p.shown ?? p.name} />

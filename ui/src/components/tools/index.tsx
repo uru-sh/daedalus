@@ -7,9 +7,12 @@ import type {
   ToolsPage,
   ToolUpdated,
 } from '../../host/controller/generated'
+import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
 import type { ToolsChange, ToolsUpdateStatus } from '../../lib/operation-types'
 import { copySays, installerOf, newerOf, type Stand, standOf, type ToolAct } from '../../lib/tools'
+import { AccountMark, idOf } from '../../look/mark'
+import { either, LOOK } from '../../look/on'
 import { changeToolsFn, fetchToolsUpdateStatus, updateToolCopyFn } from '../../server/tools'
 import { Code, Nothing, Wrong } from '../device/kit'
 import { IconTile } from '../icon-tile'
@@ -79,7 +82,7 @@ export function Tools({ d }: { d: ToolsLoaded }) {
         </div>
       )}
       {page.tools.map((t) => (
-        <Tool key={t.id} t={t} page={page} busy={running} ask={ask} />
+        <Tool key={t.id} t={t} page={page} busy={running} ask={ask} alone={behind.length === 1} />
       ))}
     </div>
   )
@@ -131,14 +134,29 @@ function Change({
   )
 }
 
-function Tool({ t, page, busy, ask }: { t: HomeTool; page: ToolsPage; busy: boolean; ask: Ask }) {
+function Tool({
+  t,
+  page,
+  busy,
+  ask,
+  alone,
+}: {
+  t: HomeTool
+  page: ToolsPage
+  busy: boolean
+  ask: Ask
+  /** No other has a newer version: else one button updates them all. */
+  alone: boolean
+}) {
   const icon = markOf(t.id)
   const to = newerOf(t, page.newest)
   const newest = page.newest[t.id] ?? null
   return (
     <section data-place={`computers/tools#${t.id}`} className="min-w-0 scroll-mt-6">
       <header className="flex flex-wrap items-center gap-x-3.5 gap-y-3 pb-3">
-        {icon === null ? (
+        {LOOK ? (
+          <AccountMark id={icon === null ? t.id : idOf(icon)} name={t.name} size={32} />
+        ) : icon === null ? (
           <span className="grid size-9 flex-none place-items-center rounded-[23%] bg-raised">
             <TerminalIcon aria-hidden="true" className="size-5" strokeWidth={1.75} />
           </span>
@@ -158,7 +176,7 @@ function Tool({ t, page, busy, ask }: { t: HomeTool; page: ToolsPage; busy: bool
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="sm" variant="ghost">
+          <Button asChild size="sm" variant="ghost" className={cn(LOOK && 'max-rail:-ml-3.5')}>
             <a href={t.notes} target="_blank" rel="noreferrer">
               What is new <OutIcon />
             </a>
@@ -175,6 +193,7 @@ function Tool({ t, page, busy, ask }: { t: HomeTool; page: ToolsPage; busy: bool
           {to !== null && (
             <Button
               size="sm"
+              variant={LOOK && !alone ? 'outline' : 'default'}
               disabled={busy}
               onClick={() => ask({ do: 'update', tools: { [t.id]: to } })}
             >
@@ -226,7 +245,7 @@ function Computer({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <div className="min-w-0 flex-[1_1_16rem]">
           <p className="m-0 flex items-baseline gap-2.5 text-body">
-            <Dot state={s.dot} />
+            {!LOOK && <Dot state={s.dot} />}
             <b className="font-semibold">{c.name}</b>
             {s.version !== null && (
               <span className="text-muted-foreground tabular-nums">{s.version}</span>
@@ -234,7 +253,11 @@ function Computer({
           </p>
           {s.says !== '' && (
             <p
-              className={`m-0 pl-[18px] text-ui [overflow-wrap:anywhere] ${s.wrong ? 'text-danger-ink' : 'text-muted-foreground'}`}
+              className={cn(
+                'm-0 text-ui [overflow-wrap:anywhere]',
+                !LOOK && 'pl-[18px]',
+                s.wrong ? 'text-danger-ink' : 'text-muted-foreground',
+              )}
             >
               {s.says}
             </p>
@@ -246,6 +269,7 @@ function Computer({
               <SureButton
                 key={a}
                 label="Stop keeping it"
+                className={cn(LOOK && 'max-rail:-ml-3.5')}
                 working="Asking"
                 ask="It goes from there, and what was there before comes back."
                 disabled={busy}
@@ -314,7 +338,12 @@ function Copy({
           : `Updated from ${ended.from ?? 'before'} to ${ended.to ?? 'a newer one'}.`)
   const bad = error !== null || ended?.ok === false
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 pl-[18px]">
+    <div
+      className={cn(
+        'mt-2 flex flex-wrap items-center gap-x-6 gap-y-1',
+        either('pl-[18px]', 'pl-6'),
+      )}
+    >
       <div className="min-w-0 flex-[1_1_16rem] text-ui text-muted-foreground">
         <p className="m-0 tabular-nums">
           {kept && 'Also there: '}

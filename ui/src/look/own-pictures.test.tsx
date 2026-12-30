@@ -17,7 +17,7 @@ beforeEach(() =>
     ledger: { big: square(32), small: square(20) },
     // The same names as two of ours: one with a picture, one without.
     github: { big: square(32), small: square(20) },
-    jellyfin: {},
+    postgres: {},
     wrong: { big: square(20), small: 'words' },
   }),
 )
@@ -33,10 +33,10 @@ it('draws the picture an app of the home brings, large and small', () => {
 it('never gives an own app one of ours, nor an account one of the home', () => {
   // Its own, and its letter where it brings none.
   expect(drawn(<Mark id="github" size={32} whose="own" />)).toBe(solid(32))
-  const letter = renderToStaticMarkup(<Mark id="jellyfin" size={32} />)
-  expect(letter).toContain('>J<')
-  // One the server said nothing of, by a name we drew, and by one that is another program here.
-  for (const id of ['immich', 'tv'])
+  const letter = renderToStaticMarkup(<Mark id="postgres" size={32} />)
+  expect(letter).toContain('>P<')
+  // One the server said nothing of, by a name we drew, and by one that would be read as another's.
+  for (const id of ['gmail', 'postgres-mcp'])
     expect(drawn(<Mark id={id} size={32} whose="own" />), id).toBeUndefined()
   // The account and the program keep ours.
   for (const mark of [
@@ -49,7 +49,11 @@ it('never gives an own app one of ours, nor an account one of the home', () => {
 
 it('has a small one for every large one of ours', () => {
   keepPictures(undefined)
-  for (const id of ['github', 'gmail', 'jellyfin', 'lemonade', 'postgres'])
+  for (const id of ['github', 'gmail', 'lemonade', 'postgres'])
     expect([hasPicture(id), hasSmall(id)], id).toEqual([true, true])
-  expect(pictureOf('tv')).toBe('jellyfin')
+  // Each at its own size: the one is never taken for the other.
+  const box = (size: number) =>
+    /viewBox="([^"]*)"/.exec(renderToStaticMarkup(<Mark id="github" size={size} />))?.[1]
+  expect([box(32), box(20)]).toEqual(['0 0 32 32', '0 0 20 20'])
+  expect(pictureOf('postgres-mcp')).toBe('postgres')
 })

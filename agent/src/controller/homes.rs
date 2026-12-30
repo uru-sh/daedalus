@@ -389,11 +389,7 @@ mod tests {
     fn a_table_that_cannot_be_read_is_never_written() {
         let dir = at("unread");
         let homes = Homes::new(&dir, plainly);
-        for text in [
-            "{",
-            "",
-            r#"{"version": 2, "rows": {}}"#,
-        ] {
+        for text in ["{", "", r#"{"version": 2, "rows": {}}"#] {
             std::fs::write(dir.join(FILE), text).unwrap();
             let why = homes.moves("photos", "cc", 0, "ada").unwrap_err();
             assert!(why.contains("nothing is changed"), "{why}");

@@ -111,21 +111,20 @@ fn an_older_record_takes_no_app_from_the_computer_that_has_it() {
     let there = wakes(&world, "b", &b);
     home.wait("placed", RUNS, 40);
     lives(&world, &b, 3);
-    // It sleeps and says nothing; then it is back, and has it.
+    // It sleeps and says nothing; then it says that it has it.
     there.kill();
     home.kill();
     std::fs::write(file(&world, "placed.json"), then).unwrap();
     let mut home = world.home();
-    std::thread::sleep(Duration::from_secs(5));
+    std::thread::sleep(Duration::from_secs(1));
     lives(&world, &b, 3);
-    let mut there = wakes(&world, "b", &b);
-    std::thread::sleep(Duration::from_secs(5));
+    home.tell(&format!("says {laptop} notes"));
+    std::thread::sleep(Duration::from_secs(8));
     lives(&world, &b, 3);
-    // An order for the app says nothing either, for it may have been heard.
     home.tell("comes_home notes");
     assert_ne!(home.answer("comes_home", 0, 5), "done");
     // Once it is gone there, the record is right.
-    there.tell("takes_off notes");
+    home.tell(&format!("says {laptop}"));
     let started = Instant::now();
     while row(&world).number == 3 {
         assert!(started.elapsed() < Duration::from_secs(70), "not repaired");

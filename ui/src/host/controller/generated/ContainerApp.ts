@@ -6,6 +6,11 @@ import type { ContainerRun } from "./ContainerRun";
 
 export type ContainerApp = { id: string, name: string, 
 /**
+ * The number of its home here, of which this is the copy; 0 from an agent
+ * that does not say it.
+ */
+number: number, 
+/**
  * The version it runs, as its maker calls it; null when its image does not say.
  */
 version: string | null, 

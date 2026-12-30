@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "id": "metube",
   "name": "MeTube",
   "about": "Keeps a video from the web: paste its address, and the file is yours.",

@@ -59,6 +59,24 @@ let
     ]
     ++ map folderModule wrong.apps
   );
+  # An app that asks whether one of its parts runs.
+  asked = foldersIn { root = ./folders-asked; };
+  pictures =
+    settings:
+    home (
+      [
+        {
+          fleet.folders.own = lib.mkAfter [ asked.source ];
+          fleet.modules.pictures = {
+            enable = true;
+            inherit settings;
+          };
+        }
+      ]
+      ++ map folderModule asked.apps
+    );
+  found = pictures { };
+  plain = pictures { find = false; };
   refused = config: map (a: a.message) (lib.filter (a: !a.assertion) config.assertions);
   # `notes` in a group and beside it, `notes-db` beside a part of the same name,
   # and a name of Daedalus itself.
@@ -218,6 +236,7 @@ let
         settings = lib.mkOption { type = lib.types.raw; };
       };
     };
+  planOf = home: home.fleet.plans.${home.networking.hostName}.apps.pictures;
 in
 # Off, it is known and runs nothing.
 assert none.fleet.moduleDefinitions.notes.name == "Notes";
@@ -243,6 +262,15 @@ assert notes.fleet.daedalus.callsTable.calls.notes.all.take.late.count == "notes
 assert !(none.fleet.daedalus.callsTable.calls ? notes);
 # The control plane is told of it as of any other.
 assert notes.fleet.export.domains.catalog.data != none.fleet.export.domains.catalog.data;
+# A part behind a question runs while the answer is yes. A no takes it away and
+# leaves what it kept where it was.
+assert whole found && whole plain;
+assert found.virtualisation.oci-containers.containers ? pictures-find;
+assert plain.virtualisation.oci-containers.containers ? pictures;
+assert !(plain.virtualisation.oci-containers.containers ? pictures-find);
+assert lib.attrNames (planOf plain).runs == [ "pictures" ];
+assert lib.attrNames plain.fleet.statePaths == lib.attrNames found.fleet.statePaths;
+assert (planOf plain).folders == (planOf found).folders;
 # A wrong one says why. Notes runs as if it were not there.
 assert whole beside;
 assert beside.virtualisation.oci-containers.containers ? notes;

@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "id": "myspeed",
   "name": "MySpeed",
   "about": "Measures your internet every hour, so you know when it is slow.",

@@ -1,0 +1,41 @@
+{
+  "version": 6,
+  "id": "pictures",
+  "name": "Pictures",
+  "about": "Keeps your pictures, and finds what is in them.",
+  "category": "media",
+  "things": {
+    "pictures": {
+      "from": { "kind": "image", "at": "docker.io/example/pictures" },
+      "source": { "kind": "github", "at": "example/pictures" }
+    },
+    "find": {
+      "from": { "kind": "image", "at": "docker.io/example/find" },
+      "source": { "kind": "github", "at": "example/find" }
+    }
+  },
+  "runs": {
+    "pictures": {
+      "internet": true,
+      "folders": { "library": "/library" },
+      "environment": { "FIND": "@setting.find@", "FIND_AT": "http://@part.find.host@:9000" },
+      "dependsOn": ["find"],
+      "memoryMb": 512
+    },
+    "find": {
+      "when": "find",
+      "internet": true,
+      "folders": { "found": "/found" },
+      "files": { "words": "/etc/find/words.txt" },
+      "memoryMb": 2048
+    }
+  },
+  "folders": { "library": { "keeps": "library" }, "found": { "keeps": "state" } },
+  "files": { "words": { "text": "cat\ndog\n" } },
+  "addresses": {
+    "web": { "run": "pictures", "port": 8080, "health": "/healthz", "signIn": "own" }
+  },
+  "settings": {
+    "find": { "label": "Find people and things in my pictures", "default": true }
+  }
+}

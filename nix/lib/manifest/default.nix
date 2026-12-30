@@ -156,7 +156,11 @@ let
       # The need whose provider must answer first. Another app is said only by
       # a need, never by its container.
       && require "${p}.waitsFor" (!(r ? waitsFor) || hasOffer r.waitsFor)
-      && require "${p}.when" (!(r ? when) || (m.needs.${r.when} or { }).missing or null == "degrade")
+      && require "${p}.when" (
+        !(r ? when)
+        || (m.needs.${r.when} or { }).missing or null == "degrade"
+        || (m.settings.${r.when} or { }).type or null == "boolean"
+      )
       && require "${p}.dependsOn" (lib.all (d: m.runs ? ${d} || hasOffer d) (r.dependsOn or [ ]))
       && require "${p}.limits" (
         !(r ? limits)

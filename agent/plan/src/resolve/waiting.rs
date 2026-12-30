@@ -1,18 +1,25 @@
-//! The parts of an app that serve a need it can do without: each waits for the need.
+//! The parts of an app it can do without: each waits for a need, or for a yes.
 
 use super::*;
 
 impl Resolver<'_> {
     /// The parts that do not run: what they are for is not met here, nobody gave
     /// a secret they ask for, or no version of them is known to work. Then the
-    /// app goes without it.
-    pub(super) fn waiting(&self, without: &mut BTreeMap<String, String>) -> Vec<String> {
+    /// app goes without it. One that waits for a yes is away only for a no; with
+    /// a yes it is a part like any other, and what it lacks is refused.
+    pub(super) fn waiting(&mut self, without: &mut BTreeMap<String, String>) -> Vec<String> {
         let m = self.m;
         let mut away = Vec::new();
         for (name, r) in records(&m["runs"]) {
             let Some(when) = text(&r["when"]) else {
                 continue;
             };
+            if m["settings"].get(&when).is_some() {
+                if self.setting(&when) != true {
+                    away.push(name.clone());
+                }
+                continue;
+            }
             let files = texts(&r["mounts"]);
             let files = files
                 .iter()
@@ -53,6 +60,7 @@ impl Resolver<'_> {
 #[cfg(test)]
 mod tests {
     use super::super::tests::{alone, answer, enter};
+    use crate::resolve::{resolve, Input};
     use serde_json::json;
 
     /// A part that serves an optional need runs where the need is met and what
@@ -97,5 +105,44 @@ mod tests {
             ("tools", 9000, "/mcp")
         );
         assert_eq!((&*offer.name, &*offer.to), ("Notes", "gateway-notes"));
+    }
+
+    /// A part behind a question runs while the answer is yes. A no takes the
+    /// part and its files away, and leaves its folder where it is.
+    #[test]
+    fn a_part_for_a_yes_goes_with_a_no() {
+        let app = |answered: Option<bool>, known: bool| {
+            let mut s = alone("notes");
+            s["modules"]["notes"] = crate::folder::tests::pictures();
+            let images = &mut s["home"]["computers"]["box"]["images"];
+            images["pictures"] = images["notes"].clone();
+            if known {
+                images["pictures-find"] = images["notes"].clone();
+            }
+            s["modules"]["notes"]["id"] = json!("notes");
+            let mut input: Input = serde_json::from_value(s).unwrap();
+            if let Some(yes) = answered {
+                let notes = input.apps.get_mut("notes").unwrap();
+                notes.settings.insert("find".into(), json!(yes));
+            }
+            resolve(&input).map(|mut plan| plan.apps.remove("notes").unwrap())
+        };
+        for yes in [None, Some(true)] {
+            let on = app(yes, true).unwrap();
+            assert!(on.runs.contains_key("find") && on.files.contains_key("words"));
+            assert_eq!(on.runs["pictures"].depends_on, ["find"]);
+        }
+        // Off, no version of it is asked for either.
+        for known in [true, false] {
+            let off = app(Some(false), known).unwrap();
+            assert_eq!(off.runs.keys().collect::<Vec<_>>(), ["pictures"]);
+            assert!(off.runs["pictures"].depends_on.is_empty());
+            assert!(off.folders.contains_key("found") && !off.files.contains_key("words"));
+            assert!(!off.without.contains_key("find"));
+        }
+        // It was wanted, so that it cannot run is said.
+        let why = app(None, false).unwrap_err();
+        assert!(why.len() == 1 && why[0].contains("runs.find"), "{why:?}");
+        assert!(app(None, true).is_ok());
     }
 }

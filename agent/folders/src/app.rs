@@ -132,7 +132,7 @@ pub struct Run {
     pub arguments: Vec<String>,
     /// No default: a home that holds the others back asks each one.
     pub internet: bool,
-    /// Only while this optional need is met.
+    /// Only while this optional need is met, or the answer to this setting is yes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -333,6 +333,13 @@ impl App {
         named.or_else(only).map(|(id, _)| id.as_str())
     }
 
+    /// A setting that is answered with yes or no.
+    fn yes_or_no(&self, id: &str) -> bool {
+        self.settings
+            .get(id)
+            .is_some_and(|s| s.default.is_boolean())
+    }
+
     /// The thing a run is a container of.
     pub fn thing_of<'a>(&'a self, run: &'a str) -> &'a str {
         self.runs[run].uses.as_deref().unwrap_or(run)
@@ -387,6 +394,13 @@ impl Check<'_, '_> {
             self.say(says::NO_SUCH, at, &[("place", &place), ("id", &id)]);
         }
     }
+    /// What others reach does not go away with an answer.
+    fn stays(&mut self, run: &str, at: &[&str]) {
+        let a = self.app;
+        let when = a.runs.get(run).and_then(|r| r.when.as_deref());
+        let what = "a run that no setting turns off";
+        self.must(!when.is_some_and(|w| a.yes_or_no(w)), at, what);
+    }
     fn ids<'k>(&mut self, place: &str, ids: impl Iterator<Item = &'k String>) {
         for key in ids.filter(|k| !chars::id(k)) {
             self.say(says::BAD_ID, &[place], &[("id", key)]);
@@ -421,6 +435,7 @@ impl Check<'_, '_> {
         }
         for (name, offer) in &a.offers {
             self.points(&a.runs, "runs", &offer.run, &["offers", name, "run"]);
+            self.stays(&offer.run, &["offers", name, "run"]);
             if let Some(key) = &offer.key {
                 self.points(&a.secrets, "secrets", key, &["offers", name, "key"]);
             }
@@ -430,6 +445,9 @@ impl Check<'_, '_> {
                 let what = "asked for, or it is never missing. Add \"ask\"";
                 self.must(false, &["secrets", name, "optional"], what);
             }
+        }
+        for name in a.settings.keys().filter(|s| a.needs.contains_key(*s)) {
+            self.say(says::TWO_OF_ONE_ID, &[], &[("id", name)]);
         }
         for (name, s) in &a.settings {
             let place = ["settings", name, "default"];
@@ -501,9 +519,9 @@ impl Check<'_, '_> {
             self.say(says::NO_NAMES, &place("arguments"), &[("name", &name)]);
         }
         if let Some(when) = &r.when {
-            self.points(&a.needs, "needs", when, &place("when"));
-            let always = a.needs.get(when).is_some_and(|n| n.optional.is_none());
-            self.must(!always, &place("when"), "an optional need");
+            let need = a.needs.get(when).is_some_and(|n| n.optional.is_some());
+            let what = "an optional need, or a setting of yes or no";
+            self.must(need || a.yes_or_no(when), &place("when"), what);
         }
         for other in &r.depends_on {
             self.points(&a.runs, "runs", other, &place("dependsOn"));
@@ -592,6 +610,7 @@ impl Check<'_, '_> {
         let a = self.app;
         let place = |word| ["addresses", name, word];
         self.points(&a.runs, "runs", &w.run, &place("run"));
+        self.stays(&w.run, &place("run"));
         for (word, said) in [
             ("health", w.health.is_some()),
             ("signIn", w.sign_in.is_some()),

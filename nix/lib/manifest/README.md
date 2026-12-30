@@ -57,7 +57,9 @@ validate a separate directory of manifests without copying it into the engine.
 ## The words
 
 A word joins the manifest when two apps need it; what one app needs stays in
-its Nix file. There are no conditions and no loops. The shapes are in
+its Nix file. There are no loops, and one condition:
+a run with `when` is there only while that optional need is met, or while the
+answer to that yes/no setting is yes. Its folder stays either way. The shapes are in
 [schema.json](schema.json), what is refused in
 [manifest-refusals.json](../../tests/manifest-refusals.json),
 [name-refusals.json](../../tests/name-refusals.json) and

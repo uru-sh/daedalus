@@ -12,6 +12,13 @@ pub(crate) fn notes() -> Value {
     manifests(&mut index()).remove("notes").unwrap()
 }
 
+/// An app that asks whether one of its parts runs (nix/tests/folders-asked).
+pub(crate) fn pictures() -> Value {
+    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/tests/folders-asked");
+    let mut index = Root::on_disk(From::Own, &at).walk();
+    manifests(&mut index).remove("pictures").unwrap()
+}
+
 /// An app that is told who came (nix/tests/folders-taken).
 pub(crate) fn badge() -> Value {
     let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../nix/tests/folders-taken");
@@ -148,7 +155,7 @@ fn what_it_offers_to_assistants() {
 /// One of ours whose code is in the program each computer runs.
 fn sky() -> (Value, Value) {
     let app = json!({
-        "version": 5, "id": "sky", "name": "Night Sky", "about": "What is up there.",
+        "version": 6, "id": "sky", "name": "Night Sky", "about": "What is up there.",
         "category": "games",
         "needs": {"assistants": {"optional": "No assistant sees it.", "about": "The sky."}},
     });
@@ -417,7 +424,7 @@ fn a_folder_is_checked_alone() {
 
 #[test]
 fn a_page_of_a_group_is_said_too() {
-    let desk = json!({"version": 5, "id": "desk", "name": "Desk", "about": "What is on it.", "category": "work"});
+    let desk = json!({"version": 6, "id": "desk", "name": "Desk", "about": "What is on it.", "category": "work"});
     let page = json!({"boards": [{"title": "Desk", "facts": [{"name": "Late", "value": "notes:all.late"}]}]});
     let mut files = Tree::from([
         ("desk/group.json".into(), desk.to_string().into_bytes()),

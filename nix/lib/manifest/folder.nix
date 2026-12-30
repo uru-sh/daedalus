@@ -47,8 +47,9 @@ lib.setDefaultModuleLocation
       runs = m.kind == "app";
       settings = lib.mapAttrs (name: s: cfg.settings.${name} or s.default) m.settings;
       unknown = lib.attrNames (removeAttrs cfg.settings (lib.attrNames m.settings));
-      # A part that waits for a need waits for a version too.
-      always = lib.filterAttrs (_: r: !(r ? when)) m.runs;
+      # A part that waits for a need waits for a version too. One the person
+      # said yes to does not.
+      always = lib.filterAttrs (_: r: !(r ? when) || settings.${r.when} or false == true) m.runs;
       pins = map (r: m.components.${r.component}.pin) (lib.attrValues always);
       unmet = removeAttrs entry.unmet fleet.done;
       # Why it does not run here, though its folder is right.

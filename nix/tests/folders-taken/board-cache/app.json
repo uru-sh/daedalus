@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "id": "board-cache",
   "name": "Board cache",
   "about": "Has a name of the home's own module.",

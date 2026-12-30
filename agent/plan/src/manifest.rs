@@ -318,8 +318,9 @@ fn check(folder: &str, mut m: Value) -> Result<Value> {
             "root.runs.{key}.waitsFor"
         );
         ensure!(
-            r.get("when")
-                .is_none_or(|w| m["needs"][w.as_str().unwrap()]["missing"] == "degrade"),
+            r.get("when").and_then(Value::as_str).is_none_or(|w| {
+                m["needs"][w]["missing"] == "degrade" || m["settings"][w]["type"] == "boolean"
+            }),
             "root.runs.{key}.when"
         );
         ensure!(

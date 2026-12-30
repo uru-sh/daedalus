@@ -51,7 +51,7 @@ fn every_word() -> Tree {
     let build = json!({"linux-x64": {"digest": digest, "size": 5}});
     let image = |at: &str| json!({"kind": "image", "at": at});
     let app = json!({
-        "version": 5, "id": "notes", "name": "Notes", "about": "Keeps notes.", "category": "work",
+        "version": 6, "id": "notes", "name": "Notes", "about": "Keeps notes.", "category": "work",
         "things": {
             "notes": {
                 "from": image("docker.io/example/notes"), "with": ["db"],

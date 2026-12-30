@@ -91,6 +91,8 @@ sentences! {
         "{at}: \"{word}\" is not one of {choices}.{hint}";
     BAD_ID: "Not a name for an id",
         "{at}: \"{id}\" cannot be an id. Use small letters, digits and \"-\", a letter first, no \"-\" last, 40 at most";
+    TWO_OF_ONE_ID: "A need and a setting with one id",
+        "{at}: \"{id}\" is both a need and a setting. Give one of the two another id";
     NO_SUCH: "Points at nothing",
         "{at}: {place} has no \"{id}\"";
     UNUSED: "Used by nothing",

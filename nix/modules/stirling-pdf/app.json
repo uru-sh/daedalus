@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "id": "stirling-pdf",
   "name": "Stirling-PDF",
   "about": "Joins, splits, signs and shrinks PDF files, without sending them to a website.",

@@ -25,9 +25,10 @@ let
       actual = inv.${id};
       n = m.native or { };
       container = run: containerOf id run m;
-      # A part for a need it goes without does not run, and the plan says so.
-      without = (fleet.plans.${config.networking.hostName}.apps.${id} or { }).without or { };
-      runs = lib.filterAttrs (_: r: !(r ? when && without ? ${r.when})) m.runs;
+      # A part for a need it goes without does not run, nor one for a no, and
+      # the plan says which are left.
+      planned = (fleet.plans.${config.networking.hostName}.apps.${id} or { inherit (m) runs; }).runs;
+      runs = lib.filterAttrs (name: r: !(r ? when) || planned ? ${name}) m.runs;
       generic = m.services ? web;
       # The container behind one of its needs.
       does = need: fleet.offers.${m.needs.${need}.offer}.run;

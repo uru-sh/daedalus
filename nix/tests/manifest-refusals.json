@@ -64,5 +64,6 @@
   ["seerr", ["offers", "requests"], {"run": "seerr", "path": "/"}],
   ["tv", ["runs", "sonarr", "dependsOn"], ["gluetun"]],
   ["tv", ["native", "listeners", "sonarr", "exit"], "gluetun"],
+  ["tv", ["runs", "sonarr", "when"], "vpn"],
   ["tv", ["needs"], {"vpn": {"offer": "exit", "version": 1, "missing": "block", "reason": "The exit."}}]
 ]

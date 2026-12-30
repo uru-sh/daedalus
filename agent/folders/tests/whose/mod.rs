@@ -4,7 +4,7 @@ use super::kit::{notes, with};
 use daedalus_folders::{From, Index, Root, Tree};
 use serde_json::{json, Value};
 
-const DESK: &str = r#"{"version": 5, "id": "desk", "name": "Desk", "about": "What is on the desk.",
+const DESK: &str = r#"{"version": 6, "id": "desk", "name": "Desk", "about": "What is on the desk.",
   "category": "work", "order": ["notes"]}"#;
 
 /// A home of ours with one app, and what the home has itself.

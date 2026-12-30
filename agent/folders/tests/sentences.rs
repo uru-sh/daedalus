@@ -75,7 +75,7 @@ fn packed(from: From, tree: Tree) -> Root {
 fn group() -> Tree {
     let mut tree = Tree::new();
     let group = json!({
-        "version": 5, "id": "desk", "name": "Desk", "about": "What is on the desk.",
+        "version": 6, "id": "desk", "name": "Desk", "about": "What is on the desk.",
         "category": "work", "order": ["lamp", "notes"], "suggest": ["notes", "lamp"],
     });
     tree.insert("group.json".into(), group.to_string().into());
@@ -110,8 +110,8 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
     let env = |value: &str| app("/runs/notes/environment/DB", json!(value));
     vec![
         // ── the contract ──
-        (says::NEWER, own(app("/version", json!(6))),
-            "notes: made for a newer Daedalus (it uses version 6, this one reads up to 5). Update Daedalus, then look again"),
+        (says::NEWER, own(app("/version", json!(7))),
+            "notes: made for a newer Daedalus (it uses version 7, this one reads up to 6). Update Daedalus, then look again"),
         (says::UNKNOWN_WORD, own(app("/runs/notes/enviroment", json!({"A": "b"}))),
             "notes/app.json, runs.notes: \"enviroment\" is not a word here. Did you mean \"environment\"?"),
         (says::UNKNOWN_FILE, own(file("start.sh", b"#!/bin/sh")),
@@ -250,6 +250,11 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "notes/samples/expect.json, today: this must be a day like 2026-12-28"),
         (says::NOT_A, own(app("/folders/data/uid", json!(70000))),
             "notes/app.json, folders.data.uid: this must be a whole number, 65535 at most"),
+        (says::NOT_A, own(app("/runs/notes/when", json!("language"))), "notes/app.json, runs.notes.when: this must be an optional need, or a setting of yes or no"),
+        (says::NOT_A, own(with(app("/settings/loud", json!({"label": "Loud", "default": true})), "app.json", "/runs/notes/when", json!("loud"))),
+            "notes/app.json, addresses.web.run: this must be a run that no setting turns off"),
+        (says::TWO_OF_ONE_ID, own(app("/settings/metrics", json!({"label": "Count", "default": true}))),
+            "notes/app.json: \"metrics\" is both a need and a setting. Give one of the two another id"),
         (says::NO_SUCH, own(app("/addresses/web/run", json!("server"))),
             "notes/app.json, addresses.web.run: runs has no \"server\""),
         (says::NO_SUCH, own(with(notes(), "page.json", "/runningVersion", json!("stats.name"))),
@@ -627,7 +632,7 @@ fn the_sample_is_whole_from_a_disk_and_packed() {
 #[test]
 fn what_we_know_of_it_is_accepted_and_handed_to_nobody() {
     let group = json!({
-        "version": 5, "id": "desk", "name": "Desk", "about": "What is on a desk.",
+        "version": 6, "id": "desk", "name": "Desk", "about": "What is on a desk.",
         "category": "work", "order": ["notes"],
     });
     let mut desk = Tree::new();

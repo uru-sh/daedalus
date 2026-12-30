@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The newest contract this program reads, and so far the only one.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 /// Of a folder, all files together.
 pub const MOST: u64 = 2 * 1024 * 1024;
 /// And how many, and how deep one may be.

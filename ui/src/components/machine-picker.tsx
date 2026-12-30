@@ -2,6 +2,8 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import { type Tone, toneStyle } from '../lib/tone'
+import { MACHINES } from '../look/machines'
+import { either, LOOK } from '../look/on'
 import { OS_MARK } from './machine-head'
 import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from './tokens'
 
@@ -9,7 +11,7 @@ import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from './tokens'
 // a dot only where a machine differs from the rest.
 
 /** The box's own mark: it runs NixOS whatever the node OS table says. */
-export const BOX_MARK = { src: '/icon-nixos.svg', invert: false }
+export const BOX_MARK = either({ src: '/icon-nixos.svg', invert: false }, MACHINES.box)
 
 /** Where an item goes. Every picker today lives on a category page. */
 export type MachineLink = {
@@ -66,7 +68,8 @@ export function MachineSwitcher({
         )}
       >
         {items.map((it) => {
-          const mark = it.os === 'box' ? BOX_MARK : OS_MARK[it.os]
+          // In the new look a name is enough: a machine's drawing needs 32 px.
+          const mark = LOOK ? undefined : it.os === 'box' ? BOX_MARK : OS_MARK[it.os]
           return (
             <Link
               key={it.key}

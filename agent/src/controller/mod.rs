@@ -11,6 +11,7 @@ pub(crate) mod admission;
 pub mod api;
 pub mod apply_run;
 pub mod authority;
+pub mod cloudflare;
 pub mod console_code;
 pub mod decisions;
 pub mod enrollment;

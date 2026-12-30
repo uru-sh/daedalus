@@ -37,8 +37,9 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - Claude's sessions are jobs of the system, not children of the agent, so an update ends none.
 - **A reader of `edge/` never links the agent or the controller** (`sh check-boundaries.sh`). It holds
   at most the one key its role needs, sends only the fixed requests of `queries/`, and answers one
-  user of the system. The strongest key (Cloudflare's) sits alone, never beside code that reads
-  text from the internet.
+  user of the system. The strongest key (the one to Cloudflare that a home keeps) sits alone, never
+  beside code that reads text from the internet. A person's own sign-in there is not kept: the
+  controller holds it in memory for one change (`src/controller/cloudflare.rs`).
 - **The key of a model service outside the home is kept by LiteLLM alone.** It passes through the
   controller once and is not stored, logged or answered.
 - **A model request that was sent is never sent again.** A computer that stops half way is an error
@@ -49,6 +50,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 
 ## Waiting
 
+- Give the sign-in with Cloudflare its client (`Client` in `src/controller/cloudflare/sign_in.rs`: the ID, and what the rights are called), or take a pasted key in its place. Waits for: the operator. Since: 2026-12-30.
+  What only a try at the real Cloudflare can tell is in the header of that file.
 - Try BBR3 on the line again: it keeps a small message fast beside a copy, and gets stuck on a fast path. Waits for: https://github.com/n0-computer/noq/issues/882. Since: 2026-12-28.
   On Windows also https://github.com/n0-computer/noq/issues/939. How: `.claude/skills/iroh/SKILL.md`, the traps.
 - Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.

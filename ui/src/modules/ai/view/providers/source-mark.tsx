@@ -2,7 +2,7 @@ import { Globe } from 'lucide-react'
 import { PLATFORM_ICONS } from '../../../../components/apps/platform-icons'
 import { cn } from '../../../../lib/cn'
 import type { SourceKind } from '../../../../lib/providers/sources'
-import { firstOf } from '../../../../look/dots'
+import { AccountMark } from '../../../../look/mark'
 import { either } from '../../../../look/on'
 
 // The mark of each source outside the house, in the ink around it (OpenAI, Anthropic and OpenRouter
@@ -19,20 +19,11 @@ const PATHS: Partial<Record<SourceKind, string>> = {
 type SourceProps = { kind: SourceKind | null; className?: string; tile?: boolean }
 
 /** As large as `className` says; `tile` stands it on a ground, for a row or a panel's title. */
-export const SourceMark = either(Marked, (p: SourceProps) =>
-  p.kind === null || (p.kind !== 'vercel' && PATHS[p.kind] === undefined) ? (
-    <Marked {...p} />
-  ) : (
-    <span
-      aria-hidden="true"
-      className={cn('grid flex-none place-items-center [container-type:size]', p.className)}
-    >
-      <span className="font-light text-[88cqh] text-foreground leading-none">
-        {firstOf(p.kind)}
-      </span>
-    </span>
-  ),
-)
+export const SourceMark = either(Marked, ({ kind, className }: SourceProps) => (
+  <span aria-hidden="true" className={cn('grid flex-none place-items-center', className)}>
+    <AccountMark id={kind ?? 'compatible'} size={32} />
+  </span>
+))
 
 function Marked({ kind, className, tile = false }: SourceProps) {
   const path = kind === null ? undefined : PATHS[kind]

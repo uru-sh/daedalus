@@ -29,6 +29,7 @@ import { cn } from '@daedalus/ui/lib/cn'
 import { DASH, num, since, until } from '@daedalus/ui/lib/format'
 import { jobName } from '@daedalus/ui/lib/jobs'
 import { logSearch } from '@daedalus/ui/lib/log-source'
+import { either } from '@daedalus/ui/look/on'
 import type { MonitoringData } from '@daedalus/ui/modules/monitoring/data'
 import { Link } from '@tanstack/react-router'
 import { Clock } from 'lucide-react'
@@ -182,7 +183,7 @@ function JobList({ d }: { d: Jobs }) {
           return (
             <li key={j.unit} className={cn(GRID, TABLE_ROW, TABLE_ROW_LINK)}>
               <span className="flex min-w-0 items-center gap-3">
-                <Face owner={run?.owner ?? null} icon={Clock} size={26} />
+                <Face owner={run?.owner ?? null} icon={Clock} size={either(26, 32)} />
                 <span className="min-w-0">
                   <Link
                     to="/logs"

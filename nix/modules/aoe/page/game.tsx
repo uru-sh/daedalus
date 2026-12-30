@@ -16,6 +16,7 @@ import {
 import { BarList, Board, Chip, Measures } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { compact } from '@daedalus/ui/lib/format'
+import { either, LOOK } from '@daedalus/ui/look/on'
 import { useState } from 'react'
 import { type AgeName, clockText, type PlayerLine } from './analysis'
 import { Dot, EconomyBoard, MapBoard } from './charts'
@@ -75,7 +76,7 @@ export function GameBoards({ game: read }: { game: AoeGame }) {
                   className={cn(SEGMENT_ITEM, p.number === shown.number && SEGMENT_ITEM_ON)}
                   onClick={() => setWho(p.number)}
                 >
-                  {p.name}
+                  {LOOK ? <span className="max-w-32 truncate">{p.name}</span> : p.name}
                 </button>
               ))}
             </span>
@@ -152,9 +153,9 @@ function PlayersBoard({ game }: { game: AoeGame }) {
                 {/* Over the figures the colour stays beside the name. */}
                 <span className="flex items-center gap-2 @max-[46rem]/board:items-baseline">
                   <Dot p={p} />
-                  <span>
+                  <span className={either<string | undefined>(undefined, 'min-w-0 wrap-anywhere')}>
                     <span className={`${CELL_NAME} flex flex-wrap items-center gap-x-1.5 gap-y-1`}>
-                      {p.name}
+                      {LOOK ? <span className="min-w-0 whitespace-normal">{p.name}</span> : p.name}
                       {p.me && <Chip>You</Chip>}
                       {p.resignedAt !== undefined && (
                         <Chip tone="bad">Resigned at {clockText(p.resignedAt)}</Chip>

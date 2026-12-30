@@ -92,6 +92,8 @@ card 16.10, and **off, every picture stays the same**.
   (the same for an outside account, 20 px too where one was drawn), `ComputerPicture`. What nobody drew has
   its first letter. **No maker's mark**, not of an app, an account or a system.
 - Gold is one button on a page. Two is a mistake of the page.
+- **Red is a fault, nothing else.** `--warning` is red there, so what was amber without being wrong (a newer version,
+  something that waits, a switch that is on) takes `BEHIND` (`src/lib/tone.ts`), or `PLAIN` and `NOTED` (`src/look/catalog/quiet.ts`).
 
 ## The look
 
@@ -153,7 +155,7 @@ import { type Tone, toneStyle } from '../lib/tone'
 Never write `text-success` / `bg-warning` directly in a primitive that
 takes a `tone` prop. A per-tone class would have to be one of six
 literal strings for Tailwind's scanner to emit it, which is the
-forty-two-rule table `lib/tone.ts` exists to delete. Fixed-meaning
+forty-two-rule table `src/lib/tone.ts` exists to delete. Fixed-meaning
 colour on a component that does NOT take a tone is fine as a utility.
 
 ## Colour rules

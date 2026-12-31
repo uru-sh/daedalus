@@ -24,7 +24,7 @@
 # and stapled itself: two notarizations, each required to come back
 # "Accepted".
 #
-# In the release that moves a Mac to the new name (src/node/moving/, `ON`), the
+# In the release that moves a Mac to the new name (names/src/called.rs, `ON`), the
 # bundle holds the same programs once more: Contents/Helpers/Uru.app, under the
 # new names and identifiers, which the service puts in its place. BRIDGE=1 says
 # so for a check.
@@ -51,7 +51,13 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; the
   notarizing=true
 fi
 
-bridge="${BRIDGE:-$(grep -c '^pub const ON: bool = true;' "$here/../src/node/moving/mod.rs" || true)}"
+if [ -z "${BRIDGE:-}" ]; then
+  case "$(grep '^pub const ON: bool = ' "$here/../names/src/called.rs" || true)" in
+    *true\;) BRIDGE=1 ;;
+    *false\;) BRIDGE=0 ;;
+    *) echo "$0: names/src/called.rs does not say whether this release moves a computer" >&2; exit 1 ;;
+  esac
+fi
 
 # ── the bundle ────────────────────────────────────────────────────────────
 rm -rf "$app" "$zip" "$dmg"
@@ -87,7 +93,7 @@ codesign --force --options runtime "$stamp" --identifier me.toscanini.daedalus-a
 linux="$app/Contents/MacOS/daedalus-agent-linux"
 "$here/linux/helper.sh" "$linux" "$identity" "$stamp"
 chmod 755 "$linux"
-if [ "$bridge" = 1 ]; then
+if [ "$BRIDGE" = 1 ]; then
   new="$app/Contents/Helpers/Uru.app"
   mkdir -p "$new/Contents/MacOS"
   ditto "$app/Contents/Resources" "$new/Contents/Resources"

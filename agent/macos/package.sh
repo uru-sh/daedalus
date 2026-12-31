@@ -35,6 +35,8 @@ bin="$2"
 out="$3"
 here="$(cd "$(dirname "$0")" && pwd)"
 name="Daedalus Agent"
+# Which look (look/native.xcconfig; LOOK=NEW in the environment tries the new one).
+look="${LOOK:-$(sed -n 's/^LOOK = //p' "$here/../../look/native.xcconfig")}"
 app="$out/$name.app"
 zip="$out/daedalus-agent-universal-apple-darwin.app.zip"
 dmg="$out/daedalus-agent-macos.dmg"
@@ -59,11 +61,19 @@ printf 'APPL????' > "$app/Contents/PkgInfo"
 
 iconset="$work/AppIcon.iconset"
 mkdir "$iconset"
-for s in 16 32 128 256 512; do
-  sips -z "$s" "$s" "$here/AppIcon-1024.png" --out "$iconset/icon_${s}x${s}.png" > /dev/null
-  d=$((s * 2))
-  sips -z "$d" "$d" "$here/AppIcon-1024.png" --out "$iconset/icon_${s}x${s}@2x.png" > /dev/null
-done
+if [ "$look" = NEW ]; then
+  # Each size is a drawing of its own (look/icon/make.ts), none is shrunk.
+  for s in 16 32 128 256 512; do
+    cp "$here/../assets/new/mac/$s.png" "$iconset/icon_${s}x${s}.png"
+    cp "$here/../assets/new/mac/$((s * 2)).png" "$iconset/icon_${s}x${s}@2x.png"
+  done
+else
+  for s in 16 32 128 256 512; do
+    sips -z "$s" "$s" "$here/AppIcon-1024.png" --out "$iconset/icon_${s}x${s}.png" > /dev/null
+    d=$((s * 2))
+    sips -z "$d" "$d" "$here/AppIcon-1024.png" --out "$iconset/icon_${s}x${s}@2x.png" > /dev/null
+  done
+fi
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
 
 # ── signing ───────────────────────────────────────────────────────────────
@@ -113,7 +123,9 @@ src="$work/image"
 mkdir -p "$src/.background"
 ditto "$app" "$src/$name.app"
 ln -s /Applications "$src/Applications"
-sips -s dpiWidth 144 -s dpiHeight 144 "$here/dmg-background.png" \
+background="$here/dmg-background.png"
+[ "$look" != NEW ] || background="$here/new/dmg-background.png"
+sips -s dpiWidth 144 -s dpiHeight 144 "$background" \
   --out "$src/.background/background.png" > /dev/null
 
 # The window comes from dmg-layout.DS_Store, the layout Finder wrote for
@@ -123,8 +135,23 @@ sips -s dpiWidth 144 -s dpiHeight 144 "$here/dmg-background.png" \
 # without Automation rights. To change the window: lay it out by hand on a
 # mounted copy, then copy its .DS_Store back over this file.
 cp "$here/dmg-layout.DS_Store" "$src/.DS_Store"
-hdiutil create -volname "$name" -srcfolder "$src" -fs HFS+ -format UDZO \
-  -imagekey zlib-level=9 -ov "$dmg" > /dev/null
+if [ "$look" = NEW ]; then
+  # The open image wears the app's icon. That is a file and a mark on the volume itself (kHasCustomIcon
+  # in its Finder information), which only a mounted one takes. No Finder is asked.
+  cp "$app/Contents/Resources/AppIcon.icns" "$src/.VolumeIcon.icns"
+  hdiutil create -volname "$name" -srcfolder "$src" -fs HFS+ -format UDRW -ov "$work/open.dmg" > /dev/null
+  mkdir "$work/volume"
+  hdiutil attach -nobrowse -noautoopen -mountpoint "$work/volume" "$work/open.dmg" > /dev/null
+  marked=true
+  xattr -wx com.apple.FinderInfo \
+    0000000000000000040000000000000000000000000000000000000000000000 "$work/volume" || marked=false
+  hdiutil detach "$work/volume" > /dev/null || { sleep 5; hdiutil detach -force "$work/volume" > /dev/null; }
+  $marked || { echo "the disk image did not take its icon" >&2; exit 1; }
+  hdiutil convert "$work/open.dmg" -format UDZO -imagekey zlib-level=9 -ov -o "$dmg" > /dev/null
+else
+  hdiutil create -volname "$name" -srcfolder "$src" -fs HFS+ -format UDZO \
+    -imagekey zlib-level=9 -ov "$dmg" > /dev/null
+fi
 
 if [ "$identity" != "-" ]; then
   codesign --force --timestamp --sign "$identity" "$dmg"

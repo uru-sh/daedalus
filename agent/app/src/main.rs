@@ -14,6 +14,7 @@ mod door;
 mod doorbell;
 mod elevate;
 mod keep;
+mod look;
 mod machine;
 mod menu;
 mod model;

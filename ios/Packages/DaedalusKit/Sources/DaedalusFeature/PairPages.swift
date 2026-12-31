@@ -120,7 +120,7 @@ private struct ScannerPage: View {
     var body: some View {
         if cameraAllowed == false {
             PlainPage(title: "The camera is off",
-                      text: "Allow it in Settings, or scan the code with the Camera app.") {
+                      text: "Allow it in Settings, or paste a pairing link.") {
                 HStack(spacing: 10) {
                     Button("Open Settings") {
                         if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
@@ -130,7 +130,7 @@ private struct ScannerPage: View {
                 }
             }
         } else if cameraAllowed == true, !(DataScannerViewController.isSupported && DataScannerViewController.isAvailable) {
-            PlainPage(title: "There is no scanner here", text: "Scan the code with the Camera app instead.") {
+            PlainPage(title: "There is no scanner here", text: "Paste a pairing link instead.") {
                 Button("Back", action: onCancel).buttonStyle(PlainButton())
             }
         } else {

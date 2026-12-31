@@ -111,7 +111,7 @@ struct QRScannerView: View {
             if cameraAllowed == nil {
                 ProgressView().tint(.white).frame(maxHeight: .infinity)
             } else if cameraAllowed == false {
-                unavailable("Uru can't use the camera. Allow it in Settings.")
+                unavailable("Uru can't use the camera. Allow it in Settings, or paste a pairing link.")
             } else if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
                 QRScanner { payload in
                     if let link = PairLink(string: payload) {
@@ -122,7 +122,7 @@ struct QRScannerView: View {
                 }
                 .ignoresSafeArea()
             } else {
-                unavailable("This device has no scanner.")
+                unavailable("This device has no scanner. Paste a pairing link instead.")
             }
             VStack(spacing: 12) {
                 Text(message)

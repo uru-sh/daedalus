@@ -56,9 +56,6 @@
     ],
     "ios/ExportOptions.plist": [
       "<string>${appleTeam}</string>"
-    ],
-    "website/public/CNAME": [
-      "${site}"
     ]
   },
   "mentions": {

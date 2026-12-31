@@ -225,7 +225,7 @@ const SECTIONS: DocSection[] = [
       },
       {
         name: "Pages",
-        body: "This site. Built by Actions, custom domain set once in the repo’s Pages settings, paired with a hand-made grey-cloud CNAME in the zone.",
+        body: "This site. Built by Actions, custom domain set once in the repo’s Pages settings, behind a hand-made proxied CNAME in a zone of its own.",
         via: ".github/workflows/website.yml",
         tag: "hand-made",
       },

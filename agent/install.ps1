@@ -13,7 +13,7 @@
   PowerShell:
 
     Set-ExecutionPolicy -Scope Process Bypass -Force
-    irm https://daedalus.toscanini.me/install.ps1 | iex
+    irm https://uru.sh/install.ps1 | iex
 
   (the site serves this file from agent/install.ps1 on main, so the line never
   names a version; the script finds the newest agent-v* release itself).
@@ -43,7 +43,7 @@
   computer" does it too). Computers › Add and manage also gives a line that pairs at
   once:
 
-    & ([scriptblock]::Create((irm https://daedalus.toscanini.me/install.ps1))) `
+    & ([scriptblock]::Create((irm https://uru.sh/install.ps1))) `
       -Pin 3f2a:9c01:… -Controller box.lan:7788
 #>
 [CmdletBinding()]

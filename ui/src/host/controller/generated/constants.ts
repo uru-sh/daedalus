@@ -14,4 +14,4 @@ export const RELEASE = '0.5.5'
 export const REPO = 'uru-sh/daedalus'
 
 /** Where the engine's site is. */
-export const SITE = 'daedalus.toscanini.me'
+export const SITE = 'uru.sh'

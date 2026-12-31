@@ -18,7 +18,7 @@
 
 /// The agent that has none of it. A test says so when that one is made
 /// (src/node/moved/tests.rs).
-pub const GOES_IN: (u64, u64) = (0, 53);
+pub const GOES_IN: (u64, u64) = (0, 54);
 
 /// The four offers whose names moved: as `allow` had them, and as they are.
 const NAMES: [(&str, &str); 4] = [

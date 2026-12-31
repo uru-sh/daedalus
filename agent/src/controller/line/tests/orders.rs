@@ -17,6 +17,7 @@ use serde_json::json;
 
 mod answers;
 mod cut;
+mod keys;
 mod lists;
 mod since;
 use answers::answers;
@@ -91,7 +92,8 @@ pub fn told(
     };
     let done = match (what, &words[..]) {
         // `private`: person 1's alone; `empty`: nobody entered its value;
-        // `closed`: it says it needs no internet; `plain`: it asks for nothing.
+        // `closed`: it says it needs no internet; `plain`: it asks for nothing;
+        // `keyed`: it opens to whoever has its key.
         ("put", [app, on, more @ ..]) => {
             let on = computer(on);
             let value = !more.contains(&"empty");
@@ -102,6 +104,9 @@ pub fn told(
             let value = value && !more.contains(&"plain");
             for run in plan.apps.values_mut().flat_map(|a| a.runs.values_mut()) {
                 run.without_internet = more.contains(&"closed");
+            }
+            if more.contains(&"keyed") {
+                keys::opened(&mut plan, app);
             }
             let answers = answers(more);
             placed.put(
@@ -243,6 +248,8 @@ fn two(name: &str) -> (World, Side, Identity, Side) {
 const APPS: &str = "apps";
 /// The first version that keeps the number of an app's home.
 const NEW: &str = "0.52.0";
+/// The first that knows an app may open to whoever has its key.
+const KEYS: &str = "0.53.0";
 const RUNS: &str = "notes Runs data ;";
 const OFF: &str = "notes Off data ;";
 /// What the computer says with nothing, and with the app started once.

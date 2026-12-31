@@ -3,7 +3,7 @@
 
 use daedalus_core::meeting::signed::Bytes32;
 
-use super::{foreign, summary, Computer, Places, Registry, Row, Why, Word};
+use super::{foreign, summary, version, Computer, Places, Registry, Row, Why, Word};
 use crate::api::wire::{NodeKind, NodeSummary};
 use crate::controller::homes::{self, DAEDALUS};
 use crate::link::wire::NodeState;
@@ -141,6 +141,7 @@ impl Places {
         if !row.wanted {
             return Ok(());
         }
+        self.knows_its_words(registry, row)?;
         let home = self.homes.table()?.of(app);
         let there = home.computer == row.on.id;
         let name = &row.name;
@@ -162,6 +163,19 @@ impl Places {
         };
         let stays = stays.or_else(|| runs_already(registry, app, Some(&row.on.id)));
         stays.map_or(Ok(()), |why| Err(Not::AtAll(Word::Other.says(why))))
+    }
+
+    /// The Daedalus on its computer knows every word of its plan. This one does.
+    pub(super) fn knows_its_words(&self, registry: &Registry, row: &Row) -> Result<(), Not> {
+        let Some(plan) = row.plan.as_ref().filter(|_| !row.on.is_first()) else {
+            return Ok(());
+        };
+        let theirs = version(registry, &row.on);
+        plan.knows_its_words(theirs.as_deref())
+            .map_err(|why| match theirs {
+                None => Not::Now(format!("{} did not say its version yet.", row.on.name)),
+                Some(_) => Not::AtAll(Word::Failed.says(why)),
+            })
     }
 
     /// The number of the copy that computer says it has; 0 without one.

@@ -45,7 +45,7 @@ struct Talking {
 }
 
 /// What a computer is told: its list as it is now.
-struct Next {
+pub(super) struct Next {
     on: Computer,
     number: u64,
     heard: u64,
@@ -99,7 +99,7 @@ fn line_of(app: &str, row: &Row, home: u32) -> Result<Line> {
 
 impl Places {
     /// The lists that are not done yet.
-    fn due(&self) -> Vec<Next> {
+    pub(super) fn due(&self) -> Vec<Next> {
         let held = self.held();
         let Ok(kept) = held.kept() else {
             return Vec::new();
@@ -172,7 +172,7 @@ impl Places {
 
     /// The lines, once the table says that what they name lives there. None:
     /// something is left out, so the list is another one.
-    fn lines(&self, registry: &Registry, next: &Next) -> Result<Option<Vec<Line>>> {
+    pub(super) fn lines(&self, registry: &Registry, next: &Next) -> Result<Option<Vec<Line>>> {
         // The page says what it waits for.
         let waits = |why: String| {
             self.waits(next, &Word::NotRead.says(why.clone()));
@@ -207,7 +207,8 @@ impl Places {
                 0
             };
             let mut line = line_of(app, row, number)?;
-            if foreign(registry, row.only, &row.on).is_some() {
+            let words = self.knows_its_words(registry, row);
+            if foreign(registry, row.only, &row.on).is_some() || words.is_err() {
                 // It stays as it is there, and its plan is not said again.
                 line.wants = Wants::Stays;
             }

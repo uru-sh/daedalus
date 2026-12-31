@@ -51,34 +51,32 @@ impl From<Written> for Plan {
 
 /// The first Daedalus on a computer that reads version 4.
 const READS_4: (u64, u64) = (0, 52);
+/// The first that knows `Who::Keyed`. 0.52 reads version 4 without that word.
+const KNOWS_KEYS: (u64, u64) = (0, 53);
+
+/// Whether `theirs` is `first` or newer. One that is not known is not.
+fn since(theirs: Option<&str>, first: (u64, u64)) -> bool {
+    let mut parts = theirs.unwrap_or_default().split('.').map(str::parse);
+    match (parts.next(), parts.next()) {
+        (Some(Ok(major)), Some(Ok(minor))) => (major, minor) >= first,
+        _ => false,
+    }
+}
 
 impl Plan {
     /// The document as a computer with this Daedalus reads it, or why there is
     /// none. One whose version is not known is taken for an old one, which every
     /// newer one reads too. `order` is the number of the order it goes with.
     pub fn for_daedalus(&self, theirs: Option<&str>, order: u64) -> Result<Value, String> {
-        let mut parts = theirs.unwrap_or_default().split('.').map(str::parse);
-        let reads_4 = match (parts.next(), parts.next()) {
-            (Some(Ok(major)), Some(Ok(minor))) => (major, minor) >= READS_4,
-            _ => false,
-        };
+        self.knows_its_words(theirs)?;
         let mut plan = self.clone();
         plan.version = VERSION;
-        if !reads_4 {
+        if !since(theirs, READS_4) {
             // It would run the app and leave it the internet.
             let held = |a: &&crate::document::App| a.runs.values().any(|r| r.without_internet);
             if let Some(app) = self.apps.values().find(held) {
                 return Err(format!(
                     "{} says it needs no internet, and the Daedalus on {} cannot hold it back yet. Update Daedalus there, then start it again",
-                    app.name, self.machine
-                ));
-            }
-            // Nor this word: said as its person's devices, it would be a yes to
-            // what was not asked.
-            let keyed = |a: &&App| a.route.as_ref().is_some_and(|r| r.who == Who::Keyed);
-            if let Some(app) = self.apps.values().find(keyed) {
-                return Err(format!(
-                    "{} opens to whoever brings its key, and the Daedalus on {} does not know keys yet. Update Daedalus there, then start it again",
                     app.name, self.machine
                 ));
             }
@@ -91,6 +89,20 @@ impl Plan {
             plan.version = 3;
         }
         serde_json::to_value(plan).map_err(|e| e.to_string())
+    }
+
+    /// Why the Daedalus `theirs` cannot have this plan, in whatever way it is
+    /// said there. Said as its person's devices, `keyed` would be a yes to what
+    /// was not asked.
+    pub fn knows_its_words(&self, theirs: Option<&str>) -> Result<(), String> {
+        let keyed = |a: &&App| a.route.as_ref().is_some_and(|r| r.who == Who::Keyed);
+        match self.apps.values().find(keyed) {
+            Some(app) if !since(theirs, KNOWS_KEYS) => Err(format!(
+                "{} opens to whoever brings its key, and the Daedalus on {} does not know keys yet. Update Daedalus there, then start it again",
+                app.name, self.machine
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// What a home said in `document`, as this computer takes it. An older home
@@ -223,9 +235,9 @@ mod tests {
         let mut keyed = plan.clone();
         let app = keyed.apps.values_mut().find(|a| a.route.is_some());
         app.unwrap().route.as_mut().unwrap().who = Who::Keyed;
-        let new = keyed.for_daedalus(Some("0.52.0"), 7).unwrap();
+        let new = keyed.for_daedalus(Some("0.53.0"), 7).unwrap();
         assert_eq!(Plan::read(&new).unwrap(), keyed);
-        for old in [None, Some("0.51.0")] {
+        for old in [None, Some("0.51.0"), Some("0.52.0"), Some("0.52.9")] {
             let why = keyed.for_daedalus(old, 7).unwrap_err();
             assert!(why.contains(" opens to whoever brings its key"), "{why}");
         }

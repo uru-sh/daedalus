@@ -3,6 +3,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -203,9 +204,19 @@ pub fn closed(port: u16) {
     });
 }
 
+/// A port of this test alone, below those that a system hands out by itself: given
+/// back, nobody else gets it in between.
+pub fn taken() -> TcpListener {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let from = std::process::id().wrapping_mul(64);
+    let mut next = (0..2000).map(|_| from.wrapping_add(NEXT.fetch_add(1, Ordering::Relaxed)));
+    let at = |n| ("127.0.0.1", 10_000 + (n % 2000) as u16);
+    next.find_map(|n| TcpListener::bind(at(n)).ok()).unwrap()
+}
+
 /// A port nobody has.
 pub fn free() -> u16 {
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    let free = taken();
     let port = free.local_addr().unwrap().port();
     drop(free);
     closed(port);

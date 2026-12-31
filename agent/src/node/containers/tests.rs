@@ -86,8 +86,10 @@ struct World {
     again: BTreeMap<String, u32>,
     /// Those podman ever saw ending for want of memory.
     too_much: BTreeSet<String>,
-    /// How each ended lately, the newest last.
-    codes: BTreeMap<String, String>,
+    /// How each ended, and when, in milliseconds; the newest last.
+    codes: BTreeMap<String, Vec<(u64, u8)>>,
+    /// The kernel's log.
+    kernel: String,
     /// What swaps here only compresses the memory.
     compresses: bool,
     later: u64,
@@ -186,6 +188,11 @@ impl Fake {
             .filter(|(_, b)| b.running)
             .map(|(n, b)| (n.clone(), (b.image.clone(), b.args.clone())))
             .collect()
+    }
+    /// It ended so, long after anything here.
+    fn ended(&self, name: &str, codes: &[u8]) {
+        let all = codes.iter().map(|code| (u64::MAX >> 16, *code)).collect();
+        self.0.borrow_mut().codes.insert(name.into(), all);
     }
     fn born(&self, name: &str) -> usize {
         self.0.borrow().boxes[name].born
@@ -348,12 +355,21 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             Ok(String::new())
         }
         ["container", "inspect", what, name] if what.contains("OOMKilled") => {
-            Ok(w.too_much.contains(name).to_string())
+            let last = w.codes.get(name).and_then(|all| all.last());
+            let flag = w.too_much.contains(name);
+            Ok(format!(
+                "{flag} {} {}",
+                "a".repeat(64),
+                last.map_or(0, |l| l.0)
+            ))
         }
         ["events", "--stream=false", since, name, "--filter=event=died", format] => {
-            assert!(since.starts_with("--since=") && format.contains("ContainerExitCode"));
+            assert!(format.contains("ContainerExitCode"));
+            let since: f64 = since.strip_prefix("--since=").unwrap().parse().unwrap();
             let name = name.strip_prefix("--filter=container=").unwrap();
-            Ok(w.codes.get(name).cloned().unwrap_or_default())
+            let all = w.codes.get(name).into_iter().flatten();
+            let all = all.filter(|(at, _)| *at as f64 >= since * 1000.0);
+            Ok(all.map(|(_, code)| format!("{code}\n")).collect())
         }
         ["container", "inspect", _, name] => {
             let Some(b) = w.boxes.get(name) else {
@@ -494,6 +510,9 @@ impl Machine for Fake {
     }
     fn host_id(&mut self, inside: u32) -> Result<u32, String> {
         Ok(900 + inside)
+    }
+    fn kernel_log(&mut self, _: u64) -> String {
+        self.0.borrow().kernel.clone()
     }
     fn wrote(&mut self, _: &str) -> Result<String, String> {
         Ok("starting\nno way in with made\n\n".into())

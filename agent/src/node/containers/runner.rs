@@ -154,6 +154,10 @@ pub trait Machine {
     fn mounted_in(&mut self, _path: &str) -> Option<String> {
         None
     }
+    /// The kernel's own log since then, as the journal gives it in JSON.
+    fn kernel_log(&mut self, _since: u64) -> String {
+        String::new()
+    }
     /// The end of what a container wrote.
     fn wrote(&mut self, container: &str) -> Result<String, String>;
     /// Whole or not at all, over what was there.

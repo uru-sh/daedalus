@@ -98,13 +98,13 @@ fn an_end_for_want_of_memory_is_said_for_a_day() {
     // Another end is not one of these.
     f.0.borrow_mut().again.insert(web.into(), 1);
     assert_eq!(stopped(&mut r), None);
-    let ends = |codes: &str, again: u32| {
+    let ends = |codes: &[u8], again: u32| {
+        f.ended(web, codes);
         let mut w = f.0.borrow_mut();
-        w.codes.insert(web.into(), codes.into());
         w.again.insert(web.into(), again);
     };
     f.0.borrow_mut().too_much.insert(web.into());
-    ends("7\n137\n", 2);
+    ends(&[7, 137], 2);
     let why = "It ran out of memory and was started again.";
     assert_eq!(stopped(&mut r).as_deref(), Some(why));
     // Podman is asked once for each start.
@@ -119,21 +119,21 @@ fn an_end_for_want_of_memory_is_said_for_a_day() {
     assert_eq!(stopped(&mut r), None);
     // Podman's flag stays: a later end for another reason, and one that nobody
     // wrote down before the computer started, are not said.
-    ends("137\n7\n", 3);
+    ends(&[137, 7], 3);
     assert_eq!(stopped(&mut r), None);
-    ends("", 4);
+    ends(&[], 4);
     assert_eq!(stopped(&mut r), None);
 }
 
 #[test]
 fn a_part_that_keeps_ending_says_why_only_when_it_is_known() {
-    for (codes, why) in [("7\n137\n", ": it ran out of memory"), ("137\n7\n", "")] {
+    for (codes, why) in [([7, 137], ": it ran out of memory"), ([137, 7], "")] {
         let f = one_runs(|_| {});
         let web = "daedalus-a.web";
         let mut r = f.runner();
         r.keep().unwrap();
         f.0.borrow_mut().too_much.insert(web.into());
-        f.0.borrow_mut().codes.insert(web.into(), codes.into());
+        f.ended(web, &codes);
         f.0.borrow_mut().again.insert(web.into(), 9);
         r.keep().unwrap();
         let said = format!("Its part \"web\" keeps stopping{why}. It is tried again every minute.");
@@ -148,7 +148,7 @@ fn an_end_keeps_its_day_when_the_agent_starts_again() {
     let web = "daedalus-a.web";
     let day = 24 * 60 * 60;
     f.0.borrow_mut().too_much.insert(web.into());
-    f.0.borrow_mut().codes.insert(web.into(), "137\n".into());
+    f.ended(web, &[137]);
     let started = crate::who::now() - day + 60 * 60;
     f.0.borrow_mut().started.insert(web.into(), started);
     // This computer is on for longer than that.
@@ -178,7 +178,7 @@ fn a_visitor_reads_why_it_is_away() {
     let said = "It stopped. It is being started again.";
     assert_eq!(not().as_deref(), Some(said));
     f.0.borrow_mut().too_much.insert(web.into());
-    f.0.borrow_mut().codes.insert(web.into(), "137\n".into());
+    f.ended(web, &[137]);
     f.0.borrow_mut().again.insert(web.into(), 1);
     let said = "It ran out of memory. It is being started again.";
     assert_eq!(not().as_deref(), Some(said));
@@ -190,12 +190,39 @@ fn a_start_that_fails_for_want_of_memory_says_so() {
     let web = "daedalus-a.web";
     f.0.borrow_mut().broken.insert(image('d'));
     f.0.borrow_mut().too_much.insert(web.into());
-    f.0.borrow_mut().codes.insert(web.into(), "137\n".into());
+    f.ended(web, &[137]);
     let why = run(&f, &plan(&[("a", app("a", 'd'))])).unwrap_err();
     assert!(
         why.contains("apps.a.runs.web stops as soon as it starts: it ran out of memory"),
         "{why}"
     );
+}
+
+/// Podman 4.9 never says it, and the kernel does.
+#[test]
+fn the_kernel_says_it_where_podman_does_not() {
+    let web = "daedalus-a.web";
+    let end = crate::who::now() * 1000;
+    let said = |ends: &[(u64, u8)], killed: u64| {
+        let f = one_runs(|_| {});
+        let line = format!(
+            "oom-kill:x,task_memcg=/libpod-{}.scope/container,task=x",
+            "a".repeat(64)
+        );
+        let line = json!({"__REALTIME_TIMESTAMP": (killed * 1000).to_string(), "MESSAGE": line});
+        f.0.borrow_mut().kernel = line.to_string();
+        f.0.borrow_mut().codes.insert(web.into(), ends.into());
+        f.0.borrow_mut().started.insert(web.into(), end / 1000);
+        report(&mut f.runner(), None).apps[0].stopped.is_some()
+    };
+    assert!(said(&[(end, 137)], end - 40));
+    // It was ended by somebody's hand, and before that a part of it by the kernel.
+    assert!(!said(&[(end, 137)], end - 60_000));
+    // The kernel's line is of the end before this one.
+    assert!(!said(&[(end - 2000, 137), (end, 137)], end - 2040));
+    assert!(said(&[(end - 2000, 137), (end, 137)], end - 40));
+    // It went on, and ended by itself.
+    assert!(!said(&[(end, 7)], end - 40));
 }
 
 /// Podman still says it runs, and starting it does nothing: it is made anew.

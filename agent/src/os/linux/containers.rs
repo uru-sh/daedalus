@@ -700,6 +700,12 @@ impl Machine for Podman {
         Ok(from + inside - 1)
     }
 
+    fn kernel_log(&mut self, since: u64) -> String {
+        let since = format!("--since=@{since}");
+        let args = ["--dmesg", "--output=json", "--no-pager", "--quiet", &since];
+        tool("journalctl", &args).unwrap_or_default()
+    }
+
     fn wrote(&mut self, container: &str) -> Result<String, String> {
         let podman = locate("podman").ok_or("podman is not installed")?;
         let command = [

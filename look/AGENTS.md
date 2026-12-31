@@ -4,8 +4,8 @@ One place for the website, the app and the phone: colours, type and the dots. Pl
 dependencies and without a build: `website/` and `ui/` import them as they are.
 
 - `tokens.css`: colours by day and night, the fonts (Geist, served by us, `fonts/OFL.txt`), the corner.
-- `dots.ts`: pictures in dots as text, the name, the bar. `icons/`: menu (20 x 20), computers and
-  `part-*`, what stands in or beside one (32 x 32). A row that asks for a lucide icon gets ours: `ui/src/look/dotted.ts`.
+- `dots.ts`: pictures in dots as text, the name, the bar. `icons/`: menu (20 x 20), computers,
+  `part-*`, what stands in or beside one, and `made-base`, what an app is built on (32 x 32). A row that asks for a lucide icon gets ours: `ui/src/look/dotted.ts`.
 - `scene/scene.ts`: the place at the river's mouth, with a window for each computer. How to use it is at its top.
   `scene/hour.ts`: which hour it is, from a time zone (`zones.json`: each zone's main city, from the public
   `zone.tab`), and the words for a screen reader.
@@ -57,6 +57,8 @@ never wears one of ours, also when its name is the same: without a picture it ha
 - **An account's picture is ours too**: a thing that does what the service does for the person, never the
   owner's mark, nor its shape, nor near it (no cloud for Cloudflare, no whale for Docker Hub, no padlock for
   Let's Encrypt). Two that do the same have two things: Gmail is a letterbox, plain mail a pillar box.
+- **A part of a computer is ours too, and what a maker's photo would show is not**: the photo may have the maker's
+  name on it. A picture that the person put there stays theirs (`ui/src/components/hardware/part-picture.tsx`).
 - **Told apart in one family**: films are a reel, shows a television, subtitles a stage with its caption, written by
   ear a microphone; what searches is a box of cards; torrents a magnet, Usenet a parachute; stuck downloads a plunger,
   what nobody watched a bin.

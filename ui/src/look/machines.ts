@@ -4,6 +4,7 @@ import pc from '../../../look/icons/computer-pc.txt?raw'
 import phone from '../../../look/icons/computer-phone.txt?raw'
 import server from '../../../look/icons/computer-server.txt?raw'
 import tablet from '../../../look/icons/computer-tablet.txt?raw'
+import watch from '../../../look/icons/computer-watch.txt?raw'
 
 // A machine by our own drawing, for the pages that still show it as a file: 32 dots in the middle of
 // the 36 px those pages give it, so one dot is one pixel.
@@ -21,5 +22,5 @@ export const MACHINES: Record<string, { src: string; invert: boolean }> = {
   macos: file(laptop),
   ios: file(phone),
   ipados: file(tablet),
-  watchos: file(phone),
+  watchos: file(watch),
 }

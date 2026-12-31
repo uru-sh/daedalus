@@ -2,11 +2,12 @@ import { ImagePlus, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
+import type { PartKind } from '../../lib/hardware/catalog'
 import { namedBy, type Parts } from '../../lib/hardware/parts'
 import { canBeTold, type Piece } from '../../lib/hardware/piece'
 import { shrink } from '../../lib/hardware/shrink'
 import { kindFor } from '../../look/computers/facts'
-import { ComputerPicture } from '../../look/dots'
+import { ComputerPicture, type PieceKind, PiecePicture } from '../../look/dots'
 import { either, LOOK } from '../../look/on'
 import { removePartFn, removePartPictureFn, savePartFn, setPartPictureFn } from '../../server/parts'
 import { type Asked, AskFirst } from '../settings/ask-first'
@@ -30,14 +31,33 @@ import { readPartsAgain, useParts } from './use-parts'
 // A part's picture, or the drawing of its kind. Pressed, it takes a picture and a name, and what is
 // said here shows wherever that part does.
 
+/** Which of our pictures it has. */
+function pieceOf(kind: Exclude<PartKind, 'machine'>, { turns, soldered }: Piece): PieceKind {
+  if (soldered === true && (kind === 'memory' || kind === 'disk')) return `${kind}-chip`
+  return kind === 'disk' && turns !== true ? 'stick' : kind
+}
+
 /** The picture alone. */
-export function PartImage({ p, className }: { p: Piece; className?: string }) {
+export function PartImage({
+  p,
+  size = 3,
+  className,
+}: {
+  p: Piece
+  size?: 2 | 3
+  className?: string
+}) {
+  const parts = useParts()
   const photo = p.part?.photo ?? null
-  if (LOOK && photo === null && p.kind === 'machine' && p.os !== undefined)
+  // A maker's photo may show the maker's name; one the person put there is theirs.
+  const own = p.part !== null && parts.own(p.part.id).picture
+  if (LOOK && !own && p.kind !== 'machine')
+    return <PiecePicture kind={pieceOf(p.kind, p)} size={size} />
+  if (LOOK && !own && p.kind === 'machine' && p.os !== undefined)
     return (
       <ComputerPicture
         kind={kindFor({ os: p.os, form: p.folds === false ? 'desktop' : null, name: p.name })}
-        size={3}
+        size={size}
       />
     )
   return photo === null ? (
@@ -91,7 +111,16 @@ async function keptAs(p: Piece): Promise<string> {
   return id
 }
 
-export function PartPicture({ p, className }: { p: Piece; className?: string }) {
+export function PartPicture({
+  p,
+  size = 3,
+  className,
+}: {
+  p: Piece
+  /** Of our own drawing, in the new look. */
+  size?: 2 | 3
+  className?: string
+}) {
   const parts = useParts()
   const file = useRef<HTMLInputElement>(null)
   const { run, busy, error, clear } = useAction()
@@ -116,7 +145,7 @@ export function PartPicture({ p, className }: { p: Piece; className?: string }) 
   if (!told && choose === undefined)
     return (
       <span className={className}>
-        <PartImage p={p} />
+        <PartImage p={p} size={size} />
       </span>
     )
   const can = asks(p, parts)
@@ -171,7 +200,7 @@ export function PartPicture({ p, className }: { p: Piece; className?: string }) 
                 className,
               )}
             >
-              <PartImage p={p} {...(busy ? { className: 'opacity-50' } : {})} />
+              <PartImage p={p} size={size} {...(busy ? { className: 'opacity-50' } : {})} />
               {busy && (
                 <span className="absolute inset-0 grid place-items-center">
                   <span className="rounded-full bg-popover px-2.5 py-1 text-foreground text-note shadow-float">

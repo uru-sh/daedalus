@@ -12,7 +12,7 @@ const root = new URL('..', import.meta.url).pathname
 const DRAWN = '{nix/{modules,providers}/**,look/icons/accounts}/*.dots.txt'
 const PLACES = places as unknown as Record<string, Place>
 
-test('an icon is a square of dots, 32 for apps, accounts, computers and their parts, 20 for the menu', () => {
+test('an icon is a square of dots, 32 for apps, accounts, computers, their parts and what is made, 20 for the menu', () => {
   const pictures = globSync(DRAWN, { cwd: root })
   const ours = globSync('look/icons/*.txt', { cwd: root })
   for (const some of [pictures, ours]) assert.ok(some.length > 0)
@@ -20,7 +20,7 @@ test('an icon is a square of dots, 32 for apps, accounts, computers and their pa
   for (const file of [...pictures, ...ours]) {
     const text = readFileSync(root + file, 'utf8').trimEnd()
     const rows = text.split('\n')
-    const big = file.endsWith('.dots.txt') || /\/(computer|part)-/.test(file)
+    const big = file.endsWith('.dots.txt') || /\/(computer|part|made)-/.test(file)
     const size = big && !file.endsWith('.small.dots.txt') ? 32 : 20
     assert.equal(rows.length, size, file)
     for (const row of rows) assert.match(row, new RegExp(`^[#.]{${size}}$`), file)

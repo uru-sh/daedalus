@@ -53,6 +53,7 @@ export function Named({
     <div data-tall="" className="flex min-w-0 items-center gap-5 max-rail:gap-4">
       <PartPicture
         p={p}
+        size={large ? 3 : 2}
         className={cn(
           'flex flex-none items-center justify-center rounded-xl bg-raised p-3',
           large ? 'h-40 w-52 max-rail:h-28 max-rail:w-32' : 'h-24 w-28',

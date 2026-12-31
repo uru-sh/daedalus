@@ -13,7 +13,7 @@ export default defineConfig({
     __MARKS__: JSON.stringify(readdirSync('public').filter((f) => f.startsWith('icon-'))),
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
     environment: 'node',
   },
 })

@@ -1,6 +1,5 @@
 #[cfg(unix)]
 use std::path::Path;
-#[cfg(unix)]
 use std::sync::Arc;
 #[cfg(unix)]
 use std::time::Duration;
@@ -505,4 +504,34 @@ fn what_the_server_may_have_is_switched_by_the_operator() {
     );
     assert_eq!(e.unwrap_err().code, ErrorCode::Unsupported);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// "Start here" ends the service, which starts over as a home: whoever pressed
+/// has the answer first.
+#[test]
+fn the_one_who_starts_a_home_is_answered_before_the_service_goes_down() {
+    struct Told(Arc<Shared>, std::sync::mpsc::Sender<bool>);
+    impl std::io::Write for Told {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.1.send(self.0.stop.is_stopped()).unwrap();
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let s = Arc::new(shared(Role::plain()));
+    let once = || {
+        let (told, heard) = std::sync::mpsc::channel();
+        let asked = std::io::Cursor::new(request_line(&LocalRequest::Status));
+        let told = Told(Arc::clone(&s), told);
+        serve_one(&s, crate::ipc::door::Conn::plain(asked, told));
+        heard.try_iter().collect::<Vec<_>>()
+    };
+    s.home.begin();
+    // Another window asks at the same moment: that ends nothing.
+    std::thread::scope(|t| t.spawn(once).join().unwrap());
+    assert!(!s.stop.is_stopped());
+    assert_eq!(once(), [false]);
+    assert!(s.stop.is_stopped());
 }

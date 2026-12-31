@@ -5,7 +5,7 @@
 //! agent/e2e-tunnel.sh.) Behind the `testing` feature for the crates that
 //! build on the tunnel (ios/core's proxy).
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +16,7 @@ use boringtun::noise::{Tunn, TunnResult};
 use boringtun::x25519::{PublicKey, StaticSecret};
 use smoltcp::iface::{Config, Interface, SocketHandle, SocketSet};
 use smoltcp::socket::tcp;
-use smoltcp::wire::{HardwareAddress, IpAddress, IpCidr};
+use smoltcp::wire::{HardwareAddress, IpAddress, IpCidr, Ipv4Packet, TcpPacket, TcpSeqNumber};
 
 use super::core::Queue;
 use super::{wg_key, Stream, Tunnel, WireguardConfig};
@@ -57,6 +57,25 @@ fn listener(port: u16) -> tcp::Socket<'static> {
     s
 }
 
+/// An acknowledgement says how far the box has sent, as a kernel's does.
+/// smoltcp's says how far it has sent again: after a pause that made both ends
+/// send again, each end's acknowledgements then look old to the other, which
+/// throws them away, and the connection hangs until `TCP_TIMEOUT`. `sent` is
+/// how far each connection got, by the machine's port.
+fn acknowledge_as_a_kernel(packet: &mut [u8], sent: &mut HashMap<u16, TcpSeqNumber>) {
+    let mut ip = Ipv4Packet::new_unchecked(packet);
+    let (from, to) = (ip.src_addr().into(), ip.dst_addr().into());
+    let mut tcp = TcpPacket::new_unchecked(ip.payload_mut());
+    let end = tcp.seq_number() + tcp.segment_len();
+    let furthest = sent.entry(tcp.dst_port()).or_insert(end);
+    if tcp.syn() || end > *furthest {
+        *furthest = end;
+    } else if tcp.segment_len() == 0 && !tcp.rst() {
+        tcp.set_seq_number(*furthest);
+        tcp.fill_checksum(&from, &to);
+    }
+}
+
 /// A box for `machine`'s key, echoing on `port`.
 pub fn spawn_box(machine: &StaticSecret, port: u16, loss: u32) -> TestBox {
     spawn_for_peer(PublicKey::from(machine), port, loss)
@@ -88,6 +107,7 @@ pub fn spawn_for_peer(peer: PublicKey, port: u16, loss: u32) -> TestBox {
             let mut sockets = SocketSet::new(Vec::new());
             let mut handles: Vec<(SocketHandle, VecDeque<u8>)> =
                 vec![(sockets.add(listener(port)), VecDeque::new())];
+            let mut sent = HashMap::new();
             let mut peer: Option<SocketAddr> = None;
             let (mut buf, mut out) = (vec![0u8; 2048], vec![0u8; 2048]);
             let mut chunk = vec![0u8; 16 * 1024];
@@ -149,7 +169,8 @@ pub fn spawn_for_peer(peer: PublicKey, port: u16, loss: u32) -> TestBox {
                     handles.push((sockets.add(listener(port)), VecDeque::new()));
                 }
                 iface.poll(now(), &mut q, &mut sockets);
-                while let Some(packet) = q.tx.pop_front() {
+                while let Some(mut packet) = q.tx.pop_front() {
+                    acknowledge_as_a_kernel(&mut packet, &mut sent);
                     if let (TunnResult::WriteToNetwork(d), Some(p)) =
                         (tunn.encapsulate(&packet, &mut out), peer)
                     {

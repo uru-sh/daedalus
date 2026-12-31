@@ -61,8 +61,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   A second way to start an app is a second way to start it twice. A server that NixOS makes is the one
   other: there an app is a unit, and Apply starts it.
 - **Keep a home on NixOS off 0.51** once it ran 0.52: 0.51 cannot read its `placed.json`. It then puts and
-  takes off nothing, and lets an app of another computer be turned on at the first one too. What runs goes
-  on, and 0.52 finds all of it again.
+  takes off nothing. The released 0.51.0 also lets an app of another computer be turned on at the first
+  one; the engine after it (8752adbd4) turns on none. What runs goes on, and 0.52 finds all of it again.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting

@@ -83,9 +83,7 @@ impl Places {
                 Folder::Gone if !row.gone => {
                     let mut held = self.held();
                     let mut kept = held.kept()?.clone();
-                    let number = self.next(&mut kept, &row.on)?;
-                    let list = kept.lists.entry(row.on.id.clone()).or_default();
-                    list.gone.insert(app.clone(), number);
+                    self.leaves(&mut kept, &row.on, &app)?;
                     if let Some(row) = kept.apps.get_mut(&app) {
                         row.gone = true;
                     }

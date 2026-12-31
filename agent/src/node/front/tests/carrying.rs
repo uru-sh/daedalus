@@ -1,5 +1,7 @@
 //! What passes: streams, uploads, WebSockets, and visitors who leave.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use super::carry::Beat;
 use super::*;
 
@@ -8,13 +10,6 @@ fn one(id: &str) -> (TestApp, Arc<Front>, run::Doors, u16) {
     let f = front(Some(ME), vec![installed(id, &a)]);
     let (doors, port) = listening(&f);
     (a, f, doors, port)
-}
-
-/// This process' memory, in MB.
-#[cfg(target_os = "linux")]
-fn memory() -> u64 {
-    let text = std::fs::read_to_string("/proc/self/statm").unwrap();
-    text.split(' ').nth(1).unwrap().parse::<u64>().unwrap() * 4 / 1024
 }
 
 #[test]
@@ -59,33 +54,48 @@ fn no_app_has_another_s_cookies() {
     assert_eq!(carry::marked(all, "photos~"), b"a=1; c=4");
 }
 
+/// While the app reads nothing, the front takes no more than fits on the way:
+/// what it took beyond that, it would hold. Then the app reads, and gets it all.
 #[test]
 fn a_large_upload_passes_and_is_never_held() {
-    let (_app, _f, _doors, port) = one("photos");
-    const SIZE: u64 = 3 << 30;
-    let mut to = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    write!(
-        to,
-        "POST /upload HTTP/1.1\r\nHost: photos.localhost:{port}\r\nContent-Length: {SIZE}\r\n\r\n"
-    )
-    .unwrap();
-    #[cfg(target_os = "linux")]
-    let (before, mut most) = (memory(), 0);
-    let part = vec![7u8; 1 << 20];
-    for i in 0..SIZE >> 20 {
-        to.write_all(&part).unwrap();
-        #[cfg(target_os = "linux")]
-        if i % 256 == 0 {
-            most = most.max(memory());
+    const SIZE: usize = 3 << 30;
+    // Far more than the system keeps of four ends of a connection.
+    const MOST: usize = 256 << 20;
+    let door = TcpListener::bind("127.0.0.1:0").unwrap();
+    let app = App {
+        at: door.local_addr().unwrap().to_string(),
+        ..installed("photos", &app("photos"))
+    };
+    let f = front(Some(ME), vec![app]);
+    let (_doors, port) = listening(&f);
+    let taken = Arc::new(AtomicUsize::new(0));
+    let count = taken.clone();
+    let visitor = std::thread::spawn(move || {
+        let mut to = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let head = format!("Host: photos.localhost:{port}\r\nContent-Length: {SIZE}");
+        write!(to, "POST /upload HTTP/1.1\r\n{head}\r\n\r\n").unwrap();
+        let part = vec![7u8; 1 << 20];
+        for _ in 0..SIZE >> 20 {
+            to.write_all(&part).unwrap();
+            count.fetch_add(part.len(), Ordering::SeqCst);
         }
-        #[cfg(not(target_os = "linux"))]
-        let _ = i;
+        read(to).body
+    });
+    let reads = door.accept().unwrap().0;
+    let mut last = (0, Instant::now());
+    while last.0 == 0 || last.1.elapsed() < Duration::from_secs(2) {
+        let now = taken.load(Ordering::SeqCst);
+        assert!(now < MOST, "nobody reads, and the front took {now} bytes");
+        if now != last.0 {
+            last = (now, Instant::now());
+        }
+        std::thread::sleep(Duration::from_millis(10));
     }
-    assert_eq!(read(to).body, SIZE.to_string());
-    // Other tests use memory in this process meanwhile; one that was held is
-    // three times this.
-    #[cfg(target_os = "linux")]
-    assert!(most < before + 1024, "{before} MB, then {most} MB");
+    println!("stopped at {} MB", last.0 >> 20);
+    let end = reads.try_clone().unwrap();
+    page("photos", reads, &mpsc::channel().0, &mpsc::channel().0);
+    end.shutdown(Shutdown::Both).unwrap();
+    assert_eq!(visitor.join().unwrap(), SIZE.to_string());
 }
 
 /// An app that goes in the middle of an upload, while everything on the way
@@ -278,7 +288,7 @@ fn a_page_says_a_name_and_never_runs_it() {
 fn doors_open_with_the_first_app_and_close_with_the_last() {
     let photos = app("photos");
     let f = front(Some(ME), vec![]);
-    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let taken = taken();
     let port = taken.local_addr().unwrap().port();
     let mut doors = run::Doors::at(f.clone(), port);
     doors.look();
@@ -297,11 +307,11 @@ fn doors_open_with_the_first_app_and_close_with_the_last() {
 
     // It is free again: the front moves, and open pages go on.
     drop(taken);
-    for _ in 0..6 {
+    until("free again", || {
         doors.look();
-    }
+        f.report().problem.is_none()
+    });
     let r = f.report();
-    assert_eq!(r.problem, None);
     let now = format!("http://photos.localhost:{port}");
     assert_eq!(r.apps[0].address.as_deref(), Some(now.as_str()));
     assert_eq!(get(port, "photos", "/", "").body, "photos");
@@ -310,7 +320,7 @@ fn doors_open_with_the_first_app_and_close_with_the_last() {
     f.here(vec![]);
     doors.look();
     assert!(doors.open_at().is_empty());
-    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    closed(port);
 }
 
 #[test]
@@ -323,6 +333,15 @@ fn the_home_network_is_a_switch_of_each_app() {
     let file = std::env::temp_dir().join(format!("daedalus-front-{}.json", std::process::id()));
     f.open(file.clone());
     let (mut doors, _) = listening(&f);
+    // A port of the range, which another test run on this computer can have: so
+    // the one that is opened is another.
+    f.set_network("notes", true).unwrap();
+    let given = f.now.lock_ok().kept.network["notes"].port;
+    assert!(NETWORK.contains(&given));
+    f.set_network("notes", false).unwrap();
+    let (on, port) = (Some(false), free());
+    let had = Switch { on, port };
+    f.now.lock_ok().kept.network.insert("photos".into(), had);
     f.set_network("photos", true).unwrap();
     assert!(f.set_network("nothing", true).is_err());
     doors.look();
@@ -334,7 +353,7 @@ fn the_home_network_is_a_switch_of_each_app() {
             .collect::<Vec<_>>()
     };
     assert_eq!(on(&f), [Some(true), Some(false)]);
-    let port = f.now.lock_ok().kept.network["photos"].port;
+    assert_eq!(f.now.lock_ok().kept.network["photos"].port, port);
     // By its number or the computer's own name, and by no other name.
     let ask = |host: &str| {
         raw(
@@ -357,7 +376,7 @@ fn the_home_network_is_a_switch_of_each_app() {
     assert_eq!(on(&again), [Some(true)]);
     f.set_network("photos", false).unwrap();
     doors.look();
-    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    closed(port);
     std::fs::remove_file(file).unwrap();
 }
 

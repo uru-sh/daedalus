@@ -352,6 +352,7 @@ fn only_a_run_with_a_job_keeps_the_machine_awake() {
     assert!(works(&[run(None), run(Some("Check"))]));
 }
 
+#[cfg(target_os = "linux")]
 impl RunnersHub {
     /// One run: with a job, or waiting for one.
     pub(crate) fn pretend(&self, job: bool) {

@@ -99,6 +99,8 @@ struct Pretend(World);
 impl Pretend {
     fn stop(&self, who: &str) -> Result<()> {
         self.0.write(&format!("stopped-{who}"), "");
+        // This one stays, also when it is started again.
+        self.0.write(&format!("was-stopped-{who}"), "");
         self.0
             .wait("a stop", || !self.0.has(&format!("runs-{who}")))
     }

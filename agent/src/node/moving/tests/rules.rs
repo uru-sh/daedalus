@@ -116,7 +116,7 @@ fn a_full_disk_after_the_hand_over_leaves_the_one_with_the_lock_at_work() {
     w.full(true);
     let held = w.hold();
     assert!(!w.old_works(WATCHED), "two would work");
-    assert!(!w.has("stopped-new"), "the one that works was stopped");
+    assert!(!w.has("was-stopped-new"), "the one that works was stopped");
     // It does not: this one does, and says it once it can.
     drop(held);
     assert!(w.old_works(LONG), "nobody works");

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
 use daedalus_agent::core::paths;
+use daedalus_agent::node::moving;
 use tauri::menu::Menu;
 use tauri::{AppHandle, Wry};
 
@@ -72,7 +73,7 @@ pub fn open(target: &str) {
 /// This program again from its path: a newer file by then.
 pub fn relaunch() {
     if let Ok(exe) = std::env::current_exe() {
-        run(&mut std::process::Command::new(exe));
+        run(&mut std::process::Command::new(moving::again(exe)));
     }
 }
 

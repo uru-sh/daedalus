@@ -49,7 +49,7 @@ pub fn agent_exe() -> Result<PathBuf, String> {
     let me = std::env::current_exe().map_err(|e| format!("locating the app: {e}"))?;
     let exe = me.with_file_name(format!(
         "{}{}",
-        daedalus_agent::SERVICE_NAME,
+        daedalus_agent::called::mine().service,
         std::env::consts::EXE_SUFFIX
     ));
     if exe.is_file() {

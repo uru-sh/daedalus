@@ -745,6 +745,19 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
     settled
 }
 
+/// Every app stopped, and none starts before a service starts it: this
+/// computer goes to its new name (node/moving/). They are asked first.
+pub fn pause() -> Result<(), String> {
+    let mut m = os::Podman::new(Shutdown::new());
+    if m.answers() {
+        let all = ["stop", "--all"].map(String::from);
+        if let Err(e) = m.podman(&all, None, 2 * KEEP) {
+            eprintln!("moving: the apps are ended without podman: {e}");
+        }
+    }
+    m.end()
+}
+
 /// Daedalus leaves this machine (remove/), its service stopped. The apps are
 /// asked to end first, and ended if podman or the record is broken. The
 /// folders they had are not touched here.

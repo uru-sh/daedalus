@@ -80,9 +80,9 @@ mod ts;
 
 /// Which of its two names this program goes by.
 pub use daedalus_names::called;
+/// What the home knows the program as, whatever its file is called.
 pub const SERVICE_NAME: &str = daedalus_names::SERVICE;
-pub const DISPLAY_NAME: &str = daedalus_names::APP;
-pub use os::TRAY_EXE;
+
 /// This build's version: the crate's, with `+<build id>` on a build that is
 /// not a release (build.rs).
 pub const VERSION: &str = env!("DAEDALUS_VERSION");

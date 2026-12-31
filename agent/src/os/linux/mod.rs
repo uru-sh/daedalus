@@ -26,6 +26,7 @@ pub mod inventory;
 pub mod jobs;
 mod leaving;
 pub mod lemonade;
+pub mod moving;
 mod net;
 mod packages;
 mod power;
@@ -49,6 +50,7 @@ pub use telemetry::{read_updates, Collector};
 
 use std::path::{Path, PathBuf};
 
+use crate::called::{Called, NEW, OLD};
 use crate::telemetry::parse::linux_sys;
 
 /// A small text file under /proc, /sys or /etc; None when unreadable.
@@ -65,11 +67,13 @@ fn read_line(path: impl AsRef<Path>) -> Option<String> {
 
 // ── paths ─────────────────────────────────────────────────────────────────
 
-pub const TRAY_EXE: &str = daedalus_names::TRAY;
-
-/// Root's, like the service: `/var/lib/daedalus-agent`.
+/// Root's, like the service: `/var/lib/daedalus-agent`, or the new one.
 pub fn default_data_dir() -> PathBuf {
-    PathBuf::from("/var/lib").join(crate::SERVICE_NAME)
+    crate::node::moving::one_folder(data_of(&OLD), data_of(&NEW))
+}
+
+pub fn data_of(c: &Called) -> PathBuf {
+    Path::new("/var/lib").join(c.service)
 }
 
 /// The session and the tray run as the user and write to
@@ -77,14 +81,24 @@ pub fn default_data_dir() -> PathBuf {
 /// Under `DAEDALUS_AGENT_DATA_DIR` — a development run — None, so they
 /// write beside the service's logs in the moved directory.
 pub fn user_log_dir() -> Option<PathBuf> {
+    Some(crate::node::moving::persons(&state_home()?, |c| c.service))
+}
+
+/// A person's own folders, each as it was and as it is to be.
+pub fn person_folders() -> Vec<(PathBuf, PathBuf)> {
+    let all = state_home().into_iter();
+    all.map(|s| (s.join(OLD.service), s.join(NEW.service)))
+        .collect()
+}
+
+fn state_home() -> Option<PathBuf> {
     if std::env::var_os(crate::core::paths::DATA_DIR_ENV).is_some_and(|v| !v.is_empty()) {
         return None;
     }
-    let state = std::env::var_os("XDG_STATE_HOME")
+    std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))?;
-    Some(state.join(crate::SERVICE_NAME))
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
 }
 
 /// The session's own state — its jobs' gcroots, the sessions to recover —
@@ -222,6 +236,25 @@ pub const OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[(
     "daedalus-agent-tray-x86_64-unknown-linux-gnu",
     "daedalus-agent-tray",
 )];
+#[cfg(target_arch = "x86_64")]
+pub const NEW_ASSETS: &[(&str, &str, &str)] = &[(
+    "x86_64-unknown-linux-musl",
+    "uru-x86_64-unknown-linux-musl",
+    "uru",
+)];
+/// In the order of `OPTIONAL_ASSETS`: here, a file has that one's name.
+#[cfg(target_arch = "x86_64")]
+pub const NEW_OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[(
+    "x86_64-unknown-linux-gnu",
+    "uru-window-x86_64-unknown-linux-gnu",
+    "uru-window",
+)];
+#[cfg(target_arch = "aarch64")]
+pub const NEW_ASSETS: &[(&str, &str, &str)] = &[(
+    "aarch64-unknown-linux-musl",
+    "uru-aarch64-unknown-linux-musl",
+    "uru",
+)];
 #[cfg(target_arch = "aarch64")]
 pub const ASSETS: &[(&str, &str, &str)] = &[(
     "aarch64-unknown-linux-musl",
@@ -230,12 +263,16 @@ pub const ASSETS: &[(&str, &str, &str)] = &[(
 )];
 #[cfg(target_arch = "aarch64")]
 pub const OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[];
+#[cfg(not(target_arch = "x86_64"))]
+pub const NEW_OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[];
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 pub const ASSETS: &[(&str, &str, &str)] = &[(
     "unsupported",
     "daedalus-agent-unsupported",
     "daedalus-agent",
 )];
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+pub const NEW_ASSETS: &[(&str, &str, &str)] = &[("unsupported", "uru-unsupported", "uru")];
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 pub const OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[];
 

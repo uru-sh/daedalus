@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 
 use daedalus_names as names;
 
+use crate::called::{Called, BOTH, NEW, OLD};
+
 /// Where things are on this computer. Under a folder of their own in a test.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Where {
@@ -162,6 +164,10 @@ const USER_FILES: &[&str] = &[
     HALF,
 ];
 
+/// The new program's folder: how far going to the new name is (node/moving/), and
+/// what launchd says of the new service.
+const PROGRAM_FILES: &[&str] = &["move.json", "answer.json", "launchd.log", HALF];
+
 struct List<'a> {
     w: &'a Where,
     all: Vec<Thing>,
@@ -185,12 +191,39 @@ impl List<'_> {
         self.put(id, what, Is::System)
     }
 
+    /// `old` became `new`, and is a link to it: that goes. False where it is not.
+    fn moved(&mut self, id: &'static str, what: &'static str, old: PathBuf, new: PathBuf) -> bool {
+        let is = std::fs::read_link(&old).is_ok_and(|to| to == new);
+        if is {
+            self.put(id, what, Is::Link(old, new));
+        }
+        is
+    }
+
     /// What a home folder has of it. `state` and `logs` below it, and the
     /// folders the window's own engine makes, all of its identifier's name.
-    fn user(&mut self, state: &str, logs: &str, window: &[&str]) {
+    fn user(&mut self, state: Of, logs: Of, window: &[&str]) {
         for home in self.w.homes.clone() {
             self.home = Some(home.clone());
-            let state = home.join(state);
+            for c in BOTH {
+                self.users(&home, c, state, logs);
+            }
+            for path in window {
+                self.put("window", WINDOW, Is::Folder(home.join(path)));
+            }
+            self.home = None;
+        }
+    }
+
+    fn users(&mut self, home: &Path, c: &Called, state: Of, logs: Of) {
+        let at = |of: Of| (home.join(of(&OLD)), home.join(of(&NEW)));
+        let was = |l: &mut Self, of| {
+            let (old, new) = at(of);
+            !c.is_new() && l.moved("user", WINDOW, old, new)
+        };
+        let (state_moved, logs_moved) = (was(self, state), was(self, logs));
+        let (state, logs) = (home.join(state(c)), home.join(logs(c)));
+        if !state_moved {
             for dir in ["gcroots", "jobs", "holder", "kept"] {
                 self.put("user", WINDOW, Is::Folder(state.join(dir)));
             }
@@ -203,15 +236,12 @@ impl List<'_> {
             };
             self.put("tools", TOOLS, is);
             self.put("tools", TOOLS, Is::Files(tools, TOOL_FILES));
-            let logs = home.join(logs);
+        }
+        if !(logs_moved || state_moved && logs.starts_with(&state)) {
             self.put("user", WINDOW, Is::Files(logs.clone(), USER_FILES));
-            if logs != state {
-                self.put("user", WINDOW, Is::Files(state, USER_FILES));
-            }
-            for path in window {
-                self.put("window", WINDOW, Is::Folder(home.join(path)));
-            }
-            self.home = None;
+        }
+        if !state_moved && logs != state {
+            self.put("user", WINDOW, Is::Files(state, USER_FILES));
         }
     }
 
@@ -276,8 +306,10 @@ impl List<'_> {
 
     /// The last of it: with these gone nothing here knows that a removal
     /// began, and nothing but the program is left to remove.
-    fn last_of_data(&mut self) {
+    /// `was`: the folder's place under the old name.
+    fn last_of_data(&mut self, was: PathBuf) {
         let (config, data) = (self.w.config.clone(), self.w.data.clone());
+        self.moved("data", SETTINGS, was, config.clone());
         let program = self.programs_folders();
         self.shared(|dir| !program(dir));
         self.put("made", SETTINGS, Is::File(data.join(MADE)));
@@ -294,6 +326,9 @@ impl List<'_> {
     }
 }
 
+/// Where one side has something.
+type Of = fn(&Called) -> String;
+
 /// What the updater has beside a program while it changes it.
 macro_rules! programs {
     ($($name:expr),*) => {
@@ -309,26 +344,28 @@ pub fn linux(w: &Where) -> Vec<Thing> {
         home: None,
         windows: false,
     };
-    const UNIT: &str = concat!(names::service!(), ".service");
-    const SESSION: &str = concat!(names::service!(), "-session.service");
-    const APP: &str = concat!(names::service!(), "-tray.desktop");
     l.system(JOBS, STARTS);
     l.system("apps-running", APPS);
     let system = w.at("/etc/systemd/system");
-    for path in [
-        system.join("multi-user.target.wants").join(UNIT),
-        system.join(UNIT),
-        w.at("/etc/systemd/user").join(SESSION),
-        w.at("/etc/xdg/autostart").join(APP),
-        w.at("/usr/local/share/applications").join(APP),
-    ] {
-        l.put("units", STARTS, Is::File(path));
-    }
-    for home in &w.homes {
-        l.home = Some(home.clone());
-        let wants = home.join(".config/systemd/user/default.target.wants");
-        l.put("units", STARTS, Is::File(wants.join(SESSION)));
-        l.home = None;
+    for c in BOTH {
+        let unit = format!("{}.service", c.service);
+        let session = format!("{}-session.service", c.service);
+        let app = format!("{}.desktop", c.window);
+        for path in [
+            system.join("multi-user.target.wants").join(&unit),
+            system.join(&unit),
+            w.at("/etc/systemd/user").join(&session),
+            w.at("/etc/xdg/autostart").join(&app),
+            w.at("/usr/local/share/applications").join(&app),
+        ] {
+            l.put("units", STARTS, Is::File(path));
+        }
+        for home in &w.homes {
+            l.home = Some(home.clone());
+            let wants = home.join(".config/systemd/user/default.target.wants");
+            l.put("units", STARTS, Is::File(wants.join(&session)));
+            l.home = None;
+        }
     }
 
     l.system("lingering", STARTS);
@@ -370,41 +407,39 @@ pub fn linux(w: &Where) -> Vec<Thing> {
 
     l.data();
     l.system(WINDOW_OPEN, WINDOW);
+    let state: Of = |c| format!(".local/state/{}", c.service);
     l.user(
-        concat!(".local/state/", names::service!()),
-        concat!(".local/state/", names::service!()),
+        state,
+        state,
         &[
             concat!(".local/share/", names::mac_app!()),
             concat!(".cache/", names::mac_app!()),
             concat!(".config/", names::mac_app!()),
         ],
     );
-    l.last_of_data();
-    l.put(
-        "program",
-        PROGRAM,
-        Is::Link(
-            w.at("/usr/local/bin").join(names::SERVICE),
-            w.at("/opt").join(names::SERVICE),
-        ),
-    );
-    let bin = w.at("/opt").join(names::SERVICE).join("bin");
+    l.last_of_data(w.at("/var/lib").join(OLD.service));
     // The window's program first: with ours gone, nothing is left to ask again.
-    l.put(
-        "program",
-        PROGRAM,
-        Is::Files(bin.clone(), programs!(names::tray!())),
-    );
-    l.put(
-        "program",
-        PROGRAM,
-        Is::Files(bin.clone(), programs!(names::service!())),
-    );
-    l.put(
-        "program",
-        PROGRAM,
-        Is::Files(bin.parent().unwrap_or(&bin).into(), &[]),
-    );
+    for (c, window, service) in [
+        (
+            &NEW,
+            programs!(names::new_window!()),
+            programs!(names::new_service!()),
+        ),
+        (
+            &OLD,
+            programs!(names::tray!()),
+            programs!(names::service!()),
+        ),
+    ] {
+        let folder = w.at("/opt").join(c.service);
+        let command = w.at("/usr/local/bin").join(c.service);
+        l.put("program", PROGRAM, Is::Link(command, folder.clone()));
+        for names in [window, service] {
+            l.put("program", PROGRAM, Is::Files(folder.join("bin"), names));
+        }
+        let files: &[&str] = if c.is_new() { PROGRAM_FILES } else { &[] };
+        l.put("program", PROGRAM, Is::Files(folder, files));
+    }
     let program = l.programs_folders();
     l.shared(program);
     l.all
@@ -417,14 +452,16 @@ pub fn macos(w: &Where) -> Vec<Thing> {
         home: None,
         windows: false,
     };
-    const APP: &str = concat!(names::app!(), ".app");
     l.system(JOBS, STARTS);
     l.system("apps-running", APPS);
+    let jobs = w.at("/Library/LaunchDaemons");
     for path in [
-        w.at("/Library/LaunchDaemons")
-            .join(concat!(names::mac_service!(), ".plist")),
+        jobs.join(format!("{}.plist", OLD.mac_service)),
+        jobs.join(format!("{}.plist", NEW.mac_service)),
         w.at("/Library/LaunchAgents")
             .join(concat!(names::mac_app!(), ".plist")),
+        w.at("/Library/LaunchAgents")
+            .join(concat!(names::new_mac_app!(), ".plist")),
     ] {
         l.put("units", STARTS, Is::File(path));
     }
@@ -444,8 +481,8 @@ pub fn macos(w: &Where) -> Vec<Thing> {
     l.data();
     l.system(WINDOW_OPEN, WINDOW);
     l.user(
-        concat!("Library/Application Support/", names::service!()),
-        concat!("Library/Logs/", names::service!()),
+        |c| format!("Library/Application Support/{}", c.folder),
+        |c| format!("Library/Logs/{}", c.folder),
         &[
             concat!("Library/WebKit/", names::mac_app!()),
             concat!("Library/Caches/", names::mac_app!()),
@@ -456,13 +493,28 @@ pub fn macos(w: &Where) -> Vec<Thing> {
                 names::mac_app!(),
                 ".savedState"
             ),
+            concat!("Library/WebKit/", names::new_mac_app!()),
+            concat!("Library/Caches/", names::new_mac_app!()),
+            concat!("Library/HTTPStorages/", names::new_mac_app!()),
+            concat!("Library/Application Support/", names::new_mac_app!()),
+            concat!(
+                "Library/Saved Application State/",
+                names::new_mac_app!(),
+                ".savedState"
+            ),
         ],
     );
     for home in &w.homes {
         l.home = Some(home.clone());
         for name in [
             concat!("Library/Preferences/", names::mac_app!(), ".plist"),
+            concat!("Library/Preferences/", names::new_mac_app!(), ".plist"),
             concat!("Library/HTTPStorages/", names::mac_app!(), ".binarycookies"),
+            concat!(
+                "Library/HTTPStorages/",
+                names::new_mac_app!(),
+                ".binarycookies"
+            ),
         ] {
             l.put("window", WINDOW, Is::File(home.join(name)));
         }
@@ -471,18 +523,20 @@ pub fn macos(w: &Where) -> Vec<Thing> {
         l.home = None;
     }
     l.system("app-dragged", PROGRAM);
-    l.put("program", PROGRAM, Is::Folder(w.config.join(".update")));
-    l.last_of_data();
-    l.put(
-        "program",
-        PROGRAM,
-        Is::Link(
-            w.at("/usr/local/bin").join(names::SERVICE),
-            w.config.clone(),
-        ),
-    );
-    l.put("program", PROGRAM, Is::Folder(w.config.join(APP)));
+    // The old one is in the data folder, whatever that is called by now.
+    let new = w.at("/Library/Application Support").join(NEW.folder);
+    for folder in [&w.config, &new] {
+        l.put("program", PROGRAM, Is::Folder(folder.join(".update")));
+    }
+    l.last_of_data(w.at("/Library/Application Support").join(OLD.folder));
+    for (c, folder) in [(&NEW, &new), (&OLD, &w.config)] {
+        let command = w.at("/usr/local/bin").join(c.service);
+        l.put("program", PROGRAM, Is::Link(command, folder.clone()));
+        let app = folder.join(format!("{}.app", c.app));
+        l.put("program", PROGRAM, Is::Folder(app));
+    }
     l.put("program", PROGRAM, Is::Files(w.config.clone(), &[]));
+    l.put("program", PROGRAM, Is::Files(new, PROGRAM_FILES));
     let program = l.programs_folders();
     l.shared(program);
     l.all
@@ -497,29 +551,31 @@ pub fn windows(w: &Where) -> Vec<Thing> {
     };
     l.system(JOBS, STARTS);
     l.system("registry", STARTS);
-    let menu = w
-        .at("ProgramData/Microsoft/Windows/Start Menu/Programs")
-        .join(concat!(names::app!(), ".lnk"));
-    l.put("units", STARTS, Is::File(menu));
+    let menu = w.at("ProgramData/Microsoft/Windows/Start Menu/Programs");
+    for c in BOTH {
+        let menu = menu.join(format!("{}.lnk", c.app));
+        l.put("units", STARTS, Is::File(menu));
+    }
     l.data();
     l.system(WINDOW_OPEN, WINDOW);
     l.user(
-        concat!("AppData/Local/", names::service!()),
-        concat!("AppData/Local/", names::service!(), "/logs"),
+        |c| format!("AppData/Local/{}", c.folder),
+        |c| format!("AppData/Local/{}/logs", c.folder),
         &[concat!("AppData/Local/", names::mac_app!())],
     );
-    l.last_of_data();
-    let bin = w.at("Program Files").join(names::SERVICE);
-    l.put(
-        "program",
-        PROGRAM,
-        Is::Files(bin.clone(), programs!(concat!(names::tray!(), ".exe"))),
-    );
-    l.put(
-        "program",
-        PROGRAM,
-        Is::Files(bin, programs!(concat!(names::service!(), ".exe"))),
-    );
+    l.last_of_data(w.at("ProgramData").join(OLD.folder));
+    let new = w.at("Program Files").join(NEW.folder);
+    let old = w.at("Program Files").join(OLD.folder);
+    let all: [(&PathBuf, &'static [&'static str]); 5] = [
+        (&new, programs!(concat!(names::new_window!(), ".exe"))),
+        (&new, PROGRAM_FILES),
+        (&new, programs!(concat!(names::new_service!(), ".exe"))),
+        (&old, programs!(concat!(names::tray!(), ".exe"))),
+        (&old, programs!(concat!(names::service!(), ".exe"))),
+    ];
+    for (bin, names) in all {
+        l.put("program", PROGRAM, Is::Files(bin.clone(), names));
+    }
     l.all
 }
 

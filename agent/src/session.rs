@@ -59,6 +59,13 @@ use crate::VERSION;
 /// How often the page is read and the report sent.
 pub const POLL: Duration = Duration::from_secs(5);
 
+/// The service is another version, and this program is to leave for that one. Not
+/// while the computer goes to its new name: the program of the same name is still
+/// this one.
+fn replaces_this(page: &StatusDocument) -> bool {
+    page.replaces_this() && !crate::node::moving::going_on()
+}
+
 /// What one `tick` did.
 pub enum Tick {
     /// Not due: the supervisor advanced and nothing was read.
@@ -363,7 +370,7 @@ impl Backing for Session {
             return Tick::Idle;
         }
         let page = self.link.page();
-        if page.as_ref().is_some_and(StatusDocument::replaces_this) {
+        if page.as_ref().is_some_and(replaces_this) {
             return Tick::VersionChanged;
         }
         let mut report = self.sup.report();
@@ -605,7 +612,7 @@ impl Backing for Watcher {
         self.next_poll = Instant::now() + POLL;
         let page = read_page();
         if let Some(p) = &page {
-            if p.replaces_this() {
+            if replaces_this(p) {
                 return Tick::VersionChanged;
             }
             self.wanted = p.policy.claude_remote_control;
@@ -657,6 +664,7 @@ pub fn run() -> anyhow::Result<()> {
             "on this OS the tray runs the session; `session` is the Linux user unit's entry point"
         );
     }
+    crate::node::moving::persons_move();
     let cfg = config::load_for_user()?;
     if !cfg.role().session {
         anyhow::bail!("this machine's role runs no session");

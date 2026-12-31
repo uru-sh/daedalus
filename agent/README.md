@@ -1062,6 +1062,16 @@ included, for the process started with it alone — a `serve` and
 development knob, which `install` and `uninstall` refuse; its Claude jobs
 get names of their own.
 
+**Under the new name** (phase 16; `src/node/moving/`, off until `ON`), the same
+things are at `/opt/uru/bin/uru{,-window}` and `/var/lib/uru` on Linux,
+`Program Files\Uru` and `ProgramData\Uru` on Windows, and
+`/Library/Application Support/Uru/{Uru.app,data/}` on a Mac. A computer goes
+there by itself: the new service starts beside the old one and waits, the old
+one stops the apps and renames the folder with the key and the data, and the
+new one has two minutes to say that it works. If it does not, the old one goes
+on. A link stays where the folder was. `nix build .#vmtest-move-debian` (and
+`-ubuntu`) cuts the power at every step of it.
+
 ### config.toml
 
 `install` writes the first three keys (and `settings_address` and

@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::systemd::{
-    manager_socket, require_root_and_systemd, session_user, systemctl, user_systemctl, INSTALL_DIR,
-    SERVICE_UNIT, SESSION_UNIT,
+    install_dir, manager_socket, require_root_and_systemd, service_unit_of, session_unit_of,
+    session_user, systemctl, user_systemctl,
 };
+use crate::called::{Called, BOTH};
 use crate::remove::wipe::Why;
 use crate::remove::{list, Goes, System};
 
@@ -27,7 +28,7 @@ impl System for Leaving {
             "lemonade" => super::lemonade::leave(),
             "packages" => return super::packages::gone(),
             "apps-account" => return super::containers::account_gone(),
-            list::WINDOW_OPEN => end(crate::TRAY_EXE),
+            list::WINDOW_OPEN => BOTH.into_iter().try_for_each(|c| end(c, c.window)),
             _ => Err(format!("nothing here removes {id}")),
         }
         .map_err(Why::Failed)
@@ -38,30 +39,38 @@ impl System for Leaving {
 /// not started again.
 fn jobs() -> Result<(), String> {
     require_root_and_systemd("uninstall").map_err(|e| format!("{e:#}"))?;
-    let _ = systemctl(&["disable", "--now", SERVICE_UNIT]);
-    let state = systemctl(&["show", "--property=ActiveState", "--value", SERVICE_UNIT])
-        .map_err(|e| format!("{e:#}"))?;
-    if !["inactive", "failed"].contains(&state.trim()) {
-        return Err(format!("{SERVICE_UNIT} is {}", state.trim()));
+    for unit in BOTH.map(service_unit_of) {
+        let _ = systemctl(&["disable", "--now", &unit]);
+        let state = systemctl(&["show", "--property=ActiveState", "--value", &unit])
+            .map_err(|e| format!("{e:#}"))?;
+        if !["inactive", "failed"].contains(&state.trim()) {
+            return Err(format!("{unit} is {}", state.trim()));
+        }
     }
     let claude = format!("{}.service", crate::core::paths::claude_unit_name());
     for (user, uid) in managers() {
-        let _ = user_systemctl(&user, uid, &["disable", "--now", SESSION_UNIT]);
+        for session in BOTH.map(session_unit_of) {
+            let _ = user_systemctl(&user, uid, &["disable", "--now", &session]);
+        }
         for verb in ["stop", "reset-failed"] {
             let _ = user_systemctl(&user, uid, &[verb, &claude, "claude-session-*.service"]);
         }
     }
-    end(crate::SERVICE_NAME)
+    BOTH.into_iter().try_for_each(|c| end(c, c.service))
 }
 
 /// The files are gone: whoever read them reads again.
 fn units() -> Result<(), String> {
     for (user, uid) in managers() {
         let _ = user_systemctl(&user, uid, &["daemon-reload"]);
-        let _ = user_systemctl(&user, uid, &["reset-failed", SESSION_UNIT]);
+        for session in BOTH.map(session_unit_of) {
+            let _ = user_systemctl(&user, uid, &["reset-failed", &session]);
+        }
     }
     systemctl(&["daemon-reload"]).map_err(|e| format!("{e:#}"))?;
-    let _ = systemctl(&["reset-failed", SERVICE_UNIT]);
+    for unit in BOTH.map(service_unit_of) {
+        let _ = systemctl(&["reset-failed", &unit]);
+    }
     Ok(())
 }
 
@@ -101,8 +110,9 @@ pub(super) fn within(limit: Duration, so: impl Fn() -> bool) -> bool {
 }
 
 /// Every running copy of this program of ours ended, but the one that does it.
-fn end(name: &str) -> Result<(), String> {
-    let exe = Path::new(INSTALL_DIR).join(name);
+fn end(c: &Called, name: &str) -> Result<(), String> {
+    let exe = install_dir(c).join(name);
+
     let mut deleted = exe.clone().into_os_string();
     deleted.push(" (deleted)");
     let deleted = PathBuf::from(deleted);

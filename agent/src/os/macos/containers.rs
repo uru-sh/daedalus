@@ -196,6 +196,11 @@ impl Podman {
         self.linux.running()
     }
 
+    /// The Linux stops, with its apps in it, and does not start by itself.
+    pub fn end(&mut self) -> Result<(), String> {
+        self.linux.end()
+    }
+
     /// Daedalus leaves this Mac (remove/). The files are its list's; with
     /// `keep` the disk is made small first.
     pub fn depart(&mut self, keep: bool) -> Result<(), String> {

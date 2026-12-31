@@ -152,6 +152,9 @@ pub fn file(path: &Path) -> Result<(), Why> {
         Ok(m) if m.is_dir() => Err(Why::Theirs(
             "it is a folder, which Daedalus did not make".into(),
         )),
+        // A link to a folder is a folder's to remove there.
+        #[cfg(windows)]
+        Ok(m) if m.file_type().is_symlink() && std::fs::remove_dir(path).is_ok() => Ok(()),
         _ => match std::fs::remove_file(path) {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(failed(e)),
             _ => Ok(()),

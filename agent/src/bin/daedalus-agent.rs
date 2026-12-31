@@ -99,8 +99,10 @@ fn main() {
             Ok(code) => std::process::exit(code),
             Err(e) => Err(e),
         },
+        // A step of going to the new name (node/moving/), never a person's.
+        "moving" => daedalus_agent::node::moving::verb(rest),
         "version" | "--version" | "-V" => {
-            println!("{} {VERSION}", daedalus_names::SERVICE);
+            println!("{} {VERSION}", daedalus_agent::called::mine().service);
             Ok(())
         }
         "help" | "--help" | "-h" => {
@@ -773,12 +775,12 @@ fn update_cmd(args: &[String]) -> Result<()> {
     match update::check(refused.as_deref(), &want)? {
         None => match &want {
             update::Want::Newest => println!("no newer release than {VERSION}"),
-            update::Want::Pinned(v) => println!("at {v}, the release your home asks for"),
+            _ => println!("at {VERSION}, the release your home asks for"),
         },
         Some(rel) => {
             match &want {
                 update::Want::Newest => println!("newer release: {} ({})", called(&rel), rel.tag),
-                update::Want::Pinned(_) => {
+                _ => {
                     println!(
                         "the release your home asks for: {} ({})",
                         called(&rel),

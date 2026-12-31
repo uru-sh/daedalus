@@ -21,16 +21,16 @@ use windows_service::service_control_handler::{self, ServiceControlHandlerResult
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 use windows_service::{define_windows_service, service_dispatcher};
 
+use crate::called::{mine, Called};
 use crate::core::config::{self, Config};
 use crate::core::paths;
-use crate::{DISPLAY_NAME, SERVICE_NAME, TRAY_EXE};
 
 define_windows_service!(ffi_service_main, service_main);
 
 /// `daedalus-agent run`: hand the process to the dispatcher. Returns when
 /// the service has stopped.
 pub fn run_service() -> Result<()> {
-    service_dispatcher::start(SERVICE_NAME, ffi_service_main)
+    service_dispatcher::start(mine().service, ffi_service_main)
         .context("the Service Control Manager did not accept this process — `run` is for the SCM; use `serve` in a terminal")?;
     Ok(())
 }
@@ -54,7 +54,7 @@ fn serve_under_scm() -> Result<()> {
             _ => ServiceControlHandlerResult::NotImplemented,
         }
     };
-    let status = service_control_handler::register(SERVICE_NAME, handler)?;
+    let status = service_control_handler::register(mine().service, handler)?;
 
     let report = |state: ServiceState, code: u32| {
         let _ = status.set_service_status(ServiceStatus {
@@ -75,25 +75,33 @@ fn serve_under_scm() -> Result<()> {
     };
 
     report(ServiceState::Running, 0);
+    if !crate::node::moving::my_turn(&stop) {
+        report(ServiceState::Stopped, 0);
+        return Ok(());
+    }
     // The Start menu entry: made at install, and here for a machine an
     // update brought to a version that has one.
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::thread::Builder::new()
             .name("start-menu".into())
-            .spawn(move || start_menu_ensure(&exe.with_file_name(TRAY_EXE)));
+            .spawn(move || start_menu_ensure(mine(), &exe.with_file_name(window_file(mine()))));
     }
     let outcome = crate::service::agent_main(stop, false);
     report(ServiceState::Stopped, if outcome.is_ok() { 0 } else { 1 });
     outcome
 }
 
+pub(super) fn window_file(c: &Called) -> String {
+    Called::file(c.window)
+}
+
 /// Where the service runs from: `%ProgramFiles%\daedalus-agent`, where
 /// install.ps1 puts it.
-fn install_dir() -> std::path::PathBuf {
+pub(super) fn install_dir(c: &Called) -> std::path::PathBuf {
     std::env::var_os("ProgramFiles")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| r"C:\Program Files".into())
-        .join("daedalus-agent")
+        .join(c.folder)
 }
 
 /// This binary, as the service is registered at: refused unless it runs
@@ -102,7 +110,7 @@ fn install_dir() -> std::path::PathBuf {
 /// nobody else — LocalSystem runs whatever is there, at every boot.
 fn installed_exe() -> Result<std::path::PathBuf> {
     let exe = std::env::current_exe().context("locating this binary")?;
-    let dir = install_dir();
+    let dir = install_dir(mine());
     let here = std::fs::canonicalize(&exe).context("locating this binary")?;
     let canonical = std::fs::canonicalize(&dir).ok();
     if canonical.is_none() || here.parent() != canonical.as_deref() {
@@ -116,7 +124,7 @@ fn installed_exe() -> Result<std::path::PathBuf> {
     let exe = dir.join(here.file_name().context("this binary has no name")?);
     super::acl::check_admins_alone_write(&dir)?;
     super::acl::check_admins_alone_write(&exe)?;
-    let tray = dir.join(TRAY_EXE);
+    let tray = dir.join(window_file(mine()));
     if tray.exists() {
         super::acl::check_admins_alone_write(&tray)?;
     }
@@ -128,7 +136,59 @@ fn installed_exe() -> Result<std::path::PathBuf> {
 /// machine updates the binary path (the installer copies a new exe to the
 /// same place), leaves config.toml alone, and makes sure the service runs.
 pub fn install(cfg: &Config) -> Result<()> {
+    let c = mine();
     let exe = installed_exe()?;
+    crate::node::moving::may_install()?;
+    let service = register(c)?;
+
+    let path = config::write_for_install(cfg)?;
+    println!("config at {}", path.display());
+
+    // SYSTEM and Administrators own the data; Users read it (private.rs).
+    let mut dirs = vec![paths::config_dir()];
+    if !dirs.contains(&paths::data_dir()) {
+        dirs.push(paths::data_dir());
+    }
+    for dir in dirs {
+        super::protect_data_dir(&dir)
+            .with_context(|| format!("setting the DACL of {}", dir.display()))?;
+        println!(
+            "{}: SYSTEM and Administrators full control, Users read",
+            dir.display()
+        );
+    }
+
+    let state = service
+        .query_status()
+        .context("querying the service")?
+        .current_state;
+    if state == ServiceState::Running {
+        println!("service already running; stop and start it to pick up a new binary");
+    } else {
+        service.start::<&str>(&[]).context("starting the service")?;
+        println!("service started");
+    }
+
+    let tray = exe.with_file_name(window_file(c));
+    if tray.exists() {
+        tray_register(c, &tray)?;
+        start_menu_ensure(c, &tray);
+        tray_start(&tray);
+        println!("tray registered for every logon and started");
+    } else {
+        println!(
+            "no {} beside the service; the tray is not registered",
+            tray.display()
+        );
+    }
+    println!("status: {} status", c.service);
+    Ok(())
+}
+
+/// The service registered at its place, with its recovery, and not started.
+pub(super) fn register(c: &Called) -> Result<windows_service::service::Service> {
+    let exe = install_dir(c).join(Called::file(c.service));
+    let name = c.service;
     let manager = ServiceManager::local_computer(
         None::<&str>,
         ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
@@ -136,8 +196,8 @@ pub fn install(cfg: &Config) -> Result<()> {
     .context("opening the Service Control Manager — run this from an administrator shell")?;
 
     let info = ServiceInfo {
-        name: OsString::from(SERVICE_NAME),
-        display_name: OsString::from(DISPLAY_NAME),
+        name: OsString::from(name),
+        display_name: OsString::from(c.app),
         service_type: ServiceType::OWN_PROCESS,
         start_type: ServiceStartType::AutoStart,
         error_control: ServiceErrorControl::Normal,
@@ -152,19 +212,19 @@ pub fn install(cfg: &Config) -> Result<()> {
         | ServiceAccess::STOP
         | ServiceAccess::CHANGE_CONFIG;
 
-    let service = match manager.open_service(SERVICE_NAME, access) {
+    let service = match manager.open_service(name, access) {
         Ok(existing) => {
             existing
                 .change_config(&info)
                 .context("updating the service's configuration")?;
-            println!("service {SERVICE_NAME} already registered; configuration refreshed");
+            println!("service {name} already registered; configuration refreshed");
             existing
         }
         Err(_) => {
             let s = manager
                 .create_service(&info, access)
                 .context("creating the service")?;
-            println!("service {SERVICE_NAME} registered as {}", exe.display());
+            println!("service {name} registered as {}", exe.display());
             s
         }
     };
@@ -199,46 +259,7 @@ pub fn install(cfg: &Config) -> Result<()> {
     service
         .set_failure_actions_on_non_crash_failures(true)
         .context("counting non-zero exits as failures")?;
-
-    let path = config::write_for_install(cfg)?;
-    println!("config at {}", path.display());
-
-    // SYSTEM and Administrators own the data; Users read it (private.rs).
-    let mut dirs = vec![paths::config_dir()];
-    if !dirs.contains(&paths::data_dir()) {
-        dirs.push(paths::data_dir());
-    }
-    for dir in dirs {
-        super::protect_data_dir(&dir)
-            .with_context(|| format!("setting the DACL of {}", dir.display()))?;
-        println!(
-            "{}: SYSTEM and Administrators full control, Users read",
-            dir.display()
-        );
-    }
-
-    let state = service
-        .query_status()
-        .context("querying the service")?
-        .current_state;
-    if state == ServiceState::Running {
-        println!("service already running; stop and start it to pick up a new binary");
-    } else {
-        service.start::<&str>(&[]).context("starting the service")?;
-        println!("service started");
-    }
-
-    let tray = exe.with_file_name(TRAY_EXE);
-    if tray.exists() {
-        tray_register(&tray)?;
-        start_menu_ensure(&tray);
-        tray_start(&tray);
-        println!("tray registered for every logon and started");
-    } else {
-        println!("no {TRAY_EXE} beside the service; the tray is not registered");
-    }
-    println!("status: daedalus-agent status");
-    Ok(())
+    Ok(service)
 }
 
 // ── the tray ───────────────────────────────────────────────────────────────
@@ -248,7 +269,6 @@ pub fn install(cfg: &Config) -> Result<()> {
 // desktop's user rather than as the administrator running `install`.
 
 pub(super) const RUN_KEY: &str = r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run";
-pub(super) const RUN_VALUE: &str = daedalus_names::TRAY;
 
 /// One of Windows' own tools (`system_tool`), with a deadline (exec.rs).
 pub(super) fn system_command(tool: &str, args: &[&str]) -> Result<String> {
@@ -260,20 +280,20 @@ pub(super) fn system_command(tool: &str, args: &[&str]) -> Result<String> {
         .map_err(|e| anyhow::anyhow!("{tool} {}: {e}", args.join(" ")))
 }
 
-fn tray_register(tray: &std::path::Path) -> Result<()> {
+pub(super) fn tray_register(c: &Called, tray: &std::path::Path) -> Result<()> {
     let value = format!("\"{}\"", tray.display());
     system_command(
         "reg.exe",
         &[
-            "add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/d", &value, "/f",
+            "add", RUN_KEY, "/v", c.window, "/t", "REG_SZ", "/d", &value, "/f",
         ],
     )
     .map(drop)
 }
 
 /// Every tray ended, whoever runs it.
-fn kill_trays() {
-    let _ = system_command("taskkill.exe", &["/IM", TRAY_EXE, "/F"]);
+pub(super) fn kill_trays(c: &Called) {
+    let _ = system_command("taskkill.exe", &["/IM", &window_file(c), "/F"]);
 }
 
 fn tray_start(tray: &std::path::Path) {
@@ -318,7 +338,7 @@ pub fn interactive_user() -> bool {
 /// on the new binary (Claude runs on in its detached jobs). A tray in
 /// another session comes back at its user's next logon.
 pub fn restart_desktop_side() {
-    kill_trays();
+    kill_trays(mine());
     std::thread::sleep(Duration::from_secs(1));
     match launch_tray_or_session() {
         Ok(()) => tracing::info!("tray restarted on the new version"),
@@ -333,9 +353,9 @@ pub const WATCHES_TRAY: bool = true;
 /// environment. Err when nobody is logged on, or the token is refused.
 pub fn launch_tray_or_session() -> Result<()> {
     let exe = std::env::current_exe().context("locating this binary")?;
-    let tray = exe.with_file_name(TRAY_EXE);
+    let tray = exe.with_file_name(window_file(mine()));
     if !tray.exists() {
-        bail!("no {TRAY_EXE} beside the service");
+        bail!("no {} beside the service", tray.display());
     }
     let child = as_console_user(&format!("\"{}\"", tray.display()))
         .context("starting the tray as the console user")?;
@@ -456,19 +476,20 @@ pub fn as_console_user(cmdline: &str) -> Result<ConsoleChild> {
 // which opens the window, or asks the running app to.
 // With the tray icon hidden it is the way back in.
 
-fn start_menu_entry() -> std::path::PathBuf {
+pub(super) fn start_menu_entry(c: &Called) -> std::path::PathBuf {
     std::env::var_os("ProgramData")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| r"C:\ProgramData".into())
         .join(r"Microsoft\Windows\Start Menu\Programs")
-        .join(format!("{DISPLAY_NAME}.lnk"))
+        .join(format!("{}.lnk", c.app))
 }
 
 /// The entry made when it is not there, by Windows PowerShell's shell
 /// object; the paths ride the environment, so nothing in them is
 /// PowerShell. A failure is logged and leaves the tray as it was.
-fn start_menu_ensure(tray: &std::path::Path) {
-    let lnk = start_menu_entry();
+pub(super) fn start_menu_ensure(c: &Called, tray: &std::path::Path) {
+    let lnk = start_menu_entry(c);
+
     if lnk.exists() || !tray.exists() {
         return;
     }

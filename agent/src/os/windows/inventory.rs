@@ -18,7 +18,12 @@ use crate::node::inventory::starts::{self, Start};
 use crate::node::inventory::Found;
 
 /// The service `install` registers, and the app it starts at a sign-in.
-pub const OURS: &[&str] = &[crate::SERVICE_NAME, daedalus_names::TRAY];
+pub const OURS: &[&str] = &[
+    daedalus_names::SERVICE,
+    daedalus_names::TRAY,
+    daedalus_names::NEW_SERVICE,
+    daedalus_names::NEW_WINDOW,
+];
 
 const WITHIN: Duration = Duration::from_secs(4);
 const SERVICES: &str = r"HKLM\SYSTEM\CurrentControlSet\Services";

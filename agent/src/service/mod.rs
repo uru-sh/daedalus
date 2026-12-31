@@ -71,8 +71,18 @@ pub fn instance_lock_path() -> PathBuf {
 /// that stands in for it (`update --apply`); a `serve` in a terminal is
 /// its user's, and keeps its files.
 pub fn take_instance_lock(private: bool) -> std::io::Result<Option<std::fs::File>> {
-    let path = instance_lock_path();
     let _ = std::fs::create_dir_all(paths::data_dir());
+    lock_in(&paths::data_dir(), private)
+}
+
+/// The same, where the data is at this moment: it moves (node/moving/). A folder
+/// that is not there is an error, and never made.
+pub fn lock_now() -> std::io::Result<Option<std::fs::File>> {
+    lock_in(&paths::data_dir_now(), true)
+}
+
+fn lock_in(dir: &std::path::Path, private: bool) -> std::io::Result<Option<std::fs::File>> {
+    let path = dir.join("agent.lock");
     if private && !path.exists() {
         let _ = os::create_private(&path);
     }
@@ -337,6 +347,7 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
     let mut probation = Probation::new(&start, shared.started);
     let mut hold = HoldKeeper::default();
     let mut tray = TrayWatchdog::new(shared.started);
+    let mut settling = crate::node::moving::Settling::new();
     let mut failed_probation = false;
     while !stop.is_stopped() {
         if probation.tick(doors.local.up_for(), &shared) {
@@ -353,7 +364,10 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
         if role.keep_awake {
             hold.follow(shared.settings.policy().awake_hold, &shared);
         }
-        tray.tick(&shared);
+        // Until this one is alone, the window of the other is there.
+        if !settling.tick(doors.local.up_for(), &shared) {
+            tray.tick(&shared);
+        }
         stop.wait(TICK);
     }
     tracing::info!("stopping");

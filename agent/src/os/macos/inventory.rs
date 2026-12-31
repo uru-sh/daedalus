@@ -6,7 +6,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::super::unix;
-use super::{launchd, operator_uid};
+use super::operator_uid;
 use crate::exec::{self, Text};
 use crate::node::inventory::dns::{self, Server};
 use crate::node::inventory::firewall::{self, Firewall};
@@ -18,7 +18,12 @@ use crate::node::inventory::starts::{self, Start};
 use crate::node::inventory::Found;
 
 /// The jobs `install` registers.
-pub const OURS: &[&str] = &[launchd::DAEMON_LABEL, launchd::TRAY_LABEL];
+pub const OURS: &[&str] = &[
+    daedalus_names::MAC_SERVICE,
+    daedalus_names::NEW_MAC_SERVICE,
+    daedalus_names::MAC_APP,
+    daedalus_names::NEW_MAC_APP,
+];
 
 const WITHIN: Duration = Duration::from_secs(4);
 

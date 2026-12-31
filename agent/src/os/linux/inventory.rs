@@ -8,7 +8,9 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::super::unix;
-use super::{operator_uid, read, systemd};
+use daedalus_names as names;
+
+use super::{operator_uid, read};
 use crate::exec::{self, locate, Text};
 use crate::node::inventory::dns::{self, Server};
 use crate::node::inventory::firewall::{self, Firewall, Rule, State};
@@ -20,8 +22,14 @@ use crate::node::inventory::starts::{self, Start, When};
 use crate::node::inventory::Found;
 
 /// The services `install` registers, and the app it starts at a sign-in.
-pub const OURS: &[&str] = &[systemd::SERVICE_UNIT, systemd::SESSION_UNIT, TRAY];
-const TRAY: &str = concat!(daedalus_names::tray!(), ".desktop");
+pub const OURS: &[&str] = &[
+    concat!(names::service!(), ".service"),
+    concat!(names::service!(), "-session.service"),
+    concat!(names::tray!(), ".desktop"),
+    concat!(names::new_service!(), ".service"),
+    concat!(names::new_service!(), "-session.service"),
+    concat!(names::new_window!(), ".desktop"),
+];
 
 const WITHIN: Duration = Duration::from_secs(4);
 

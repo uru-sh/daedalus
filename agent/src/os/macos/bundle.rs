@@ -30,43 +30,57 @@ use std::process::Command;
 
 use anyhow::{bail, Context, Result};
 
+use crate::called::{mine, Called, BOTH, NEW, OLD};
 use crate::node::update::Slot;
 
-pub const APP_NAME: &str = concat!(daedalus_names::app!(), ".app");
-/// The bundle's identifier: the menu bar app's, its main executable.
-pub const BUNDLE_ID: &str = super::launchd::TRAY_LABEL;
-/// The service executable's signing identifier, fixed forever: launchd's
-/// and Background Task Management's records key on it.
-pub const SERVICE_ID: &str = super::launchd::DAEMON_LABEL;
 /// The Developer ID team that signs every release.
 pub const TEAM_ID: &str = daedalus_names::APPLE_TEAM;
-/// Where a user drags the app from the disk image.
-pub const APPLICATIONS_COPY: &str = concat!("/Applications/", daedalus_names::app!(), ".app");
+pub fn app_name(c: &Called) -> String {
+    format!("{}.app", c.app)
+}
 
-/// The folder the canonical bundle lives in: the data directory's default
-/// place, fixed — `data_dir` and `DAEDALUS_AGENT_DATA_DIR` move state, never
-/// what launchd runs.
+/// Where a user drags the app from the disk image.
+pub fn applications_copy(c: &Called) -> PathBuf {
+    Path::new("/Applications").join(app_name(c))
+}
+
+/// The folder the canonical bundle lives in, fixed: `data_dir` and
+/// `DAEDALUS_AGENT_DATA_DIR` move state, never what launchd runs.
 pub fn home() -> PathBuf {
-    super::default_data_dir()
+    super::home_of(mine())
 }
 
 pub fn canonical() -> PathBuf {
-    home().join(APP_NAME)
+    canonical_of(mine())
+}
+
+pub fn canonical_of(c: &Called) -> PathBuf {
+    super::home_of(c).join(app_name(c))
 }
 
 pub fn slot() -> Slot {
+    slot_of(mine())
+}
+
+pub fn slot_of(c: &Called) -> Slot {
     Slot {
-        live: canonical(),
-        work: home().join(".update"),
+        live: canonical_of(c),
+        work: super::home_of(c).join(".update"),
     }
 }
 
+/// Whose names the programs in a bundle have: the bundle's own.
+fn called(app: &Path) -> &'static Called {
+    let new = app.file_name() == Some(OsStr::new(&app_name(&NEW)));
+    BOTH[usize::from(new)]
+}
+
 pub fn service_exe(app: &Path) -> PathBuf {
-    app.join("Contents/MacOS").join(crate::SERVICE_NAME)
+    app.join("Contents/MacOS").join(called(app).service)
 }
 
 pub fn tray_exe(app: &Path) -> PathBuf {
-    app.join("Contents/MacOS").join(crate::TRAY_EXE)
+    app.join("Contents/MacOS").join(called(app).window)
 }
 
 /// The bundle this executable runs from, links resolved; None outside one
@@ -171,7 +185,7 @@ pub fn stage_copy(src: &Path, slot: &Slot) -> Result<PathBuf> {
 /// Whether the copy in /Applications should be replaced by the running
 /// bundle: it is ours, and older.
 fn dragged_is_stale(dragged: &Info, running: &Info) -> bool {
-    dragged.id == BUNDLE_ID && running.id == BUNDLE_ID && dragged.version < running.version
+    dragged.id == running.id && running.id == mine().mac_app && dragged.version < running.version
 }
 
 /// The copy in /Applications brought up to the running bundle's version.
@@ -183,23 +197,31 @@ fn dragged_is_stale(dragged: &Info, running: &Info) -> bool {
 /// A link or anything that is not our bundle is left alone. Returns
 /// whether it replaced the copy.
 pub fn refresh_dragged(running: &Path) -> Result<bool> {
-    let dragged = Path::new(APPLICATIONS_COPY);
+    // The one of the old name goes when this has the new one.
+    let was = applications_copy(&OLD);
+    let to = applications_copy(mine());
+    let dragged = match to.exists() {
+        true => to.as_path(),
+        false => was.as_path(),
+    };
     let Ok(meta) = std::fs::symlink_metadata(dragged) else {
         return Ok(false);
     };
     if !meta.is_dir() {
         return Ok(false);
     }
-    let (Ok(old), mine) = (info(dragged), info(running)?) else {
+    let (Ok(old), new) = (info(dragged), info(running)?) else {
         return Ok(false);
     };
-    if !dragged_is_stale(&old, &mine) {
+    let other = dragged != to && old.id == OLD.mac_app;
+    if !other && !dragged_is_stale(&old, &new) {
         return Ok(false);
     }
     let parent = dragged.parent().context("/Applications")?;
     let pid = std::process::id();
-    let fresh = parent.join(format!(".{APP_NAME}.new-{pid}"));
-    let aside = parent.join(format!(".{APP_NAME}.old-{pid}"));
+    let name = app_name(called(&to));
+    let fresh = parent.join(format!(".{name}.new-{pid}"));
+    let aside = parent.join(format!(".{name}.old-{pid}"));
     for p in [&fresh, &aside] {
         if std::fs::symlink_metadata(p).is_ok() {
             std::fs::remove_dir_all(p).with_context(|| format!("removing {}", p.display()))?;
@@ -211,17 +233,17 @@ pub fn refresh_dragged(running: &Path) -> Result<bool> {
         let _ = std::fs::remove_dir_all(&fresh);
         return Err(e).with_context(|| format!("moving {} aside", dragged.display()));
     }
-    if let Err(e) = std::fs::rename(&fresh, dragged) {
+    if let Err(e) = std::fs::rename(&fresh, &to) {
         let _ = std::fs::rename(&aside, dragged);
         let _ = std::fs::remove_dir_all(&fresh);
-        return Err(e).with_context(|| format!("placing {}", dragged.display()));
+        return Err(e).with_context(|| format!("placing {}", to.display()));
     }
     let _ = std::fs::remove_dir_all(&aside);
     Ok(true)
 }
 
-/// The downloaded archive unpacked into the slot's stage: it must hold
-/// `APP_NAME` and nothing else. Returns where.
+/// The downloaded archive unpacked into the slot's stage: it must hold the
+/// slot's app and nothing else. Returns where.
 pub fn stage_archive(zip: &Path, slot: &Slot) -> Result<PathBuf> {
     let dst = slot.fresh_stage()?;
     let stage = dst.parent().context("the stage has a directory")?;
@@ -239,8 +261,8 @@ pub fn stage_archive(zip: &Path, slot: &Slot) -> Result<PathBuf> {
         .flatten()
         .map(|e| e.file_name())
         .collect();
-    if names != [OsStr::new(APP_NAME)] {
-        bail!("the archive holds {names:?}, not {APP_NAME} alone");
+    if names != [dst.file_name().unwrap_or_default()] {
+        bail!("the archive holds {names:?}, not {} alone", dst.display());
     }
     Ok(dst)
 }
@@ -293,9 +315,10 @@ pub fn seal(app: &Path) -> Result<()> {
 /// signature whole and our team's, with the fixed identifiers.
 pub fn check(app: &Path, want: &semver::Version, signed: bool) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
+    let c = called(app);
     let i = info(app)?;
-    if i.id != BUNDLE_ID {
-        bail!("the bundle is {}, not {BUNDLE_ID}", i.id);
+    if i.id != c.mac_app {
+        bail!("the bundle is {}, not {}", i.id, c.mac_app);
     }
     if i.version != *want {
         bail!("the bundle says {}, not {want}", i.version);
@@ -319,8 +342,8 @@ pub fn check(app: &Path, want: &semver::Version, signed: bool) -> Result<()> {
         )
         .context("the bundle's signature")?;
         for (path, id) in [
-            (app.to_path_buf(), BUNDLE_ID),
-            (service_exe(app), SERVICE_ID),
+            (app.to_path_buf(), c.mac_app),
+            (service_exe(app), c.mac_service),
         ] {
             let req = format!("={}", requirement(id));
             run(
@@ -355,10 +378,10 @@ mod tests {
             id: id.to_string(),
             version: semver::Version::parse(v).unwrap(),
         };
-        let running = at(BUNDLE_ID, "0.38.2");
-        assert!(dragged_is_stale(&at(BUNDLE_ID, "0.34.0"), &running));
-        assert!(!dragged_is_stale(&at(BUNDLE_ID, "0.38.2"), &running));
-        assert!(!dragged_is_stale(&at(BUNDLE_ID, "0.39.0"), &running));
+        let running = at(OLD.mac_app, "0.38.2");
+        assert!(dragged_is_stale(&at(OLD.mac_app, "0.34.0"), &running));
+        assert!(!dragged_is_stale(&at(OLD.mac_app, "0.38.2"), &running));
+        assert!(!dragged_is_stale(&at(OLD.mac_app, "0.39.0"), &running));
         assert!(!dragged_is_stale(
             &at("com.example.other", "0.1.0"),
             &running
@@ -387,7 +410,7 @@ mod tests {
 
     #[test]
     fn the_requirement_names_our_team_and_the_identifier() {
-        let r = requirement(SERVICE_ID);
+        let r = requirement(OLD.mac_service);
         assert!(r.starts_with("anchor apple generic"));
         assert!(r.contains("leaf[subject.OU] = \"H8M3SN9RDZ\""));
         assert!(r.ends_with("identifier \"me.toscanini.daedalus-agent\""));
@@ -397,7 +420,7 @@ mod tests {
 
     fn fake_app(root: &Path, id: &str, version: &str, says: &str) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
-        let app = root.join(APP_NAME);
+        let app = root.join(app_name(&OLD));
         std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
         std::fs::write(
             app.join("Contents/Info.plist"),
@@ -421,11 +444,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("daedalus-bundle-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let v = semver::Version::parse("0.24.0").unwrap();
-        let app = fake_app(&root, BUNDLE_ID, "0.24.0", "0.24.0");
+        let app = fake_app(&root, OLD.mac_app, "0.24.0", "0.24.0");
         assert_eq!(
             info(&app).unwrap(),
             Info {
-                id: BUNDLE_ID.into(),
+                id: OLD.mac_app.into(),
                 version: v.clone()
             }
         );
@@ -433,7 +456,7 @@ mod tests {
         // Another version than asked for, in the plist or from the binary.
         assert!(check(&app, &semver::Version::parse("0.24.1").unwrap(), false).is_err());
         let _ = std::fs::remove_dir_all(&root);
-        let app = fake_app(&root, BUNDLE_ID, "0.24.0", "0.23.1");
+        let app = fake_app(&root, OLD.mac_app, "0.24.0", "0.23.1");
         assert!(check(&app, &v, false).is_err());
         // Another bundle altogether.
         let _ = std::fs::remove_dir_all(&root);
@@ -441,7 +464,7 @@ mod tests {
         assert!(check(&app, &v, false).is_err());
         // An executable that is a link: never sealed.
         let _ = std::fs::remove_dir_all(&root);
-        let app = fake_app(&root, BUNDLE_ID, "0.24.0", "0.24.0");
+        let app = fake_app(&root, OLD.mac_app, "0.24.0", "0.24.0");
         std::fs::remove_file(tray_exe(&app)).unwrap();
         std::os::unix::fs::symlink("/tmp/anything", tray_exe(&app)).unwrap();
         assert!(no_links(&app).is_err());

@@ -1,10 +1,10 @@
 //! What the menu says, as pure rows: the header, the switches and the note
 //! under them, the updates row.
+use daedalus_agent::called::mine;
 use daedalus_agent::claude::{ClaudeState, Report};
 use daedalus_agent::core::status::StatusDocument;
 use daedalus_agent::link::{LinkState, LinkStatus};
 use daedalus_agent::node::settings::{Key, Via, View};
-use daedalus_agent::DISPLAY_NAME;
 
 /// The hour and minute of a timestamp.
 fn clock(ts: &str) -> &str {
@@ -122,7 +122,7 @@ pub fn header(
     if !p.settings.failed.is_empty() {
         return h(Dot::Amber, "A setting was not applied");
     }
-    h(Dot::Green, &format!("{DISPLAY_NAME} is connected"))
+    h(Dot::Green, &format!("{} is connected", mine().app))
 }
 
 /// The header for a machine that has not joined the box.

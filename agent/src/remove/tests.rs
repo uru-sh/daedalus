@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use super::list::{linux, macos, windows, Is, Thing, Where, MADE, MARKER, WINDOW_OPEN};
 use super::wipe::{self, Why};
 use super::{go, look, marker, note_made_at, Choice, Goes, Outcome, System};
+use crate::called::{Called, NEW, OLD};
 
 thread_local! {
     /// The line of the list before which the power goes.
@@ -85,13 +86,23 @@ const RECORD: &str =
     r#"{"folders":{"/var/lib/uru-apps/apps/notes/data":{"app":"notes","owner":null}}}"#;
 
 fn disk(which: &str) -> Disk {
+    disk_of(which, &OLD)
+}
+
+/// One that goes by `c`: with `NEW` it came from the old name (node/moving/).
+fn disk_of(which: &str, c: &Called) -> Disk {
     let dir = Folder::new();
     let root = dir.0.clone();
-    let (list, config, homes): (List, &str, _) = match which {
-        "linux" => (linux, "var/lib/daedalus-agent", "home"),
-        "macos" => (macos, "Library/Application Support/daedalus-agent", "Users"),
-        _ => (windows, "ProgramData/daedalus-agent", "Users"),
+    let (list, parent, homes): (List, &str, _) = match which {
+        "linux" => (linux, "var/lib", "home"),
+        "macos" => (macos, "Library/Application Support", "Users"),
+        _ => (windows, "ProgramData", "Users"),
     };
+    let named = |c: &Called| match which {
+        "linux" => root.join(parent).join(c.service),
+        _ => root.join(parent).join(c.folder),
+    };
+    let config = named(c);
     let homes: Vec<PathBuf> = ["ada", "bob"].map(|n| root.join(homes).join(n)).into();
     // Ada's folders were there before; Bob's home has nothing yet.
     for d in [
@@ -120,8 +131,8 @@ fn disk(which: &str) -> Disk {
     write(&homes[0].join(".local/bin").join(codex), "hers");
     std::fs::create_dir_all(&homes[1]).unwrap();
     let mut w = Where {
-        config: root.join(config),
-        data: root.join(config),
+        config: config.clone(),
+        data: config.clone(),
         root: root.clone(),
         homes,
         home: false,
@@ -142,6 +153,10 @@ fn disk(which: &str) -> Disk {
         assert!(!w.made.is_empty());
     }
     disk.w = w;
+    if c.is_new() {
+        std::fs::create_dir_all(&config).unwrap();
+        std::os::unix::fs::symlink(&config, named(&OLD)).unwrap();
+    }
     disk.install();
     assert!(disk.all().is_superset(&before));
     std::fs::write(
@@ -173,6 +188,11 @@ fn put_codex(root: &Path, bin: &Path, windows: bool) {
     spot.put(tool, system, "1.0.0", over, &mut hands).unwrap();
 }
 
+/// A path with one of our two names in it.
+fn named_ours(path: &str) -> bool {
+    ["aedalus", "uru", "Uru"].iter().any(|n| path.contains(n))
+}
+
 impl Disk {
     fn things(&self) -> Vec<Thing> {
         (self.list)(&self.w)
@@ -184,6 +204,8 @@ impl Disk {
             match &t.is {
                 Is::File(p) if p.ends_with(MARKER) || p.ends_with(MADE) => {}
                 Is::File(p) => write(p, "ours"),
+                // The one a move left is there.
+                Is::Link(p, into) if std::fs::read_link(p).is_ok_and(|to| to == *into) => {}
                 Is::Link(p, into) => {
                     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
                     let _ = std::fs::remove_file(p);
@@ -238,9 +260,7 @@ impl Disk {
                 for a in p.ancestors().skip(1) {
                     if let Ok(a) = a.strip_prefix(&self.w.root) {
                         let a = a.display().to_string();
-                        let own = a.contains("daedalus")
-                            || a == "var/lib/uru-apps"
-                            || self.w.made.iter().any(|m| m.ends_with(&a));
+                        let own = named_ours(&a) || self.w.made.iter().any(|m| m.ends_with(&a));
                         if !a.is_empty() && !own {
                             all.insert(a);
                         }
@@ -271,7 +291,7 @@ impl Disk {
         let empty = |p: &String| {
             let at = self.w.root.join(p);
             let home = self.w.homes.iter().any(|h| at.starts_with(h));
-            home && !p.contains("aedalus") && at.is_dir()
+            home && !named_ours(p) && at.is_dir()
         };
         left.filter(|p| !empty(p)).collect()
     }
@@ -284,6 +304,18 @@ fn everything_leaves_what_was_there_before_and_nothing_else() {
     for which in SYSTEMS {
         let d = disk(which);
         assert!(d.left().len() > 30, "{which}");
+        let out = d.go(Choice::Everything, &mut Fake::default()).unwrap();
+        assert_eq!(out, Outcome::default(), "{which}");
+        assert_eq!(d.left(), Vec::<String>::new(), "{which}");
+        assert!(d.before().is_subset(&d.all()), "{which}: a person's went");
+    }
+}
+
+/// Under its new name, with a link where its folder was: both go.
+#[test]
+fn a_computer_that_moved_is_as_empty_after() {
+    for which in SYSTEMS {
+        let d = disk_of(which, &NEW);
         let out = d.go(Choice::Everything, &mut Fake::default()).unwrap();
         assert_eq!(out, Outcome::default(), "{which}");
         assert_eq!(d.left(), Vec::<String>::new(), "{which}");

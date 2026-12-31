@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use anyhow::Result;
+use daedalus_agent::node::moving;
 use tauri::menu::Menu;
 use tauri::{AppHandle, Wry};
 
@@ -64,7 +65,7 @@ pub fn open(target: &str) {
 /// starts it until the next logon.
 pub fn relaunch() {
     if let Ok(exe) = std::env::current_exe() {
-        let _ = std::process::Command::new(exe).spawn();
+        let _ = std::process::Command::new(moving::again(exe)).spawn();
     }
 }
 

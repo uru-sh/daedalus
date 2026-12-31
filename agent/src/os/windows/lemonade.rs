@@ -286,7 +286,7 @@ pub fn log_path(found: &Found) -> PathBuf {
         .is_none_or(|i| i.scope == ProviderInstallScope::User);
     let user_logs = found.console.as_ref().filter(|_| per_user).and_then(|c| {
         user_env(&c.sid, "LOCALAPPDATA")
-            .map(|d| PathBuf::from(d).join(crate::SERVICE_NAME).join("logs"))
+            .map(|d| crate::node::moving::persons(&PathBuf::from(d), |c| c.folder).join("logs"))
     });
     match user_logs {
         Some(dir) => {

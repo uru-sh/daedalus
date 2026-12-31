@@ -98,7 +98,7 @@ fn what_is_not_to_be_trusted_is_thrown_away_and_said() {
     let good = by(&[1], &text("2026-05-10", "2026-08-08"));
     let changed = [&by(&[1], &newer)[..], b" "].concat();
     let release = {
-        let what = [crate::node::update::MANIFEST_CONTEXT, newer.as_bytes()].concat();
+        let what = [crate::node::update::words().context, newer.as_bytes()].concat();
         let line = hex::encode(key(1).sign(&what).to_bytes());
         format!("{line}\n\n{newer}").into_bytes()
     };

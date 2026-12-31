@@ -1,10 +1,9 @@
 //! Daedalus taken off a Mac (remove/): what launchd and macOS hold of it.
 
-use std::path::{Path, PathBuf};
-
 use super::bundle;
-use super::launchd::{account_of_uid, is_root, launchctl_timeout, DAEMON_LABEL, TRAY_LABEL};
-use crate::jobs::{launchd_label, loaded_jobs};
+use super::launchd::{account_of_uid, daemon_target, is_root, launchctl_timeout};
+use crate::called::{Called, BOTH, NEW, OLD};
+use crate::jobs::{launchd_label_of, loaded_jobs};
 use crate::remove::wipe::{self, Why};
 use crate::remove::{list, System};
 
@@ -25,7 +24,7 @@ impl System for Leaving {
 }
 
 /// A job ended and unloaded. One that is not loaded is that already.
-fn bootout(target: &str) -> Result<(), String> {
+pub(super) fn bootout(target: &str) -> Result<(), String> {
     let _ = launchctl_timeout(&["bootout", target], 60);
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
     loop {
@@ -60,8 +59,12 @@ fn jobs() -> Result<(), String> {
     unsafe {
         libc::setsid();
     }
-    bootout(&format!("system/{DAEMON_LABEL}"))?;
-    everybodys(&launchd_label("runner-"))
+    // The new one first: while the old one hands over, it would take the turn.
+    for c in [&NEW, &OLD] {
+        bootout(&daemon_target(c))?;
+    }
+    BOTH.iter()
+        .try_for_each(|c| everybodys(&launchd_label_of(c, "runner-")))
 }
 
 /// The jobs whose label begins so, of everybody who is signed in.
@@ -92,23 +95,32 @@ fn people() -> Vec<u32> {
 /// The window and its menu, then the Claude it started: it would start it
 /// again.
 fn window() -> Result<(), String> {
+    BOTH.iter().try_for_each(|c| windows_and_claude(c))
+}
+
+pub(super) fn windows_and_claude(c: &Called) -> Result<(), String> {
     for uid in people() {
-        bootout(&format!("gui/{uid}/{TRAY_LABEL}"))?;
+        bootout(&format!("gui/{uid}/{}", c.mac_app))?;
     }
-    // One opened by hand is no job.
+    window_of(c);
+    everybodys(&launchd_label_of(
+        c,
+        &crate::core::paths::claude_unit_name(),
+    ))?;
+    everybodys(&launchd_label_of(c, "claude-session-"))
+}
+
+/// One opened by hand is no job.
+fn window_of(c: &Called) {
     let mut cmd = std::process::Command::new("/usr/bin/pkill");
-    cmd.arg("-f").arg(format!(
-        "{}/Contents/MacOS/{}",
-        bundle::APP_NAME,
-        crate::TRAY_EXE
-    ));
+    let app = bundle::app_name(c);
+    cmd.arg("-f")
+        .arg(format!("{app}/Contents/MacOS/{}", c.window));
     let _ = crate::exec::stdout_or(
         cmd,
         std::time::Duration::from_secs(20),
         crate::exec::Text::Lossy,
     );
-    everybodys(&launchd_label(&crate::core::paths::claude_unit_name()))?;
-    everybodys(&launchd_label("claude-session-"))
 }
 
 /// The names of the apps in /etc/hosts.
@@ -116,12 +128,14 @@ fn names() -> Result<(), String> {
     crate::node::front::names_off()
 }
 
-/// The copy a person dragged to Applications, if it is this app.
+/// The copies a person dragged to Applications, if they are this app.
 fn dragged() -> Result<(), Why> {
-    let copy = PathBuf::from(bundle::APPLICATIONS_COPY);
-    let ours = bundle::info(&copy).is_ok_and(|i| i.id == bundle::BUNDLE_ID);
-    if !ours || wipe::is_link(Path::new(&copy)) {
-        return Ok(());
+    for c in BOTH {
+        let copy = bundle::applications_copy(c);
+        let ours = bundle::info(&copy).is_ok_and(|i| i.id == c.mac_app);
+        if ours && !wipe::is_link(&copy) {
+            wipe::all(&copy)?;
+        }
     }
-    wipe::all(&copy)
+    Ok(())
 }

@@ -35,6 +35,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::here::free_at;
+use crate::called::{mine, Called, BOTH};
 use crate::core::paths::data_dir;
 use crate::exec::{self, Text};
 use crate::node::{
@@ -286,8 +287,8 @@ fn at_places(
 }
 
 /// The machine's launchd job; a development run has one of its own.
-fn label() -> String {
-    let own = format!("{}-linux", daedalus_names::MAC_SERVICE);
+fn label(c: &Called) -> String {
+    let own = format!("{}-linux", c.mac_service);
     match std::env::var_os(crate::core::paths::DATA_DIR_ENV) {
         Some(d) if !d.is_empty() => {
             let sha = hex::encode(Sha256::digest(d.to_string_lossy().as_bytes()));
@@ -334,7 +335,7 @@ impl Linux {
 
     fn helper(&self, what: &str, more: &[String], limit: Duration) -> Result<String, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let exe = exe.with_file_name(format!("{}-linux", daedalus_names::SERVICE));
+        let exe = exe.with_file_name(format!("{}-linux", mine().service));
         let mut cmd = Command::new(exe);
         cmd.arg(what).arg(&self.dir).args(more);
         exec::stdout_or(cmd, limit, Text::Lossy).map_err(|e| match e {
@@ -479,8 +480,8 @@ impl Linux {
         let folders = at_places(was.as_ref().map_or(&empty, |w| &w.folders), folders)?;
         let cpus = std::thread::available_parallelism().map_or(2, usize::from);
         let wanted = Wanted {
-            label: label(),
-            app: super::bundle::BUNDLE_ID.into(),
+            label: label(mine()),
+            app: mine().mac_app.into(),
             cpus: cpus.min(4),
             memory_mb: memory_mb(super::memory_bytes().unwrap_or(0)),
             image: self.dir.join("images").join(sha).display().to_string(),
@@ -574,7 +575,9 @@ impl Linux {
         if self.stop().is_ok() && !self.dir.join("machine.json").exists() {
             return Ok(());
         }
-        super::leaving::bootout_everywhere(&label())?;
+        for c in BOTH {
+            super::leaving::bootout_everywhere(&label(c))?;
+        }
         match std::fs::remove_file(self.dir.join("job.plist")) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
             _ => Ok(()),

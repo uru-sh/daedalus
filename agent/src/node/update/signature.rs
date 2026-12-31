@@ -5,12 +5,6 @@ use ed25519_dalek::{Signature, VerifyingKey};
 
 use super::*;
 
-/// What a manifest signature covers besides the manifest: a context of its
-/// own, so a signature made with the release key over anything else — a
-/// binary, under the per-asset scheme the manifest replaced — is never one
-/// over a manifest.
-pub const MANIFEST_CONTEXT: &[u8] = b"daedalus-agent release manifest v1\0";
-
 /// The keys a release may be signed with (`RELEASE_PUBLIC_KEYS`), parsed.
 pub fn verifying_keys() -> Result<Vec<VerifyingKey>> {
     keys_of(RELEASE_PUBLIC_KEYS)
@@ -29,10 +23,10 @@ pub(crate) fn keys_of(hex_keys: &[&str]) -> Result<Vec<VerifyingKey>> {
 }
 
 /// Check a raw ed25519 signature (64 bytes, as `openssl pkeyutl -sign
-/// -rawin` writes it) over `MANIFEST_CONTEXT` then the manifest's bytes,
+/// -rawin` writes it) over the words' `context` then the manifest's bytes,
 /// against any of `keys`.
 pub fn verify_manifest(manifest: &[u8], sig: &[u8], keys: &[VerifyingKey]) -> Result<()> {
-    if signed(MANIFEST_CONTEXT, manifest, sig, keys)? {
+    if signed(words().context, manifest, sig, keys)? {
         Ok(())
     } else {
         bail!("the manifest's signature matches no release key")

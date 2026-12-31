@@ -4,24 +4,28 @@ use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::time::Duration;
 
-use windows_service::service::{ServiceAccess, ServiceState};
+use windows_service::service::{Service, ServiceAccess, ServiceState};
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
-use super::service::{system_command, RUN_KEY, RUN_VALUE};
+use super::service::{kill_trays, system_command, RUN_KEY};
+use crate::called::{Called, BOTH, NEW, OLD};
 use crate::remove::wipe::Why;
 use crate::remove::{list, System};
-use crate::{SERVICE_NAME, TRAY_EXE};
 
 pub struct Leaving;
 
 impl System for Leaving {
     fn gone(&mut self, id: &str, _keep: bool) -> Result<(), Why> {
         match id {
-            list::JOBS => service().map_err(|e| format!("{e:#}")),
-            "registry" => registry(),
+            // The new one first: while the old one hands over, it would take the turn.
+            list::JOBS => [&NEW, &OLD]
+                .into_iter()
+                .try_for_each(service_gone)
+                .map_err(|e| format!("{e:#}")),
+            "registry" => BOTH.into_iter().try_for_each(unlisted),
             // The window, then the Claude it started: it would start it again.
             list::WINDOW_OPEN => {
-                let _ = system_command("taskkill.exe", &["/IM", TRAY_EXE, "/F"]);
+                BOTH.into_iter().for_each(kill_trays);
                 super::jobs::stop_every_users_jobs();
                 Ok(())
             }
@@ -37,45 +41,62 @@ impl System for Leaving {
 }
 
 /// Stopped and deleted. One that is not registered is that already.
-fn service() -> anyhow::Result<()> {
+pub(super) fn service_gone(c: &Called) -> anyhow::Result<()> {
+    use anyhow::Context;
+    let Some(service) = stopped(c)? else {
+        return Ok(());
+    };
+    service.delete().context("deleting the service")
+}
+
+/// The service, once it has stopped; None where there is none.
+pub(super) fn stopped(c: &Called) -> anyhow::Result<Option<Service>> {
     use anyhow::{bail, Context};
     /// ERROR_SERVICE_DOES_NOT_EXIST.
     const NOT_THERE: i32 = 1060;
     let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
         .context("opening the Service Control Manager: run this from an administrator shell")?;
-    let access = ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE;
-    let service = match manager.open_service(SERVICE_NAME, access) {
+    let access = ServiceAccess::QUERY_STATUS
+        | ServiceAccess::START
+        | ServiceAccess::STOP
+        | ServiceAccess::DELETE;
+    let service = match manager.open_service(c.service, access) {
         Ok(s) => s,
         Err(windows_service::Error::Winapi(e)) if e.raw_os_error() == Some(NOT_THERE) => {
-            return Ok(())
+            return Ok(None)
         }
         Err(e) => {
             return Err(e).context("opening the service: run this from an administrator shell")
         }
     };
-    let stopped = || -> anyhow::Result<bool> {
+    let is = || -> anyhow::Result<bool> {
         Ok(service.query_status()?.current_state == ServiceState::Stopped)
     };
-    if !stopped()? {
+    if !is()? {
         let _ = service.stop();
         for _ in 0..80 {
-            if stopped()? {
+            if is()? {
                 break;
             }
             std::thread::sleep(Duration::from_millis(250));
         }
-        if !stopped()? {
+        if !is()? {
             bail!("the service did not stop");
         }
     }
-    service.delete().context("deleting the service")
+    Ok(Some(service))
 }
 
-fn registry() -> Result<(), String> {
-    let _ = system_command("reg.exe", &["delete", RUN_KEY, "/v", RUN_VALUE, "/f"]);
-    match system_command("reg.exe", &["query", RUN_KEY, "/v", RUN_VALUE]) {
-        Ok(_) => Err(format!("{RUN_VALUE} is still in {RUN_KEY}")),
-        Err(_) => Ok(()),
+/// Its window is started at a logon.
+pub(super) fn listed(c: &Called) -> bool {
+    system_command("reg.exe", &["query", RUN_KEY, "/v", c.window]).is_ok()
+}
+
+pub(super) fn unlisted(c: &Called) -> Result<(), String> {
+    let _ = system_command("reg.exe", &["delete", RUN_KEY, "/v", c.window, "/f"]);
+    match listed(c) {
+        true => Err(format!("{} is still in {RUN_KEY}", c.window)),
+        false => Ok(()),
     }
 }
 

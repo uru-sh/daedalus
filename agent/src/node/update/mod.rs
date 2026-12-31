@@ -125,9 +125,45 @@ pub const RELEASE_PUBLIC_KEYS: &[&str] = &[
 /// tray, or the reverse, is a half-installed version. The optional ones (the Linux tray, x86_64 only)
 /// are updated where installed and never hold an update back. The tables
 /// are per OS (`os::ASSETS`, `os::OPTIONAL_ASSETS`).
-pub use crate::os::{ASSETS, OPTIONAL_ASSETS};
+type Assets = &'static [(&'static str, &'static str, &'static str)];
 
-pub(super) const TAG_PREFIX: &str = "agent-v";
+/// How the releases for one name of this program call themselves.
+pub struct Words {
+    pub assets: Assets,
+    pub optional: Assets,
+    /// What the manifest says it is for.
+    pub product: &'static str,
+    pub tag: &'static str,
+    /// What a manifest signature covers besides the manifest: a context of its
+    /// own, so a signature made with the release key over anything else — a
+    /// binary, under the per-asset scheme the manifest replaced — is never one
+    /// over a manifest.
+    pub context: &'static [u8],
+}
+
+const OLD_WORDS: Words = Words {
+    assets: crate::os::ASSETS,
+    optional: crate::os::OPTIONAL_ASSETS,
+    product: "daedalus-agent",
+    tag: "agent-v",
+    context: b"daedalus-agent release manifest v1\0",
+};
+
+const NEW_WORDS: Words = Words {
+    assets: crate::os::NEW_ASSETS,
+    optional: crate::os::NEW_OPTIONAL_ASSETS,
+    product: "uru",
+    tag: "uru-v",
+    context: b"uru release manifest v1\0",
+};
+
+/// Those of the name this program goes by.
+pub fn words() -> &'static Words {
+    match crate::called::mine().is_new() {
+        true => &NEW_WORDS,
+        false => &OLD_WORDS,
+    }
+}
 
 /// The oldest release the box may name: the first that reads `agent_pin`.
 /// One before it ignores the key and installs the newest again, so asking
@@ -252,6 +288,15 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         if sleep_until_stop(&stop, &shared, wait) {
             return;
         }
+        let moves = match crate::node::moving::go(&cfg, &shared) {
+            Ok(()) => {
+                shared.update.set_restart_pending();
+                tracing::info!("exiting: the next start hands over to the new name");
+                std::thread::sleep(Duration::from_secs(2));
+                std::process::exit(3);
+            }
+            Err(again) => again,
+        };
 
         let now = now_rfc3339();
         let running = running_version();
@@ -399,7 +444,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
             ));
         }
         notes.insert(0, line);
-        wait = next_look(looked);
+        wait = next_look(looked).min(moves);
         shared.state.edit(|s| {
             if checked {
                 s.last_update_check = Some(now.clone());

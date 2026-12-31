@@ -22,6 +22,7 @@ mod closed;
 mod copies;
 mod goes;
 mod kept;
+mod named;
 #[cfg(target_os = "linux")]
 mod networks;
 mod room;

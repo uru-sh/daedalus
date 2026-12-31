@@ -11,6 +11,11 @@ dependencies and without a build: `website/` and `ui/` import them as they are.
 - `scene/places/`: the painted places, made by `scene/paint/paint.sh`. `home` for Home, `homes` for Home in
   windows from 701 to 1240 wide, `wide` for a first page, `phone` for Home on a phone, `tall` for a first
   page on a phone.
+- `icon/`: the app's icon, drawn again for each size, and the lighthouse beside the clock. **`node look/icon/make.ts`
+  writes every icon there is** (iPhone, Watch, Mac, Windows, Linux, browser) and the phone's colours from `tokens.css`;
+  `--check` says which file is not what the drawing gives, and `look-test` runs it. The files are never edited.
+- `scene/native.sh`: the pictures inside the phone and the Watch, taken from the scene. Run it after a change of
+  the scene: no test compares them.
 - `node --test look/look.test.ts` (`./dev check look-test`).
 
 **An app's picture** is `icon.dots.txt` in that app's folder under `nix/modules/` (`<app>.dots.txt` where
@@ -29,7 +34,9 @@ drawing of 20 by 20 in `icons/accounts/small/`: a large one is never scaled down
 `AccountMark`.
 
 **The app** wears it behind a switch that is off: `ui/src/look/on.ts`, and how to write a page in it is in
-`.claude/rules/daedalus-ui.md`.
+`.claude/rules/daedalus-ui.md`. **What is not a page** (icons, phone, Watch, desktop window, disk image, what a page shows
+before it has loaded) has its switch in `native.xcconfig`, off too. The new files stand in a folder `new/` or
+`New.xcassets` beside the old. `LOOK=NEW` in the environment of a build tries them.
 
 ## Traps
 

@@ -41,7 +41,7 @@ lib.mkMerge [
       mkSecretRender
       pkgs
       ;
-    compresses = config.zramSwap.enable && config.swapDevices == [ ];
+    memory = import ../plan/memory.nix config;
     mailPassword = config.sops.secrets."mail-relay-password".path;
     database = fleet.appDatabases.${id}.envFile;
     attached =

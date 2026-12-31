@@ -126,15 +126,12 @@ let
       # cgroup v2 caps — see the `resources` option descriptions for what each
       # one actually enforces. Each flag is omitted entirely when null.
       #
-      # `--memory-swap` is pinned to `--memory` deliberately: it is both
-      # together, and unset podman takes twice the memory, which doubles the
-      # effective ceiling.
+      # Memory and swap by the one rule for every app (lib/plan/memory.nix).
       resourceFlags =
         lib.optional (app.resources.cpus != null) "--cpus=${toString app.resources.cpus}"
-        ++ lib.optionals (app.resources.memoryMb != null) [
-          "--memory=${toString app.resources.memoryMb}m"
-          "--memory-swap=${toString app.resources.memoryMb}m"
-        ]
+        ++ lib.optionals (app.resources.memoryMb != null) (
+          import ../../lib/plan/memory.nix config { inherit (app.resources) memoryMb; }
+        )
         ++ lib.optional (app.resources.pids != null) "--pids-limit=${toString app.resources.pids}";
 
       # VPN egress: borrow a gluetun container's netns for ALL traffic

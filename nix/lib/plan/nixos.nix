@@ -193,8 +193,8 @@ in
       proxy,
       # app -> folder -> its entry -> where it is on this computer
       placeOf,
-      # whether what swaps here only compresses the memory
-      compresses,
+      # an app's limits -> podman's options for its memory (memory.nix)
+      memory,
       # the site's sealed files, one folder per app
       vault,
       # the app's picture, where it has one
@@ -417,15 +417,9 @@ in
           }/${f.path}"
         else
           asset f.asset;
-      # Memory and swap together, as in agent/src/node/containers/render.rs.
-      withSwap =
-        limits: limits.swapMb or (limits.memoryMb + (if compresses then limits.memoryMb / 2 else 0));
       limitFlags =
         limits:
-        lib.optionals (limits ? memoryMb) [
-          "--memory=${toString limits.memoryMb}m"
-          "--memory-swap=${toString (withSwap limits)}m"
-        ]
+        lib.optionals (limits ? memoryMb) (memory limits)
         ++ lib.optional (limits ? cpus) "--cpus=${toString limits.cpus}"
         ++ lib.optional (limits ? pids) "--pids-limit=${toString limits.pids}";
     in

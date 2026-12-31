@@ -20,7 +20,10 @@ let
     compresses: limits:
     nixos.render
       {
-        inherit compresses;
+        memory = import ../lib/plan/memory.nix {
+          zramSwap.enable = compresses;
+          swapDevices = [ ];
+        };
         mkRootlessContainer = x: x;
         mkDotenvSecret = file: { inherit file; };
         inherit pkgs;
@@ -90,6 +93,17 @@ let
   optionsOf =
     compresses: limits:
     (render compresses limits).virtualisation.oci-containers.containers.${id}.extraOptions;
+  ownOf =
+    disks:
+    (host.extendModules {
+      modules = [
+        {
+          fleet.apps.own.resources.memoryMb = 512;
+          zramSwap.enable = true;
+          swapDevices = lib.mkForce disks;
+        }
+      ];
+    }).config.virtualisation.oci-containers.containers.app-own.extraOptions;
   container = rendered.virtualisation.oci-containers.containers.${id};
   # A runner that cannot tell an app who passed the gate: it refuses the ones
   # that have to be told, and takes the others.
@@ -183,6 +197,9 @@ assert
 assert lib.elem "--memory-swap=512m" (optionsOf false { });
 assert lib.elem "--memory-swap=768m" (optionsOf true { });
 assert lib.elem "--memory-swap=640m" (optionsOf true { swapMb = 640; });
+# The home's own apps go by the same rule.
+assert lib.elem "--memory-swap=512m" (ownOf [ { device = "/dev/sda2"; } ]);
+assert lib.elem "--memory-swap=768m" (ownOf [ ]);
 # When memory is full, what starts the apps again is the last to end.
 assert host.config.systemd.services.daedalus-controller.serviceConfig.OOMScoreAdjust == -900;
 # What it offers to assistants is reached by the one that hands it on alone.

@@ -465,11 +465,10 @@ in
                 default = null;
                 example = 512;
                 description = ''
-                  Memory cap in MiB (`memory.max`), and the same number as
-                  `--memory-swap`, which counts memory and swap together: the
-                  app ends at `N` and none of it is swapped, not to zram
-                  either. Without `--memory-swap` podman lets it have as much
-                  again of swap, and the end is at `2N`.
+                  Memory cap in MiB (`memory.max`). Where all that swaps is
+                  compressed memory (`zramSwap`, no `swapDevices`) the app may
+                  have half as much again there; else none of it is swapped and
+                  it ends at the number (`lib/plan/memory.nix`).
 
                   Page cache counts toward `memory.max` but is reclaimed under
                   pressure rather than triggering a kill, so an app doing heavy

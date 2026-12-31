@@ -138,6 +138,9 @@ fn a_part_that_keeps_ending_says_why_only_when_it_is_known() {
         r.keep().unwrap();
         let said = format!("Its part \"web\" keeps stopping{why}. It is tried again every minute.");
         assert_eq!(r.waiting["a"], said);
+        // The next look, five seconds later: the container is gone by now.
+        r.keep().unwrap();
+        assert_eq!(r.waiting["a"], said, "at the next look");
     }
 }
 

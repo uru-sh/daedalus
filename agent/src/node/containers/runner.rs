@@ -1117,7 +1117,11 @@ impl<M: Machine> Containers<M> {
                 let runs = was.is_some_and(|c| c.running);
                 let now = self.m.now();
                 if (self.crashes.get_mut(&r.name)).is_some_and(|all| all.held(now)) {
-                    let why = match self.wanted_more(&r.name, crate::who::now()) {
+                    if was.is_some() {
+                        let rests = self.wanted_more(&r.name, crate::who::now());
+                        self.crashes.entry(r.name.clone()).or_default().rests = rests;
+                    }
+                    let why = match self.crashes[&r.name].rests {
                         true => format!(": it {TOO_MUCH}"),
                         false => String::new(),
                     };

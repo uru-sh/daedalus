@@ -25,6 +25,9 @@ pub(super) struct Crashes {
     held: Option<Instant>,
     /// The start podman was last asked about, and whether that one runs.
     pub(super) asked: Option<(u64, bool)>,
+    /// Whether the end that it rests after was for want of memory. Its container
+    /// is gone by the next look, and podman with it.
+    pub(super) rests: bool,
     /// When it last ended for want of memory.
     too_much: Option<Instant>,
 }

@@ -355,6 +355,9 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             Ok(String::new())
         }
         ["container", "inspect", what, name] if what.contains("OOMKilled") => {
+            if !w.boxes.contains_key(name) {
+                return no("no such container");
+            }
             let last = w.codes.get(name).and_then(|all| all.last());
             let flag = w.too_much.contains(name);
             Ok(format!(

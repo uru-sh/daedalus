@@ -280,6 +280,9 @@ pub fn agent_main(stop: Shutdown, foreground: bool) -> Result<()> {
             .spawn("runners", crate::node::runners::run_loop)
             .context("spawning the runners' loop")?;
     }
+    if role.works {
+        (shared.front).open(paths::data_dir().join(crate::node::front::FILE));
+    }
     // The apps in containers (node/containers/), where the agent can; its own
     // switch says whether anything is done.
     if role.works && crate::os::containers::SUPPORTED {

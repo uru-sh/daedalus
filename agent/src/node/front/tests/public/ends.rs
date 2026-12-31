@@ -122,7 +122,27 @@ fn an_address_goes_with_its_app() {
     }
 }
 
+/// The agent was cut while the app left: at its next start the file is read,
+/// and then the plan. The other way round the key would still be there.
+#[test]
+fn an_app_that_left_before_a_cut_is_forgotten_at_the_start() {
+    let o = open();
+    let starts = front(Some(ME), vec![]);
+    starts.open(o.dir.join(FILE));
+    starts.named(&BTreeMap::new());
+    assert_eq!(starts.key("photos"), None);
+    starts.here(vec![keyed("photos", &o.photos)]);
+    starts.named(&[("photos".into(), NAME.into())].into());
+    let put_back = send(&starts, &from(NAME, "GET /", &o.with()));
+    o.refuses("put back", &put_back);
+    // As the service starts them.
+    let service = include_str!("../../../../service/mod.rs");
+    let at = |what: &str| service.find(what).unwrap();
+    assert!(at("node::front::FILE") < at("node::containers::run_loop"));
+}
+
 /// The disk is full: its folder is not there.
+
 #[test]
 fn on_a_full_disk_closed_is_closed_and_the_old_key_is_the_key() {
     let o = open();

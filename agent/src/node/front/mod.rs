@@ -82,6 +82,9 @@ use crate::ipc::door::{peer_allowed, Allowed, Peer};
 use crate::net::Sock;
 use crate::util::{write_atomic, Access, LockExt};
 
+/// What it keeps, in the agent's folder: read before the apps are led here, or an
+/// app that left meanwhile keeps its key a moment longer (service/mod.rs).
+pub const FILE: &str = "front.json";
 /// How long a browser may take to say what it wants.
 const HEAD: Duration = Duration::from_secs(10);
 /// Visits carried at once: in all, to one app, and at most this many refused

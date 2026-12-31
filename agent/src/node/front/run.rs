@@ -346,23 +346,18 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
     crate::os::more_files();
     let dir = crate::core::paths::data_dir();
     let doors = Doors::new(shared.front.clone(), &dir);
-    run(&shared, doors, &dir, stop);
+    run(&shared, doors, stop);
 }
 
 /// The same at a port and in a folder of its own, for a test.
 #[cfg(test)]
 pub fn run_at(shared: &Shared, port: u16, dir: &Path, stop: Shutdown) {
-    run(
-        shared,
-        Doors::at(shared.front.clone(), port, dir),
-        dir,
-        stop,
-    );
+    shared.front.open(dir.join(super::FILE));
+    run(shared, Doors::at(shared.front.clone(), port, dir), stop);
 }
 
-fn run(shared: &Shared, mut doors: Doors, dir: &Path, stop: Shutdown) {
+fn run(shared: &Shared, mut doors: Doors, stop: Shutdown) {
     let front = shared.front.clone();
-    front.open(dir.join("front.json"));
     let follower = {
         let (front, link, stop) = (front.clone(), shared.link.clone(), stop.clone());
         let thread = std::thread::Builder::new().name("front-apps".into());

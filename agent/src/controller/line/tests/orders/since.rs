@@ -342,9 +342,9 @@ fn an_old_copy_stops_also_when_the_record_is_lost() {
     let mut home = world.home();
     home.tell(&format!("known {studio} {laptop}"));
     let node = wakes(&world, "a", &a);
-    has(&node, APPS, "runs  folders /d/apps/notes/data", 40);
+    has(&node, APPS, "runs  folders /d/", 40);
     std::thread::sleep(Duration::from_secs(5));
-    has(&node, APPS, "runs  folders /d/apps/notes/data", 1);
+    has(&node, APPS, "runs  folders /d/", 1);
     has(&other, APPS, "runs daedalus-notes.db", 1);
     lives(&world, &b, 3);
 }

@@ -651,6 +651,7 @@ fn an_install_records_its_probation_first_and_undoes_it_on_disk() {
         &store,
         "t",
         Binaries {
+            moving: false,
             swap_in: || {
                 // The probation is on disk before anything is replaced.
                 assert_eq!(on_disk(&path).probation.unwrap().version, "9.9.9");
@@ -676,6 +677,7 @@ fn an_install_records_its_probation_first_and_undoes_it_on_disk() {
         &store,
         "t",
         Binaries {
+            moving: false,
             swap_in: || ok(false),
             installed_version: || Ok(v.clone()),
             roll_back: || panic!("nothing was swapped"),
@@ -695,6 +697,7 @@ fn an_install_records_its_probation_first_and_undoes_it_on_disk() {
         &store,
         "t",
         Binaries {
+            moving: false,
             swap_in: || ok(true),
             installed_version: || Ok(semver::Version::new(1, 0, 0)),
             roll_back: || {
@@ -718,6 +721,7 @@ fn an_install_records_its_probation_first_and_undoes_it_on_disk() {
         &store,
         "t",
         Binaries {
+            moving: false,
             swap_in: || panic!("nothing may be replaced"),
             installed_version: || Ok(v.clone()),
             roll_back: || panic!("nothing was swapped"),
@@ -725,6 +729,26 @@ fn an_install_records_its_probation_first_and_undoes_it_on_disk() {
     )
     .unwrap_err();
     assert!(e.to_string().contains("nothing was replaced"), "{e}");
+}
+
+#[test]
+fn nothing_is_replaced_while_the_computer_goes_to_its_new_name() {
+    let v = semver::Version::new(9, 9, 9);
+    let (store, path) = scratch_store("moving");
+    let e = install_staged(
+        &v,
+        &store,
+        "t",
+        Binaries {
+            moving: true,
+            swap_in: || panic!("nothing may be replaced"),
+            installed_version: || Ok(v.clone()),
+            roll_back: || panic!("nothing was swapped"),
+        },
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("its new name first"), "{e}");
+    assert!(!path.exists() || on_disk(&path).probation.is_none());
 }
 
 /// The card's proof for the box's apply (wave 6.3.8): absent, equal, newer,

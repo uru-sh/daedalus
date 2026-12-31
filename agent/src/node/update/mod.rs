@@ -303,6 +303,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         let running = running_version();
         let refused = shared.state.get().rolled_back.map(|r| r.version);
         let probation = shared.state.get().probation;
+        let moving = crate::node::moving::going_on();
         let off = cfg.self_update_off();
         let asked = shared.update.take_apply();
 
@@ -331,7 +332,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         shared
             .update
             .set_available(newest.as_ref().map(|r| r.version.to_string()));
-        let may_fetch = off.is_none() && probation.is_none();
+        let may_fetch = off.is_none() && probation.is_none() && !moving;
         if checked {
             match keeping(
                 kept.as_ref().map(|k| &k.version),
@@ -388,7 +389,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         if !notes.is_empty() && line == "up to date" {
             line = notes.remove(0);
         }
-        if newest.is_some() && probation.is_some() {
+        if newest.is_some() && (probation.is_some() || moving) {
             looked = Looked::Waits;
         }
         if let Ok(Some(v)) = &apply {
@@ -402,6 +403,9 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
                     "{label} asked; waiting for {} to prove itself first",
                     state.called(&p.version)
                 );
+                looked = Looked::Waits;
+            } else if moving {
+                line = format!("{label} waits until this computer has its new name");
                 looked = Looked::Waits;
             } else {
                 // The kept release when it is the one asked for; else exactly
@@ -467,6 +471,7 @@ fn install_kept(
         store,
         now,
         Binaries {
+            moving: crate::node::moving::going_on(),
             swap_in: || swap_in(&staged),
             installed_version,
             roll_back,
@@ -485,6 +490,7 @@ pub fn install(rel: &Release, store: &StateStore, now: &str) -> anyhow::Result<(
         store,
         now,
         Binaries {
+            moving: crate::node::moving::going_on(),
             swap_in: || swap_in(&staged),
             installed_version,
             roll_back,
@@ -495,6 +501,9 @@ pub fn install(rel: &Release, store: &StateStore, now: &str) -> anyhow::Result<(
 /// What `install_staged` does to the binaries: put the staged ones in
 /// place, ask the one now in place its version, put the previous ones back.
 pub struct Binaries<S, V, R> {
+    /// The computer goes to its new name (node/moving/): the two programs there
+    /// know each other's steps, and another version of one may not.
+    pub moving: bool,
     pub swap_in: S,
     pub installed_version: V,
     pub roll_back: R,
@@ -520,6 +529,10 @@ where
 {
     use anyhow::Context;
     let label = version.to_string();
+    anyhow::ensure!(
+        !bin.moving,
+        "this computer goes to its new name first; try again in a few minutes"
+    );
     store
         .edit_saved(|s| {
             s.last_update_check = Some(now.to_string());

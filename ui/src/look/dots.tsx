@@ -25,6 +25,7 @@ export const DRAWN = { big: new Map<string, string>(), small: new Map<string, st
 export type IconName =
   | 'activity'
   | 'alerts'
+  | 'build'
   | 'check'
   | 'close'
   | 'copy'
@@ -51,12 +52,13 @@ export type IconName =
   | 'undo'
   | 'updates'
   | 'waiting'
+  | 'watch'
   | 'iphone'
   | 'android'
   | 'mac'
   | 'windows'
   | 'linux'
-export type ComputerKind = 'laptop' | 'mini' | 'pc' | 'phone' | 'server' | 'tablet'
+export type ComputerKind = 'laptop' | 'mini' | 'pc' | 'phone' | 'server' | 'tablet' | 'watch'
 
 /**
  * Whose picture a name asks for. `own`: an app this home made, which never wears one of ours. `ours`: a
@@ -111,16 +113,31 @@ export function ComputerPicture({ kind, size = 1 }: { kind: ComputerKind; size?:
   return <Dots text={ICONS.get(`computer-${kind}`) ?? ''} size={size} className="text-foreground" />
 }
 
-/** What stands in a computer or beside it, 32 px, 64 or 96: a disk that turns, one that does not, a router. */
-export function PiecePicture({
-  kind,
-  size = 1,
-}: {
-  kind: 'disk' | 'stick' | 'router'
-  size?: 1 | 2 | 3
-}) {
+/** What stands in a computer or beside it. The two chips are on the board, as in a phone. */
+export type PieceKind =
+  | 'board'
+  | 'case'
+  | 'cooler'
+  | 'cpu'
+  | 'disk'
+  | 'disk-chip'
+  | 'gpu'
+  | 'memory'
+  | 'memory-chip'
+  | 'network'
+  | 'psu'
+  | 'router'
+  | 'stick'
+
+/** One of them, 32 px, 64 or 96. */
+export function PiecePicture({ kind, size = 1 }: { kind: PieceKind; size?: 1 | 2 | 3 }) {
   return <Dots text={ICONS.get(`part-${kind}`) ?? ''} size={size} className="text-foreground" />
 }
+
+/** What something here is built on, 32 px. */
+export const BasePicture = () => (
+  <Dots text={ICONS.get('made-base') ?? ''} className="text-foreground" />
+)
 
 /** What a system runs on, as far as its name says. */
 export function kindOf(os: string): ComputerKind {
@@ -128,7 +145,7 @@ export function kindOf(os: string): ComputerKind {
     ios: 'phone',
     ipados: 'tablet',
     macos: 'laptop',
-    watchos: 'phone',
+    watchos: 'watch',
     linux: 'pc',
     windows: 'pc',
   }

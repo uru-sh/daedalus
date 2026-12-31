@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
+import { DEVICE_ICON } from '../components/shell/open'
 import type { Found } from '../components/shell/search-items'
 import { cn } from '../lib/cn'
 import type { ModuleManifest } from '../lib/modules/manifest'
@@ -57,7 +58,7 @@ export function FoundPicture({ item }: { item: Found }) {
       ) : 'app' in item.icon && !item.id.startsWith('menu:') ? (
         <AppPicture id={item.icon.app} name={item.icon.app} whose="own" />
       ) : (
-        <Icon name={iconOf(item.id)} />
+        <Icon name={item.icon === DEVICE_ICON.watchos ? 'watch' : iconOf(item.id)} />
       )}
     </span>
   )

@@ -82,7 +82,7 @@ export const DOTTED: ReadonlyMap<LucideIcon, IconName> = new Map<LucideIcon, Ico
   [FolderClosed, 'files'],
   [Gauge, 'out'],
   [Globe, 'net'],
-  [Hammer, 'settings'],
+  [Hammer, 'build'],
   [HardDrive, 'files'],
   [History, 'waiting'],
   [House, 'home'],

@@ -29,10 +29,11 @@ const WHAT: Record<ComputerKind, string> = {
   phone: 'Phone',
   server: 'Home computer',
   tablet: 'Tablet',
+  watch: 'Watch',
 }
 /** "Laptop, macOS". */
 export const whatIs = (shape: Shape): string =>
-  shape.os === 'watchos' ? 'Watch' : `${WHAT[kindFor(shape)]}, ${osName(shape.os)}`
+  shape.os === 'watchos' ? WHAT.watch : `${WHAT[kindFor(shape)]}, ${osName(shape.os)}`
 
 /** "01:12", "yesterday", "28 Dec". */
 export const at = (seconds: number, now: number): string => whenOf(seconds, now).replace(/^Y/, 'y')

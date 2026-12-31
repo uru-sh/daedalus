@@ -6,6 +6,7 @@ import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { dayOf, timeOf } from '../../lib/home'
 import { dateOf, findsPin, type Pin, pinsOf } from '../../lib/updates'
+import { BasePicture } from '../../look/dots'
 import { Small } from '../../look/face'
 import { AccountMark } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
@@ -118,7 +119,7 @@ function System({
           {(!LOOK || d.engine.clone !== null) && (
             <Row
               onClick={toggle('daedalus')}
-              face={<Face icon={Code} />}
+              face={either(<Face icon={Code} />, <BasePicture />)}
               name="Built from"
               what={d.engine.clone === null ? 'No copy here' : 'The copy here'}
               value={d.engine.clone?.branch ?? ''}
@@ -178,7 +179,9 @@ const PinPicture = either(
     ) : (
       <IconTile src={p.icon} size={size} />
     ),
-  ({ p }: { p: Pin; size: number }) => <PinFace icon={p.icon} name={p.name} />,
+  ({ p }: { p: Pin; size: number }) => (
+    <PinFace icon={p.icon} name={p.name} base={p.row.kind === 'manual' && p.row.image !== null} />
+  ),
 )
 
 const kindOf = (p: Pin): string => {

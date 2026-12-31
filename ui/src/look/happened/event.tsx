@@ -36,11 +36,13 @@ export const wordsOf = (e: Happened, modules: readonly ModuleManifest[]): string
 const kindOfName = (name: string): ComputerKind | null =>
   /ipad|tablet/i.test(name)
     ? 'tablet'
-    : /iphone|phone|watch/i.test(name)
-      ? 'phone'
-      : /book|laptop/i.test(name)
-        ? 'laptop'
-        : null
+    : /watch/i.test(name)
+      ? 'watch'
+      : /phone/i.test(name)
+        ? 'phone'
+        : /book|laptop/i.test(name)
+          ? 'laptop'
+          : null
 
 function Picture({ e, name }: { e: Happened; name: string }) {
   const owner = faceOf(e.about[0], useModules())

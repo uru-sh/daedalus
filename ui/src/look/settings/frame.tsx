@@ -2,9 +2,12 @@ import { Link, type NavigateOptions, useNavigate } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { PageHead } from '../../components/page'
 import { PartsPage, STATE, StateSlot } from '../../components/parts'
+import { useModules } from '../../components/tab-status'
+import { TabBar } from '../../components/tabs'
 import { Together } from '../../components/together'
 import { Picker } from '../../components/ui/picker'
 import { cn } from '../../lib/cn'
+import { pagesOf, placeOf } from '../../lib/places'
 import type { SettingsTab } from '../../lib/settings-tabs'
 import { SETTINGS_LINE } from '../menu'
 
@@ -47,8 +50,19 @@ const BODY = cn(
 /** Its parts read for themselves, so they come together. */
 const APART: readonly PartId[] = ['you', 'network', 'infrastructure']
 
-export function SettingsFrame({ open, children }: { open: PartId; children: ReactNode }) {
+/** `page`: the key of the one that is open, where a part has more than one. */
+export function SettingsFrame({
+  open,
+  page = `settings:${open}`,
+  children,
+}: {
+  open: PartId
+  page?: string
+  children: ReactNode
+}) {
   const go = useNavigate()
+  const modules = useModules()
+  const pages = open === 'people' ? pagesOf(placeOf(page)[1], modules) : []
   const here = ITEMS.find((i) => i.id === open) ?? (ITEMS[0] as Item)
   return (
     // What a part says of itself (how many can be reached) stands in the head's line.
@@ -84,6 +98,16 @@ export function SettingsFrame({ open, children }: { open: PartId; children: Reac
           ))}
         </nav>
         <div className={BODY}>
+          {pages.length > 1 && (
+            <div className="-mb-10 pt-3">
+              <TabBar
+                tabs={pages.map((p) => ({ id: p.key, label: p.label }))}
+                active={page}
+                under
+                linkTo={(key) => pages.find((p) => p.key === key)?.to ?? { to: '/settings' }}
+              />
+            </div>
+          )}
           {APART.includes(open) ? <Together>{children}</Together> : children}
         </div>
       </div>

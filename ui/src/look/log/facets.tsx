@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { Face } from '../../components/home/rows'
-import { useWho } from '../../components/log/who'
+import { pictured, useWho } from '../../components/log/who'
 import { cn } from '../../lib/cn'
 import { compact, num } from '../../lib/format'
 import { type Counts, sum } from '../../lib/log-counts'
@@ -108,7 +108,7 @@ export function LookFacets({
                 errors={s.errors}
                 onClick={() => onSource?.(s.source as Stream)}
               >
-                <Face owner={o.owner} icon={o.icon} size={20} />
+                <Face owner={pictured(o, s.source)} icon={o.icon} size={20} />
                 <span className="min-w-0 truncate" title={o.name}>
                   {o.name}
                 </span>

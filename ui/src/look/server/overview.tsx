@@ -16,8 +16,9 @@ import { AppPicture } from '../dots'
 import { FailedPart } from '../failed'
 import { Graph, Level } from '../graph'
 import { amount } from '../home-computers'
+import { TO } from '../menu'
 import { All, LINES, Open, Part } from '../part'
-import { useApps, useVerdict } from '../reads'
+import { useApps } from '../reads'
 import { BIG, LEFT, RIGHT, SIDES } from './bits'
 import { fills, usual } from './facts'
 import { HomeHead } from './head'
@@ -33,7 +34,6 @@ export function LookOverview() {
   const host = useHost().value
   return (
     <HomeHead
-      state={<HowItIs />}
       coming={<Coming />}
       aside={
         <>
@@ -65,26 +65,6 @@ export function LookOverview() {
       </div>
       <MadeOf of="server" />
     </HomeHead>
-  )
-}
-
-function HowItIs() {
-  const { value, failed } = useVerdict()
-  if (value === null)
-    return failed ? (
-      'Home computer. How it is could not be read now.'
-    ) : (
-      <Open w={216} h={12} className="my-[5px]" />
-    )
-  const { status, says } = value.home
-  const fine = status !== 'down' && status !== 'attention'
-  return (
-    <>
-      Home computer, Linux.{' '}
-      <span className={fine ? '' : 'font-medium text-bad'}>
-        {fine ? 'All is well.' : `${says.replace(/\.$/, '')}.`}
-      </span>
-    </>
   )
 }
 
@@ -309,7 +289,7 @@ function AppsOnIt() {
     <Part
       title="Apps on it"
       place="computers/home#Apps on it"
-      aside={<All to={{ to: '/apps', search: {} }}>All apps</All>}
+      aside={<All to={TO.apps}>All apps</All>}
     >
       <ul className="m-0 mt-4 flex list-none flex-wrap gap-x-[22px] gap-y-4 p-0">
         {apps.map((a) => {

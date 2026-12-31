@@ -24,6 +24,8 @@ import {
 } from '../lib/devices'
 import { since } from '../lib/format'
 import { known } from '../lib/known'
+import { MissingPage } from '../look/failed'
+import { either } from '../look/on'
 import { fetchNodeClaudeFn } from '../server/claude'
 import { fetchAccessorySystemFn, fetchMachineNodesFn, fetchNodeSystemFn } from '../server/machines'
 
@@ -61,10 +63,13 @@ export const Route = createFileRoute('/computers/$id')({
     }
   },
   component: DevicePage,
-  notFoundComponent: () => (
-    <PlaceHead page="/computers" sub="Not here any more">
-      It was removed, or its address has a mistake in it.
-    </PlaceHead>
+  notFoundComponent: either(
+    () => (
+      <PlaceHead page="/computers" sub="Not here any more">
+        It was removed, or its address has a mistake in it.
+      </PlaceHead>
+    ),
+    MissingPage,
   ),
 })
 

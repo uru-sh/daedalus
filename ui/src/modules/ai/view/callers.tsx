@@ -130,7 +130,8 @@ export function CallerFace({ name }: { name: string }) {
   const who = useAddress()(name)
   if (name.startsWith('claude')) return <IconTile src="/icon-claude.svg" size={FACE} />
   if (name === 'health check') return <IconTile src="/icon-litellm.webp" size={FACE} />
-  return <Face owner={who.owner} icon={KeyRound} size={FACE} />
+  const owner = who.owner ?? either(null, { kind: 'module' as const, id: name, name })
+  return <Face owner={owner} icon={KeyRound} size={FACE} />
 }
 
 function CallerRow({ c, today }: { c: Caller; today: string }) {

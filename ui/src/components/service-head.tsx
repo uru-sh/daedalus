@@ -1,4 +1,3 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import type { VersionGap } from '../lib/dashboard/github'
@@ -7,10 +6,12 @@ import { DASH } from '../lib/format'
 import { useSite } from '../lib/site-context'
 import { BEHIND, type Tone } from '../lib/tone'
 import { sameVersion } from '../lib/updates'
+import { either, LOOK } from '../look/on'
 import { IconTile } from './icon-tile'
 import { LinksPart, ServicePart, useFolds } from './parts'
 import { In, InHero, useOpens, usePart } from './service/parts'
 import { Button } from './ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from './ui/signs'
 import { CompareFacts, VersionCompare } from './version-compare'
 import { Chip, Facts, Section } from './viz'
 
@@ -83,7 +84,12 @@ export function ServiceHead({
     )
   if (part === 'changed')
     return (
-      <p className="m-0 -mt-7 mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-ui">
+      <p
+        className={cn(
+          either('-mt-7', '-mt-6'),
+          'm-0 mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-ui',
+        )}
+      >
         <span className="tabular-nums [overflow-wrap:anywhere]">
           {version ?? 'No number'}
           {versionNote !== undefined && `, ${versionNote}`}
@@ -303,7 +309,7 @@ export function Open({ name, host, href }: { name: string; host?: string; href?:
     return (
       <Button asChild>
         <a href={to} target="_blank" rel="noreferrer">
-          Open <ArrowUpRightIcon />
+          {LOOK ? `Open ${name}` : 'Open'} {!LOOK && <ArrowUpRightIcon />}
         </a>
       </Button>
     )

@@ -1,4 +1,3 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ImagesData, PackagesData } from '../lib/apps/registries'
 import { cn } from '../lib/cn'
@@ -14,6 +13,7 @@ import { compareOf, ServiceHead, verdictOf } from './service-head'
 import { ServiceSettingsButton } from './service-settings'
 import { MONO } from './tokens'
 import { Button } from './ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from './ui/signs'
 import { BarList, Dot, Facts, Section, Stat, StatStrip } from './viz'
 
 // The two stores a build takes from and puts into: images (Zot) and packages (Verdaccio).

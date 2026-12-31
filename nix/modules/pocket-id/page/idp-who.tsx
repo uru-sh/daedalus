@@ -12,6 +12,7 @@ import {
 import { Section } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { num } from '@daedalus/ui/lib/format'
+import { LOOK } from '@daedalus/ui/look/on'
 import type { IdpData } from '@daedalus/ui/modules/home/data/signin'
 import { NOTE } from './idp-boards'
 
@@ -43,7 +44,7 @@ export function AccountsSection({ d }: { d: IdpData }) {
           return (
             <li key={u.username} className={cn(ACCOUNT, TABLE_ROW)}>
               <span className="flex min-w-0 items-center gap-3">
-                <Letter name={name} size={28} />
+                {!LOOK && <Letter name={name} size={28} />}
                 <span className="min-w-0">
                   <span className={cn(CELL_NAME, 'block')}>{name}</span>
                   {what !== '' && <span className={cn(CELL_SUB, 'block')}>{what}</span>}

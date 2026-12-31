@@ -1,4 +1,3 @@
-import { PencilIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Profile } from '../core/settings/types'
 import { client } from '../lib/client'
@@ -9,6 +8,7 @@ import { AskFirst } from './settings/ask-first'
 import { Letter, SettingRow } from './settings/parts'
 import { ERROR_NOTE } from './settings/shared'
 import { Button } from './ui/button'
+import { Pencil as PencilIcon } from './ui/signs'
 import { useAction } from './use-action'
 
 // The person's picture in Settings › You: shown, changed and taken away.

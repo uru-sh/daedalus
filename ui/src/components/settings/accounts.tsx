@@ -3,7 +3,7 @@ import type { BoxSettings, IntegrationStatus } from '../../core/settings/types'
 import type { SiteEdit } from '../../core/site'
 import type { Accounts as AccountsData, EndingList } from '../../lib/operation-types'
 import { useSettled } from '../../lib/settled'
-import { Mark } from '../../look/mark'
+import { AccountMark } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
 import { Values } from '../../look/settings/parts'
 import { Ago } from '../ago'
@@ -30,7 +30,7 @@ import { VercelPanel } from './vercel'
 
 export type { GithubAppProps }
 
-const VERCEL = either(vercelTile, (size: number) => <Mark id="vercel" size={size} />)
+const VERCEL = either(vercelTile, (size: number) => <AccountMark id="vercel" size={size} />)
 
 function vercelTile(size: number) {
   return (
@@ -46,7 +46,7 @@ function vercelTile(size: number) {
 /** An account outside: its picture, or the first letter of its name where nobody drew one. */
 const faceOf = either(
   (_id: string, name: string, size: number) => <Letter name={name} size={size} />,
-  (id: string, name: string, size: number) => <Mark id={id} name={name} size={size} />,
+  (id: string, name: string, size: number) => <AccountMark id={id} name={name} size={size} />,
 )
 
 /** A word for the row in the new look, where a sentence ends as one. */

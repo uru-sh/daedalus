@@ -3,7 +3,8 @@ import { LookBuild } from '../components/apps/look/build'
 import { BuildDetail, buildAt } from '../components/build/detail'
 import { ThingHead } from '../components/place-head'
 import { isAppName } from '../lib/hostname'
-import { either } from '../look/on'
+import { MissingPage } from '../look/failed'
+import { either, LOOK } from '../look/on'
 import { fetchBuild, fetchBuildApp } from '../server/builds'
 
 // One build on the box: what was built, how it went phase by phase, what
@@ -34,7 +35,8 @@ export const Route = createFileRoute('/apps_/$name/builds/$id')({
 function BuildPage() {
   const { app, build } = Route.useLoaderData()
   const { name } = Route.useParams()
-  if (build === null) return <NoSuchBuild name={name} known={app !== null} />
+  if (build === null)
+    return LOOK ? <MissingPage /> : <NoSuchBuild name={name} known={app !== null} />
   return <Build key={build.id} name={name} app={app} initial={build} />
 }
 

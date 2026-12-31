@@ -1,8 +1,10 @@
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ImageUpdateStatus } from '../host/update-status'
+import { called } from '../lib/called'
 import { cn } from '../lib/cn'
 import { ceremonyArmed, ceremonyFor } from '../lib/image-ceremony'
+import { either } from '../look/on'
 import { fetchImageUpdateStatus, requestImageUpdateFn } from '../server/updates'
 import { TypedConfirm } from './armed-confirm'
 import { usePolledStatus } from './status'
@@ -33,7 +35,10 @@ const NOTE = 'm-0 text-note text-muted-foreground'
 /* The confirmation gate, drawn as a warning rather than as a form: its job is
    to interrupt, and the blast radius sentence above the input is the reason it
    exists — the typing is only what makes the interruption deliberate. */
-const CEREMONY = 'w-full rounded-2xl bg-raised px-4.5 py-3.5'
+const CEREMONY = either(
+  'w-full rounded-2xl bg-raised px-4.5 py-3.5',
+  'w-full border-line border-y py-3.5',
+)
 
 /** Everything the control needs, and nothing a caller cannot already answer. */
 type UpdateTarget = {
@@ -157,7 +162,7 @@ export function UpdateControl({
       {ceremony !== null && (
         <div className={CEREMONY}>
           <p className="mt-0 mb-2 text-note text-foreground">
-            <strong>{t.container}</strong> {ceremony}.
+            <strong>{either(t.container, called(t.container))}</strong> {ceremony}.
           </p>
           <TypedConfirm name={t.container} value={typed} onChange={setTyped} />
         </div>

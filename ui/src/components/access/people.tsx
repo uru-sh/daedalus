@@ -1,4 +1,3 @@
-import { PlusIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { type Person, people, post, type Role, type Session } from '../../lib/browser-sign-in'
 import { cn } from '../../lib/cn'
@@ -10,6 +9,7 @@ import { Bar } from '../skeleton'
 import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW } from '../table'
 import { Button } from '../ui/button'
 import { Picker } from '../ui/picker'
+import { Plus as PlusIcon } from '../ui/signs'
 import { useAction } from '../use-action'
 import { PASSWORD_HINT } from './own-password'
 import { devices, PersonPanel, ROLES, roleOf } from './person'
@@ -76,7 +76,7 @@ export function People({
               )}
             >
               <span className="flex min-w-0 items-center gap-3">
-                <Letter name={p.username} size={either(28, 32)} />
+                {!LOOK && <Letter name={p.username} size={28} />}
                 <button
                   type="button"
                   aria-expanded={open === p.username}

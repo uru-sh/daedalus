@@ -74,7 +74,9 @@ export function CatalogPage({
       {all === null ? (
         <p className={EMPTY}>What can be added could not be read now.</p>
       ) : parts.length === 0 ? (
-        <p className={EMPTY}>Nothing called “{q.trim()}”.</p>
+        <p className={EMPTY}>
+          {q.trim() === '' ? 'Nothing more to add.' : `Nothing called “${q.trim()}”.`}
+        </p>
       ) : (
         parts.map((p) => (
           <Section

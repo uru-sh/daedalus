@@ -2,7 +2,10 @@ import { Link } from '@tanstack/react-router'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { Fragment, type ReactNode, useMemo } from 'react'
 import { type Page, pagesOf, placeOf } from '../lib/places'
+import { pictureOf } from '../look/mark'
 import { LOOK } from '../look/on'
+import { HowItIs } from '../look/server/how'
+import { ThingTitle } from '../look/thing-title'
 import { Crumbs, PageHead } from './page'
 import { ServiceSettingsButton } from './service-settings'
 import { ItemRows } from './shell/item-rows'
@@ -27,6 +30,13 @@ const useOpenAt = (at: At) => {
   const key = JSON.stringify(at)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` is what `at` says.
   return useMemo(() => openOf(at, modules, alone), [key, modules, alone])
+}
+
+/** The line of a page that has no words of its own. */
+const LINES: Record<string, string> = {
+  '/computers/roles': 'What each one does for the others.',
+  '/computers/tools': 'Programs for the command line, and which computer has them.',
+  '/computers/manage': 'Who may come in, and how a new one does.',
 }
 
 /** The way up, from the map: `‹ Server`. */
@@ -75,6 +85,19 @@ export function Inside({ at }: { at: At }) {
  */
 export function ThingHead({ at, title, aside, children }: Rest & { at: At; title?: ReactNode }) {
   const open = useOpenAt(at)
+  if (LOOK && title === undefined && (at.kind === 'app' || at.kind === 'service'))
+    return (
+      <>
+        <WayUp at={at} />
+        <ThingTitle
+          face={at.kind === 'app' ? { app: at.name, whose: 'own' } : { app: pictureOf(at.id) }}
+          name={open.title}
+          line={children}
+          aside={aside}
+        />
+        <Inside at={at} />
+      </>
+    )
   return (
     <>
       <WayUp at={at} />
@@ -107,26 +130,44 @@ export function PlaceHead({
   const fronts = sub === undefined ? (pages.find((p) => p.key === page)?.fronts ?? []) : []
   const byKey = new Map(pages.map((p): [string, Page] => [p.key, p]))
   const first = open.up.length === 0
+  const acts =
+    aside === undefined && fronts.length === 0 ? undefined : (
+      <>
+        {aside}
+        <ServiceSettingsButton ids={fronts} />
+      </>
+    )
+  const home = LOOK && open.thing?.place === false
   return (
     <>
       <WayUp at={at} />
-      <PageHead
-        title={open.title}
-        sub={!first}
-        place={first}
-        mark={mark}
-        everything={everything}
-        aside={
-          aside === undefined && fronts.length === 0 ? undefined : (
+      {home ? (
+        <ThingTitle
+          face={{ computer: 'server' }}
+          name={open.title}
+          line={
             <>
-              {aside}
-              <ServiceSettingsButton ids={fronts} />
+              {children}
+              {/* Where the page has nothing to say of itself, how the computer is. */}
+              <span className="[span:not(:empty)~&]:hidden">
+                <HowItIs />
+              </span>
             </>
-          )
-        }
-      >
-        {children}
-      </PageHead>
+          }
+          aside={acts}
+        />
+      ) : (
+        <PageHead
+          title={open.title}
+          sub={!first}
+          place={first}
+          mark={mark}
+          everything={everything}
+          aside={acts}
+        >
+          {children ?? (LOOK && LINES[page])}
+        </PageHead>
+      )}
       {LOOK && <Inside at={at} />}
       {sub === undefined && pages.length > 1 && (
         <TabBar
@@ -139,6 +180,7 @@ export function PlaceHead({
             ) : undefined,
           }))}
           active={page}
+          under={open.thing !== null}
           linkTo={(key) => byKey.get(key)?.to ?? { to: '/' }}
         />
       )}

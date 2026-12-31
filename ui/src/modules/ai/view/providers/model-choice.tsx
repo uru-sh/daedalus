@@ -1,7 +1,7 @@
-import { CheckIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Segmented } from '../../../../components/controls'
 import { Find } from '../../../../components/cut'
+import { Check as CheckIcon } from '../../../../components/ui/signs'
 import { cn } from '../../../../lib/cn'
 import { num } from '../../../../lib/format'
 import type { SourceKind, SourceModel } from '../../../../lib/providers/sources'

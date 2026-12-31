@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { DASH } from '../../lib/format'
-import { idOf, Mark } from '../../look/mark'
+import { MarkAt } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
 import { LEADS } from '../../look/part'
 import { Copy } from '../copy'
@@ -167,7 +167,7 @@ export function OpenRow({
 
 /** A picture in a small square, for a row. */
 export const Face = either(Square, ({ src }: { src: string; invert?: boolean }) => (
-  <Mark id={idOf(src)} size={32} />
+  <MarkAt src={src} size={32} />
 ))
 
 function Square({ src, invert = false }: { src: string; invert?: boolean }) {

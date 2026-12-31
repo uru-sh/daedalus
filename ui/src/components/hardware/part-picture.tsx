@@ -1,4 +1,4 @@
-import { ImagePlus, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
+import { ImagePlus } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
   MENU_OPENS,
 } from '../ui/dropdown-menu'
+import { Pencil, Plus, Trash2, Undo2 } from '../ui/signs'
 import { useAction } from '../use-action'
 import { PartDrawing } from './drawing'
 import { NameForm } from './name-form'
@@ -32,7 +33,10 @@ import { readPartsAgain, useParts } from './use-parts'
 
 /** The picture alone. */
 export function PartImage({ p, className }: { p: Piece; className?: string }) {
-  const photo = p.part?.photo ?? null
+  const parts = useParts()
+  // Ours may show a maker's name on its box: in the new look only a person's own picture stands.
+  const kept = p.part !== null && (!LOOK || parts.own(p.part.id).picture)
+  const photo = kept ? (p.part?.photo ?? null) : null
   if (LOOK && photo === null && p.kind === 'machine' && p.os !== undefined)
     return (
       <ComputerPicture
@@ -63,8 +67,9 @@ export function PartImage({ p, className }: { p: Piece; className?: string }) {
 /** What there is to do with it, said by what is there already. */
 function asks(p: Piece, parts: Parts) {
   const own = p.part === null ? { said: false, picture: false } : parts.own(p.part.id)
+  const shown = LOOK ? own.picture : (p.part?.photo ?? null) !== null
   return {
-    picture: (p.part?.photo ?? null) === null ? 'Add a picture' : 'Change the picture',
+    picture: !shown ? 'Add a picture' : 'Change the picture',
     name: p.part === null ? 'Name it' : 'Change its name',
     unpicture: own.picture ? 'Remove your picture' : null,
     unname: !own.said

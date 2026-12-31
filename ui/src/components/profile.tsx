@@ -1,4 +1,3 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import type { OperatorAccount, Profile, ProfilePatch, ProfileRead } from '../core/settings/types'
 import { client } from '../lib/client'
@@ -6,7 +5,7 @@ import { cn } from '../lib/cn'
 import { lengthError, usernameError } from '../lib/profile-fields'
 import { mailAddressError } from '../lib/site-fields'
 import { Small } from '../look/face'
-import { Mark } from '../look/mark'
+import { AccountMark } from '../look/mark'
 import { LOOK } from '../look/on'
 import { saveProfileFn } from '../server/profile'
 import { SignIn, useSession } from './access/frame'
@@ -22,6 +21,7 @@ import { Mono, NOTE_SHOWN, SECTIONS } from './settings/shared'
 import { Disc, Bar as Grey } from './skeleton'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
+import { ArrowUpRight as ArrowUpRightIcon } from './ui/signs'
 import { useAction } from './use-action'
 import { Section } from './viz'
 
@@ -65,7 +65,13 @@ export function ProfilePage({
         <div>
           {account !== null && account.accountUrl !== '' && (
             <SettingRow
-              face={<Mark id={SIGN_IN.toLowerCase().replace(' ', '-')} size={32} name={SIGN_IN} />}
+              face={
+                <AccountMark
+                  id={SIGN_IN.toLowerCase().replace(' ', '-')}
+                  size={32}
+                  name={SIGN_IN}
+                />
+              }
               name={SIGN_IN}
               note="Its passkeys open every app at home."
             >

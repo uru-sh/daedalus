@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { SourceMeta } from '../../core/settings/types'
 import { cn } from '../../lib/cn'
 import { hasSmall } from '../../look/dots'
-import { idOf, Mark } from '../../look/mark'
+import { idOf, MarkAt, whoseAt } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
 import { Ago, When } from '../ago'
 import { ExplainToggle } from '../explain'
@@ -135,7 +135,7 @@ export function Section({
           <span className="flex items-center gap-2.5">
             {typeof icon === 'string' && LOOK ? (
               // Drawn small or not at all: a letter before a heading says nothing.
-              hasSmall(idOf(icon)) && <Mark id={idOf(icon)} size={20} />
+              hasSmall(idOf(icon), whoseAt(icon)) && <MarkAt src={icon} size={20} />
             ) : typeof icon === 'string' ? (
               <img
                 src={icon}
@@ -248,7 +248,7 @@ export function SourceNote({
           ? 'This is older than it should be: what writes it has stopped.'
           : null
   return (
-    <div className="-mt-7 flex min-h-6 items-center gap-1.5 text-note text-muted-foreground">
+    <div className="-mt-7 relative flex min-h-6 w-fit items-center gap-1.5 text-note text-muted-foreground">
       {bad !== null && <Dot state={meta.error !== null ? 'bad' : 'warn'} />}
       <span>
         {bad}
@@ -260,7 +260,7 @@ export function SourceNote({
         )}
       </span>
       <ExplainToggle
-        className="inline-flex"
+        className={either('inline-flex', 'block')}
         label="Where this comes from"
         content={<p>From {from}.</p>}
       />

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { Owner } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
-import { hasPicture } from '../../look/dots'
+import { Icon as DotIcon, hasPicture } from '../../look/dots'
 import { DOTTED } from '../../look/dotted'
 import { Small } from '../../look/face'
 import { Mark, pictureOf } from '../../look/mark'
@@ -30,7 +30,8 @@ export function Face({
   const mark = owner?.kind === 'module' ? markOf(owner.id) : null
   if (mark !== null) return <IconTile src={mark} size={size} />
   const dotted = DOTTED.get(Icon)
-  if (LOOK && dotted !== undefined && size >= 32) return <Small name={dotted} />
+  if (LOOK && dotted !== undefined && size >= 20)
+    return size >= 32 ? <Small name={dotted} /> : <DotIcon name={dotted} />
   return (
     <span
       className={either(

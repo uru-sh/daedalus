@@ -17,6 +17,7 @@ import { type AppTab, isAppTab } from '../lib/app-items'
 import { isAppName } from '../lib/hostname'
 import { known } from '../lib/known'
 import { LookOverviewSoon } from '../look/app-soon'
+import { MissingPage } from '../look/failed'
 import { either, LOOK } from '../look/on'
 import { fetchApp, fetchAppTab } from '../server/registry'
 
@@ -87,10 +88,13 @@ export const Route = createFileRoute('/apps/$name')({
     }
   },
   component: AppDetail,
-  notFoundComponent: () => (
-    <PlaceHead page="apps:apps" sub="Not found">
-      There is no app by that name.
-    </PlaceHead>
+  notFoundComponent: either(
+    () => (
+      <PlaceHead page="apps:apps" sub="Not found">
+        There is no app by that name.
+      </PlaceHead>
+    ),
+    MissingPage,
   ),
 })
 
@@ -160,6 +164,7 @@ function AppDetail() {
     <>
       <ThingHead
         at={at}
+        {...(LOOK ? { children: app.description } : {})}
         {...(tab === 'deployments' && app.sourceMode !== 'local'
           ? {
               aside: (

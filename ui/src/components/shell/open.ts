@@ -81,6 +81,8 @@ export type Open = {
   /** What is above this page, the nearest last. */
   up: Up[]
   title: string
+  /** The page is the menu's Updates, or under it. */
+  updates?: true
   /** The thing's first page, where a phone lists its items. */
   root: boolean
   /** It is the device the app runs on. */
@@ -140,8 +142,35 @@ export function rootOf(place: Place, modules: readonly ModuleManifest[]): Page {
 
 const placed = (id: string) => PLACES.find((p) => p.id === id) as Place
 
+/**
+ * In the new look the name over a row of tabs is whose tabs they are, on each of them: the way up
+ * ends above it. Updates is a line of the menu, no part of a computer.
+ */
+export function named(open: Open, at: At): Open {
+  const { thing } = open
+  if (at.kind === 'page' && thing?.rows.find((r) => r.on)?.id === 'updates')
+    return { ...open, thing: null, up: [], title: 'Updates', updates: true }
+  if (thing === null || (at.kind === 'page' && (at.sub !== undefined || at.key === '/logs')))
+    return open
+  if (at.kind === 'app' && at.build !== undefined) return open
+  const last = open.up.at(-1)
+  const own = JSON.stringify(last?.to) === JSON.stringify(thing.to)
+  const rows = at.kind === 'page' ? thing.rows.filter((r) => r.id !== 'updates') : thing.rows
+  return {
+    ...open,
+    thing: { ...thing, rows },
+    title: thing.name,
+    up: own ? open.up.slice(0, -1) : open.up,
+  }
+}
+
 /** `alone`: only the device's own page can be opened, so nothing is above it. */
 export function openOf(at: At, modules: readonly ModuleManifest[], alone = false): Open {
+  const open = opened(at, modules, alone)
+  return LOOK ? named(open, at) : open
+}
+
+function opened(at: At, modules: readonly ModuleManifest[], alone: boolean): Open {
   if (at.kind === 'page') {
     const [held, item] = placeOf(at.key)
     // The computer that keeps the home is a thing in Computers.

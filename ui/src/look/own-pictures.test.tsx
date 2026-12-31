@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { keepPictures, ownPicture } from '../lib/own-pictures'
 import { hasPicture, hasSmall } from './dots'
+import './pictures'
 import { AccountMark, Mark, pictureOf, whoseAt } from './mark'
 
 const square = (size: number, ink = '#') => `${`${ink.repeat(size)}\n`.repeat(size)}`

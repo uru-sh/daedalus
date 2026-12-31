@@ -7,7 +7,6 @@ import {
   Monitor,
   RotateCw,
   SlidersHorizontal,
-  XIcon,
 } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useState } from 'react'
@@ -18,6 +17,7 @@ import { useNow } from '../poll'
 import { useModules } from '../tab-status'
 import { DIALOG_OVERLAY, DIALOG_PANEL } from '../tokens'
 import { Button } from '../ui/button'
+import { X as XIcon } from '../ui/signs'
 import { Facts } from '../viz'
 import { Face, Row, Rows } from './rows'
 

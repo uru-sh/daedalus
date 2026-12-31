@@ -1,4 +1,3 @@
-import { CheckIcon, CopyIcon } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type InstallOs, installLines, pairLines } from '../../../lib/agent/install'
 import { cn } from '../../../lib/cn'
@@ -8,6 +7,7 @@ import { either } from '../../../look/on'
 import { MONO } from '../../settings/shared'
 import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from '../../tokens'
 import { Button } from '../../ui/button'
+import { Check as CheckIcon, Copy as CopyIcon } from '../../ui/signs'
 import { Fold, Wrong } from '../kit'
 
 // How a computer joins: one line per system, carrying the server's address and the fingerprint of its

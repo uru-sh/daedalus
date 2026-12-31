@@ -9,6 +9,7 @@ declare const __MARKS__: readonly string[]
 /** Modules whose id is not the name of what they run. */
 export const RUNS: Record<string, string> = {
   'app-db': 'postgres',
+  pg: 'postgres',
   'claude-code': 'claude',
   cloudflared: 'cloudflare',
   intercept: 'mitmproxy',

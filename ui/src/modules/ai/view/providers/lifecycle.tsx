@@ -20,7 +20,7 @@ import {
   unmanagedInstall,
 } from '../../../../lib/providers/lifecycle-text'
 import { toneStyle } from '../../../../lib/tone'
-import { Mark } from '../../../../look/mark'
+import { AccountMark } from '../../../../look/mark'
 import { either, LOOK } from '../../../../look/on'
 import type { ProviderMachine } from '../../data/providers'
 import { LifecycleControls, underWay } from './lifecycle-controls'
@@ -77,7 +77,7 @@ export function LifecycleBoard({ m }: { m: ProviderMachine }) {
       title={
         <span className="inline-flex items-center gap-2.5">
           {LOOK ? (
-            <Mark id="lemonade" size={32} />
+            <AccountMark id="lemonade" size={32} />
           ) : (
             <img src="/icon-lemonade.webp" alt="" width={22} height={22} className="size-[22px]" />
           )}

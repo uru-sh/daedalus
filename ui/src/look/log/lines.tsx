@@ -2,7 +2,7 @@ import { Fragment, memo, useMemo } from 'react'
 import { Face } from '../../components/home/rows'
 import { highlight } from '../../components/log/record'
 import { clockAt, instantOf } from '../../components/log/times'
-import { type LogOwner, useWho } from '../../components/log/who'
+import { type LogOwner, pictured, useWho } from '../../components/log/who'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { LEVELS } from '../../lib/log-format'
@@ -86,7 +86,7 @@ export const LookLine = memo(function LookLine({
         <Level r={row} />
         {who !== null && (
           <span className="flex min-w-0 items-center gap-1.5 self-center font-sans max-rail:col-span-full max-rail:row-start-2">
-            <Face owner={who.owner} icon={who.icon} size={20} />
+            <Face owner={pictured(who, row.source ?? { home: true })} icon={who.icon} size={20} />
             <span className="min-w-0 truncate" title={who.name}>
               {who.name}
             </span>

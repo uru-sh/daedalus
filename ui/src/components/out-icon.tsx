@@ -1,5 +1,5 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { ArrowUpRight as ArrowUpRightIcon } from './ui/signs'
 
 /** After the name of something that opens elsewhere. */
 export function OutIcon({ className }: { className?: string }) {

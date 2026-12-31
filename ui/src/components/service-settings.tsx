@@ -1,4 +1,4 @@
-import { SettingsIcon, XIcon } from 'lucide-react'
+import { SettingsIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { called } from '../lib/called'
@@ -11,6 +11,7 @@ import { fetchModuleSwitchFn } from '../server/modules'
 import { ServiceForm } from './service/settings'
 import { DIALOG_OVERLAY, DIALOG_PANEL, FOOT, NOTE } from './tokens'
 import { Button } from './ui/button'
+import { X as XIcon } from './ui/signs'
 
 // The cog on a service: one dialog that holds everything the operator may
 // move about the stack a page fronts — on or off, where each of its

@@ -7,8 +7,8 @@ import { num } from '../../lib/format'
 import { dayOf, timeOf } from '../../lib/home'
 import { dateOf, findsPin, type Pin, pinsOf } from '../../lib/updates'
 import { Small } from '../../look/face'
-import { Mark } from '../../look/mark'
-import { either } from '../../look/on'
+import { AccountMark } from '../../look/mark'
+import { either, LOOK } from '../../look/on'
 import { PinFace } from '../../look/server/pin-face'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { Find, useCut } from '../cut'
@@ -115,13 +115,15 @@ function System({
             }
             value={d.engine.verdict === 'current' ? 'The newest' : 'Newer ready'}
           />
-          <Row
-            onClick={toggle('daedalus')}
-            face={<Face icon={Code} />}
-            name="Built from"
-            what={d.engine.clone === null ? 'No copy here' : 'The copy here'}
-            value={d.engine.clone?.branch ?? ''}
-          />
+          {(!LOOK || d.engine.clone !== null) && (
+            <Row
+              onClick={toggle('daedalus')}
+              face={<Face icon={Code} />}
+              name="Built from"
+              what={d.engine.clone === null ? 'No copy here' : 'The copy here'}
+              value={d.engine.clone?.branch ?? ''}
+            />
+          )}
         </Rows>
       </Section>
       <Section title="NixOS" place="computers/home/updates/all#NixOS">
@@ -129,7 +131,7 @@ function System({
           <Row
             tight
             onClick={toggle('nixos')}
-            face={either(<Face icon={Snowflake} />, <Mark id="nixos" size={32} />)}
+            face={either(<Face icon={Snowflake} />, <AccountMark id="nixos" size={32} />)}
             name="System"
             what={d.nixos.release}
             value={
@@ -158,7 +160,7 @@ function System({
       {open === 'nixos' && (
         <SidePanel
           title="NixOS"
-          face={either(<Face icon={Snowflake} size={40} />, <Mark id="nixos" size={32} />)}
+          face={either(<Face icon={Snowflake} size={40} />, <AccountMark id="nixos" size={32} />)}
           state={`${d.nixos.release} ${d.nixos.codeName}`.trim()}
           onClose={() => setOpen(null)}
         >

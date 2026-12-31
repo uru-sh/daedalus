@@ -7,8 +7,8 @@ import { type At, deviceTo } from '../../components/shell/open'
 import { Button } from '../../components/ui/button'
 import { cn } from '../../lib/cn'
 import type { NodeRow } from '../../lib/repo/nodes'
-import { ComputerPicture } from '../dots'
 import { Open } from '../part'
+import { ThingTitle } from '../thing-title'
 import { howIs, kindFor, type Shape, whatIs } from './facts'
 
 /** The head of a computer, a phone or a watch, on each of its pages: its picture, its name, how it is. */
@@ -31,26 +31,16 @@ export function LookFrame({
   return (
     <>
       <WayUp at={at} />
-      <header className="mb-7 flex flex-wrap items-center gap-x-6 gap-y-5 max-rail:items-start max-rail:gap-x-5">
-        <span className="max-rail:hidden">
-          <ComputerPicture kind={kind} size={3} />
-        </span>
-        <span className="rail:hidden">
-          <ComputerPicture kind={kind} size={2} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1
-            data-page-title
-            className="m-0 -ml-[0.05em] text-balance text-title [overflow-wrap:anywhere]"
-          >
-            {at.name}
-          </h1>
-          {state === null ? (
-            <span aria-busy="true" className="mt-2 flex h-[1.375rem] items-center">
+      <ThingTitle
+        face={{ computer: kind }}
+        name={at.name}
+        line={
+          state === null ? (
+            <span aria-busy="true" className="flex h-[1.375rem] items-center">
               <Open w={216} h={12} />
             </span>
           ) : (
-            <p className="m-0 mt-2 text-muted-foreground text-state">
+            <>
               {whatIs(it)}.{' '}
               {state.at === undefined ? (
                 <span className={cn(wrong ? 'font-medium text-bad' : 'text-foreground')}>
@@ -68,13 +58,11 @@ export function LookFrame({
                 </Link>
               )}
               {state.sub !== undefined && ` ${state.sub}`}
-            </p>
-          )}
-        </div>
-        {aside !== undefined && (
-          <div className="flex flex-none flex-wrap gap-2.5 max-rail:basis-full">{aside}</div>
-        )}
-      </header>
+            </>
+          )
+        }
+        aside={aside}
+      />
       <Inside at={at} />
       {children}
     </>

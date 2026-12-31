@@ -1,8 +1,9 @@
 import { useRouterState } from '@tanstack/react-router'
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Account } from '../../core/settings/types'
 import { placeDots } from '../../lib/home'
 import type { ModuleManifest } from '../../lib/modules/manifest'
+import { SEARCH } from '../../lib/search-event'
 import type { ThemeChoice } from '../../lib/theme'
 import { Frame } from '../../look/frame'
 import { LOOK } from '../../look/on'
@@ -46,6 +47,10 @@ export function Shell({
   const dots = useMemo(() => placeDots(verdict, modules), [verdict, modules])
   const [searching, setSearching] = useState(false)
   const search = useCallback(() => setSearching(true), [])
+  useEffect(() => {
+    window.addEventListener(SEARCH, search)
+    return () => window.removeEventListener(SEARCH, search)
+  }, [search])
   useKeys({ open, modules, alone, peek, fold: toggle, unpeek: close, search: setSearching })
   const person = { account, theme }
   const found = (

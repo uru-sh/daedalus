@@ -1,10 +1,11 @@
-import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
 import { type BuildView, buildTimeline, type TimelineStep } from '../../lib/build-display'
 import { cn } from '../../lib/cn'
 import { ms } from '../../lib/format'
 import { either } from '../../look/on'
 import { DETAIL_ROW, Ticked } from '../../look/shapes'
 import { CAPTION } from '../tokens'
+import { Check as CheckIcon, X as XIcon } from '../ui/signs'
 import { Dot } from '../viz'
 
 const NAMES: Record<string, string> = {

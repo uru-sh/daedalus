@@ -1,7 +1,7 @@
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { type ReactNode, useRef } from 'react'
 import { cn } from '../lib/cn'
-import { either } from '../look/on'
+import { either, LOOK } from '../look/on'
 import { useEdges } from './edges'
 
 // The row of pages inside one item. Navigation is always `replace`: stepping through tabs does not
@@ -38,6 +38,7 @@ export function TabBar<Id extends string>({
   active,
   linkTo,
   trailing,
+  under = false,
 }: {
   tabs: readonly TabItem<Id>[]
   active: string
@@ -45,12 +46,22 @@ export function TabBar<Id extends string>({
   linkTo: (id: Id) => LinkProps
   /** A control at the row's far end. */
   trailing?: ReactNode
+  /** The row of what is open stands right above: in the new look these are plain words. */
+  under?: boolean
 }) {
   const nav = useRef<HTMLElement>(null)
   const edges = useEdges(nav, `[data-tab="${active}"]`)
+  const plain = LOOK && under
   return (
-    <div data-tabs="" className="mb-7 flex items-center gap-3 max-rail:mb-5">
-      <nav ref={nav} onScroll={edges.onScroll} className={cn(TAB_ROW, edges.className)}>
+    <div
+      data-tabs=""
+      className={cn('mb-7 flex items-center gap-3 max-rail:mb-5', plain && '-mt-3 max-rail:-mt-2')}
+    >
+      <nav
+        ref={nav}
+        onScroll={edges.onScroll}
+        className={cn(TAB_ROW, plain && 'mt-0 gap-5 pt-0 shadow-none', edges.className)}
+      >
         {tabs.map((t) => (
           <Link
             key={t.id}
@@ -59,6 +70,7 @@ export function TabBar<Id extends string>({
             className={cn(
               TAB,
               t.id === active && TAB_ON,
+              plain && 'mb-0 border-b-0 py-1 text-note max-rail:py-2 max-rail:text-ui',
               t.muted === true && either('text-faint', ''),
             )}
             aria-current={t.id === active ? 'page' : undefined}

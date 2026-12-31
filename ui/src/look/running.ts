@@ -1,7 +1,6 @@
 import { elsewhere } from '../components/placed/says'
 import type { PlacedApp, Verdict } from '../host/controller/generated'
 import { entriesOf } from '../lib/app-groups'
-import type { AppListData } from '../lib/apps/replies'
 import { markOf, runs } from '../lib/marks'
 import type { ModuleSwitch } from '../lib/module-switch'
 import type { ModuleManifest } from '../lib/modules/manifest'
@@ -23,18 +22,24 @@ export type Listed = {
   is: 'runs' | 'down' | 'off'
 }
 
+/** What was written here, and what of it stands with somebody else. */
+export type Own = {
+  apps: readonly { name: string; stage: string; isNew: boolean }[]
+  external: readonly { id: string; name: string }[]
+}
+
 export function everyApp(
-  list: Pick<AppListData, 'apps' | 'external'>,
+  list: Own,
   switches: readonly ModuleSwitch[],
   modules: readonly ModuleManifest[],
   verdict: Verdict | null,
   placed: readonly PlacedApp[],
 ): Listed[] {
-  const said = new Map(verdict?.services.map((s) => [`${s.owner.kind} ${s.owner.id}`, s]))
+  const said = new Map(verdict?.services.map((s) => [`${s.owner.kind}/${s.owner.id}`, s]))
   const down = (key: string) => said.get(key)?.status === 'down'
   return [
     ...list.apps.map((a): Listed => {
-      const key = `app ${a.name}`
+      const key = `app/${a.name}`
       const off = a.stage === 'off' || a.isNew
       return {
         ...{ key, kind: 'own', id: a.name, name: a.name, picture: a.name, on: null },
@@ -60,7 +65,7 @@ export function everyApp(
       return {
         ...{ key: s.id, kind: 'service', id: s.id, name: s.name, on: null },
         picture: pictureOf(idOf(markOf(s.id, s.logo) ?? s.id)),
-        is: s.state?.says === 'Off' ? 'off' : its && down(`module ${s.module}`) ? 'down' : 'runs',
+        is: s.state?.says === 'Off' ? 'off' : its && down(`module/${s.module}`) ? 'down' : 'runs',
       }
     }),
     ...placed.filter(elsewhere).map(

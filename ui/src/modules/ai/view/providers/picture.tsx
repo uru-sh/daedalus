@@ -8,7 +8,8 @@ import { cn } from '../../../../lib/cn'
 import { num } from '../../../../lib/format'
 import type { NodeRow } from '../../../../lib/repo/nodes'
 import { Wires } from '../../../../look/catalog/wires'
-import { ComputerPicture, kindOf } from '../../../../look/dots'
+import { ComputerPicture, Icon, kindOf } from '../../../../look/dots'
+import { DOTTED } from '../../../../look/dotted'
 import { either, LOOK } from '../../../../look/on'
 import type { Answerer, Job } from './jobs'
 import { SourceMark } from './source-mark'
@@ -209,7 +210,11 @@ function JobLine({ job: j, awake }: { job: Job; awake: boolean }) {
           awake ? 'text-foreground' : 'text-muted-foreground',
         )}
       >
-        <j.icon size={either(17, 20)} strokeWidth={either(1.75, 1.5)} aria-hidden="true" />
+        {LOOK ? (
+          <Icon name={DOTTED.get(j.icon) ?? 'grid'} />
+        ) : (
+          <j.icon size={17} strokeWidth={1.75} aria-hidden="true" />
+        )}
       </span>
       <span className="min-w-0 flex-1 leading-[1.35]">
         <b className="block truncate text-ui font-semibold text-foreground">{j.name}</b>

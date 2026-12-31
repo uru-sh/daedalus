@@ -32,7 +32,12 @@ export function ConsumersView({ data }: { data: ConsumersData }) {
               <Row
                 key={a.tab}
                 to={{ to: '/services/$id', params: { id: a.tab } }}
-                face={<Face owner={who(a.tab).owner} icon={Bot} />}
+                face={
+                  <Face
+                    owner={who(a.tab).owner ?? { kind: 'module', id: a.tab, name: a.name }}
+                    icon={Bot}
+                  />
+                }
                 name={a.name}
                 what="Has a key made in LiteLLM"
               />

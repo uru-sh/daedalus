@@ -4,7 +4,7 @@ import { num } from '../../lib/format'
 import { dated } from '../../lib/home'
 import type { NetworkDraft, NetworkEdit, NetworkEffective } from '../../lib/operation-types'
 import { hasPicture } from '../../look/dots'
-import { Mark } from '../../look/mark'
+import { AccountMark } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
 import { saveNetworkEditFn } from '../../server/connectivity'
 import { useCut } from '../cut'
@@ -225,7 +225,7 @@ export function Outbound({ net, draft }: { net: NetworkEffective; draft: Network
                   key={id}
                   face={
                     LOOK ? (
-                      <Mark id={hasPicture(id) ? id : RENTED} name={id} size={32} />
+                      <AccountMark id={hasPicture(id, 'ours') ? id : RENTED} name={id} size={32} />
                     ) : (
                       <Face icon={KeyRound} />
                     )

@@ -11,8 +11,20 @@ import type { News } from './updates-notes'
 const ROW =
   'grid min-h-[66px] grid-cols-[32px_minmax(0,1fr)_minmax(0,180px)_110px_86px] items-center gap-x-[18px] py-2 text-ui max-[77.5rem]:grid-cols-[32px_minmax(0,1fr)_minmax(0,170px)_86px] max-rail:grid-cols-[32px_minmax(0,1fr)_auto] max-rail:gap-x-3.5 max-rail:gap-y-[3px] max-rail:py-3.5'
 
-export const UpdateLines = ({ label, children }: { label: string; children: ReactNode }) => (
-  <ul className={cn(LINES, 'border-line border-b')} aria-label={label}>
+/** `top`: right under the page's tabs, whose line is the first. */
+export const UpdateLines = ({
+  label,
+  top = false,
+  children,
+}: {
+  label: string
+  top?: boolean
+  children: ReactNode
+}) => (
+  <ul
+    className={cn(LINES, 'border-line border-b', top && '-mt-5 [&>li:first-child]:border-t-0')}
+    aria-label={label}
+  >
     {children}
   </ul>
 )

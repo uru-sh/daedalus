@@ -7,9 +7,9 @@ import { ownPicture } from '../lib/own-pictures'
 // account that has its own. They are ink in the colour of the words around them, one dot is 1 or 2 px and
 // never a part of one. No list names them: a picture is found by its file.
 
-const files = (all: Record<string, string>, nameOf: (path: string) => string) =>
+export const files = (all: Record<string, string>, nameOf: (path: string) => string) =>
   new Map(Object.entries(all).map(([path, text]) => [nameOf(path), text]))
-const last = (path: string) => path.split('/').at(-1)?.split('.')[0] ?? ''
+export const last = (path: string) => path.split('/').at(-1)?.split('.')[0] ?? ''
 
 const ICONS = files(
   import.meta.glob<string>('../../../look/icons/*.txt', {
@@ -19,41 +19,20 @@ const ICONS = files(
   }),
   last,
 )
-/** By the folder's name, or by the file's own where it is not `icon`. */
-const appOf = (path: string) =>
-  last(path) === 'icon' ? (path.split('/').at(-2) ?? '') : last(path)
-const BIG = files(
-  import.meta.glob<string>(
-    [
-      '../../../nix/{modules,providers}/**/*.dots.txt',
-      '../../../look/icons/accounts/*.dots.txt',
-      // Written out from here: `!**/` would begin at ui/ and leave the small ones in.
-      '!../../../{nix,look}/**/*.small.dots.txt',
-    ],
-    { query: '?raw', import: 'default', eager: true },
-  ),
-  appOf,
-)
-/** The same thing drawn for 20 px, beside the large one. */
-const SMALL = files(
-  import.meta.glob<string>(
-    [
-      '../../../nix/{modules,providers}/**/*.small.dots.txt',
-      '../../../look/icons/accounts/*.small.dots.txt',
-    ],
-    { query: '?raw', import: 'default', eager: true },
-  ),
-  appOf,
-)
+/** Filled by `pictures.ts`, which is loaded with the switch on: with it off no picture is asked for. */
+export const DRAWN = { big: new Map<string, string>(), small: new Map<string, string>() }
 
 export type IconName =
   | 'activity'
   | 'alerts'
   | 'check'
   | 'close'
+  | 'copy'
   | 'computers'
   | 'database'
   | 'door'
+  | 'eye'
+  | 'eye-off'
   | 'files'
   | 'grid'
   | 'home'
@@ -64,8 +43,12 @@ export type IconName =
   | 'more'
   | 'net'
   | 'out'
+  | 'pencil'
+  | 'plus'
   | 'search'
   | 'settings'
+  | 'trash'
+  | 'undo'
   | 'updates'
   | 'waiting'
   | 'iphone'
@@ -84,7 +67,7 @@ export type Whose = 'own' | 'ours'
 function textOf(id: string, size: 'big' | 'small', whose?: Whose): string | undefined {
   const own = whose === 'ours' ? undefined : ownPicture(id)
   if (own !== undefined || whose === 'own') return own?.[size]
-  return (size === 'big' ? BIG : SMALL).get(id)
+  return DRAWN[size].get(id)
 }
 
 export const hasPicture = (app: string, whose?: Whose): boolean =>

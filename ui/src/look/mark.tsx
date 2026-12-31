@@ -61,6 +61,11 @@ export function Mark({
   )
 }
 
+/** By where its picture is read, so that an app of the home never stands for an account of that name. */
+export const MarkAt = ({ src, ...p }: { src: string; name?: string; size: number }) => (
+  <Mark id={idOf(src)} whose={whoseAt(src)} {...p} />
+)
+
 /** The same, where a page speaks of an outside account: an app of the home by that name is not it. */
 export const AccountMark = (p: { id: string; name?: string; size: number; className?: string }) => (
   <Mark {...p} whose="ours" />

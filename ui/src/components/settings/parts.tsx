@@ -1,7 +1,7 @@
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useId } from 'react'
 import { cn } from '../../lib/cn'
-import { idOf, Mark } from '../../look/mark'
+import { MarkAt } from '../../look/mark'
 import { either, LOOK } from '../../look/on'
 import { CONTROL, OPENS, OPTION, OVER, ROW } from '../../look/settings/parts'
 import { IconTile } from '../icon-tile'
@@ -129,7 +129,7 @@ function DotsRow({ icon, face, name, detail, state, act, open, place, onOpen }: 
       data-place={place}
       className={cn(ROW, 'max-rail:flex-wrap max-rail:gap-y-0 max-rail:py-3.5')}
     >
-      {icon === undefined ? face : <Mark id={idOf(icon)} size={32} />}
+      {icon === undefined ? face : <MarkAt src={icon} size={32} />}
       <span className="min-w-0 flex-1">
         <button
           type="button"
@@ -190,10 +190,10 @@ export function Letter({ name, size = 32 }: { name: string; size?: number }) {
     <span
       aria-hidden="true"
       className={cn(
-        'grid flex-none place-items-center rounded-full text-foreground',
-        either('bg-foreground/10 font-semibold', 'bg-pick'),
+        'grid flex-none place-items-center text-foreground',
+        either('rounded-full bg-foreground/10 font-semibold', 'font-light'),
       )}
-      style={{ width: size, height: size, fontSize: Math.round(size * either(0.42, 0.4)) }}
+      style={{ width: size, height: size, fontSize: Math.round(size * either(0.42, 0.88)) }}
     >
       {name.slice(0, 1).toUpperCase()}
     </span>

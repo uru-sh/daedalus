@@ -2,7 +2,7 @@ import type { NavigateOptions } from '@tanstack/react-router'
 import { useRouterState } from '@tanstack/react-router'
 import type { Open } from '../components/shell/open'
 import type { ModuleManifest } from '../lib/modules/manifest'
-import { allPages, HERE, PLACES, type Place, type PlaceId, SETTINGS } from '../lib/places'
+import { allPages, PLACES, type Place, type PlaceId, SETTINGS } from '../lib/places'
 import type { IconName } from './dots'
 
 // The menu: what the bar holds from top to foot. A phone has the first three and Search at the bottom,
@@ -28,6 +28,11 @@ const lineFor = ({ id, label }: Place): Line => ({
 
 export const FIRST: readonly Line[] = PLACES.map(lineFor)
 export const SETTINGS_LINE: Line = lineFor(SETTINGS)
+/** Where each of the first lines leads. */
+export const TO = Object.fromEntries(FIRST.map((l) => [l.id, l.to])) as Record<
+  Main,
+  NavigateOptions
+>
 /** What the map calls a place. */
 export const NAMED = Object.fromEntries(FIRST.map((l) => [l.id, l.label])) as Record<Main, string>
 
@@ -57,8 +62,7 @@ export function lineOf(open: Open, path: string): MenuId | null {
   if (own !== undefined) return own
   // Two of its parts are pages of a computer on the map, and stand under Settings all the same.
   if (path === '/settings') return 'settings'
-  if (open.thing?.name === HERE.label && open.thing.rows.find((r) => r.on)?.id === 'updates')
-    return 'updates'
+  if (open.updates === true) return 'updates'
   return open.place.id === 'here' ? 'computers' : open.place.id
 }
 

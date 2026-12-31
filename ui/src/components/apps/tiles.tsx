@@ -1,5 +1,5 @@
 import { Link, type NavigateOptions } from '@tanstack/react-router'
-import { ArrowUpRightIcon, BoxIcon } from 'lucide-react'
+import { BoxIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { Says } from '../../lib/app-groups'
 import { cn } from '../../lib/cn'
@@ -9,6 +9,7 @@ import { LOOK } from '../../look/on'
 import { Face } from '../home/rows'
 import { IconTile } from '../icon-tile'
 import { TILE } from '../tokens'
+import { ArrowUpRight as ArrowUpRightIcon } from '../ui/signs'
 import { Dot } from '../viz'
 
 export function State({ says }: { says: Says }) {

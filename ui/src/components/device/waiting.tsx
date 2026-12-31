@@ -1,7 +1,5 @@
-import { Link } from '@tanstack/react-router'
 import { cn } from '../../lib/cn'
 import { type DevicePart, type DeviceTab, deviceParts } from '../../lib/devices'
-import { either } from '../../look/on'
 import { deviceTo } from '../shell/open'
 import { Bar } from '../skeleton'
 import { TabBar } from '../tabs'
@@ -68,42 +66,15 @@ export const ManageWaiting = () => (
 )
 
 /** The parts of Machine. It stands from the first moment, whatever is still on its way. */
-const OldParts = ({ id, os, part }: { id: string | null; os: string; part: DevicePart }) =>
+export const Parts = ({ id, os, part }: { id: string | null; os: string; part: DevicePart }) =>
   deviceParts(os).length > 0 && (
     <TabBar
       tabs={deviceParts(os)}
       active={part}
+      under
       linkTo={(p) => ({ ...deviceTo(id, 'machine', p), replace: true })}
     />
   )
-
-/** In the new look the row of the page stands right above: these are plain words under it. */
-function LookParts({ id, os, part }: { id: string | null; os: string; part: DevicePart }) {
-  return (
-    <nav
-      aria-label="Details"
-      className="-mt-2 mb-7 flex flex-wrap gap-x-5 gap-y-1 text-muted-foreground text-note max-rail:text-ui"
-    >
-      {deviceParts(os).map((p) => (
-        <Link
-          key={p.id}
-          {...deviceTo(id, 'machine', p.id)}
-          replace
-          activeProps={{}}
-          aria-current={p.id === part ? 'page' : undefined}
-          className={cn(
-            'relative py-1 no-underline after:absolute after:-inset-x-1.5 after:-inset-y-1 hover:text-foreground hover:no-underline max-rail:py-1.5',
-            p.id === part ? 'font-medium text-foreground' : 'text-muted-foreground',
-          )}
-        >
-          {p.label}
-        </Link>
-      ))}
-    </nav>
-  )
-}
-
-export const Parts = either(OldParts, LookParts)
 
 export function Waiting({
   id,

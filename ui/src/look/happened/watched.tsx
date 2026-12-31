@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { live } from '../../components/live'
 import { useModules } from '../../components/tab-status'
-import { Button } from '../../components/ui/button'
 import { cn } from '../../lib/cn'
 import type { DeliveryRead, MailRelay } from '../../lib/dashboard/mail-relay'
 import { num, since } from '../../lib/format'
@@ -103,11 +102,6 @@ export function Watched() {
           </li>
         ))}
       </ul>
-      {cut && !all && (
-        <Button variant="outline" className="mt-4" onClick={() => setAll(true)}>
-          {`Show the other ${num(rows.length - FEW)}`}
-        </Button>
-      )}
     </Part>
   )
 }

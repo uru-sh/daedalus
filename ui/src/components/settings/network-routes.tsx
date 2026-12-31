@@ -22,6 +22,7 @@ import {
   TABLE_HEAD,
   TABLE_ROW,
 } from '../table'
+import { TabBar } from '../tabs'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 import { Dot, Section } from '../viz'
@@ -196,6 +197,13 @@ export function Inbound({ net, switches }: { net: NetworkEffective; switches: Mo
 }
 
 type Which = 'own' | 'inbound' | 'outbound'
+const WHICH: { value: Which; label: string }[] = [
+  { value: 'own', label: 'Its own' },
+  { value: 'inbound', label: 'Who gets in' },
+  { value: 'outbound', label: 'What goes out' },
+]
+const searchOf = (v: Which) =>
+  v === 'own' ? { tab: 'network' as const } : { tab: 'network' as const, section: v }
 
 /** The page: its three parts, once the controller says what is in force. */
 export function NetworkSections({
@@ -215,22 +223,24 @@ export function NetworkSections({
   if (net === null) return <>{addresses}</>
   return (
     <div className="flex flex-col gap-8">
-      <Segmented<Which>
-        className="self-start"
-        label="Part of this page"
-        value={section ?? 'own'}
-        onChange={(v) =>
-          void go({
-            to: '/settings',
-            search: v === 'own' ? { tab: 'network' } : { tab: 'network', section: v },
-          })
-        }
-        options={[
-          { value: 'own', label: 'Its own' },
-          { value: 'inbound', label: 'Who gets in' },
-          { value: 'outbound', label: 'What goes out' },
-        ]}
-      />
+      {LOOK ? (
+        <div className="-mb-3 pt-3">
+          <TabBar
+            tabs={WHICH.map((o) => ({ id: o.value, label: o.label }))}
+            active={section ?? 'own'}
+            under
+            linkTo={(v) => ({ to: '/settings', search: searchOf(v as Which) })}
+          />
+        </div>
+      ) : (
+        <Segmented<Which>
+          className="self-start"
+          label="Part of this page"
+          value={section ?? 'own'}
+          onChange={(v) => void go({ to: '/settings', search: searchOf(v) })}
+          options={WHICH}
+        />
+      )}
       {section === undefined && addresses}
       {section === 'inbound' && switches !== null && (
         <GuardedAwait

@@ -131,6 +131,7 @@ export function LookApps({
   }, [list, all.services, others])
   const quiet = listed.filter((a) => a.is === 'down')
   const { running } = tally(listed)
+  const outside = listed.filter((a) => a.kind === 'site' && a.is === 'runs').length
   const at = new Set([home, ...placed.filter(elsewhere).map((p) => p.computerName)]).size
 
   const shown = (g: GroupId): Thing[] => (g === 'yours' ? mine : rest.filter((t) => t.group === g))
@@ -155,7 +156,7 @@ export function LookApps({
           <>
             {running === 0
               ? 'None is running.'
-              : `${many(running, 'is', 'are')} running on ${at === 1 ? home : `${String(at)} computers`}.`}
+              : `${many(running, 'is', 'are')} running${outside === 0 ? ' ' : `: ${String(running - outside)} `}on ${at === 1 ? home : `${String(at)} computers`}${outside === 0 ? '' : `, ${String(outside)} elsewhere`}.`}
             {quiet.length > 0 && (
               <span className="text-bad">
                 {' '}

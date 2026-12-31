@@ -1,5 +1,4 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import { ArrowUpRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Ago, Until, When } from '../components/ago'
 import { VercelDeploys } from '../components/apps/offbox-deploys'
@@ -7,19 +6,21 @@ import { PLATFORM_ICONS } from '../components/apps/platform-icons'
 import { AppIcon } from '../components/controls'
 import { GuardedAwait } from '../components/error'
 import { OutIcon } from '../components/out-icon'
-import { PlaceHead } from '../components/place-head'
+import { PlaceHead, WayUp } from '../components/place-head'
 import { Details } from '../components/service/detail'
 import { BoardsSkeleton } from '../components/skeleton'
 import { Button } from '../components/ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from '../components/ui/signs'
 import { Dot, type DotState } from '../components/viz'
 import { cn } from '../lib/cn'
 import type { ExternalApp, PagesDetail, SiteState, VercelDetail } from '../lib/external-apps'
 import { compact, DASH } from '../lib/format'
 import { known } from '../lib/known'
 import { SIDE, SIDES } from '../look/app-facts'
-import { AppHead } from '../look/app-head'
+import { MissingPage } from '../look/failed'
 import { either, LOOK } from '../look/on'
 import { DETAIL_ROW, Detail, DetailRow } from '../look/shapes'
+import { ThingTitle } from '../look/thing-title'
 import { fetchOffboxDetail, fetchOffboxSite } from '../server/registry'
 
 // One site kept elsewhere, as its platform reports it. What it is comes from the list, so the head
@@ -34,10 +35,13 @@ export const Route = createFileRoute('/apps/offbox/$id')({
     return { site, detail: fetchOffboxDetail({ data: { id: params.id } }) }
   },
   component: () => <Site />,
-  notFoundComponent: () => (
-    <PlaceHead page="apps:apps" sub="Not found">
-      Neither GitHub Pages nor Vercel has a site by that name now.
-    </PlaceHead>
+  notFoundComponent: either(
+    () => (
+      <PlaceHead page="apps:apps" sub="Not found">
+        Neither GitHub Pages nor Vercel has a site by that name now.
+      </PlaceHead>
+    ),
+    MissingPage,
   ),
 })
 
@@ -153,9 +157,9 @@ function LookSite() {
   const { site, detail } = Route.useLoaderData()
   return (
     <>
-      <AppHead
-        at={{ kind: 'page', key: 'apps:apps', sub: site.name }}
-        id=""
+      <WayUp at={{ kind: 'page', key: 'apps:apps', sub: site.name }} />
+      <ThingTitle
+        face={{ app: site.name, whose: 'own' }}
         name={site.name}
         line={site.description ?? ''}
         wrong={
@@ -165,7 +169,7 @@ function LookSite() {
             </span>
           )
         }
-        actions={
+        aside={
           <Button asChild>
             <a href={`https://${site.host}`} target="_blank" rel="noreferrer">
               {site.name.length > 18 ? 'Open it' : `Open ${site.name}`}

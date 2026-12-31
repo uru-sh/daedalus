@@ -1,9 +1,9 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import { client } from '../../lib/client'
 import { SignIn, useSession } from '../access/frame'
 import { People } from '../access/people'
 import { HAS_SESSION } from '../in-browser'
 import { Button } from '../ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from '../ui/signs'
 import { NOTE_SHOWN } from './shared'
 
 /** Settings › People. The list is the controller's own sign-in's, which a browser's session opens. */

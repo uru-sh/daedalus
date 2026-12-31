@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { appRepo } from '../../../lib/site'
 import { useSite } from '../../../lib/site-context'
-import { AppHead } from '../../../look/app-head'
+import { ThingTitle } from '../../../look/thing-title'
 import { useVerdict } from '../../home/reads'
+import { WayUp } from '../../place-head'
 import type { At } from '../../shell/open'
 import { Button } from '../../ui/button'
 import { WHO } from '../app-hero'
@@ -38,13 +39,13 @@ export function LookAppHero({
   ) : null
   return (
     <>
-      <AppHead
-        at={at}
-        id={app.name}
+      <WayUp at={at} />
+      <ThingTitle
+        face={{ app: app.name, whose: 'own' }}
         name={app.name}
         line={app.description}
         wrong={wrong}
-        actions={
+        aside={
           <>
             {app.sourceMode === 'local' ? (
               <code className="text-muted-foreground text-note">stacks/{app.name}/app</code>

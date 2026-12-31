@@ -1,9 +1,10 @@
 import { ArrowDownToLine, RotateCw } from 'lucide-react'
 import type { Happened, Owner } from '../../host/controller/generated'
+import { cn } from '../../lib/cn'
 import type { UpdateRow } from '../../lib/dashboard/update-rows'
 import { whatOf, whenOf, whoSaid } from '../../lib/home'
 import { numberOf, shortOf } from '../../lib/updates'
-import { either } from '../../look/on'
+import { either, LOOK } from '../../look/on'
 import { LookPast } from '../../look/service/past'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { fetchActivity } from '../../server/runs'
@@ -24,7 +25,7 @@ export function Versions({ d, containers }: { d: UpdatesData; containers: readon
   if (mine.length === 0) return null
   return (
     <Section title={mine.length === 1 ? 'Version' : 'Versions'}>
-      <ul className={TABLE}>
+      <ul className={cn(TABLE, LOOK && 'border-line border-y')}>
         {mine.map((r) => (
           <ImageRow key={r.container} r={r} status={d.status} table="row" />
         ))}

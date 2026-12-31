@@ -12,7 +12,7 @@ export function RepoCells({ repo, taken }: { repo: Repo; taken: boolean }) {
   return (
     <>
       {LOOK ? (
-        <Mark id={repo.name} size={32} />
+        <Mark id={repo.name} size={32} whose="own" />
       ) : taken ? (
         <AppIcon name={repo.name} hasIcon size={32} />
       ) : (

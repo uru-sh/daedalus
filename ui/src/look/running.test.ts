@@ -1,15 +1,20 @@
 import { expect, it } from 'vitest'
 import type { PlacedApp, Verdict } from '../host/controller/generated'
-import type { AppListData } from '../lib/apps/replies'
+import { runs } from '../lib/marks'
 import type { ModuleSwitch } from '../lib/module-switch'
-import { MODULES } from '../lib/modules/registry'
+import type { ModuleManifest } from '../lib/modules/manifest'
+import { servicesOf } from '../lib/places'
 import { everyApp, tally } from './running'
+
+const MODULES = Object.values(
+  import.meta.glob<ModuleManifest>('../modules/*/manifest.ts', { eager: true, import: 'manifest' }),
+)
 
 const own = (name: string, more = {}) => ({ name, stage: 'live', isNew: false, ...more })
 const list = {
   apps: [own('ledger'), own('diary', { stage: 'off' }), own('recipes', { isNew: true })],
   external: [{ id: 'shop', name: 'Shop' }],
-} as unknown as Pick<AppListData, 'apps' | 'external'>
+}
 const down = (kind: string, id: string) => ({ owner: { kind, id, name: id }, status: 'down' })
 const at = (now: string) =>
   ({ app: 'notes', name: 'Notes', computer: 'den', now }) as unknown as PlacedApp
@@ -29,6 +34,7 @@ it('counts what runs once, wherever it stands and whether or not it has an addre
 })
 
 it('says of a module with several that one is down: the one it is named by', () => {
-  const said = { services: [down('module', 'tv')] } as unknown as Verdict
+  const named = servicesOf(MODULES).find((s) => s.runs !== undefined && s.id === runs(s.module))
+  const said = { services: [down('module', named?.module ?? '')] } as unknown as Verdict
   expect(everyApp(list, [], MODULES, said, []).filter((a) => a.is === 'down')).toHaveLength(1)
 })

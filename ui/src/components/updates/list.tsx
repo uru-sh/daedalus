@@ -1,8 +1,9 @@
 import { Link, type NavigateOptions } from '@tanstack/react-router'
-import { CheckIcon, ChevronRight, type LucideIcon } from 'lucide-react'
+import { ChevronRight, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { IconTile } from '../icon-tile'
+import { Check as CheckIcon } from '../ui/signs'
 import { Dot } from '../viz'
 
 /** One row of the list at the left of the reader. */

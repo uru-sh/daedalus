@@ -1,5 +1,4 @@
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router'
-import { ArrowUpRightIcon } from 'lucide-react'
 import { type ReactNode, useMemo } from 'react'
 import { ServiceFace } from '../components/apps/tiles'
 import { BoardsPlaceholder } from '../components/category-nav'
@@ -19,6 +18,7 @@ import { ServiceForm } from '../components/service/settings'
 import type { At } from '../components/shell/open'
 import { Coming, Together } from '../components/together'
 import { Button } from '../components/ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from '../components/ui/signs'
 import type { DotState } from '../components/viz'
 import type { Owner, Run } from '../host/controller/generated'
 import { isServiceTab, type ServiceTab } from '../lib/app-items'
@@ -29,7 +29,8 @@ import { isDrawn, moduleById } from '../lib/modules/registry'
 import { servicesOf } from '../lib/places'
 import { SERVICES, type Service } from '../lib/services'
 import { useSettled } from '../lib/settled'
-import { LOOK } from '../look/on'
+import { MissingPage } from '../look/failed'
+import { either, LOOK } from '../look/on'
 import { LookServiceHead } from '../look/service/head'
 import { LookServicePage } from '../look/service/page'
 import { useRefused } from '../look/service/refused'
@@ -71,10 +72,13 @@ export const Route = createFileRoute('/services/$id')({
     }
   },
   component: ServicePage,
-  notFoundComponent: () => (
-    <ThingHead at={{ kind: 'service', id: '', tab: 'overview' }} title="Not found">
-      Nothing by that name runs here.
-    </ThingHead>
+  notFoundComponent: either(
+    () => (
+      <ThingHead at={{ kind: 'service', id: '', tab: 'overview' }} title="Not found">
+        Nothing by that name runs here.
+      </ThingHead>
+    ),
+    MissingPage,
   ),
 })
 
@@ -231,14 +235,14 @@ function Shown({ service: s, sw, boards, updates }: Data) {
   if (tab === 'settings')
     return (
       <>
-        <ThingHead at={at} />
+        <ThingHead at={at}>{LOOK && s.line}</ThingHead>
         <Settings s={s} sw={sw} />
       </>
     )
   if (tab === 'health')
     return (
       <>
-        <ThingHead at={at} />
+        <ThingHead at={at}>{LOOK && s.line}</ThingHead>
         <Together key={key}>
           {copies.value === null && <Coming />}
           <Health key={s.id} asked={asked} runs={mine} copies={copied}>
@@ -250,7 +254,7 @@ function Shown({ service: s, sw, boards, updates }: Data) {
   if (tab === 'changed')
     return (
       <>
-        <ThingHead at={at} />
+        <ThingHead at={at}>{LOOK && s.line}</ThingHead>
         <Together key={key}>
           <div className="flex flex-col gap-11">
             {updates !== null && (
@@ -269,7 +273,7 @@ function Shown({ service: s, sw, boards, updates }: Data) {
     )
   return (
     <>
-      <ThingHead at={at} />
+      <ThingHead at={at}>{LOOK && s.line}</ThingHead>
       <Together key={key}>
         {s.logs !== undefined && <ServiceLogs source={s.logs} title={`${s.name} logs`} />}
         {own}
@@ -362,7 +366,7 @@ function ServiceHero({
         sw?.running === true && (
           <Button asChild>
             <a href={`https://${first.hostname}`} target="_blank" rel="noreferrer">
-              Open <ArrowUpRightIcon />
+              {LOOK ? `Open ${s.name}` : 'Open'} {!LOOK && <ArrowUpRightIcon />}
             </a>
           </Button>
         )

@@ -173,7 +173,7 @@ function List({
         </span>
       </PageAction>
       {total > 0 && (
-        <UpdateLines label="Ready to update">
+        <UpdateLines top label="Ready to update">
           {found.map((p) => (
             <UpdateLine
               key={p.key}

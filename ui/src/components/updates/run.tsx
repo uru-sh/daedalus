@@ -1,10 +1,10 @@
-import { CheckIcon, XIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { REBOOT_REQUIRED } from '../../lib/reboot-required'
 import { STEPS, stepAt } from '../../lib/updates'
 import { either } from '../../look/on'
 import { MONO_FACE } from '../tokens'
+import { Check as CheckIcon, X as XIcon } from '../ui/signs'
 
 // One update while it runs, and how it ended.
 

@@ -1,7 +1,7 @@
 import { ArrowDownIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../lib/cn'
-import { either } from '../look/on'
+import { either, LOOK } from '../look/on'
 
 /**
  * The title block: what this page is, how it is in one line, and what can be
@@ -85,7 +85,7 @@ export function PageHead({
           )}
         >
           {children}
-          {everything && (
+          {everything && !LOOK && (
             <a
               href="#everything"
               className="relative inline-flex items-center gap-1 font-medium before:absolute before:-inset-x-2 before:-inset-y-2.5 text-muted-foreground hover:text-foreground hover:no-underline [:root:not(:has(#everything_li))_&]:hidden max-rail:hidden"

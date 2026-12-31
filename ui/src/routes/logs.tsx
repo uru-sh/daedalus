@@ -114,6 +114,8 @@ function Whose({ value, onChange }: { value: string; onChange: (v: string) => vo
     const all = new Map<string, LogSource>()
     for (const s of [...logs, ...(runs ?? []).flatMap((r) => (r.logs === null ? [] : [r.logs]))])
       all.set(JSON.stringify(s), s)
+    // One that writes nothing now and was asked for by its address still has its name.
+    if (value !== HOME) all.set(value, all.get(value) ?? (JSON.parse(value) as LogSource))
     const groups = new Map<string, { value: string; label: string }[]>([
       ['Everything', [{ value: HOME, label: 'Whole home' }]],
     ])
@@ -128,7 +130,7 @@ function Whose({ value, onChange }: { value: string; onChange: (v: string) => vo
       label,
       options: o.sort((a, b) => a.label.localeCompare(b.label)),
     }))
-  }, [logs, runs, who])
+  }, [logs, runs, who, value])
   return (
     <Picker
       aria-label="Whose log"

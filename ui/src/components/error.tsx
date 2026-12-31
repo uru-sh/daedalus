@@ -35,7 +35,7 @@ import { isAway } from '../lib/client/error'
 import { useLink } from '../lib/client/link'
 import { eraNow } from '../lib/known'
 import { noteProblem } from '../lib/problems'
-import { FailedPage, FailedPart } from '../look/failed'
+import { FailedPage, FailedPart, MissingPage } from '../look/failed'
 import { LOOK } from '../look/on'
 import { PageHead } from './page'
 import { REPORT_IS, SaveReport } from './save-report'
@@ -137,6 +137,7 @@ export function NotFoundPanel() {
         Your home has this page, and this app is too old to show it.
       </PageHead>
     )
+  if (LOOK) return <MissingPage />
   return (
     <>
       <PageHead sub title="Nothing here">

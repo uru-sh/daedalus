@@ -42,16 +42,17 @@ use super::homes::{self, Homes, DAEDALUS};
 use super::link::Registry;
 use super::questions::Answers;
 use crate::api::wire::NodeSummary;
-use crate::link::wire::NodeState;
 use crate::list::{before, step, Answer, Here, Images, Is, Seen, Why, Word};
 use crate::meeting::number;
-use crate::node::containers;
+use crate::node::containers::{self, needs_mb, ContainersReport};
 use crate::node::list::Lines;
 use crate::util::{write_atomic, Access, LockExt};
 
+mod computers;
 mod lives;
 mod own;
 mod say;
+use computers::{called, foreign, is, says, summary, version};
 use lives::runs_already;
 pub use lives::{has, stays_on};
 pub use own::Folder;
@@ -131,6 +132,9 @@ struct Row {
     /// run, what was said last.
     #[serde(default)]
     answers: Answers,
+    /// The MB it says it needs; of one that is off, what it did.
+    #[serde(default)]
+    memory: u64,
     /// What was said since, until its computer said how that ended.
     #[serde(default)]
     asked: Option<Answers>,
@@ -233,6 +237,8 @@ pub struct Placed {
     pub why: Option<Why>,
     /// Its data is there.
     pub data: bool,
+    /// The other apps there are away for a minute or more when it leaves, or comes back.
+    pub others_wait: bool,
     /// What it kept goes with it.
     pub deleting: bool,
     /// The computer may have heard the last choice: it can be changed, not
@@ -417,6 +423,7 @@ impl Places {
             entered: BTreeSet::new(),
             mark: String::new(),
             answers: Answers::new(),
+            memory: 0,
             asked: None,
             was: None,
             held: false,
@@ -431,6 +438,7 @@ impl Places {
         (row.name, row.on, row.only) = (app.name.clone(), put.on, put.only);
         (row.wanted, row.delete, row.gone) = (true, false, false);
         (row.by, row.home) = (put.by, Some(home));
+        row.memory = needs_mb(app);
         row.asked = Some(put.answers);
         (row.plan, row.values) = (Some(put.plan), put.values);
         if let Some(whose) = whose {
@@ -520,14 +528,27 @@ impl Places {
 
     /// Every app that is, or is to be, on another computer.
     pub fn all(&self, registry: &Registry) -> Result<Vec<Placed>, String> {
+        self.on(registry, &registry.list())
+    }
+
+    fn on(&self, registry: &Registry, nodes: &[NodeSummary]) -> Result<Vec<Placed>, String> {
         let rows = self.held().kept()?.apps.clone();
         let line = registry.line();
+        let away = |app: &str, r: &Row| {
+            let node = nodes.iter().find(|n| is(n, &r.on.key))?;
+            let there = says(&rows, node, app)?;
+            Some(match there.apps.iter().any(|a| a.id == app) {
+                true => there.others_wait_after(app),
+                false => there.others_wait(app, r.memory),
+            })
+        };
         let row = |(app, r): (String, Row)| {
             let name = called(registry, &r.on);
             let (is, next, why) = self.stands(&app, &r);
             Placed {
                 answers: r.said().clone(),
                 had: r.runs().then(|| r.answers.clone()),
+                others_wait: away(&app, &r).unwrap_or_default(),
                 gone: name.is_none(),
                 computer_name: name.unwrap_or_else(|| r.on.name.clone()),
                 reached: line.as_ref().is_some_and(|l| l.held(&r.on.key.0).is_some()),
@@ -546,8 +567,14 @@ impl Places {
                 app,
             }
         };
-        let others = rows.into_iter().filter(|(_, r)| !r.on.is_first());
-        Ok(others.map(row).collect())
+        let others = rows.clone().into_iter();
+        Ok(others.filter(|(_, r)| !r.on.is_first()).map(row).collect())
+    }
+
+    /// What a computer last said of its apps, for a question about `app`: the
+    /// others that are on their way there count already.
+    pub fn there(&self, node: &NodeSummary, app: &str) -> Option<ContainersReport> {
+        says(&self.held().kept().ok()?.apps, node, app)
     }
 
     /// How an app stands: as its computer said, or on its way since.
@@ -700,6 +727,8 @@ fn settle(row: &mut Row, s: Seen) {
     let as_before = s.is == Is::Runs && s.why.is_some();
     let was = row.was.take();
     if as_before && !row.settled() {
+        let ran = was.iter().flat_map(|p| p.apps.values());
+        row.memory = ran.map(needs_mb).sum();
         row.plan = was;
     }
     if let Some(asked) = row.asked.take().filter(|_| !as_before) {
@@ -729,33 +758,5 @@ pub(crate) fn not_here(app: &str, record: Result<Vec<Placed>, String>) -> Option
     ))
 }
 
-/// Why this computer may not have an app that is one person's alone.
-fn foreign(registry: &Registry, only: Option<i64>, on: &Computer) -> Option<String> {
-    let only = only?;
-    (registry.owner_of(&on.key.0) != Some(only)).then(|| {
-        format!(
-            "This app is private: it runs only on the computers of the person it belongs to, and {} is someone else's.",
-            on.name
-        )
-    })
-}
-
-/// What the list of computers has of this one.
-fn summary(registry: &Registry, on: &Computer) -> Option<NodeSummary> {
-    let mut all = registry.list().into_iter();
-    let key = hex::encode(on.key.0);
-    all.find(|n| n.public_key.eq_ignore_ascii_case(&key))
-}
-
-/// The Daedalus on that computer, once it said a number.
-fn version(registry: &Registry, on: &Computer) -> Option<String> {
-    let said = summary(registry, on)?.agent_version?;
-    said.starts_with(|c: char| c.is_ascii_digit())
-        .then_some(said)
-}
-
-/// What a computer of the home is called today; None when it left.
-fn called(registry: &Registry, on: &Computer) -> Option<String> {
-    let there = summary(registry, on).filter(|n| matches!(n.state, NodeState::Approved))?;
-    Some(registry.node_name(&there.id).unwrap_or(on.name.clone()))
-}
+#[cfg(test)]
+mod tests;

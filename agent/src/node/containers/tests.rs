@@ -22,6 +22,7 @@ mod closed;
 mod copies;
 mod goes;
 mod kept;
+mod memory;
 #[cfg(target_os = "linux")]
 mod networks;
 mod room;
@@ -62,6 +63,11 @@ struct World {
     files: BTreeMap<String, String>,
     /// A Mac's small Linux.
     published: bool,
+    /// What it has, and the MB it does not start with any more.
+    memory: Option<AppsMemory>,
+    too_much: Option<u64>,
+    /// Images that do not answer once it had another size (`mute`).
+    dazed: BTreeSet<String>,
     places: Places,
     /// The disk mounted at a path.
     disks: BTreeMap<String, String>,
@@ -349,6 +355,16 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             copies::gone(w, path);
             Ok(String::new())
         }
+        ["stop", "--ignore", ref names @ ..] => {
+            for (_, b) in w
+                .boxes
+                .iter_mut()
+                .filter(|(n, _)| names.contains(&n.as_str()))
+            {
+                b.running = false;
+            }
+            Ok(String::new())
+        }
         ["stop", name] => {
             w.boxes.get_mut(name).unwrap().running = false;
             Ok(String::new())
@@ -614,6 +630,22 @@ impl Machine for Fake {
     }
     fn stopping(&self) -> bool {
         false
+    }
+    fn memory(&self) -> Option<AppsMemory> {
+        self.0.borrow().memory.clone()
+    }
+    fn resize(&mut self, mb: u64) -> Result<Resized, String> {
+        self.step(|w| {
+            w.did.push(format!("linux {mb}"));
+            down(w);
+            let dazed = std::mem::take(&mut w.dazed);
+            w.mute.extend(dazed);
+            if w.too_much.is_some_and(|no| mb >= no) {
+                return Ok(Resized::No("it did not answer".into()));
+            }
+            w.memory.as_mut().unwrap().now = mb;
+            Ok(Resized::Yes)
+        })
     }
 }
 
@@ -1396,7 +1428,10 @@ fn an_app_waits_for_the_disk_its_folder_is_on() {
 
 /// Everything stopped, and what was in memory gone.
 fn boot(f: &Fake) {
-    let mut w = f.0.borrow_mut();
+    down(&mut f.0.borrow_mut());
+}
+
+fn down(w: &mut World) {
     w.boxes.values_mut().for_each(|b| b.running = false);
     w.files.retain(|p, _| !p.starts_with("/run/"));
 }

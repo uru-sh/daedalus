@@ -28,6 +28,10 @@ is: Is, next: string | null, why: Why | null,
  */
 data: boolean, 
 /**
+ * The other apps there are away for a minute or more when it leaves, or comes back.
+ */
+othersWait: boolean, 
+/**
  * What it kept goes with it.
  */
 deleting: boolean, 

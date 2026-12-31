@@ -1,5 +1,6 @@
 use super::*;
 use crate::node::containers::tested::on;
+use crate::node::containers::AppsMemory;
 
 /// Two of the ones every home offers and the list knows, whichever they are, in
 /// the order of a set. None in a tree whose folders were taken out.
@@ -197,6 +198,83 @@ fn a_server_says_the_same_of_its_apps() {
     assert_eq!(runs.problem, None);
     assert_eq!((coming.is, &coming.address), (Is::Coming, &None));
     assert_eq!(coming.problem.as_deref(), Some("It did not work"));
+}
+
+/// It is here, and has `mb`.
+fn there(id: &str, mb: u64) -> ContainerApp {
+    let app = json!({
+        "id": id, "name": id, "memory": mb, "waiting": null, "addresses": [], "runs": [],
+    });
+    serde_json::from_value(app).unwrap()
+}
+
+/// Whether the others are away for each app with a no to all it asks, on a page
+/// where these are on their way or here.
+fn away(here: &ContainersReport, wanted: &[(&str, Is)]) -> BTreeMap<String, bool> {
+    let stands = |(id, is): &(&str, Is)| (id.to_string(), (*is, None));
+    let runs = wanted.iter().filter(|(_, is)| *is == Is::Runs);
+    let home = page(Stand {
+        wanted: wanted.iter().map(stands).collect(),
+        answers: &|s| s.asked().none(),
+        had: &|_| None,
+        runs: runs.map(|(id, _)| id.to_string()).collect(),
+        doing: None,
+        problem: None,
+        report: here,
+        stops: None,
+        server: false,
+        address: &|_| None,
+    });
+    let of = |a: HomeApp| {
+        let away = a.others_stay.is_some_and(|s| !s.with(a.memory));
+        (a.id, away)
+    };
+    home.apps.into_iter().map(of).collect()
+}
+
+/// Before the yes: a Mac that needs more memory for one more starts the others again.
+#[test]
+fn an_app_says_that_the_others_are_away_for_it() {
+    let Some([one, other]) = two() else { return };
+    let mut here = ContainersReport {
+        apps: vec![there(one, known(one).unwrap().asked().memory(&no()) / MB)],
+        ..ContainersReport::default()
+    };
+    let said = |here: &ContainersReport| {
+        let all = away(here, &[(one, Is::Runs)]);
+        (all[one], all[other])
+    };
+    assert_eq!(said(&here), (false, false), "no Mac");
+    here.memory = Some(AppsMemory {
+        apps: 2048,
+        ..AppsMemory::of(8 << 30)
+    });
+    assert_eq!(said(&here), (false, true));
+    here.apps.clear();
+    assert_eq!(said(&here), (false, false), "nobody is there");
+}
+
+/// Two picked one after the other: the first is not there yet, and counts.
+#[test]
+fn an_app_that_is_still_coming_counts_already() {
+    let Some([one, other]) = two() else { return };
+    let needs = |id: &str| {
+        let s = known(id).unwrap();
+        s.asked().memory(&s.asked().none()) / MB
+    };
+    let mut here = ContainersReport {
+        apps: vec![there("here", 1)],
+        ..ContainersReport::default()
+    };
+    let mut memory = AppsMemory::of(8 << 30);
+    memory.apps = memory.least - 512 - needs(other);
+    here.memory = Some(memory);
+    assert!(!away(&here, &[])[other]);
+    assert!(away(&here, &[(one, Is::Coming)])[other]);
+    // Once it is there it is among what the apps have.
+    here.apps.push(there(one, needs(one)));
+    assert!(!away(&here, &[(one, Is::Coming)])[other]);
+    assert!(!away(&here, &[(one, Is::Runs)])[other]);
 }
 
 /// Its service cannot ask podman, and its owner could install none there.

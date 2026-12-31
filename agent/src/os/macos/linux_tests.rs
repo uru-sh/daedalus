@@ -1,10 +1,21 @@
 use super::*;
 
+/// The size that worked is the one it starts with; a Mac with none kept, and
+/// one from before sizes were kept, has the least.
 #[test]
-fn the_memory_is_modest() {
-    for (mac, linux) in [(8, 2), (12, 3), (16, 4), (48, 4), (512, 4)] {
-        assert_eq!(memory_mb(mac * GB), linux * 1024, "{mac} GB");
-    }
+fn the_size_that_worked_is_kept_and_forgotten() {
+    let dir = std::env::temp_dir().join(format!("daedalus-size-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let linux = Linux { dir: dir.clone() };
+    let all = AppsMemory::of(crate::os::memory_bytes().unwrap());
+    let now = || linux.memory().unwrap().now;
+    assert_eq!(linux.memory(), Some(all.clone()));
+    linux.works_with(all.most).unwrap();
+    assert_eq!(now(), all.most);
+    linux.least().unwrap();
+    linux.least().unwrap();
+    assert_eq!(now(), all.least);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -206,5 +217,27 @@ fn to_remove_the_apps_no_other_image_is_brought() {
     };
     assert_eq!(linux.image(true, &stopping), Ok(kept));
     assert!(!asked.get(), "a download was begun");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// It is not the image's fault: that one stays, and so does the size it has.
+#[test]
+fn a_size_that_does_not_start_leaves_the_image_and_the_size() {
+    let dir = std::env::temp_dir().join(format!("daedalus-size-no-{}", std::process::id()));
+    let (new, before) = ("cd".repeat(32), "ef".repeat(32));
+    std::fs::create_dir_all(dir.join("images").join(&new)).unwrap();
+    let linux = Linux { dir: dir.clone() };
+    // One that did not prove itself yet would be gone back from.
+    let here = Images {
+        current: Some(new),
+        previous: Some(before),
+        ..Images::default()
+    };
+    linux.write("image.json", &here).unwrap();
+    // The program that runs it is not beside a test: nothing starts.
+    let did = linux.raise(&BTreeSet::new(), Some(4096), false, &|| false);
+    assert!(did.is_err());
+    assert_eq!(linux.images(), Ok(here));
+    assert!(!dir.join(SIZE).exists());
     std::fs::remove_dir_all(&dir).unwrap();
 }

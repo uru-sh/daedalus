@@ -67,6 +67,8 @@ mod closed;
 mod copies;
 mod files;
 mod goes;
+mod keeps;
+pub mod memory;
 mod render;
 mod report;
 mod runner;
@@ -74,6 +76,7 @@ mod state;
 pub mod tested;
 
 pub use files::*;
+pub use memory::{needs_mb, AppsMemory, OthersStay, Resized};
 pub use render::PORTS;
 pub use report::*;
 pub use runner::{carries, images, Containers, Look, Machine, Ready};
@@ -356,6 +359,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         on: true,
         problem,
         notes: notes(),
+        memory: r.memory(),
         can_undo: r.state.previous.is_some(),
         kept: r.kept(),
         leaves: r.leaves(),
@@ -364,6 +368,8 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
         ..Default::default()
     };
     out.notes.extend(r.state.unread.clone());
+    out.notes
+        .extend(out.memory.as_ref().and_then(AppsMemory::short));
     if let Some(why) = full(r) {
         out.problem = Some(why);
     }
@@ -388,6 +394,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
                 bytes: c.bytes,
                 until: copies::until(c),
             }),
+            memory: needs_mb(a),
             waiting: r.waiting.get(id).cloned(),
             without: a.goes_without(),
             runs: a
@@ -396,6 +403,7 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
                 .map(|(run, x)| ContainerRun {
                     name: run.clone(),
                     image: x.image.clone(),
+                    memory: x.limits.as_ref().and_then(|l| l.memory_mb),
                     running: !seen.down.contains(&format!("{id}/{run}")),
                 })
                 .collect(),
@@ -737,7 +745,11 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         ok: did.is_ok(),
         said: match did {
             Err(why) => why,
-            Ok(waiting) => change::done_or_waits(own.unwrap_or(done.into()), starts, &waiting),
+            Ok(waiting) => {
+                let said = change::done_or_waits(own.unwrap_or(done.into()), starts, &waiting);
+                let not = r.not_back().map(|not| format!(" {not}"));
+                said + &not.unwrap_or_default()
+            }
         },
         app,
         waits: r.offline,

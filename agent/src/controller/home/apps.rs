@@ -34,7 +34,7 @@ use crate::core::shared::Shared;
 use crate::list::Is;
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
 use crate::node::containers::tested::{no_build, system, Tested};
-use crate::node::containers::ContainerApp;
+use crate::node::containers::{ContainerApp, ContainersReport, OthersStay};
 use crate::node::tested;
 use crate::util::LockExt;
 
@@ -113,6 +113,8 @@ pub struct HomeApp {
     pub questions: Vec<Question>,
     /// What this home does not do for it yet.
     pub says: Vec<String>,
+    /// What it may ask for while the other apps run on. None: they always do.
+    pub others_stay: Option<OthersStay>,
 }
 
 /// Every folder: ours, then the home's own. Not one that is only code of ours:
@@ -409,6 +411,7 @@ pub fn own(shared: &Shared, places: &Places) -> Result<OwnHome, String> {
         runs: runs.clone(),
         doing: report.doing.clone(),
         problem: report.problem.clone(),
+        report: &report,
         stops: checks::stops(Offer::Apps),
         server: false,
         address: &address,
@@ -450,6 +453,7 @@ fn unread(
             download: 0,
             memory: 0,
             is: if runs { Is::Runs } else { Is::Off },
+            others_stay: None,
             address: address(&id).filter(|_| runs),
             id,
         }
@@ -490,6 +494,7 @@ pub fn on_server(of: Server) -> OwnHome {
         runs: of.runs,
         doing: of.doing,
         problem: of.problem,
+        report: &ContainersReport::default(),
         stops: None,
         server: true,
         address: &|id| Some(format!("http://{id}.localhost")),
@@ -549,6 +554,8 @@ struct Stand<'a> {
     runs: BTreeSet<String>,
     doing: Option<String>,
     problem: Option<String>,
+    /// What runs here; empty on a server.
+    report: &'a ContainersReport,
     stops: Option<String>,
     server: bool,
     address: &'a dyn Fn(&str) -> Option<String>,
@@ -572,6 +579,13 @@ fn page(of: Stand<'_>) -> OwnHome {
         let (answers, had) = ((of.answers)(s), (of.had)(s));
         let kept = asking::kept(wanted(), of.answers, of.had, &s.id);
         let runs = of.runs.contains(&s.id);
+        // One that is still coming counts already.
+        let mut report = of.report.clone();
+        let coming = wanted().filter(|o| o.id != s.id && of.wanted[&o.id].0 == Is::Coming);
+        for other in coming {
+            let needs = other.asked().memory(&(of.answers)(other)) / MB;
+            report.expect(&other.id, needs);
+        }
         let (is, why) = match of.wanted.get(&s.id) {
             // It does not answer yet.
             Some((Is::Runs, why)) if !runs => (Is::Coming, why.clone()),
@@ -597,6 +611,7 @@ fn page(of: Stand<'_>) -> OwnHome {
             icon: icon_of(&s.id),
             download: s.download(&list, architecture, &none).div_ceil(1_000_000),
             memory: s.asked().memory(&none) / MB,
+            others_stay: report.others_stay(&s.id),
             questions: questions(
                 s,
                 &here,

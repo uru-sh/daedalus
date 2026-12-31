@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::ContainersLast;
+use super::{AppsMemory, ContainersLast};
 
 /// Apps on this machine, as its page and `containers status` show them.
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -22,6 +22,9 @@ pub struct ContainersReport {
     /// What to know of apps on this computer, a sentence each.
     #[serde(default)]
     pub notes: Vec<String>,
+    /// A Mac alone: what its apps have together.
+    #[serde(default)]
+    pub memory: Option<AppsMemory>,
     pub apps: Vec<ContainerApp>,
     /// Apps that are gone, and whose data is still here.
     #[serde(default)]
@@ -61,6 +64,10 @@ pub struct ContainerApp {
     /// What it kept before an update, while that is here.
     #[serde(default)]
     pub copy: Option<ContainerCopy>,
+    /// The MB it says it needs.
+    #[cfg_attr(test, ts(type = "number"))]
+    #[serde(default)]
+    pub memory: u64,
     /// What it waits for before it starts, in a person's words.
     pub waiting: Option<String>,
     /// What it runs without here, one sentence for each.
@@ -114,6 +121,10 @@ pub struct ContainerCopy {
 pub struct ContainerRun {
     pub name: String,
     pub image: String,
+    /// The MB it may use, where its app says.
+    #[cfg_attr(test, ts(type = "number | null"))]
+    #[serde(default)]
+    pub memory: Option<u64>,
     pub running: bool,
 }
 

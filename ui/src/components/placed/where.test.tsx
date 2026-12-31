@@ -20,6 +20,7 @@ const at = (is: Is, more: Partial<NonNullable<AppPlaces['placed']>> = {}): AppPl
   asks: [],
   notHeld: null,
   newer: false,
+  memory: 512,
   computers: [
     {
       id: 'k1',
@@ -27,8 +28,9 @@ const at = (is: Is, more: Partial<NonNullable<AppPlaces['placed']>> = {}): AppPl
       reached: true,
       why: null,
       questions: [
-        { id: 'find', label: 'Find people', yes: true, memory: 0, download: 0, why: null },
+        { id: 'find', label: 'Find people', yes: true, memory: 2048, download: 0, why: null },
       ],
+      othersStay: null,
     },
   ],
   placed: {
@@ -47,6 +49,7 @@ const at = (is: Is, more: Partial<NonNullable<AppPlaces['placed']>> = {}): AppPl
     entered: [],
     mark: '',
     answers: { find: true },
+    othersWait: false,
     ...more,
   },
 })
@@ -54,6 +57,23 @@ const shown = (places: AppPlaces) =>
   renderToStaticMarkup(<Body at={places} load={async () => undefined} page={false} />)
 
 describe('an app on another computer', () => {
+  it('says before it that the other apps there are away', () => {
+    const page = (is: Is, to: number, more = {}, newer = false) => {
+      const all = at(is, more)
+      const computers = all.computers.map((c) => ({ ...c, othersStay: { from: 0, to } }))
+      return shown({ ...all, newer, computers })
+    }
+    // Its answer now is a yes, so it asks for 2560 MB.
+    for (const is of ['off', 'stuck'] as const) {
+      expect(page(is, 2559), is).toContain('Your other apps on Kitchen are away')
+      expect(page(is, 2560), is).not.toContain('are away')
+    }
+    expect(page('stuck', 2559, { data: false })).toContain('Your other apps there are away')
+    expect(page('runs', 2559)).not.toContain('are away')
+    expect(page('runs', 2559, {}, true)).toContain('when you update it')
+    // What was said last does not count where the answers are known.
+    expect(page('off', 2560, { othersWait: true })).not.toContain('are away')
+  })
   it('asks its questions wherever another answer is possible', () => {
     const asking: Is[] = ['runs', 'coming', 'off', 'stuck']
     for (const is of asking) expect(shown(at(is)), is).toContain('Find people')

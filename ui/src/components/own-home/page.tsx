@@ -5,7 +5,7 @@ import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
 import { LINE, Meet, useMeeting } from '../device/manage/meet'
 import { IconTile } from '../icon-tile'
 import { HAS_SESSION } from '../in-browser'
-import { answersOf, asksWith, type Said, takes } from '../placed/asks'
+import { answersOf, asksWith, othersWait, type Said, takes } from '../placed/asks'
 import { AnswerAnew, Questions } from '../placed/questions'
 import { useLiveValue } from '../poll'
 import { ERROR_NOTE } from '../settings/shared'
@@ -125,6 +125,7 @@ function AppRow({
       },
     })
   const whole = takes(app, questions, said)
+  const away = (now: Said) => othersWait(app.othersStay, app.memory, questions, now)
   const address = opensAt(app.address, home.server, globalThis.location)
   const works = is === 'runs' || is === 'coming'
   // One try after another: what went wrong is said until the next one gets somewhere.
@@ -143,6 +144,11 @@ function AppRow({
           <p className="m-0 mt-1 text-note text-muted-foreground tabular-nums">
             {whole.download > 0 && `${sizeOf(whole.download)} to download, `}up to{' '}
             {sizeOf(whole.memory)} of memory
+          </p>
+        )}
+        {(is === 'stuck' || (is === 'off' && problem === null)) && away(said) && (
+          <p className="m-0 mt-1 text-note">
+            Your other apps are away for a minute or more while it is added.
           </p>
         )}
         {is === 'runs' && address === null && (
@@ -197,6 +203,7 @@ function AppRow({
             <AnswerAnew
               all={questions}
               again={is === 'runs'}
+              away={away}
               send={(answers) => addHomeAppFn({ data: { id: app.id, answers } }).then(onTold)}
             />
           )}

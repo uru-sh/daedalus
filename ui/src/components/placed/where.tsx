@@ -5,7 +5,7 @@ import { usePoll } from '../poll'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 import { Dot } from '../viz'
-import { answersOf, isMissing, type Said } from './asks'
+import { answersOf, isMissing, othersWait, type Said } from './asks'
 import { Choices } from './choices'
 import { Entered } from './entered'
 import { AnswerAnew, Questions } from './questions'
@@ -75,7 +75,9 @@ export function Body({
         <Choose at={at} load={load} />
       </>
     )
-  const questions = at.computers.find((c) => c.id === placed.computer)?.questions ?? []
+  const its = at.computers.find((c) => c.id === placed.computer)
+  const questions = its?.questions ?? []
+  const away = (said: Said) => othersWait(its?.othersStay, at.memory, questions, said)
   return (
     <>
       <Now at={at} placed={placed} />
@@ -90,6 +92,8 @@ export function Body({
           all={questions}
           again={placed.is === 'runs'}
           newer={at.newer}
+          away={away}
+          on={placed.computerName}
           send={(answers) =>
             putAppFn({
               data: { app: at.app, computer: placed.computer, values: {}, answers },
@@ -100,7 +104,9 @@ export function Body({
           }
         />
       )}
-      {!placed.gone && placed.is === 'runs' && at.asks.length > 0 && <Again at={at} load={load} />}
+      {!placed.gone && placed.is === 'runs' && at.asks.length > 0 && (
+        <Again at={at} away={away({})} load={load} />
+      )}
       {placed.data && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
           {`It is on ${placed.computerName} alone. Daedalus does not copy it yet.`}
@@ -160,6 +166,12 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                   {c.why ?? 'Asleep or off. It starts there when it is back.'}
                 </span>
               )}
+              {c.why === null &&
+                othersWait(c.othersStay, at.memory, c.questions, said[c.id] ?? {}) && (
+                  <span className="block text-ui">
+                    Your other apps there are away for a minute or more while it is added.
+                  </span>
+                )}
             </span>
             {c.why === null && (
               <Button
@@ -223,7 +235,16 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
 }
 
 /** What a person entered for it, entered anew. */
-function Again({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
+function Again({
+  at,
+  away,
+  load,
+}: {
+  at: AppPlaces
+  /** The other apps there are, for a minute or more. */
+  away: boolean
+  load: () => Promise<void>
+}) {
   const [typed, setTyped] = useState<Record<string, string>>({})
   const { run, busy, error } = useAction()
   const on = at.placed
@@ -250,6 +271,11 @@ function Again({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
       >
         {busy ? 'Asking it' : 'Use this instead'}
       </Button>
+      {away && (
+        <p className="mt-2 mb-0 text-ui">
+          {`Your other apps on ${on.computerName} are away for a minute or more when you use this instead.`}
+        </p>
+      )}
       {error !== null && (
         <p role="alert" className="mt-2 mb-0 text-danger-ink text-ui">
           {error}

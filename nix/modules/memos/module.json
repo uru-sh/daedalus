@@ -31,7 +31,8 @@
         "MEMOS_DSN": "postgresql://memos:@secret.database@@@part.database.host@:5432/memos?sslmode=disable",
         "MEMOS_INSTANCE_URL": "@app.url@"
       },
-      "dependsOn": ["database"]
+      "dependsOn": ["database"],
+      "limits": {"memoryMb": 512}
     },
     "database": {
       "component": "database",
@@ -39,7 +40,8 @@
       "environment": {"POSTGRES_USER": "memos", "POSTGRES_DB": "memos"},
       "secrets": ["database"],
       "ready": {"port": 5432},
-      "stopSeconds": 60
+      "stopSeconds": 60,
+      "limits": {"memoryMb": 256}
     }
   },
   "services": {

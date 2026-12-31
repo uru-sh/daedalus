@@ -10,6 +10,7 @@
 //!   them is what the list said of it.
 //! - `image.json`: which of them runs, and which ran before.
 //! - `machine.json`, `job.plist`: what is wanted of the machine, and its job.
+//! - `size.json`: the MB it last came up with for its apps; without it, the least.
 //! - `own/`: the operator's, who the machine runs as. `data.img` is the disk
 //!   with all the apps have, which nothing here replaces.
 //!
@@ -40,7 +41,7 @@ use crate::exec::{self, Text};
 use crate::node::{
     checks::{self, GB},
     containers::calls::{Call, Hello, LONGEST, PROTOCOL},
-    containers::Ready,
+    containers::{AppsMemory, Ready},
     tested,
 };
 use crate::util::{write_atomic, Access};
@@ -57,11 +58,11 @@ const DOWN: Duration = Duration::from_secs(180);
 const QUICK: Duration = Duration::from_secs(20);
 /// Its apps' user up and its podman asked.
 const SETUP: Duration = Duration::from_secs(60);
+const SIZE: &str = "size.json";
 
-/// A quarter of the Mac's memory, between 2 and 4 GB: what a Linux has used
-/// counts as used until it stops, so it is never much.
-pub fn memory_mb(mac: u64) -> u64 {
-    (mac / GB / 4).clamp(2, 4) * 1024
+/// The MB the apps of a Mac with `mac` bytes can have together.
+pub fn for_apps(mac: u64) -> u64 {
+    AppsMemory::of(mac).for_apps()
 }
 
 // ── the image ─────────────────────────────────────────────────────────────
@@ -321,6 +322,27 @@ impl Linux {
         self.dir.join("image.json").exists()
     }
 
+    /// What its apps have together: the size it came up with last. None while
+    /// this Mac does not say what it has.
+    pub fn memory(&self) -> Option<AppsMemory> {
+        let size = std::fs::read(self.dir.join(SIZE)).ok();
+        let size = size.and_then(|b| serde_json::from_slice(&b).ok());
+        AppsMemory::kept(super::memory_bytes(), size)
+    }
+
+    /// It came up with `mb`, and starts with that from now on.
+    pub fn works_with(&self, mb: u64) -> Result<(), String> {
+        self.write(SIZE, &mb)
+    }
+
+    /// No app is left to follow.
+    pub fn least(&self) -> Result<(), String> {
+        match std::fs::remove_file(self.dir.join(SIZE)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{SIZE}: {e}")),
+            _ => Ok(()),
+        }
+    }
+
     /// It was started, and not stopped since.
     pub fn running(&self) -> bool {
         self.dir.join("job.plist").exists()
@@ -395,12 +417,12 @@ impl Linux {
     }
 
     /// The image the list has next, or the one that is here.
-    /// Only to remove the apps (`leaving`), the one that is here: another is
-    /// not downloaded for that.
-    fn image(&self, leaving: bool, stopping: &dyn Fn() -> bool) -> Result<Images, String> {
+    /// Only the one that is here to remove the apps, or to try another size
+    /// (`stays`): another is not downloaded for that.
+    fn image(&self, stays: bool, stopping: &dyn Fn() -> bool) -> Result<Images, String> {
         let mut kept = self.images()?;
         let here = |sha: &String| self.dir.join("images").join(sha).exists();
-        if leaving && kept.current.as_ref().is_some_and(here) {
+        if stays && kept.current.as_ref().is_some_and(here) {
             return Ok(kept);
         }
         let lists = lists();
@@ -441,22 +463,25 @@ impl Linux {
     }
 
     /// Up and answering, with these folders shared, and at which places; as it
-    /// is when it already is.
+    /// is when it already is. `tried`: with these MB in place of those it came up
+    /// with last. When it does not start then, that is not the image's fault.
     pub fn raise(
         &self,
         folders: &BTreeSet<String>,
+        tried: Option<u64>,
         leaving: bool,
         stopping: &dyn Fn() -> bool,
     ) -> Result<BTreeMap<String, String>, String> {
         self.make()?;
-        let mut kept = self.image(leaving, stopping)?;
+        // Nor is it the moment for a download: every app is away.
+        let mut kept = self.image(leaving || tried.is_some(), stopping)?;
         loop {
-            let up = self.start(&kept, folders, leaving, stopping);
+            let up = self.start(&kept, folders, tried, leaving, stopping);
             let why = match up {
                 Ok(at) => return Ok(at),
                 Err(why) => why,
             };
-            if stopping() || !kept.back() {
+            if stopping() || tried.is_some() || !kept.back() {
                 return Err(why);
             }
             tracing::error!(error = %why, "containers: the new Linux did not come up; the one before it is started");
@@ -468,6 +493,7 @@ impl Linux {
         &self,
         kept: &Images,
         folders: &BTreeSet<String>,
+        tried: Option<u64>,
         leaving: bool,
         stopping: &dyn Fn() -> bool,
     ) -> Result<BTreeMap<String, String>, String> {
@@ -478,11 +504,14 @@ impl Linux {
         let empty = BTreeMap::new();
         let folders = at_places(was.as_ref().map_or(&empty, |w| &w.folders), folders)?;
         let cpus = std::thread::available_parallelism().map_or(2, usize::from);
+        // A Mac that does not say what it has: as it ran before.
+        let size = tried.or_else(|| self.memory().map(|m| m.now));
+        let size = size.or(was.as_ref().map(|w| w.memory_mb));
         let wanted = Wanted {
             label: label(),
             app: super::bundle::BUNDLE_ID.into(),
             cpus: cpus.min(4),
-            memory_mb: memory_mb(super::memory_bytes().unwrap_or(0)),
+            memory_mb: size.ok_or("this Mac did not say how much memory it has")?,
             image: self.dir.join("images").join(sha).display().to_string(),
             // Room it may take, not room it takes: half of what is free, once.
             data_gb: was.as_ref().map_or_else(
@@ -500,8 +529,12 @@ impl Linux {
             } == wanted
         };
         if self.running() {
-            let seen = self.seen(&self.helper("state", &[], QUICK)?);
-            if !was.as_ref().is_some_and(same) || (seen.running && seen.revision != REVISION) {
+            // One that hangs is not asked before it is stopped.
+            let other = !was.as_ref().is_some_and(same) || {
+                let seen = self.seen(&self.helper("state", &[], QUICK)?);
+                seen.running && seen.revision != REVISION
+            };
+            if other {
                 self.stop()?;
             }
         }
@@ -593,6 +626,7 @@ impl Linux {
                 std::fs::remove_file(f.path()).map_err(e)?;
             }
         }
+        self.least()?;
         if self.brought() {
             std::fs::remove_file(self.dir.join("image.json")).map_err(e)?;
         }

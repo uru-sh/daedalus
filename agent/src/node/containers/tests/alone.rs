@@ -87,6 +87,7 @@ impl Alone {
             name: a.name.clone(),
             number: plan.home_of(id).unwrap_or(0),
             version: None,
+            memory: super::super::needs_mb(a),
             newer: None,
             copy: None,
             waiting: None,

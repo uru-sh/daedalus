@@ -11,6 +11,8 @@ import {
   isMissing,
   isNeeded,
   isShut,
+  othersWait,
+  type Said,
   takes,
 } from './asks'
 
@@ -84,6 +86,17 @@ describe('what an app asks before it runs', () => {
     expect(isMissing([key], { find: true }, { key: 'k' })).toBe(false)
     expect(isMissing([key], { find: true }, {}, ['key'])).toBe(false)
     expect(isMissing([key], { find: false }, {})).toBe(false)
+  })
+  it('knows when the other apps are away for an answer, a no as well', () => {
+    const of = (said: Said, stay: { from: number; to: number | null }) =>
+      othersWait(stay, 512, [find], said)
+    // With find it takes 2560 MB, and 512 without.
+    expect(of({}, { from: 0, to: 2559 })).toBe(true)
+    expect(of({ find: false }, { from: 0, to: 2559 })).toBe(false)
+    expect(of({}, { from: 2560, to: 2560 })).toBe(false)
+    expect(of({ find: false }, { from: 2560, to: 2560 })).toBe(true)
+    expect(of({}, { from: 0, to: null })).toBe(false)
+    expect(othersWait(null, 512, [find], {})).toBe(false)
   })
   it('counts what was said yes to', () => {
     const app = { memory: 512, download: 90 }

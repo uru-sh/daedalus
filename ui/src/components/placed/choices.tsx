@@ -6,7 +6,7 @@ import { type Asked, AskFirst } from '../settings/ask-first'
 import { deviceTo } from '../shell/open'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { answersOf, asksWith, isMissing, type Said } from './asks'
+import { answersOf, asksWith, isMissing, othersWait, type Said } from './asks'
 import { Entered } from './entered'
 import { Questions } from './questions'
 
@@ -31,9 +31,18 @@ export function Choices({
   const [typed, setTyped] = useState<Record<string, string>>({})
   const { app, name, computerName: on } = p
   const again = !p.gone && (p.is === 'stuck' || p.is === 'off')
-  const asks = asksWith(p.is, at?.computers.find((c) => c.id === p.computer)?.questions ?? [])
+  const its = at?.computers.find((c) => c.id === p.computer)
+  const asks = asksWith(p.is, its?.questions ?? [])
   const answers = answersOf(asks, said)
   const missing = again && isMissing(at?.asks ?? [], answers, typed, p.entered)
+  // With the answers as they are now. A page that has none of them knows of those said last.
+  const away =
+    at && its ? othersWait(its.othersStay, at.memory, its.questions, said) : again && p.othersWait
+  const starts = p.is === 'off' ? 'run it again' : p.is === 'stuck' ? 'try again' : 'update it'
+  const leaves =
+    p.is === 'runs' && p.othersWait
+      ? ` Your other apps on ${on} are away for a minute or more.`
+      : ''
   const put = () =>
     run(
       () => putAppFn({ data: { app, computer: p.computer, values: again ? typed : {}, answers } }),
@@ -59,7 +68,7 @@ export function Choices({
   const deleting = () =>
     setAsked({
       title: `Delete ${name} and its data?`,
-      detail: `Everything ${name} keeps on ${on} goes with it. There is no copy, and it cannot be brought back.`,
+      detail: `Everything ${name} keeps on ${on} goes with it. There is no copy, and it cannot be brought back.${leaves}`,
       yes: 'Delete it',
       go: () => off(true),
     })
@@ -107,7 +116,7 @@ export function Choices({
               p.sent || p.data
                 ? setAsked({
                     title: `Take ${name} off ${on}?`,
-                    detail: `It stops there. Its data stays on ${on}, and ${name} has it again when you run it there again.`,
+                    detail: `It stops there. Its data stays on ${on}, and ${name} has it again when you run it there again.${leaves}`,
                     yes: 'Take it off',
                     go: () => off(false),
                   })
@@ -117,6 +126,11 @@ export function Choices({
           </>
         )}
       </div>
+      {away && !p.gone && (again || (p.is === 'runs' && at?.newer)) && (
+        <p className="mt-2 mb-0 text-ui">
+          {`Your other apps on ${on} are away for a minute or more when you ${starts}.`}
+        </p>
+      )}
       {error !== null && (
         <p role="alert" className="mt-2 mb-0 text-danger-ink text-ui">
           {error}

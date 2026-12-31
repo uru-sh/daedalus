@@ -17,6 +17,7 @@
   "runs": {
     "grocy": {
       "internet": true,
+      "memoryMb": 512,
       "folders": { "config": "/config" },
       "files": {
         "auth-class": "/config/data/settingoverrides/AUTH_CLASS.txt",
@@ -26,6 +27,7 @@
     "mcp": {
       "when": "assistants",
       "internet": false,
+      "memoryMb": 256,
       "files": { "tools": "/app/mcp-grocy.yaml" },
       "environment": {
         "GROCY_BASE_URL": "http://@part.grocy.host@",

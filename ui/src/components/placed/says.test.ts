@@ -11,6 +11,7 @@ const at = (more: Partial<PlacedApp>): PlacedApp => ({
   reached: true,
   is: 'runs',
   data: true,
+  othersWait: false,
   deleting: false,
   sent: true,
   next: null,

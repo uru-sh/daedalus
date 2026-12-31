@@ -4,7 +4,7 @@ use super::*;
 use crate::controller::placed::not_here;
 use crate::controller::placing::tests::{catalog, with};
 use crate::core::status::StatusDocument;
-use crate::node::containers::{ContainerApp, ContainersReport};
+use crate::node::containers::{AppsMemory, ContainerApp, ContainersReport};
 
 fn report(apps: &[&str]) -> ContainersReport {
     let app = |id: &&str| ContainerApp {
@@ -14,6 +14,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         id: id.to_string(),
         name: id.to_string(),
         number: 1,
+        memory: 0,
         waiting: None,
         without: vec![],
         runs: vec![],
@@ -25,6 +26,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         problem: None,
         doing: None,
         notes: vec![],
+        memory: None,
         apps: apps.iter().map(app).collect(),
         kept: vec![],
         leaves: vec![],
@@ -70,6 +72,7 @@ pub(super) fn on(id: &str, name: &str, is: Is) -> Placed {
         next: None,
         why: None,
         data: is != Is::Stuck,
+        others_wait: false,
         deleting: false,
         sent: true,
         entered: Default::default(),
@@ -278,6 +281,11 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
     );
 }
 
+/// The computers an app that is nowhere yet, or is `had`, can be on.
+fn offered(all: &[Known], had: Option<Placed>) -> AppPlaces {
+    places("memos", &catalog(), all, had, Some(1)).unwrap()
+}
+
 #[test]
 fn an_app_that_was_put_there_before_it_could_be_held_back_says_so() {
     let all = [studio()];
@@ -307,7 +315,7 @@ fn the_page_says_when_the_catalog_has_another_version() {
             mark,
             ..on("c1", "studio", Is::Runs)
         };
-        places("memos", &catalog(), &all, Some(had), Some(1)).unwrap()
+        offered(&all, Some(had))
     };
     let same = catalog()
         .plan("memos", "studio", None, &[], &Answers::new())
@@ -520,6 +528,7 @@ fn an_app_is_shown_with_the_parts_that_run() {
         let run = |name: &&str| crate::node::containers::ContainerRun {
             name: name.to_string(),
             image: "x".into(),
+            memory: None,
             running: true,
         };
         there.apps[0].runs = parts.iter().map(run).collect();
@@ -552,4 +561,52 @@ fn an_app_is_shown_with_the_parts_that_run() {
         assert!(shown(true, &["web"], at));
         assert!(!shown(false, &["web", "find"], at));
     }
+}
+
+/// Before the yes: with how much memory an app takes nobody else away on a
+/// Mac. The page knows the answers, and asks this with what they need.
+#[test]
+fn the_page_knows_when_the_other_apps_are_away_for_an_answer() {
+    let catalog = with("folders-asked", "pictures").here("pictures", false, vec![]);
+    let need = |yes| {
+        let plan = catalog.plan("pictures", "mini", None, &[], &find(yes));
+        needs_mb(&plan.unwrap().apps["pictures"])
+    };
+    let (less, more) = (need(false), need(true));
+    let said = |apps: &[&str], now: u64, had: u64| {
+        let mut containers = report(apps);
+        for app in containers.apps.iter_mut().filter(|a| a.id == "pictures") {
+            app.memory = had;
+        }
+        containers.memory = Some(AppsMemory {
+            least: 2048,
+            most: 24_576,
+            now,
+            apps: now - 512,
+        });
+        let all = [computer(1, "studio", Some(containers)), studio()];
+        let page = places("pictures", &catalog, &all, None, Some(1)).unwrap();
+        assert_eq!(page.computers[1].others_stay, None, "it is no Mac");
+        let asks = page.computers[0].questions.iter().map(|q| q.memory);
+        assert_eq!((page.memory, asks.sum()), (less, more - less));
+        let stay = page.computers[0].others_stay.clone();
+        [less, more].map(|mb| stay.as_ref().is_some_and(|s| !s.with(mb)))
+    };
+    let both = ["pictures", "notes"];
+    // It comes: both answers need more than there is.
+    assert_eq!(said(&["notes"], 4096, 0), [true, true]);
+    assert_eq!(
+        said(&["notes"], 24_576, 0),
+        [false, false],
+        "no more to give"
+    );
+    // It runs with a no, and then with a yes: another answer goes both ways.
+    assert_eq!(said(&both, 4096, less), [false, true]);
+    assert_eq!(said(&both, 4096, more), [true, false]);
+    assert_eq!(said(&both, 2048, more), [false, false], "it has the least");
+    assert_eq!(
+        said(&["pictures"], 4096, more),
+        [false, false],
+        "it is alone"
+    );
 }

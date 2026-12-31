@@ -126,11 +126,13 @@ pub fn sample() -> Dashboard {
                     }),
                 }),
                 copy: None,
+                memory: 512,
                 waiting: None,
                 without: Vec::new(),
                 runs: vec![crate::node::containers::ContainerRun {
                     name: "web".into(),
                     image: "ghcr.io/alexta69/metube:1".into(),
+                    memory: Some(512),
                     running: true,
                 }],
                 addresses: vec![crate::node::containers::ContainerAddress {

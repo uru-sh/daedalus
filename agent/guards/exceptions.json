@@ -2428,7 +2428,7 @@
     "agent/src/controller/root/mod.rs": 11,
     "agent/src/controller/session_host.rs": 9,
     "agent/src/core/config.rs": 12,
-    "agent/src/node/containers/runner.rs": 18,
+    "agent/src/node/containers/runner.rs": 16,
     "agent/src/node/containers/tests.rs": 19,
     "agent/src/node/link.rs": 19,
     "agent/src/node/update/tests.rs": 10,

@@ -33,4 +33,8 @@ notHeld: string | null,
 /**
  * The catalog has another version than the one that runs there.
  */
-newer: boolean, computers: Array<PlaceComputer>, };
+newer: boolean, 
+/**
+ * The MB it says it needs, with a no to each question.
+ */
+memory: number, computers: Array<PlaceComputer>, };

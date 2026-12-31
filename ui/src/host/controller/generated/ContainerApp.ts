@@ -23,6 +23,10 @@ newer: ContainerNewer | null,
  */
 copy: ContainerCopy | null, 
 /**
+ * The MB it says it needs.
+ */
+memory: number, 
+/**
  * What it waits for before it starts, in a person's words.
  */
 waiting: string | null, 

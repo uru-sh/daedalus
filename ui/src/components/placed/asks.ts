@@ -1,4 +1,4 @@
-import type { Is, PlaceAsks, Question } from '../../host/controller/generated'
+import type { Is, OthersStay, PlaceAsks, Question } from '../../host/controller/generated'
 import type { ModuleSwitch } from '../../lib/module-switch'
 import { sizeOf } from '../own-home/words'
 
@@ -68,6 +68,19 @@ export function hintOf(q: Question): string | undefined {
     ...(q.download > 0 ? [`${sizeOf(q.download)} more to download`] : []),
   ]
   return costs.length === 0 ? undefined : `It takes ${costs.join(' and ')}.`
+}
+
+/** Whether the other apps of its computer are away for a minute or more when the app starts with
+ * these answers: a Mac starts them again to give them more memory, or less. */
+export function othersWait(
+  stay: OthersStay | null | undefined,
+  memory: number,
+  all: readonly Question[],
+  said: Said,
+): boolean {
+  if (!stay) return false
+  const mb = takes({ memory, download: 0 }, all, said).memory
+  return mb < stay.from || (stay.to !== null && mb > stay.to)
 }
 
 /** What the app takes with these answers, in MB. */

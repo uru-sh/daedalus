@@ -20,8 +20,8 @@ pub const DISK: u64 = 2 * GB;
 /// the rest left to macOS.
 const MAC_FIRST: u64 = 20 * GB;
 /// Three apps with a database and the Linux under them were 1055 MB
-/// (agent/macos/linux/NOTES.md): 2 GB holds them. A Mac gives its small Linux 2 GB
-/// of 8 (os/macos/linux.rs `memory_mb`).
+/// (agent/macos/linux/NOTES.md): 2 GB holds them. A Mac of 8 GB gives its small
+/// Linux that at least, and 4 GB at most (containers/memory.rs).
 const LINUX_MEMORY: u64 = 2 * GB;
 const MAC_MEMORY: u64 = 8 * GB;
 /// The first macOS the small Linux was made and measured on (NOTES.md).

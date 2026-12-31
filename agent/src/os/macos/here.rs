@@ -51,7 +51,7 @@ pub fn here() -> Here {
         rootless: None,
         virtualization: chip.virtualization,
         memory: chip.memory,
-        memory_for_apps: chip.memory.map(|m| super::linux::memory_mb(m) * MB),
+        memory_for_apps: chip.memory.map(|m| super::linux::for_apps(m) * MB),
         disk: free_at(&linux),
         home_disk: free_at(Path::new("/Users")),
         again: linux.join("own/data.img").exists(),

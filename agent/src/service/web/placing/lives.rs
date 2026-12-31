@@ -158,7 +158,7 @@ pub(in super::super) fn entry(ctx: &Context, value: Value) -> Boxed<'_> {
         let first = first(ctx).await?;
         let found = work(move |registry, record| {
             let placed = record.all(registry).map_err(|_| OpError::Failed)?;
-            let all = known(registry);
+            let all = known(registry, record, "");
             Ok(lives(&placing, first, &all, &placed, record.homes.table()))
         });
         output(&found.await?)

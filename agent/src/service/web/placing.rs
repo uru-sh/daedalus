@@ -20,6 +20,7 @@ use crate::controller::questions::{Answers, Question};
 use crate::link::wire::NodeState;
 use crate::list::Is;
 use crate::node::checks::short_of;
+use crate::node::containers::{needs_mb, ContainersReport, OthersStay};
 use anyhow::{ensure, Result};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_folders::home::not_held;
@@ -118,6 +119,8 @@ pub(crate) struct Offered {
     why: Option<String>,
     /// What is asked for it there.
     questions: Vec<Question>,
+    /// What it may ask for while the other apps there run on.
+    others_stay: Option<OthersStay>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -144,6 +147,9 @@ pub(crate) struct AppPlaces {
     not_held: Option<String>,
     /// The catalog has another version than the one that runs there.
     newer: bool,
+    /// The MB it says it needs, with a no to each question.
+    #[cfg_attr(test, ts(type = "number"))]
+    memory: u64,
     computers: Vec<Offered>,
 }
 
@@ -163,8 +169,11 @@ impl Known {
 
     /// Its person lets it run apps.
     fn runs_apps(&self) -> bool {
-        let status = self.node.status.as_ref();
-        status.is_some_and(|s| s.containers.as_ref().is_some_and(|c| c.on))
+        self.apps().is_some_and(|c| c.on)
+    }
+
+    fn apps(&self) -> Option<&ContainersReport> {
+        self.node.status.as_ref()?.containers.as_ref()
     }
 }
 
@@ -197,8 +206,7 @@ fn questions(placing: &Placing, app: &str, k: &Known, placed: Option<&Placed>) -
     let placed = placed.filter(|p| p.computer == k.node.id);
     let had = placed.and_then(|p| p.had.as_ref());
     let had = had.map_or(0, |a| asked.memory(&entry.answers(a)));
-    let status = k.node.status.as_ref();
-    let free = status.and_then(|s| s.containers.as_ref()?.memory_free);
+    let free = k.apps().and_then(|c| c.memory_free);
     let every = every(entry);
     let not = |a: &Answers| {
         let plan = placing.plan(app, &k.name, k.processor(), &every, a);
@@ -228,12 +236,17 @@ fn every(entry: &Entry) -> Vec<String> {
     entry.asks().into_iter().map(|a| a.id).collect()
 }
 
-fn known(registry: &Registry) -> Vec<Known> {
+/// Every computer of the home, for a question about `app`.
+fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
     let line = registry.line();
     let all = registry.list().into_iter();
     let mine = all.filter(|n| n.kind == NodeKind::Agent && n.state == NodeState::Approved);
-    let known = mine.filter_map(|node| {
+    let known = mine.filter_map(|mut node| {
         let key = key(&node)?;
+        let there = record.there(&node, app);
+        if let Some(status) = &mut node.status {
+            status.containers = there;
+        }
         Some(Known {
             name: registry.node_name(&node.id).unwrap_or(node.id.clone()),
             owner: registry.owner_of(&key),
@@ -316,6 +329,8 @@ fn places(
     let open = open.filter(|_| plan.as_ref().is_ok_and(runs));
     let not_held = open.map(|p| not_held(entry.name(), &p.computer_name) + ".");
     let only = entry.private().then_some(person);
+    let its = plan.as_ref().ok().and_then(|p| p.apps.get(app));
+    let memory = its.map_or(0, needs_mb);
     Some(AppPlaces {
         app: app.into(),
         name: entry.name().into(),
@@ -328,6 +343,7 @@ fn places(
         asks,
         not_held,
         newer,
+        memory,
         computers: all
             .iter()
             .map(|k| Offered {
@@ -336,6 +352,7 @@ fn places(
                 reached: k.reached,
                 why: why_not(k, only),
                 questions: questions(placing, app, k, placed.as_ref()),
+                others_stay: k.apps().and_then(|c| c.others_stay(app)),
             })
             .collect(),
         placed,
@@ -369,7 +386,7 @@ pub(super) fn places_entry(ctx: &Context, value: Value) -> Boxed<'_> {
         let found = work(move |registry, record| {
             let rows = record.all(registry).map_err(|_| OpError::Failed)?;
             let placed = rows.into_iter().find(|p| p.app == app);
-            let all = known(registry);
+            let all = known(registry, record, &app);
             Ok(places(&app, &placing, &all, placed, person(&actor)))
         });
         let mut found = json!(found.await?);
@@ -538,7 +555,7 @@ pub(super) fn put_entry(ctx: &Context, value: Value) -> Boxed<'_> {
         let did = work(move |registry, record| {
             let rows = record.all(registry).map_err(|_| OpError::Failed)?;
             let had = rows.into_iter().find(|p| p.app == asked.app);
-            let (all, person) = (known(registry), person(&actor));
+            let (all, person) = (known(registry, record, &asked.app), person(&actor));
             let put = decide(asked, &placing, &all, had, person, wanted);
             Ok(put.and_then(|put| record.put(registry, Put { by: actor, ..put })))
         });

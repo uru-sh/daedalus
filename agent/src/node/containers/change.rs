@@ -62,7 +62,12 @@ impl<M: Machine> Containers<M> {
             .take()
             .ok_or(refused("no plan was checked".into()))?;
         if self.state.current.as_ref() == Some(&next) {
-            return self.keep().map_err(refused);
+            self.keep().map_err(refused)?;
+            // The same order again, after a cut between the two.
+            if !self.resized && self.fell() {
+                self.smaller();
+            }
+            return Ok(());
         }
         let added = self.added(&next).0.names;
         if !added.is_empty() {
@@ -78,6 +83,11 @@ impl<M: Machine> Containers<M> {
         }
         self.note(|r| r.state.next = Some(next.clone()))
             .map_err(|e| refused(nothing_started(&format!("{e}."))))?;
+        self.answered = None;
+        if matches!(self.more(&next), Ok(Some(_))) {
+            // Before a copy stops the one it is of.
+            self.who_answers();
+        }
         let copied = self.copy(&copies);
         let no_copy = copied.is_err();
         let up = copied
@@ -112,11 +122,14 @@ impl<M: Machine> Containers<M> {
                 let plan = self.state.current.clone();
                 plan.map_or(Ok(()), |p| self.settle(&p, &touched))
             });
+            self.others_back();
+            let missing = self.not_back();
             let not = match back {
                 Err(e) => Some(format!("{e}. It is tried again.")),
                 Ok(()) => (next.apps.iter())
                     .filter(|(_, a)| added.contains(&a.name))
-                    .find_map(|(id, _)| self.waiting.get(id).cloned()),
+                    .find_map(|(id, _)| self.waiting.get(id).cloned())
+                    .or(missing),
             };
             return Err(match not {
                 Some(not) => Ended::NotBack { why, ran, not },
@@ -133,7 +146,12 @@ impl<M: Machine> Containers<M> {
             refused(format!(
                 "it runs, but what it replaced is not all removed: {e}"
             ))
-        })
+        })?;
+        match self.fell() {
+            true => self.smaller(),
+            false => self.others_back(),
+        }
+        Ok(())
     }
 }
 

@@ -53,6 +53,8 @@ export function AnswerAnew({
   all,
   again,
   newer = false,
+  away,
+  on,
   send,
 }: {
   all: readonly Question[]
@@ -60,6 +62,10 @@ export function AnswerAnew({
   again: boolean
   /** It comes in another version then: there is one, and it is sent whole. */
   newer?: boolean
+  /** The other apps there are away for a minute or more when it starts with these answers. */
+  away: (said: Said) => boolean
+  /** The computer, where it is not this one. */
+  on?: string
   send: (answers: Said) => Promise<unknown>
 }) {
   const [said, setSaid] = useState<Said>({})
@@ -85,6 +91,11 @@ export function AnswerAnew({
           </Button>
           {again && <span className="text-note text-muted-foreground">{againOf(newer)}</span>}
         </div>
+      )}
+      {isChanged(all, said) && away(said) && (
+        <p className="mt-2 mb-0 text-ui">
+          {`Your other apps${on === undefined ? '' : ` on ${on}`} are away for a minute or more when you change it.`}
+        </p>
       )}
       {error !== null && (
         <p role="alert" className="mt-2 mb-0 text-danger-ink text-ui">

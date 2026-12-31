@@ -163,6 +163,23 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
     assert_eq!(all.cannot("nobody"), ["The catalog has no such app."]);
 }
 
+/// A Mac gives its apps what they ask for: one that asks for nothing would
+/// share what the others asked for.
+#[test]
+fn an_app_another_computer_can_run_says_how_much_memory_each_part_needs() {
+    let all = catalog();
+    for id in all.apps.keys() {
+        let asks: Vec<String> = all.apps[id].asks().into_iter().map(|a| a.id).collect();
+        let yes = all.apps[id].asked().whole(|_| Some(true));
+        if let Ok(plan) = all.plan(id, "studio", None, &asks, &yes) {
+            for (run, r) in &plan.apps[id].runs {
+                let memory = r.limits.as_ref().and_then(|l| l.memory_mb);
+                assert!(memory.is_some(), "{id}: {run} says no memoryMb");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_word_in_its_file_changes_the_answer() {
     let mail = json!({"offer": "mail", "version": 1, "missing": "block", "reason": "It sends."});

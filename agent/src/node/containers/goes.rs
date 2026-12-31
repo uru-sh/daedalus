@@ -13,6 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::needs_mb;
 use super::render;
 use super::runner::{images, Containers, Look, Machine};
 use super::state::{nothing, Removing};
@@ -160,11 +161,23 @@ impl<M: Machine> Containers<M> {
         for at in self.picked(app)? {
             said += &format!(" {at} is yours and stays in either case.");
         }
+        if self.others_wait(app) {
+            said += " Your other apps here are away for a minute or more when it goes.";
+        }
         let dirs = self.own_folders(app)?;
         if let Err(why) = self.stands(app, &dirs) {
             said += &format!(" Its data cannot go now: {why}.");
         }
         Ok(said)
+    }
+
+    /// A Mac has less to give once `app` left, and starts the others again.
+    fn others_wait(&self, app: &str) -> bool {
+        let Some(plan) = &self.state.current else {
+            return false;
+        };
+        let mb = plan.apps.get(app).map_or(0, needs_mb);
+        plan.apps.keys().any(|id| id != app) && self.memory().is_some_and(|m| m.shrinks(mb))
     }
 
     fn here(&mut self, app: &str) -> Result<(), String> {
@@ -239,6 +252,7 @@ impl<M: Machine> Containers<M> {
         if data {
             self.wipe(&app)?;
         }
+        self.smaller();
         self.state.removing = None;
         self.save()?;
         Ok(true)

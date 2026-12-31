@@ -531,6 +531,19 @@ impl<M: Machine> Containers<M> {
         if !no.is_empty() {
             return Err(nothing_started(&format!("{}.", no.join("; "))));
         }
+        self.answered = None;
+        if now.is_none() {
+            // It comes, as any other. Room is not asked for: going back is never
+            // refused for that.
+            self.more(&plan)
+                .map_err(|why| nothing_started(&format!("{why}.")))?;
+            if let Err(why) = self.follow(&plan) {
+                let back = self.back(true).map(|_| self.others_back());
+                let not = back.err().or(self.not_back());
+                let not = not.unwrap_or("What ran before runs again.".into());
+                return Err(format!("{name} stays off. {why}. {not}"));
+            }
+        }
         self.note(|r| {
             for c in &mut r.state.copies {
                 if copy && c.app == id && c.stage == Stage::Kept {
@@ -545,6 +558,7 @@ impl<M: Machine> Containers<M> {
         let up = self
             .back(true)
             .and_then(|touched| self.settle(&plan, &touched));
+        self.others_back();
         if let Some(why) = self.held.get(id) {
             return Err(format!("{name} is not back yet. {why}"));
         }

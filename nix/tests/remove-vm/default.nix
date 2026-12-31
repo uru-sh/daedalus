@@ -1,8 +1,6 @@
 # Daedalus put on a clean Debian and taken off again, with everything on the
 # computer listed before and after: files, jobs, accounts, programs, mounts,
-# the firewall and the network (list.sh). Debian and not NixOS, because a
-# NixOS has its apps and Daedalus from its own configuration and neither is
-# removed by a command there.
+# the firewall and the network (list.sh). The disk: disk.nix.
 #
 # The agent is this tree's, started from a copy as install.sh puts it; the
 # store it is linked against is shared with the VM, read-only, and is no part
@@ -15,58 +13,7 @@ let
   inherit (pkgs) lib;
   images = import ../parts-vm-image.nix { inherit pkgs; };
 
-  debian = pkgs.vmTools.diskImageFuns.debian13x86_64 {
-    size = 8192;
-    extraPackages = [
-      "systemd"
-      "systemd-sysv"
-      "init"
-      "udev"
-      "libpam-systemd"
-      "dbus"
-      "dbus-user-session"
-      "sudo"
-      "kmod"
-      "iproute2"
-      "nftables"
-      "procps"
-      "podman"
-      "uidmap"
-      "passt"
-      "netavark"
-      "aardvark-dns"
-      "crun"
-      "conmon"
-      "initramfs-tools"
-      "linux-image-amd64"
-    ];
-  };
-  # What a person's computer has, and the door the test comes in by: a step of
-  # its own, so that a change here does not install Debian again.
-  disk = pkgs.vmTools.runInLinuxVM (
-    pkgs.runCommand "debian-of-a-person"
-      {
-        memSize = 1024;
-        preVM = ''
-          mkdir -p $out
-          diskImage=$out/disk-image.qcow2
-          cp --no-preserve=mode ${debian}/disk-image.qcow2 $diskImage
-        '';
-      }
-      ''
-        mkdir /mnt
-        ${pkgs.util-linux}/bin/mount /dev/vda /mnt
-        for d in proc dev sys; do
-          ${pkgs.util-linux}/bin/mount --rbind /$d /mnt/$d
-        done
-        cp ${./setup.sh} /mnt/setup.sh
-        PATH=/usr/bin:/bin:/usr/sbin:/sbin ${pkgs.coreutils}/bin/chroot /mnt /bin/sh /setup.sh
-        rm /mnt/setup.sh
-        cp /mnt/boot/vmlinuz-* $out/kernel
-        cp /mnt/boot/initrd.img-* $out/initrd
-        ${pkgs.util-linux}/bin/umount -R /mnt
-      ''
-  );
+  disk = (import ./disk.nix { inherit pkgs; }).debian;
 
   plan = pkgs.writeText "plan.json" (
     builtins.toJSON {

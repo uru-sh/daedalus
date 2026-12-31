@@ -82,6 +82,10 @@
         host = mkTestHost ./nix/tests/all-modules;
         agent = self.packages.${system}.daedalus-agent;
       };
+      moveTest = import ./nix/tests/move-vm {
+        inherit pkgs;
+        agent = self.packages.${system}.daedalus-agent;
+      };
       firstMinutes = import ./nix/tests/first-minutes {
         inherit pkgs;
         inherit (self.packages.${system}) meet phone init;
@@ -151,6 +155,9 @@
           inherit pkgs;
           agent = self.packages.${system}.daedalus-agent-with-pages;
         };
+        # An installed computer goes to the new name, its power gone at every step.
+        vmtest-move-debian = moveTest.debian;
+        vmtest-move-ubuntu = moveTest.ubuntu;
         # Somebody's first ten minutes with one computer, whole and stopped.
         vmtest-first-minutes = firstMinutes.whole;
         vmtest-first-minutes-stopped = firstMinutes.stopped;

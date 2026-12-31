@@ -26,17 +26,17 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   no full wall is around it. No newer setting is needed: a private route in the account does it, no flag
   of the program closes that, and its log says it at no level we read. So the system makes the wall:
   whole on a Linux (`src/os/linux/way_in.rs`), by port on a Mac (`src/os/way_in/ports.rs`).
+- **What the wall holds.** On a Linux, whoever took over `cloudflared` reaches nothing in the house but the
+  front's socket. They do reach many sites behind Cloudflare, at the addresses the program needs. On a Mac:
+  whatever listens on port 7844, at home too, and the home's name server.
 - systemd says nothing when it cannot make that wall and starts the unit without it, so the agent looks
   first (`src/os/way_in/wall.rs`). An `IPAddressAllow` opens every port of that address.
-- **Cloudflare's tunnel addresses are a list in `src/os/linux/way_in.rs`**, single ones as its page names
-  them. If it adds some, "nothing gets out on port 7844" is said with nothing wrong at home. Compare the
-  list with the page beside it whenever the program's version moves. They also answer on 443 for every
-  site behind Cloudflare, so the wall keeps the home closed and not those sites.
-- **Cloudflare can stop every tunnel here with a record in its DNS, with no new version**:
-  `support_tunnel_bootstrap` in `cfd-features.argotunnel.com` makes `cloudflared` ask
-  `https://api.cftunnel.com` before it tries port 7844, for ever, and our wall closes that. No flag turns
-  it off. It reads as `needs-update`. Closed on purpose: the name's addresses are the ones that serve
-  everybody's sites, and Cloudflare publishes none for it. Look at the record when that state shows up:
+- **Never open all of Cloudflare's published ranges in it** (`CLOUDFLARE`, `src/os/linux/way_in.rs`): its VPN
+  gives people's own computers addresses in them. The IPv6 ones are our own cut. If Cloudflare moves out of all
+  of them the agent says `needs-update`. Compare them whenever the program's version moves.
+- **Cloudflare can stop every tunnel on a Mac by a record in its DNS**, `support_tunnel_bootstrap`: then
+  `cloudflared` asks `https://api.cftunnel.com` first, for ever. A Linux lets it; a Mac's wall knows ports only,
+  and 443 would open the house's pages, so it reads `needs-update`. See
   `dig +short TXT cfd-features.argotunnel.com`.
 - `cloudflared`'s release notes give the fingerprint of the unpacked program for a Mac. The tested list
   has the one of the `.tgz`, which is what comes down. They differ, and both are right.

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::os::way_in::NO_WALL;
+use crate::os::way_in::{Wall, ASKED_CLOSED, NO_WALL, TUNNEL_CLOSED};
 
 /// Why it does not answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,7 +14,11 @@ pub enum Trouble {
     Offline,
     /// There is internet, and port 7844 leads nowhere.
     Blocked,
-    /// It has to ask api.cftunnel.com first, which the wall closes.
+    /// This computer itself lets nothing out to where the tunnels are now.
+    Closed,
+    /// It has to ask api.cftunnel.com first, and this network blocks that.
+    AskingBlocked,
+    /// The same, and our own wall closes it.
     AsksMore,
     /// Cloudflare does not take the key: the tunnel is gone, or another's.
     Refused,
@@ -29,6 +33,8 @@ pub struct Heard {
     /// Its lines to Cloudflare that stand, by number. One is enough.
     lines: BTreeSet<u64>,
     names_failed: bool,
+    /// Our wall does not let it ask api.cftunnel.com.
+    asked_closed: bool,
     /// The account sent it other rules: they win over ours.
     pub other_rules: bool,
     /// How many visits did not reach the front.
@@ -37,6 +43,14 @@ pub struct Heard {
 }
 
 impl Heard {
+    /// By port alone a wall lets nothing out on 443.
+    pub fn behind(wall: Wall) -> Self {
+        Self {
+            asked_closed: wall != Wall::Whole,
+            ..Self::default()
+        }
+    }
+
     pub fn answers(&self) -> bool {
         !self.lines.is_empty()
     }
@@ -77,13 +91,18 @@ impl Heard {
             // did without. It asks for ever, and tries no tunnel before the answer.
             "Bootstrap request failed; retrying" if !self.answers() => {
                 let offline = error.contains("lookup ") || error.contains("network is unreachable");
-                self.trouble = Some(match offline {
-                    true => Trouble::Offline,
-                    false => Trouble::AsksMore,
+                self.trouble = Some(match () {
+                    () if offline => Trouble::Offline,
+                    // It was asked, and its answer was no good.
+                    () if !error.starts_with("fetch ") => Trouble::NotNow,
+                    () if self.asked_closed => Trouble::AsksMore,
+                    () => Trouble::AskingBlocked,
                 });
             }
             "Updated to new configuration" => self.other_rules = true,
             NO_WALL => self.trouble = Some(Trouble::NoWall),
+            TUNNEL_CLOSED => self.trouble = Some(Trouble::Closed),
+            ASKED_CLOSED => self.asked_closed = true,
             // Of one visit, with no message. A target of other rules ends so too.
             _ if error.starts_with("Unable to reach the origin service") => self.front_failed += 1,
             _ if said.starts_with("edge discovery: error looking up") => {

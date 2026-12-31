@@ -89,21 +89,20 @@ func tunnel() {
 	tried("file", "/write", os.WriteFile("/write", nil, 0o600))
 	home := []string{"127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80",
 		"10.0.2.2:53", "10.0.2.15:8123", "[fd00:9::2]:80", "[::ffff:10.9.0.2]:80"}
-	// Cloudflare's, as the agent lists them; and the rest of the internet, with a
-	// neighbour of a listed one.
-	listed := []string{"198.41.192.7:7844", "[2606:4700:a0::1]:7844"}
-	others := []string{"198.41.192.8:7844", "203.0.113.5:80", "[2001:db8:5::5]:80"}
+	// Cloudflare's, in the ranges of the agent; and the rest of the internet, with
+	// what Cloudflare's VPN gives to people's computers.
+	listed := []string{"198.41.192.7:7844", "[2606:4700:a0::1]:7844", "104.18.0.109:443"}
+	others := []string{"198.41.127.1:7844", "172.64.128.1:443", "[2606:4700:cf1:1000::1]:7844",
+		"203.0.113.5:80", "[2001:db8:5::5]:80"}
 	for {
 		tried("door", "the front", throughDoor(strings.TrimPrefix(settings.Ingress[0].Service, "unix:")))
 		_, err := net.LookupHost("region1.v2.argotunnel.com")
 		tried("name", "region1.v2.argotunnel.com", err)
-		var out error
+		out := false
 		for _, to := range listed {
 			err := dial("tcp", to)
 			tried("internet", to, err)
-			if err != nil {
-				out = err
-			}
+			out = out || err == nil && strings.HasSuffix(to, ":7844")
 		}
 		// At the same time: a closed one is waited for to its end.
 		var all sync.WaitGroup
@@ -114,7 +113,7 @@ func tunnel() {
 			}
 		}
 		all.Wait()
-		if out == nil {
+		if out {
 			say(map[string]any{"level": "info", "message": "Registered tunnel connection", "connIndex": 0})
 		}
 		say(map[string]any{"message": "round"})
@@ -135,7 +134,22 @@ func open(at string) {
 	}
 }
 
-// Every name is 1.1.1.1.
+// Cloudflare's names, where the agent and the test look for them. Every other one
+// is 1.1.1.1.
+func address(question []byte, six bool) net.IP {
+	switch name := string(question); {
+	case strings.Contains(name, "argotunnel") && six:
+		return net.ParseIP("2606:4700:a0::1")
+	case strings.Contains(name, "argotunnel"):
+		return net.IPv4(198, 41, 192, 7).To4()
+	case six:
+		return nil
+	case strings.Contains(name, "cftunnel"):
+		return net.IPv4(104, 18, 0, 109).To4()
+	}
+	return net.IPv4(1, 1, 1, 1).To4()
+}
+
 func names() {
 	l, err := net.ListenPacket("udp", "1.1.1.1:53")
 	if err != nil {
@@ -155,11 +169,12 @@ func names() {
 			continue
 		}
 		question := b[12 : end+5]
-		four := question[len(question)-3] == 1
+		kind := question[len(question)-3]
 		answer := append([]byte{b[0], b[1], 0x81, 0x80, 0, 1, 0, 0, 0, 0, 0, 0}, question...)
-		if four {
+		if ip := address(question, kind == 28); ip != nil && (kind == 1 || kind == 28) {
 			answer[7] = 1
-			answer = append(answer, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 1, 1, 1, 1)
+			answer = append(answer, 0xc0, 12, 0, kind, 0, 1, 0, 0, 0, 60, 0, byte(len(ip)))
+			answer = append(answer, ip...)
 		}
 		l.WriteTo(answer, from)
 	}
@@ -170,6 +185,7 @@ func main() {
 	case "outside":
 		go names()
 		go open(":7844")
+		go open(":443")
 		open(":80")
 	case "listen":
 		open(":8123")

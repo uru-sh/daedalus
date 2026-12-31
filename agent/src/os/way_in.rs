@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// Numbers for its account on a Mac, and which computer this is.
 pub mod ids;
+pub mod needed;
 /// The wall of a Mac.
 pub mod ports;
 pub mod wall;
@@ -21,19 +22,22 @@ pub use super::imp::way_in::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Wall {
-    /// It reaches Cloudflare and nothing else.
+    /// It reaches Cloudflare, with sites behind it, and nothing else.
     Whole,
     /// By port (ports.rs): what listens at home on 7844 or 53 stays open.
     Ports,
     None,
 }
 
-/// What the look at the wall writes into the program's log.
+/// What the looks before a start write into the program's log.
 pub const NO_WALL: &str = "the wall around the tunnel is not up";
+pub const TUNNEL_CLOSED: &str =
+    "this computer lets nothing out to where Cloudflare takes tunnels in";
+pub const ASKED_CLOSED: &str = "this computer lets nothing out to api.cftunnel.com";
 
-/// That, as a line of the log.
-pub fn no_wall() -> String {
-    let line = serde_json::json!({ "level": "error", "message": NO_WALL });
+/// One of those, as a line of the log.
+pub fn line(said: &str) -> String {
+    let line = serde_json::json!({ "level": "error", "message": said });
     format!("{line}\n")
 }
 

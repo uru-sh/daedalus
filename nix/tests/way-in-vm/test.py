@@ -13,10 +13,11 @@ SECRET = "bm90IGEgcmVhbCBvbmU="
 KEY = base64.b64encode(json.dumps({"a": "acc", "t": ID, "s": SECRET}).encode()).decode()
 # What the pretend one tries, and somebody without a wall reaches.
 HOME = ["127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80", "[fd00:9::2]:80"]
-# The internet: what the agent lets it reach, and the rest, where a neighbour of
-# an address on that list is too.
-LISTED = ["198.41.192.7:7844", "[2606:4700:a0::1]:7844"]
-OTHERS = ["198.41.192.8:7844", "203.0.113.5:80", "[2001:db8:5::5]:80"]
+# The internet: what the agent lets it reach, and the rest, where the addresses are
+# too that Cloudflare's VPN gives to people's computers.
+LISTED = ["198.41.192.7:7844", "[2606:4700:a0::1]:7844", "104.18.0.109:443"]
+OTHERS = ["198.41.127.1:7844", "172.64.128.1:443", "[2606:4700:cf1:1000::1]:7844",
+          "203.0.113.5:80", "[2001:db8:5::5]:80"]
 
 at = f"{os.getcwd()}/desk.qcow2"
 subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", DISK, "-f", "qcow2", at], check=True)
@@ -67,6 +68,13 @@ def room_for_this_build():
     """The agent as released is linked to nothing. The one here is, to the store."""
     m.succeed(f"mkdir -p /run/systemd/system/{UNIT}.d"
               f" && printf '[Service]\\nBindReadOnlyPaths=/nix/store\\n' > /run/systemd/system/{UNIT}.d/build.conf")
+
+
+def wall(*lines):
+    """The unit's wall with these lines after its own; with none, as the agent makes it."""
+    at = f"/run/systemd/system/{UNIT}.d/open.conf"
+    text = "".join(f"{line}\\n" for line in ["[Service]", *lines])
+    m.succeed(f"mkdir -p /run/systemd/system/{UNIT}.d && printf '{text}' > {at}" if lines else f"rm {at}", "systemctl daemon-reload")
 
 
 def nothing_left(what):
@@ -176,13 +184,34 @@ try:
 
     with subtest("without the wall it is not started"):
         # What a system without one does: it says nothing, and starts the unit.
-        m.succeed(f"mkdir -p /run/systemd/system/{UNIT}.d"
-                  f" && printf '[Service]\\nIPAddressDeny=\\n' > /run/systemd/system/{UNIT}.d/open.conf")
-        m.succeed(f"systemctl daemon-reload && systemctl kill -s KILL {UNIT}")
+        wall("IPAddressDeny=")
+        m.succeed(f"systemctl kill -s KILL {UNIT}")
         state("no-wall")
         m.fail("pgrep -x way-in")
-        m.succeed(f"rm /run/systemd/system/{UNIT}.d/open.conf && systemctl daemon-reload")
+        wall()
         state("connected", timeout=400)
+
+    with subtest("with IPv6 closed, and what it may be asked first, it goes by IPv4"):
+        names = ["IPAddressAllow=1.1.1.1", "IPAddressAllow=1.0.0.1"]
+        wall("IPAddressAllow=", "IPAddressAllow=198.41.128.0/17", *names)
+        put(PRETEND, PRETEND_NOTE)
+        state("connected")
+        m.wait_until_succeeds(f"grep -q '\"round\"' {OURS}/log", timeout=120)
+        said = {t["to"]: t["said"] for t in log() if t.get("way") == "internet"}
+        assert [to for to in LISTED if said[to] == "open"] == LISTED[:1], said
+        m.succeed(f"grep -q 'lets nothing out to api.cftunnel.com' {OURS}/log")
+
+    with subtest("Cloudflare takes tunnels in elsewhere: that is said, and not that the network is at fault"):
+        wall("IPAddressAllow=", *names)
+        put(PRETEND, PRETEND_NOTE)
+        state("needs-update")
+        m.fail("pgrep -x way-in")
+        said = m.succeed("daedalus-agent way-in status")
+        assert "Daedalus needs an update" in said, said
+        wall()
+        put(PRETEND, PRETEND_NOTE)
+        state("connected")
+        m.fail(f"grep 'lets nothing out' {OURS}/log")
 
     with subtest("the last address gone, all of it is"):
         # In one breath: "gone" is said once it has ended, and not at the agent's next look.

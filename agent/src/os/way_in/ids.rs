@@ -27,8 +27,8 @@ pub fn mac(ioreg: &str) -> Option<&str> {
     line.rsplit('"').nth(1).filter(|id| id.len() == 36)
 }
 
-/// Names one computer without saying its number.
-pub fn named(number: &str) -> String {
+/// Names a computer without saying its number, and a key without saying it.
+pub fn named(what: &str) -> String {
     use sha2::Digest;
-    hex::encode(&sha2::Sha256::digest(format!("way-in {number}"))[..16])
+    hex::encode(&sha2::Sha256::digest(format!("way-in {what}"))[..16])
 }

@@ -127,7 +127,7 @@ pub fn look() -> anyhow::Result<()> {
     if holds(&everything()) {
         return Ok(());
     }
-    eprint!("{}", super::no_wall());
+    eprint!("{}", super::line(super::NO_WALL));
     anyhow::bail!("{}", super::NO_WALL)
 }
 

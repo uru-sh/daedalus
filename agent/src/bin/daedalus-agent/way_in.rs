@@ -42,7 +42,7 @@ fn start(tunnel: &str, keep: fn(&str, &str) -> Result<(), String>) -> Result<()>
 
 fn wall(wall: Wall) -> &'static str {
     match wall {
-        Wall::Whole => "it reaches Cloudflare, and nothing in your home",
+        Wall::Whole => "it reaches Cloudflare and sites behind it, and nothing in your home",
         Wall::Ports => {
             "by port only. Whoever holds the Cloudflare account can reach a device in your home \
              that listens on port 7844, and your home's name server. Nothing else in it"

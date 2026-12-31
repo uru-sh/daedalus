@@ -22,7 +22,8 @@
 //! any address and port this program can reach. No flag of it closes that, so with
 //! no wall that person **can reach everything in the home**. The system makes the
 //! wall, and nothing is started where it does not hold:
-//! - Linux: Cloudflare and its name servers, and nothing else (os/linux/way_in.rs);
+//! - Linux: Cloudflare, with many of the sites behind it, and nothing else
+//!   (os/linux/way_in.rs);
 //! - a Mac: by port alone. A device at home that listens on 7844, and the home's
 //!   name server, stay open (os/way_in/ports.rs). Not tried on a real Mac yet, so
 //!   `keep` refuses there (`os::TRIED`).
@@ -70,9 +71,9 @@ pub enum State {
     OtherRules,
     /// Connected, and the front did not take a visit.
     FrontSilent,
-    /// Nothing gets out on port 7844.
+    /// This network lets nothing out on a port it needs.
     Blocked,
-    /// Cloudflare wants something first that our wall does not let out.
+    /// Cloudflare wants something that this computer does not let out.
     NeedsUpdate,
     Stopped,
     /// What was downloaded has another fingerprint.
@@ -94,7 +95,8 @@ pub struct Report {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Wanted {
     tunnel: String,
-    /// Another with each key.
+    /// The key's own name, so that a new one whose keeping was cut half way is seen
+    /// as new when it is given again.
     turn: String,
     /// `os::computer` of the one it was given to.
     computer: String,
@@ -152,11 +154,12 @@ impl Files {
 
     fn put(&self, computer: &str, tunnel: &str, key: &str) -> Result<(), String> {
         let had = Zeroizing::new(std::fs::read_to_string(self.key()).unwrap_or_default());
-        if self
-            .wanted()
-            .is_some_and(|w| w.tunnel == tunnel && w.computer == computer)
-            && *had == key
-        {
+        let wanted = Wanted {
+            tunnel: tunnel.into(),
+            turn: os::ids::named(key),
+            computer: computer.into(),
+        };
+        if *had == key && self.wanted().as_ref() == Some(&wanted) {
             return Ok(());
         }
         let e = |e: std::io::Error| format!("the tunnel's key was not kept: {e}");
@@ -169,11 +172,6 @@ impl Files {
             );
         }
         write_atomic(&self.key(), key.as_bytes(), Access::Private).map_err(e)?;
-        let wanted = Wanted {
-            tunnel: tunnel.into(),
-            turn: crate::util::mint_id(),
-            computer: computer.into(),
-        };
         let text = serde_json::to_vec(&wanted).unwrap_or_default();
         write_atomic(&self.wanted_path(), &text, Access::Private).map_err(e)
     }
@@ -239,6 +237,7 @@ impl Files {
 
     fn agree(
         &self,
+        computer: Option<&str>,
         leads: Option<&str>,
         stop: impl FnOnce() -> Result<(), String>,
     ) -> Result<Agreed, String> {
@@ -247,7 +246,8 @@ impl Files {
             return Ok(leads.map_or(Agreed::Same, |_| Agreed::NeedsKey));
         }
         self.locked(|| {
-            let had = self.wanted().map(|w| w.tunnel);
+            // On a copy of the disk the key is of no use, whatever it is for.
+            let had = self.wanted_on(computer).map(|w| w.tunnel);
             if leads.is_some() && had.as_deref() == leads {
                 return Ok(Agreed::Same);
             }
@@ -364,7 +364,7 @@ pub fn gone() -> Result<(), String> {
 /// `gone` may take minutes, so never on the thread that reads the home's line
 /// (AGENTS.md, "For who wires the way in").
 pub fn agree(leads: Option<&str>) -> Result<Agreed, String> {
-    Files::here().agree(leads, os::stop)
+    Files::here().agree(os::computer().ok().as_deref(), leads, os::stop)
 }
 
 /// An address that leads here was opened from outside, and answered or not. It

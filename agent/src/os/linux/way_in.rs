@@ -3,17 +3,18 @@
 //!
 //! **The wall.** Whoever holds the Cloudflare account says what it reaches, and
 //! needs no new settings for it: a private route in the account is enough
-//! (node/way_in/). So the system lets it out to Cloudflare's tunnel addresses
-//! and to the name servers below, and drops every other packet: this computer,
-//! the home, and the rest of the internet. An allowed address is open on every
-//! port of it, so there is none of a home's among them, and names are not asked
-//! of the home's own name server. **Cloudflare's answer on port 443 for every
-//! site behind Cloudflare**, so those sites it does reach (seen on 2026-12-30).
+//! (node/way_in/). So the system lets it out to Cloudflare alone (`CLOUDFLARE`,
+//! `NAMES`), and drops every other packet: this computer, the home, and the rest
+//! of the internet. An allowed address is open on every port of it, so there is
+//! none of a home's among them, and names are not asked of the home's own name
+//! server. **It does reach many sites behind Cloudflare**: they answer at the
+//! same addresses.
 //!
 //! **systemd says nothing when it cannot make that wall** (a container, a
 //! kernel without it): the unit starts without one. So before each start this
 //! very program, in the same unit, tries to get out to this computer
-//! (os/way_in/wall.rs), and unless the system stops it nothing is started.
+//! (os/way_in/wall.rs), and unless the system stops it nothing is started. Then it looks if what the
+//! program needs is open (os/way_in/needed.rs).
 //!
 //! **The room** has only what is bound into it: no file of the home, and no
 //! socket but the front's. A socket with no file (`@name`) is the one thing it
@@ -27,7 +28,7 @@ use std::path::{Path, PathBuf};
 
 use super::containers::accounts;
 use super::systemd::{systemctl, systemd_quote, INSTALL_DIR};
-use crate::os::way_in::{arguments, ids, settings, wall, Files, Wall};
+use crate::os::way_in::{arguments, ids, needed, settings, wall, Files, Wall};
 use crate::remove::list;
 use crate::util::{write_atomic, Access};
 
@@ -41,53 +42,27 @@ const UNITS: &str = "/run/systemd/system";
 pub const PLACE: &str = list::TUNNEL_PROGRAM;
 pub const USER: &str = "uru-tunnel";
 
-/// Where Cloudflare takes tunnels in: `region1` and `region2.v2.argotunnel.com`,
-/// each address that Cloudflare says a firewall must let out to. It names single
-/// ones and no ranges. With one that is missing here the tunnel may read as
-/// "nothing gets out on port 7844", so compare when the program gets a later version.
-/// https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/configure-tunnels/tunnel-with-firewall/
-/// (its page of 2026-12-17, and the same from the names on 2026-12-30)
+/// Cloudflare's networks, as far as the program needs them: where tunnels are
+/// taken in (port 7844) and `api.cftunnel.com` (443).
+///
+/// - IPv4: two of the ranges that Cloudflare publishes, as they are.
+///   https://www.cloudflare.com/ips-v4 (2026-12-31)
+/// - IPv6: **our own cut** of the published `2606:4700::/32`: the three /48 that
+///   hold those addresses today. Cloudflare promises nothing about them. If it
+///   moves out of them the program goes on by IPv4.
+///
+/// **Never the whole /32, nor `172.64.0.0/13`**: Cloudflare gives addresses in
+/// them to people's own computers. With its VPN (WARP, Mesh) a computer and the
+/// others of its owner are in `2606:4700:cf1::/48` and `2606:4700:110::/48`, and
+/// names of a private network are at `172.64.128.0/20`. The wall would be open to
+/// them, and no hole can be cut: `IPAddressAllow` wins over `IPAddressDeny`.
+/// https://developers.cloudflare.com/cloudflare-one/networks/routes/reserved-ips/
 const CLOUDFLARE: &[&str] = &[
-    "198.41.192.7",
-    "198.41.192.27",
-    "198.41.192.37",
-    "198.41.192.47",
-    "198.41.192.57",
-    "198.41.192.67",
-    "198.41.192.77",
-    "198.41.192.107",
-    "198.41.192.167",
-    "198.41.192.227",
-    "198.41.200.13",
-    "198.41.200.23",
-    "198.41.200.33",
-    "198.41.200.43",
-    "198.41.200.53",
-    "198.41.200.63",
-    "198.41.200.73",
-    "198.41.200.113",
-    "198.41.200.193",
-    "198.41.200.233",
-    "2606:4700:a0::1",
-    "2606:4700:a0::2",
-    "2606:4700:a0::3",
-    "2606:4700:a0::4",
-    "2606:4700:a0::5",
-    "2606:4700:a0::6",
-    "2606:4700:a0::7",
-    "2606:4700:a0::8",
-    "2606:4700:a0::9",
-    "2606:4700:a0::10",
-    "2606:4700:a8::1",
-    "2606:4700:a8::2",
-    "2606:4700:a8::3",
-    "2606:4700:a8::4",
-    "2606:4700:a8::5",
-    "2606:4700:a8::6",
-    "2606:4700:a8::7",
-    "2606:4700:a8::8",
-    "2606:4700:a8::9",
-    "2606:4700:a8::10",
+    "198.41.128.0/17",
+    "104.16.0.0/13",
+    "2606:4700::/48",
+    "2606:4700:a0::/48",
+    "2606:4700:a8::/48",
 ];
 
 /// Cloudflare's public name servers.
@@ -320,7 +295,8 @@ pub fn leave() -> Result<(), String> {
 
 /// `way-in-wall`, in the unit, before it starts.
 pub fn look_at_wall(_: &[String]) -> anyhow::Result<()> {
-    wall::look()
+    wall::look()?;
+    needed::look()
 }
 
 #[cfg(test)]

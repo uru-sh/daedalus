@@ -12,6 +12,8 @@ use crate::os::way_in::{arguments, ids, settings, Wall, NO_WALL};
 mod agreed;
 /// The program fetched and checked.
 mod brought;
+/// What does not get out, and whose doing that is.
+mod closed;
 
 const REGISTERED: &str =
     r#"{"level":"info","connIndex":0,"message":"Registered tunnel connection"}"#;
@@ -245,8 +247,8 @@ fn a_network_that_blocks_the_port_is_said() {
     let r = k.look(&mut m).unwrap();
     assert_eq!(r.state, State::Blocked);
     assert!(r.said.contains("7844"), "{}", r.said);
-    // Or our list of Cloudflare's addresses is old: nobody can tell from here.
-    assert!(r.said.contains("Either this network"), "{}", r.said);
+    // Our own wall is open there: that was looked at before the start.
+    assert!(r.said.contains("this network blocks it"), "{}", r.said);
     // It stays said while it stands still, and the next start answers.
     m.runs = false;
     m.now += 2;
@@ -466,44 +468,6 @@ fn opened_before_the_look_that_saw_the_line_counts() {
 
 /// As cloudflared 2026.12.2 writes it. It says so for ever and tries no tunnel.
 #[test]
-fn what_our_wall_does_not_let_out_is_said() {
-    let line = |why: &str| {
-        let error =
-            format!("fetch /v1/root-ca: Get \"https://api.cftunnel.com/v1/root-ca\": {why}");
-        let said = "Bootstrap request failed; retrying";
-        serde_json::json!({ "level": "warn", "error": error, "message": said }).to_string()
-    };
-    let closed = line("dial tcp 104.18.0.109:443: i/o timeout");
-    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
-    k.look(&mut m);
-    m.says = vec![closed.clone()];
-    m.now += 2;
-    let r = k.look(&mut m).unwrap();
-    assert_eq!(r.state, State::NeedsUpdate);
-    assert_eq!(r.said, words(State::NeedsUpdate));
-    // Given up and started again and again, it is never "has stopped".
-    for _ in 0..200 {
-        m.now += 2;
-        m.says = vec![closed.clone()];
-        let now = state(&mut k, &mut m).unwrap();
-        assert!(
-            [State::NeedsUpdate, State::Starting].contains(&now),
-            "{now:?}"
-        );
-    }
-    assert!(m.started() > 1);
-
-    let mut heard = Heard::default();
-    for why in [
-        "dial tcp: lookup api.cftunnel.com on 1.0.0.1:53: i/o timeout",
-        "dial tcp 104.18.0.109:443: connect: network is unreachable",
-    ] {
-        heard.line(&line(why));
-        assert_eq!(heard.trouble, Some(Trouble::Offline), "{why}");
-    }
-}
-
-#[test]
 fn other_rules_from_the_account_and_a_front_that_is_silent_are_said() {
     let (mut k, mut m) = up();
     m.opened = Some(m.now);
@@ -574,7 +538,7 @@ fn the_last_address_is_gone_once_the_program_has_ended() {
     let one = key("aaaa-1111", "b25l");
     for by_the_home in [false, true] {
         let leave = |stop: &dyn Fn() -> Result<(), String>| match by_the_home {
-            true => files.agree(None, stop).map(drop),
+            true => files.agree(Some("here"), None, stop).map(drop),
             false => files.gone(stop),
         };
         files.keep("here", "aaaa-1111", &one).unwrap();

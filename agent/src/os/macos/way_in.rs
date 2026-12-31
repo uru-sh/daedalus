@@ -24,7 +24,7 @@ use super::launchd::launchctl_timeout;
 use super::leaving::bootout;
 use crate::exec;
 use crate::jobs::{launchd_label, launchd_plist_as, parse_launchctl_print};
-use crate::os::way_in::{arguments, ids, no_wall, ports, settings, wall, Files, Wall};
+use crate::os::way_in::{arguments, ids, line, ports, settings, wall, Files, Wall, NO_WALL};
 use crate::util::{write_atomic, Access};
 
 pub const SUPPORTED: bool = true;
@@ -159,7 +159,7 @@ fn plist(files: &Files) -> PathBuf {
 pub fn start(files: &Files) -> Result<(), String> {
     stop()?;
     if !Path::new(ports::BY).exists() {
-        write_atomic(&files.log(), no_wall().as_bytes(), Access::Private)
+        write_atomic(&files.log(), line(NO_WALL).as_bytes(), Access::Private)
             .map_err(|e| format!("{}: {e}", files.log().display()))?;
         return Err(format!("{} is not on this Mac", ports::BY));
     }

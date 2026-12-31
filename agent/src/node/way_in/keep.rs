@@ -121,7 +121,7 @@ pub fn words(state: State) -> &'static str {
         }
         State::Blocked => {
             "Nothing gets out to Cloudflare on port 7844, which the way in from the internet \
-             needs. Either this network blocks it, or Daedalus needs an update."
+             needs: this network blocks it."
         }
         State::NeedsUpdate => {
             "Cloudflare asks for something that this version of Daedalus does not let out. The \
@@ -142,7 +142,17 @@ pub fn words(state: State) -> &'static str {
 fn why(trouble: Trouble) -> (State, &'static str) {
     match trouble {
         Trouble::Blocked => (State::Blocked, words(State::Blocked)),
+        Trouble::AskingBlocked => (
+            State::Blocked,
+            "Nothing gets out to Cloudflare on port 443, where the way in from the internet has to \
+             ask first: this network blocks it.",
+        ),
         Trouble::AsksMore => (State::NeedsUpdate, words(State::NeedsUpdate)),
+        Trouble::Closed => (
+            State::NeedsUpdate,
+            "This computer lets nothing out to where Cloudflare takes the way in from the internet \
+             now. Either a firewall on it closes port 7844, or Daedalus needs an update.",
+        ),
         Trouble::NoWall => (State::NoWall, words(State::NoWall)),
         Trouble::Offline => (
             State::Stopped,
@@ -364,7 +374,7 @@ impl Keeper {
         // is before it.
         let started = m.start(&turn);
         let now = m.now();
-        let mut heard = Heard::default();
+        let mut heard = Heard::behind(self.wall);
         if let Err(why) = started {
             m.lines().iter().for_each(|l| heard.line(l));
             let (state, said) = match heard.trouble {

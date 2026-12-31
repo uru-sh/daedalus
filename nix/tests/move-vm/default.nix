@@ -1,7 +1,7 @@
 # An installed computer goes to the new name (phase 16, card 16.8) on a clean
-# Debian and a clean Ubuntu, with an app that runs and somebody's session: whole,
-# and with its power gone at every step, one computer for each. And the same where
-# the new program never says that it works.
+# Debian and a clean Ubuntu (24.04 and 26.04), with an app that runs and somebody's
+# session: whole, and with its power gone at every step, one computer for each. And
+# the same where the new program never says that it works.
 #
 # The agent is this tree's with the move switched on once a file is there
 # (/var/test/go), shorter waits, and `power_cut` a real one: the n-th place takes
@@ -10,12 +10,12 @@
 # was tried too, and makes this twice as long.
 #
 # Not a flake check (no VM builds in CI):
-# `nix build --no-link .#vmtest-move-debian -L`, and `-ubuntu`.
+# `nix build --no-link .#vmtest-move-debian -L`, `-ubuntu` and `-ubuntu-26`.
 { pkgs, agent }:
 let
   inherit (pkgs) lib;
   images = import ../parts-vm-image.nix { inherit pkgs; };
-  inherit (import ../remove-vm/disk.nix { inherit pkgs; }) debian ubuntu;
+  inherit (import ../remove-vm/disk.nix { inherit pkgs; }) debian ubuntu ubuntu-26;
 
   moving = agent.overrideAttrs (o: {
     pname = "agent-that-moves";
@@ -106,4 +106,5 @@ in
 {
   debian = on "debian" debian;
   ubuntu = on "ubuntu" ubuntu;
+  ubuntu-26 = on "ubuntu-26" ubuntu-26;
 }

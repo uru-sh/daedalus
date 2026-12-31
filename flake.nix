@@ -158,6 +158,7 @@
         # An installed computer goes to the new name, its power gone at every step.
         vmtest-move-debian = moveTest.debian;
         vmtest-move-ubuntu = moveTest.ubuntu;
+        vmtest-move-ubuntu-26 = moveTest.ubuntu-26;
         # Somebody's first ten minutes with one computer, whole and stopped.
         vmtest-first-minutes = firstMinutes.whole;
         vmtest-first-minutes-stopped = firstMinutes.stopped;

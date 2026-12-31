@@ -52,6 +52,22 @@ let
           ${pkgs.util-linux}/bin/umount -R /mnt
         ''
     );
+  # The two long-lived ones that people have.
+  ubuntu-of =
+    name: release:
+    with-a-person name (
+      pkgs.vmTools.diskImageFuns.${release} {
+        size = 8192;
+        # Its podman still needs these for a network. A person's Ubuntu has iptables,
+        # and install.sh brings the others.
+        extraPackages = packages ++ [
+          "linux-image-virtual"
+          "iptables"
+          "slirp4netns"
+          "catatonit"
+        ];
+      }
+    );
 in
 {
   debian = with-a-person "debian" (
@@ -60,17 +76,6 @@ in
       extraPackages = packages ++ [ "linux-image-amd64" ];
     }
   );
-  ubuntu = with-a-person "ubuntu" (
-    pkgs.vmTools.diskImageFuns.ubuntu2404x86_64 {
-      size = 8192;
-      # Its podman still needs these for a network. A person's Ubuntu has iptables,
-      # and install.sh brings the others.
-      extraPackages = packages ++ [
-        "linux-image-virtual"
-        "iptables"
-        "slirp4netns"
-        "catatonit"
-      ];
-    }
-  );
+  ubuntu = ubuntu-of "ubuntu" "ubuntu2404x86_64";
+  ubuntu-26 = ubuntu-of "ubuntu-26" "ubuntu2604x86_64";
 }

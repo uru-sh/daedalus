@@ -1727,33 +1727,6 @@ fn the_parts_of_an_app_start_in_order_and_each_once_it_is_ready() {
         .any(|c| c.starts_with("network create --opt=isolate=true")));
 }
 
-/// A no to what a part is for: the part goes and the app runs on. What the part
-/// kept is where it was, and a yes finds it there.
-#[test]
-fn a_part_that_is_switched_off_leaves_its_folder() {
-    let f = Fake::new();
-    let yes = parts_plan(&[("a", parts('1', 'c', 'd'))]);
-    let mut no = parts('1', 'c', 'd');
-    no["runs"].as_object_mut().unwrap().remove("database");
-    no["runs"]["a"]["dependsOn"] = json!(["cache"]);
-    let no = parts_plan(&[("a", no)]);
-    run(&f, &yes).unwrap();
-    let data = |f: &Fake| {
-        let all = f.0.borrow().folders.clone();
-        all.into_iter().find(|(at, _)| at.ends_with("/a/data"))
-    };
-
-    let kept = data(&f);
-    assert!(kept.is_some());
-    run(&f, &no).unwrap();
-    let runs = f.running();
-    assert!(runs.contains_key(PARTS[0]) && !f.0.borrow().boxes.contains_key(PARTS[2]));
-    assert_eq!(data(&f), kept);
-    run(&f, &yes).unwrap();
-    assert!(f.running().contains_key(PARTS[2]));
-    assert_eq!(data(&f), kept);
-}
-
 #[test]
 fn a_podman_without_an_init_still_runs_the_app() {
     let f = Fake::new();

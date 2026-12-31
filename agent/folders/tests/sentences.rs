@@ -594,22 +594,14 @@ fn the_catalog_is_whole() {
         .apps
         .values()
         .filter(|a| a.group.is_none())
-        .collect_ids();
+        .map(|a| a.app.id.clone())
+        .collect();
     assert_eq!(alone, has("app.json"));
     let both: Vec<_> = has("app.json")
         .intersection(&has("module.json"))
         .cloned()
         .collect();
     assert!(both.is_empty(), "a folder is of one reader, never both");
-}
-
-trait Ids {
-    fn collect_ids(self) -> BTreeSet<String>;
-}
-impl<'a, I: Iterator<Item = &'a daedalus_folders::Entry>> Ids for I {
-    fn collect_ids(self) -> BTreeSet<String> {
-        self.map(|a| a.app.id.clone()).collect()
-    }
 }
 
 /// On a disk and packed into the program, a folder is the same.

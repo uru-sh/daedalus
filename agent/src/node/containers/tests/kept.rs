@@ -533,3 +533,30 @@ fn a_start_that_fails_leaves_the_key_of_an_app_that_ran_before() {
     f.runner().carry(&c).unwrap_err();
     assert!(f.0.borrow().secrets == before, "its key is gone");
 }
+
+/// A no to what a part is for: the part goes and the app runs on. What the part
+/// kept is where it was, and a yes finds it there.
+#[test]
+fn a_part_that_is_switched_off_leaves_its_folder() {
+    let f = Fake::new();
+    let yes = parts_plan(&[("a", parts('1', 'c', 'd'))]);
+    let mut no = parts('1', 'c', 'd');
+    no["runs"].as_object_mut().unwrap().remove("database");
+    no["runs"]["a"]["dependsOn"] = json!(["cache"]);
+    let no = parts_plan(&[("a", no)]);
+    run(&f, &yes).unwrap();
+    let data = |f: &Fake| {
+        let all = f.0.borrow().folders.clone();
+        all.into_iter().find(|(at, _)| at.ends_with("/a/data"))
+    };
+
+    let kept = data(&f);
+    assert!(kept.is_some());
+    run(&f, &no).unwrap();
+    let runs = f.running();
+    assert!(runs.contains_key(PARTS[0]) && !f.0.borrow().boxes.contains_key(PARTS[2]));
+    assert_eq!(data(&f), kept);
+    run(&f, &yes).unwrap();
+    assert!(f.running().contains_key(PARTS[2]));
+    assert_eq!(data(&f), kept);
+}

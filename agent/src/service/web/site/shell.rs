@@ -25,6 +25,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
 
+mod text;
+use text::shell_text;
+
 const MANIFESTS: &str = include_str!("modules-manifest.json");
 /// `STALE_MS` (host/providers/read.ts): a providers document older is not current.
 const STALE_MS: i64 = 5 * 60_000;
@@ -149,14 +152,12 @@ pub(in crate::service::web) fn shell_entry(ctx: &Context, input: Value) -> Boxed
             engine_override_entry(ctx, Value::Null),
             timezone(),
         );
-        raw(format!(
-            "{{\"theme\":{},\"modules\":{},\"site\":{},\"engineOverride\":{},\"computer\":{},\"timezone\":{}}}",
+        raw(shell_text(
             theme?.get(),
-            J::Array(modules).compact(),
+            modules,
             site?.get(),
             engine?.get(),
-            Value::String(crate::core::facts::hostname()),
-            Value::String(timezone)
+            timezone,
         ))
     })
 }

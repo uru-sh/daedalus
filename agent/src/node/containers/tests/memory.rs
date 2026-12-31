@@ -241,11 +241,108 @@ fn the_others_are_waited_for_when_one_left() {
     let f = both_run();
     {
         let mut w = f.0.borrow_mut();
-        w.mute.insert(image('a'));
+        w.dazed.insert(image('a'));
         w.data.wakes = Some(Duration::from_secs(30));
     }
-    f.runner().remove_app("b", false).unwrap();
+    let mut r = f.runner();
+    r.remove_app("b", false).unwrap();
     assert!(f.0.borrow().mute.is_empty(), "it answers again");
+    assert_eq!(r.not_back(), None);
+}
+
+/// `p`, as a person puts it, and how often the Linux started again for it.
+fn put(r: &mut Containers<Fake>, f: &Fake, p: &Plan) -> (Result<(), String>, Vec<String>) {
+    let did = r.may_add(p).and_then(|()| r.check(p));
+    let did = did.and_then(|_| r.apply());
+    (did, starts(f))
+}
+
+/// A person asks for b, and a does not answer anyway: b comes, and what goes
+/// wrong is said of b.
+#[test]
+fn one_that_did_not_answer_before_holds_up_no_other() {
+    let f = mac();
+    run(&f, &small()).unwrap();
+    f.0.borrow_mut().mute.insert(image('a'));
+    f.0.borrow_mut().did.clear();
+    let mut r = f.runner();
+    assert_eq!(
+        put(&mut r, &f, &both()),
+        (Ok(()), vec!["linux 3012".into()])
+    );
+    holds_only(&f, &both(), "b is there");
+    assert_eq!(r.not_back(), None, "it was not there before either");
+    // An update that asks for more.
+    let more = |c| plan(&[("a", needs("a", 'a', 500)), ("b", needs("b", c, 2200))]);
+    assert_eq!(put(&mut r, &f, &more('e')).0, Ok(()));
+    holds_only(&f, &more('e'), "b is newer");
+
+    f.0.borrow_mut().broken.insert(image('f'));
+    let worse = plan(&[("a", needs("a", 'a', 500)), ("b", needs("b", 'f', 2400))]);
+    let why = put(&mut r, &f, &worse).0.unwrap_err();
+    assert!(
+        why.starts_with("apps.b.") && why.contains("What ran before runs again"),
+        "{why}"
+    );
+    holds_only(&f, &more('e'), "back");
+}
+
+/// Its database does not answer, so its other part waits. That is not b's.
+#[test]
+fn a_part_that_waits_beside_it_holds_up_no_other() {
+    let f = mac();
+    let of = |more: &[(&str, Value)]| {
+        let mut all = vec![("a", parts('1', '2', '3'))];
+        all.extend(more.iter().cloned());
+        plan(&all)
+    };
+    run(&f, &of(&[])).unwrap();
+    f.0.borrow_mut().mute.insert(image('2'));
+    f.0.borrow_mut().did.clear();
+    let two = of(&[("b", needs("b", 'b', 2000))]);
+    let mut r = f.runner();
+    assert_eq!(put(&mut r, &f, &two), (Ok(()), vec!["linux 2512".into()]));
+    assert!(f.running().contains_key("daedalus-b.web"));
+    assert!(r.waiting["a"].starts_with("Not all of it runs yet"));
+    f.0.borrow_mut().mute.clear();
+    r.keep().unwrap();
+    holds_only(&f, &two, "the next look");
+}
+
+/// One that answered before has to come back. The new one stays all the same.
+#[test]
+fn one_that_answered_before_and_does_not_after_it_is_named() {
+    let not = "a answered before and does not yet. This Mac looks again every minute.";
+    let begin = || {
+        let f = mac();
+        run(&f, &small()).unwrap();
+        f.0.borrow_mut().dazed.insert(image('a'));
+        f.0.borrow_mut().did.clear();
+        f
+    };
+    let f = begin();
+    let mut r = f.runner();
+    assert_eq!(
+        put(&mut r, &f, &both()),
+        (Ok(()), vec!["linux 3012".into()])
+    );
+    holds_only(&f, &both(), "b stays");
+    assert_eq!(r.not_back().as_deref(), Some(not));
+    assert_eq!(r.not_back(), None, "said once");
+    // It only takes longer.
+    let f = begin();
+    f.0.borrow_mut().data.wakes = Some(Duration::from_secs(60));
+    let mut r = f.runner();
+    assert_eq!(put(&mut r, &f, &both()).0, Ok(()));
+    assert_eq!(r.not_back(), None);
+    // b does not start, and a is not back after that.
+    let f = begin();
+    f.0.borrow_mut().broken.insert(image('b'));
+    let why = put(&mut f.runner(), &f, &both()).0.unwrap_err();
+    assert!(
+        why.starts_with("apps.b.") && why.ends_with(&format!("is not all back. {not}")),
+        "{why}"
+    );
 }
 
 #[test]

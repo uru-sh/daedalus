@@ -839,7 +839,11 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         ok: did.is_ok(),
         said: match did {
             Err(why) => why,
-            Ok(waiting) => change::done_or_waits(own.unwrap_or(done.into()), starts, &waiting),
+            Ok(waiting) => {
+                let said = change::done_or_waits(own.unwrap_or(done.into()), starts, &waiting);
+                let not = r.not_back().map(|not| format!(" {not}"));
+                said + &not.unwrap_or_default()
+            }
         },
         app,
         waits: r.offline,

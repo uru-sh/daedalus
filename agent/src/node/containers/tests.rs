@@ -56,6 +56,8 @@ struct World {
     /// What it has, and the MB it does not start with any more.
     memory: Option<AppsMemory>,
     too_much: Option<u64>,
+    /// Images that do not answer once it had another size (`mute`).
+    dazed: BTreeSet<String>,
     places: Places,
     /// The disk mounted at a path.
     disks: BTreeMap<String, String>,
@@ -592,6 +594,8 @@ impl Machine for Fake {
         self.step(|w| {
             w.did.push(format!("linux {mb}"));
             down(w);
+            let dazed = std::mem::take(&mut w.dazed);
+            w.mute.extend(dazed);
             if w.too_much.is_some_and(|no| mb >= no) {
                 return Ok(Resized::No("it did not answer".into()));
             }

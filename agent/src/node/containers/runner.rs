@@ -51,7 +51,7 @@ pub(super) const STOP: Duration = Duration::from_secs(180);
 const PULL: Duration = Duration::from_secs(45 * 60);
 /// How long what just started has to answer, but for `patience`.
 pub const SETTLE: Duration = Duration::from_secs(180);
-const LOOK: Duration = Duration::from_secs(3);
+pub(super) const LOOK: Duration = Duration::from_secs(3);
 /// Shared with NixOS, so a part is ready by the same rule there.
 const ANSWERS: &str = include_str!("../../../../nix/lib/plan/assets/answers.sh");
 const OWN_INITS: &str = include_str!("../../../../nix/lib/plan/assets/own-inits");
@@ -231,6 +231,11 @@ pub struct Containers<M> {
     /// A size a Mac's small Linux did not start with, and why: not tried again
     /// before Daedalus starts again.
     pub(super) refused: Option<(u64, String)>,
+    /// The apps that answered before their Linux started again with other
+    /// memory. None: it did not, for this change.
+    pub(super) answered: Option<BTreeSet<String>>,
+    /// Those of them that do not since, by name.
+    pub(super) missing: Vec<String>,
     /// What was asked last could not be downloaded, because nobody answered.
     pub offline: bool,
 }
@@ -378,6 +383,8 @@ impl<M: Machine> Containers<M> {
             pids: Vec::new(),
             crashes: BTreeMap::new(),
             refused: None,
+            answered: None,
+            missing: Vec::new(),
             offline: false,
         }
     }
@@ -731,6 +738,14 @@ impl<M: Machine> Containers<M> {
         })
     }
 
+    /// All of an app runs, and answers.
+    pub(super) fn whole(&mut self, plan: &Plan, id: &str) -> bool {
+        let mut runs = plan.apps[id].runs.keys();
+        let up = runs.all(|run| self.see(plan, id, run).is_ok_and(|s| s.not.is_none()));
+        let mut its = self.probes(plan).into_iter().filter(|(app, ..)| app == id);
+        up && its.all(|(_, _, p)| self.m.answers(&p.host, &p.path))
+    }
+
     /// Why a run may not start yet: a part it starts after is not ready. An
     /// error when that one never will be.
     fn not_yet(
@@ -764,7 +779,9 @@ impl<M: Machine> Containers<M> {
     /// Make what runs what `plan` says; answers with the runs it touched.
     /// Nothing the plan does not name is removed here (`prune`). A part that
     /// starts after another one is waited for with `wait`; without, it is left
-    /// for the next look, so no app is held up by another.
+    /// for the next look, so no app is held up by another. Nor is it where all
+    /// were started again for other memory: only what is new or changed fails
+    /// the change then, and is in the answer.
     pub(super) fn up(
         &mut self,
         plan: &Plan,
@@ -773,6 +790,8 @@ impl<M: Machine> Containers<M> {
         self.follow(plan)?;
         let mut touched = BTreeSet::new();
         let mut todo = Vec::new();
+        // Who fails the change, and who is left for the next look.
+        let (mut asked, mut out) = (BTreeSet::new(), BTreeSet::new());
         if wait {
             // A person asks for it now.
             self.crashes.clear();
@@ -849,6 +868,10 @@ impl<M: Machine> Containers<M> {
                 if runs && was.is_some_and(|c| c.revision == r.revision) {
                     continue;
                 }
+                let new = was.is_none_or(|c| c.revision != r.revision);
+                if wait && (new || self.answered.is_none()) {
+                    asked.insert(id.clone());
+                }
                 todo.push((id.clone(), name, r));
             }
         }
@@ -857,9 +880,12 @@ impl<M: Machine> Containers<M> {
         loop {
             let (mut left, mut why) = (Vec::new(), BTreeMap::new());
             for (id, name, r) in std::mem::take(&mut todo) {
+                if out.contains(&id) {
+                    continue;
+                }
                 let held = match self.not_yet(plan, &id, &name, &left) {
                     // The other apps are not to suffer for this one.
-                    Err(e) if !wait => Some(e),
+                    Err(e) if !asked.contains(&id) => Some(e),
                     held => held?,
                 };
                 if let Some(held) = held {
@@ -870,8 +896,14 @@ impl<M: Machine> Containers<M> {
                 if let Err(e) = self.start(&r, have.get(&r.name)) {
                     let e = format!("apps.{id}.runs.{name} did not start: {e}");
                     // Nor for this.
-                    if wait || self.m.stopping() {
+                    if asked.contains(&id) || self.m.stopping() {
                         return Err(e);
+                    }
+                    if wait {
+                        // The next look tries it again.
+                        tracing::warn!(error = %e, "containers");
+                        out.insert(id);
+                        continue;
                     }
                     failed.get_or_insert(e);
                     left.push((id, name, r));
@@ -882,13 +914,18 @@ impl<M: Machine> Containers<M> {
                     let all = self.crashes.entry(r.name.clone()).or_default();
                     all.at.push(self.m.now());
                 }
-                touched.insert((id, name));
+                if !wait || asked.contains(&id) {
+                    touched.insert((id, name));
+                }
                 waited = Duration::ZERO;
             }
-            let Some((id, held)) = why.first_key_value() else {
-                return failed.map_or(Ok(touched), Err);
-            };
-            if !wait {
+            let mine = why.iter().find(|(id, _)| asked.contains(*id));
+            let others = self
+                .answered
+                .iter()
+                .flatten()
+                .any(|id| why.contains_key(id));
+            if mine.is_none() && (!others || waited >= SETTLE) {
                 let words = |(id, held)| (id, format!("Not all of it runs yet: {held}."));
                 for (id, held) in why.into_iter().map(words) {
                     self.waiting.entry(id).or_insert(held);
@@ -899,7 +936,7 @@ impl<M: Machine> Containers<M> {
                 return Err("stopped while it was starting".into());
             }
             let (limit, words) = self.patience();
-            if waited >= limit {
+            if let Some((id, held)) = mine.filter(|_| waited >= limit) {
                 return Err(format!("apps.{id}: {held}, and did not in {words}"));
             }
             self.m.sleep(LOOK);

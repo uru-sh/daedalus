@@ -79,6 +79,11 @@ impl<M: Machine> Containers<M> {
         }
         self.note(|r| r.state.next = Some(next.clone()))
             .map_err(|e| refused(nothing_started(&format!("{e}."))))?;
+        self.answered = None;
+        if matches!(self.more(&next), Ok(Some(_))) {
+            // Before a copy stops the one it is of.
+            self.who_answers();
+        }
         let copied = self.copy(&copies);
         let no_copy = copied.is_err();
         let up = copied
@@ -113,11 +118,14 @@ impl<M: Machine> Containers<M> {
                 let plan = self.state.current.clone();
                 plan.map_or(Ok(()), |p| self.settle(&p, &touched))
             });
+            self.others_back();
+            let missing = self.not_back();
             let not = match back {
                 Err(e) => Some(format!("{e}. It is tried again.")),
                 Ok(()) => (next.apps.iter())
                     .filter(|(_, a)| added.contains(&a.name))
-                    .find_map(|(id, _)| self.waiting.get(id).cloned()),
+                    .find_map(|(id, _)| self.waiting.get(id).cloned())
+                    .or(missing),
             };
             return Err(match not {
                 Some(not) => Ended::NotBack { why, ran, not },
@@ -136,8 +144,9 @@ impl<M: Machine> Containers<M> {
             ))
         })?;
         let left = |p: &Plan| p.apps.keys().any(|id| !next.apps.contains_key(id));
-        if self.state.previous.as_ref().is_some_and(left) {
-            self.smaller();
+        match self.state.previous.as_ref().is_some_and(left) {
+            true => self.smaller(),
+            false => self.others_back(),
         }
         Ok(())
     }

@@ -6,17 +6,18 @@
 //!
 //! So it changes only for what a person was told of before: it grows for a
 //! change that asks for more than the apps that run, and gets smaller once an
-//! app has left. A look never changes it: apps that have less than they ask
-//! for run in that, and the page says so (`short`).
+//! app has left. A look never changes it: apps that have less than they
+//! ask for run in that, and the page says so (`short`).
 //!
 //! All of it is arithmetic: os/macos/ does what it says.
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use daedalus_plan::document::{App, Plan};
 use serde::{Deserialize, Serialize};
 
-use super::runner::{in_order, words, Containers, Machine, STOP};
+use super::runner::{in_order, words, Containers, Machine, LOOK, SETTLE, STOP};
 use super::{render, ContainersReport};
 use crate::node::checks::{tenths, Added, MB};
 
@@ -119,16 +120,19 @@ impl ContainersReport {
     /// Whether the other apps there are away when `app` comes, or is there and
     /// asks for `mb` from now on.
     pub fn others_wait(&self, app: &str, mb: u64) -> bool {
-        let had = self.apps.iter().find(|a| a.id == app);
-        let more = mb.saturating_sub(had.map_or(0, |a| a.memory));
-        self.beside(app) && self.memory.as_ref().is_some_and(|m| m.grows(more))
+        let had = self.had(app);
+        let waits = |m: &AppsMemory| m.grows(mb.saturating_sub(had.unwrap_or(0)));
+        self.beside(app) && self.memory.as_ref().is_some_and(waits)
     }
 
     /// Whether they are when it leaves.
     pub fn others_wait_after(&self, app: &str) -> bool {
-        let had = self.apps.iter().find(|a| a.id == app);
-        let memory = self.memory.as_ref().zip(had);
-        self.beside(app) && memory.is_some_and(|(m, had)| m.shrinks(had.memory))
+        let memory = self.memory.as_ref().zip(self.had(app));
+        self.beside(app) && memory.is_some_and(|(m, had)| m.shrinks(had))
+    }
+
+    fn had(&self, app: &str) -> Option<u64> {
+        self.apps.iter().find(|a| a.id == app).map(|a| a.memory)
     }
 
     fn beside(&self, app: &str) -> bool {
@@ -137,11 +141,24 @@ impl ContainersReport {
 
     /// `app` is on its way there with a need of `mb`, and counts already.
     pub fn expect(&mut self, app: &str, mb: u64) {
-        let here = self.apps.iter().any(|a| a.id == app);
+        let here = self.had(app).is_some();
         if let Some(memory) = self.memory.as_mut().filter(|_| !here) {
             memory.apps += mb;
         }
     }
+}
+
+/// Why apps that need `want` cannot run where `mb` did not start.
+fn cannot(want: u64, mb: u64, why: &str) -> String {
+    let with = match want == mb {
+        true => "that".into(),
+        false => tenths(mb * MB, true),
+    };
+    format!(
+        "The apps here need {} of memory together, and this Mac could not start them with {with}: {}. Restart this Mac, and try again",
+        tenths(want * MB, true),
+        why.trim_end_matches('.')
+    )
 }
 
 /// What became of another size.
@@ -190,7 +207,7 @@ impl<M: Machine> Containers<M> {
         let want = memory.wanted(need);
         match &self.refused {
             _ if want <= memory.now => Ok(None),
-            Some((mb, why)) if *mb == want => Err(why.clone()),
+            Some((mb, why)) if want == *mb => Err(cannot(want, *mb, why)),
             _ => Ok(Some(want)),
         }
     }
@@ -206,17 +223,14 @@ impl<M: Machine> Containers<M> {
             self.refused = None;
             return Ok(());
         };
-        let why = format!(
-            "The apps here need {} of memory together, and this Mac could not start them with that: {}. Restart this Mac, and try again",
-            tenths(want * MB, true),
-            why.trim_end_matches('.')
-        );
-        self.refused = Some((want, why.clone()));
-        Err(why)
+        let said = cannot(want, want, &why);
+        self.refused = Some((want, why));
+        Err(said)
     }
 
-    /// An app has left: the small Linux gets what the others need, and they are
-    /// waited for. What fails here undoes nothing, and the next look goes on.
+    /// The apps ask for less: the small Linux gets what they need, and those
+    /// that answered are waited for. What fails here undoes nothing, and the
+    /// next look goes on.
     pub(super) fn smaller(&mut self) {
         let Some(plan) = self.state.current.clone() else {
             return;
@@ -228,19 +242,69 @@ impl<M: Machine> Containers<M> {
         if !memory.shrinks(0) {
             return;
         }
+        self.answered = None;
         let did = self.resize(memory.wanted(memory.apps));
         if let Err(why) | Ok(Resized::No(why)) = &did {
-            tracing::warn!(error = %why, "containers: an app left, and the small Linux keeps the memory it had");
+            tracing::warn!(error = %why, "containers: the small Linux keeps the memory it had");
         }
-        let back = self.up(&plan, true);
-        if let Err(e) = back.and_then(|touched| self.settle(&plan, &touched)) {
-            tracing::warn!(error = %e, "containers: an app left, and the others are not all back yet");
+        if let Err(e) = self.up(&plan, true) {
+            tracing::warn!(error = %e, "containers: it has less memory, and the apps are not all back yet");
         }
+        self.others_back();
+    }
+
+    /// Before another size: the apps that answer now, and so have to after it.
+    pub(super) fn who_answers(&mut self) {
+        let mut all = BTreeSet::new();
+        if let Some(plan) = self.state.current.clone() {
+            all.extend(plan.apps.keys().cloned());
+            all.retain(|id| self.whole(&plan, id));
+        }
+        self.answered = Some(all);
+    }
+
+    /// After another size: those are waited for, and one that does not answer
+    /// is named (`not_back`). It takes nothing back.
+    pub(super) fn others_back(&mut self) {
+        let left = self.answered.take().unwrap_or_default();
+        let Some(plan) = self.state.current.clone() else {
+            return;
+        };
+        let mut left: Vec<_> = left
+            .iter()
+            .filter_map(|id| plan.apps.get_key_value(id))
+            .collect();
+        let mut waited = Duration::ZERO;
+        loop {
+            left.retain(|(id, _)| !self.whole(&plan, id));
+            if left.is_empty() || waited >= SETTLE || self.m.stopping() {
+                break;
+            }
+            self.m.sleep(LOOK);
+            waited += LOOK;
+        }
+        self.missing = left.into_iter().map(|(_, a)| a.name.clone()).collect();
+    }
+
+    /// The apps that answered before their Linux had other memory, and do not
+    /// now. Said once.
+    pub(super) fn not_back(&mut self) -> Option<String> {
+        let all = std::mem::take(&mut self.missing);
+        let does = if all.len() == 1 { "does" } else { "do" };
+        (!all.is_empty()).then(|| {
+            format!(
+                "{} answered before and {does} not yet. This Mac looks again every minute.",
+                all.join(" and ")
+            )
+        })
     }
 
     /// Another size is another start. The apps end first, each part before
     /// those it starts after: a database after the app that writes in it.
     fn resize(&mut self, mb: u64) -> Result<Resized, String> {
+        if self.answered.is_none() {
+            self.who_answers();
+        }
         let mut turns: Vec<Vec<String>> = Vec::new();
         for (id, app) in self.state.current.iter().flat_map(|p| &p.apps) {
             for (turn, (run, _)) in in_order(app).into_iter().rev().enumerate() {

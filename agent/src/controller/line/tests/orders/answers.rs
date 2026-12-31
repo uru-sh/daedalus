@@ -78,7 +78,7 @@ pub fn flag(said: &Answers) -> (bool, &'static str) {
     (yes.is_some(), if yes == Some(&true) { "yes" } else { "no" })
 }
 
-const MORE: &str = "daedalus-notes.morex1";
+pub const MORE: &str = "daedalus-notes.morex1";
 
 /// Refused, it runs on as before, and the page says the answer it runs with:
 /// else there is nothing to change, and what is said is not so.

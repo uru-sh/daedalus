@@ -162,6 +162,10 @@ impl Row {
     fn said(&self) -> &Answers {
         self.asked.as_ref().unwrap_or(&self.answers)
     }
+    /// It was not started, and nothing of it is there.
+    fn is_nowhere(&self) -> bool {
+        self.settled() && self.is == Is::Stuck && !self.data
+    }
     fn choose(&mut self, number: u64) {
         (self.since, self.sent, self.held_back) = (number, false, false);
     }
@@ -479,9 +483,16 @@ impl Places {
         kept.apps.remove(app);
         // It has the app still, and hears otherwise if it ever comes back: by
         // then another one may have it.
-        let number = self.next(&mut kept, &on)?;
-        (kept.lists.entry(on.id).or_default().gone).insert(app.into(), number);
+        self.leaves(&mut kept, &on, app)?;
         self.keep(&mut held, kept)
+    }
+
+    /// The home has no more to do with `app` on that computer, which hears so.
+    fn leaves(&self, kept: &mut Kept, on: &Computer, app: &str) -> Result<(), String> {
+        let number = self.next(kept, on)?;
+        let list = kept.lists.entry(on.id.clone()).or_default();
+        list.gone.insert(app.into(), number);
+        Ok(())
     }
 
     /// Why an app cannot be turned on at the first computer: another has it.
@@ -495,9 +506,16 @@ impl Places {
         // Also one that this record does not know: it can be an old one.
         let why = (self.elsewhere(registry, app)).or_else(|| runs_already(registry, app, None));
         match why {
-            Some(why) => Err(why),
-            None => self.homes.moves(app, homes::FIRST, 0, by).map(|_| ()),
-        }
+            Some(why) => return Err(why),
+            None => self.homes.moves(app, homes::FIRST, 0, by)?,
+        };
+        // It did not start on another computer. One that forgot so would start
+        // it from the next list.
+        self.change(|kept| {
+            let row = kept.apps.get(app).filter(|r| !r.on.is_first());
+            row.is_some_and(Row::is_nowhere) && kept.apps.remove(app).is_some()
+        });
+        Ok(())
     }
 
     /// Every app that is, or is to be, on another computer.

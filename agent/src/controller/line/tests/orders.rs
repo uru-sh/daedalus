@@ -40,7 +40,7 @@ pub fn with_apps(dir: &Path, id: &Identity, stop: &Shutdown) -> (Alone, Arc<Line
 
 /// The home's table of what lives where, beside its other files.
 pub fn table(dir: &Path) -> Arc<Homes> {
-    Homes::new(dir, homes::plainly)
+    Homes::new(dir, since::slowly)
 }
 
 pub fn say_apps(alone: &Alone) {

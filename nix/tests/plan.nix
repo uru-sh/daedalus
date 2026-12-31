@@ -190,7 +190,6 @@ assert
     "--cpus=2"
     "--pids-limit=256"
     "--shm-size=1g"
-    "--oom-score-adj=500"
     "--stop-timeout=30"
   ];
 # Swap only where it is compressed memory, and the app's own word wins.

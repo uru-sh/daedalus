@@ -850,7 +850,8 @@ what it was tried on.
   swaps is compressed memory, it may have half as much again there; its own `swapMb`
   wins. `/proc/swaps` is read once, at the start. When the whole
   computer is full, the largest app goes first and the agent last (`OOMScoreAdjust`
-  in its unit, `--oom-score-adj` on every container). Podman starts the app again,
+  in its unit; its containers go before all else, by `--oom-score-adj`, and on NixOS
+  every container has the same score). Podman starts the app again,
   and for a day its page says that it ran out of memory and was started again. Podman
   says why it ended, or the kernel's log where podman does not (Ubuntu 24.04). A server
   on NixOS does not say so yet.

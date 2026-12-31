@@ -628,11 +628,10 @@ in
           );
           cmd = run.arguments or [ ];
           # What every app gets, unasked: a gigabyte of shared memory at most,
-          # and time to finish.
+          # and time to finish. No `--oom-score-adj`: with equal scores the kernel
+          # ends the largest, of these and of the containers that are not apps.
           extraOptions = limitFlags (run.limits or { }) ++ [
             "--shm-size=1g"
-            # When memory is full an app ends before the doors, which have 0.
-            "--oom-score-adj=500"
             "--stop-timeout=${toString (stopsIn run)}"
           ];
         }

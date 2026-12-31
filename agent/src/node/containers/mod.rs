@@ -206,9 +206,8 @@ pub struct Carry {
     #[serde(default)]
     pub fresh: BTreeSet<String>,
     /// Those whose folder the home has no more: what they can make again and
-    /// their images go, and what they kept stays. Not said when there is none:
-    /// agent 0.51.0 could not read the order.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    /// their images go, and what they kept stays.
+    #[serde(default)]
     pub gone: BTreeSet<String>,
     /// The images each app was last known to have here. Where others are, a
     /// person chose them, and they stay.

@@ -6,15 +6,26 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 
-use crate::called::{mine, Called, NEW, OLD};
+use crate::called::{mine, Called, NEW, OLD, ON};
 
 /// The folder with everything on this computer in it: under the new name if it
 /// is there, else under the old one. A new one without a key never hides an old
-/// one that has it. With neither, it is the asker's own.
+/// one, and where no release moves yet there is no new one.
 pub fn one_folder(old: PathBuf, new: PathBuf) -> PathBuf {
-    let keyed = |dir: &Path| dir.join("identity.key").exists();
+    match ON {
+        true => the_folder(old, new),
+        false => old,
+    }
+}
+
+/// The same once a release moves. A key counts by its owner, and through a link in
+/// the new place not at all: on Windows anybody may make either beside ours.
+pub fn the_folder(old: PathBuf, new: PathBuf) -> PathBuf {
+    let keyed = |dir: &Path| crate::private::check_owner(&dir.join("identity.key")).is_ok();
+    let link = |dir: &Path| std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_symlink());
     let new_one = match (old.is_dir(), new.is_dir()) {
-        (true, true) => keyed(&new) || !keyed(&old),
+        (true, true) if keyed(&old) => keyed(&new) && (link(&old) || !link(&new)),
+        (true, true) => keyed(&new) || mine().is_new(),
         (false, false) => mine().is_new(),
         (_, is) => is,
     };
@@ -29,7 +40,7 @@ pub fn one_folder(old: PathBuf, new: PathBuf) -> PathBuf {
 /// their window or session first starts under the new name (`persons_move`).
 pub fn persons(parent: &Path, name: fn(&Called) -> &'static str) -> PathBuf {
     let (old, new) = (parent.join(name(&OLD)), parent.join(name(&NEW)));
-    if new.is_dir() || (mine().is_new() && !old.is_dir()) {
+    if ON && (new.is_dir() || mine().is_new() && !old.is_dir()) {
         new
     } else {
         old
@@ -58,6 +69,8 @@ pub trait Hands {
     fn stop_new(&mut self) -> Result<()>;
     /// The new service and its program gone.
     fn off(&mut self) -> Result<()>;
+    /// The new service is registered.
+    fn new_there(&self) -> bool;
     /// The old service is registered.
     fn old_there(&self) -> bool;
     /// Every app stopped, and none starts before a service starts it.

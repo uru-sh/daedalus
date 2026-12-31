@@ -4,7 +4,7 @@
 //! last step. The steps are in steps.rs, over what a system can do (`Hands`);
 //! each system's own are in `os::moving`.
 //!
-//! **When.** `ON`, in one release: the bridge. The new program is the old one
+//! **When.** `called::ON`, in one release: the bridge. The new program is the old one
 //! under its new name (on a Mac, the app inside the app), so nothing is fetched.
 //! The updater's loop begins it, once this version has proved itself.
 //!
@@ -31,8 +31,7 @@ use crate::os::moving::System;
 use crate::util::Shutdown;
 use steps::{Step, TRIES};
 
-/// This release is the bridge: a computer that has it under the old name moves.
-pub const ON: bool = false;
+pub use crate::called::ON;
 
 /// Between two tries.
 const REST: Duration = Duration::from_secs(3600);
@@ -46,7 +45,7 @@ const STEADY: Duration = Duration::from_secs(10);
 /// The person's folders under the new name, a link in their place. One that is
 /// in use stays, and is tried at the next start.
 pub fn persons_move() {
-    if !mine().is_new() {
+    if !ON || !mine().is_new() {
         return;
     }
     for (old, new) in crate::os::person_folders() {
@@ -110,6 +109,21 @@ fn rest_of(r: Option<&steps::Record>, now: u64) -> Option<Duration> {
     }
 }
 
+/// How long until this is asked again, where it is not to begin now.
+fn not_yet(r: Option<&steps::Record>, home: bool, shared: &Shared, now: u64) -> Option<Duration> {
+    let Some(rest) = rest_of(r, now) else {
+        return Some(Duration::MAX);
+    };
+    // What it goes back to is this version, once that has proved itself; and what
+    // the new one is to reach is a home that this one does.
+    let proved = shared.state.get().probation.is_none();
+    let linked = !home || shared.link.linked();
+    // A GitHub build outlives a service, but not the change of its job's name; and a
+    // Mac's Claude sessions end with its window.
+    let works = shared.runners.works() || shared.claude.works();
+    (!rest.is_zero() || !proved || !linked || works).then(|| rest.max(LOOK))
+}
+
 /// The old one's side while it works, in the updater's loop, so that never both
 /// put a program in place. Done: the new service is there and waits, and this
 /// one is to exit, because its next start hands over. Else how long until this is
@@ -125,12 +139,10 @@ pub fn go(cfg: &Config, shared: &Shared) -> Result<(), Duration> {
     if let Some((tries, why)) = r.as_ref().and_then(|r| Some((r.tries, r.why.as_ref()?))) {
         tracing::warn!(tries, why, "going to the new name did not work");
     }
-    let rest = rest_of(r.as_ref(), daedalus_core::time::unix().as_secs()).ok_or(Duration::MAX)?;
-    // What it goes back to is this version, once that has proved itself; and what
-    // the new one is to reach is a home that this one does.
     let home = LinkKeys::of(cfg).paired() || shared.link.keys().0.paired();
-    if !rest.is_zero() || shared.state.get().probation.is_some() || home && !shared.link.linked() {
-        return Err(rest.max(LOOK));
+    let now = daedalus_core::time::unix().as_secs();
+    if let Some(again) = not_yet(m.record().as_ref(), home, shared, now) {
+        return Err(again);
     }
     match m.begin(crate::VERSION, home) {
         Ok(()) => Ok(()),
@@ -141,10 +153,18 @@ pub fn go(cfg: &Config, shared: &Shared) -> Result<(), Duration> {
     }
 }
 
-/// A move is going on: nobody takes a new version of the service for an update.
+/// A move is going on: the version stays what it is (update/), and nobody takes the
+/// new service for an update (session.rs).
 pub fn going_on() -> bool {
     let step = mover(Shutdown::new()).record().map(|r| r.step);
     step.is_some_and(|s| s != Step::Gone)
+}
+
+/// Whether the new one may say that it works: it answers here for a while, and its
+/// home answers it.
+fn answers(local_up_for: Option<Duration>, home: bool, shared: &Shared) -> bool {
+    let up = local_up_for.is_some_and(|u| u >= STEADY);
+    up && (!home || shared.link.linked())
 }
 
 /// The new one's side once it works: it says so, and takes the old one away
@@ -170,8 +190,7 @@ impl Settling {
         self.looked = Instant::now();
         let mut m = mover(shared.stop.clone());
         let home = m.record().is_some_and(|r| r.home);
-        let up = local_up_for.is_some_and(|u| u >= STEADY);
-        if up && (!home || shared.link.linked()) {
+        if answers(local_up_for, home, shared) {
             m.works();
         }
         if !m.over() {
@@ -205,11 +224,7 @@ impl Default for Settling {
 pub fn may_install() -> Result<()> {
     let m = mover(Shutdown::new());
     let (me, other) = (mine(), mine().other());
-    let there = match me.is_new() {
-        true => m.old_there(),
-        false => m.passed(),
-    };
-    if there {
+    if m.others(me.is_new()) {
         bail!(
             "this computer has {} already, which is {} under its other name: uninstall it first",
             other.app,

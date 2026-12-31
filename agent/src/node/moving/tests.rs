@@ -2,8 +2,10 @@
 //! for the places, and this test for the service manager, which starts what is
 //! registered, starts it again when it ends, and cuts the power.
 
+mod rules;
+
 use super::steps::{Mover, Record, Step, Times, Turn, TRIES};
-use crate::core::moving::{one_folder, Hands, Places};
+use crate::core::moving::{the_folder, Hands, Places};
 use crate::util::{Shutdown, CUT_AT};
 use anyhow::{bail, Result};
 use std::fs::{self, File};
@@ -79,6 +81,7 @@ impl World {
             watch: Duration::from_millis(watch),
             lock: Duration::from_secs(5),
             look: Duration::from_millis(3),
+            room: if self.has("full") { u64::MAX } else { 0 },
         };
         Mover::new(at, times, Pretend(self.clone()), stop)
     }
@@ -86,7 +89,7 @@ impl World {
         self.mover(Shutdown::new()).record()
     }
     fn folder(&self) -> PathBuf {
-        one_folder(self.at("data-old"), self.at("data-new"))
+        the_folder(self.at("data-old"), self.at("data-new"))
     }
 }
 
@@ -116,6 +119,9 @@ impl Hands for Pretend {
         let start = format!("{:?}", std::time::SystemTime::now());
         w.gone("stopped-new");
         w.write("unit-new", &start);
+        if w.has("nobody-starts") {
+            return Ok(());
+        }
         w.wait("a start", || w.read("runs-new") == Some(start.clone()))
     }
     fn stop_new(&mut self) -> Result<()> {
@@ -126,6 +132,9 @@ impl Hands for Pretend {
         self.0.gone("unit-new");
         let _ = fs::remove_file(self.0.program("new"));
         Ok(())
+    }
+    fn new_there(&self) -> bool {
+        self.0.has("unit-new")
     }
     fn old_there(&self) -> bool {
         self.0.has("unit-old")
@@ -531,7 +540,7 @@ fn the_folder_with_the_key_is_the_folder() {
     let dir = std::env::temp_dir().join(format!("uru-one-folder-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let (old, new) = (dir.join("old"), dir.join("new"));
-    let one = || one_folder(old.clone(), new.clone());
+    let one = || the_folder(old.clone(), new.clone());
     fs::create_dir_all(&old).unwrap();
     assert_eq!(one(), old);
     // One somebody made does not hide the one with the key.

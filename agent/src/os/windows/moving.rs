@@ -39,6 +39,13 @@ pub struct System {
     pub rest: fn() -> Result<(), String>,
 }
 
+fn there(c: &Called) -> bool {
+    ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT).is_ok_and(|m| {
+        m.open_service(c.service, ServiceAccess::QUERY_STATUS)
+            .is_ok()
+    })
+}
+
 impl Hands for System {
     fn folder(&mut self) -> Result<()> {
         let dir = install_dir(&NEW);
@@ -58,11 +65,12 @@ impl Hands for System {
         off()
     }
 
+    fn new_there(&self) -> bool {
+        there(&NEW)
+    }
+
     fn old_there(&self) -> bool {
-        ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT).is_ok_and(|m| {
-            m.open_service(OLD.service, ServiceAccess::QUERY_STATUS)
-                .is_ok()
-        })
+        there(&OLD)
     }
 
     fn rest(&mut self) -> Result<(), String> {

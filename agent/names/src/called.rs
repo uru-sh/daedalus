@@ -9,6 +9,11 @@ use std::sync::OnceLock;
 
 use crate as names;
 
+/// This release is the bridge: a computer that has it under the old name moves
+/// (node/moving/). Until then nothing here goes by the new one, whatever
+/// somebody calls the file.
+pub const ON: bool = false;
+
 /// One side's names, wherever a computer has them.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Called {

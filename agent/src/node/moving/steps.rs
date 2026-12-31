@@ -27,7 +27,7 @@ use anyhow::{bail, Context, Result};
 use daedalus_core::time::unix;
 use serde::{Deserialize, Serialize};
 
-use crate::core::moving::{one_folder, Hands, Places};
+use crate::core::moving::{the_folder, Hands, Places};
 use crate::util::{power_cut, write_atomic, Access, Shutdown};
 
 /// How often one release is tried before it is left alone.
@@ -78,6 +78,9 @@ pub struct Times {
     /// The lock, and a folder that is still open.
     pub lock: Duration,
     pub look: Duration,
+    /// What is to be free before it begins: a copy of the programs, and what the
+    /// computer goes on writing meanwhile.
+    pub room: u64,
 }
 
 impl Default for Times {
@@ -87,6 +90,7 @@ impl Default for Times {
             watch: Duration::from_secs(120),
             lock: Duration::from_secs(60),
             look: Duration::from_millis(500),
+            room: 1 << 30,
         }
     }
 }
@@ -130,13 +134,13 @@ impl<H: Hands> Mover<H> {
         }
     }
 
-    pub fn old_there(&self) -> bool {
-        self.hands.old_there()
-    }
-
-    /// All of it is behind this computer.
-    pub fn passed(&self) -> bool {
-        self.over() && self.at.new.is_dir() && self.folder() == self.at.new
+    /// The service of the other name is this computer's, so none of this name may
+    /// be put beside it. Not its folder: that stays with what a person kept.
+    pub fn others(&self, new: bool) -> bool {
+        match new {
+            true => self.hands.old_there(),
+            false => self.over() && self.hands.new_there(),
+        }
     }
 
     fn file(&self) -> PathBuf {
@@ -189,7 +193,7 @@ impl<H: Hands> Mover<H> {
     }
 
     fn folder(&self) -> PathBuf {
-        one_folder(self.at.old.clone(), self.at.new.clone())
+        the_folder(self.at.old.clone(), self.at.new.clone())
     }
 
     /// The old place leads to the new one: for a program that knows only that
@@ -239,6 +243,7 @@ impl<H: Hands> Mover<H> {
             home,
             why: None,
         };
+        self.room()?;
         self.hands.folder()?;
         self.forget_answer()?;
         // Before it can start: without a word it could take the turn.
@@ -254,6 +259,20 @@ impl<H: Hands> Mover<H> {
             return Err(e);
         }
         self.keep(&r, Step::Handing)?;
+        Ok(())
+    }
+
+    fn room(&self) -> Result<()> {
+        for dir in [&self.at.records, &self.at.old, &self.at.new] {
+            let free = crate::os::free_at(dir).unwrap_or(u64::MAX);
+            if free < self.times.room {
+                bail!(
+                    "the disk of {} is almost full: {} MB free",
+                    dir.display(),
+                    free >> 20
+                );
+            }
+        }
         Ok(())
     }
 
@@ -284,7 +303,10 @@ impl<H: Hands> Mover<H> {
                 Step::Handing => self.hand(&r),
                 Step::Handed => match self.watch(&r) {
                     Ok(true) => self.keep(&r, Step::Over).map(drop),
-                    Ok(false) => self.take_back(&r),
+                    Ok(false) => match self.take_back(&r) {
+                        Ok(true) => return Turn::Work,
+                        taken => taken.map(drop),
+                    },
                     Err(turn) => return turn,
                 },
                 // The new one stops this one, and takes it away.
@@ -295,6 +317,11 @@ impl<H: Hands> Mover<H> {
             };
             if let Err(e) = next {
                 eprintln!("moving: {e:#}");
+                // A full disk, above all. The new one waits until it is told, and it
+                // is not: this one works, and tries again later.
+                if r.step == Step::Handing {
+                    return Turn::Work;
+                }
                 if self.stop.wait(self.times.look) {
                     return Turn::Stop;
                 }
@@ -400,12 +427,21 @@ impl<H: Hands> Mover<H> {
         Ok(said.is_some())
     }
 
-    /// It did not: this one again. Only with the lock, so never beside it.
-    fn take_back(&mut self, r: &Record) -> Result<()> {
+    /// It did not: this one again. Only with the lock, so never beside it. True
+    /// where this one works and could not write it down.
+    fn take_back(&mut self, r: &Record) -> Result<bool> {
         let r = &Record {
             why: Some("the new service did not say that it works".into()),
             ..r.clone()
         };
+        // Nothing is stopped where nothing can be written: with a full disk the
+        // new one may work and not be able to say so. Then it has the lock.
+        if let Err(e) = self.keep(r, Step::Handed) {
+            return match self.hands.lock() {
+                Ok(Some(_)) => self.unwritten(&e),
+                _ => Err(e),
+            };
+        }
         let stopped = self.hands.stop_new();
         power_cut();
         let lock = stopped.and_then(|()| self.own_lock());
@@ -414,7 +450,10 @@ impl<H: Hands> Mover<H> {
                 if let Err(e) = self.hands.words_back() {
                     eprintln!("moving: {e:#}");
                 }
-                self.keep(r, Step::Back).map(drop)
+                match self.keep(r, Step::Back) {
+                    Ok(_) => Ok(false),
+                    Err(e) => self.unwritten(&e),
+                }
             }
             Err(e) => {
                 // Then the new one is to work, and is watched again.
@@ -424,8 +463,16 @@ impl<H: Hands> Mover<H> {
         }
     }
 
+    fn unwritten(&self, e: &anyhow::Error) -> Result<bool> {
+        eprintln!("moving: this one works all the same: {e:#}");
+        Ok(true)
+    }
+
+    /// While this one works: what a try left. Met at work with the turn given away,
+    /// this one could not write that it took it back.
     pub fn tidy(&mut self) {
-        if let Some(r) = self.record().filter(|r| r.step == Step::Back) {
+        let left = |r: &Record| matches!(r.step, Step::Back | Step::Handing | Step::Handed);
+        if let Some(r) = self.record().filter(left) {
             self.take_away(&r);
         }
     }

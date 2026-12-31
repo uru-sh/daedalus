@@ -71,6 +71,10 @@ impl Hands for System {
         off()
     }
 
+    fn new_there(&self) -> bool {
+        daemon_plist_of(&NEW).exists()
+    }
+
     fn old_there(&self) -> bool {
         daemon_plist_of(&OLD).exists()
     }

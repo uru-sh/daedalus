@@ -140,6 +140,23 @@ impl ClaudeHub {
         true
     }
 
+    /// Somebody's session here is in the middle of an answer.
+    pub fn works(&self) -> bool {
+        let l = self.0.lock_ok();
+        let live = l.fresh().into_iter().flat_map(|r| &r.sessions);
+        let live = live.filter(|s| s.alive).map(|s| s.status.as_deref());
+        let roster = l
+            .roster
+            .iter()
+            .filter(|(_, at)| at.elapsed() < ROSTER_FRESH);
+        let agents = roster
+            .flat_map(|(r, _)| &r.agents)
+            .filter(|a| a.pid.is_some());
+        let agents = agents.flat_map(|a| [a.status.as_deref(), a.state.as_deref()]);
+        let mut words = live.chain(agents);
+        words.any(|word| matches!(word, Some("busy" | "running")))
+    }
+
     /// The session's roster; its generation moves when it says something
     /// the last one did not (`Roster::moved`).
     pub fn set_roster(&self, r: impl Into<Arc<Roster>>) {

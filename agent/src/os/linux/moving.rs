@@ -71,6 +71,10 @@ impl Hands for System {
         outside(&OLD, "off")
     }
 
+    fn new_there(&self) -> bool {
+        service_path(&NEW).exists()
+    }
+
     fn old_there(&self) -> bool {
         service_path(&OLD).exists()
     }

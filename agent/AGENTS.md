@@ -24,6 +24,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   `src/node/containers/state.rs`), unless an older one must not start anything meanwhile. A new word
   inside a plan stays out of every file that holds one: `plan/src/kept.rs` says it beside the plan, where
   that agent reads past it, and it is gone once that agent acts.
+- **An app that says it needs no internet does not start where `ip` (iproute2) is missing**, and says so.
+  The Mac's small Linux has it from the image after `mac-linux-v3` on.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided
@@ -47,12 +49,23 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   in words, never a whole answer.
 - **No app writes in what another keeps** (`state`). Going back to a copy after an update would undo
   what the other one saved. The catalog refuses it, and the agent such an update.
+- **Where an app lives is one row of `site/homes.json`**, written by `src/controller/homes.rs` alone just
+  before its new computer hears of it. An app without a row lives on the first computer. The number of
+  a row rises only when the app moves, or to what its computer already has when the table was lost, and
+  no row is ever deleted: a lower number is an old copy. The number of a computer's *list* is another one
+  and rises with each change.
+- **What the home wants on a computer is one list, and its own computer is no exception** (`src/list.rs`).
+  A second way to start an app is a second way to start it twice. A server that NixOS makes is the one
+  other: there an app is a unit, and Apply starts it.
+- **Keep a home on NixOS off 0.51** once it ran 0.52: 0.51 cannot read its `placed.json`. It then puts and
+  takes off nothing. The released 0.51.0 also lets an app of another computer be turned on at the first
+  one; the engine after it (8752adbd4) turns on none. What runs goes on, and 0.52 finds all of it again.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting
 
 - Try BBR3 on the line again: it keeps a small message fast beside a copy, and gets stuck on a fast path. Waits for: https://github.com/n0-computer/noq/issues/882. Since: 2026-12-28.
   On Windows also https://github.com/n0-computer/noq/issues/939. How: `.claude/skills/iroh/SKILL.md`, the traps.
-- Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.
+- Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `plan/src/older.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.
   Only when every computer and every phone runs 0.52 or newer (Computers › Updates). What each holds and who calls it:
   `core/src/net/SPEC.md`, Agents 0.50 and 0.51. The action `roles.list` can then get its word too.

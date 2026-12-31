@@ -174,7 +174,7 @@ const REGISTRY_SCHEMA_VERSION: f64 = 2.0;
 /// The applied registry and the nix-declared apps, sorted by name; an error
 /// where Node's read throws (a missing or malformed applied registry, a
 /// malformed export).
-pub(super) fn manifest() -> Result<Vec<ManifestEntry>, OpError> {
+pub(in crate::service::web) fn manifest() -> Result<Vec<ManifestEntry>, OpError> {
     let failed = |what: &str| {
         tracing::warn!(file = what, "deploy read: the manifest cannot be read");
         OpError::Failed

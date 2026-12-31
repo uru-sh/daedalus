@@ -3,8 +3,8 @@
 
 use super::state::{nothing, Copied, Made, Stage};
 use super::*;
+use crate::list::step;
 use crate::node::checks::Layer;
-use crate::orders::step;
 use daedalus_plan::places::Places;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -18,10 +18,13 @@ use std::time::{Duration, Instant};
 #[cfg(all(feature = "controller", not(windows)))]
 pub(crate) mod alone;
 mod back;
+mod closed;
 mod copies;
 mod goes;
 mod kept;
 pub(crate) mod keyed;
+#[cfg(target_os = "linux")]
+mod networks;
 mod room;
 mod secrets;
 mod versions;
@@ -48,6 +51,13 @@ struct World {
     /// Containers podman was making when the power went: a taken name.
     half_made: BTreeSet<String>,
     networks: BTreeMap<String, BTreeMap<String, String>>,
+    /// The third number of each one's range: the first that is free.
+    ranges: BTreeMap<String, u8>,
+    /// Of the apps' own network, which is gone once none runs.
+    rules: BTreeSet<String>,
+    no_ip: bool,
+    /// A real podman instead of these maps (tests/networks.rs).
+    real: Option<PathBuf>,
     images: BTreeSet<String>,
     folders: BTreeMap<String, String>,
     files: BTreeMap<String, String>,
@@ -217,16 +227,19 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 .networks
                 .iter()
                 .map(|(n, l)| {
-                    let subnets = json!([{"subnet": "10.89.0.0/24", "gateway": "10.89.0.1"}]);
+                    let at = w.ranges.get(n).copied().unwrap_or(99);
+                    let subnets = json!([{"subnet": format!("10.89.{at}.0/24"), "gateway": format!("10.89.{at}.1")}]);
                     json!({"name": n, "labels": l, "driver": "bridge", "subnets": subnets})
                 })
                 .collect();
             Ok(Value::from(all).to_string())
         }
         ["network", "create", ..] => {
-            if w.networks.insert(last, labels(args)).is_some() {
+            if w.networks.insert(last.clone(), labels(args)).is_some() {
                 return no("the network is there");
             }
+            let free = (0..).find(|n| !w.ranges.values().any(|r| r == n)).unwrap();
+            w.ranges.insert(last, free);
             Ok(String::new())
         }
         ["network", "rm", net] => {
@@ -235,6 +248,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 return no("the network is used");
             }
             w.networks.remove(net);
+            w.ranges.remove(net);
             Ok(String::new())
         }
         ["image", "exists", image] if w.images.contains(image) => Ok(String::new()),
@@ -262,6 +276,26 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 }
             }
             w.images.insert(last);
+            Ok(String::new())
+        }
+        ["unshare", "--rootless-netns", "ip", "rule", ref rule @ ..] => {
+            if w.no_ip {
+                return no("ip: not found");
+            }
+            if !w.boxes.values().any(|b| b.running) {
+                w.rules.clear();
+            }
+            let line = |rule: &[&str]| format!("{}:\t{}", rule[1], rule[2..].join(" "));
+            match rule {
+                ["list"] => {
+                    let first = std::iter::once("0:\tfrom all lookup local".to_string());
+                    let all = first.chain(w.rules.iter().cloned());
+                    return Ok(all.collect::<Vec<_>>().join("\n"));
+                }
+                ["add", rest @ ..] => assert!(w.rules.insert(line(rest))),
+                ["del", rest @ ..] => assert!(w.rules.remove(&line(rest))),
+                _ => panic!("ip rule {rule:?}"),
+            }
             Ok(String::new())
         }
         ["unshare", "mkdir", "-p", "--", path] => {
@@ -364,7 +398,8 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             if w.boxes.contains_key(&name) || !w.images.contains(&image) {
                 return no("the name is taken, or there is no image");
             }
-            if !w.networks.contains_key(of("--network=").unwrap()) {
+            let mut joins = args.iter().filter_map(|a| a.strip_prefix("--network="));
+            if !joins.all(|n| w.networks.contains_key(n)) {
                 return no("no network");
             }
             for m in args.iter().filter_map(|a| a.strip_prefix("--mount=")) {
@@ -411,6 +446,9 @@ impl Machine for Fake {
         Instant::now() + Duration::from_secs(self.0.borrow().later)
     }
     fn alive(&self, pid: u32) -> bool {
+        if self.0.borrow().real.is_some() {
+            return Path::new(&format!("/proc/{pid}")).exists();
+        }
         !self.0.borrow().dead.contains(&(pid as usize))
     }
     fn layers(&mut self, image: &str, _: &str) -> Result<Vec<Layer>, String> {
@@ -432,6 +470,10 @@ impl Machine for Fake {
         env: Option<&str>,
         _: Duration,
     ) -> Result<String, String> {
+        #[cfg(target_os = "linux")]
+        if let Some(real) = &self.0.borrow().real {
+            return networks::podman(real, args);
+        }
         let made = args.iter().filter(|_| args[0] == "run");
         let made = made.filter_map(|a| a.strip_prefix("--name=")).next();
         self.0.borrow_mut().making = made.map(String::from);
@@ -553,6 +595,9 @@ impl Machine for Fake {
     }
     fn answers(&mut self, at: &str, _: &str) -> bool {
         let w = self.0.borrow();
+        if w.real.is_some() {
+            return true;
+        }
         w.boxes.iter().any(|(name, b)| {
             let own = match w.published {
                 true => {
@@ -1251,15 +1296,17 @@ fn a_boot_starts_what_ran_and_a_hand_is_put_right() {
 fn an_older_copy_never_replaces_a_newer_one() {
     let f = Fake::new();
     let mut p = plan(&[("a", app("a", 'a'))]);
-    p.homes.insert("a".into(), 3);
+    p.lives("a", 3);
     run(&f, &p).unwrap();
     let did = f.0.borrow().did.len();
-    p.homes.insert("a".into(), 2);
+    p.lives("a", 2);
     let why = run(&f, &p).unwrap_err();
     assert!(why.contains("this computer already had copy 3"), "{why}");
     assert_eq!(f.0.borrow().did.len(), did);
-    p.homes.insert("a".into(), 4);
+    p.lives("a", 4);
     run(&f, &p).unwrap();
+    // The home hears which copy it is.
+    assert_eq!(report(&mut f.runner(), None).apps[0].number, 4);
 }
 
 /// The disk a folder was recorded on, there, away, and another one in its
@@ -1403,7 +1450,9 @@ fn holds_only(f: &Fake, p: &Plan, at: &str) {
     let w = f.0.borrow();
     assert_eq!(w.boxes.len(), want.len(), "{at}");
     assert!(w.half_made.is_empty(), "{at}: {:?}", w.half_made);
-    let networks: Vec<String> = p.apps.keys().map(|id| render::network(id)).collect();
+    let networks = p.apps.iter().flat_map(|(id, a)| render::networks(id, a));
+    let mut networks: Vec<String> = networks.map(|(name, _)| name).collect();
+    networks.sort();
     let there: Vec<String> = w.networks.keys().cloned().collect();
     assert_eq!(there, networks, "{at}");
 }

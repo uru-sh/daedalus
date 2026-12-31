@@ -67,6 +67,7 @@
 
   { "name": "website-install", "set": "website", "when": "all", "needs": "node", "stop": true, "run": "cd website && pnpm install --frozen-lockfile" },
   { "name": "website-types", "set": "website", "when": "all", "needs": "node", "run": "cd website && pnpm typecheck" },
+  { "name": "look-test", "set": "website", "when": "fast", "needs": "node", "run": "node --test look/look.test.ts website/landing/system.test.js" },
   { "name": "website-build", "set": "website", "when": "all", "needs": "node", "run": "bash website/scripts/build.sh" },
   { "name": "website-download", "set": "website", "when": "asked", "needs": "curl", "run": "curl -fsSI -o /dev/null \"https://github.com/$(jq -r .repo agent/names/names.json)/releases/latest/download/daedalus-agent-macos.dmg\"" },
 
@@ -76,6 +77,7 @@
   { "name": "nix-check", "set": "hosts", "when": "all", "needs": "nix", "run": "bash dev.d/evaluate.sh" },
   { "name": "package", "set": "package", "when": "all", "needs": "nix", "run": "nix build --no-link --print-build-logs .#daedalus-agent-with-pages" },
 
+  { "name": "temporary", "set": "temporary", "when": "asked", "needs": "rust", "run": "cd agent && cargo run --locked -q -p daedalus-guards --bin knowledge -- .. --ended --today \"$(date -u +%F)\"" },
   { "name": "advisories-rust", "set": "advisories", "when": "asked", "needs": "nix", "run": "bash dev.d/guards.sh advisories-rust" },
   { "name": "advisories-pages", "set": "advisories", "when": "asked", "needs": "node", "run": "for d in ui website; do (cd $d && corepack pnpm audit --prod --registry https://registry.npmjs.org/); done" }
 ]

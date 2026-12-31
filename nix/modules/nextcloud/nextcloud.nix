@@ -215,7 +215,7 @@ in
         # No POSTGRES_* vars: the instance is installed, so the image
         # only reads DB settings from config.php.
 
-        TRUSTED_PROXIES = config.fleet.bridgeSubnets.traefik;
+        TRUSTED_PROXIES = config.fleet.proxyRange.nextcloud-app;
         PHP_MEMORY_LIMIT = "2G";
         NEXTCLOUD_TRUSTED_DOMAINS = config.fleet.webApps.nextcloud.hostname;
         NEXTCLOUD_INIT_HTACCESS = "true";

@@ -12,24 +12,25 @@
 //! something. What no runner knows fails the parse; what this runner cannot
 //! do is refused in `Runner::check`, before it has started anything.
 
-use crate::parts;
+use crate::{older, parts, rows};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ops::Not;
 
-pub const VERSION: u32 = 3;
+/// 4: a run may be `withoutInternet`, and `homes` names a part of an app.
+pub const VERSION: u32 = 4;
 
 /// Where an app that may ask the models of the home finds them: this port of
 /// 127.0.0.1 in its own network, which nothing else gets to.
 pub const MODELS: u16 = 7790;
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "older::Written")]
 pub struct Plan {
     pub version: u32,
     pub machine: String,
-    /// What lives on it, with the number of its home there: its apps, and the
-    /// duties it has in the home. The number rises each time a home changes.
+    /// What lives on it, with the number of its home there (rows.rs): each part
+    /// of its apps, and the duties it has in the home.
     pub homes: BTreeMap<String, u32>,
     /// The time its apps go by, unless one says its own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -229,6 +230,9 @@ pub struct Run {
     /// So must the box's sign-in.
     #[serde(default, skip_serializing_if = "Not::not")]
     pub waits_for_sign_in: bool,
+    /// It reaches the app's other parts and who visits it, and nothing else.
+    #[serde(default, skip_serializing_if = "Not::not")]
+    pub without_internet: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -509,6 +513,7 @@ pub enum Need<'a> {
     Limits,
     WaitsFor,
     WaitsForSignIn,
+    WithoutInternet,
     /// Where another app of the machine answers.
     OthersAddress,
     HealthKey,
@@ -566,7 +571,7 @@ impl Plan {
     pub fn read(document: &serde_json::Value) -> Result<Self, String> {
         // First, so a newer document is called that and not a bad field.
         match document["version"].as_u64() {
-            // Each version so far only added words to the one before.
+            // What an older one says otherwise is translated (older.rs).
             Some(v) if (1..=VERSION.into()).contains(&v) => {}
             Some(v) if v > VERSION.into() => {
                 return Err(format!(
@@ -578,9 +583,10 @@ impl Plan {
         let plan =
             Plan::deserialize(document).map_err(|e| format!("the plan is not valid: {e}"))?;
         for (id, app) in &plan.apps {
-            if !plan.homes.contains_key(id) {
+            let away = |run: &&String| !plan.homes.contains_key(&rows::app(id, run));
+            if let Some(run) = app.runs.keys().find(away) {
                 return Err(format!(
-                    "the plan is not valid: apps.{id} does not live here"
+                    "the plan is not valid: apps.{id}.runs.{run} does not live here"
                 ));
             }
             let address = |field: &str, name: &str| {
@@ -679,17 +685,6 @@ impl Plan {
         Ok(plan)
     }
 
-    /// What in this plan is an older copy than what the computer already had.
-    pub fn older_than(&self, had: &Self) -> Vec<String> {
-        let older = |(thing, had): (&String, &u32)| {
-            let now = self.homes.get(thing).filter(|now| *now < had)?;
-            Some(format!(
-                "homes.{thing}: this is copy {now}, and this computer already had copy {had}. The newer one stays"
-            ))
-        };
-        had.homes.iter().filter_map(older).collect()
-    }
-
     /// Every optional thing the plan asks for, and where.
     pub fn needs(&self) -> Vec<(String, Need<'_>)> {
         let mut all = Vec::new();
@@ -727,6 +722,11 @@ impl Plan {
                     r.waits_for_sign_in,
                     format!("runs.{name}.waitsForSignIn"),
                     Need::WaitsForSignIn,
+                );
+                need(
+                    r.without_internet,
+                    format!("runs.{name}.withoutInternet"),
+                    Need::WithoutInternet,
                 );
                 for (variable, v) in &r.environment {
                     need(
@@ -1043,8 +1043,8 @@ mod tests {
         );
         assert!(refused("/extra", json!(1)).contains("unknown field `extra`"));
         assert_eq!(
-            refused("/version", json!(4)),
-            "the plan is version 4, and this Daedalus reads 3. Update Daedalus on this computer first. Nothing was changed"
+            refused("/version", json!(5)),
+            "the plan is version 5, and this Daedalus reads 4. Update Daedalus on this computer first. Nothing was changed"
         );
         assert_eq!(refused("/version", json!(0)), "the plan is version 0");
         for text in [
@@ -1067,18 +1067,14 @@ mod tests {
         assert!(refused("/apps/metube/folders", json!({}))
             .contains("apps.metube.runs.metube mounts the folder downloads"));
         // A folder's place is its computer's to know, and never in a plan.
-        assert!(
-            refused("/apps/metube/folders/downloads/path", json!("/data/tv"))
-                .contains("unknown field `path`")
-        );
-        assert!(
-            refused("/apps/metube/folders/downloads/kind", json!("data"))
-                .contains("unknown variant `data`")
-        );
-        assert!(
-            refused("/apps/metube/folders/downloads/owner", json!("person:"))
-                .contains("apps.metube.folders.downloads has no name or no owner")
-        );
+        for (field, value, why) in [
+            ("path", "/data/tv", "unknown field `path`"),
+            ("kind", "data", "unknown variant `data`"),
+            ("owner", "person:", "has no name or no owner"),
+        ] {
+            let at = format!("/apps/metube/folders/downloads/{field}");
+            assert!(refused(&at, json!(value)).contains(why));
+        }
         assert!(refused("/apps/notes/files", json!({}))
             .contains("apps.notes.runs.notes mounts the file rules"));
         assert!(refused("/apps/recyclarr/secrets", json!({}))

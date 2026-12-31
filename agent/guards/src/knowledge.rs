@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::exceptions::Files;
 use crate::folders::folder_of;
 use crate::read::{split, Repo};
+use crate::temporary::temporary;
 
 /// The repository that is read, and what it is read with.
 pub struct Tree {
@@ -26,7 +27,7 @@ pub struct Tree {
 
 type Rule = fn(&Tree) -> Files;
 /// Its name in the exceptions, what it does, and what to do about it.
-pub const RULES: [(&str, Rule, &str); 7] = [
+pub const RULES: [(&str, Rule, &str); 8] = [
     (
         "knowledge_size",
         size,
@@ -64,6 +65,12 @@ pub const RULES: [(&str, Rule, &str); 7] = [
         nobody,
         "Notes under custom/ about an app that is not there. Delete them with the app.",
     ),
+    (
+        "temporary",
+        temporary,
+        "temporary.json: [{ what, where, why, until }], and until is a day. What a comment calls \
+         temporary has a row there. (.claude/rules/knowledge.md, \"What must go\")",
+    ),
 ];
 
 /// Folders under `custom/` that are about no app and hold only notes.
@@ -75,7 +82,7 @@ const HEADER: usize = 40;
 /// Words of a sentence that is long enough to be the same one on purpose.
 const WORDS: usize = 10;
 
-fn regex(text: &str) -> Regex {
+pub(crate) fn regex(text: &str) -> Regex {
     Regex::new(text).expect("a pattern of ours")
 }
 
@@ -182,7 +189,7 @@ pub fn form(tree: &Tree) -> Files {
     found
 }
 
-fn there(repo: &Repo, path: &str) -> bool {
+pub(crate) fn there(repo: &Repo, path: &str) -> bool {
     let path = path.trim_end_matches('/');
     let folder = format!("{path}/");
     let mut from = repo.files.range(folder.clone()..);
@@ -438,7 +445,7 @@ pub fn missing(tree: &Tree) -> Files {
 }
 
 /// A day that exists, `YYYY-MM-DD`.
-fn is_day(text: &str) -> bool {
+pub(crate) fn is_day(text: &str) -> bool {
     let mut parts = text.split('-').map(|p| (p.len(), p.parse::<u32>().ok()));
     let (Some((4, Some(year))), Some((2, Some(month))), Some((2, Some(day))), None) =
         (parts.next(), parts.next(), parts.next(), parts.next())
@@ -453,6 +460,25 @@ fn is_day(text: &str) -> bool {
         _ => 0,
     };
     (1..=days).contains(&day)
+}
+
+/// Every wait in the form: its file, its line, and what it waits for.
+pub(crate) fn waits(tree: &Tree) -> Vec<(String, usize, String)> {
+    let item = regex(r"^- \S.*\. Waits for: (.+)\. Since: \S+\.$");
+    let mut all = Vec::new();
+    for file in tree.repo.files.iter().filter(|f| is_agents(f)) {
+        let text = tree.repo.text(file);
+        let mut inside = false;
+        for (i, line) in unfenced(&text).into_iter().enumerate() {
+            if line.starts_with('#') {
+                inside = line.trim_end() == "## Waiting";
+            } else if let Some(c) = item.captures_iter(line).next().filter(|_| inside) {
+                let on = &line[c.get_group(1).expect("a part").range()];
+                all.push((file.clone(), i + 1, on.to_string()));
+            }
+        }
+    }
+    all
 }
 
 pub fn waiting(tree: &Tree) -> Files {

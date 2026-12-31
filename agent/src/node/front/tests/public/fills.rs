@@ -5,12 +5,6 @@ use super::stays::{going_on, wait};
 use super::*;
 use crate::node::front::places::{FORMS, FORMS_EACH, GUESTS, GUESTS_EACH, KNOCKING, SENDING};
 
-/// The same from another place of the internet.
-fn from_ip(n: usize, name: &str, first: &str, more: &str) -> String {
-    let ip = format!("198.51.{}.{}", n / 250, n % 250 + 1);
-    from(name, first, more).replace("203.0.113.7", &ip)
-}
-
 fn sends(o: &Open, text: &str) -> TcpStream {
     let mut to = knock_as(&o.front, Some(TUNNEL));
     to.write_all(text.as_bytes()).unwrap();

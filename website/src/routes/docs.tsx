@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TWO_COMPUTERS } from "~/data/two-computers";
-import { FLAKE, SITE_URL, TAP } from "~/names";
+import { FLAKE, NAME, SITE_URL, TAP } from "~/names";
 import { pageHead } from "~/site-head";
 
-/** /docs: the setup notes. The landing's Start section links its three steps here: how a house
+/** /docs: the setup notes. The front page links here: how a house
  * sets up the box (#box), joins its other computers (#computers) and asks for an app (#ask), the
- * only place on the site that shows commands. Below them, the boundary document: a daedalus-managed machine
+ * only place on the site that shows commands. Below them, the boundary document: a machine that Uru manages
  * rebuilds from its config repo, and the rest of the page inventories what every install still
  * needs OUTSIDE it: provider accounts, a router, two keys, and the steps that stay steps.
  * Hairline rows, sans labels, no cards, no eyebrows or pills, on the landing's column. The
@@ -16,9 +16,9 @@ export const Route = createFileRoute("/docs")({
   head: () =>
     pageHead({
       path: "/docs",
-      title: "daedalus docs: the setup notes",
+      title: `${NAME} docs: the setup notes`,
       description:
-        "How to set up a daedalus box and add a house’s other computers, and what an install still needs outside its config repo: a Cloudflare zone and tunnel, a router, GitHub, a mail relay, and two keys you cannot lose.",
+        "How to set up a server with Uru and add a house’s other computers, and what an install still needs outside its config repo: a Cloudflare zone and tunnel, a router, GitHub, a mail relay, and two keys you cannot lose.",
     }),
 });
 
@@ -52,7 +52,7 @@ const SECTIONS: DocSection[] = [
     short: "Set up the box",
     title: "Set up the box",
     blurb:
-      "The box is one computer running NixOS, and everything it runs is written down in a git repository of your own, which takes daedalus as an input. Once it is set up, the box rebuilds itself from that repository.",
+      "The box is one computer running NixOS, and everything it runs is written down in a git repository of your own, which takes Uru as an input. Once it is set up, the box rebuilds itself from that repository.",
     rows: [
       {
         name: "Install NixOS",
@@ -61,7 +61,7 @@ const SECTIONS: DocSection[] = [
       },
       {
         name: "Start from the template",
-        body: "On the computer that will be the box, make an empty folder for the repository and fill it from daedalus’s template.",
+        body: "On the computer that will be the box, make an empty folder for the repository and fill it from its template.",
         code: [`nix flake init -t ${FLAKE}#config`],
       },
       {
@@ -85,11 +85,11 @@ const SECTIONS: DocSection[] = [
     short: "Add a computer",
     title: "Add a computer",
     blurb:
-      "Every other computer in the house joins the box with the daedalus app: a small service, with an app beside it that has the box's own screens. Install it as the person whose Claude Code should run on that machine.",
+      "Every other computer in the house joins the box with the app: a small service, with an app beside it that has the box's own screens. Install it as the person whose Claude Code should run on that machine.",
     rows: [
       {
         name: "A Mac",
-        body: "macOS 13 or newer. Download the disk image (Download for Mac on the home page, or daedalus-agent-macos.dmg from the newest release), drag Daedalus Agent into Applications and open it. One administrator prompt says what it installs and for whom.",
+        body: "macOS 13 or newer. Download the disk image (Download for Mac on the front page, or daedalus-agent-macos.dmg from the newest release), drag Daedalus Agent into Applications and open it. One administrator prompt says what it installs and for whom.",
       },
       {
         name: "A Mac, with Homebrew",
@@ -304,7 +304,7 @@ const SECTIONS: DocSection[] = [
  * body emphasis (weight 500, two inks brighter). */
 function TagLine({ tag }: { tag: Tag }) {
   return (
-    <p className={`mt-1 text-[12px] leading-[18px] ${tag === "keep safe" ? "font-medium text-ink-2" : "text-ink-4"}`}>
+    <p className={`mt-1 text-[12px] leading-[18px] ${tag === "keep safe" ? "font-medium text-ink" : "text-muted"}`}>
       {tag}
     </p>
   );
@@ -312,15 +312,15 @@ function TagLine({ tag }: { tag: Tag }) {
 
 function DocsPage() {
   return (
-    <main id="main" className="wrap pb-32 pt-28 lg:pt-40">
-      <div className="max-w-[792px]">
-        <h1 className="t-display">The setup notes.</h1>
-        <p className="t-lead mt-6 max-w-[690px]">
+    <main id="main" className="wrap pb-32 pt-14 min-[701px]:pt-24">
+      <div className="max-w-[860px]">
+        <h1 className="t-display">Setup notes</h1>
+        <p className="t-lead mt-6 max-w-[720px]">
           Setting it up takes someone comfortable with a terminal, once. These notes set up the box and its other
           computers, then say how to ask it for an app.
         </p>
         {TWO_COMPUTERS.ready ? (
-          <p className="t-body mt-6 max-w-[690px]">
+          <p className="t-body mt-6 max-w-[720px]">
             No server?{" "}
             <a className="link" href="/docs/two-computers">
               {TWO_COMPUTERS.title}
@@ -337,7 +337,7 @@ function DocsPage() {
             </a>
           ))}
         </nav>
-        <p className="t-small mt-5 max-w-[690px] text-ink-3">
+        <p className="t-small mt-5 max-w-[720px] text-muted">
           After those come the accounts, dashboards, two keys and one router that every install still needs outside
           its config repo. They live outside git, and each is configured once, by hand.
         </p>
@@ -346,30 +346,30 @@ function DocsPage() {
         <div className="mt-24 flex flex-col gap-24">
           {SECTIONS.map((s) => (
             <section key={s.id} id={s.id} aria-labelledby={`${s.id}-title`}>
-              <h2 id={`${s.id}-title`} className="t-title-l">
+              <h2 id={`${s.id}-title`} className="t-title">
                 {s.title}
               </h2>
-              <p className="t-body mt-3 max-w-[690px]">{s.blurb}</p>
+              <p className="t-body mt-3 max-w-[720px]">{s.blurb}</p>
 
               <div className="mt-8">
                 {s.rows.map((row) => (
                   <div
                     key={row.name}
-                    className="grid gap-2 border-t border-edge-1 py-5 sm:grid-cols-[200px_1fr] sm:gap-8"
+                    className="grid gap-2 border-t border-line py-5 sm:grid-cols-[200px_1fr] sm:gap-8"
                   >
                     <div>
-                      <p className="t-body font-medium text-ink-1">{row.name}</p>
+                      <p className="t-body font-medium text-ink">{row.name}</p>
                       {row.tag ? <TagLine tag={row.tag} /> : null}
                     </div>
                     {/* min-w-0: a command scrolls inside its own box instead of widening the column */}
                     <div className="min-w-0">
-                      <p className="t-body text-ink-2">{row.body}</p>
+                      <p className="t-body text-ink">{row.body}</p>
                       {row.code ? (
-                        <pre className="t-mono mt-3 overflow-x-auto rounded-control bg-raise-1 px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-edge-1)]">
+                        <pre className="t-mono mt-3 overflow-x-auto rounded-control bg-pick px-4 py-3">
                           <code>{row.code.join("\n")}</code>
                         </pre>
                       ) : null}
-                      {row.via ? <p className="t-mono-s mt-2">{row.via}</p> : null}
+                      {row.via ? <p className="t-mono mt-2">{row.via}</p> : null}
                     </div>
                   </div>
                 ))}
@@ -379,14 +379,13 @@ function DocsPage() {
         </div>
 
         {/* Closing */}
-        <div className="mt-24 border-t border-edge-3 pt-8">
-          <p className="t-body max-w-[690px]">
+        <div className="mt-24 border-t border-edge pt-8">
+          <p className="t-body max-w-[720px]">
             The pattern, if you’re building your own: when something can’t be declared, declare
             <em> that it exists</em>, beside the stack that needs it, in the place a reader would look. A port
             forward lives in a registry no rebuild consumes; your config repo should carry its own copy of this
             page, filled in.
           </p>
-          <p className="t-small mt-6 text-ink-4">declared where possible, written down where not</p>
         </div>
       </div>
     </main>

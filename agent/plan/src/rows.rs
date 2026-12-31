@@ -2,6 +2,7 @@
 //! lives. The rules are here too: what is refused before any app is looked at,
 //! in words that say what to do.
 
+use crate::document::App;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -16,8 +17,10 @@ pub struct Home {
     /// A whole name -> what opens there. `sign-in` is the home's own.
     #[serde(default)]
     pub addresses: BTreeMap<String, Address>,
-    /// A thing -> the computer it lives on: an app; the home's two duties,
-    /// `settings` and `sign-in`; and one for each computer, `database/<it>` and `door/<it>`.
+    /// A thing -> the computer it lives on: `app/<id>#<part>`; the home's two
+    /// duties, `settings` and `sign-in`; and one for each computer,
+    /// `database/<it>` and `door/<it>`. One row is enough for an app: the parts
+    /// that have none live with it.
     pub homes: BTreeMap<String, Row>,
     /// Absent: this home sends no mail.
     pub mail: Option<Mail>,
@@ -51,7 +54,7 @@ pub struct Address {
 #[serde(deny_unknown_fields)]
 pub struct Row {
     pub home: String,
-    /// It rises each time the home changes, so an old copy is recognised.
+    /// It rises when it moves and at nothing else, so an old copy is recognised.
     pub number: u32,
 }
 
@@ -65,19 +68,61 @@ pub struct Mail {
 
 /// The thing that signs people in, in `homes` and in `addresses`.
 pub const SIGN_IN: &str = "sign-in";
+/// The things that are a duty of the home.
+pub const DUTIES: [&str; 2] = ["settings", SIGN_IN];
+
+/// The name of a part of an app in the table of what lives where.
+pub fn app(id: &str, part: &str) -> String {
+    format!("app/{id}#{part}")
+}
+
+/// The app a name in that table is of.
+pub fn app_of(thing: &str) -> Option<&str> {
+    Some(thing.strip_prefix("app/")?.split_once('#')?.0)
+}
+
+/// The part an app's row is named by: the one its address opens, else the first.
+pub fn main_part(manifest: &serde_json::Value) -> &str {
+    let first = || manifest["runs"].as_object()?.keys().next();
+    let opens = manifest["services"]["web"]["run"].as_str();
+    opens
+        .or_else(|| first().map(String::as_str))
+        .unwrap_or("app")
+}
 
 impl Home {
+    /// The row a part of an app lives by.
+    pub fn row_of(&self, id: &str, part: &str) -> Option<&Row> {
+        self.homes.get(&app(id, part)).or_else(|| {
+            let mut all = self.homes.iter();
+            Some(all.find(|(thing, _)| app_of(thing) == Some(id))?.1)
+        })
+    }
+
+    /// Whether this is somewhere: an app by its ID, anything else by its name.
+    fn has(&self, thing: &str) -> bool {
+        self.homes.contains_key(thing) || self.row_of(thing, "").is_some()
+    }
+
     /// The name a thing answers at, and the door to it.
     pub fn address_of(&self, thing: &str) -> Option<(&String, &Address)> {
         self.addresses.iter().find(|(_, a)| a.app == thing)
     }
 }
 
-/// What lives on this computer, each with its number.
-pub fn on(home: &Home, machine: &str) -> BTreeMap<String, u32> {
-    let here = home.homes.iter().filter(|(_, row)| row.home == machine);
-    here.map(|(thing, row)| (thing.clone(), row.number))
-        .collect()
+/// What lives on this computer, each with its number: the parts of its apps,
+/// and what it has beside them.
+pub fn on(home: &Home, machine: &str, apps: &BTreeMap<String, App>) -> BTreeMap<String, u32> {
+    let beside = home.homes.iter();
+    let beside = beside.filter(|(thing, row)| row.home == machine && app_of(thing).is_none());
+    let mut all: BTreeMap<_, _> = beside.map(|(t, row)| (t.clone(), row.number)).collect();
+    for (id, its) in apps {
+        all.extend(its.runs.keys().filter_map(|part| {
+            let row = home.row_of(id, part)?;
+            Some((app(id, part), row.number))
+        }));
+    }
+    all
 }
 
 /// Everything wrong with the rows.
@@ -86,6 +131,7 @@ pub fn refusals(home: &Home, machine: &str) -> Vec<String> {
     if !home.computers.contains_key(machine) {
         no.push(format!("{machine} is not a computer of this home"));
     }
+    let mut apps: BTreeMap<&str, &str> = BTreeMap::new();
     for (thing, row) in &home.homes {
         if !home.computers.contains_key(&row.home) {
             no.push(format!(
@@ -96,7 +142,16 @@ pub fn refusals(home: &Home, machine: &str) -> Vec<String> {
         if row.number == 0 {
             no.push(format!("{thing}: the number of its home starts at 1"));
         }
-        if let Some((what, computer)) = thing.split_once('/') {
+        if let Some(id) = app_of(thing) {
+            // What one part keeps, another reads.
+            let first = apps.entry(id).or_insert(&row.home);
+            if *first != row.home {
+                no.push(format!(
+                    "{id}: its parts live on one computer, and they are on {first} and on {}",
+                    row.home
+                ));
+            }
+        } else if let Some((what, computer)) = thing.split_once('/') {
             if computer != row.home {
                 no.push(format!(
                     "{thing}: the {what} of {computer} cannot live on {}",
@@ -108,7 +163,7 @@ pub fn refusals(home: &Home, machine: &str) -> Vec<String> {
     let mut names = BTreeMap::new();
     for (name, a) in &home.addresses {
         no.extend(name_refused(home, name));
-        if !home.homes.contains_key(&a.app) {
+        if !home.has(&a.app) {
             no.push(format!("{name}: {} has no home here", a.app));
         }
         if !home.homes.contains_key(&format!("door/{}", a.door)) {

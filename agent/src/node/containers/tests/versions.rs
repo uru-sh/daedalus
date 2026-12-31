@@ -245,6 +245,35 @@ fn an_order_of_the_home_takes_no_app_back_to_an_older_version() {
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
 }
 
+/// The list says the version the home knows of. Another one that is there was
+/// chosen at this computer, and stays, even one that is not on the list of
+/// tested versions.
+#[test]
+fn a_version_chosen_here_stays_and_the_one_the_home_knows_goes_on() {
+    let f = Fake::new();
+    let says = |f: &Fake, put: Plan, had: Option<Plan>| {
+        let had = had.map(|p| ("a".into(), images(&p.apps["a"])));
+        let c = Carry {
+            had: had.into_iter().collect(),
+            ..order(put, &[], &[])
+        };
+        with_list(f).carry(&c).unwrap();
+        f.running()["daedalus-a.web"].0.clone()
+    };
+    assert_eq!(says(&f, runs('a'), None), image('a'));
+    // The home has another plan now, for the version that is there.
+    assert_eq!(says(&f, runs('d'), Some(runs('a'))), image('d'));
+    // It does not know of this one.
+    run(&f, &chosen()).unwrap();
+    assert_eq!(says(&f, runs('d'), Some(runs('d'))), image('f'));
+    // And with what it knows, the next plan is taken.
+    assert_eq!(says(&f, runs('d'), Some(chosen())), image('d'));
+    // But no older version, whatever it knows.
+    run(&f, &runs('a')).unwrap();
+    move_on(&f).unwrap();
+    assert_eq!(says(&f, runs('a'), Some(moved())), image('c'));
+}
+
 #[test]
 fn a_power_cut_in_an_update_leaves_one_version_or_the_other() {
     let ran = || {

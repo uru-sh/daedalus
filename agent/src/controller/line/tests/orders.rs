@@ -4,40 +4,101 @@
 //! `STEP` takes a process away at one of its steps.
 
 use super::*;
-use crate::controller::placed::{Computer, Places, Put};
-use crate::node::containers::tests::alone::{notes, Alone};
+use crate::controller::homes::{self, Homes};
+use crate::controller::placed::{Computer, Folder, Places, Put};
+use crate::list::before::{Order, Said, Stand, SAID};
+use crate::node::containers::tests::alone::{notes, own, Alone};
+use crate::node::containers::{ContainerApp, ContainersReport};
 use crate::node::front::line;
-use crate::node::orders::Orders;
-use crate::orders::{Order, Said, SAID};
+use crate::node::list::Lines;
 use daedalus_core::meeting::signed::Bytes32;
+use daedalus_folders::From as Whose;
+use serde_json::json;
+
+mod cut;
+mod lists;
+mod since;
 
 /// What a person enters: it is looked for where it must never be.
 const VALUE: &str = "KEY=the-entered-value";
 
 // ---- in the processes -----------------------------------------------------
 
-pub fn with_apps(dir: &Path, id: &Identity, stop: &Shutdown) -> (Alone, Arc<Orders>) {
+pub fn with_apps(dir: &Path, id: &Identity, stop: &Shutdown) -> (Alone, Arc<Lines>) {
     let dir = dir.join("containers");
     std::fs::create_dir_all(&dir).unwrap();
     let alone = Alone::start(&dir);
     let me = *id.public_key().as_bytes();
-    let orders = Orders::open(dir, me, Box::new(alone.clone()));
+    let orders = Lines::open(dir, me, Box::new(alone.clone()));
     let (running, stop) = (orders.clone(), stop.clone());
     std::thread::spawn(move || running.run(&stop));
     (alone, orders)
 }
 
+/// What the folders of the first computer say: each app has one that is right.
+pub fn folder(app: &str) -> Folder {
+    match app.starts_with("gone") {
+        true => Folder::Gone,
+        false => Folder::Right(Box::new(own(app, "home"))),
+    }
+}
+
+/// The home's table of what lives where, beside its other files.
+pub fn table(dir: &Path) -> Arc<Homes> {
+    Homes::new(dir, since::slowly)
+}
+
+pub fn say_apps(alone: &Alone) {
+    say(APPS, &alone.say());
+}
+
+/// What stays at the first computer: the words of the file `first` beside the
+/// table, `?` where that cannot be seen.
+pub fn at_first(_: &str) -> Result<Option<String>, String> {
+    let dir = std::env::var(format!("{ROLE}_DIR")).unwrap();
+    match std::fs::read_to_string(Path::new(&dir).join("first")).ok() {
+        Some(why) if why == "?" => Err("nobody can say".into()),
+        why => Ok(why),
+    }
+}
+
 pub fn say_home(placed: &Places, registry: &Registry) {
     let all = placed.all(registry).unwrap();
     let all = all.iter().map(|p| {
-        let why = p.refused.as_deref().or(p.said.as_deref());
+        let why = p.why.as_ref().map(|w| w.says.as_str());
+        let why = why.or(p.next.as_deref());
         let why = why.unwrap_or_default();
-        let flags = [(p.data, "data"), (p.gone, "gone"), (p.sent, "sent")];
+        let flags = [
+            (p.data, "data"),
+            (p.gone, "gone"),
+            (p.sent, "sent"),
+            (p.held, "held"),
+        ];
         let flags = flags.iter().filter(|(is, _)| *is).map(|(_, f)| *f);
         let flags = flags.collect::<Vec<_>>().join("+");
-        format!("{} {:?} {flags} {why};", p.app, p.now)
+        format!("{} {:?} {flags} {why};", p.app, p.is)
     });
     say("placed", &all.collect::<String>());
+    let here = placed.owns().unwrap_or_default().into_iter();
+    let here = here.map(|(app, (is, why))| {
+        let why = why.map(|w| w.says).unwrap_or_default();
+        format!("{app} {is:?} {why};")
+    });
+    say("own", &here.collect::<String>());
+}
+
+/// A talk by hand. It may just be coming back, and the line before it end.
+fn talk_to(registry: &Registry, on: &Computer, name: &str) -> Sock {
+    let started = Instant::now();
+    loop {
+        let held = registry.line().unwrap().held(&on.key.0);
+        let talk = held.and_then(|held| held.open(name, Duration::from_secs(5)).ok());
+        if let Some(talk) = talk {
+            return Sock::Line(talk);
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "no line");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// What a test tells a home; `computer` is `<key>:<name>`.
@@ -59,15 +120,25 @@ pub fn told(
         }
     };
     let done = match (what, &words[..]) {
-        // `private`: person 1's alone; `empty`: nobody entered its value.
+        // `private`: person 1's alone; `empty`: nobody entered its value;
+        // `closed`: it says it needs no internet; `plain`: it asks for nothing.
         ("put", [app, on, more @ ..]) => {
             let on = computer(on);
             let value = !more.contains(&"empty");
+            let mut plan = match more.contains(&"plain") {
+                true => own(app, &on.name),
+                false => notes(app, &on.name),
+            };
+            let value = value && !more.contains(&"plain");
+            for run in plan.apps.values_mut().flat_map(|a| a.runs.values_mut()) {
+                run.without_internet = more.contains(&"closed");
+            }
             placed.put(
                 registry,
                 Put {
+                    by: "ada".into(),
                     app: app.to_string(),
-                    plan: notes(app, &on.name),
+                    plan,
                     on,
                     values: (value.then(|| ("key".into(), VALUE.into())))
                         .into_iter()
@@ -76,13 +147,42 @@ pub fn told(
                 },
             )
         }
+        ("version", [on, version]) => {
+            registry.says_version(computer(on).key.0, version);
+            Ok(())
+        }
+        // On the first computer, whose list is said without a line.
+        ("here", [app]) => placed.put_here(app, own(app, "home"), Whose::Own, "ada"),
+        // A list by hand: its number, whose key signs it, and what it names.
+        ("list", [on, number, by, apps @ ..]) => {
+            say(
+                "listed",
+                &lists::by_hand(registry, keys, &computer(on), number, by, apps),
+            );
+            return true;
+        }
+        // One that is not in the test: the app it says it has, or none.
+        ("says", [on, apps @ ..]) => {
+            let app = |id: &&str| -> ContainerApp {
+                let app = json!({"id": id, "name": id, "runs": [], "addresses": []});
+                serde_json::from_value(app).unwrap()
+            };
+            let report = ContainersReport {
+                on: true,
+                apps: apps.iter().map(app).collect(),
+                ..Default::default()
+            };
+            registry.says_apps(computer(on).key.0, report);
+            Ok(())
+        }
+        ("comes_home", [app]) => placed.comes_home(registry, app, "ada"),
         ("off", [app]) => placed.take_off(app, false),
         ("delete", [app]) => placed.take_off(app, true),
         ("forget", [app]) => placed.forget(registry, app),
         // What that computer says was taken off there, after which order.
         ("left", [app, on, number]) => {
             let left = [(app.to_string(), number.parse().unwrap())].into();
-            placed.left_there(&computer(on).key.0, &left, &[]);
+            placed.left_there(&computer(on).id, &left, &[]);
             Ok(())
         }
         // An order by hand: its number, and whose key signs it.
@@ -100,26 +200,13 @@ pub fn told(
                 delete: Default::default(),
                 values: [(app.to_string(), [("key".into(), VALUE.into())].into())].into(),
             };
-            // It may just be coming back, and the line before it end.
-            let started = Instant::now();
-            let ready = || {
-                let held = registry.line().unwrap().held(&on.key.0)?;
-                let talk = held.open(talk::RUN, Duration::from_secs(5)).ok()?;
-                Some(Sock::Line(talk))
-            };
-            let mut sock = loop {
-                if let Some(sock) = ready() {
-                    break sock;
-                }
-                assert!(started.elapsed() < Duration::from_secs(20), "no line");
-                std::thread::sleep(Duration::from_millis(20));
-            };
+            let mut sock = talk_to(registry, &on, talk::RUN);
             let text = order.sign(&by, &on.key.0).unwrap();
             writeln!(sock, "{text}").unwrap();
             let said: Said = loop {
                 let text = line(&mut sock, SAID, Duration::from_secs(30)).unwrap();
                 let said: Said = serde_json::from_str(&text).unwrap();
-                if said.stand != crate::orders::Stand::Doing {
+                if said.stand != Stand::Doing {
                     break said;
                 }
             };
@@ -137,6 +224,22 @@ pub fn told(
 
 // ---- the tests -------------------------------------------------------------
 
+/// `notes` lives on the computer `id`, for the `number`th time it moved.
+fn lives(world: &World, id: &Identity, number: u32) {
+    let row = table(&world.dir.join("home")).table().unwrap().of("notes");
+    let id = node_id_of(id.public_key().as_bytes());
+    assert_eq!((row.computer, row.number), (id, number));
+}
+
+/// The number the computer in `dir` has of `notes`, in its own record.
+fn number_there(world: &World, dir: &str) -> u64 {
+    let text = std::fs::read_to_string(world.dir.join(dir).join("containers/orders.json"));
+    let kept: serde_json::Value = serde_json::from_str(&text.unwrap()).unwrap();
+    let homes = &kept["runs"]["homes"];
+    assert_eq!(homes["app/notes#web"], homes["app/notes#db"]);
+    homes["app/notes#web"].as_u64().unwrap()
+}
+
 fn on(id: &Identity, name: &str) -> String {
     format!("{}:{name}", id.public_key_hex())
 }
@@ -150,9 +253,14 @@ fn two(name: &str) -> (World, Side, Identity, Side) {
     let mut node = world.node("a", &a, &world.at());
     node.tell("apps_on -");
     node.wait("way", "direct", 30);
+    home.tell(&format!("version {} {NEW}", on(&a, "studio")));
     (world, home, a, node)
 }
 
+/// What the computer says of its apps.
+const APPS: &str = "apps";
+/// The first version that keeps the number of an app's home.
+const NEW: &str = "0.52.0";
 const RUNS: &str = "notes Runs data ;";
 const OFF: &str = "notes Off data ;";
 /// What the computer says with nothing, and with the app started once.
@@ -180,11 +288,11 @@ fn ends_with(side: &Side, key: &str, end: &str, secs: u64) {
 }
 
 fn runs_there(node: &Side) {
-    node.wait("apps", &up("notes", 1), 5);
+    node.wait(APPS, &up("notes", 1), 5);
 }
 
 fn nothing_there(node: &Side) {
-    has(node, "apps", "runs  folders  secrets  ", 5);
+    has(node, APPS, "runs  folders  secrets  ", 5);
 }
 
 fn has(side: &Side, key: &str, part: &str, secs: u64) {
@@ -203,10 +311,11 @@ fn has(side: &Side, key: &str, part: &str, secs: u64) {
 fn an_app_is_started_stopped_and_removed_on_the_computer_a_person_picked() {
     let (world, mut home, a, mut node) = two("run");
     let studio = on(&a, "studio");
-    assert!(node.is("apps", NOTHING));
+    assert!(node.is(APPS, NOTHING));
     home.tell(&format!("put notes {studio}"));
     home.wait("placed", RUNS, 30);
     runs_there(&node);
+    lives(&world, &a, 2);
     // What was entered is at the computer, and no more at home.
     let everywhere = |dir: &str, deep: &str| {
         let text = std::fs::read_to_string(world.dir.join(dir).join(deep));
@@ -230,24 +339,156 @@ fn an_app_is_started_stopped_and_removed_on_the_computer_a_person_picked() {
     // Off: what it kept stays, and it comes back with it.
     home.tell("off notes");
     home.wait("placed", OFF, 30);
-    node.wait("apps", &format!("runs  {}", kept("notes")), 5);
+    node.wait(APPS, &format!("runs  {}", kept("notes")), 5);
     home.tell(&format!("put notes {studio} empty"));
     home.wait("placed", RUNS, 30);
-    has(&node, "apps", &kept("notes"), 5);
+    has(&node, APPS, &kept("notes"), 5);
+    // It never left, so its number is the same, there too.
+    lives(&world, &a, 2);
+    assert_eq!(number_there(&world, "a"), 2);
 
     // Apps are switched off at the computer, and on again.
     node.tell("apps_off -");
-    node.wait("apps", &format!("runs  {}", kept("notes")), 10);
+    node.wait(APPS, &format!("runs  {}", kept("notes")), 10);
     node.tell("apps_on -");
-    has(&node, "apps", "runs daedalus-notes.db", 20);
+    has(&node, APPS, "runs daedalus-notes.db", 20);
 
     home.tell("delete notes");
     home.wait("placed", "", 30);
-    node.wait("apps", "runs  folders  secrets  made 1", 5);
+    node.wait(APPS, "runs  folders  secrets  made 1", 5);
     // And only now it may be somewhere else.
     let before = home.all("put").len();
     home.tell(&format!("put notes {}", on(&b, "laptop")));
     assert_eq!(home.answer("put", before, 5), "done");
+    // Which has not heard it, so nothing moved; and it is taken back.
+    std::thread::sleep(Duration::from_secs(3));
+    lives(&world, &a, 2);
+    home.tell("off notes");
+    home.wait("placed", "", 5);
+    std::thread::sleep(Duration::from_secs(3));
+    lives(&world, &a, 2);
+}
+
+/// The data of the computer that left may still be there: its number is never
+/// given again.
+#[test]
+fn an_app_given_up_and_put_on_another_computer_has_the_next_number() {
+    let (world, mut home, a, node) = two("moved");
+    home.tell(&format!("put notes {}", on(&a, "studio")));
+    home.wait("placed", RUNS, 30);
+    node.kill();
+    let b = one();
+    home.tell(&format!("known {}", on(&b, "laptop")));
+    has(&home, "placed", "notes Runs data+gone", 10);
+    home.tell("forget notes");
+    home.wait("placed", "", 5);
+    lives(&world, &a, 2);
+    let mut other = world.node("b", &b, &world.at());
+    other.tell("apps_on -");
+    other.wait("way", "direct", 30);
+    home.tell(&format!("version {} {NEW}", on(&b, "laptop")));
+    home.tell(&format!("put notes {}", on(&b, "laptop")));
+    home.wait("placed", RUNS, 40);
+    lives(&world, &b, 3);
+    assert_eq!(number_there(&world, "b"), 3);
+
+    // Turned on at the first computer: not while it is there.
+    home.tell("comes_home notes");
+    let why = home.answer("comes_home", 0, 5);
+    assert!(why.contains("is on laptop"), "{why}");
+    lives(&world, &b, 3);
+    home.tell("delete notes");
+    home.wait("placed", "", 30);
+    // The computer says how it is every two seconds.
+    std::thread::sleep(Duration::from_secs(4));
+    home.tell("comes_home notes");
+    assert_eq!(home.answer("comes_home", 1, 5), "done");
+    let row = table(&world.dir.join("home")).table().unwrap().of("notes");
+    assert!(row.is_first() && row.number == 4, "{row:?}");
+}
+
+/// Nothing is put anywhere while nobody can say where things are.
+#[test]
+fn a_table_that_cannot_be_read_starts_nothing() {
+    let world = World::new("table");
+    let a = one();
+    let studio = on(&a, "studio");
+    let mut home = world.home();
+    home.tell(&format!("known {studio}"));
+    let file = world.dir.join("home").join(homes::FILE);
+    std::fs::write(&file, "{").unwrap();
+    home.tell(&format!("put notes {studio}"));
+    let why = home.answer("put", 0, 5);
+    assert!(
+        why.contains("cannot be read, so nothing is changed"),
+        "{why}"
+    );
+    assert!(home.is("placed", ""));
+    // It breaks after the choice, before the computer heard it.
+    std::fs::remove_file(&file).unwrap();
+    home.tell(&format!("put notes {studio}"));
+    assert_eq!(home.answer("put", 1, 5), "done");
+    std::fs::write(&file, "{").unwrap();
+    let mut node = world.node("a", &a, &world.at());
+    node.tell("apps_on -");
+    node.wait("way", "direct", 30);
+    // It waits, and the page says for what.
+    has(&home, "placed", "notes Coming  What lives on which", 10);
+    std::thread::sleep(Duration::from_secs(5));
+    has(&home, "placed", "notes Coming  What lives on which", 1);
+    assert!(node.is(APPS, NOTHING));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "{");
+    std::fs::remove_file(&file).unwrap();
+    home.wait("placed", RUNS, 70);
+    lives(&world, &a, 2);
+}
+
+/// 0.51 put it there and wrote no table; and a site put back to an older one
+/// has an old table.
+#[test]
+fn what_runs_on_a_computer_gets_its_row_by_itself() {
+    let (world, mut home, a, node) = two("no-row");
+    let studio = on(&a, "studio");
+    home.tell(&format!("put notes {studio}"));
+    home.wait("placed", RUNS, 30);
+    let started = |home: &Side| {
+        home.wait("placed", RUNS, 10);
+        std::thread::sleep(Duration::from_secs(4));
+        assert!(node.is(APPS, &up("notes", 1)), "{:?}", node.all(APPS));
+    };
+    let file = world.dir.join("home").join(homes::FILE);
+    home.kill();
+    std::fs::remove_file(&file).unwrap();
+    let mut home = world.home();
+    started(&home);
+    lives(&world, &a, 2);
+    // While it runs.
+    let old = r#"{"version": 1, "rows": {"app/notes#web": {"computer": "first", "number": 5}}}"#;
+    std::fs::write(&file, old).unwrap();
+    // Not while the first computer has it, or cannot be asked.
+    for first in ["notes is on server", "?"] {
+        std::fs::write(world.dir.join("home/first"), first).unwrap();
+        std::fs::write(&file, old).unwrap();
+        started(&home);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), old);
+    }
+    std::fs::remove_file(world.dir.join("home/first")).unwrap();
+    let asked = Instant::now();
+    while std::fs::read_to_string(&file).unwrap() == old {
+        assert!(asked.elapsed() < Duration::from_secs(70), "no new row");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    lives(&world, &a, 6);
+    // A computer that still has 0.51 is told in its words, and its app goes on.
+    node.kill();
+    let node = world.process("node", "a", &a, &world.at(), &[("OLDER", "orders")]);
+    node.wait("way", "direct", 30);
+    home.tell(&format!("version {studio} 0.51.0"));
+    home.tell(&format!("put notes {studio}"));
+    std::thread::sleep(Duration::from_secs(3));
+    home.wait("placed", RUNS, 30);
+    lives(&world, &a, 6);
+    assert_eq!(number_there(&world, "a"), 2);
 }
 
 /// Its owner has the last word: what they remove at the computer stays away.
@@ -259,7 +500,7 @@ fn an_app_removed_at_its_computer_does_not_come_back() {
     home.wait("placed", RUNS, 30);
     node.tell("takes_off notes");
     let gone = "runs  folders  secrets  made 1";
-    node.wait("apps", gone, 10);
+    node.wait(APPS, gone, 10);
     // Neither when apps are allowed again, nor when Daedalus starts again.
     node.tell("apps_off -");
     node.tell("apps_on -");
@@ -268,12 +509,12 @@ fn an_app_removed_at_its_computer_does_not_come_back() {
     let node = world.node("a", &a, &world.at());
     node.wait("way", "direct", 30);
     std::thread::sleep(Duration::from_secs(1));
-    assert!(node.is("apps", gone), "{:?}", node.all("apps"));
+    node.wait(APPS, gone, 1);
     // The home hears it; what is older than its last order says nothing.
     home.tell(&format!("left notes {studio} 0"));
     std::thread::sleep(Duration::from_millis(500));
     assert!(home.is("placed", RUNS));
-    home.tell(&format!("left notes {studio} {}", u64::MAX));
+    home.tell(&format!("left notes {studio} {}", 4_000_000_000u64));
     home.wait("placed", "", 5);
     home.tell(&format!("put notes {studio}"));
     home.wait("placed", RUNS, 30);
@@ -287,11 +528,11 @@ fn a_computer_that_is_away_does_it_when_it_is_back_and_once() {
     let mut home = world.home();
     home.tell(&format!("known {studio}"));
     home.tell(&format!("put notes {studio}"));
-    home.wait("placed", "notes Waiting  ;", 10);
+    home.wait("placed", "notes Coming  ;", 10);
     // The choice outlives the home, and the computer hears it when it comes.
     home.kill();
     let home = world.home();
-    home.wait("placed", "notes Waiting  ;", 10);
+    home.wait("placed", "notes Coming  ;", 10);
     let mut node = world.node("a", &a, &world.at());
     node.tell("apps_on -");
     home.wait("placed", RUNS, 40);
@@ -299,7 +540,7 @@ fn a_computer_that_is_away_does_it_when_it_is_back_and_once() {
     // Its apps run on without the home.
     home.kill();
     std::thread::sleep(Duration::from_secs(1));
-    assert!(node.is("apps", &up("notes", 1)));
+    assert!(node.is(APPS, &up("notes", 1)));
     let mut home = world.home();
     // Taken off while it is away.
     node.kill();
@@ -307,12 +548,12 @@ fn a_computer_that_is_away_does_it_when_it_is_back_and_once() {
     has(&home, "placed", "notes Leaving data", 10);
     let node = world.node("a", &a, &world.at());
     home.wait("placed", "", 40);
-    node.wait("apps", "runs  folders  secrets  made 1", 5);
+    node.wait(APPS, "runs  folders  secrets  made 1", 5);
 
     // One that nobody heard is only taken back.
     node.kill();
     home.tell(&format!("put notes {studio}"));
-    home.wait("placed", "notes Waiting  ;", 10);
+    home.wait("placed", "notes Coming  ;", 10);
     home.tell("off notes");
     home.wait("placed", "", 5);
 }
@@ -324,7 +565,7 @@ fn a_computer_without_internet_waits_and_does_it_when_there_is() {
     std::thread::sleep(Duration::from_millis(100));
     home.tell(&format!("put notes {}", on(&a, "studio")));
     has(&home, "placed", "does not answer now", 30);
-    has(&home, "placed", "notes Waiting", 1);
+    has(&home, "placed", "notes Coming", 1);
     nothing_there(&node);
     // A person who does not want to wait has the last word.
     home.tell("off notes");
@@ -350,8 +591,8 @@ fn a_person_reads_why_it_does_not_run_there_and_nothing_is_left() {
         home.tell(&format!("put notes {studio}"));
         has(&home, "placed", says, 30);
         has(&home, "placed", "Nothing was started", 1);
-        has(&home, "placed", "notes Refused  ", 1);
-        has(&node, "apps", "runs  folders  secrets  ", 5);
+        has(&home, "placed", "notes Stuck  ", 1);
+        has(&node, APPS, "runs  folders  secrets  ", 5);
     }
     node.tell("lacks nothing");
     std::thread::sleep(Duration::from_millis(100));
@@ -396,8 +637,8 @@ fn a_private_app_goes_to_no_computer_of_another_person() {
     node.tell("apps_on -");
     node.wait("way", "direct", 30);
     std::thread::sleep(Duration::from_secs(4));
-    assert!(node.is("apps", NOTHING), "{:?}", node.all("apps"));
-    home.wait("placed", "notes Waiting  ;", 1);
+    node.wait(APPS, NOTHING, 1);
+    has(&home, "placed", "notes Coming  This app is private", 1);
 }
 
 #[test]
@@ -416,13 +657,13 @@ fn an_order_counts_once_and_only_from_the_home_that_holds_the_settings() {
         &hex::encode(*one().seed()),
         "Later It listens to another home",
     );
-    assert!(node.is("apps", NOTHING));
+    assert!(node.is(APPS, NOTHING));
     order(100, "home", "Done");
     runs_there(&node);
     // The same one again, and an older one.
     order(100, "home", "Done");
     order(99, "home", "Old");
-    assert!(node.is("apps", &up("notes", 1)), "{:?}", node.all("apps"));
+    assert!(node.is(APPS, &up("notes", 1)), "{:?}", node.all(APPS));
     // The home gets a new key; what the old one signs counts no more.
     let old = hex::encode(*_world.home.seed());
     home.tell("rotate -");
@@ -459,7 +700,7 @@ fn a_computer_that_left_the_home_is_told_nothing_more() {
     // It cannot be asked to stop, and its data is not anywhere else.
     home.tell("off notes");
     std::thread::sleep(Duration::from_secs(2));
-    assert!(node.is("apps", &up("notes", 1)));
+    assert!(node.is(APPS, &up("notes", 1)));
     has(&home, "placed", "notes Leaving data+gone", 1);
     home.tell("forget notes");
     home.wait("placed", "", 5);
@@ -477,11 +718,54 @@ fn an_older_computer_is_sent_nothing() {
     home.tell(&format!("put notes {}", on(&a, "studio")));
     std::thread::sleep(Duration::from_secs(3));
     // Not marked as sent, so it can be taken back; and updated, it does it.
-    home.wait("placed", "notes Waiting  ;", 1);
+    home.wait("placed", "notes Coming  ;", 1);
     node.kill();
     let node = world.node("a", &a, &world.at());
     home.wait("placed", RUNS, 40);
     runs_there(&node);
+}
+
+/// It would run the app and leave it the internet.
+#[test]
+fn an_app_that_needs_no_internet_goes_to_no_computer_that_cannot_hold_it() {
+    let (world, mut home, a, node) = two("run-closed");
+    let studio = on(&a, "studio");
+    node.kill();
+    let node = world.process("node", "a", &a, &world.at(), &[("OLDER", "orders")]);
+    node.wait("way", "direct", 30);
+    // Before it says its version nothing is decided.
+    home.tell(&format!("version {studio} unknown"));
+    home.tell(&format!("put notes {studio} closed"));
+    std::thread::sleep(Duration::from_secs(2));
+    home.wait("placed", "notes Coming  ;", 1);
+    home.tell(&format!("version {studio} 0.51.0"));
+    has(
+        &home,
+        "placed",
+        "cannot hold it back yet. Update Daedalus there",
+        30,
+    );
+    has(&home, "placed", "notes Stuck", 1);
+    assert!(node.is(APPS, NOTHING), "{:?}", node.all(APPS));
+    // Another app does not wait behind it.
+    home.tell(&format!("put diary {studio}"));
+    has(&home, "placed", "diary Runs data ;", 30);
+    // Nor is one taken for held that was there before.
+    home.tell(&format!("put diary {studio} closed"));
+    has(
+        &home,
+        "placed",
+        "diary Runs data diary says it needs no",
+        30,
+    );
+    node.kill();
+    let _node = world.node("a", &a, &world.at());
+    home.tell(&format!("version {studio} 0.52.0"));
+    home.tell(&format!("put notes {studio} closed"));
+    has(&home, "placed", "notes Runs data+held ;", 30);
+    has(&home, "placed", "diary Runs data diary says", 1);
+    home.tell(&format!("put diary {studio} closed"));
+    has(&home, "placed", "diary Runs data+held ;", 30);
 }
 
 #[test]
@@ -501,146 +785,13 @@ fn an_older_home_leaves_the_apps_of_a_computer_alone() {
     node.kill();
     let node = world.node("a", &a, &world.at());
     node.wait("way", "direct", 30);
-    has(&node, "apps", &kept("notes"), 20);
-    has(&node, "apps", "runs daedalus-notes.db", 20);
+    has(&node, APPS, &kept("notes"), 20);
+    has(&node, APPS, "runs daedalus-notes.db", 20);
     std::thread::sleep(Duration::from_secs(2));
-    has(&node, "apps", "runs daedalus-notes.db", 1);
+    has(&node, APPS, "runs daedalus-notes.db", 1);
     // And forward again: it is taken off as ever.
     home.kill();
     let mut home = world.home();
     home.tell("delete notes");
     home.wait("placed", "", 40);
-}
-
-// ---- the power goes -------------------------------------------------------
-
-/// Whether the process is gone by itself.
-fn cut(side: &mut Side) -> bool {
-    side.child.try_wait().unwrap().is_some()
-}
-
-/// Runs `case` with the power going at step 0, 1, 2… until one is past the
-/// end, some at a time.
-fn at_every_step(case: impl Fn(usize) -> bool + Sync) {
-    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(usize::MAX));
-    std::thread::scope(|s| {
-        for _ in 0..6 {
-            s.spawn(|| loop {
-                let n = next.fetch_add(1, Ordering::SeqCst);
-                if n > done.load(Ordering::SeqCst) {
-                    return;
-                }
-                if !case(n) {
-                    done.fetch_min(n, Ordering::SeqCst);
-                }
-            });
-        }
-    });
-    let steps = done.load(Ordering::SeqCst);
-    assert!(steps > 8, "only {steps} steps");
-    println!("{steps} steps");
-}
-
-/// The computer's power goes at each step of a start, and of a removal.
-#[test]
-fn a_computer_cut_at_any_step_ends_with_the_app_there_once_or_gone() {
-    at_every_step(|n| {
-        let world = World::new("cut-node");
-        let a = one();
-        let mut home = world.home();
-        home.tell(&format!("known {}", on(&a, "studio")));
-        let apps = world.dir.join("a/containers");
-        std::fs::create_dir_all(&apps).unwrap();
-        std::fs::write(apps.join("on"), "").unwrap();
-        // Its first look at an empty machine has steps of its own.
-        let started =
-            |n: usize| world.process("node", "a", &a, &world.at(), &[("STEP", &n.to_string())]);
-        home.tell(&format!("put notes {}", on(&a, "studio")));
-        let mut node = started(n);
-        let until = Instant::now() + Duration::from_secs(60);
-        let mut fell = false;
-        while !home.is("placed", RUNS) {
-            assert!(Instant::now() < until, "step {n}: {:?}", home.all("placed"));
-            if !fell && cut(&mut node) {
-                fell = true;
-                node = world.node("a", &a, &world.at());
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        has(&node, "apps", "runs daedalus-notes.db", 10);
-        has(&node, "apps", &kept("notes"), 5);
-        node.kill();
-
-        // And its way off, with what it kept.
-        home.tell("delete notes");
-        has(&home, "placed", "notes Leaving", 5);
-        let mut node = started(n);
-        let mut fell_again = false;
-        let until = Instant::now() + Duration::from_secs(60);
-        while !home.is("placed", "") {
-            assert!(Instant::now() < until, "step {n}: {:?}", home.all("placed"));
-            if !fell_again && cut(&mut node) {
-                fell_again = true;
-                node = world.node("a", &a, &world.at());
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        ends_with(&node, "apps", "runs  folders  secrets  made 1", 10);
-        fell || fell_again
-    });
-}
-
-/// The home's power goes at each step: before the choice is kept, before and
-/// after it is said, before and after the answer.
-#[test]
-fn a_home_cut_at_any_step_starts_it_once() {
-    at_every_step(|n| {
-        let world = World::new("cut-home");
-        let a = one();
-        let mut home = world.home();
-        home.tell(&format!("known {}", on(&a, "studio")));
-        let mut node = world.node("a", &a, &world.at());
-        node.tell("apps_on -");
-        node.wait("way", "direct", 30);
-        home.kill();
-        let mut home = world.home_with(&[("STEP", &n.to_string())]);
-        let mut fell = false;
-        for (tell, ends) in [
-            (format!("put notes {}", on(&a, "studio")), RUNS),
-            ("delete notes".to_string(), ""),
-        ] {
-            let until = Instant::now() + Duration::from_secs(60);
-            let _ = writeln!(home.tell, "{tell}");
-            let mut kept = false;
-            while !(home.is("placed", ends) && kept) {
-                assert!(Instant::now() < until, "step {n}: {:?}", home.all("placed"));
-                kept |= home.all(tell.split(' ').next().unwrap()).len() == 1;
-                if cut(&mut home) {
-                    assert!(!fell, "it fell twice");
-                    fell = true;
-                    // A person who saw no answer chooses again; one that was
-                    // kept needs nobody.
-                    home = world.home();
-                    let said = std::fs::read_to_string(world.dir.join("home/placed.json"));
-                    let said = said.unwrap_or_default();
-                    let there = match ends {
-                        "" => !said.contains("\"delete\":true") && said.contains("notes"),
-                        _ => !said.contains("notes"),
-                    };
-                    kept = !there;
-                    if there {
-                        home.tell(&tell);
-                    }
-                }
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            let says = match ends {
-                "" => "runs  folders  secrets  made 1".into(),
-                // Never twice, whatever the home did not hear.
-                _ => up("notes", 1),
-            };
-            node.wait("apps", &says, 10);
-        }
-        fell
-    });
 }

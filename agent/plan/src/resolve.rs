@@ -109,7 +109,7 @@ pub fn resolve(input: &Input) -> Result<Plan, Vec<String>> {
         Ok(Plan {
             version: VERSION,
             machine: input.machine.clone(),
-            homes: rows::on(&input.home, &input.machine),
+            homes: rows::on(&input.home, &input.machine, &apps),
             timezone: Some(here.timezone.clone()),
             apps,
         })
@@ -336,7 +336,7 @@ impl Resolver<'_> {
     /// An app runs where its data lives, and only there.
     fn away(&mut self) {
         let (name, machine) = (self.name(), &self.input.machine);
-        let why = match self.home.homes.get(self.id) {
+        let why = match self.home.row_of(self.id, "") {
             Some(row) if row.home == *machine => return,
             Some(row) => format!("{name} lives on {}, not on {machine}", row.home),
             None => format!("{name} has no home yet. Say which computer it lives on"),
@@ -897,6 +897,7 @@ impl Resolver<'_> {
             stop_seconds: number(&r["stopSeconds"]),
             waits_for: r.get("waitsFor").and_then(|w| self.wait(name, w)),
             waits_for_sign_in: r["waitsForSignIn"] == true && self.issuer().is_some(),
+            without_internet: r["withoutInternet"] == true,
         }
     }
 
@@ -1117,7 +1118,11 @@ mod tests {
             .into_iter()
             .chain(APPS.map(|id| (id, id)))
         {
-            homes.insert(id.into(), row.clone());
+            let thing = match modules.get(id) {
+                Some(m) => rows::app(id, rows::main_part(m)),
+                None => id.into(),
+            };
+            homes.insert(thing, row.clone());
             let label = match id {
                 "calibre-web" => "calibre",
                 "healthchecks" => "hc",
@@ -1153,10 +1158,11 @@ mod tests {
         let mut site = site();
         let (parent, field) = path.rsplit_once('/').unwrap();
         let parent = site.pointer_mut(parent).unwrap().as_object_mut().unwrap();
+        let field = field.replace("~1", "/");
         if value.is_null() {
-            parent.remove(field);
+            parent.remove(&field);
         } else {
-            parent.insert(field.into(), value);
+            parent.insert(field, value);
         }
         answer(site).unwrap_err()
     }
@@ -1219,6 +1225,21 @@ mod tests {
         let badge = &plan.apps["badge"];
         assert_eq!(badge.sign_in.as_ref().unwrap().groups, ["family"]);
         assert_eq!(badge.route.as_ref().unwrap().who, Who::Invited);
+    }
+
+    /// What one part keeps, another reads.
+    #[test]
+    fn the_parts_of_an_app_live_on_one_computer_with_their_own_number() {
+        let mut s = site();
+        s["home"]["computers"]["attic"] = json!({"timezone": "Etc/UTC"});
+        s["home"]["homes"]["app/badge#badge"]["number"] = json!(3);
+        let homes = answer(s.clone()).unwrap().homes;
+        assert_eq!(homes["app/badge#badge"], 3);
+        s["home"]["homes"]["app/badge#other"] = json!({"home": "attic", "number": 1});
+        assert_eq!(
+            answer(s).unwrap_err(),
+            ["badge: its parts live on one computer, and they are on box and on attic"]
+        );
     }
 
     #[test]
@@ -1285,22 +1306,22 @@ mod tests {
                 "seerr: no image is pinned for runs.seerr. Pin ghcr.io/seerr-team/seerr:<tag>@sha256:<digest> as seerr in images.lock.json",
             ),
             (
-                "/home/homes/badge",
+                "/home/homes/app~1badge#badge",
                 json!({"home": "attic", "number": 1}),
-                "badge: its home attic is not a computer of this home",
+                "app/badge#badge: its home attic is not a computer of this home",
             ),
             (
-                "/home/homes/badge",
+                "/home/homes/app~1badge#badge",
                 Value::Null,
                 "badge.example.org: badge has no home here",
             ),
             (
-                "/home/homes/badge/number",
+                "/home/homes/app~1badge#badge/number",
                 json!(0),
-                "badge: the number of its home starts at 1",
+                "app/badge#badge: the number of its home starts at 1",
             ),
             (
-                "/home/homes/recyclarr",
+                "/home/homes/app~1recyclarr#recyclarr",
                 Value::Null,
                 "recyclarr: Recyclarr has no home yet. Say which computer it lives on",
             ),
@@ -1498,7 +1519,7 @@ mod tests {
         s["home"]["computers"]["attic"] = json!({"timezone": "Etc/UTC"});
         s["home"]["homes"]["database/attic"] = json!({"home": "attic", "number": 1});
         assert_eq!(answer(s.clone()).unwrap_err(), [format!("ryot: {why}")]);
-        s["home"]["homes"]["ryot"]["home"] = json!("attic");
+        s["home"]["homes"]["app/ryot#ryot"]["home"] = json!("attic");
         assert_eq!(
             answer(s).unwrap_err()[0],
             "ryot: Ryot lives on attic, not on box"
@@ -1814,7 +1835,7 @@ mod tests {
         twin["services"]["web"]["run"] = json!("pdf");
         s["modules"]["stirling"] = twin;
         s["apps"]["stirling"] = json!({});
-        s["home"]["homes"]["stirling"] = json!({"home": "box", "number": 1});
+        s["home"]["homes"]["app/stirling#web"] = json!({"home": "box", "number": 1});
         assert_eq!(
             answer(s).unwrap_err(),
             ["stirling-pdf: its part stirling-pdf would be stirling-pdf here, and so is a part of stirling"]
@@ -1842,7 +1863,7 @@ mod tests {
         }
         s["modules"]["board"] = board;
         s["apps"]["board"] = json!({});
-        s["home"]["homes"]["board"] = json!({"home": "box", "number": 1});
+        s["home"]["homes"]["app/board#web"] = json!({"home": "box", "number": 1});
         answer(s)
     }
 

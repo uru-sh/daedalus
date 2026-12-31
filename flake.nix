@@ -115,6 +115,7 @@
         vmtest-container-unit = import ./nix/tests/container-unit-vm { inherit pkgs; };
         vmtest-fence = import ./nix/tests/fence-vm { inherit pkgs; };
         vmtest-wg-dns = import ./nix/tests/wg-dns-vm.nix { inherit pkgs; };
+        vmtest-way-in = import ./nix/modules/wg-easy/way-in/vm.nix { inherit pkgs; };
         vmtest-observe = import ./nix/tests/observe-vm.nix { inherit pkgs; };
         vmtest-hung-restart = import ./nix/tests/hung-restart-vm.nix {
           inherit pkgs;
@@ -127,6 +128,10 @@
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
           agent = self.packages.${system}.daedalus-agent;
+        };
+        vmtest-own-networks = import ./nix/tests/own-networks/vm.nix {
+          inherit pkgs discover;
+          host = mkTestHost ./nix/tests/all-modules;
         };
         # An app of three parts, as NixOS runs it and as the agent does.
         vmtest-parts-nixos = partsTest.nixos;
@@ -176,6 +181,12 @@
         tools = pkgs.linkFarm "tools" (mkTestHost ./nix/tests/all-modules).config.fleet.tools.packages;
         # An app of the catalog, put on another computer by the home.
         vmtest-put-app = import ./nix/tests/put-app-vm.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/example-host;
+          agent = self.packages.${system}.daedalus-agent;
+        };
+        # The same app on a computer that is not updated yet, and then is.
+        vmtest-put-app-older = import ./nix/tests/put-app-older-vm.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/example-host;
           agent = self.packages.${system}.daedalus-agent;
@@ -263,6 +274,10 @@
           inherit (self.lib) checkAppWorkloads;
           host = mkTestHost ./nix/tests/all-modules;
         };
+        own-networks = import ./nix/tests/own-networks {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+        };
         front = import ./nix/tests/front.nix {
           inherit pkgs discover;
           host = mkTestHost ./nix/tests/all-modules;
@@ -336,6 +351,18 @@
           all = mkTestHost ./nix/tests/all-modules;
         };
 
+        ways-in = import ./nix/tests/ways-in.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+          plain = mkTestHost ./nix/tests/example-host;
+        };
+
+        way-in = import ./nix/modules/wg-easy/way-in/check.nix {
+          inherit pkgs;
+          host = mkTestHost ./nix/tests/all-modules;
+          plain = mkTestHost ./nix/tests/example-host;
+        };
+
         container-names = import ./nix/tests/container-names.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/all-modules;
@@ -353,7 +380,12 @@
             host = mkTestHost ./nix/tests/all-modules;
             inventory = self.lib.moduleInventory host;
           in
-          assert inventory.missing == [ ];
+          # An exit of site/network.json is the host's, no module's.
+          assert
+            inventory.missing == [
+              "vpn-spare"
+              "vpn-spare-exporter"
+            ];
           assert inventory.modules.daedalus.runs ? daedalus-metrics;
           assert self.lib.checkAppWorkloads host;
           assert import ./nix/tests/deploy-platform.nix { inherit host; };

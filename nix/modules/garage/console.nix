@@ -108,6 +108,7 @@ in
   };
 
   config = lib.mkIf on {
+    fleet.homeRuns = [ "garage-ui" ];
     fleet.networkRuns.garage-ui.attachments = [ "garage" ];
     fleet.logStacks.garage = [ "garage-ui" ];
 

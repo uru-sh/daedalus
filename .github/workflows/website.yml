@@ -20,6 +20,8 @@ on:
       - "agent/install.ps1"
       - "agent/install.sh"
       - "agent/names/**"
+      - "look/**"
+      - "nix/modules/**/*.dots.txt"
       - ".github/workflows/website.yml"
   push:
     branches: [main]
@@ -31,6 +33,8 @@ on:
       - "agent/install.ps1"
       - "agent/install.sh"
       - "agent/names/**"
+      - "look/**"
+      - "nix/modules/**/*.dots.txt"
       - ".github/workflows/website.yml"
   workflow_dispatch:
 

@@ -14,10 +14,13 @@ let
         map (
           b:
           lib.nameValuePair "${b}-net" {
-            internal = builtins.elem b cfg.internalBridges;
+            internal = builtins.elem b cfg.ownNetworkPlan.closed;
             subnet = cfg.bridgeSubnets.${b} or null;
-            members = lib.attrNames (
-              lib.filterAttrs (_: specs: builtins.elem b (map bridgeOf specs)) memberships
+            members = lib.unique (
+              lib.naturalSort (
+                lib.attrNames (lib.filterAttrs (_: specs: builtins.elem b (map bridgeOf specs)) memberships)
+                ++ lib.attrNames (cfg.ownNetworkPlan.joins.${b} or { })
+              )
             );
           }
         ) distinctBridges

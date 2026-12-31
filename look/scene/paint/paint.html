@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Paints the places</title>
+<script type="module">
+  import { build, pack } from './place.js'
+  import { place } from './places.js'
+  // ?places=home-day,wide-night: leaves each one's two pictures and its measures in window.PAINTED
+  const painted = {}
+  for (const name of new URLSearchParams(location.search).get('places').split(',')) {
+    const built = build(place(name))
+    painted[name] = { ...pack(built), meta: built.meta }
+    await new Promise((next) => setTimeout(next))
+  }
+  window.PAINTED = painted
+</script>

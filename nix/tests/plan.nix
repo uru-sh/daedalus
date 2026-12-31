@@ -120,11 +120,37 @@ let
   volumes = c: c.virtualisation.oci-containers.containers.${subject}.volumes;
   start = c: c.systemd.services.podman-shelf;
   stops = module: fails (changed module).system.build.toplevel.drvPath;
+  # The same home with a table of what lives where.
+  told =
+    table:
+    changed {
+      fleet.site.source = lib.mkForce (
+        pkgs.runCommand "site" { table = builtins.toJSON table; } ''
+          cp -r ${host.config.fleet.site.source} $out
+          chmod u+w $out
+          printf %s "$table" >$out/homes.json
+        ''
+      );
+    };
+  lives =
+    rows:
+    told {
+      version = 1;
+      inherit rows;
+    };
+  numberOf = c: c.fleet.plans.${c.networking.hostName}.homes."app/shelf#shelf";
+  away = {
+    computer = "1f0c1f0c1f0c1f0c";
+    number = 2;
+  };
+  tables = lib.importJSON ./homes-tables.json;
+  # Why such a home is not built.
+  refusedOf = rows: map (a: a.message) (lib.filter (a: !a.assertion) (lives rows).assertions);
   other = "example.org/other:1@sha256:${lib.concatStrings (lib.replicate 64 "0")}";
 in
 assert check nixos document == document;
 assert fails (check nixos (document // { version = 1; }));
-assert fails (check nixos (document // { version = 4; }));
+assert fails (check nixos (document // { version = 3; }));
 assert fails (check nixos (document // { extra = true; }));
 assert lib.all (c: fails (check nixos (with' c))) [
   { devices = [ ]; }
@@ -180,6 +206,7 @@ assert
       description = "What to watch.";
     };
   };
+assert rendered.fleet.privateBridges == { "tools-${id}" = id; };
 assert rendered.fleet.networkRuns.gateway.attachments == [ "tools-${id}" ];
 assert lib.elem "tools-${id}" rendered.fleet.networkRuns.${id}.attachments.content;
 # NixOS builds what the plan says, and stops where there is none or where the
@@ -271,19 +298,37 @@ assert fails (
     ]
   )
 );
-# The rows the control plane reads: every name leads to something with a home.
-assert
+# What lives where is the home's table, site/homes.json: an app has the number
+# of its row, and one that lives on another computer is not built here, planned
+# or with Nix of its own. Without the file nothing moved.
+assert numberOf config == 1;
+# The controller reads the same tables (agent/src/controller/homes.rs), and
+# neither builds or writes anything with one that is wrong, whatever app of it
+# is asked for.
+assert lib.all (
+  t:
   let
-    homes = config.fleet.export.domains.homes.data;
+    row = lib.splitString " " t.row;
+    number = numberOf (told t.table);
   in
-  homes.homes.shelf == {
-    home = config.networking.hostName;
-    number = 1;
-  }
-  && homes.addresses."shelf.${config.fleet.baseDomain}".app == "shelf"
-  && lib.all (a: homes.homes ? ${a.app} && homes.homes ? "door/${a.door}") (
-    lib.attrValues homes.addresses
-  );
+  if lib.head row == "first" then toString number == lib.last row else fails number
+) tables.read;
+assert lib.all (t: fails (numberOf (told t))) tables.refused;
+# The words lead somewhere: a row changes when Daedalus turns the app on.
+assert lib.any
+  (
+    m:
+    lib.hasPrefix "immich lives on another computer" m
+    && lib.hasInfix "delete it there and turn it on in Daedalus; else switch it off here" m
+  )
+  (refusedOf {
+    "app/immich#server" = away;
+  });
+assert
+  refusedOf {
+    "app/nobody#web" = away;
+    "app/immichframe#web" = away;
+  } == [ ];
 # What puts an app on another computer: its files, its settings and where its
 # data is here. One that is not data alone has no settings, and says why.
 assert

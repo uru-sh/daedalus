@@ -77,6 +77,9 @@ in
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
+        # Not a way in by itself: every page behind the others needs it.
+        fleet.doors.apps.pocket-id = { };
+
         assertions = [
           {
             assertion = config.fleet.webApps.pocket-id.hostname == hostname;
@@ -177,6 +180,7 @@ in
 
         fleet.sso.issuerUrl = "https://${hostname}";
 
+        fleet.homeRuns = [ "pocket-id" ];
         fleet.networkRuns.pocket-id.attachments = [
           "traefik"
           "app-db"

@@ -3,8 +3,22 @@
 //! that moves a computer's saved files once (agent/src/node/moved.rs) reads
 //! them here too. Nothing else knows them.
 //!
-//! **Goes** when no computer runs 0.51 or older: this file, `Hello::capabilities`
-//! and what the compiler then names.
+//! **Goes** in `GOES_IN`: this file, `Hello::capabilities`, what the compiler then
+//! names, and all else that is only for 0.50 and 0.51. By then no computer runs
+//! them, and each has started a newer one once. If one is left, the number moves;
+//! it is said nowhere else.
+//!
+//! | what | where |
+//! |---|---|
+//! | the line | `net/line/before.rs`, `net/home/before.rs`, `meeting/before.rs`, `src/line/before.rs` |
+//! | which app is on which computer | `src/list/before.rs`, `src/controller/placed/say/before.rs`, `src/node/list/talk/before.rs` |
+//! | the files | `src/node/moved.rs` |
+//! | the plans | `plan/src/older.rs` |
+//! | the pages | `src/service/web/before.rs`, `ui/src/lib/before.ts` |
+
+/// The agent that has none of it. A test says so when that one is made
+/// (src/node/moved/tests.rs).
+pub const GOES_IN: (u64, u64) = (0, 53);
 
 /// The four offers whose names moved: as `allow` had them, and as they are.
 const NAMES: [(&str, &str); 4] = [

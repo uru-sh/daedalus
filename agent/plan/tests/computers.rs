@@ -3,7 +3,7 @@
 use daedalus_plan::document::{Kind, Who};
 use daedalus_plan::places::{self, Place, Places};
 use daedalus_plan::resolve::{resolve, Input};
-use daedalus_plan::{folder, manifest};
+use daedalus_plan::{folder, manifest, rows};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -78,6 +78,13 @@ fn read(file: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
+impl Home {
+    /// The row of an app, by its ID.
+    fn of(&self, id: &str) -> &Row {
+        &self.homes[&rows::app(id, rows::main_part(&module(id)))]
+    }
+}
+
 fn home(name: &str) -> Home {
     serde_json::from_str(&read(&format!("computers/{name}.json")))
         .unwrap_or_else(|e| panic!("{name}: {e}"))
@@ -142,7 +149,7 @@ fn input(home: &Home, id: &str, m: &Value) -> Value {
         .map(|(name, f)| (name, &f.owner))
         .collect();
     json!({
-        "machine": home.homes[id].home,
+        "machine": home.of(id).home,
         "home": rows,
         "modules": {id: m, "app-db": module("app-db")},
         "offers": {"database": "app-db"},
@@ -173,8 +180,8 @@ fn reasons(home: &Home, id: &str) -> Vec<String> {
     // There is a plan. It must say what is true.
     let mut why = Vec::new();
     let app = &plan.apps[id];
-    let row = &home.homes[id];
-    if plan.homes.get(id) != Some(&row.number) {
+    let row = home.of(id);
+    if plan.home_of(id) != Some(row.number) {
         why.push(format!("the plan does not say it is copy {}", row.number));
     }
     if !plan
@@ -303,11 +310,11 @@ fn a_stranger_gets_a_plan_and_a_moved_app_its_number() {
     );
     let now = made("two-homes", "calibre-web");
     let mut old = now.clone();
-    old.homes.insert("calibre-web".into(), 1);
+    old.lives("calibre-web", 1);
     assert!(now.older_than(&old).is_empty());
     assert_eq!(
         old.older_than(&now),
-        ["homes.calibre-web: this is copy 1, and this computer already had copy 2. The newer one stays"]
+        ["homes.app/calibre-web#calibre-web: this is copy 1, and this computer already had copy 2. The newer one stays"]
     );
 }
 
@@ -333,7 +340,10 @@ fn the_descriptions_are_true() {
         for (address, a) in &h.addresses {
             let (_, domain) = address.split_once('.').unwrap();
             assert!(h.domains.contains_key(domain), "{name}: {address}");
-            assert!(h.homes.contains_key(&a.app), "{name}: {address}");
+            assert!(
+                h.apps.contains_key(&a.app) || h.homes.contains_key(&a.app),
+                "{name}: {address}"
+            );
             assert!(
                 h.homes.contains_key(&format!("door/{}", a.door)),
                 "{name}: {address}"
@@ -351,7 +361,7 @@ fn the_descriptions_are_true() {
                 })
                 .collect();
             assert_eq!(app.needs, needs, "{name}: {id}");
-            let database = format!("database/{}", h.homes[id].home);
+            let database = format!("database/{}", h.of(id).home);
             assert!(
                 !app.needs.contains("postgres") || h.homes.contains_key(&database),
                 "{name}: {id} is away from its database"

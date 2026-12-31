@@ -19,6 +19,9 @@ static OURS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/folders.bin"));
 /// Where the home's own are, as a PATH: `site/apps` of a home without NixOS
 /// (home.rs), and on NixOS what it evaluated (stacks/daedalus/controller.nix).
 pub const OWN: &str = "DAEDALUS_FOLDERS";
+/// Said by a server whose apps share their networks (`fleet.ownNetworks` off):
+/// nothing holds back one that says it needs no internet.
+const SHARED: &str = "DAEDALUS_SHARED_NETWORKS";
 
 pub struct Folders {
     pub index: Index,
@@ -27,6 +30,8 @@ pub struct Folders {
     /// What the folders say themselves of their versions, as the tested list
     /// says it of the others. It is never fetched, so it has no day.
     pub versions: Arc<List>,
+    /// The apps share their networks here.
+    shared: bool,
 }
 
 /// What a page needs to name an app: nothing of it is a secret.
@@ -53,14 +58,12 @@ pub fn folders() -> &'static Folders {
     ALL.get_or_init(|| {
         let own = std::env::var_os(OWN).unwrap_or_default();
         let site = std::env::var_os("DAEDALUS_CONTROLLER_SITE").unwrap_or_default();
-        let written = match super::home::apps::modules(site.as_ref()) {
-            Ok(all) => whose(&all),
-            Err(why) => {
-                tracing::warn!(error = format!("{why:#}"), "whose the apps are");
-                Written::new()
-            }
-        };
-        let all = Folders::read(std::env::split_paths(&own), &written);
+        let written = written(site.as_ref()).unwrap_or_else(|why| {
+            tracing::warn!(error = why, "whose the apps are");
+            Written::new()
+        });
+        let mut all = Folders::read(std::env::split_paths(&own), &written);
+        all.shared = std::env::var_os(SHARED).is_some();
         for p in &all.index.problems {
             tracing::warn!(folder = p.folder, "{}", p.says);
         }
@@ -70,6 +73,20 @@ pub fn folders() -> &'static Folders {
 
 /// Whose each app is, as this home wrote it down (contract, 9).
 pub(crate) type Written = BTreeMap<String, From>;
+
+/// NixOS has it in the site, and a home without it in its own record.
+fn written(site: &std::path::Path) -> Result<Written, String> {
+    let mut all = super::placed::whose(&crate::core::paths::data_dir())?;
+    match std::fs::read(site.join("modules.json")) {
+        Ok(text) => {
+            let site = serde_json::from_slice(&text);
+            all.extend(whose(&site.map_err(|e| format!("modules.json: {e}"))?));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("modules.json: {e}")),
+    }
+    Ok(all)
+}
 
 /// A word it does not know keeps ours away as well.
 fn whose(site: &Value) -> Written {
@@ -100,6 +117,7 @@ impl Folders {
             index,
             manifests,
             versions: Arc::new(versions),
+            shared: false,
         }
     }
 
@@ -122,7 +140,9 @@ impl Folders {
         let ours = self.index.problems.iter();
         let ours = ours.filter(|p| p.from == From::Daedalus && p.folder == e.app.id);
         let waits = ours.map(|p| p.says.clone());
-        e.not_yet().into_iter().chain(waits).collect()
+        let open = self.shared.then(|| e.not_held("This home"));
+        let open = open.into_iter().flatten();
+        open.chain(e.not_yet()).chain(waits).collect()
     }
 
     /// An app's or a group's picture, and what kind it is.
@@ -198,6 +218,17 @@ mod tests {
             told.collect::<Vec<_>>(),
             is.map(|i| i.id).collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn a_home_whose_apps_share_their_networks_says_what_it_does_not_hold_back() {
+        let mut all = unknown();
+        let mut notes = all.index.apps["notes"].clone();
+        notes.app.runs.values_mut().for_each(|r| r.internet = false);
+        let open = "Notes says it needs no internet. This home does not hold it back yet";
+        assert!(!all.says(&notes).iter().any(|s| s == open));
+        all.shared = true;
+        assert!(all.says(&notes).iter().any(|s| s == open));
     }
 
     #[test]

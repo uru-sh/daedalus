@@ -5,7 +5,7 @@ use super::*;
 use crate::core::config::MovedApp;
 use crate::node::front::tests::{app, in_a_home, installed, read, Got, TestApp};
 use crate::node::front::{run_at, Front};
-use crate::node::orders::Orders;
+use crate::node::list::Lines;
 
 const HTML: &str = "Accept: text/html\r\n";
 
@@ -30,15 +30,22 @@ pub fn with_front(
     mut shared: Shared,
     dir: &Path,
     stop: &Shutdown,
-    ordered: &Arc<Orders>,
+    ordered: &Arc<Lines>,
 ) -> Arc<Shared> {
     shared.front = in_a_home(&shared.link);
     let shared = Arc::new(shared);
     let (ordered, all) = (ordered.clone(), Arc::downgrade(&shared));
-    let older = std::env::var(format!("{ROLE}_OLDER")).is_ok();
+    // `1`: it takes nothing; `orders`: what a computer of 0.51 takes.
+    let older = std::env::var(format!("{ROLE}_OLDER")).unwrap_or_default();
     crate::node::models::answer(&shared, move |asked| {
-        if let Some(shared) = all.upgrade().filter(|_| !older) {
-            ordered.talk(asked, shared.link.who.holder());
+        let takes = match older.as_str() {
+            "" => true,
+            "orders" => asked.about.talk == talk::RUN,
+            _ => false,
+        };
+        match all.upgrade().filter(|_| takes) {
+            Some(shared) => ordered.asked(asked, shared.link.who.holder()),
+            None => asked.no(daedalus_core::net::line::No::Unknown, ""),
         }
     });
     if let Ok(port) = std::env::var(format!("{ROLE}_FRONT")) {

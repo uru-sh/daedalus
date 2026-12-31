@@ -24,7 +24,7 @@ export function Apps({ v }: { v: View }) {
   const mine = placed.filter((p) => p.computer === v.d.node.id)
   const all = front?.apps ?? []
   const own = all.filter((a) => a.computer === null)
-  const put = (id: string) => mine.find((p) => p.app === id && p.now === 'runs')
+  const put = (id: string) => mine.find((p) => p.app === id && p.is === 'runs')
   const waiting = mine.filter((p) => put(p.app) === undefined || own.every((a) => a.id !== p.app))
   const others = here === null ? [] : all.filter((a) => a.computer !== null)
   // One with no page to open is an app all the same.

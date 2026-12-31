@@ -5,7 +5,7 @@ import type { NodeRow } from '../../lib/repo/nodes'
 import { isScheme } from '../../lib/theme'
 import { forgetNodeFn, revokeNodeFn } from '../../server/nodes'
 import { Ago } from '../ago'
-import { elsewhere } from '../placed/says'
+import { nowhere } from '../placed/says'
 import { usePlaced } from '../placed/use-placed'
 import { REPORT_IS, SaveReport } from '../save-report'
 import type { Here } from '../this-computer/use-computer'
@@ -351,7 +351,7 @@ export function Leave({ here }: { here: Here }) {
 export function EndAccess({ n }: { n: NodeRow }) {
   const { run, busy, error } = useAction()
   const { placed } = usePlaced(!n.light)
-  const apps = placed.filter((p) => p.computer === n.id && elsewhere(p)).map((p) => p.name)
+  const apps = placed.filter((p) => p.computer === n.id && !nowhere(p)).map((p) => p.name)
   return (
     <Group title="Leave" place={PLACE('Leave')}>
       <Costly

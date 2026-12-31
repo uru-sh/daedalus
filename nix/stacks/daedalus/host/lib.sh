@@ -77,11 +77,14 @@ as_operator_fn() {
 # OPERATOR_HOME (daedalus-lib.nix operatorHomeVars).
 #
 #   git_op <dir> <git arguments…>
+#
+# What it writes is on the disk when it ends. By default git leaves that to the
+# kernel, and a power cut makes empty objects of a commit already answered for.
 git_op() {
   local dir="$1"
   shift
   as_operator "$ENV_BIN" HOME="$OPERATOR_HOME" GIT_TERMINAL_PROMPT=0 \
-    GIT_SSH_COMMAND="ssh -o BatchMode=yes" "$GIT" -C "$dir" "$@"
+    GIT_SSH_COMMAND="ssh -o BatchMode=yes" "$GIT" -c core.fsync=all -C "$dir" "$@"
 }
 
 # [operator] Can the operator create files in directory $1?
@@ -125,6 +128,14 @@ op_publish() {
     echo "refusing to publish invalid JSON to $dest" >&2
     return 1
   fi
+  # On the disk before it has its name: with the power gone in between, the
+  # name would lead to an empty file.
+  if ! sync -- /proc/self/fd/3; then
+    exec 3>&-
+    rm -f -- "$tmp"
+    echo "could not write $dest" >&2
+    return 1
+  fi
   exec 3>&-
   # -T: a directory planted at the destination fails the rename instead of
   # receiving the temp file inside it — and the temp is cleaned up, so a
@@ -133,6 +144,7 @@ op_publish() {
     rm -f -- "$tmp"
     return 1
   fi
+  sync -- "${dest%/*}"
 }
 
 # The bytes of $1, read as the operator and never through a link. nonblock so

@@ -31,7 +31,7 @@ def stands(app, how, within=300):
     def there(_):
         nonlocal seen
         seen = look()
-        return seen["apps"][app]["stands"] == how
+        return seen["apps"][app]["is"] == how
     seen = None
     retry(there, timeout_seconds=within)
     return seen["apps"][app]
@@ -137,7 +137,7 @@ with subtest("the window closed and the power cut after the owner: nobody is ask
     again()
     door()
     seen = look()
-    assert seen["path"] == "/start" and seen["apps"][APP]["stands"] == "offered", seen
+    assert seen["path"] == "/start" and seen["apps"][APP]["is"] == "off", seen
     # And without the browser's own memory, the passkey is enough.
     desk.succeed("cp /home/ana/browser/passkeys.json /tmp/keys && rm -rf /home/ana/browser2 && "
                  "install -d -o ana /home/ana/browser2 && install -o ana /tmp/keys /home/ana/browser2/passkeys.json")
@@ -156,7 +156,7 @@ with subtest("the service killed and the power cut on the way: it goes on where 
     desk.sleep(2)
     kill()
     door()
-    assert look()["apps"][APP]["stands"] in ("coming", "runs")
+    assert look()["apps"][APP]["is"] in ("coming", "runs")
     again()
     door()
     shown = browse("open", APP, within=300)
@@ -177,7 +177,7 @@ with subtest("two windows pick the same app at once: it comes once"):
     stands("stirling-pdf", "runs")
     again()
     door()
-    assert stands("stirling-pdf", "runs")["stands"] == "runs"
+    assert stands("stirling-pdf", "runs")["is"] == "runs"
     stands(APP, "runs")
 
 with subtest("a phone, and one that nobody let in"):

@@ -435,14 +435,14 @@ register_run "$(printf '%s\n' '{"schemaVersion":2,"apps":{"iris":{"stage":"live"
 check "an awaiting entry may go again; with commits off it is staged, not committed" \
   '[ "$rc" -eq 0 ] && [ "$(git -C "$S" rev-parse HEAD)" = "$head1" ] && [ "$(git -C "$S" show :site/apps.json | jq -r ".apps | keys | join(\",\")")" = iris ]'
 
-# ── 15. nodes-file: the controller is the one writer of site/nodes.json ────
+# ── 15. site-file: the controller is the one writer of nodes.json, homes.json ─
 # Wave 6.3.3. The bytes are the real renderer's (the fixture the
 # controller-core parity test holds: the app's renderNodesFile, which the Rust
 # render matches byte for byte); git is real. Each case is one of the card's:
 # a concurrent policy commit, a pin update in between, a stale Apply and a
 # draft held open across a policy edit, an interrupted commit, and an
 # unexpected dirty path.
-echo "# nodes-file"
+echo "# site-file"
 N="$T/nodesconf"
 NP="$T/nodesprev"
 mkdir -p "$N/site" "$N/creds" "$N/verbs" "$NP"
@@ -459,16 +459,16 @@ echo "{ }" >"$N/other.nix"
 git -C "$N" add -A
 git -C "$N" commit -qm init
 echo "{ edited = true; }" >"$N/other.nix"
-agent "$T/nodes-file.sh" "PREV_DIR=$NP SITE_DIR=$N/site LOCKFILE=$T/rebuild.lock SITE_LOCK=$T/site.lock" \
-  lib.sh site-lib.sh nodes-file.sh
+agent "$T/site-file.sh" "PREV_DIR=$NP SITE_DIR=$N/site LOCKFILE=$T/rebuild.lock SITE_LOCK=$T/site.lock" \
+  lib.sh site-lib.sh site-file.sh
 # nf_run FILE BASE: one run of the verb; its outcome entry in $T/nf.outcome.
 nf_run() {
   jq -n --rawfile f "$1" --arg s "$(sha "$1")" --arg b "$2" \
-    '{id: "n1", verb: "nodes-file", selectors: {}, payload: ({actor: "test", summary: "desk: lemonade on", base: $b, sha256: $s, file: $f} | tojson)}' \
+    '{id: "n1", verb: "site-file", selectors: {}, payload: ({name: "nodes.json", actor: "test", summary: "desk: lemonade on", base: $b, sha256: $s, file: $f} | tojson)}' \
     >"$N/creds/request"
   : >"$LOGGED"
   local rc=0
-  CREDENTIALS_DIRECTORY="$N/creds" bash "$T/nodes-file.sh" >"$T/nf.out" 2>&1 || rc=$?
+  CREDENTIALS_DIRECTORY="$N/creds" bash "$T/site-file.sh" >"$T/nf.out" 2>&1 || rc=$?
   sed -n 's/^DAEDALUS_OUTCOME=//p; s/^DAEDALUS_DETAIL=//p' "$LOGGED" | paste -sd' ' >"$T/nf.outcome"
   return "$rc"
 }
@@ -533,17 +533,17 @@ check "the next policy edit commits on top of the Apply" 'said "^done committed"
 cp "$N/site/nodes.json" "$NP/nodes.json"
 rm -f "$NP/nodes.json.absent"
 cp "$V3" "$N/site/nodes.json"
-printf '%s' "$(sha "$V3")" >"$NP/nodes-file.pending"
+printf '%s' "$(sha "$V3")" >"$NP/nodes.json.pending"
 h4="$(git -C "$N" rev-parse HEAD)"
 nf_run "$V3" "$(sha "$V4")"
 check "an interrupted write of the same bytes is finished, the marker gone" \
-  'said "^done committed" && [ "$(committed_sha)" = "$(sha "$V3")" ] && [ ! -e "$NP/nodes-file.pending" ] && git -C "$N" diff --quiet HEAD -- site'
+  'said "^done committed" && [ "$(committed_sha)" = "$(sha "$V3")" ] && [ ! -e "$NP/nodes.json.pending" ] && git -C "$N" diff --quiet HEAD -- site'
 cp "$N/site/nodes.json" "$NP/nodes.json"
 cp "$V1" "$N/site/nodes.json"
-printf '%s' "$(sha "$V1")" >"$NP/nodes-file.pending"
+printf '%s' "$(sha "$V1")" >"$NP/nodes.json.pending"
 nf_run "$V2" "$(sha "$V3")"
 check "an interrupted write of other bytes is put back, then these are committed" \
-  'said "^done committed" && grep -q "putting back" "$T/nf.out" && [ "$(committed_sha)" = "$(sha "$V2")" ] && [ ! -e "$NP/nodes-file.pending" ]'
+  'said "^done committed" && grep -q "putting back" "$T/nf.out" && [ "$(committed_sha)" = "$(sha "$V2")" ] && [ ! -e "$NP/nodes.json.pending" ]'
 
 # What is not the verb's own is refused, and left as it was.
 h5="$(git -C "$N" rev-parse HEAD)"
@@ -568,14 +568,123 @@ nf_run "$V3" "$(sha "$V2")"
 check "a git operation in progress is refused" 'refused_as "a git operation is in progress"'
 rm -f "$N/.git/index.lock"
 jq -n --rawfile f "$V3" --arg b "$(sha "$V2")" \
-  '{id: "n2", verb: "nodes-file", selectors: {}, payload: ({actor: "test", base: $b, sha256: ("0" * 64), file: $f} | tojson)}' >"$N/creds/request"
+  '{id: "n2", verb: "site-file", selectors: {}, payload: ({name: "nodes.json", actor: "test", base: $b, sha256: ("0" * 64), file: $f} | tojson)}' >"$N/creds/request"
 : >"$LOGGED"
-CREDENTIALS_DIRECTORY="$N/creds" bash "$T/nodes-file.sh" >"$T/nf.out" 2>&1
+CREDENTIALS_DIRECTORY="$N/creds" bash "$T/site-file.sh" >"$T/nf.out" 2>&1
 check "bytes that are not their digest are refused" 'grep -q "^DAEDALUS_DETAIL=the file is not the digest" "$LOGGED" && [ "$(git -C "$N" rev-parse HEAD)" = "$h5" ]'
 nf_run "$V3" "$(sha "$V2")"
 check "with the tree clean again, it commits" 'said "^done committed" && git -C "$N" diff --quiet HEAD -- site'
 check "every nodes commit holds site/nodes.json alone" \
   '[ -z "$(git -C "$N" log --format=%H --grep="^nodes: " | while read -r c; do git -C "$N" diff-tree --no-commit-id --name-only -r "$c"; done | grep -vx site/nodes.json)" ]'
+
+# The table of what lives where goes the same way, under its own name; it does
+# not wait for a rebuild, and nothing else is written by this verb.
+hf_run() {
+  jq -n --rawfile f "$2" --arg n "$1" --arg s "$(sha "$2")" --arg b "$3" \
+    '{id: "n3", verb: "site-file", selectors: {}, payload: ({name: $n, actor: "ada", summary: "photos lives on aa", base: $b, sha256: $s, file: $f} | tojson)}' \
+    >"$N/creds/request"
+  : >"$LOGGED"
+  CREDENTIALS_DIRECTORY="$N/creds" bash "$T/site-file.sh" >"$T/nf.out" 2>&1 || true
+  sed -n 's/^DAEDALUS_OUTCOME=//p; s/^DAEDALUS_DETAIL=//p' "$LOGGED" | paste -sd' ' >"$T/nf.outcome"
+}
+H1="$T/homes-1.json" H2="$T/homes-2.json"
+echo '{"version":1,"rows":{"app/photos#photos":{"computer":"aa","number":2}}}' >"$H1"
+echo '{"version":2,"rows":{}}' >"$H2"
+hf_run homes.json "$H1" absent
+check "a table of homes is committed alone, the first one too" \
+  'said "^done committed" && [ "$(git -C "$N" diff --name-only HEAD~1 HEAD)" = site/homes.json ] && [ "$(git -C "$N" log -1 --format=%s)" = "homes: photos lives on aa" ]'
+h5="$(git -C "$N" rev-parse HEAD)"
+hf_run homes.json "$H1" absent
+check "a table made from another one is stale" 'refused_as "stale: site/homes.json"'
+hf_run homes.json "$H2" "$(sha "$H1")"
+check "what is no table is refused" 'refused_as "the file is not a v1 table of homes"'
+# The power may go at any moment after the answer (seen in put-app-vm.nix: an
+# empty table): the bytes are on the disk before the file has its name, and git
+# is told not to leave its own to the kernel.
+SYNC="$(command -v sync)" MV="$(command -v mv)" DISK="$T/disk"
+export SYNC MV DISK GIT_WAS="$GIT"
+: >"$DISK"
+stub sync <<'EOS'
+for f in "$@"; do [ "$f" = -- ] || echo "sync $(readlink -f "$f")" >>"$DISK"; done
+exec "$SYNC" "$@"
+EOS
+stub mv <<'EOS'
+echo "mv ${*: -2}" >>"$DISK"
+exec "$MV" "$@"
+EOS
+stub git-seen <<'EOS'
+case " $* " in *" commit "*) [[ " $* " = *" -c core.fsync=all "* ]] && echo "git durable" >>"$DISK" ;; esac
+exec "$GIT_WAS" "$@"
+EOS
+echo '{"version":1,"rows":{"app/photos#photos":{"computer":"cc","number":4}}}' >"$T/homes-4.json"
+GIT="$T/bin/git-seen" hf_run homes.json "$T/homes-4.json" "$(sha "$H1")"
+rm "$T/bin/sync" "$T/bin/mv"
+hash -r
+named="$(grep "^mv .*/site/homes.json$" "$DISK" | cut -d' ' -f2)"
+check "what it answers for is on the disk" \
+  'said "^done committed" && [ -n "$named" ] && [ "$(grep -A2 -xF "sync $named" "$DISK" | paste -sd"|")" = "sync $named|mv $named $N/site/homes.json|sync $N/site" ] && grep -qx "git durable" "$DISK"'
+h5="$(git -C "$N" rev-parse HEAD)"
+# The power went between the write and its commit. The controller hands what is
+# on the disk back when it starts (agent src/controller/homes.rs), and knows no
+# other base: it is finished, and other files can be written again. The first
+# table is not in git at all.
+cut_write() {
+  cp "$N/site/homes.json" "$NP/homes.json" 2>/dev/null || : >"$NP/homes.json.absent"
+  cp "$1" "$N/site/homes.json"
+  printf '%s' "$(sha "$1")" >"$NP/homes.json.pending"
+}
+finished() {
+  said "^done committed" && [ ! -e "$NP/homes.json.pending" ] &&
+    git -C "$N" show HEAD:site/homes.json | cmp -s - "$1" && [ -z "$(git -C "$N" status --porcelain -- site)" ]
+}
+H3="$T/homes-3.json"
+echo '{"version":1,"rows":{"app/photos#photos":{"computer":"bb","number":3}}}' >"$H3"
+cut_write "$H3"
+nf_run "$V2" "$(sha "$V3")"
+check "after a cut nothing else is written until it is finished" 'refused_as "unexpected changes under site/ (site/homes.json)"'
+hf_run homes.json "$H3" "$(sha "$H3")"
+check "a write that was cut is finished from its bytes alone" 'finished "$H3"'
+nf_run "$V2" "$(sha "$V3")"
+check "and nodes.json is written again" 'said "^done committed"'
+git -C "$N" rm -q site/homes.json
+git -C "$N" commit -qm "no table"
+cut_write "$H1"
+hf_run homes.json "$H1" "$(sha "$H1")"
+check "so is the first table, which git has not" 'finished "$H1"'
+hf_run homes.json "$H1" "$(sha "$H1")"
+check "one that was not cut is left as it is" 'said "^done unchanged$"'
+h5="$(git -C "$N" rev-parse HEAD)"
+hf_run site.json "$H1" absent
+check "the verb writes no third file" 'refused_as "the request is not one: no file this verb writes" && [ ! -e "$N/site/site.json" ]'
+exec 8>"$T/rebuild.lock"
+flock 8
+hf_run homes.json "$V1" "$(sha "$H1")"
+check "a bad request is told before any wait" 'refused_as "the file is not a v1"'
+echo '{"version":1,"rows":{}}' >"$H2"
+SECONDS=0
+hf_run homes.json "$H2" "$(sha "$H1")"
+check "during a rebuild it says so soon, and nothing is written" \
+  'refused_as "your home is being updated" && [ "$SECONDS" -lt 20 ] && cmp -s "$N/site/homes.json" "$H1"'
+exec 8>&-
+
+# An order waits for the answer, and a push can hang: it has a unit of its own,
+# with an end. Here the unit is what systemd-run was asked.
+stub systemd-run <<'EOF'
+printf '%s\n' "$@" >"$PUSHED"
+EOF
+export PUSHED="$T/pushed"
+: >"$PUSHED"
+git init -q --bare "$T/upstream"
+git -C "$N" remote add origin "$T/upstream"
+git -C "$N" push -qu origin HEAD
+{ echo "#!$BASH"; echo "sleep 30"; } >"$N/.git/hooks/pre-push"
+chmod +x "$N/.git/hooks/pre-push"
+SECONDS=0
+hf_run homes.json "$H2" "$(sha "$H1")"
+check "a push that hangs holds up nobody" 'said "^done committed" && [ "$SECONDS" -lt 20 ]'
+check "it is asked for, as the operator, with an end" \
+  'grep -qx "RuntimeMaxSec=60" "$PUSHED" && grep -qx "$OPERATOR_USER" "$PUSHED" && [ "$(tail -4 "$PUSHED" | paste -sd" ")" = "-C $N push -q" ]'
+rm "$N/.git/hooks/pre-push"
 
 # The feed reader's grant (host/feeds-grant.sh), the real script with
 # stubbed signing and HTTP: what it publishes, what it refuses and revokes.

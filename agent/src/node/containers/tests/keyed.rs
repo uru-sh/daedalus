@@ -2,7 +2,6 @@
 //! it, and what an agent makes of the record that does not know the word.
 
 use super::*;
-use crate::node::containers::{lead_to, load, save_at, shut};
 use crate::node::front::tests::front;
 
 const NAME: &str = "a.example.org";
@@ -157,8 +156,8 @@ fn every_type_that_is_kept_with_a_plan_is_known() {
         }
     }
     let found: Vec<_> = found.iter().map(String::as_str).collect();
-    // Of state.rs, orders.rs and controller/placed.rs; `Carry` is in `Doing`.
-    let known = ["Carry", "Copied", "Doing", "Kept", "State", "Waiting"];
+    // `Carry` is in none: the list keeps its lines (`Entry`).
+    let known = ["Carry", "Copied", "Entry", "Kept", "Row", "State"];
     assert_eq!(found, known);
 }
 

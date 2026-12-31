@@ -1,0 +1,1 @@
+{ "kind": "before", "text": "On a computer without NixOS, an app that says it needs no internet can no longer reach it, from its next start after this update." }

@@ -147,7 +147,7 @@
       "subnet": "10.89.251.0/24"
     },
     "iso-daedalus-webhook": {
-      "subnet": "10.89.248.0/24"
+      "subnet": "10.89.218.0/24"
     },
     "iso-healthchecks": {
       "subnet": "10.89.6.0/24"
@@ -238,6 +238,35 @@
     },
     "daedalus-modules-getbased-rag": {
       "subnet": "10.89.245.0/24"
+    },
+    "vpn-spare-uplink": {
+      "subnet": "10.89.212.0/24"
+    },
+    "vpn-spare-uplink.exit": {
+      "address": "10.89.212.2",
+      "bridge": "vpn-spare-uplink"
+    },
+    "vpn-spare-control": {
+      "subnet": "10.89.213.0/24"
+    },
+    "vpn-spare-control.exit": {
+      "address": "10.89.213.2",
+      "bridge": "vpn-spare-control"
+    },
+    "vpn-spare-control.controllerReader": {
+      "address": "10.89.213.5",
+      "bridge": "vpn-spare-control"
+    },
+    "vpn-spare-metrics": {
+      "subnet": "10.89.214.0/24"
+    },
+    "vpn-spare-metrics.exit": {
+      "address": "10.89.214.2",
+      "bridge": "vpn-spare-metrics"
+    },
+    "vpn-spare-metrics.reader": {
+      "address": "10.89.214.4",
+      "bridge": "vpn-spare-metrics"
     }
   },
   "exits": {
@@ -247,6 +276,13 @@
       "reminderDates": [
         "2027-03-04",
         "2027-03-27"
+      ]
+    },
+    "vpn-spare": {
+      "vault": "vpn-spare",
+      "keyExpiry": "2028-02-29",
+      "reminderDates": [
+        "2028-02-22"
       ]
     }
   },

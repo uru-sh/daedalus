@@ -10,6 +10,7 @@ pub(super) fn order(put: Plan, going: &[&str], delete: &[&str]) -> Carry {
         delete: set(delete),
         fresh: BTreeSet::new(),
         gone: BTreeSet::new(),
+        had: Default::default(),
     }
 }
 

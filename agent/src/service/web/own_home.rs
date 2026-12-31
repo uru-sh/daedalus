@@ -61,34 +61,51 @@ async fn answer(ctx: &Context, pick: Option<String>) -> Reply {
         if let Some(id) = pick {
             server::add(ctx, &id).await?;
         }
-        return output(&server::own(ctx).await?);
+        return said(&server::own(ctx).await?);
     }
     let shared = HOME.get().ok_or(OpError::Missing)?;
     // An app is on one computer: one that another has cannot be picked here.
-    let mut elsewhere = BTreeMap::new();
+    let mut elsewhere: BTreeMap<String, String> = BTreeMap::new();
     for id in apps::ids() {
         if let Some(why) = super::placing::elsewhere(id).await {
-            elsewhere.insert(id, why);
+            elsewhere.insert(id.into(), why);
         }
     }
-    let pick = pick.filter(|id| !elsewhere.contains_key(id.as_str()));
-    let ran = tokio::task::spawn_blocking(move || {
-        if let Some(id) = pick {
-            apps::add(&id)?;
+    let mut pick = pick.filter(|id| !elsewhere.contains_key(id.as_str()));
+    if let Some(id) = &pick {
+        let known = apps::ids().into_iter().find(|i| i == id);
+        let known = known.ok_or(OpError::Failed)?;
+        if let Some(why) = super::placing::comes_home(known).await? {
+            elsewhere.insert(known.into(), why);
+            pick = None;
         }
-        let mut home = apps::own(shared)?;
+    }
+    let by = pick.is_some().then(super::site::actor).transpose()?;
+    let home = super::placing::work(move |_, record| {
+        let picked = pick.zip(by);
+        let no = picked.and_then(|(id, by)| Some((apps::add(record, &id, &by).err()?, id)));
+        if let Some((why, id)) = no {
+            elsewhere.entry(id).or_insert(why);
+        }
+        let mut home = apps::own(shared, record).map_err(|why| {
+            tracing::warn!(error = why, "home's page");
+            OpError::Failed
+        })?;
         for app in &mut home.apps {
             if let Some(why) = elsewhere.remove(app.id.as_str()) {
                 app.problem = Some(why);
             }
         }
-        anyhow::Ok(home)
+        Ok(home)
     });
-    let home = ran.await.map_err(|_| OpError::Failed)?;
-    output(&home.map_err(|why| {
-        tracing::warn!(error = format!("{why:#}"), "home's page");
-        OpError::Failed
-    })?)
+    said(&home.await?)
+}
+
+/// Also in the words the pages of before look for.
+fn said(home: &apps::OwnHome) -> Reply {
+    let mut home = serde_json::json!(home);
+    super::before::own_home(&mut home);
+    output(&home)
 }
 
 type Answer<'a> = Pin<Box<dyn Future<Output = Reply> + Send + 'a>>;

@@ -49,6 +49,7 @@ in
   '';
 
   config = lib.mkIf config.fleet.ddns.enable {
+    fleet.doors.units = [ "ddclient.timer" ];
     fleet.dnsHosts = [ "${config.fleet.lanIp} ${wanHost}" ];
 
     # ddclient's module splices passwordFile verbatim into `password=`, so it

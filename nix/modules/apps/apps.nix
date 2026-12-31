@@ -142,6 +142,8 @@ let
       # requirements for private storage, metrics and ingress are
       # enforced via `assertions` below.
       egressEnabled = app.egress.container != null;
+      # Where it asks the models, if it does.
+      gateway = if app.litellm.enable then config.fleet.litellmBaseUrl else null;
 
       # ── scheduled tasks ───────────────────────────────────────────────────
       #
@@ -245,6 +247,7 @@ let
       inherit
         name
         app
+        gateway
         cName
         hostname
         publicUrl
@@ -505,6 +508,7 @@ let
     {
       name,
       app,
+      gateway,
       cName,
       hostname,
       exposed,
@@ -528,10 +532,15 @@ let
       # one whose membership comes from webApps.isolated; listing "traefik"
       # here as well would re-open the shared path (assertion in
       # platform/isolation.nix).
-      fleet.networkRuns."${cName}".attachments =
-        lib.optional (exposed && !egressEnabled && !isolatedAuth) "traefik"
-        ++ lib.optional (postgresEnabled && !egressEnabled) "app-db"
-        ++ lib.optional (objectStorageEnabled && !egressEnabled) "garage";
+      fleet.networkRuns."${cName}" = {
+        attachments =
+          lib.optional (exposed && !egressEnabled && !isolatedAuth) "traefik"
+          ++ lib.optional (postgresEnabled && !egressEnabled) "app-db"
+          ++ lib.optional (objectStorageEnabled && !egressEnabled) "garage";
+        asks = lib.optionals (gateway != null && !egressEnabled) (
+          builtins.match "https?://([^:/]+).*" gateway
+        );
+      };
 
       # Web exposure — hardcoded internal port 3000. Bridge-routed by default
       # (serviceName on traefik-net). In egress mode the app can't ride
@@ -810,6 +819,7 @@ let
   appContainer =
     {
       name,
+      gateway,
       app,
       cName,
       hostname,
@@ -862,8 +872,8 @@ let
           // (lib.optionalAttrs (app.hostnameAliases != [ ]) {
             APP_HOSTNAME_ALIASES = lib.concatStringsSep "," app.hostnameAliases;
           })
-          // (lib.optionalAttrs (app.litellm.enable && config.fleet.litellmBaseUrl != null) {
-            LITELLM_BASE_URL = config.fleet.litellmBaseUrl;
+          // (lib.optionalAttrs (gateway != null) {
+            LITELLM_BASE_URL = gateway;
           })
           # The mail relay. The password is NOT here: SMTP_PASSWORD arrives in
           # the rendered env file above, so it never sits in /nix/store.

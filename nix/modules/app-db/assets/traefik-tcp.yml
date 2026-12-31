@@ -11,7 +11,7 @@ tcp:
   routers:
     postgres-tcp-rtr:
       entryPoints: [ postgres ]
-      rule: "HostSNI(`postgres.@baseDomain@`)"
+      rule: "HostSNI(`postgres.@baseDomain@`)@notClosed@"
       service: postgres-tcp-svc
       tls:
         certResolver: dns-cloudflare

@@ -4,6 +4,7 @@ use daedalus_controller_core::{render, site_modules::render_version};
 use daedalus_folders::{From, Root};
 use daedalus_init::{nixos, Answers, Files};
 use daedalus_plan::resolve::{resolve, Input};
+use daedalus_plan::rows;
 use serde_json::{json, Map, Value};
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -156,7 +157,7 @@ fn the_first_plan_resolves() {
         let row = json!({"home": name, "number": 1});
         let mut homes = json!({"settings": row, "sign-in": row});
         if let Some(id) = app {
-            homes[id] = row.clone();
+            homes[rows::app(id, rows::main_part(&manifest(id)))] = row.clone();
         }
         serde_json::from_value(json!({
             "machine": name,

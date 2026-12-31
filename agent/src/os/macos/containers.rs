@@ -413,7 +413,7 @@ impl Machine for Podman {
     }
 
     fn left(&mut self, app: &str) -> Result<(), String> {
-        crate::node::orders::left(app)
+        crate::node::list::taken_off(app)
     }
 
     fn with_secrets(&mut self) -> Vec<String> {

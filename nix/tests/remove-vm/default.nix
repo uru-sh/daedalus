@@ -70,10 +70,10 @@ let
 
   plan = pkgs.writeText "plan.json" (
     builtins.toJSON {
-      version = 3;
+      version = 4;
       machine = "desk";
       timezone = "Europe/Lisbon";
-      homes.board = 1;
+      homes."app/board#database" = 1;
       apps.board = {
         name = "Board";
         icon = "x";

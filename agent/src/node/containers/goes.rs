@@ -262,6 +262,27 @@ impl<M: Machine> Containers<M> {
         Ok(())
     }
 
+    /// An app that is off, and all it kept, gone.
+    pub(super) fn delete(&mut self, app: &str) -> Result<(), String> {
+        // Nothing goes back to an app whose data is gone.
+        self.no_way_back(app)?;
+        self.wipe(app)
+    }
+
+    /// The plan before this one goes when it names `app`, and with it the
+    /// images nobody else uses.
+    fn no_way_back(&mut self, app: &str) -> Result<(), String> {
+        let had = self.state.previous.as_ref();
+        if had.is_some_and(|p| p.apps.contains_key(app)) {
+            self.state.previous = None;
+            self.save()?;
+            if let Some(plan) = self.state.current.clone() {
+                self.prune(&plan)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Everything an app that is off kept here.
     pub(super) fn wipe(&mut self, app: &str) -> Result<(), String> {
         let dirs = self.own_folders(app)?;

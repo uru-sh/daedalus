@@ -135,6 +135,6 @@ fn a_released_older_agent_joins_and_comes_back() {
         // This release was there for a moment, and went back.
         crate::node::moved::files(&file).unwrap();
         crate::core::config::load_at(&file).unwrap();
-        crate::node::moved::back(&file).unwrap();
+        crate::node::moved::back(&file, file.parent().unwrap()).unwrap();
     }
 }

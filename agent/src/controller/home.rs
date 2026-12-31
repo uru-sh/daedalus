@@ -24,7 +24,7 @@
 //! on without its home, says why in this computer's window, and tries again.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use anyhow::{ensure, Context, Result};
@@ -55,6 +55,14 @@ pub fn here(cfg: &Config) -> bool {
 
 fn dir() -> PathBuf {
     crate::core::paths::data_dir().join("home")
+}
+
+/// The table of what lives on which computer, of a home without NixOS. One for
+/// all who write it.
+pub fn homes() -> Arc<super::homes::Homes> {
+    static ONE: OnceLock<Arc<super::homes::Homes>> = OnceLock::new();
+    let open = || super::homes::Homes::new(&dir().join("site"), super::homes::plainly);
+    ONE.get_or_init(open).clone()
 }
 
 /// Where the pages answer: the front's way to them.
@@ -121,7 +129,6 @@ pub fn prepare() -> Result<()> {
         folder(&at.join(name), mode)?;
     }
     pages::unpack(&at).context("the pages could not be written")?;
-    apps::write_down()?;
     super::first_start::here().context("the home could not be made")
 }
 

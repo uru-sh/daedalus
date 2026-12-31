@@ -62,16 +62,19 @@ export function Choices({
                 }),
             }),
           )
-        ) : p.now === 'refused' ? (
-          button('put', 'Try again', 'Asking it', put)
-        ) : p.now === 'off' ? (
+        ) : p.is === 'stuck' ? (
+          <>
+            {button('put', 'Try again', 'Asking it', put)}
+            {p.data && button('delete', 'Delete its data', 'Asking it', deleting)}
+          </>
+        ) : p.is === 'off' ? (
           <>
             {button('put', 'Run it again', 'Asking it', put)}
             {button('delete', 'Delete its data', 'Asking it', deleting)}
           </>
-        ) : p.now === 'leaving' ? null : (
+        ) : p.is === 'leaving' ? null : (
           <>
-            {link && p.now === 'runs' && (
+            {link && p.is === 'runs' && (
               <Button asChild size="sm" variant="outline">
                 <Link {...deviceTo(p.computer, 'work')}>Where to open it</Link>
               </Button>

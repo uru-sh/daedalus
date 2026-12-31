@@ -10,6 +10,7 @@ use daedalus_folders::{walk, From, Root, Tree};
 use daedalus_plan::folder;
 use daedalus_plan::manifest;
 use daedalus_plan::resolve::{resolve, Input};
+use daedalus_plan::rows;
 use serde_json::{from_value, json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -147,7 +148,7 @@ fn plan(folders: &Folders, read: &Read, on: &Ids) -> Result<Value, Vec<String>> 
         if !on.contains(id) {
             continue;
         }
-        homes.insert(id.clone(), row.clone());
+        homes.insert(rows::app(id, rows::main_part(m)), row.clone());
         if m["services"].get("web").is_some() {
             let name = format!("{id}.example.org");
             addresses.insert(name, json!({"app": id, "door": "box"}));

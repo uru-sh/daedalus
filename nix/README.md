@@ -7,7 +7,7 @@ drives.
 | Path | What it is |
 |---|---|
 | `profiles/server.nix` | Optional server defaults. Provision the operator's SSH key before importing `(enginePath + "/profiles/server.nix")`. Enables operator-only key login, fail2ban, compressed swap, journal limits, flakes and weekly store maintenance. Override individual NixOS options in the host. |
-| `platform/` | The base every stack rides on, with no enable switches: the rootless-podman runtime and its helpers (`mkRootlessContainer`, `mkDotenvSecret`, `mkSecretRender`, `mkLocalImage`, `pinnedImage`), the publish layer (`fleet.webApps` → reverse-proxy routes, LAN DNS, tunnel routes, health probes; the observability registries), the single-sign-on interface (`identity.nix`: `fleet.sso.*`, `fleet.ssoClients`), the apps registry (`apps-options.nix`: `fleet.apps`), the site constants read from the host's `site/` directory, sops wiring, ZFS and replication mechanisms, mail, git identity, dead-man pings, the nodes (`nodes.nix`: `fleet.nodes`, `fleet.lanDomain`), the weekly lock upgrade, the rows of the home (`homes.nix`: what is at each name and where each thing lives), the apps that left the proxy for the agent's own front (`front/`: `fleet.front.apps`, none until the host names one), what the app needs to put an app on another computer (`placing.nix`), and the export domains the app reads its facts from. |
+| `platform/` | The base every stack rides on, always on but for a few parts a host asks for by name (`ddns`, `vpnLinks`, `dockerHubMirror`, all under `fleet`): the rootless-podman runtime and its helpers (`mkRootlessContainer`, `mkDotenvSecret`, `mkSecretRender`, `mkLocalImage`, `pinnedImage`), the publish layer (`fleet.webApps` → reverse-proxy routes, LAN DNS, tunnel routes, health probes; the observability registries), the single-sign-on interface (`identity.nix`: `fleet.sso.*`, `fleet.ssoClients`), the apps registry (`apps-options.nix`: `fleet.apps`), the site constants read from the host's `site/` directory, sops wiring, ZFS and replication mechanisms, mail, git identity, dead-man pings, the nodes (`nodes.nix`: `fleet.nodes`, `fleet.lanDomain`), the weekly lock upgrade, the apps that left the proxy for the agent's own front (`front/`: `fleet.front.apps`, none until the host names one), what the app needs to put an app on another computer (`placing.nix`), and the export domains the app reads its facts from. |
 | `platform/lib/` | Plain libraries imported **by path**, never as modules: `gluetun-lib.nix` (`mkGluetunInstance`), `fleet-lib.nix`, `registry-lib.nix`, `operator-secrets-lib.nix`, `hardening-lib.nix` (the shared systemd sandbox), and the bodies of `mkLocalImage` and `mkSecretRender` (`local-image-lib.nix`, `secret-render-lib.nix`), which `podman.nix` binds. |
 | `stacks/daedalus/` | The control plane's own module behind `fleet.modules.daedalus.enable`: `daedalus.nix` (the switch and the published address), `service-keys.nix`, the controller (`controller.nix`, `root-helper.nix`, `claude-logs.nix`), who may join (`enrollment.nix`; `enrollment-vpn.nix` beside wg-easy, `enrollment-discovery.nix` where the box is the LAN's DNS and DHCP server), the image builder (`builder.nix`, `build-agent.nix`, `railpack.nix`), the engine's own updater (`engine-update.nix`), the mover for versions a stack pins as plain strings (`version-update.nix`, fed by `fleet.versionPins`), `self.json`, and the root verbs' scripts (`host/*.sh` — among them apply, build, the image, engine and version updates, secret writes, the nodes' DHCP lines, snapshots, workspaces, power). |
 | `modules/<id>/` | The catalog: stacks that have migrated here, each behind `fleet.modules.<id>.enable`, **off by default**. A module brings the mechanism; the host brings the image pin (`fleet.images.<container>`), the secrets (`site/vault/modules/<id>/`) and the policy (who may log in, under what name, reachable off-LAN or not). |
@@ -135,6 +135,7 @@ site/network.json           addresses inside the machine that must not move
 site/storage.json           where large data lives, and the ZFS table if any
 site/infrastructure.json    who offers what (DNS, mail, …)
 site/apps.json, nodes.json  the owner's apps and other machines
+site/homes.json             which app lives on another computer; written by Daedalus
 site/vault/                 every secret, encrypted
 custom/host.nix             the owner's account, the checkout, the key
 ```
@@ -198,6 +199,27 @@ at all), `fleet.zfs.arcMaxBytes`, `fleet.ddns.enable` (ddclient for
 the domain no app may take: the engine reserves `hooks`; add any you publish
 outside the box), `fleet.litellmBaseUrl` (set by the stack that runs an LLM
 gateway).
+
+### When nobody is at home
+
+Parts a host asks for by name; each file's header says the rest.
+
+- `fleet.modules.wg-easy.wayIn.enable`: when the VPN app is down, the system itself answers on its
+  port with its keys, for SSH; when every app that lets a person in has been down for 20 minutes,
+  the server restarts once (`modules/wg-easy/way-in/`).
+- `fleet.doors.somebodyHome = false`: the apps a person comes in through keep their version. Each
+  says so in its own folder (`fleet.doors.apps`). `fleet.doors.units` is the list a host's own tools
+  read before they stop something.
+- `fleet.vpnLinks.enable`: the readers' side of every VPN exit's private links. One more exit is a
+  row `vpn-<name>` under `exits` in `site/network.json` (`providers/vpn/exits.nix`).
+- `fleet.dockerHubMirror.enable`: pulls by digest go to Google's cache of Docker Hub first.
+
+### User numbers
+
+A container that runs as a user we chose has its number in `fleet.userNumbers`, and no two rows have
+the same (`platform/user-numbers.nix`). An app gives its row in its `module.nix`; a host adds its own,
+from 3000 on. A
+number is never given again: files of the app that had it may still be there.
 
 ### Reboot-level changes
 
@@ -440,22 +462,13 @@ crate's README are the full story.
 
 ## What is NOT done yet
 
-- **The rest of the reference host's stacks.** The spine — everything a
-  box needs to log in to its control plane — is in the catalog, and eight
-  leaves beside it. About
-  twenty-three more stacks (media, home automation, the AI cluster, VPN
-  tenants, small tools) are still in the reference operator's private
-  configuration; each moves as `.claude/rules/nix-engine.md` §7 describes,
-  and none is needed for a box to run.
 - **The generic dashboards know no pools.** The storage and overview
   dashboards name a box's pools, so they are the host's (contributed through
   `fleet.grafanaDashboardsByFolder`); a pool-agnostic version, templated
   over `fleet.zfs.datasets`, would let them return to the engine.
-- **Engine-shipped default pins were considered and declined.** A pin in
-  this tree could never be moved by the control plane's updater, and two
-  sources of truth for one image would drift. The host keeps every pin; a
-  future `init` resolves the first set.
-- **No `init`.** The template is a start; resolving pins, creating secrets
-  and the first switch are by hand.
+- **A home on NixOS serves no models of its own to an app that is a folder**: an
+  `app.json` that needs `models` stays off there.
+
+What the product as a whole still misses is in the root's `PLAN.md`.
 
 For editing this tree: `.claude/rules/nix-engine.md`.

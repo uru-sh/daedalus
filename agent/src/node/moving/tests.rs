@@ -266,13 +266,17 @@ impl Computer {
         }
     }
 
+    /// Its start, when it is there and nobody stopped it.
+    fn wanted(&self, who: &str) -> Option<String> {
+        self.w
+            .read(&format!("unit-{who}"))
+            .filter(|_| !self.w.has(&format!("stopped-{who}")))
+    }
+
     /// One look at everything. True when a process met its cut.
     fn look(&mut self, cut: Option<Cut>) -> bool {
         for (i, who) in ["old", "new"].into_iter().enumerate() {
-            let wanted = self
-                .w
-                .read(&format!("unit-{who}"))
-                .filter(|_| !self.w.has(&format!("stopped-{who}")));
+            let wanted = self.wanted(who);
             if let Some(at) = self.running.iter().position(|r| r.0 == who) {
                 let (_, start, child) = &mut self.running[at];
                 let ended = child.try_wait().unwrap();
@@ -288,11 +292,17 @@ impl Computer {
                 self.w.gone(&format!("runs-{who}"));
             }
             if let Some(start) = wanted {
+                // Said first, then asked again: a stop that came in between sees it
+                // and waits, or is seen here. A real one does one at a time.
+                self.w.write(&format!("runs-{who}"), &start);
+                if self.wanted(who).as_ref() != Some(&start) {
+                    self.w.gone(&format!("runs-{who}"));
+                    continue;
+                }
                 self.starts[i] += 1;
                 let cut = cut.filter(|c| c.who == who && c.start == self.starts[i]);
                 let child = self.child(who, cut.map_or(0, |c| c.at));
-                self.running.push((who, start.clone(), child));
-                self.w.write(&format!("runs-{who}"), &start);
+                self.running.push((who, start, child));
             }
         }
         false

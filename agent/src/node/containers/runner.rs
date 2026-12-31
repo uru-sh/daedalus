@@ -236,6 +236,8 @@ pub struct Containers<M> {
     pub(super) answered: Option<BTreeSet<String>>,
     /// Those of them that do not since, by name.
     pub(super) missing: Vec<String>,
+    /// It had another size since Daedalus started.
+    pub(super) resized: bool,
     /// What was asked last could not be downloaded, because nobody answered.
     pub offline: bool,
 }
@@ -385,6 +387,7 @@ impl<M: Machine> Containers<M> {
             refused: None,
             answered: None,
             missing: Vec::new(),
+            resized: false,
             offline: false,
         }
     }

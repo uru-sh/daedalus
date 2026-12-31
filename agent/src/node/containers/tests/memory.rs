@@ -345,6 +345,48 @@ fn one_that_answered_before_and_does_not_after_it_is_named() {
     );
 }
 
+/// Less is asked for: a part that is turned off, or a newer version.
+#[test]
+fn it_gets_smaller_when_an_app_asks_for_less_and_once() {
+    let less = plan(&[("a", needs("a", 'a', 500)), ("b", needs("b", 'b', 300))]);
+    let f = both_run();
+    let mut r = f.runner();
+    assert_eq!(put(&mut r, &f, &less), (Ok(()), vec!["linux 2048".into()]));
+    holds_only(&f, &less, "with less");
+    assert_eq!(put(&mut r, &f, &less), (Ok(()), vec![]), "asked again");
+    // It does not start with less. Nobody is away for that twice.
+    let f = both_run();
+    f.0.borrow_mut().too_much = Some(0);
+    let mut r = f.runner();
+    assert_eq!(put(&mut r, &f, &less), (Ok(()), vec!["linux 2048".into()]));
+    assert_eq!(put(&mut r, &f, &less), (Ok(()), vec![]));
+}
+
+/// The power went after the change was kept: the same order makes it smaller,
+/// and no look does.
+#[test]
+fn a_cut_before_it_got_smaller_is_made_good_by_the_same_order() {
+    let off = goes::order(plan(&[]), &["b"], &[]);
+    let late = std::cell::Cell::new(0);
+    cut_everywhere(&both_run, &|f| f.runner().carry(&off).unwrap(), &|f, at| {
+        f.0.borrow_mut().did.clear();
+        let mut r = f.runner();
+        r.recover().unwrap();
+        r.keep().unwrap();
+        assert!(starts(f).is_empty(), "{at}: a look");
+        let gone = f.0.borrow().disk.current.as_ref().unwrap().apps.len() == 1;
+        r.carry(&off).unwrap();
+        let times = starts(f);
+        late.set(late.get() + usize::from(gone && !times.is_empty()));
+        assert_eq!(f.0.borrow().memory.as_ref().unwrap().now, 2048, "{at}");
+        holds_only(f, &small(), at);
+        r.carry(&off).unwrap();
+        f.runner().carry(&off).unwrap();
+        assert!(starts(f).is_empty(), "{at}: once");
+    });
+    assert!(late.get() > 3, "it was cut in between");
+}
+
 #[test]
 fn before_another_size_each_app_ends_before_its_database() {
     let f = mac();

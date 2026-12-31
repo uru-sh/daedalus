@@ -5,8 +5,8 @@
 //! for it, a minute or more.
 //!
 //! So it changes only for what a person was told of before: it grows for a
-//! change that asks for more than the apps that run, and gets smaller once an
-//! app has left. A look never changes it: apps that have less than they
+//! change that asks for more than the apps that run, and gets smaller after one
+//! that asks for less. A look never changes it: apps that have less than they
 //! ask for run in that, and the page says so (`short`).
 //!
 //! All of it is arithmetic: os/macos/ does what it says.
@@ -121,7 +121,10 @@ impl ContainersReport {
     /// asks for `mb` from now on.
     pub fn others_wait(&self, app: &str, mb: u64) -> bool {
         let had = self.had(app);
-        let waits = |m: &AppsMemory| m.grows(mb.saturating_sub(had.unwrap_or(0)));
+        let waits = |m: &AppsMemory| match had {
+            Some(had) if had > mb => m.shrinks(had - mb),
+            had => m.grows(mb - had.unwrap_or(0)),
+        };
         self.beside(app) && self.memory.as_ref().is_some_and(waits)
     }
 
@@ -228,6 +231,12 @@ impl<M: Machine> Containers<M> {
         Err(said)
     }
 
+    /// The change that was kept last asks for less than what ran before it.
+    pub(super) fn fell(&self) -> bool {
+        let need = |p: &Option<Plan>| p.as_ref().map_or(0, all_need);
+        need(&self.state.current) < need(&self.state.previous)
+    }
+
     /// The apps ask for less: the small Linux gets what they need, and those
     /// that answered are waited for. What fails here undoes nothing, and the
     /// next look goes on.
@@ -305,6 +314,7 @@ impl<M: Machine> Containers<M> {
         if self.answered.is_none() {
             self.who_answers();
         }
+        self.resized = true;
         let mut turns: Vec<Vec<String>> = Vec::new();
         for (id, app) in self.state.current.iter().flat_map(|p| &p.apps) {
             for (turn, (run, _)) in in_order(app).into_iter().rev().enumerate() {
@@ -419,6 +429,11 @@ mod tests {
         assert!(r.others_wait("c", 100) && !r.others_wait("c", 0));
         // One that is there: only what it asks for more.
         assert!(!r.others_wait("b", 2000) && r.others_wait("b", 2001));
+        // Or for less, where that is another size.
+        assert!(r.others_wait("b", 100));
+        r.memory.as_mut().unwrap().now = 2048;
+        assert!(!r.others_wait("b", 100), "it has the least");
+        r.memory.as_mut().unwrap().now = 3012;
         // One that is on its way counts once.
         let mut soon = r.clone();
         soon.memory.as_mut().unwrap().now = 3512;

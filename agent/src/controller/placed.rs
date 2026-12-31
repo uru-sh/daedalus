@@ -233,6 +233,7 @@ pub struct Placed {
     /// How it stands. A choice its computer did not hear yet is coming or
     /// leaving, and has no `next`.
     pub is: Is,
+    /// Of one that runs, what is still to come, or why it stopped lately.
     pub next: Option<String>,
     pub why: Option<Why>,
     /// Its data is there.
@@ -542,9 +543,16 @@ impl Places {
                 false => there.others_wait(app, r.memory),
             })
         };
+        // What an app that runs says of its last end.
+        let stopped = |on: &Computer, app: &str| {
+            let node = nodes.iter().find(|n| is(n, &on.key))?;
+            let apps = &node.status.as_ref()?.containers.as_ref()?.apps;
+            apps.iter().find(|a| a.id == app)?.stopped.clone()
+        };
         let row = |(app, r): (String, Row)| {
             let name = called(registry, &r.on);
             let (is, next, why) = self.stands(&app, &r);
+            let stopped = (is == Is::Runs).then(|| stopped(&r.on, &app)).flatten();
             Placed {
                 answers: r.said().clone(),
                 had: r.runs().then(|| r.answers.clone()),
@@ -553,7 +561,7 @@ impl Places {
                 computer_name: name.unwrap_or_else(|| r.on.name.clone()),
                 reached: line.as_ref().is_some_and(|l| l.held(&r.on.key.0).is_some()),
                 is,
-                next,
+                next: stopped.or(next),
                 why,
                 data: r.data,
                 deleting: !r.settled() && r.delete,

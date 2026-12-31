@@ -416,6 +416,12 @@ pub fn own(shared: &Shared, places: &Places) -> Result<OwnHome, String> {
         server: false,
         address: &address,
     });
+    for app in &mut home.apps {
+        let here = report.apps.iter().find(|a| a.id == app.id);
+        let stopped = here.and_then(|a| a.stopped.as_ref());
+        app.says
+            .extend(stopped.map(|s| s.trim_end_matches('.').into()));
+    }
     home.apps.extend(unread(&on, &runs, &address));
     Ok(home)
 }

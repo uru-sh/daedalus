@@ -642,7 +642,15 @@ Named on the terminal before it starts, and taken away by
 | *Once apps are allowed* | the account `uru-apps` with its range of user numbers, `/var/lib/uru-apps` | Apps run as that account, never as root, and nobody can sign in to it |
 | *Once models are installed* | `/opt/daedalus-agent/lemonade`, `/etc/systemd/system/lemond.service`, `/var/lib/lemonade` | Lemonade runs as an account systemd makes for it, never as root. It answers on port 13305: this computer alone, or in a home with a server the network too, where no firewall stops it |
 
-No firewall rule, no kernel setting and no line in a file of the system's.
+No firewall rule and no line in a file of the system's. One setting of the
+kernel, and only on a computer that has no swap at all: its memory is
+compressed (zram), by the system's own package `systemd-zram-generator` with
+the size that package chooses (half the memory, 4 GB at most). A person's own
+swap is left alone, so is a computer with Kubernetes, and `uninstall` turns ours
+off before the package goes. An agent that updates itself adds none of it: run
+the installer again. The small Linux on a Mac compresses nothing,
+nor does a kernel that cannot, such as the one Ubuntu 24.04 has for virtual
+machines.
 Run again, it brings the newest release and otherwise changes nothing; after
 a cut it finishes what was left half done.
 
@@ -837,6 +845,14 @@ what it was tried on.
   `memoryMb`) and the disk its images take, which their registry says. The
   disk is asked again before it starts. A Mac is asked for what its small Linux
   could have, not for what it has.
+- **An app ends at the memory it says**, and nothing of it goes to a disk. Where all that
+  swaps is compressed memory, it may have half as much again there; its own `swapMb`
+  wins. `/proc/swaps` is read once, at the start. When the whole
+  computer is full, the largest app goes first and the agent last (`OOMScoreAdjust`
+  in its unit; its containers go before all else, by `--oom-score-adj`, and on NixOS
+  every container has the same score). Podman starts the app again,
+  and for a day its page says that it ran out of memory and was started again. The
+  kernel's log says why it ended. A server on NixOS does not say so yet.
 - **Refused before anything is pulled**, by field: what a plan asks that this
   cannot do (a header that says who signed in, an isolated address, a
   database, mail, another app to wait for), a person's folder nobody has

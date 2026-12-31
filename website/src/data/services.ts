@@ -64,7 +64,6 @@ export const SERVICES: Service[] = [
   cat("healthchecks", "Healthchecks", "app", { module: "healthchecks" }),
   cat("wg-easy", "wg-easy", "sso", { module: "wg-easy" }),
   cat("factorio", "Factorio", "app", { module: "factorio" }),
-  cat("memos", "Memos", "app", { module: "memos", hidden: true }),
   cat("metube", "MeTube", "app", { hidden: true }),
   cat("intel-gpu", "Intel GPU exporter", "si", { module: "intel-gpu-exporter" }),
   cat("age-of-empires", "Age of Empires II", "app", { module: "aoe", hidden: true }),

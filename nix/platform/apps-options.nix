@@ -465,19 +465,10 @@ in
                 default = null;
                 example = 512;
                 description = ''
-                  Resident memory cap in MiB (`memory.max`). Also passed as
-                  `--memory-swap`, which is the LOWEST value podman accepts
-                  (it rejects `--memory-swap` below `--memory`).
-
-                  What that actually means here, because it is not what the
-                  docker flag names suggest: podman 5.7 + crun 1.24 write
-                  `--memory-swap` into `memory.swap.max` verbatim, without
-                  subtracting `--memory` the way the docker docs describe. So
-                  the cap is `N` of RAM plus up to `N` of swap — on a host
-                  that swaps to zram, that overflow is compressed RAM, not disk.
-                  Anonymous pages past `N` get pushed to zram; the OOM kill
-                  lands at `2N`. Leaving `--memory-swap` off is worse: podman
-                  defaults it to `2*memory`, i.e. a `3N` kill point.
+                  Memory cap in MiB (`memory.max`). Where all that swaps is
+                  compressed memory (`zramSwap`, no `swapDevices`) the app may
+                  have half as much again there; else none of it is swapped and
+                  it ends at the number (`lib/plan/memory.nix`).
 
                   Page cache counts toward `memory.max` but is reclaimed under
                   pressure rather than triggering a kill, so an app doing heavy

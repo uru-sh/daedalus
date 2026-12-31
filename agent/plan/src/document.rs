@@ -1012,7 +1012,7 @@ mod tests {
         let d = document(json!({"memoryMb": 512}), json!({}));
         assert_eq!(
             runner.check(&Plan::read(&d).unwrap()).unwrap_err(),
-            "plan for box: its runner (plain) cannot carry out apps.badge.signIn.as, apps.metube.runs.metube.limits. Nothing was started."
+            "plan for box: its runner (plain) cannot carry out apps.badge.runs.badge.limits, apps.badge.signIn.as, apps.metube.runs.metube.limits. Nothing was started."
         );
         assert_eq!(runner.prepared, 0);
         let d = document(Value::Null, json!({"devices": "a disc drive"}));

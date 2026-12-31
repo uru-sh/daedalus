@@ -50,6 +50,8 @@ After=network.target systemd-logind.service
 ExecStart=/usr/local/bin/$service inside
 Restart=always
 RestartSec=1
+# When memory is full an app ends, not what starts it again.
+OOMScoreAdjust=-900
 [Install]
 WantedBy=multi-user.target
 X

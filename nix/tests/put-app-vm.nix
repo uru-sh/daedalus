@@ -25,14 +25,18 @@
 }:
 let
   inherit (pkgs) lib;
+  tested = import ../platform/lib/tested-images.nix { inherit lib; } "linux-x64" (
+    lib.importJSON ../tested/list.json
+  );
+  # One of the tested list, by its name there: the amd64 build, the test runs on
+  # nothing else. Another version has another `hash`.
   image =
-    {
-      name,
-      tag,
-      digest,
-      hash,
-    }:
+    pin: hash:
     let
+      reference = tested.${pin};
+      at = lib.splitString "@" reference;
+      tag = lib.removePrefix "docker.io/" (lib.head at);
+      name = lib.head (lib.splitString ":" tag);
       dir =
         pkgs.runCommand "image-${baseNameOf name}"
           {
@@ -42,40 +46,16 @@ let
             outputHashAlgo = "sha256";
             outputHash = hash;
           }
-          "skopeo copy --insecure-policy --preserve-digests --tmpdir $TMPDIR docker://docker.io/${name}@${digest} dir:$out";
+          "skopeo copy --insecure-policy --preserve-digests --tmpdir $TMPDIR docker://docker.io/${name}@${lib.last at} dir:$out";
     in
     {
-      reference = "docker.io/${name}:${tag}@${digest}";
-      inherit dir;
-      push = "skopeo copy --insecure-policy --preserve-digests --dest-tls-verify=false dir:${dir} docker://localhost:5000/${name}:${tag}";
+      inherit reference dir;
+      push = "skopeo copy --insecure-policy --preserve-digests --dest-tls-verify=false dir:${dir} docker://localhost:5000/${tag}";
     };
-  # The amd64 half of each: the test runs on nothing else.
-  memos = image {
-    name = "neosmemo/memos";
-    tag = "26.11.3";
-    digest = "sha256:5466b9cc0b652b7f93bba3a3e5f4d77fd8552420c6e98ea07508a04d4bcef86a";
-    hash = "sha256-awCJbJhS9R8ugQzvdBWs/arDUf1BYOfEq5k5GW1LOkA=";
-  };
-  database = image {
-    name = "library/postgres";
-    tag = "18.7-alpine";
-    digest = "sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79";
-    hash = "sha256-S42d00/Gw9lHQk5g89Or6XuMB0O/lU+Ip3aIu6IfyPQ=";
-  };
+  memos = image "memos" "sha256-awCJbJhS9R8ugQzvdBWs/arDUf1BYOfEq5k5GW1LOkA=";
+  database = image "memos-database" "sha256-S42d00/Gw9lHQk5g89Or6XuMB0O/lU+Ip3aIu6IfyPQ=";
 
-  inherit
-    (host.extendModules {
-      modules = [
-        {
-          fleet.images = {
-            memos = memos.reference;
-            memos-database = database.reference;
-          };
-        }
-      ];
-    })
-    config
-    ;
+  inherit (host) config;
   machines = import ./machines-vm.nix { inherit pkgs config agent; };
 in
 # The other test of an app with a database takes its image from here.

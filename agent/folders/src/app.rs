@@ -498,6 +498,11 @@ impl Check<'_, '_> {
     fn run(&mut self, name: &str, r: &Run) {
         let a = self.app;
         let place = |word| ["runs", name, word];
+        // Ours are measured before they come: an app without an end can take
+        // the memory of all the others.
+        if self.r.from == crate::From::Daedalus && r.memory_mb.is_none() {
+            self.say(says::MISSING, &["runs", name], &[("word", &"memoryMb")]);
+        }
         let thing = a.thing_of(name);
         self.points(&a.things, "things", thing, &["runs", name]);
         for (id, to) in &r.folders {

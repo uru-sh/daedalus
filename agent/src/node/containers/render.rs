@@ -330,6 +330,8 @@ pub struct Rendered {
 
 /// What a run needs that is not in the plan.
 pub struct Here<'a> {
+    /// Whether what swaps here only compresses the memory.
+    pub compresses: bool,
     pub machine: &'a str,
     /// The home's time, for a run that sets none.
     pub timezone: Option<&'a str>,
@@ -342,6 +344,13 @@ pub struct Here<'a> {
     pub places: &'a Places,
     /// The app's secrets, by name: the lines of an env file.
     pub secrets: &'a BTreeMap<String, String>,
+}
+
+/// Memory and swap together. On a disk an app that swaps makes the whole
+/// computer slow before it ends, so it gets none; compressed memory costs a
+/// part of what it holds. Unsaid, podman would add as much again.
+fn with_swap(mb: u64, own: Option<u64>, here: &Here) -> u64 {
+    own.unwrap_or(if here.compresses { mb + mb / 2 } else { mb })
 }
 
 fn fill(a: &App, at: &str, v: &Filled, here: &Here) -> Result<String, String> {
@@ -381,6 +390,9 @@ pub fn run(app: &str, a: &App, name: &str, r: &Run, here: &Here) -> Result<Rende
         // is not used is not taken.
         "--security-opt=no-new-privileges",
         "--shm-size=1g",
+        // When this computer's memory is full, the largest app goes first, and
+        // never the service that started it.
+        "--oom-score-adj=500",
     ]
     .map(String::from)
     .to_vec();
@@ -444,9 +456,10 @@ pub fn run(app: &str, a: &App, name: &str, r: &Run, here: &Here) -> Result<Rende
     if let Some(l) = &r.limits {
         if let Some(mb) = l.memory_mb {
             put("memory", format!("{mb}m"));
-        }
-        if let Some(mb) = l.swap_mb {
-            put("memory-swap", format!("{mb}m"));
+            put(
+                "memory-swap",
+                format!("{}m", with_swap(mb, l.swap_mb, here)),
+            );
         }
         if let Some(n) = &l.cpus {
             put("cpus", n.to_string());

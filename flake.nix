@@ -146,6 +146,11 @@
           inherit (self.packages.${system}.vmtest-put-app) database;
           agent = self.packages.${system}.daedalus-agent;
         };
+        # One Postgres for several apps: what each sees, and what stops it.
+        vmtest-shared-postgres = import ./nix/tests/shared-postgres-vm.nix {
+          inherit pkgs;
+          inherit (self.packages.${system}.vmtest-put-app) database;
+        };
         # Daedalus on a clean Debian, and off it again.
         vmtest-remove = import ./nix/tests/remove-vm {
           inherit pkgs;

@@ -2,10 +2,15 @@ use super::*;
 use crate::node::containers::tested::on;
 use crate::node::containers::AppsMemory;
 
-/// Two of the ones every home offers and the list knows, whichever they are, in
-/// the order of a set. None in a tree whose folders were taken out.
+/// Two of the ones every home offers and the list knows, whichever they are, each
+/// of one part, in the order of a set. None in a tree whose folders were taken out.
 fn two() -> Option<[&'static str; 2]> {
-    let mut ids = can().filter(|s| s.on_server && s.own.is_none());
+    let (list, on) = (tested::list(), architecture(&this_computer()));
+    let one = |s: &&Starter| {
+        s.images(&list, on, &s.asked().none())
+            .is_some_and(|all| all.len() == 1)
+    };
+    let mut ids = can().filter(|s| s.on_server && s.own.is_none()).filter(one);
     let mut next = || ids.next().map(|s| s.id.as_str());
     Some([next()?, next()?])
 }

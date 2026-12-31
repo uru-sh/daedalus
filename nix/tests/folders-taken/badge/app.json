@@ -10,7 +10,7 @@
       "source": { "kind": "github", "at": "example/badge" }
     }
   },
-  "runs": { "badge": { "internet": true } },
+  "runs": { "badge": { "internet": true, "memoryMb": 128 } },
   "addresses": {
     "web": {
       "run": "badge",

@@ -96,8 +96,16 @@ struct World {
     no_init: bool,
     /// Processes that ended with nobody there to tell podman.
     dead: BTreeSet<usize>,
+    /// When each started, where a test says so: seconds since 1970.
+    started: BTreeMap<String, u64>,
     /// How often podman started each again, and how much later it is.
     again: BTreeMap<String, u32>,
+    /// How each ended, and when, in milliseconds; the newest last.
+    codes: BTreeMap<String, Vec<(u64, u8)>>,
+    /// The kernel's log.
+    kernel: String,
+    /// What swaps here only compresses the memory.
+    compresses: bool,
     later: u64,
     /// Images for another processor.
     foreign: BTreeSet<String>,
@@ -195,9 +203,29 @@ impl Fake {
             .map(|(n, b)| (n.clone(), (b.image.clone(), b.args.clone())))
             .collect()
     }
+    /// It ended so, long after anything here.
+    fn ended(&self, name: &str, codes: &[u8]) {
+        let all = (LONG_AFTER..).step_by(1000).zip(codes.iter().copied());
+        self.0.borrow_mut().codes.insert(name.into(), all.collect());
+    }
+    /// The same, and the kernel had just ended a process of it.
+    fn ran_out(&self, name: &str, codes: &[u8]) {
+        self.ended(name, codes);
+        let last = LONG_AFTER + 1000 * codes.len().saturating_sub(1) as u64;
+        self.0.borrow_mut().kernel = killed(last - 40);
+    }
     fn born(&self, name: &str) -> usize {
         self.0.borrow().boxes[name].born
     }
+}
+
+const LONG_AFTER: u64 = u64::MAX >> 16;
+
+/// The kernel's line of a container here, at that millisecond.
+fn killed(at: u64) -> String {
+    let id = "a".repeat(64);
+    let line = format!("oom-kill:x,task_memcg=/libpod-{id}.scope/container,task=x");
+    json!({"__REALTIME_TIMESTAMP": (at * 1000).to_string(), "MESSAGE": line}).to_string()
 }
 
 fn labels(args: &[String]) -> BTreeMap<String, String> {
@@ -221,7 +249,7 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
                 .iter()
                 .map(|(n, b)| {
                     let state = if b.running { "running" } else { "exited" };
-                    json!({"Names": [n], "Labels": b.labels, "State": state, "Id": "x", "Pid": b.born, "Restarts": w.again.get(n).copied().unwrap_or(0)})
+                    json!({"Names": [n], "Labels": b.labels, "State": state, "Id": "x", "Pid": b.born, "Restarts": w.again.get(n).copied().unwrap_or(0), "StartedAt": w.started.get(n).copied().unwrap_or(u64::from(u32::MAX) + b.born as u64) + u64::from(w.again.get(n).copied().unwrap_or(0))})
                 })
                 .chain(half)
                 .collect();
@@ -389,6 +417,21 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             w.boxes.remove(&last);
             Ok(String::new())
         }
+        ["container", "inspect", what, name] if what.contains("FinishedAt") => {
+            if !w.boxes.contains_key(name) {
+                return no("no such container");
+            }
+            let last = w.codes.get(name).and_then(|all| all.last());
+            Ok(format!("{} {}", "a".repeat(64), last.map_or(0, |l| l.0)))
+        }
+        ["events", "--stream=false", since, name, "--filter=event=died", format] => {
+            assert!(format.contains("ContainerExitCode"));
+            let since: f64 = since.strip_prefix("--since=").unwrap().parse().unwrap();
+            let name = name.strip_prefix("--filter=container=").unwrap();
+            let all = w.codes.get(name).into_iter().flatten();
+            let all = all.filter(|(at, _)| *at as f64 >= since * 1000.0);
+            Ok(all.map(|(_, code)| format!("{code}\n")).collect())
+        }
         ["container", "inspect", _, name] => {
             let Some(b) = w.boxes.get(name) else {
                 return no("no such container");
@@ -447,6 +490,9 @@ impl Machine for Fake {
     fn here(&mut self) -> checks::Here {
         let here = self.0.borrow().here.clone();
         here.unwrap_or_else(checks::Here::plenty)
+    }
+    fn compresses(&self) -> bool {
+        self.0.borrow().compresses
     }
     fn architecture(&self) -> &'static str {
         match self.0.borrow().arm {
@@ -532,6 +578,9 @@ impl Machine for Fake {
     }
     fn host_id(&mut self, inside: u32) -> Result<u32, String> {
         Ok(900 + inside)
+    }
+    fn kernel_log(&mut self, _: u64) -> String {
+        self.0.borrow().kernel.clone()
     }
     fn wrote(&mut self, _: &str) -> Result<String, String> {
         Ok("starting\nno way in with made\n\n".into())

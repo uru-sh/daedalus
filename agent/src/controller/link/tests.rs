@@ -26,6 +26,7 @@ use crate::link::{PREAUTH_PER_IP, UNKNOWN_ADDRESSES};
 use crate::node::link::{connect_once, hello_of, Cadence, Ended, Target};
 use crate::telemetry::Telemetry;
 
+mod apps;
 mod clear;
 mod older;
 
@@ -2861,4 +2862,19 @@ fn a_computer_that_slept_through_a_change_of_the_tools_gets_it_when_it_wakes() {
     ctl.registry.set_tools(Some(list("2.0.0", &["home"])));
     wait_for("an empty list", 5, || versions(&node) == Some(vec![]));
     node.stop();
+}
+
+/// It waits for a call and looks at nothing meanwhile, so what ends it has to
+/// call: also where it answers on every address.
+#[test]
+fn a_listener_ends_at_once_with_nobody_calling() {
+    for at in ["127.0.0.1:0", "0.0.0.0:0", "[::]:0"] {
+        let registry = Arc::new(Registry::new(events(), fast()));
+        let listener = listen(at.parse().unwrap(), &id(200), registry).unwrap();
+        let (at, from) = (listener.local_addr, Instant::now());
+        drop(listener);
+        assert!(from.elapsed() < Duration::from_millis(500), "{at}");
+        // Its thread is gone, and the port with it.
+        std::net::TcpListener::bind(at).unwrap();
+    }
 }

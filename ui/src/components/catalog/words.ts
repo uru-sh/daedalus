@@ -12,7 +12,6 @@ export function needWords(n: CatalogNeed): string {
 /** What it is, for what has no page of its own among the services. */
 const LINES: Record<string, string> = {
   tv: 'Jellyfin and what fills it',
-  memos: 'Short notes',
   meeting: 'Where two of your computers find each other by a code',
   shotter: 'Takes pictures of pages',
   yazio: 'What you ate',

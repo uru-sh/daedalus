@@ -13,6 +13,7 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use daedalus_plan::places::Places;
@@ -579,7 +580,21 @@ fn disk_id(source: &str) -> String {
     named.unwrap_or_else(|| source.into())
 }
 
+/// All that swaps is memory, compressed (`/proc/swaps`).
+fn only_zram(swaps: &str) -> bool {
+    let mut all = swaps.lines().skip(1).peekable();
+    all.peek().is_some() && all.all(|l| l.starts_with("/dev/zram"))
+}
+
 impl Machine for Podman {
+    fn compresses(&self) -> bool {
+        // Once: a container is made anew when the answer changes.
+        static FOUND: OnceLock<bool> = OnceLock::new();
+        *FOUND.get_or_init(|| {
+            std::fs::read_to_string("/proc/swaps").is_ok_and(|swaps| only_zram(&swaps))
+        })
+    }
+
     fn ready(&mut self) -> Result<Ready, String> {
         let info = self
             .podman(&["info".into(), "--format=json".into()], None, TOOL)
@@ -616,6 +631,8 @@ impl Machine for Podman {
         };
         let pulls = args.first().is_some_and(|a| a == "pull");
         let mut command = vec![podman.display().to_string(), "--log-level=error".into()];
+        // Podman would write them to the journal, which the apps' user cannot read.
+        command.push("--events-backend=file".into());
         command.extend(args);
         let ran = self.in_a_unit(&format!("{CALL}{id}"), &command, limit);
         if let Some(file) = handed {
@@ -681,6 +698,12 @@ impl Machine for Podman {
             .and_then(|t| range_of(&t))
             .ok_or("the apps' user has no IDs to give")?;
         Ok(from + inside - 1)
+    }
+
+    fn kernel_log(&mut self, since: u64) -> String {
+        let since = format!("--since=@{since}");
+        let args = ["--dmesg", "--output=json", "--no-pager", "--quiet", &since];
+        tool("journalctl", &args).unwrap_or_default()
     }
 
     fn wrote(&mut self, container: &str) -> Result<String, String> {
@@ -787,6 +810,21 @@ impl Machine for Podman {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_compressed_memory_is_no_disk() {
+        let of = |all: &[&str]| {
+            let rows = all
+                .iter()
+                .map(|at| format!("{at} partition 4194300 0 100\n"));
+            let head = "Filename Type Size Used Priority\n".to_string();
+            only_zram(&(head + &rows.collect::<String>()))
+        };
+        assert!(!of(&[]) && !only_zram(""));
+        assert!(of(&["/dev/zram0"]) && of(&["/dev/zram0", "/dev/zram1"]));
+        assert!(!of(&["/dev/zram0", "/swapfile"]) && !of(&["/dev/sda2", "/dev/zram0"]));
+        assert!(!of(&["/dev/sda2"]));
+    }
 
     #[test]
     fn the_first_free_range_is_past_everybody_s() {

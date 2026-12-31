@@ -2,9 +2,12 @@
 
 use std::collections::BTreeMap;
 
+use daedalus_plan::document::Runner;
 use serde::{Deserialize, Serialize};
 
-use super::{AppsMemory, ContainersLast};
+use super::runner::{Containers, Machine};
+use super::{copies, ends, full, needs_mb, notes, tested, AppsMemory, ContainersLast};
+use crate::node::checks;
 
 /// Apps on this machine, as its page and `containers status` show them.
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -70,6 +73,9 @@ pub struct ContainerApp {
     pub memory: u64,
     /// What it waits for before it starts, in a person's words.
     pub waiting: Option<String>,
+    /// Why it stopped lately, a sentence.
+    #[serde(default)]
+    pub stopped: Option<String>,
     /// What it runs without here, one sentence for each.
     #[serde(default)]
     pub without: Vec<String>,
@@ -145,4 +151,90 @@ impl ContainersReport {
         };
         self.problem.is_none() && self.apps.iter().all(up)
     }
+}
+
+/// What an app may still take, as it is said to the home.
+fn memory_free<M: Machine>(r: &mut Containers<M>) -> Option<u64> {
+    let kept = r.state.current.as_ref().map(|p| r.added(p).1);
+    let free = checks::free(&r.m.here(), kept.unwrap_or(0))?;
+    Some(free - free % checks::FREE_STEP)
+}
+
+/// What the runner holds, and how it is.
+pub(super) fn report<M: Machine>(
+    r: &mut Containers<M>,
+    problem: Option<String>,
+) -> ContainersReport {
+    let list = r.tested.clone();
+    let tested = tested::Tested(&list);
+    let mut out = ContainersReport {
+        on: true,
+        problem,
+        notes: notes(),
+        memory: r.memory(),
+        can_undo: r.state.previous.is_some(),
+        kept: r.kept(),
+        leaves: r.leaves(),
+        last: r.state.last.clone(),
+        memory_free: memory_free(r),
+        ..Default::default()
+    };
+    out.notes.extend(r.state.unread.clone());
+    out.notes
+        .extend(out.memory.as_ref().and_then(AppsMemory::short));
+    if let Some(why) = full(r) {
+        out.problem = Some(why);
+    }
+    let probes = r.current_probes();
+    let seen = match r.observe(&[], &probes, false) {
+        Ok(seen) => seen,
+        Err(e) => {
+            out.problem.get_or_insert(e);
+            return out;
+        }
+    };
+    let plan = r.state.current.clone();
+    for (id, a) in plan.iter().flat_map(|p| &p.apps) {
+        out.apps.push(ContainerApp {
+            id: id.clone(),
+            name: a.name.clone(),
+            number: plan.as_ref().and_then(|p| p.home_of(id)).unwrap_or(0),
+            version: tested.version(id, a),
+            newer: r.newer(id, a),
+            copy: r.copy_of(id).map(|c| ContainerCopy {
+                version: r.version_of(c),
+                bytes: c.bytes,
+                until: copies::until(c),
+            }),
+            memory: needs_mb(a),
+            waiting: r.waiting.get(id).cloned(),
+            stopped: r
+                .too_much(id, a)
+                .then(|| format!("It {} and was started again.", ends::TOO_MUCH)),
+            without: a.goes_without(),
+            runs: a
+                .runs
+                .iter()
+                .map(|(run, x)| ContainerRun {
+                    name: run.clone(),
+                    image: x.image.clone(),
+                    memory: x.limits.as_ref().and_then(|l| l.memory_mb),
+                    running: !seen.down.contains(&format!("{id}/{run}")),
+                })
+                .collect(),
+            addresses: a
+                .addresses
+                .iter()
+                .map(|(name, x)| {
+                    let probe = format!("apps.{id}.addresses.{name}");
+                    ContainerAddress {
+                        name: name.clone(),
+                        answers: !seen.silent.contains(&probe)
+                            && !seen.down.contains(&format!("{id}/{}", x.run)),
+                    }
+                })
+                .collect(),
+        });
+    }
+    out
 }

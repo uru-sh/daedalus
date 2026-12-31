@@ -22,7 +22,11 @@ reached: boolean,
  * How it stands. A choice its computer did not hear yet is coming or
  * leaving, and has no `next`.
  */
-is: Is, next: string | null, why: Why | null, 
+is: Is, 
+/**
+ * Of one that runs, what is still to come, or why it stopped lately.
+ */
+next: string | null, why: Why | null, 
 /**
  * Its data is there.
  */

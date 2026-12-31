@@ -1,0 +1,1 @@
+{ "kind": "new", "text": "On Ubuntu and Debian without swap, the installer compresses unused memory, so more apps fit. Run it again to get this. Uninstalling takes it away." }

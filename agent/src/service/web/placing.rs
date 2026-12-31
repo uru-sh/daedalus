@@ -24,7 +24,6 @@ use crate::node::containers::{needs_mb, ContainersReport, OthersStay};
 use anyhow::{ensure, Result};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_folders::home::not_held;
-use daedalus_plan::document::Plan;
 use daedalus_store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -324,10 +323,13 @@ fn places(
         (Some(p), Some(plan)) => p.is == Is::Runs && p.mark != mark(&plan, app),
         _ => false,
     };
-    let runs = |p: &Plan| p.apps[app].runs.values().any(|r| r.without_internet);
     let open = placed.as_ref().filter(|p| p.is == Is::Runs && !p.held);
-    let open = open.filter(|_| plan.as_ref().is_ok_and(runs));
-    let not_held = open.map(|p| not_held(entry.name(), &p.computer_name) + ".");
+    let not_held = open.zip(plan.as_ref().ok()).and_then(|(p, plan)| {
+        let runs = plan.apps[app].runs.iter();
+        let runs = runs.map(|(run, r)| (run, r.without_internet));
+        let says = not_held(entry.name(), &p.computer_name, runs);
+        (!says.is_empty()).then(|| says.join(". ") + ".")
+    });
     let only = entry.private().then_some(person);
     let its = plan.as_ref().ok().and_then(|p| p.apps.get(app));
     let memory = its.map_or(0, needs_mb);

@@ -13,6 +13,7 @@
   "runs": {
     "lamp": {
       "internet": true,
+      "memoryMb": 128,
       "folders": { "data": "/data" },
       "environment": { "ROWS": "@need.database.url@", "KEY": "@secret.key@" }
     }

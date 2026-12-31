@@ -121,8 +121,7 @@ fn an_app_says_itself_whether_another_computer_can_run_it() {
     // One that is only code runs nowhere: the computers read for it.
     let mut folders = Folders::read(std::iter::empty(), &Default::default()).manifests;
     folders.retain(|_, m| m["kind"] == "app");
-    can.retain(|id| !folders.contains_key(*id));
-    assert_eq!(can, ["memos"]);
+    assert!(can.iter().all(|id| folders.contains_key(*id)), "{can:?}");
     // One that is told who opens it runs only where the sign-in can tell it.
     for (id, app) in &folders {
         // The server asks its models itself.

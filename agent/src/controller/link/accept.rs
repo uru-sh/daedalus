@@ -1,7 +1,7 @@
 //! The listener and one connection: pre-auth, admission, the conversation
 //! (the module doc of `link::controller`).
 
-use std::net::{Ipv6Addr, SocketAddr, TcpListener};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::Arc;
@@ -56,7 +56,17 @@ pub struct Listener {
 impl Drop for Listener {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(t) = self.thread.take() {
+        // It waits for a call, so this is one. Without it (the address is
+        // gone from this computer) it is left to wait.
+        let mut at = self.local_addr;
+        if at.ip().is_unspecified() {
+            at.set_ip(match at {
+                SocketAddr::V4(_) => Ipv4Addr::LOCALHOST.into(),
+                SocketAddr::V6(_) => Ipv6Addr::LOCALHOST.into(),
+            });
+        }
+        let woken = TcpStream::connect_timeout(&at, Duration::from_secs(1)).is_ok();
+        if let Some(t) = self.thread.take().filter(|_| woken) {
             let _ = t.join();
         }
     }
@@ -75,9 +85,6 @@ pub fn listen(addr: SocketAddr, identity: &Identity, registry: Arc<Registry>) ->
 pub fn listen_with(addr: SocketAddr, keys: Arc<Keys>, registry: Arc<Registry>) -> Result<Listener> {
     let listener =
         TcpListener::bind(addr).with_context(|| format!("binding the link listener on {addr}"))?;
-    listener
-        .set_nonblocking(true)
-        .context("making the link listener non-blocking")?;
     let local_addr = listener.local_addr()?;
     let stop = Arc::new(AtomicBool::new(false));
     let fingerprint = keys.forward().fingerprint();
@@ -86,8 +93,12 @@ pub fn listen_with(addr: SocketAddr, keys: Arc<Keys>, registry: Arc<Registry>) -
         std::thread::Builder::new()
             .name("link-listener".into())
             .spawn(move || {
-                while !stop.load(Ordering::Relaxed) {
-                    match listener.accept() {
+                loop {
+                    let call = listener.accept();
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    match call {
                         Ok((sock, peer)) => {
                             // The pre-auth cap before a thread: past it, a
                             // socket costs a close, never a thread.
@@ -100,9 +111,6 @@ pub fn listen_with(addr: SocketAddr, keys: Arc<Keys>, registry: Arc<Registry>) -
                             let spawned =
                                 std::thread::Builder::new().name("link-conn".into()).spawn(
                                     move || {
-                                        if sock.set_nonblocking(false).is_err() {
-                                            return;
-                                        }
                                         let stopped = || stop.load(Ordering::Relaxed);
                                         let from = From::Tcp(peer);
                                         serve_connection(
@@ -118,9 +126,6 @@ pub fn listen_with(addr: SocketAddr, keys: Arc<Keys>, registry: Arc<Registry>) -
                             if let Err(e) = spawned {
                                 tracing::warn!(error = %e, "link: no thread for a connection");
                             }
-                        }
-                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                            std::thread::sleep(Duration::from_millis(100));
                         }
                         Err(e) => {
                             tracing::warn!(error = %e, "link: accept failed");

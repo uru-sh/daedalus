@@ -85,6 +85,8 @@ pub const WATCHES_TRAY: bool = false;
 /// what its jobs need — its data directory and its own binary directory
 /// writable (both outside what `ProtectSystem=full` makes read-only), the
 /// block devices for SMART, logind on the bus, every process in /proc.
+/// With the memory full it is the last to go, as SSH is: each app is started
+/// with a score of its own (node/containers/render.rs).
 pub fn service_unit(exe: &Path) -> String {
     format!(
         "[Unit]\n\
@@ -99,6 +101,7 @@ pub fn service_unit(exe: &Path) -> String {
          Restart=always\n\
          RestartSec=3\n\
          TimeoutStopSec=20\n\
+         OOMScoreAdjust=-900\n\
          UMask=0022\n\
          NoNewPrivileges=yes\n\
          ProtectSystem=full\n\
@@ -665,6 +668,7 @@ ExecStart="/opt/daedalus-agent/bin/daedalus-agent" run
 Restart=always
 RestartSec=3
 TimeoutStopSec=20
+OOMScoreAdjust=-900
 UMask=0022
 NoNewPrivileges=yes
 ProtectSystem=full

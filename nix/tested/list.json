@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "made": "2026-12-29T22:22:28Z",
+  "made": "2026-12-30T15:38:11Z",
   "things": {
     "calibre-web": {
       "builds": {
@@ -166,6 +166,48 @@
       ],
       "version": "3"
     },
+    "memos": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:6edbfe9cdaf8c9e5cfc5f090c6c8b971443867ee429b8fd066adfe353932c9ba",
+          "size": 29007506
+        },
+        "linux-x64": {
+          "digest": "sha256:5466b9cc0b652b7f93bba3a3e5f4d77fd8552420c6e98ea07508a04d4bcef86a",
+          "size": 30628977
+        }
+      },
+      "from": "docker.io/neosmemo/memos:26.11.3",
+      "notes": {
+        "all": "https://github.com/usememos/memos/releases/tag/26.11.3",
+        "before": [
+          "SSO and the instance URL: If --instance-url is set, it must be the address people sign in at: same scheme, host, and port. Sign-in through SSO and linking an identity fail with redirect_uri must be /auth/callback when the browser's address differs. Before upgrading, check the instance URL and that the identity provider's registered redirect URI is /auth/callback. Instances without an instance URL behave as before. (SSO redirect URI)"
+        ],
+        "new": [
+          "Tag suggestions: With a text generation provider configured, Suggest tags with AI in the composer proposes tags for a draft and prefers the tags you already…",
+          "Spaces: A Space has one timeline that shows every member's readable memos, newest first.",
+          "Places and account: The sidebar title lists Home, Explore, and every Space in one menu that closes when you choose a place.",
+          "Memo actions: Right-click a memo card to open its More menu at the pointer, even when the card's header has scrolled out of view."
+        ],
+        "of": 24
+      },
+      "version": "26.11.3"
+    },
+    "memos-database": {
+      "builds": {
+        "linux-arm64": {
+          "digest": "sha256:b9b4c4309aca6f72bd8a820ebfd61a03fe45a1362d54c79e79aa11145ecf1fd1",
+          "size": 120766763
+        },
+        "linux-x64": {
+          "digest": "sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79",
+          "size": 123022093
+        }
+      },
+      "comesFrom": "18.0",
+      "from": "docker.io/library/postgres:18.7-alpine",
+      "version": "18.7-alpine"
+    },
     "metube": {
       "builds": {
         "linux-arm64": {
@@ -290,5 +332,5 @@
       "version": "3.6.3"
     }
   },
-  "until": "2027-03-28"
+  "until": "2027-03-30"
 }

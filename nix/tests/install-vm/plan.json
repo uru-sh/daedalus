@@ -13,20 +13,21 @@
       },
       "runs": {
         "database": {
-          "image": "docker.io/library/postgres:18.7-alpine@sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79",
+          "image": "@memos-database@",
           "environment": {"POSTGRES_USER": "memos", "POSTGRES_DB": "memos", "POSTGRES_PASSWORD": "only-in-this-test"},
           "mounts": [{"folder": "rows", "target": "/var/lib/postgresql"}],
           "ready": {"port": 5432},
           "stopSeconds": 60
         },
         "memos": {
-          "image": "docker.io/neosmemo/memos:26.11.3@sha256:5466b9cc0b652b7f93bba3a3e5f4d77fd8552420c6e98ea07508a04d4bcef86a",
+          "image": "@memos@",
           "environment": {
             "MEMOS_DRIVER": "postgres",
             "MEMOS_DSN": "postgresql://memos:only-in-this-test@memos-database:5432/memos?sslmode=disable"
           },
           "mounts": [{"folder": "files", "target": "/var/opt/memos"}],
-          "dependsOn": ["database"]
+          "dependsOn": ["database"],
+          "limits": {"memoryMb": 512}
         }
       },
       "addresses": {"web": {"run": "memos", "port": 5230, "health": "/healthz"}},

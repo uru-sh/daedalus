@@ -83,6 +83,155 @@ fn a_disk_that_fills_under_what_runs_is_said_and_forgotten() {
     assert_eq!(report(&mut r, None).problem, None);
 }
 
+/// Memory has one end, of swap too; and a full computer ends an app first.
+#[test]
+fn an_app_gets_the_memory_it_says_and_no_more() {
+    let f = Fake::new();
+    let mut a = hungry("a", '1', 64);
+    run(&f, &plan(&[("a", a.clone())])).unwrap();
+    let has = |arg: &str| f.running()["daedalus-a.web"].1.iter().any(|x| x == arg);
+    assert!(has("--memory=64m") && has("--memory-swap=64m"));
+    assert!(has("--oom-score-adj=500"));
+    // Where only compressed memory swaps, half as much again.
+    f.0.borrow_mut().compresses = true;
+    run(&f, &plan(&[("a", a.clone())])).unwrap();
+    assert!(has("--memory=64m") && has("--memory-swap=96m"));
+    // Its own word wins.
+    a["runs"]["web"]["limits"]["swapMb"] = json!(80);
+    run(&f, &plan(&[("a", a)])).unwrap();
+    assert!(has("--memory=64m") && has("--memory-swap=80m"));
+}
+
+#[test]
+fn an_end_for_want_of_memory_is_said_for_a_day() {
+    let f = one_runs(|_| {});
+    let web = "daedalus-a.web";
+    let mut r = f.runner();
+    let stopped = |r: &mut Containers<Fake>| report(r, None).apps[0].stopped.clone();
+    assert_eq!(stopped(&mut r), None);
+    // Another end is not one of these.
+    f.0.borrow_mut().again.insert(web.into(), 1);
+    assert_eq!(stopped(&mut r), None);
+    let ends = |codes: &[u8], again: u32| {
+        f.ran_out(web, codes);
+        let mut w = f.0.borrow_mut();
+        w.again.insert(web.into(), again);
+    };
+    ends(&[7, 137], 2);
+    let why = "It ran out of memory and was started again.";
+    assert_eq!(stopped(&mut r).as_deref(), Some(why));
+    // Podman is asked once for each start.
+    let asked = || {
+        let w = f.0.borrow();
+        w.did.iter().filter(|c| c.contains("FinishedAt")).count()
+    };
+    let before = asked();
+    assert_eq!(stopped(&mut r).as_deref(), Some(why));
+    assert_eq!(asked(), before);
+    f.0.borrow_mut().later = 25 * 60 * 60;
+    assert_eq!(stopped(&mut r), None);
+    // A later end for another reason, and one that nobody
+    // wrote down before the computer started, are not said.
+    ends(&[137, 7], 3);
+    assert_eq!(stopped(&mut r), None);
+    ends(&[], 4);
+    assert_eq!(stopped(&mut r), None);
+}
+
+#[test]
+fn a_part_that_keeps_ending_says_why_only_when_it_is_known() {
+    for (codes, why) in [([7, 137], ": it ran out of memory"), ([137, 7], "")] {
+        let f = one_runs(|_| {});
+        let web = "daedalus-a.web";
+        let mut r = f.runner();
+        r.keep().unwrap();
+        f.ran_out(web, &codes);
+        f.0.borrow_mut().again.insert(web.into(), 9);
+        r.keep().unwrap();
+        let said = format!("Its part \"web\" keeps stopping{why}. It is tried again every minute.");
+        assert_eq!(r.waiting["a"], said);
+        // The next look, five seconds later: the container is gone by now.
+        r.keep().unwrap();
+        assert_eq!(r.waiting["a"], said, "at the next look");
+    }
+}
+
+/// The day is counted from the end itself, also by an agent that came later.
+#[test]
+fn an_end_keeps_its_day_when_the_agent_starts_again() {
+    let f = one_runs(|_| {});
+    let web = "daedalus-a.web";
+    let day = 24 * 60 * 60;
+    f.ran_out(web, &[137]);
+    let started = crate::who::now() - day + 60 * 60;
+    f.0.borrow_mut().started.insert(web.into(), started);
+    // This computer is on for longer than that.
+    let on = 10 * day;
+    f.0.borrow_mut().later = on;
+    let mut r = f.runner();
+    assert!(report(&mut r, None).apps[0].stopped.is_some());
+    f.0.borrow_mut().later = on + 2 * 60 * 60;
+    assert_eq!(report(&mut r, None).apps[0].stopped, None);
+}
+
+/// Whoever opens it meanwhile reads the same reason.
+#[test]
+fn a_visitor_reads_why_it_is_away() {
+    let f = Fake::new();
+    let mut a = app("a", '1');
+    a["route"] = json!({"address": "web", "name": "a.localhost"});
+    run(&f, &plan(&[("a", a)])).unwrap();
+    let web = "daedalus-a.web";
+    let mut r = f.runner();
+    let mut not = || {
+        let now = report(&mut r, None);
+        opens(&r, Some(&now)).remove(0).not
+    };
+    assert_eq!(not(), None);
+    f.0.borrow_mut().boxes.get_mut(web).unwrap().running = false;
+    let said = "It stopped. It is being started again.";
+    assert_eq!(not().as_deref(), Some(said));
+    f.ran_out(web, &[137]);
+    f.0.borrow_mut().again.insert(web.into(), 1);
+    let said = "It ran out of memory. It is being started again.";
+    assert_eq!(not().as_deref(), Some(said));
+}
+
+#[test]
+fn a_start_that_fails_for_want_of_memory_says_so() {
+    let f = Fake::new();
+    let web = "daedalus-a.web";
+    f.0.borrow_mut().broken.insert(image('d'));
+    f.ran_out(web, &[137]);
+    let why = run(&f, &plan(&[("a", app("a", 'd'))])).unwrap_err();
+    assert!(
+        why.contains("apps.a.runs.web stops as soon as it starts: it ran out of memory"),
+        "{why}"
+    );
+}
+
+/// An end is held against the kernel's line of just before it.
+#[test]
+fn the_kernel_says_which_end_was_for_want_of_memory() {
+    let web = "daedalus-a.web";
+    let end = crate::who::now() * 1000;
+    let said = |ends: &[(u64, u8)], at: u64| {
+        let f = one_runs(|_| {});
+        f.0.borrow_mut().kernel = killed(at);
+        f.0.borrow_mut().codes.insert(web.into(), ends.into());
+        f.0.borrow_mut().started.insert(web.into(), end / 1000);
+        report(&mut f.runner(), None).apps[0].stopped.is_some()
+    };
+    assert!(said(&[(end, 137)], end - 40));
+    // It was ended by somebody's hand, and before that a part of it by the kernel.
+    assert!(!said(&[(end, 137)], end - 60_000));
+    // The kernel's line is of the end before this one.
+    assert!(!said(&[(end - 2000, 137), (end, 137)], end - 2040));
+    assert!(said(&[(end - 2000, 137), (end, 137)], end - 40));
+    // It went on, and ended by itself.
+    assert!(!said(&[(end, 7)], end - 40));
+}
+
 /// Podman still says it runs, and starting it does nothing: it is made anew.
 #[test]
 fn a_part_whose_process_is_gone_is_seen_and_made_again() {

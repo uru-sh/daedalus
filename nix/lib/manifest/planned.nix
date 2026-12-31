@@ -41,6 +41,7 @@ lib.mkMerge [
       mkSecretRender
       pkgs
       ;
+    memory = import ../plan/memory.nix config;
     mailPassword = config.sops.secrets."mail-relay-password".path;
     database = fleet.appDatabases.${id}.envFile;
     attached =

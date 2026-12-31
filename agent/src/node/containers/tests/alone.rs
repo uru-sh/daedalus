@@ -91,6 +91,7 @@ impl Alone {
             newer: None,
             copy: None,
             waiting: None,
+            stopped: None,
             without: vec![],
             runs: vec![],
             addresses: vec![],

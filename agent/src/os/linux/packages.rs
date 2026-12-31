@@ -24,6 +24,8 @@ use crate::remove::{list, Goes};
 use crate::util::{write_atomic, Access};
 
 const NEEDS: &str = concat!(daedalus_names::service!(), "-needs");
+/// What compresses the memory of a computer without swap (install.sh).
+const ZRAM: &str = "systemd-zram-generator";
 
 /// What goes and what stays: the same for the words before and for the deed.
 /// On the disk until the whole removal is done (`list::TAKING`).
@@ -111,7 +113,15 @@ pub fn gone() -> Result<(), Why> {
         c.args(["manual", "podman"]);
         let _ = both(c, SHORT);
     }
+    let compressed = plan.goes.iter().any(|p| bare(p) == ZRAM);
+    if compressed {
+        expand().map_err(Why::Failed)?;
+    }
     dpkg(&["--remove"], &plan.goes).map_err(Why::Failed)?;
+    if compressed {
+        // Its units are made anew by a program that is gone.
+        let _ = systemctl(&["daemon-reload"]);
+    }
     // Their settings, which the system keeps for a next time.
     let mut left = plan.all.clone();
     left.retain(|p| !plan.changed.contains(p) && status(p) == "config-files");
@@ -123,6 +133,31 @@ pub fn gone() -> Result<(), Why> {
         [] => Ok(()),
         stays => Err(Why::Theirs(stays.join("; "))),
     }
+}
+
+/// The memory is no longer compressed: while the package is there, which
+/// gives the memory back.
+fn expand() -> Result<(), String> {
+    let ours = || systemctl(&["is-active", "--quiet", "dev-zram0.swap"]);
+    if !ours() {
+        return Ok(());
+    }
+    let _ = systemctl(&["stop", "dev-zram0.swap"]);
+    if ours() {
+        return Err(
+            "there is no room to take what is compressed back into memory; \
+                    close something large, and remove Daedalus again"
+                .into(),
+        );
+    }
+    let _ = systemctl(&["stop", "systemd-zram-setup@zram0.service"]);
+    Ok(())
+}
+
+fn systemctl(args: &[&str]) -> bool {
+    let mut c = program("systemctl");
+    c.args(args);
+    both(c, LONG).is_some_and(|ran| ran.ok)
 }
 
 fn plan() -> Result<Plan, String> {

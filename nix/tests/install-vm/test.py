@@ -17,7 +17,8 @@ INSTALL = f"curl -fsSL http://{HOME_AT}:8000/install.sh"
 PASSWORD = "a long enough passphrase"
 MODEL = "Tiny-Test-Model-GGUF"
 WHO = "uru-apps"
-ROWS = "/var/lib/uru-apps/apps/memos/rows"
+APP = "memos"
+ROWS = f"/var/lib/uru-apps/apps/{APP}/rows"
 cookie = None
 machines = []
 here = threading.local()
@@ -177,7 +178,45 @@ def podman(words):
 
 
 def sql(m, words):
-    return m.succeed(podman(f"exec daedalus-memos.database psql -U memos -d memos -tAc {shlex.quote(words)}")).strip()
+    return m.succeed(podman(f"exec daedalus-{APP}.database psql -U memos -d memos -tAc {shlex.quote(words)}")).strip()
+
+
+def swaps(m):
+    return m.succeed("swapon --show=NAME --noheadings").split()
+
+
+def out_of_memory(m, system):
+    """The kernel ends a process of the app, then a hand ends the app, and then
+    the kernel does: only the last is said, by the agent itself."""
+    name = f"daedalus-{APP}.{APP}"
+
+    def of(what):
+        return m.succeed(podman(f"container inspect --format={{{{.State.{what}}}}} {name}")).strip()
+
+    def said():
+        return "ran out of memory" in m.succeed("daedalus-agent containers status")
+
+    first = of("Pid")
+    assert not said()
+    m.fail(podman(f"exec {name} tail /dev/zero"))
+    m.succeed("dmesg | grep -q 'oom-kill:.*task=tail'")
+    m.sleep(10)
+    assert of("Pid") == first and not said()
+    m.succeed(f"kill -KILL {first}")
+    m.sleep(10)
+    opens(m)
+    second = of("Pid")
+    # Podman's own word is of the first of these, or none at all.
+    print(system, "killed by hand; podman says", of("ExitCode"), of("OOMKilled"))
+    assert second != first and not said()
+    # All its room is taken away. Four megabytes were enough for one whose memory
+    # was already in the compressed swap.
+    m.succeed(f"group=/sys/fs/cgroup$(cut -d: -f3 /proc/{second}/cgroup); group=${{group%/container}}; "
+              "echo 0 >$group/memory.swap.max; echo 0 >$group/memory.max")
+    m.wait_until_succeeds("daedalus-agent containers status | grep -F 'It ran out of memory and was started again.'", timeout=90)
+    print(system, "ran out of memory; podman says", of("OOMKilled"))
+    assert of("Pid") != second
+    opens(m)
 
 
 def opens(m):
@@ -230,6 +269,10 @@ def case_whole(system, image, key):
     print(said)
     assert "Daedalus puts this on the computer" in said and "podman" in said
     well(m)
+    # It had no swap: its memory is compressed, where its kernel can. Ubuntu 24.04's
+    # for virtual machines cannot (linux-modules-extra has it).
+    zram = ["/dev/zram0"] if system != "ubuntu-24.04" else []
+    assert swaps(m) == zram, swaps(m)
     id = let_in()
 
     print(system, "again: nothing changes")
@@ -248,6 +291,9 @@ def case_whole(system, image, key):
     print(m.succeed("daedalus-agent containers apply /var/tmp/plan.json 2>&1", timeout=900))
     opens(m)
     sql(m, "create table the_test as select 42 as n")
+    may = m.succeed(podman("container inspect --format={{.HostConfig.MemorySwap}} daedalus-" + APP + "." + APP))
+    assert int(may) == (768 if zram else 512) << 20, may
+    out_of_memory(m, system)
     # Nobody runs a container as root.
     m.fail("pgrep -u root conmon")
     assert m.succeed(f"ps -o user:32= -C memos | sort -u").split() != ["root"]
@@ -278,6 +324,7 @@ def case_whole(system, image, key):
     m.shutdown()
     up(m)
     connected(id)
+    assert swaps(m) == zram, swaps(m)
     opens(m)
     assert sql(m, "select n from the_test") == "42"
     m.wait_until_succeeds("curl -sf http://127.0.0.1:13305/api/v1/health", timeout=120)
@@ -303,6 +350,7 @@ def case_whole(system, image, key):
 
         print(system, "taken off: the computer is as it was")
         print(m.succeed("daedalus-agent uninstall everything --sure 2>&1"))
+        assert swaps(m) == [], swaps(m)
         m.succeed("bash /var/tmp/list.sh /var/tmp/looks/after",
                   # How much went by is no difference.
                   "sed -i -E 's/packets [0-9]+ bytes [0-9]+//' /var/tmp/looks/*/firewall")

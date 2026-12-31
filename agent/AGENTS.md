@@ -24,6 +24,15 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
 - **An app that says it needs no internet does not start where `ip` (iproute2) is missing**, and says so.
   The Mac's small Linux has it from the image after `mac-linux-v3` on.
+- **A container gets the agent's own score for a full memory** unless it is given one. The agent's says
+  "never", so every container has to say its own (`src/node/containers/render.rs`).
+- **Podman's `OOMKilled` is not asked.** It stays true until the container is made again, also after a
+  process of the app was killed and the app went on, and Ubuntu 24.04 (podman 4.9.3, conmon 2.1.10)
+  never sets it. The newest `died` event has to have exit code 137, and the kernel's log to name the
+  container just before (`oom-kill:… task_memcg=…libpod-<id>`). Its time is the journal's: the
+  kernel's own clock drifts, and stands still while a laptop sleeps.
+- **`uru-apps` cannot read the journal**, where podman writes events by default: every call says
+  `--events-backend=file`.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided

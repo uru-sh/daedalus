@@ -393,6 +393,31 @@ fn another_answer_goes_the_way_of_more_and_of_less() {
     holds_only(&f, &no, "a yes that was refused");
 }
 
+/// The Linux starts again for one app: why another one stopped is still said,
+/// until that one itself is changed.
+#[test]
+fn why_an_app_stopped_is_said_after_another_size() {
+    let f = mac();
+    let mut r = f.runner();
+    put(&mut r, &f, &small()).0.unwrap();
+    let web = "daedalus-a.web";
+    f.ran_out(web, &[137]);
+    f.0.borrow_mut().again.insert(web.into(), 1);
+    let said = |r: &mut Containers<Fake>| report(r, None).apps[0].stopped.is_some();
+    assert!(said(&mut r));
+    // The log of the kernel that ended it goes with that start.
+    f.0.borrow_mut().kernel.clear();
+    assert_eq!(
+        put(&mut r, &f, &both()),
+        (Ok(()), vec!["linux 3012".into()])
+    );
+    assert!(said(&mut r));
+    let mut more = both();
+    more.apps.extend(plan(&[("a", needs("a", 'a', 600))]).apps);
+    put(&mut r, &f, &more).0.unwrap();
+    assert!(!said(&mut r), "it has more now");
+}
+
 /// The power went after the change was kept: the same order makes it smaller,
 /// and no look does.
 #[test]

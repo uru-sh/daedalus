@@ -211,6 +211,7 @@ function App({
             v: <Address of={a} />,
             sub:
               problem ??
+              runs?.stopped ??
               'In the browser of any computer with Daedalus, at home and away. On a phone, in the Daedalus app.',
           },
           ...(open

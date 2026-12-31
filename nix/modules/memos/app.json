@@ -1,0 +1,67 @@
+{
+  "version": 6,
+  "id": "memos",
+  "name": "Memos",
+  "about": "Short notes, written in a moment and found again.",
+  "category": "work",
+  "things": {
+    "memos": {
+      "from": { "kind": "image", "at": "docker.io/neosmemo/memos" },
+      "source": { "kind": "github", "at": "usememos/memos" }
+    },
+    "database": {
+      "from": { "kind": "image", "at": "docker.io/library/postgres" },
+      "source": { "kind": "image", "at": "docker.io/library/postgres" }
+    }
+  },
+  "runs": {
+    "memos": {
+      "internet": true,
+      "folders": { "files": "/var/opt/memos" },
+      "environment": {
+        "MEMOS_DRIVER": "postgres",
+        "MEMOS_DSN": "postgresql://memos:@secret.database@@@part.database.host@:5432/memos?sslmode=disable",
+        "MEMOS_INSTANCE_URL": "@app.url@"
+      },
+      "dependsOn": ["database"],
+      "memoryMb": 512
+    },
+    "database": {
+      "internet": false,
+      "folders": { "rows": "/var/lib/postgresql" },
+      "environment": {
+        "POSTGRES_USER": "memos",
+        "POSTGRES_DB": "memos",
+        "POSTGRES_PASSWORD": "@secret.database@"
+      },
+      "arguments": [
+        "-c", "shared_buffers=32MB",
+        "-c", "max_connections=60",
+        "-c", "io_method=sync",
+        "-c", "jit=off",
+        "-c", "wal_level=minimal",
+        "-c", "max_wal_senders=0",
+        "-c", "max_logical_replication_workers=0",
+        "-c", "max_worker_processes=2",
+        "-c", "max_parallel_workers=0",
+        "-c", "max_parallel_workers_per_gather=0",
+        "-c", "autovacuum_max_workers=1",
+        "-c", "autovacuum_worker_slots=1",
+        "-c", "maintenance_work_mem=32MB",
+        "-c", "max_wal_size=256MB",
+        "-c", "huge_pages=off"
+      ],
+      "ready": { "port": 5432 },
+      "memoryMb": 256,
+      "stopSeconds": 60
+    }
+  },
+  "folders": {
+    "files": { "keeps": "state", "uid": 10001 },
+    "rows": { "keeps": "state", "uid": 70 }
+  },
+  "addresses": {
+    "web": { "run": "memos", "port": 5230, "health": "/healthz", "signIn": "home" }
+  },
+  "secrets": { "database": {} }
+}

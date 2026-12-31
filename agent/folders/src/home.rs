@@ -56,13 +56,8 @@ impl Entry {
     /// That one or more of its parts say they need no internet and have it all
     /// the same, `at` a home or a computer that does not hold them back.
     pub fn not_held(&self, at: &str) -> Vec<String> {
-        let runs = &self.app.runs;
-        let without = runs.iter().filter(|(_, r)| !r.internet);
-        let mut who: Vec<_> = without.map(|(run, _)| format!("The part {run}")).collect();
-        if !who.is_empty() && who.len() == runs.len() {
-            who = vec![self.app.name.clone()];
-        }
-        who.iter().map(|name| not_held(name, at)).collect()
+        let runs = self.app.runs.iter();
+        not_held(&self.app.name, at, runs.map(|(run, r)| (run, !r.internet)))
     }
 
     /// Nobody said which version works.
@@ -71,9 +66,21 @@ impl Entry {
     }
 }
 
-/// It says it needs no internet, and `at` lets it have it.
-pub fn not_held(name: &str, at: &str) -> String {
-    says::NOT_HELD.with(&[("name", &name), ("at", &at)])
+/// Those of its parts that need no internet and have it `at` a home or a
+/// computer, a sentence each; one for the app where all of them are.
+pub fn not_held<'a>(
+    name: &str,
+    at: &str,
+    runs: impl ExactSizeIterator<Item = (&'a String, bool)>,
+) -> Vec<String> {
+    let all = runs.len();
+    let without = runs.filter(|(_, without)| *without);
+    let mut who: Vec<_> = without.map(|(run, _)| format!("The part {run}")).collect();
+    if !who.is_empty() && who.len() == all {
+        who = vec![name.into()];
+    }
+    let says = |name: &String| says::NOT_HELD.with(&[("name", &name), ("at", &at)]);
+    who.iter().map(says).collect()
 }
 
 /// A page that is the app's own, or a group's.

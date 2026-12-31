@@ -50,6 +50,9 @@ let
     genisoimage -quiet -J -r -V cidata -o $out seed
   '';
   removal = ../remove-vm/list.sh;
+  tested = import ../../platform/lib/tested-images.nix { inherit lib; } "linux-x64" (
+    lib.importJSON ../../tested/list.json
+  );
 in
 (pkgs.testers.runNixOSTest {
   name = "install";
@@ -110,7 +113,9 @@ in
         IMAGES = lib.mapAttrs (_: i: "${pkgs.fetchurl i}") images;
         NOWHERE = lib.splitString " " nowhere;
         SEED = "${seed}";
-        PLAN = builtins.readFile ./plan.json;
+        PLAN = lib.replaceStrings [ "@memos@" "@memos-database@" ] [ tested.memos tested.memos-database ] (
+          builtins.readFile ./plan.json
+        );
         # The list the test of the removal compares; it is that test's.
         LIST = if builtins.pathExists removal then builtins.readFile removal else "";
       }

@@ -16,6 +16,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         number: 1,
         memory: 0,
         waiting: None,
+        stopped: None,
         without: vec![],
         runs: vec![],
         addresses: vec![],
@@ -301,10 +302,12 @@ fn an_app_that_was_put_there_before_it_could_be_held_back_says_so() {
         at.unwrap().not_held.unwrap_or_default()
     };
     let open = " says it needs no internet. studio does not hold it back yet.";
-    assert!(says(&shut, Is::Runs, false).ends_with(open));
+    // Its database never needs any, so only that is said where the rest does.
+    let database = format!("The part database{open}");
+    assert_eq!(says(&catalog(), Is::Runs, false), database);
+    assert_eq!(says(&shut, Is::Runs, false), format!("Memos{open}"));
     assert_eq!(says(&shut, Is::Runs, true), "");
     assert_eq!(says(&shut, Is::Off, false), "");
-    assert_eq!(says(&catalog(), Is::Runs, false), "");
 }
 
 #[test]

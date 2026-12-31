@@ -1,9 +1,9 @@
 {
   "version": 3,
-  "id": "memos",
+  "id": "notes",
   "kind": "app",
-  "name": "Memos",
-  "icon": "icon-memos.svg",
+  "name": "Notes",
+  "icon": "icon-notes.svg",
   "settings": {
     "authGroups": {"type": "stringList", "scope": "box", "label": "Groups allowed through the login gate", "default": ["admins"]}
   },
@@ -12,24 +12,24 @@
     "http": {"offer": "door", "version": 1, "missing": "block", "reason": "It is a page."}
   },
   "resources": {
-    "files": {"kind": "state", "uid": 10001, "gid": 10001, "target": "/var/opt/memos"},
+    "files": {"kind": "state", "uid": 10001, "gid": 10001, "target": "/var/opt/notes"},
     "rows": {"kind": "state", "uid": 70, "gid": 70, "target": "/var/lib/postgresql"}
   },
   "components": {
-    "server": {"project": "usememos/memos", "repository": "docker.io/neosmemo/memos", "pin": "memos"},
-    "database": {"project": "postgres/postgres", "repository": "docker.io/library/postgres", "pin": "memos-database"}
+    "server": {"project": "somebody/notes", "repository": "docker.io/somebody/notes", "pin": "notes"},
+    "database": {"project": "postgres/postgres", "repository": "docker.io/library/postgres", "pin": "notes-database"}
   },
   "secrets": {
     "database": {"source": "generated", "variable": "POSTGRES_PASSWORD"}
   },
   "runs": {
-    "memos": {
+    "notes": {
       "component": "server",
       "mounts": ["files"],
       "environment": {
-        "MEMOS_DRIVER": "postgres",
-        "MEMOS_DSN": "postgresql://memos:@secret.database@@@part.database.host@:5432/memos?sslmode=disable",
-        "MEMOS_INSTANCE_URL": "@app.url@"
+        "NOTES_DRIVER": "postgres",
+        "NOTES_DSN": "postgresql://notes:@secret.database@@@part.database.host@:5432/notes?sslmode=disable",
+        "NOTES_INSTANCE_URL": "@app.url@"
       },
       "dependsOn": ["database"],
       "limits": {"memoryMb": 512}
@@ -37,7 +37,7 @@
     "database": {
       "component": "database",
       "mounts": ["rows"],
-      "environment": {"POSTGRES_USER": "memos", "POSTGRES_DB": "memos"},
+      "environment": {"POSTGRES_USER": "notes", "POSTGRES_DB": "notes"},
       "secrets": ["database"],
       "ready": {"port": 5432},
       "stopSeconds": 60,
@@ -46,7 +46,7 @@
   },
   "services": {
     "web": {
-      "run": "memos",
+      "run": "notes",
       "port": 5230,
       "healthPath": "/healthz",
       "reach": "home",

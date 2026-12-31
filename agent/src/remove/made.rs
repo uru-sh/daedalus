@@ -100,6 +100,7 @@ const MADE: &[(&str, usize, &str)] = &[
         21,
         "apps-running apps-made-again apps-data apps-account shared",
     ),
+    ("src/os/exchange.rs", 1, "data"),
     ("src/os/linux/inside.rs", 1, "apps-data"),
     ("src/os/linux/packages.rs", 1, "data"),
     (
@@ -121,7 +122,7 @@ const MADE: &[(&str, usize, &str)] = &[
     ("src/os/macos/runner.rs", 6, "runners runners-user jobs"),
     ("src/os/macos/telemetry/run.rs", 1, "= it is only read"),
     ("src/os/neighbours.rs", 1, "sockets"),
-    ("src/os/unix.rs", 5, "sockets data"),
+    ("src/os/unix.rs", 4, "sockets data"),
     ("src/os/windows/acl.rs", 1, "logs"),
     ("src/os/windows/jobs.rs", 5, "user"),
     ("src/os/windows/lemonade.rs", 1, "logs user"),

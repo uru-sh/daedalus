@@ -1,5 +1,4 @@
 import type { ComputerVerdict, Concern } from '../host/controller/generated'
-import type { Tile } from '../lib/home-tiles'
 import type { NodeRow } from '../lib/repo/nodes'
 
 // What the frame and Home say of the controller's answers, in the words of the new look.
@@ -47,12 +46,6 @@ export function computersOf(
       }),
   ]
 }
-
-/** How many apps run, and how many do not answer. One that is switched off is neither. */
-export const tally = (tiles: readonly Tile[]) => ({
-  running: tiles.filter((t) => t.href !== null && !t.down).length,
-  down: tiles.filter((t) => t.down).length,
-})
 
 /** What is wrong as one sentence that names what it is about. */
 export function fault({ name, says }: Pick<Concern, 'name' | 'says'>): string {

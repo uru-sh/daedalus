@@ -23,7 +23,7 @@ import { many } from '../facts'
 import { Level } from '../graph'
 import { amount } from '../home-computers'
 import { LEADS, Open } from '../part'
-import { useTiles } from '../reads'
+import { useApps } from '../reads'
 import { Does, Models, namesOf, Phones, Quiet } from './below'
 import {
   type How,
@@ -129,7 +129,7 @@ function useHomeLine(d: MachinesData | null | undefined): Line {
   const { value: memory } = useMemory()
   const pools = usePools()
   const { value: here } = useHere()
-  const { tiles } = useTiles(modules)
+  const listed = useApps(modules)
   const total = pools.value?.pools.reduce((n, p) => n + p.sizeBytes, 0) ?? 0
   const used = pools.value?.pools.reduce((n, p) => n + p.allocBytes, 0) ?? 0
   const how = howIs(
@@ -146,7 +146,7 @@ function useHomeLine(d: MachinesData | null | undefined): Line {
     server: true,
     how: how.on ? how : { ...how, says: how.word },
     room: total > 0 ? { used, total } : pools.value === null && !pools.failed ? undefined : null,
-    apps: tiles?.filter((t) => t.href !== null).length ?? 0,
+    apps: listed?.filter((a) => a.on === null && a.is === 'runs').length ?? 0,
     models: 0,
     processor: host?.cpuPct ?? null,
     memory:

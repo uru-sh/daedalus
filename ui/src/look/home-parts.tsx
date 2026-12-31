@@ -43,7 +43,7 @@ export function Apps() {
           )}
           {tiles !== null && tiles.length > FEW && (
             <button type="button" aria-expanded={all} className={ALL} onClick={() => setAll(!all)}>
-              {all ? 'Fewer' : `All ${String(tiles.length)}`}
+              {all ? 'Fewer' : 'All you can open'}
             </button>
           )}
         </>

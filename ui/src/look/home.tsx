@@ -7,13 +7,13 @@ import type { Verdict } from '../host/controller/generated'
 import { useLink } from '../lib/client/link'
 import { cn } from '../lib/cn'
 import { concernTo } from '../lib/home'
-import type { Tile } from '../lib/home-tiles'
 import { FaceOf } from './face'
-import { type Computer, fault, many, tally } from './facts'
+import { fault, many } from './facts'
 import { Computers } from './home-computers'
 import { Apps, Lately, Load, Playing } from './home-parts'
 import { All, LEADS, LINES, Open, Part } from './part'
-import { useComputers, useTiles, useVerdict, useWaiting } from './reads'
+import { useApps, useComputers, useVerdict, useWaiting } from './reads'
+import { tally } from './running'
 
 // Home in the new look: the picture, one sentence of how everything is, what needs the person, their
 // apps, the computers and what happened.
@@ -21,11 +21,9 @@ import { useComputers, useTiles, useVerdict, useWaiting } from './reads'
 const Picture = lazy(() => import('./scene').then((m) => ({ default: m.Picture })))
 
 export function LookHome() {
-  const modules = useModules()
   const { at } = useLink()
   const { value: verdict, failed } = useVerdict()
   const { computers, failed: unknown } = useComputers()
-  const { tiles } = useTiles(modules)
   const head = useRef<HTMLDivElement>(null)
   const away = at === 'away'
   const concerns = verdict?.home.concerns ?? []
@@ -48,7 +46,7 @@ export function LookHome() {
           >
             Home
           </h1>
-          <How {...{ verdict, failed, away, tiles, computers }} />
+          <How {...{ verdict, failed, away }} />
         </div>
       </header>
       <div className="relative max-w-[1400px]">
@@ -70,17 +68,15 @@ function How({
   verdict,
   failed,
   away,
-  tiles,
 }: {
   verdict: Verdict | null
   failed: boolean
   away: boolean
-  tiles: readonly Tile[] | null
-  computers: readonly Computer[] | null
 }) {
   const { value: waiting } = useWaiting()
+  const apps = useApps(useModules())
   const LINE = 'mt-3 mb-0 text-[16px] leading-6'
-  const soon = (verdict === null && !failed) || tiles === null
+  const soon = (verdict === null && !failed) || apps === null
   useWait(soon)
   if (away)
     return (
@@ -94,14 +90,14 @@ function How({
     )
   if (verdict === null && failed)
     return <p className={LINE}>How everything is could not be read now.</p>
-  if (soon || verdict === null || tiles === null)
+  if (soon || verdict === null || apps === null)
     return (
       <div role="status" aria-label="Looking" className="mt-[18px] grid gap-[10px]">
         <Open w={176} h={12} />
         <Open w={148} h={12} />
       </div>
     )
-  const { running, down } = tally(tiles)
+  const { running, down } = tally(apps)
   const { concerns } = verdict.home
   const things = waiting?.things ?? []
   const updates = things.find((t) => t.kind === 'updates')

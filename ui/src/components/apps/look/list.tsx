@@ -1,18 +1,18 @@
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, useMemo, useRef } from 'react'
-import { GROUPS, type GroupId, groupsOf, isGroup, type Says } from '../../../lib/app-groups'
+import { GROUPS, type GroupId, groupsOf, isGroup } from '../../../lib/app-groups'
 import { client } from '../../../lib/client'
 import { cn } from '../../../lib/cn'
 import { folderOf } from '../../../lib/folders'
 import { homeComputer } from '../../../lib/home-computer'
-import { markOf } from '../../../lib/marks'
 import type { ModuleSwitch } from '../../../lib/module-switch'
 import { AppPicture } from '../../../look/dots'
 import { many } from '../../../look/facts'
-import { idOf, pictureOf } from '../../../look/mark'
 import { NAMED } from '../../../look/menu'
 import { ALL, Open, Part } from '../../../look/part'
+import { everyApp, tally } from '../../../look/running'
 import { useEdges } from '../../edges'
+import { useVerdict } from '../../home/reads'
 import { FrontBoards } from '../../modules/app-boards'
 import { elsewhere, says as stands } from '../../placed/says'
 import { usePlaced } from '../../placed/use-placed'
@@ -52,6 +52,12 @@ export function LookApps({
   const [view, setView] = useView()
   const { placed } = usePlaced()
   const home = homeComputer()
+  const verdict = useVerdict().value
+  const listed = useMemo(
+    () => everyApp(list, switches, all.modules, verdict, placed),
+    [list, switches, all.modules, verdict, placed],
+  )
+  const of = new Map(listed.map((a) => [a.key, a]))
 
   const mine: Thing[] = [
     ...own.map(
@@ -63,7 +69,7 @@ export function LookApps({
         where: home,
         says: said(a),
         href: a.stage === 'off' || a.isNew ? null : `https://${a.hostname}`,
-        picture: (size) => <AppPicture id={a.name} name={a.name} size={size} />,
+        picture: (size) => <AppPicture id={a.name} name={a.name} whose="own" size={size} />,
         shot: a.shot === null ? null : client.picture(`deploy-shot/${a.name}?v=${a.shot}`),
       }),
     ),
@@ -89,11 +95,9 @@ export function LookApps({
     name: s.name,
     about: line(s),
     where: home,
-    says: s.state,
+    says: of.get(s.id)?.is === 'down' ? { dot: 'bad', says: 'Down' } : s.state,
     href: s.href,
-    picture: (size) => (
-      <AppPicture id={pictureOf(idOf(markOf(s.id, s.logo) ?? s.id))} name={s.name} size={size} />
-    ),
+    picture: (size) => <AppPicture id={of.get(s.id)?.picture ?? s.id} name={s.name} size={size} />,
     shot: null,
   }))
   const others = placed.filter(elsewhere).map((p): Thing & { group: GroupId } => {
@@ -125,15 +129,8 @@ export function LookApps({
     for (const { group: g } of [...all.services, ...others]) n.set(g, (n.get(g) ?? 0) + 1)
     return n
   }, [list, all.services, others])
-  const total = [...counts.values()].reduce((a, b) => a + b, 0)
-  const works = ({ says }: { says: Says | null }) => says === null || says.says !== 'Off'
-  const quiet = all.services.filter((s) => s.state?.dot === 'bad')
-  const running =
-    total -
-    list.apps.filter((a) => a.stage === 'off' || a.isNew).length -
-    all.services.filter((s) => !works({ says: s.state })).length -
-    quiet.length -
-    placed.filter((p) => elsewhere(p) && p.now !== 'runs').length
+  const quiet = listed.filter((a) => a.is === 'down')
+  const { running } = tally(listed)
   const at = new Set([home, ...placed.filter(elsewhere).map((p) => p.computerName)]).size
 
   const shown = (g: GroupId): Thing[] => (g === 'yours' ? mine : rest.filter((t) => t.group === g))
@@ -174,7 +171,7 @@ export function LookApps({
         group={group}
         groups={groupsOf(all.modules)}
         counts={counts}
-        total={total}
+        total={listed.length}
         end={
           <>
             {pick}

@@ -10,13 +10,16 @@ import { homeComputer } from '../lib/home-computer'
 import { type Tile, tilesOf } from '../lib/home-tiles'
 import type { ModuleManifest } from '../lib/modules/manifest'
 import { fetchMachineNodesFn } from '../server/machines'
-import { computersOf, tally } from './facts'
+import { fetchPlacedAppsFn } from '../server/placing'
+import { computersOf } from './facts'
 import type { MenuId } from './menu'
+import { everyApp, tally } from './running'
 
 // What the menu and Home read together: each asked once for both.
 
 const useList = live(fetchList, 60_000)
 const useNodes = live(fetchMachineNodesFn, 60_000)
+const usePlaced = live(fetchPlacedAppsFn, 60_000)
 
 export { useActivity, useList, useNodes, useVerdict, useWaiting }
 
@@ -26,6 +29,20 @@ const silent = (verdict: Verdict | null, { owner }: Tile): boolean =>
   verdict?.services.some(
     (s) => s.status === 'down' && s.owner.kind === owner.kind && s.owner.id === owner.id,
   ) === true
+
+/** Every app of the home and which run, null before the first answer: the one count there is. */
+export function useApps(modules: readonly ModuleManifest[]) {
+  const { value: read } = useList()
+  const { value: verdict } = useVerdict()
+  const { value: placed, failed } = usePlaced()
+  return useMemo(
+    () =>
+      read === null || (placed === null && !failed)
+        ? null
+        : everyApp(read[0], read[1], modules, verdict, placed ?? []),
+    [read, verdict, placed, failed, modules],
+  )
+}
 
 /** Every app with an address, in the order of the map; null before the first answer. */
 export function useTiles(modules: readonly ModuleManifest[]) {
@@ -66,12 +83,12 @@ export type Count = { n: number; bad?: string } | undefined
 /** The number at the right of each line of the menu; none before it was read, and none for nothing. */
 export function useCounts(): Record<Exclude<MenuId, 'home' | 'activity' | 'settings'>, Count> {
   const modules = useModules()
-  const { tiles } = useTiles(modules)
+  const listed = useApps(modules)
   const { computers } = useComputers()
   const { value: verdict } = useVerdict()
   const { value: waiting } = useWaiting()
   const some = (n: number): Count => (n === 0 ? undefined : { n })
-  const apps = tiles === null ? null : tally(tiles)
+  const apps = listed === null ? null : tally(listed)
   const silent = (computers ?? []).filter((c) => c.says === 'No answer').length
   const concerns = verdict?.home.concerns.length ?? 0
   const things = waiting?.things ?? []

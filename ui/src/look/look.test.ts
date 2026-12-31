@@ -1,11 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import type { ComputerVerdict } from '../host/controller/generated'
-import type { Tile } from '../lib/home-tiles'
 import { RUNS } from '../lib/marks'
 import type { NodeRow } from '../lib/repo/nodes'
 import { firstOf, hasPicture } from './dots'
-import { computersOf, fault, tally } from './facts'
+import { computersOf, fault } from './facts'
 import { bayer } from './graph'
 import { amount } from './home-computers'
 import { idOf, pictureOf } from './mark'
@@ -93,16 +92,6 @@ it('has a window for each computer: dark asleep or silent, and none for a phone'
     ['pc', 'No answer', false],
   ])
   expect(computersOf('Attic', false, [], [])[0]?.on).toBe(false)
-})
-
-it('counts what runs and what does not', () => {
-  const owner = { kind: 'module', id: 'a', name: 'A' } as const
-  const tiles: Tile[] = [
-    { owner, href: 'https://a', down: false },
-    { owner, href: 'https://b', down: true },
-    { owner, href: null, down: false },
-  ]
-  expect(tally(tiles)).toEqual({ running: 1, down: 1 })
 })
 
 it.each([

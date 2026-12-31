@@ -27,7 +27,8 @@ const BIG = files(
     [
       '../../../nix/{modules,providers}/**/*.dots.txt',
       '../../../look/icons/accounts/*.dots.txt',
-      '!**/*.small.dots.txt',
+      // Written out from here: `!**/` would begin at ui/ and leave the small ones in.
+      '!../../../{nix,look}/**/*.small.dots.txt',
     ],
     { query: '?raw', import: 'default', eager: true },
   ),

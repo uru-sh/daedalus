@@ -3,21 +3,21 @@ import { useNow } from '../../components/poll'
 import { MadeOf } from '../../components/server/made-of'
 import { useBroke, useDisks, useHost, usePools } from '../../components/server/reads'
 import { page } from '../../components/server/to'
+import { appTo, serviceTo } from '../../components/shell/open'
 import { useModules } from '../../components/tab-status'
 import { Button } from '../../components/ui/button'
 import { Parts } from '../../components/viz'
 import { cn } from '../../lib/cn'
 import { bytes, num, pct } from '../../lib/format'
-import { ownerTo, timeOf, whenOf } from '../../lib/home'
-import { allPages } from '../../lib/places'
+import { timeOf, whenOf } from '../../lib/home'
 import { FULL, poolName } from '../../lib/pools'
 import { useRestart } from '../../modules/system/view/use-restart'
-import { OwnerPicture } from '../face'
+import { AppPicture } from '../dots'
 import { FailedPart } from '../failed'
 import { Graph, Level } from '../graph'
 import { amount } from '../home-computers'
 import { All, LINES, Open, Part } from '../part'
-import { useTiles, useVerdict } from '../reads'
+import { useApps, useVerdict } from '../reads'
 import { BIG, LEFT, RIGHT, SIDES } from './bits'
 import { fills, usual } from './facts'
 import { HomeHead } from './head'
@@ -300,38 +300,35 @@ const DISK =
   'grid min-h-11 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_130px] items-center gap-x-3.5 py-2 text-ui max-rail:grid-cols-[minmax(0,1fr)_auto] max-rail:gap-y-2 max-rail:py-3'
 const DISK_LINE = 'flex min-h-11 items-center justify-between gap-5 py-2 text-ui'
 
+/** What runs on it, one picture each. */
 function AppsOnIt() {
   const modules = useModules()
-  const { tiles } = useTiles(modules)
-  const all = allPages(modules).find((p) => p.key === 'apps:apps')
-  if (tiles === null || tiles.length === 0) return null
+  const apps = useApps(modules)?.filter((a) => a.on === null && a.is !== 'off') ?? []
+  if (apps.length === 0) return null
   return (
     <Part
       title="Apps on it"
       place="computers/home#Apps on it"
-      aside={all && <All to={all.to}>{`All ${num(tiles.length)}`}</All>}
+      aside={<All to={{ to: '/apps', search: {} }}>All apps</All>}
     >
       <ul className="m-0 mt-4 flex list-none flex-wrap gap-x-[22px] gap-y-4 p-0">
-        {tiles.map(({ owner, down, href }) => {
-          const to = ownerTo(owner, modules)
-          const says = `${owner.name}${down ? ', does not answer' : ''}`
-          const face = (
-            <OwnerPicture owner={owner} className={cn((down || href === null) && 'opacity-45')} />
-          )
+        {apps.map((a) => {
+          const says = `${a.name}${a.is === 'down' ? ', does not answer' : ''}`
           return (
-            <li key={`${owner.kind} ${owner.id}`}>
-              {to === null ? (
-                <span title={says}>{face}</span>
-              ) : (
-                <Link
-                  {...to}
-                  title={says}
-                  aria-label={says}
-                  className="relative block text-foreground after:absolute after:-inset-1.5"
-                >
-                  {face}
-                </Link>
-              )}
+            <li key={a.key}>
+              <Link
+                {...(a.kind === 'own' ? appTo(a.id) : serviceTo(a.id))}
+                title={says}
+                aria-label={says}
+                className="relative block text-foreground after:absolute after:-inset-1.5"
+              >
+                <AppPicture
+                  id={a.picture}
+                  name={a.name}
+                  {...(a.kind === 'own' ? { whose: 'own' as const } : {})}
+                  className={cn(a.is === 'down' && 'opacity-45')}
+                />
+              </Link>
             </li>
           )
         })}

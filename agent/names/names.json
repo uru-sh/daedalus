@@ -16,5 +16,16 @@
   "macService": "me.toscanini.daedalus-agent",
   "macApp": "me.toscanini.daedalus-agent-tray",
   "appleTeam": "H8M3SN9RDZ",
-  "phone": "com.santiagotoscanini.daedalus"
+  "phone": "com.santiagotoscanini.daedalus",
+  "newApp": "Uru",
+  "newFolder": "Uru",
+  "newService": "uru",
+  "newWindow": "uru-window",
+  "newRepo": "uru-sh/uru",
+  "newSite": "uru.sh",
+  "newMeet": "hello.uru.sh",
+  "newMeeting": "meet.uru.sh",
+  "newTap": "uru-sh/tap",
+  "newTapRepo": "uru-sh/homebrew-tap",
+  "newMacService": "sh.uru.service"
 }

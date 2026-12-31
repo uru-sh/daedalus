@@ -182,6 +182,11 @@ fn constants() -> String {
             format!("'{}'", env!("CARGO_PKG_VERSION")),
         ),
         (
+            "The release that moves a computer to its new name; null until there is one. One from before it is asked for no other (controller/roster/bridge.rs).",
+            "BRIDGE: string | null",
+            crate::controller::roster::bridge::BRIDGE.map_or("null".into(), |b| format!("'{b}'")),
+        ),
+        (
             "The port a lemonade answers on unless its policy names another (providers/lemonade.rs).",
             "LEMONADE_DEFAULT_PORT",
             crate::node::providers::LEMONADE_DEFAULT_PORT.to_string(),

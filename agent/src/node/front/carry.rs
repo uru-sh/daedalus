@@ -108,14 +108,28 @@ fn told_by_the_front(name: &str) -> bool {
     let name = name.to_ascii_lowercase().replace('_', "-");
     let ours = [
         "forwarded",
+        "x-forwarded",
         "x-real-ip",
+        "client-ip",
         "x-client-ip",
         "x-cluster-client-ip",
         "true-client-ip",
         "cdn-loop",
+        "x-original-url",
+        "x-rewrite-url",
         HEADER,
     ];
-    name.starts_with("x-forwarded-") || name.starts_with("cf-") || ours.contains(&name.as_str())
+    // Of Cloudflare, and what a sign-in before an app says of who came.
+    let begin = [
+        "x-forwarded-",
+        "cf-",
+        "remote-",
+        "x-remote-",
+        "x-webauth-",
+        "x-auth-request-",
+        "x-authentik-",
+    ];
+    begin.iter().any(|b| name.starts_with(b)) || ours.contains(&name.as_str())
 }
 
 /// Whether `name=value` is the cookie of our own page.

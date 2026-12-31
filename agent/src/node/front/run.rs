@@ -222,7 +222,7 @@ impl Doors {
             for app in new {
                 if let Some(port) = now.kept.port_of(&app) {
                     now.kept.network.insert(app, Switch { on: None, port });
-                    self.front.keep(&now.kept);
+                    let _ = self.front.keep(&mut now);
                 }
             }
             let any = now.home.is_some() || !now.here.is_empty() || !now.kept.there.is_empty();
@@ -373,9 +373,11 @@ fn run(shared: &Shared, mut doors: Doors, dir: &Path, stop: Shutdown) {
     }
     loop {
         doors.look();
+        front.keep_what_waits();
         #[cfg(target_os = "macos")]
         super::hosts::say(&labels(&front));
         if stop.wait(LOOK) {
+            front.stop();
             return;
         }
     }

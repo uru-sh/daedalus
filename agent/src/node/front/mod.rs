@@ -220,6 +220,10 @@ struct Now {
     /// The visits from the internet that were let in, and the last one's number.
     guests: Vec<public::Guest>,
     guest: u64,
+    /// What is kept is not on the disk yet: tried again at each look.
+    waits: bool,
+    /// The front is over, and lets nobody in from the internet.
+    stopped: bool,
 }
 
 pub struct Front {
@@ -323,7 +327,9 @@ impl Front {
 
     /// The apps of this computer, as they are now.
     pub fn here(&self, apps: Vec<App>) {
-        self.now.lock_ok().here = apps;
+        let mut now = self.now.lock_ok();
+        now.here = apps;
+        now.ask_again();
     }
 
     /// These apps are closed, and why, until `here` says otherwise.
@@ -374,13 +380,24 @@ impl Front {
         let mut now = self.now.lock_ok();
         if now.kept.there != apps {
             now.kept.there = apps;
-            self.keep(&now.kept);
+            let _ = self.keep(&mut now);
         }
     }
 
-    fn keep(&self, kept: &Kept) {
-        if let Err(e) = self.write(kept) {
-            tracing::warn!(error = %e, "front: not kept");
+    /// What counts already, kept; or it waits, and is tried again.
+    fn keep(&self, now: &mut Now) -> io::Result<()> {
+        let kept = self.write(&now.kept);
+        if let Some(e) = kept.as_ref().err().filter(|_| !now.waits) {
+            tracing::warn!(error = %e, "front: not kept yet");
+        }
+        now.waits = kept.is_err();
+        kept
+    }
+
+    fn keep_what_waits(&self) {
+        let mut now = self.now.lock_ok();
+        if now.waits {
+            let _ = self.keep(&mut now);
         }
     }
 
@@ -399,7 +416,7 @@ impl Front {
         let port = now.kept.port_of(app).ok_or("no port is free for it")?;
         let switch = Switch { on: Some(on), port };
         now.kept.network.insert(app.into(), switch);
-        self.keep(&now.kept);
+        let _ = self.keep(&mut now);
         Ok(())
     }
 

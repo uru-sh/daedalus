@@ -1,5 +1,6 @@
 //! Whoever knocks from the internet (../public.rs). What they may try, written
-//! before the code, each with its test below, and from 7 on in public/stays.rs:
+//! before the code, each with its test below, from 7 on in public/stays.rs, and
+//! with more of 9 and 10 in public/ends.rs and public/fills.rs:
 //!
 //! 1. **Come in by another way**: over the socket from another account of this
 //!    computer, as root, or as nobody the system can name; or by a name of the
@@ -22,15 +23,21 @@
 //!    the way.
 //! 8. **Use somebody's browser**: a page, form or WebSocket of another site or of
 //!    another name under the same domain; a way out to another site after our page.
-//! 9. **Stay**: after the address was closed or its key changed; after a restart.
+//! 9. **Stay**: after the address was closed or its key changed; after a restart;
+//!     after the app was removed, or open to a key no longer, or under another
+//!     name, and when it comes back; with a cookie that renews itself.
 //! 10. **Fill the house**: many who say nothing, many who send slowly or without
-//!     end, forms without end.
+//!     end, forms without end, for a name that nobody has too; from another
+//!     account of this computer; a head full of cookies; one app's guests in the
+//!     places of another's.
 //!
 //! And what has to pass: streams, WebSockets, a large upload.
 
 use super::super::public::COOKIE;
 use super::*;
 
+mod ends;
+mod fills;
 mod stays;
 
 const NAME: &str = "photos.example.org";
@@ -167,8 +174,12 @@ fn only_the_tunnel_s_own_account_is_heard() {
         None,
     ] {
         let mut to = knock_as(&o.front, caller.clone());
-        to.write_all(text.as_bytes()).unwrap();
-        o.refuses(&format!("{caller:?}"), &read(to));
+        // It may be over before this is written.
+        let _ = to.write_all(text.as_bytes());
+        let mut said = Vec::new();
+        let _ = to.read_to_end(&mut said);
+        assert!(said.is_empty(), "{caller:?}");
+        assert!(o.photos.asked.try_recv().is_err());
     }
     o.takes("the tunnel", &o.send(&text));
 }
@@ -183,7 +194,7 @@ fn the_socket_is_there_while_an_address_is_open() {
     std::fs::create_dir_all(&dir).unwrap();
     let photos = app("photos");
     let own = Peer::Uid(crate::os::own_uid().unwrap());
-    for (allowed, number) in [(own, 200), (Peer::Uid(4_000_000), 403)] {
+    for (allowed, says) in [(own, "HTTP/1.1 200 "), (Peer::Uid(4_000_000), "")] {
         let mut f = Front::new(Ways {
             caller: Box::new(|_, _| None),
             allowed: Box::new(Allowed::default),
@@ -206,10 +217,13 @@ fn the_socket_is_there_while_an_address_is_open() {
         assert_eq!(f.report().problem, None);
         let mut to = UnixStream::connect(&at).unwrap();
         let text = from(NAME, "GET /", &format!("X-Door-Key: {key}\r\n"));
-        to.write_all(text.as_bytes()).unwrap();
+        let _ = to.write_all(text.as_bytes());
         let mut said = String::new();
-        to.read_to_string(&mut said).unwrap();
-        assert!(said.starts_with(&format!("HTTP/1.1 {number} ")), "{said}");
+        let _ = to.read_to_string(&mut said);
+        assert!(
+            said.starts_with(says) && said.is_empty() == says.is_empty(),
+            "{said}"
+        );
         f.close_address("photos").unwrap();
         doors.look();
         assert!(UnixStream::connect(&at).is_err());
@@ -565,6 +579,9 @@ fn the_app_hears_what_we_say_of_a_visitor_and_not_what_they_do() {
         X-Real-IP: 127.0.0.5\r\nX_Real_IP: 127.0.0.5\r\nX-Client-IP: 127.0.0.6\r\nTrue-Client-IP: 127.0.0.7\r\n\
         X-Cluster-Client-IP: 127.0.0.8\r\nCF-Visitor: evil\r\nCF-Ray: evil\r\nCF_IPCountry: evil\r\n\
         Cf-Access-Authenticated-User-Email: admin\r\nCDN-Loop: evil\r\n\
+        Remote-User: admin\r\nRemote_User: admin\r\nRemote-Groups: admin\r\nX-Remote-User: admin\r\n\
+        X-WEBAUTH-USER: admin\r\nX-Authentik-Username: admin\r\nX-Auth-Request-Email: admin\r\n\
+        X-Forwarded: for=127.0.0.9\r\nClient-IP: 127.0.0.9\r\nX-Original-URL: /evil\r\nX-Rewrite-URL: /evil\r\n\
         Connection: close, X-Own\r\nX-Own: admin\r\nProxy-Authorization: admin\r\nAccept-Language: es\r\n";
     let got = o.get("/echo", lies);
     assert_eq!(got.number, 200);

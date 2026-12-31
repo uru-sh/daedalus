@@ -19,15 +19,24 @@
 //! no app, no version and nobody, and say nothing of what was wrong.
 //!
 //! **The places here are counted apart** from those of the home's own visits,
-//! and those of strangers from those of whoever brought the key.
+//! and those of strangers from those of whoever brought the key. No visitor has
+//! all of those for the forms of our page, and no app all of those for guests.
 //!
-//! **What was let in ends** with its address or its key: `close_address` and
-//! `new_key` cut it.
+//! **What was let in ends** with its reason: the app gone, no longer `keyed` or
+//! under another name, the address closed, another key, the front stopped.
+//! `Now::ask_again` says which, after every change of one of them.
+//!
+//! **An address goes with its app.** When the plan no longer opens the app under
+//! that name, its key is forgotten here (`Front::named`): put back, it is closed.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, ErrorKind, Write};
-use std::net::Shutdown;
+use std::net::{IpAddr, Ipv6Addr, Shutdown};
 use std::sync::atomic::AtomicUsize;
+use std::sync::Mutex;
+
+use daedalus_plan::document::Who;
 
 use hmac::{Hmac, Mac};
 use rand_core::{OsRng, RngCore};
@@ -39,8 +48,7 @@ use super::decide::{self, From, Named};
 use super::http::{Body, Head, Reader};
 use super::page::{person, NOT_KEPT, STYLE};
 use super::{leave, App, Front, Now, Slot, Why, HEAD};
-use crate::ipc::deadline::Deadline;
-use crate::ipc::door::Peer;
+use crate::ipc::door::{peer_allowed, Allowed, Peer};
 use crate::net::Sock;
 use crate::util::LockExt;
 
@@ -57,21 +65,68 @@ const COOKIE_LASTS: u64 = 30 * 24 * 60 * 60;
 /// written in this one way.
 const TYPED: &str = "/.door";
 /// The longest form with a key in it.
-const FORM: usize = 1024;
+const FORM: u64 = 1024;
+/// Our cookie is not looked for in more of them than this, all together.
+const COOKIES: usize = 16 << 10;
 
 /// Visits at once whose request is not read yet: a moment for each.
 pub(super) const KNOCKING: usize = 128;
-/// Refused ones that are still sending, and keys on their way.
+/// Refused ones that are still sending.
 pub(super) const SENDING: usize = 16;
-/// Visits that brought the key. A browser asks for a hundred things at once
-/// here, where at home it asks for six.
-const GUESTS: usize = 256;
+/// Forms on their way: to names that are open, as many to names that are not,
+/// and of one visitor.
+pub(super) const FORMS: usize = 64;
+pub(super) const FORMS_EACH: usize = 4;
+/// Visits that brought a key: in all, and to one app. A browser asks for a
+/// hundred things at once here, where at home it asks for six.
+pub(super) const GUESTS: usize = 256;
+pub(super) const GUESTS_EACH: usize = 128;
 
 #[derive(Default)]
 pub(super) struct Places {
     pub knocking: AtomicUsize,
     pub sending: AtomicUsize,
-    pub guests: AtomicUsize,
+    /// By whether the name is open, and by visitor.
+    pub forms: Mutex<BTreeMap<(bool, IpAddr), usize>>,
+}
+
+/// The place of a form on its way, given back when dropped.
+struct Form<'a>(&'a Places, (bool, IpAddr));
+impl<'a> Form<'a> {
+    /// A name that is not open has places too, of its own: refused before the
+    /// form is read, it would be known by that.
+    fn take(places: &'a Places, open: bool, from: IpAddr) -> Option<Self> {
+        let from = visitor(from);
+        let mut all = places.forms.lock_ok();
+        let of = |it: &dyn Fn(&(bool, IpAddr)) -> bool| -> usize {
+            all.iter().filter(|(k, _)| it(k)).map(|(_, n)| n).sum()
+        };
+        if of(&|k| k.1 == from) >= FORMS_EACH || of(&|k| k.0 == open) >= FORMS {
+            return None;
+        }
+        *all.entry((open, from)).or_default() += 1;
+        drop(all);
+        Some(Self(places, (open, from)))
+    }
+}
+impl Drop for Form<'_> {
+    fn drop(&mut self) {
+        let mut all = self.0.forms.lock_ok();
+        if let Some(n) = all.get_mut(&self.1) {
+            *n -= 1;
+            if *n == 0 {
+                all.remove(&self.1);
+            }
+        }
+    }
+}
+
+/// Whose an address is: of IPv6 a home has 2^64, told apart by nothing.
+fn visitor(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() >> 64 << 64).into(),
+        ip => ip,
+    }
 }
 
 /// The key of one app's address.
@@ -127,54 +182,79 @@ pub(super) struct Address {
 }
 
 impl Address {
-    /// Whether this request opens it: with the key in its header, as it was
-    /// typed on our page, or with our cookie.
+    /// Whether this request opens it: with the key in its header, or with our
+    /// cookie. One that types a key is asked for that alone: a cookie would
+    /// make itself last for ever.
     pub fn opens(&self, head: &Head, typed: Option<&str>) -> bool {
-        self.opens_at(head, typed, now())
+        self.opens_at(head, typed, now(crate::time::now_unix()))
     }
 
     fn opens_at(&self, head: &Head, typed: Option<&str>, now: u64) -> bool {
-        let mut cookies = (head.all("cookie"))
-            .flat_map(|v| v.split(|b| *b == b';'))
-            .filter_map(|c| std::str::from_utf8(c.trim_ascii()).ok()?.split_once('='))
-            .filter(|(name, _)| *name == COOKIE);
-        self.open
-            && (typed.is_some_and(|k| self.key.is(k))
-                || head.one(HEADER).is_some_and(|k| self.key.is(k))
-                || cookies.any(|(_, word)| self.key.is_word(word, &self.name, now)))
+        if !self.open {
+            return false;
+        }
+        if let Some(key) = typed {
+            return self.key.is(key);
+        }
+        head.one(HEADER).is_some_and(|k| self.key.is(k))
+            || our_word(head).is_some_and(|w| self.key.is_word(w, &self.name, now))
     }
 }
 
-/// A computer that does not know the time takes no cookie.
-fn now() -> u64 {
-    crate::time::now_unix().unwrap_or(u64::MAX)
+/// What our cookie says. A browser has one: each more would cost a sum.
+fn our_word(head: &Head) -> Option<&str> {
+    if head.all("cookie").map(<[u8]>::len).sum::<usize>() > COOKIES {
+        return None;
+    }
+    let mut ours = (head.all("cookie"))
+        .flat_map(|v| v.split(|b| *b == b';'))
+        .filter_map(|c| std::str::from_utf8(c.trim_ascii()).ok()?.split_once('='))
+        .filter(|(name, _)| *name == COOKIE);
+    let (_, word) = ours.next()?;
+    ours.next().is_none().then_some(word)
 }
 
-/// A visit that was let in, and its two ends once it has them.
+/// The time a cookie is held against: a computer that does not know it takes
+/// none.
+fn now(clock: Option<u64>) -> u64 {
+    clock.unwrap_or(u64::MAX)
+}
+
+/// A visit that was let in: for what, and its two ends once it has them.
 pub(super) struct Guest {
     number: u64,
     app: String,
+    address: Address,
     ends: Vec<Sock>,
 }
 
 impl Now {
-    /// This app's address, while the plan and this computer agree on it.
+    /// This app's address, while it is open: the plan and this computer agree
+    /// on it, and the front goes on.
     fn address(&self, app: &App) -> Option<&Address> {
         let kept = self.kept.public.get(&app.id)?;
-        (app.public.as_ref() == Some(&kept.name)).then_some(kept)
+        let agreed = app.who == Who::Keyed && app.public.as_ref() == Some(&kept.name);
+        (agreed && kept.open && !self.stopped).then_some(kept)
+    }
+
+    /// Whether `app` is open under this very address and key.
+    fn still(&self, app: &str, address: &Address) -> bool {
+        let app = self.here.iter().find(|a| a.id == app);
+        app.and_then(|a| self.address(a)) == Some(address)
     }
 
     /// Whether anything here is open to the internet.
     #[cfg(unix)]
     pub(super) fn any_address(&self) -> bool {
-        let mut own = self.here.iter().filter_map(|a| self.address(a));
-        own.any(|a| a.open)
+        self.here.iter().any(|a| self.address(a).is_some())
     }
 
-    /// Every visit to this app that came from the internet ends.
-    fn cut(&mut self, app: &str) {
-        self.guests.retain(|g| {
-            let stays = g.app != app;
+    /// Every visit from the internet whose reason is gone ends. Asked after
+    /// each change of what is open.
+    pub(super) fn ask_again(&mut self) {
+        let mut all = std::mem::take(&mut self.guests);
+        all.retain(|g| {
+            let stays = self.still(&g.app, &g.address);
             if !stays {
                 g.ends
                     .iter()
@@ -182,6 +262,7 @@ impl Now {
             }
             stays
         });
+        self.guests = all;
     }
 }
 
@@ -220,7 +301,8 @@ impl Front {
     /// Opens this app's address to whoever brings its key, and says the key:
     /// the one it had, or a new one.
     pub fn open_address(&self, app: &str) -> Result<String, String> {
-        self.change(app, |name, had| Address {
+        let not = "it was not opened, because that could not be kept";
+        self.change(app, not, |name, had| Address {
             name,
             open: true,
             key: had.map_or_else(Key::make, |a| a.key.clone()),
@@ -228,15 +310,14 @@ impl Front {
     }
 
     /// Another key: the old one, every cookie and every visit made with it are
-    /// over. What was closed stays closed.
+    /// over. What was closed stays closed. An error says that all is as before.
     pub fn new_key(&self, app: &str) -> Result<String, String> {
-        let key = self.change(app, |name, had| Address {
+        let not = "there is no new key, because it could not be kept: the old key still works, and whoever is in stays. Close the address to end that";
+        self.change(app, not, |name, had| Address {
             open: had.is_some_and(|a| a.open && a.name == name),
             name,
             key: Key::make(),
-        })?;
-        self.now.lock_ok().cut(app);
-        Ok(key)
+        })
     }
 
     /// The key again, for the owner's next phone.
@@ -246,22 +327,45 @@ impl Front {
     }
 
     /// Nobody comes in from the internet from now on, and whoever is in goes.
-    /// An error says that it is closed and will not stay so over a restart.
+    /// An error says that it is closed, and until when: it is kept as soon as
+    /// that is possible again (`keep_what_waits`).
     pub fn close_address(&self, app: &str) -> Result<(), String> {
         let mut now = self.now.lock_ok();
         if let Some(address) = now.kept.public.get_mut(app) {
             address.open = false;
         }
-        now.cut(app);
-        self.write(&now.kept).map_err(|e| {
-            format!("it is closed, but that could not be kept: it opens again when Daedalus starts again ({e})")
+        now.ask_again();
+        self.keep(&mut now).map_err(|e| {
+            format!("it is closed, but that could not be kept yet: if Daedalus starts again before it is, the address opens again ({e})")
         })
     }
 
-    /// Kept before it counts.
+    /// The names under which the plan opens apps to a key, by app, once that
+    /// plan stands. Every other address is forgotten, and its key.
+    pub fn named(&self, names: &BTreeMap<String, String>) {
+        let mut now = self.now.lock_ok();
+        let had = now.kept.public.len();
+        let stays = |app: &String, a: &mut Address| names.get(app) == Some(&a.name);
+        now.kept.public.retain(stays);
+        if now.kept.public.len() != had {
+            now.ask_again();
+            // One that fails is tried again.
+            let _ = self.keep(&mut now);
+        }
+    }
+
+    /// Nobody comes in from the internet any more, and whoever is in goes.
+    pub(super) fn stop(&self) {
+        let mut now = self.now.lock_ok();
+        now.stopped = true;
+        now.ask_again();
+    }
+
+    /// Kept before it counts. `not`: what to say when it cannot be.
     fn change(
         &self,
         app: &str,
+        not: &str,
         to: impl FnOnce(String, Option<&Address>) -> Address,
     ) -> Result<String, String> {
         let mut now = self.now.lock_ok();
@@ -273,9 +377,9 @@ impl Front {
         let key = address.key.0.clone();
         let mut kept = now.kept.clone();
         kept.public.insert(app.into(), address);
-        self.write(&kept)
-            .map_err(|e| format!("it could not be kept: {e}"))?;
-        now.kept = kept;
+        self.write(&kept).map_err(|e| format!("{not} ({e})"))?;
+        (now.kept, now.waits) = (kept, false);
+        now.ask_again();
         Ok(key)
     }
 
@@ -285,27 +389,38 @@ impl Front {
         let Ok(mut back) = sock.try_clone() else {
             return;
         };
+        let allowed = (self.ways.tunnel)();
+        // Another account of this computer takes nobody's place.
+        if !peer_allowed(caller, &allowed) {
+            let _ = back.shutdown(Shutdown::Both);
+            return;
+        }
         let _ = back.set_write_timeout(Some(HEAD));
         let mut sends = false;
-        let sent = match self.knock(sock, caller, &mut sends) {
+        let sent = match self.knock(sock, caller, &allowed, &mut sends) {
             Ok(()) | Err(Said::Nothing) => return,
             Err(Said::Closed) => back.write_all(closed().as_bytes()),
             Err(Said::In { word, to }) => back.write_all(went_in(&word, &to).as_bytes()),
             Err(Said::Why(why, person)) => why.send(person, &mut back),
         };
         let slot = (sends && sent.is_ok()).then(|| Slot::take(&self.places.sending, SENDING));
-        if slot.flatten().is_some() {
+        // Held until they were heard out.
+        if let Some(_slot) = slot.flatten() {
             leave(&mut back);
         }
         let _ = back.shutdown(Shutdown::Both);
     }
 
     /// `sends`: they may still be sending what nobody reads.
-    fn knock(&self, sock: Sock, caller: Option<&Peer>, sends: &mut bool) -> Result<(), Said> {
-        let mut place = Slot::take(&self.places.knocking, KNOCKING);
-        if place.is_none() {
-            return Err(Said::Closed);
-        }
+    fn knock(
+        &self,
+        sock: Sock,
+        caller: Option<&Peer>,
+        allowed: &Allowed,
+        sends: &mut bool,
+    ) -> Result<(), Said> {
+        let place = Slot::take(&self.places.knocking, KNOCKING);
+        let mut place = Some(place.ok_or(Said::Closed)?);
         let mut visitor = Reader::new(sock);
         let head = match visitor.head(Some(HEAD)) {
             Ok(Some(head)) => head,
@@ -319,32 +434,36 @@ impl Front {
         *sends = !matches!(body, Ok(Body::None));
         let body = body.map_err(|_| Said::Closed)?;
         let typed = if head.first[0] == "POST" && head.first[1] == TYPED {
-            place = Slot::take(&self.places.sending, SENDING);
-            if place.is_none() {
+            let Body::Sized(size @ ..=FORM) = body else {
                 return Err(Said::Closed);
-            }
-            let key = typed(&mut visitor, body).ok_or(Said::Closed)?;
+            };
+            let from = decide::from_afar(&head).ok_or(Said::Closed)?;
+            let open = self.asked(&head).is_some();
+            let _form = Form::take(&self.places, open, from).ok_or(Said::Closed)?;
+            // A slow form has its own, and keeps out no request.
+            place = None;
+            let form = visitor.whole(size as usize, HEAD);
+            let form = form.map_err(|_| Said::Closed)?;
             // All of it was read.
             *sends = false;
-            Some(key)
+            Some(typed(form).ok_or(Said::Closed)?)
         } else {
             None
         };
 
-        let (app, address, guest) = self
-            .let_in(&visitor.sock, &head, caller, typed.as_deref())
-            .ok_or(Said::Closed)?;
+        let (app, address, guest) =
+            self.let_in(&visitor.sock, &head, caller, allowed, typed.as_deref())?;
         // From here on they are no stranger, and take no stranger's place.
         drop(place);
         if typed.is_some() {
-            let word = address.key.word(&address.name, now() + COOKIE_LASTS);
+            // Without a clock, one that is over as soon as there is one.
+            let made = crate::time::now_unix().unwrap_or(0);
+            let word = address.key.word(&address.name, made + COOKIE_LASTS);
             let to = came_from(&head, &address.name);
             return Err(Said::In { word, to });
         }
         let person = person(&head);
         let why = |why| Said::Why(why, person);
-        let place = Slot::take(&self.places.guests, GUESTS);
-        let _place = place.ok_or_else(|| why(Why::Full))?;
         if let Some(not) = app.not {
             return Err(why(Why::Off {
                 app: app.name,
@@ -366,57 +485,75 @@ impl Front {
             .map_err(why)
     }
 
-    /// The app this request may have. One look at what is open answers it and
-    /// writes the visit down, so none slips past a `cut`.
+    /// The app whose open address this request names. The apps of this computer
+    /// alone: never the home's pages, its models or what another computer has.
+    fn asked(&self, head: &Head) -> Option<(App, Address)> {
+        let asked = head.one("host")?;
+        let now = self.now.lock_ok();
+        let named = |a: &&App| (a.public.as_deref()).is_some_and(|n| n.eq_ignore_ascii_case(asked));
+        let app = now.here.iter().find(named)?;
+        Some((app.clone(), now.address(app)?.clone()))
+    }
+
+    /// The app this request may have, with the visit written down. The key is
+    /// held against it while nothing is locked.
     fn let_in(
         &self,
         visitor: &Sock,
         head: &Head,
         caller: Option<&Peer>,
+        allowed: &Allowed,
         typed: Option<&str>,
-    ) -> Option<(App, Address, LetIn<'_>)> {
-        let allowed = (self.ways.tunnel)();
-        let end = visitor.try_clone().ok()?;
-        let asked = head.one("host")?;
-        let mut now = self.now.lock_ok();
-        // The apps of this computer alone: never the home's pages, its models
-        // or what another computer has.
-        let named = |a: &&App| (a.public.as_deref()).is_some_and(|n| n.eq_ignore_ascii_case(asked));
-        let app = now.here.iter().find(named)?.clone();
-        let address = now.address(&app)?.clone();
+    ) -> Result<(App, Address, LetIn<'_>), Said> {
+        let (app, address) = self.asked(head).ok_or(Said::Closed)?;
         let from = From::Tunnel {
             caller,
-            allowed: &allowed,
+            allowed,
             address: &address,
             typed,
         };
         let name = Named::Public {
             name: &address.name,
         };
-        decide::decide(&from, app.who, false, head, name).ok()?;
+        decide::decide(&from, app.who, false, head, name).map_err(|_| Said::Closed)?;
+        let guest = self.write_down(visitor, &app, &address)?;
+        // Our page alone is to be had without a place.
+        match guest {
+            (_, true) if typed.is_none() => Err(Said::Why(Why::Full, person(head))),
+            (guest, _) => Ok((app, address, guest)),
+        }
+    }
+
+    /// A visit that brought this address's key, and whether there was no place
+    /// for it. Whether it is still the app's address is asked with the writing,
+    /// so no visit slips past `ask_again`.
+    fn write_down(
+        &self,
+        visitor: &Sock,
+        app: &App,
+        address: &Address,
+    ) -> Result<(LetIn<'_>, bool), Said> {
+        let end = visitor.try_clone().map_err(|_| Said::Closed)?;
+        let mut now = self.now.lock_ok();
+        if !now.still(&app.id, address) {
+            return Err(Said::Closed);
+        }
+        let of_the_app = now.guests.iter().filter(|g| g.app == app.id).count();
+        let full = of_the_app >= GUESTS_EACH || now.guests.len() >= GUESTS;
         now.guest += 1;
         let number = now.guest;
         now.guests.push(Guest {
             number,
             app: app.id.clone(),
+            address: address.clone(),
             ends: vec![end],
         });
-        Some((app, address, LetIn(self, number)))
+        Ok((LetIn(self, number), full))
     }
 }
 
-/// The key in the form of our page, all of it within the time of a head.
-fn typed(visitor: &mut Reader, body: Body) -> Option<String> {
-    let until = Deadline::after(HEAD);
-    let mut form = Vec::new();
-    let read = visitor.each(body, &mut |part| {
-        form.extend_from_slice(part);
-        match form.len() > FORM || until.passed() {
-            true => Err(ErrorKind::InvalidData.into()),
-            false => Ok(()),
-        }
-    });
-    read.ok()?;
+/// The key in the form of our page.
+fn typed(form: Vec<u8>) -> Option<String> {
     let form = String::from_utf8(form).ok()?;
     let key = form.split('&').find_map(|f| f.strip_prefix("key="))?;
     // A space pasted with it, and a phone that begins with a capital.
@@ -464,6 +601,7 @@ fn closed() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     fn asks(headers: &[(&str, &str)]) -> Head {
         let headers = headers.iter();
@@ -481,16 +619,20 @@ mod tests {
         }
     }
 
+    /// 32 places, and at each of them any of 32 letters: five bits, all of them
+    /// used. One that never comes in 1,000 keys does so once in 10^13 tries.
     #[test]
     fn a_key_is_160_random_bits_and_is_never_printed() {
-        let (a, b) = (Key::make(), Key::make());
+        let keys: Vec<Key> = (0..1000).map(|_| Key::make()).collect();
+        assert!(keys.iter().all(|k| k.0.len() == 32));
+        for at in 0..32 {
+            let letters: BTreeSet<u8> = keys.iter().map(|k| k.0.as_bytes()[at]).collect();
+            assert_eq!(letters.len(), 32, "at {at}");
+            let plain = |c: &u8| c.is_ascii_lowercase() || c.is_ascii_digit();
+            assert!(letters.iter().all(plain));
+        }
+        let (a, b) = (&keys[0], &keys[1]);
         assert_ne!(a, b);
-        assert!(
-            a.0.len() == 32
-                && a.0
-                    .bytes()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        );
         let whole = address("photos.example.org");
         assert!(!format!("{whole:?} {a:?}").contains(&whole.key.0));
     }
@@ -519,6 +661,95 @@ mod tests {
         for no in ["", ".", "1000", "1000.", &photos.key.0] {
             assert!(!brings(&photos, no, 999), "{no}");
         }
+        // A computer without a clock, and one with.
+        assert!(brings(&photos, &word, now(Some(999))));
+        assert!(!brings(&photos, &word, now(None)));
+    }
+
+    /// The key was right, and the address changes before the visit is written.
+    #[test]
+    fn closed_while_the_key_is_looked_at_lets_nobody_in() {
+        use super::super::tests::{app, front, installed, pair};
+        let dir = std::env::temp_dir().join(crate::util::mint_id());
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = "photos.example.org";
+        let photos = App {
+            who: Who::Keyed,
+            public: Some(name.into()),
+            ..installed("photos", &app("photos"))
+        };
+        let f = front(None, vec![photos]);
+        f.open(dir.join("front.json"));
+        let (visitor, _there) = pair();
+        let visitor = Sock::Tcp(visitor);
+        for ends in [Front::close_address, |f: &Front, a: &str| {
+            f.new_key(a).map(drop)
+        }] {
+            f.open_address("photos").unwrap();
+            let (app, address) = f.asked(&asks(&[("Host", name)])).unwrap();
+            assert!(f.write_down(&visitor, &app, &address).is_ok());
+            ends(&f, "photos").unwrap();
+            assert!(f.write_down(&visitor, &app, &address).is_err());
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn our_cookie_is_there_once_and_among_few() {
+        let a = address("photos.example.org");
+        let ours = format!("{COOKIE}={}", a.key.word(&a.name, 1000));
+        let brings = |cookies: &[&str]| {
+            let all: Vec<_> = cookies.iter().map(|c| ("Cookie", *c)).collect();
+            a.opens_at(&asks(&all), None, 999)
+        };
+        assert!(brings(&[&ours]) && brings(&["a=1", &ours]));
+        assert!(!brings(&[&format!("{ours}; {ours}")]));
+        assert!(!brings(&[&ours, &ours]));
+        assert!(!brings(&[&format!("{COOKIE}=1; {ours}")]));
+        let app_s = "x".repeat(COOKIES - ours.len());
+        assert!(brings(&[&ours, &app_s]));
+        assert!(!brings(&[&ours, &app_s, "x"]));
+    }
+
+    #[test]
+    fn a_cookie_does_not_stand_in_for_a_key_that_was_typed() {
+        let a = address("photos.example.org");
+        let cookie = format!("{COOKIE}={}", a.key.word(&a.name, 1000));
+        let head = asks(&[("Cookie", &cookie), ("X-Door-Key", &a.key.0)]);
+        assert!(a.opens_at(&head, None, 999));
+        assert!(!a.opens_at(&head, Some("wrong"), 999));
+    }
+
+    #[test]
+    fn a_visitor_has_a_few_forms_and_a_name_that_is_not_open_its_own() {
+        let places = Places::default();
+        let ip = |n: u32| IpAddr::from(n.to_be_bytes());
+        let take = |open, ip| Form::take(&places, open, ip);
+        let one: Vec<_> = (0..FORMS_EACH)
+            .map(|_| take(true, ip(1)).unwrap())
+            .collect();
+        // Nor under another name.
+        assert!(take(true, ip(1)).is_none() && take(false, ip(1)).is_none());
+        let others = FORMS - FORMS_EACH;
+        let all: Vec<_> = (0..others)
+            .map(|n| take(true, ip(2 + n as u32)).unwrap())
+            .collect();
+        assert!(take(true, ip(1000)).is_none());
+        let strangers: Vec<_> = (0..FORMS)
+            .map(|n| take(false, ip(2000 + n as u32)).unwrap())
+            .collect();
+        assert!(take(false, ip(1000)).is_none());
+        drop(one);
+        assert!(take(true, ip(1)).is_some());
+        drop((all, strangers));
+        assert!(places.forms.lock_ok().is_empty());
+        // A home has many addresses of IPv6, and one of its visitors all of them.
+        let six = |t: &str| t.parse::<IpAddr>().unwrap();
+        let _one: Vec<_> = (0..FORMS_EACH)
+            .map(|n| take(true, six(&format!("2001:db8:0:1::{n}"))).unwrap())
+            .collect();
+        assert!(take(true, six("2001:db8:0:1:ffff::1")).is_none());
+        assert!(take(true, six("2001:db8:0:2::1")).is_some());
     }
 
     #[test]

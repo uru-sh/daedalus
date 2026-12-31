@@ -952,7 +952,9 @@ header is the reference.
   account alone, `uru-tunnel` (`_uru-tunnel` on a Mac), and is there only while an
   address is open. A program sends the key as `X-Door-Key`; a browser types it once
   and has a cookie for 30 days. Whoever is refused sees one page that names nothing.
-  Closing an address, or changing its key, ends the visits that are in.
+  Closing an address, or changing its key, ends the visits that are in, and so does
+  a plan that opens the app no longer. An app that left the plan, or has another
+  name in it, also loses its key: put back, it is closed.
 
 ## Verbs
 

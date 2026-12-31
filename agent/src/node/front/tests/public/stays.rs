@@ -2,7 +2,7 @@
 //! browser they use, how long they stay and what they fill. And what has to pass.
 
 use super::*;
-use crate::node::front::public::{KNOCKING, SENDING};
+use crate::node::front::public::{FORMS_EACH, KNOCKING};
 
 // 7
 
@@ -191,7 +191,7 @@ fn our_page_leads_to_this_app_alone() {
 // 9
 
 /// A stream and a WebSocket that go on until somebody ends them.
-fn going_on(o: &Open) -> [BufReader<TcpStream>; 2] {
+pub(super) fn going_on(o: &Open) -> [BufReader<TcpStream>; 2] {
     ["/events", "/ws"].map(|path| {
         let more = match path {
             "/ws" => format!("{}Connection: Upgrade\r\nUpgrade: websocket\r\n", o.with()),
@@ -213,7 +213,7 @@ fn going_on(o: &Open) -> [BufReader<TcpStream>; 2] {
 }
 
 #[track_caller]
-fn ends(visits: [BufReader<TcpStream>; 2]) {
+pub(super) fn ends(visits: [BufReader<TcpStream>; 2]) {
     let at = Instant::now();
     for mut visit in visits {
         let mut rest = [0; 4096];
@@ -341,35 +341,44 @@ fn what_cannot_be_kept_is_not_opened_and_is_closed_all_the_same() {
 
 // 10
 
+/// Until so many are there.
+#[track_caller]
+pub(super) fn wait(what: &str, n: usize, are: impl Fn() -> usize) {
+    let at = Instant::now();
+    while are() != n {
+        assert!(
+            at.elapsed() < Duration::from_secs(8),
+            "{what}: {}, not {n}",
+            are()
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn strangers_take_no_place_of_the_home_s_nor_of_whoever_has_the_key() {
     let o = open();
     let (_doors, port) = listening_in(&o.front, &o.dir);
-    let wait = |of: &AtomicUsize, n: usize| {
-        let at = Instant::now();
-        while of.load(Ordering::Acquire) != n {
-            assert!(at.elapsed() < Duration::from_secs(5), "{of:?}, not {n}");
-            std::thread::sleep(Duration::from_millis(5));
-        }
-    };
     let places = &o.front.places;
-    // Forms that never come, and refused ones who send without end.
+    let knocking = |n| wait("knocking", n, || places.knocking.load(Ordering::Acquire));
+    let forms = |n| wait("forms", n, || places.forms.lock_ok().values().sum());
+    // Forms that never come.
     let form = from(NAME, "POST /.door", "Content-Length: 900\r\n");
-    let slow: Vec<_> = (0..SENDING)
+    let slow: Vec<_> = (0..FORMS_EACH)
         .map(|_| {
             let mut to = knock_as(&o.front, Some(TUNNEL));
             to.write_all(form.as_bytes()).unwrap();
             to
         })
         .collect();
-    wait(&places.sending, SENDING);
+    forms(FORMS_EACH);
     o.refuses("one form more", &o.types(&o.key, ""));
     o.takes("with the key", &o.get("/", ""));
     // Whoever says nothing.
     let silent: Vec<_> = (0..KNOCKING)
         .map(|_| knock_as(&o.front, Some(TUNNEL)))
         .collect();
-    wait(&places.knocking, KNOCKING);
+    knocking(KNOCKING);
     let more = read(knock_as(&o.front, Some(TUNNEL)));
     assert_eq!((more.number, more.body.contains(CLOSED)), (403, true));
     // The home's own visits do not notice.
@@ -377,8 +386,8 @@ fn strangers_take_no_place_of_the_home_s_nor_of_whoever_has_the_key() {
     assert_eq!(get(port, "photos", "/", "").body, "photos");
     o.photos.asked.recv().unwrap();
     drop((slow, silent));
-    wait(&places.knocking, 0);
-    wait(&places.sending, 0);
+    knocking(0);
+    forms(0);
     o.takes("after them", &o.get("/", ""));
 }
 
@@ -388,7 +397,7 @@ fn whoever_was_let_in_takes_no_stranger_s_place() {
     let visits = going_on(&o);
     let places = &o.front.places;
     assert_eq!(places.knocking.load(Ordering::Acquire), 0);
-    assert_eq!(places.guests.load(Ordering::Acquire), 2);
+    assert_eq!(o.front.now.lock_ok().guests.len(), 2);
     assert_eq!(o.front.open.load(Ordering::Acquire), 0);
     drop(visits);
 }

@@ -530,9 +530,24 @@ fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<f
     apps.filter_map(app).collect()
 }
 
+/// What runs here, to the front. An app that left the plan, or that the plan no
+/// longer opens to a key under its name, has no address any more. Not said
+/// while a plan is on its way: it may be taken back.
+fn lead_to<M: Machine>(front: &front::Front, r: &Containers<M>, now: Option<&ContainersReport>) {
+    if r.state.next.is_none() {
+        let apps = r.state.current.iter().flat_map(|p| &p.apps);
+        let keyed = apps.filter_map(|(id, a)| {
+            let route = a.route.as_ref().filter(|r| r.who == Who::Keyed)?;
+            Some((id.clone(), route.name.clone()))
+        });
+        front.named(&keyed.collect());
+    }
+    front.here(opens(r, now));
+}
+
 /// What runs here, to the two that lead to it and from it.
 fn show<M: Machine>(shared: &Shared, r: &Containers<M>, now: Option<&ContainersReport>) {
-    shared.front.here(opens(r, now));
+    lead_to(&shared.front, r, now);
     let apps = r.state.current.iter().flat_map(|p| &p.apps);
     let each = apps.filter_map(|(id, a)| Some((id, a, a.asks_models()?)));
     let asks = each.flat_map(|(id, a, (secret, runs))| {
@@ -610,6 +625,7 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
                 shared.front.here(vec![]);
                 asks::here(vec![]);
                 problem = leave(&mut r).err();
+                lead_to(&shared.front, &r, None);
                 // Not all gone: tried again.
                 if problem.is_none() {
                     was_on = Some(None);

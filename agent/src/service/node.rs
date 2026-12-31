@@ -10,7 +10,7 @@ use crate::core::config::Config;
 use crate::core::facts::Facts;
 use crate::core::shared::Shared;
 use crate::identity::Identity;
-use crate::node::orders::Orders;
+use crate::node::list::Lines;
 
 /// A node's door, open while held: santree's, on macOS and Linux.
 #[cfg(unix)]
@@ -46,17 +46,17 @@ pub fn start_node(
     #[cfg(windows)]
     let door = None;
     // Before the first call home, so that no line is up without it.
-    let orders = Orders::here(shared, *id.public_key().as_bytes());
-    let (taking, all) = (Arc::clone(&orders), Arc::downgrade(shared));
+    let lines = Lines::here(shared, *id.public_key().as_bytes());
+    let (taking, all) = (Arc::clone(&lines), Arc::downgrade(shared));
     crate::node::models::answer(shared, move |asked| {
         if let Some(shared) = all.upgrade() {
-            taking.talk(asked, shared.link.who.holder());
+            taking.asked(asked, shared.link.who.holder());
         }
     });
     if crate::os::containers::SUPPORTED {
         workers
-            .spawn("orders", move |_, stop| orders.run(&stop))
-            .context("spawning the orders' loop")?;
+            .spawn("list", move |_, stop| lines.run(&stop))
+            .context("spawning the list's loop")?;
     }
     let (cfg, facts) = (cfg.clone(), facts.clone());
     workers

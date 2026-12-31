@@ -51,7 +51,7 @@ fn every_action_is_declared_once_and_well() {
         );
     }
     let shown = shared().filter(|a| a.browser.is_some()).count();
-    assert_eq!((shared().count(), shown, routes.len()), (205, 185, 1));
+    assert_eq!((shared().count(), shown, routes.len()), (206, 186, 1));
 }
 
 /// Moving an action in or out of this list changes what an assistant may do.
@@ -87,7 +87,7 @@ fn what_asks_first() {
         ]
     );
     let of = |m| shared().filter(|a| a.mode == m).count();
-    assert_eq!((of(Mode::Read), of(Mode::Write)), (112, 73));
+    assert_eq!((of(Mode::Read), of(Mode::Write)), (113, 73));
 }
 
 #[test]

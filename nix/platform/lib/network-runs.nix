@@ -43,6 +43,21 @@ in
       default = null;
       description = "Optional named destinations to compare with routed IPv4 traffic. Empty counts every new packet. No enforcement.";
     };
+    app = mkOption {
+      type = types.nullOr name;
+      default = null;
+      description = "The app it is a part of: its parts share one network. Null: an app by itself.";
+    };
+    internet = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Whether it needs the internet. False: it has no way there (platform/own-networks/).";
+    };
+    asks = mkOption {
+      type = types.listOf name;
+      default = [ ];
+      description = "The containers of other apps it calls, beside `peers`: they meet on a network of the two apps. It opens every port, and both ways: the one that is asked can call back.";
+    };
     endpoints = mkOption {
       type = keyed {
         bridge = mkOption { type = name; };

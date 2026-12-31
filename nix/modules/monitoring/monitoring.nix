@@ -425,6 +425,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    fleet.vpnLinks.readers.metrics.run = "prometheus";
+
     # The census asks Prometheus what it knows: firing alerts, targets down,
     # failed probes, machines whose link is down (platform/census).
     fleet.census.checks =
@@ -531,6 +533,21 @@ in
       ];
     };
     fleet.networkRuns.node-exporter.attachments = [ ]; # host net
+    fleet.homeRuns = [
+      "prometheus"
+      "grafana"
+    ];
+    fleet.sharedBridges.monitoring = [ "prometheus" ];
+    # An app read at its page's port is on no network with it.
+    fleet.networkRuns.prometheus.asks = lib.filter (id: config.fleet.networkRuns ? ${id}) (
+      lib.unique (
+        map (target: lib.head (lib.splitString ":" target)) (
+          lib.concatMap (s: s.targets) (
+            lib.concatMap (j: j.static_configs or [ ]) config.fleet.prometheusScrapes
+          )
+        )
+      )
+    );
 
     fleet.logStacks.monitoring = [
       "prometheus"

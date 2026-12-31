@@ -33,7 +33,7 @@
 //! | `nodes.set_desired`| `SetDesiredOk`: the app's complete approved/revoked set with policies and names `{nodes:[…]}` | `Nodes` |
 //! | `nodes.command`    | `CommandOk`: delivered, or queued `{id, command}`      | `Nodes`                 |
 //! | `controller.rotate`| `ControllerInfo` with its `rotation`: a new controller key, the old one retired after `{grace_secs?}` (controller/rotation.rs) | `Keys` |
-//! | `nodes.write_file` | `NodesFileWritten`: site/nodes.json rendered here from the app's rows `{rows, base, actor}` and committed by the root helper's `nodes-file` under the rebuild lock, with one model binding changed when `bind` names it: `committed`, `unchanged`, `stale` (the file is not `base`), `binding_stale` (the binding is not at `bind.expected`) or `refused` | `Root` |
+//! | `nodes.write_file` | `NodesFileWritten`: site/nodes.json rendered here from the app's rows `{rows, base, actor}` and committed by the root helper's `site-file` under the rebuild lock, with one model binding changed when `bind` names it: `committed`, `unchanged`, `stale` (the file is not `base`), `binding_stale` (the binding is not at `bind.expected`) or `refused` | `Root` |
 //! | `machines.unknown` | `MachinesUnknownRuns`: the machines' runs that ended `unknown` (sent without an answer, nothing to inspect: neither applied nor cancelled, never sent again), newest first | `Keys` |
 //! | `machines.rows` | `MachineRows`: every row of `{table}` (`nodes`, `runners`, `runner_jobs`) the controller holds | `Keys` |
 //! | `apply.preview` | `ApplyPreviewed`: what the next Apply would carry, planned here (wave 6.5.4, apply.rs): `{changed, site, blocked, digest}`, the digest naming this plan | `Settings` |
@@ -92,6 +92,7 @@ pub(crate) mod apply;
 mod builds;
 mod calls;
 mod deploy_effect;
+mod homes;
 pub(crate) mod phone;
 mod updates;
 pub(crate) use calls::{declared as declared_call, is_a_call};
@@ -120,9 +121,9 @@ pub const ROOT_SILENCE: Duration = Duration::from_secs(2 * 60 * 60);
 pub const ROOT_DETACH_WAIT: Duration = Duration::from_secs(30);
 
 /// The root helper's verb that commits site/nodes.json
-/// (nix/stacks/daedalus/host/nodes-file.sh): `nodes.write_file`'s, and
+/// (nix/stacks/daedalus/host/site-file.sh): `nodes.write_file`'s, and
 /// refused to `root.run`.
-pub const NODES_FILE_VERB: &str = "nodes-file";
+pub const SITE_FILE_VERB: &str = "site-file";
 
 /// `machines.rows` (wave 6.3.5): one table's rows as the registry holds
 /// them; `unavailable` before the machines' tables are there.
@@ -186,10 +187,10 @@ pub(crate) fn machines_unknown() -> Result<wire::MachinesUnknownRuns, ApiError> 
     })
 }
 
-/// What the `nodes-file` verb's last word says: `done` with `committed
+/// What the `site-file` verb's last word says: `done` with `committed
 /// <commit>` or `unchanged`, `refused` with `stale: …` or another reason.
 /// A failed run wrote nothing it did not put back, and reads as refused.
-fn nodes_file_outcome(
+fn site_file_outcome(
     outcome: Option<wire::Outcome>,
     detail: &str,
 ) -> (wire::NodesFileOutcome, Option<String>) {
@@ -545,10 +546,10 @@ impl Api {
                 self.has(Part::Root)?;
                 // The file's one writer is `nodes.write_file`, which renders
                 // it here: no caller hands the helper its bytes.
-                if p.verb == NODES_FILE_VERB {
+                if p.verb == SITE_FILE_VERB {
                     return Err(ApiError::new(
                         ErrorCode::BadRequest,
-                        format!("`{NODES_FILE_VERB}` runs only through `nodes.write_file`"),
+                        format!("`{SITE_FILE_VERB}` writes only what this home rendered"),
                     ));
                 }
                 to_value(&self.root_run(p)?)
@@ -939,7 +940,7 @@ impl Api {
 
     /// `nodes.write_file` (wave 6.3.3): render site/nodes.json from the
     /// table's rows here (controller-core `nodes_file`), and commit it
-    /// through the root helper's `nodes-file` verb, which takes the rebuild
+    /// through the root helper's `site-file` verb, which takes the rebuild
     /// lock, checks the base again and commits that one path. The file read
     /// here is only the early answer and the words; it is never authority.
     fn nodes_write_file(
@@ -1033,6 +1034,7 @@ impl Api {
             return Ok(out);
         }
         let payload = serde_json::json!({
+            "name": "nodes.json",
             "actor": p.actor,
             "summary": plan.fields.join(", "),
             "base": plan.base,
@@ -1040,12 +1042,12 @@ impl Api {
             "file": plan.bytes,
         });
         let ran = self.root_run(wire::RootRun {
-            verb: NODES_FILE_VERB.into(),
+            verb: SITE_FILE_VERB.into(),
             selectors: Default::default(),
             payload: Some(payload.to_string()),
             detach: None,
         })?;
-        let (outcome, commit) = nodes_file_outcome(ran.outcome, &ran.detail);
+        let (outcome, commit) = site_file_outcome(ran.outcome, &ran.detail);
         if outcome == O::Committed {
             out.fields = plan.fields;
         }
@@ -1592,7 +1594,7 @@ mod tests {
         // What the helper was handed: the rendered bytes, never the rows.
         let asked = helper.join().unwrap();
         let req: Value = serde_json::from_str(&asked[0]).unwrap();
-        assert_eq!(req["verb"], NODES_FILE_VERB);
+        assert_eq!(req["verb"], SITE_FILE_VERB);
         let payload: Value = serde_json::from_str(req["payload"].as_str().unwrap()).unwrap();
         let file = payload["file"].as_str().unwrap();
         assert_eq!(payload["base"], "absent");
@@ -1645,7 +1647,7 @@ mod tests {
             ask_api(
                 &api,
                 "root.run",
-                serde_json::json!({"verb": "nodes-file", "payload": "{}"})
+                serde_json::json!({"verb": "site-file", "payload": "{}"})
             )
             .unwrap_err()
             .code,
@@ -1655,7 +1657,7 @@ mod tests {
     }
 
     #[test]
-    fn the_nodes_file_verb_says_how_it_ended() {
+    fn the_site_file_verb_says_how_it_ended() {
         assert_eq!(
             daedalus_controller_core::nodes_file::LEMONADE_DEFAULT_PORT,
             crate::node::providers::LEMONADE_DEFAULT_PORT
@@ -1663,15 +1665,15 @@ mod tests {
         use wire::{NodesFileOutcome as O, Outcome};
         let c = "0123456789abcdef0123456789abcdef01234567";
         assert_eq!(
-            nodes_file_outcome(Some(Outcome::Done), &format!("committed {c}")),
+            site_file_outcome(Some(Outcome::Done), &format!("committed {c}")),
             (O::Committed, Some(c.into()))
         );
         assert_eq!(
-            nodes_file_outcome(Some(Outcome::Done), "unchanged"),
+            site_file_outcome(Some(Outcome::Done), "unchanged"),
             (O::Unchanged, None)
         );
         assert_eq!(
-            nodes_file_outcome(Some(Outcome::Refused), "stale: x"),
+            site_file_outcome(Some(Outcome::Refused), "stale: x"),
             (O::Stale, None)
         );
         for (o, d) in [
@@ -1681,7 +1683,7 @@ mod tests {
             (None, "committed 0123456789abcdef0123456789abcdef01234567"),
             (Some(Outcome::Refused), "dirty"),
         ] {
-            assert_eq!(nodes_file_outcome(o, d), (O::Refused, None), "{d}");
+            assert_eq!(site_file_outcome(o, d), (O::Refused, None), "{d}");
         }
     }
 

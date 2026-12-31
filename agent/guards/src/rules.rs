@@ -239,7 +239,7 @@ pub fn unrun(repo: &Repo) -> Files {
 }
 
 /// Cause 2: a comment that names a file names one that is there. A path is
-/// told by its end, as people write it: `node/orders.rs`. `<id>` and `*` stand
+/// told by its end, as people write it: `node/list.rs`. `<id>` and `*` stand
 /// for any, and of `{a,b}` each is there. Another program's file, or one of
 /// an older commit, says whose it is: `railpack:core/mise/install.go`.
 pub fn gone(repo: &Repo) -> Files {

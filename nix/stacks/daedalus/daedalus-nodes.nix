@@ -39,16 +39,17 @@ let
         nodes = [ ];
       };
 
-  # Root, writing bytes the controller rendered: host/nodes-file.sh. Every
+  # Root, writing bytes the controller rendered: host/site-file.sh. Every
   # write and git call drops to the operator (host/site-lib.sh).
-  nodesFileScript = mkAgent {
-    name = "daedalus-nodes-file";
+  siteFileScript = mkAgent {
+    name = "daedalus-site-file";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.git
       pkgs.gnugrep
       pkgs.jq
       pkgs.openssh # git push over ssh, as the operator
+      pkgs.systemd # systemd-run: the push
       pkgs.util-linux # setpriv, flock
     ];
     vars =
@@ -63,7 +64,7 @@ let
     files = [
       ./host/lib.sh
       ./host/site-lib.sh
-      ./host/nodes-file.sh
+      ./host/site-file.sh
     ];
   };
 
@@ -213,17 +214,16 @@ in
           config.fleet.daedalus.boardsDir;
       }
 
-      # site/nodes.json, committed as the controller rendered it
-      # (host/nodes-file.sh), asked only by the controller's `nodes.write_file`, which refuses the
-      # verb to `root.run`. Root for the lock under /run/lock; the writes drop
+      # site/nodes.json and site/homes.json, committed as the controller
+      # rendered them (host/site-file.sh), which refuses the verb to `root.run`. Root for the lock under /run/lock; the writes drop
       # to the operator. A refusal is the app's to retry, so it does not mail.
       (mkRootVerb {
-        verb = "nodes-file";
-        unit = "daedalus-nodes-file";
-        description = "Commit site/nodes.json as the controller rendered it";
-        verbDescription = "Commit the machines' site/nodes.json; no rebuild";
-        script = nodesFileScript;
-        # The rebuild lock's 20-minute wait, a commit and a push.
+        verb = "site-file";
+        unit = "daedalus-site-file";
+        description = "Commit a file of site/ that the controller alone writes";
+        verbDescription = "Commit site/nodes.json or site/homes.json; no rebuild";
+        script = siteFileScript;
+        # The rebuild lock's 20-minute wait, and a commit.
         timeoutStartSec = 25 * 60;
         # The file and its digests: a few hundred bytes a machine.
         payloadMax = 131072;

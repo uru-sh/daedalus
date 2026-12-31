@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -2 16 16" shape-rendering="crispEdges" role="img" aria-label="daedalus">
-  <!-- The bird of the logo, one dot to a pixel at 16. -->
-  <style>.p{fill:#fafaf9}.b{fill:#161616}@media(prefers-color-scheme:dark){.p{fill:#121212}.b{fill:#f2f2f0}}</style>
-  <rect class="p" x="-3" y="-2" width="16" height="16"/><path class="b" d="M2 0h3v1h-3zM1 1h5v1h-5zM0 2h1v1h-1zM2 2h2v1h-2zM5 2h2v1h-2zM3 3h5v1h-5zM3 4h3v1h-3zM1 5h6v1h-6zM0 6h2v1h-2zM3 6h1v1h-1zM5 6h3v1h-3zM0 7h3v1h-3zM4 7h4v1h-4zM1 8h1v1h-1zM3 8h4v1h-4zM2 9h4v1h-4zM3 10h1v1h-1zM5 10h1v1h-1zM2 11h2v1h-2zM5 11h2v1h-2z"/><path fill="#ff6d33" d="M2 0h3v1h-3zM1 1h5v1h-5z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- The lighthouse, the sun and the water, one dot to a pixel at 16. -->
+  <path fill="#f7a900" d="M0 0h16v16H0z"/>
+  <path fill="#1b1916" d="M10 1h1v1h-1zM9 2h3v1h-3zM9 3h1v1h-1zM11 3h1v1h-1zM8 4h5v1h-5zM11 5h1v1h-1zM11 6h1v1h-1zM9 7h3v1h-3zM11 8h1v1h-1zM11 9h1v1h-1zM11 10h2v1h-2zM0 11h16v1h-16zM11 12h1v1h-1zM10 14h2v1h-2z"/>
+  <path fill="#fbfaf6" d="M10 3h1v1h-1zM9 5h2v1h-2zM9 6h2v1h-2zM9 8h2v1h-2zM9 9h2v1h-2zM8 10h3v1h-3zM9 12h2v1h-2z"/>
+  <path fill="#f04a1c" d="M3 6h3v1h-3zM2 7h5v1h-5zM1 8h7v1h-7zM1 9h7v1h-7zM1 10h7v1h-7zM2 12h5v1h-5zM2 14h3v1h-3z"/>
+  <path fill="#ffe0a0" d="M0 12h2v1h-2zM7 12h2v1h-2zM12 12h4v1h-4zM0 14h2v1h-2zM5 14h5v1h-5zM12 14h4v1h-4z"/>
 </svg>

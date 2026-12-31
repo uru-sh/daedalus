@@ -7,7 +7,7 @@ import type { ContainersLast } from "./ContainersLast";
  */
 export type ContainersReport = { on: boolean, 
 /**
- * The home may order apps here (node/orders.rs); an older agent says
+ * The home may put apps here (node/list.rs); an older agent says
  * nothing of it.
  */
 takes_orders: boolean, 
@@ -33,8 +33,8 @@ kept: Array<string>,
  */
 leaves: Array<string>, 
 /**
- * Apps the home put here that a person took off here, each with the last
- * order this computer had then (node/orders.rs).
+ * Apps the home put here that a person took off here, each with the number
+ * of the list then, or a higher one (node/list.rs).
  */
 left: { [key in string]: number }, can_undo: boolean, last: ContainersLast | null, 
 /**

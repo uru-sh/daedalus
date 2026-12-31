@@ -442,6 +442,7 @@ impl Bridge<'_> {
                 ("arguments", json!(r.arguments)),
                 ("stopSeconds", json!(r.stop_seconds)),
                 ("limits", said([("memoryMb", json!(r.memory_mb))])),
+                ("withoutInternet", (!r.internet).then_some(true).into()),
             ]);
             run["component"] = app.thing_of(name).into();
             run["mounts"] = mounts.filter_map(|(own, to)| mount(own, to)).collect();

@@ -15,7 +15,7 @@
   pkgs,
   host,
   agent,
-  # real-life-vm.nix begins the same way: its name, what it asks, and what
+  # real-life-vm.nix and put-app-older-vm.nix begin the same way: its name, what it asks, and what
   # studio has more.
   name ? "put-app",
   asks ? ./put-app-vm.py,
@@ -87,7 +87,14 @@ in
   skipTypeCheck = true;
   skipLint = true;
   nodes = {
-    inherit (machines) home;
+    home = {
+      imports = [
+        machines.home
+        machines.writes
+      ];
+      # A test asks it what the home committed.
+      environment.systemPackages = [ pkgs.git ];
+    };
     studio = {
       imports = [
         machines.computer

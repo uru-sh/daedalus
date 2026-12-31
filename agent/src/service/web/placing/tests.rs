@@ -1,6 +1,7 @@
 //! The decisions behind the page. The order itself is proven between
 //! processes in controller/line/tests/orders.rs.
 use super::*;
+use crate::controller::placed::not_here;
 use crate::controller::placing::tests::{catalog, with};
 use crate::core::status::StatusDocument;
 use crate::node::containers::{ContainerApp, ContainersReport};
@@ -12,6 +13,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         copy: None,
         id: id.to_string(),
         name: id.to_string(),
+        number: 1,
         waiting: None,
         without: vec![],
         runs: vec![],
@@ -33,7 +35,7 @@ fn report(apps: &[&str]) -> ContainersReport {
     }
 }
 
-fn computer(n: u8, name: &str, containers: Option<ContainersReport>) -> Known {
+pub(super) fn computer(n: u8, name: &str, containers: Option<ContainersReport>) -> Known {
     let status = StatusDocument {
         containers,
         ..Default::default()
@@ -52,11 +54,11 @@ fn computer(n: u8, name: &str, containers: Option<ContainersReport>) -> Known {
     }
 }
 
-fn studio() -> Known {
+pub(super) fn studio() -> Known {
     computer(1, "studio", Some(report(&[])))
 }
 
-fn on(id: &str, name: &str, now: Now) -> Placed {
+pub(super) fn on(id: &str, name: &str, is: Is) -> Placed {
     Placed {
         app: "memos".into(),
         name: "Memos".into(),
@@ -64,15 +66,17 @@ fn on(id: &str, name: &str, now: Now) -> Placed {
         computer_name: name.into(),
         gone: false,
         reached: true,
-        now,
-        data: now != Now::Refused,
+        is,
+        next: None,
+        why: None,
+        data: is != Is::Stuck,
         deleting: false,
         sent: true,
-        refused: None,
-        said: None,
         entered: Default::default(),
         mark: "old".into(),
         answers: Answers::new(),
+        had: (is == Is::Runs).then(Answers::new),
+        held: false,
     }
 }
 
@@ -144,7 +148,7 @@ fn an_app_stays_where_it_is() {
     assert_eq!(why(did), format!("Memos runs on attic already. {stays}"));
     // Where it is, it may be put again.
     let all = [computer(1, "studio", Some(report(&["memos"])))];
-    let had = Some(on("c1", "studio", Now::Runs));
+    let had = Some(on("c1", "studio", Is::Runs));
     assert!(decide(ask("memos", &[]), &catalog(), &all, had, Some(1), false).is_ok());
 }
 
@@ -261,11 +265,11 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
     assert_eq!(sent.values["more"], "A=1\nB=2\n");
     assert!(!serde_json::to_string(&sent.plan).unwrap().contains("k=1"));
     // The computer has it already: it is not asked for twice.
-    let mut had = on("c1", "studio", Now::Runs);
+    let mut had = on("c1", "studio", Is::Runs);
     had.entered = ["key".to_string()].into();
     assert!(put(&[], Some(had)).is_ok());
     // Another computer had it: that one's is not this one's.
-    let mut had = on("c2", "attic", Now::Refused);
+    let mut had = on("c2", "attic", Is::Stuck);
     had.entered = ["key".to_string()].into();
     assert_eq!(
         why(put(&[], Some(had))),
@@ -274,12 +278,33 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
 }
 
 #[test]
+fn an_app_that_was_put_there_before_it_could_be_held_back_says_so() {
+    let all = [studio()];
+    let app = on("c1", "studio", Is::Runs).app;
+    let word = format!("/runs/{app}/withoutInternet");
+    let shut = catalog().word(&app, &word, true.into());
+    let says = |catalog: &Placing, is, held| {
+        let had = Placed {
+            held,
+            ..on("c1", "studio", is)
+        };
+        let at = places(&app, catalog, &all, Some(had), Some(1));
+        at.unwrap().not_held.unwrap_or_default()
+    };
+    let open = " says it needs no internet. studio does not hold it back yet.";
+    assert!(says(&shut, Is::Runs, false).ends_with(open));
+    assert_eq!(says(&shut, Is::Runs, true), "");
+    assert_eq!(says(&shut, Is::Off, false), "");
+    assert_eq!(says(&catalog(), Is::Runs, false), "");
+}
+
+#[test]
 fn the_page_says_when_the_catalog_has_another_version() {
     let all = [studio()];
     let had = |mark: String| {
         let had = Placed {
             mark,
-            ..on("c1", "studio", Now::Runs)
+            ..on("c1", "studio", Is::Runs)
         };
         places("memos", &catalog(), &all, Some(had), Some(1)).unwrap()
     };
@@ -341,8 +366,9 @@ fn an_answer_goes_with_the_app_to_its_computer() {
     let had = |id: &str| Placed {
         app: "pictures".into(),
         answers: find(false),
+        had: Some(find(false)),
         mark: mark(&no.plan, "pictures"),
-        ..on(id, "studio", Now::Runs)
+        ..on(id, "studio", Is::Runs)
     };
     let again = put(Answers::new(), Some(had("c1"))).ok().unwrap();
     assert_eq!(again.answers, find(false));
@@ -355,11 +381,11 @@ fn an_answer_goes_with_the_app_to_its_computer() {
 #[test]
 fn a_record_nobody_can_read_turns_no_app_on_here() {
     let there = |now| on("c1", "studio", now);
-    let app = there(Now::Runs).app;
+    let app = there(Is::Runs).app;
     let says = |app: &str, now| not_here(app, Ok(vec![there(now)]));
-    assert!(says(&app, Now::Runs).unwrap().contains("on studio"));
-    assert_eq!(says(&app, Now::Refused), None);
-    assert_eq!(says("another", Now::Runs), None);
+    assert!(says(&app, Is::Runs).unwrap().contains("on studio"));
+    assert_eq!(says(&app, Is::Stuck), None);
+    assert_eq!(says("another", Is::Runs), None);
     let unread = not_here(&app, Err("It cannot be read.".into()));
     assert_eq!(unread.as_deref(), Some("It cannot be read."));
 }
@@ -379,8 +405,9 @@ fn an_answer_nobody_asks_for_any_more_is_no_newer_version() {
         let had = Placed {
             app: "pictures".into(),
             mark: mark.into(),
+            had: Some(answers.clone()),
             answers,
-            ..on("c1", "studio", Now::Runs)
+            ..on("c1", "studio", Is::Runs)
         };
         let page = places("pictures", &catalog, &[studio()], Some(had), Some(1));
         page.unwrap().newer
@@ -444,7 +471,39 @@ fn a_secret_of_a_part_that_is_off_is_not_asked_for() {
     let had = Placed {
         app: "pictures".into(),
         answers: find(false),
-        ..on("c1", "studio", Now::Runs)
+        had: Some(find(false)),
+        ..on("c1", "studio", Is::Runs)
     };
     assert_eq!(why(put(true, &[], Some(had))), needs);
+}
+
+/// What is asked, by how the app stands. A yes it runs with, or is to run with,
+/// is shown whether it fits or not, and can be taken back; one of an app that
+/// is off is judged anew.
+#[test]
+fn a_yes_that_does_not_fit_can_be_taken_back_while_it_stands() {
+    let catalog = with("folders-asked", "pictures").here("pictures", false, vec![]);
+    let small = ContainersReport {
+        memory_free: Some(1 << 30),
+        ..report(&[])
+    };
+    let small = computer(1, "studio", Some(small));
+    let asked = |is, said, had: Option<bool>| {
+        let placed = Placed {
+            app: "pictures".into(),
+            answers: find(said),
+            had: had.map(find),
+            ..on("c1", "studio", is)
+        };
+        let q = questions(&catalog, "pictures", &small, Some(&placed)).remove(0);
+        (q.yes, q.why.is_some())
+    };
+    assert_eq!(asked(Is::Coming, true, None), (true, true));
+    assert_eq!(asked(Is::Coming, false, None), (false, true));
+    // It has that memory already, also while a no is on its way.
+    assert_eq!(asked(Is::Runs, true, Some(true)), (true, false));
+    assert_eq!(asked(Is::Coming, false, Some(true)), (false, false));
+    for is in [Is::Off, Is::Stuck] {
+        assert_eq!(asked(is, true, None), (false, true), "{is:?}");
+    }
 }

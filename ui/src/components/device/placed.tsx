@@ -14,7 +14,7 @@ export function PlacedHere({ p, onChanged }: { p: PlacedApp; onChanged: () => un
       note="App"
       aside={<State dot={dot}>{words}</State>}
     >
-      {sub !== null && (p.now === 'refused' ? <Wrong>{sub}</Wrong> : <Nothing>{sub}</Nothing>)}
+      {sub !== null && (p.is === 'stuck' ? <Wrong>{sub}</Wrong> : <Nothing>{sub}</Nothing>)}
       <Choices p={p} onChanged={onChanged} />
     </Details>
   )

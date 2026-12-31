@@ -16,7 +16,8 @@ database, Calibre-Web has a large library.
 - `computers`: `folder` is the one Daedalus folder on that computer.
 - `domains`: domain → account.
 - `addresses`: name → app → door. A door is named by its computer.
-- `homes`: thing → home → number. The number rises each time the home changes.
+- `homes`: thing → home → number. An app is named by its part (`app/ryot#ryot`).
+  The number rises when the thing moves, and at nothing else.
 - `apps`: what each app needs, and its folders. `kind` is `state`, `library` or
   `cache`. `owner` is an app, or `person:` and a name. `at` is there only when
   the folder is not in the Daedalus folder. Calibre's library is `state`,

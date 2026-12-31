@@ -19,6 +19,16 @@ allow = [\"state\", \"remote_control\"]
 allow_version = 2
 ";
 
+/// What is kept for them does not stay by being forgotten.
+#[test]
+fn nothing_of_before_is_left_when_its_day_comes() {
+    let now = semver::Version::parse(crate::VERSION).unwrap();
+    assert!(
+        (now.major, now.minor) < before::GOES_IN,
+        "take out what core/src/link/before.rs lists, or move GOES_IN"
+    );
+}
+
 fn at(name: &str, config: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("daedalus-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -156,12 +166,12 @@ fn an_update_that_goes_back_leaves_the_old_words() {
     for was in [JOINED, HOME] {
         let path = at("moved-back", was);
         files(&path).unwrap();
-        back(&path).unwrap();
+        back(&path, path.parent().unwrap()).unwrap();
         let there: toml::Table = text(&path).parse().unwrap();
         let old: toml::Table = was.parse().unwrap();
         assert_eq!(there, old);
         // Cut before the old agent was in place: the rollback runs again.
-        back(&path).unwrap();
+        back(&path, path.parent().unwrap()).unwrap();
         assert_eq!(text(&path).parse::<toml::Table>().unwrap(), old);
         files(&path).unwrap();
         assert_eq!(read(&path).allow_version, ALLOW_VERSION);
@@ -176,4 +186,28 @@ fn a_file_that_would_not_read_is_kept() {
         let _ = files(&path);
         assert_eq!(text(&path), config);
     }
+}
+
+/// The runner of 0.51 finds its own plans when its update is taken back, and
+/// ours reads them when the update comes again.
+#[test]
+fn the_plans_on_the_disk_go_back_with_the_config() {
+    let path = at("moved-plans", JOINED);
+    let dir = path.parent().unwrap();
+    let file = dir.join("containers/state.json");
+    std::fs::create_dir_all(dir.join("containers")).unwrap();
+    let doc = include_str!("../../../../nix/tests/plan.json");
+    let doc: serde_json::Value = serde_json::from_str(doc).unwrap();
+    let state = serde_json::json!({ "current": doc });
+    std::fs::write(&file, state.to_string()).unwrap();
+    std::fs::write(dir.join("placed.json"), "{").unwrap();
+    files(&path).unwrap();
+    back(&path, dir).unwrap();
+    let there: serde_json::Value = serde_json::from_str(&text(&file)).unwrap();
+    assert_eq!(there["current"]["version"], 3);
+    let homes = there["current"]["homes"].as_object().unwrap();
+    assert!(homes.keys().all(|thing| !thing.contains('#')));
+    let ours: crate::node::containers::State = serde_json::from_value(there).unwrap();
+    assert_eq!(serde_json::to_value(ours.current.unwrap()).unwrap(), doc);
+    assert_eq!(text(&dir.join("placed.json")), "{");
 }

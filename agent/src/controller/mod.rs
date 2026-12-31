@@ -17,6 +17,7 @@ pub mod enrollment;
 pub mod first_start;
 pub mod folders;
 pub mod home;
+pub mod homes;
 pub mod image_update;
 pub mod line;
 pub mod link;

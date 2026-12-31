@@ -185,8 +185,7 @@ impl<'a> Tested<'a> {
     }
 
     /// Leave `app`, as a home orders it, on the versions it `had` here where
-    /// those are the newer ones. A part it had not comes in the version of the
-    /// part it was ordered beside. What the list does not know is the home's to say.
+    /// those are the newer ones. What the list does not know is the home's to say.
     pub fn not_back(
         &self,
         id: &str,
@@ -194,8 +193,7 @@ impl<'a> Tested<'a> {
         had: &BTreeMap<String, String>,
         architecture: &str,
     ) {
-        // The version ordered of each part that has a newer one, and that one.
-        let mut newer = Vec::new();
+        let mut newer = false;
         for (run, r) in &app.runs {
             let Some(had) = had.get(run) else { continue };
             let versions = || {
@@ -205,25 +203,42 @@ impl<'a> Tested<'a> {
             };
             let Some((to, is)) = versions() else { return };
             match compare(is, to) {
-                Some(Ordering::Greater) => newer.push((to.to_owned(), is.to_owned())),
+                Some(Ordering::Greater) => newer = true,
                 Some(Ordering::Equal) => {}
                 _ => return,
             }
         }
-        if newer.is_empty() {
-            return;
+        if newer {
+            self.stay(id, app, had, architecture);
         }
+    }
+
+    /// Leave `app`, as a home orders it, on the images it `had` here. A part it
+    /// had not comes in the version of the part it was ordered beside.
+    pub fn stay(
+        &self,
+        id: &str,
+        app: &mut App,
+        had: &BTreeMap<String, String>,
+        architecture: &str,
+    ) {
+        let version = |image: &str| self.version_of(id, image).map(|v| called(v).to_string());
+        // The version ordered of each part that has another one, and that one.
+        let others: Vec<(String, String)> = (app.runs.iter())
+            .filter_map(|(run, r)| Some((version(&r.image)?, version(had.get(run)?)?)))
+            .filter(|(ordered, is)| ordered != is)
+            .collect();
         let beside = |image: &str| {
-            let to = self.version_of(id, image)?;
-            let (_, is) = newer
-                .iter()
-                .find(|(ordered, _)| called(ordered) == called(to))?;
+            let to = version(image)?;
+            let (_, is) = others.iter().find(|(ordered, _)| *ordered == to)?;
             let mut all = self.of(id, image)?.all();
-            let same = all.find(|r| called(&r.version) == called(is))?;
+            let same = all.find(|r| called(&r.version) == is)?;
             same.image(system(architecture))
         };
-        for (run, r) in &mut app.runs {
-            let image = had.get(run).cloned().or_else(|| beside(&r.image));
+        let images: Vec<_> = (app.runs.iter())
+            .map(|(run, r)| had.get(run).cloned().or_else(|| beside(&r.image)))
+            .collect();
+        for (r, image) in app.runs.values_mut().zip(images) {
             r.image = image.unwrap_or_else(|| r.image.clone());
         }
     }

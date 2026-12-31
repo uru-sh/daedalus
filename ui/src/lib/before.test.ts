@@ -26,3 +26,28 @@ test('today’s own words stand', () => {
     data: { tab: 'x' },
   })
 })
+
+test('how an app stands, from a home of 0.51', () => {
+  const at = (more: object) => ({ now: 'runs', said: null, refused: null, ...more })
+  expect(
+    today('apps.placed', [
+      at({}),
+      at({ now: 'waiting' }),
+      at({ now: 'waiting', said: 'No internet.' }),
+      at({ now: 'starting', said: 'At it' }),
+      at({ now: 'refused', refused: 'No room.' }),
+    ]),
+  ).toMatchObject([
+    { is: 'runs', next: null, why: null },
+    { is: 'coming', next: null, why: null },
+    { is: 'coming', next: null, why: { word: 'no_internet', says: 'No internet.' } },
+    { is: 'coming', next: 'At it', why: null },
+    { is: 'stuck', next: null, why: { word: 'failed', says: 'No room.' } },
+  ])
+  expect(today('apps.places', { placed: null })).toEqual({ placed: null })
+  expect(today('apps.places', { placed: at({}) })).toMatchObject({ placed: { is: 'runs' } })
+  const apps = [{ stands: 'offered' }, { stands: 'coming' }, { stands: 'offered', is: 'stuck' }]
+  expect(today('home.own', { apps })).toMatchObject({
+    apps: [{ is: 'off' }, { is: 'coming' }, { is: 'stuck' }],
+  })
+})

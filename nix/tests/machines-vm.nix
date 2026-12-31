@@ -1,6 +1,7 @@
 # Two kinds of machine for a VM test, as modules: a home, its controller's own
 # unit as `config` (a test host) evaluates it, over empty folders; and any
-# Linux with the agent.
+# Linux with the agent. With `writes` the home's settings are in git, and root
+# commits to them which app lives where.
 {
   pkgs,
   config,
@@ -11,6 +12,10 @@ let
   real = config.systemd.services.daedalus-controller;
   inherit (config.fleet.operator) user uid;
   store = "${config.fleet.machineState}/controller";
+  # Where a root verb keeps a file before it writes it.
+  prev = lib.findFirst (lib.hasSuffix "/daedalus/prev") (throw "no such folder") (
+    lib.attrNames config.fleet.statePaths
+  );
   assets = pkgs.runCommand "assets-1" { } "mkdir $out && echo shell > $out/index.html";
 in
 {
@@ -39,7 +44,7 @@ in
           # Its line to its computers is on from the first word of a meeting
           # server; this one had it before the test, which has no internet.
           script = ''
-            install -d -m 0700 -o ${user} -g users ${store} ${real.serviceConfig.WorkingDirectory}
+            install -d -m 0700 -o ${user} -g users ${store} ${real.serviceConfig.WorkingDirectory} ${prev}
             cd ${real.serviceConfig.WorkingDirectory}
             test -s home-line.json ||
               echo "{\"on\":true,\"address_key\":\"$(head -c 32 /dev/urandom | basenc --base64url | tr -d =)\"}" > home-line.json
@@ -51,6 +56,10 @@ in
         daedalus-export-publish = {
           inherit (config.systemd.services.daedalus-export-publish) script serviceConfig;
           wantedBy = [ "multi-user.target" ];
+        };
+        # The apps the home builds itself, which every home says.
+        daedalus-registry-snapshot = {
+          inherit (config.systemd.services.daedalus-registry-snapshot) before wantedBy serviceConfig;
         };
         daedalus-controller = {
           wantedBy = [ "multi-user.target" ];
@@ -72,6 +81,46 @@ in
           };
           unitConfig = { inherit (real.unitConfig) StartLimitBurst StartLimitIntervalSec; };
         };
+      };
+    };
+  };
+  writes = {
+    environment.etc."nixos/site".enable = false;
+    systemd = {
+      units =
+        lib.genAttrs
+          [
+            "daedalus-root.socket"
+            "daedalus-root@.service"
+            "daedalus-site-file@.service"
+          ]
+          (n: {
+            inherit (config.systemd.units.${n}) text;
+            wantedBy = lib.mkForce config.systemd.units.${n}.wantedBy;
+          });
+      services.first-site = {
+        wantedBy = [ "multi-user.target" ];
+        before = [ "daedalus-controller.service" ];
+        path = [ pkgs.git ];
+        environment.HOME = "/home/${user}";
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          [ ! -e /etc/nixos/.git ] || exit 0
+          mkdir -p /etc/nixos
+          cp -r --no-preserve=mode ${../../example-host/site} /etc/nixos/site
+          chown -R ${user}:users /etc/nixos
+          run() { ${pkgs.util-linux}/bin/setpriv --reuid=${user} --regid=users --init-groups git -C /etc/nixos "$@"; }
+          run init -q -b main
+          run config user.name Alice
+          run config user.email alice@example.org
+          run add -A
+          run commit -qm "The first settings"
+          # The power goes in these tests.
+          sync
+        '';
       };
     };
   };

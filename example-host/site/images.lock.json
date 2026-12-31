@@ -20,6 +20,16 @@
       "repository": "docker.io/twinproduction/gatus",
       "tag": "0.0.0"
     },
+    "gluetun": {
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "repository": "docker.io/qmcgaw/gluetun",
+      "tag": "0.0.0"
+    },
+    "gluetun-exporter": {
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "repository": "ghcr.io/thecfu/gluetun-exporter",
+      "tag": "0.0.0"
+    },
     "grafana": {
       "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "repository": "docker.io/grafana/grafana",

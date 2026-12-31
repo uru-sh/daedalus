@@ -24,14 +24,14 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const home = useLiveValue(
     told,
     () => fetchOwnHomeFn(),
-    (h) => (h.apps.some((a) => a.stands === 'coming' || a.changing) ? SOON_MS : QUIET_MS),
+    (h) => (h.apps.some((a) => a.is === 'coming') ? SOON_MS : QUIET_MS),
     () => true,
   )
   const { m, set } = useMeeting(true)
   // A server is looked at from another computer.
   const here = home.server ? home.computer : home.mac ? 'this Mac' : 'this computer'
   const Page = home.server ? 'div' : 'main'
-  const runs = home.apps.some((a) => a.stands === 'runs')
+  const runs = home.apps.some((a) => a.is === 'runs')
   return (
     <Page
       className={
@@ -113,7 +113,7 @@ function AppRow({
 }) {
   const { run, busy, error } = useAction()
   const [said, setSaid] = useState<Said>({})
-  const { stands, problem, questions } = app
+  const { is, problem, questions } = app
   const add = () =>
     run(() => addHomeAppFn({ data: { id: app.id, answers: answersOf(questions, said) } }), {
       invalidate: false,
@@ -121,31 +121,31 @@ function AppRow({
     })
   const whole = takes(app, questions, said)
   const address = opensAt(app.address, home.server, globalThis.location)
+  const works = is === 'runs' || is === 'coming'
   // One try after another: what went wrong is said until the next one gets somewhere.
-  const coming = stands === 'coming' || app.changing
-  const waits = coming && home.doing !== null
+  const waits = is === 'coming' && home.doing !== null
   return (
     <li
-      className="flex items-center gap-4 border-border border-t py-4 first:border-t-0"
+      className="flex flex-wrap items-center gap-4 border-border border-t py-4 first:border-t-0"
       data-app={app.id}
-      data-stands={stands}
+      data-is={is}
     >
       <IconTile src={app.icon} size={44} className="self-start" />
       <div className="min-w-0 flex-1">
         <h3 className="m-0 text-body font-semibold">{app.name}</h3>
         <p className="m-0 mt-0.5 text-pretty text-ui text-muted-foreground">{app.does}</p>
-        {stands === 'offered' && app.memory > 0 && (
+        {is === 'off' && app.memory > 0 && (
           <p className="m-0 mt-1 text-note text-muted-foreground tabular-nums">
             {whole.download > 0 && `${sizeOf(whole.download)} to download, `}up to{' '}
             {sizeOf(whole.memory)} of memory
           </p>
         )}
-        {stands === 'runs' && address === null && (
+        {is === 'runs' && address === null && (
           <p className="m-0 mt-1 text-note">
             It runs. Open it from Daedalus on your phone, or on a computer you added.
           </p>
         )}
-        {coming && (problem === null || waits) && (
+        {is === 'coming' && (problem === null || waits) && (
           <p className="m-0 mt-1 text-note" role="status">
             {home.doing ?? 'Starting'}
           </p>
@@ -158,29 +158,18 @@ function AppRow({
         {problem !== null && !waits && (
           <p className={`${ERROR_NOTE} mt-2`}>
             {problem}
-            {coming && ' It is tried again by itself.'}
+            {is === 'coming' && ' It is tried again by itself.'}
           </p>
-        )}
-        {stands === 'offered' && problem === null && home.stops === null && (
-          <Questions all={questions} said={said} onSay={setSaid} disabled={busy} />
-        )}
-        {stands === 'runs' && (
-          <AnswerAnew
-            all={questions}
-            send={(answers) => addHomeAppFn({ data: { id: app.id, answers } }).then(onTold)}
-          />
         )}
         {error !== null && <p className={`${ERROR_NOTE} mt-2`}>{error}</p>}
       </div>
-      {stands === 'runs' ? (
-        address !== null && (
-          <Button asChild>
-            <a href={address} target="_blank" rel="noreferrer">
-              Open
-            </a>
-          </Button>
-        )
-      ) : stands === 'coming' ? (
+      {address !== null ? (
+        <Button asChild>
+          <a href={address} target="_blank" rel="noreferrer">
+            Open
+          </a>
+        </Button>
+      ) : works || is === 'stuck' ? (
         problem !== null &&
         !waits && (
           <Button variant="outline" disabled={busy} onClick={add}>
@@ -195,6 +184,20 @@ function AppRow({
         >
           {busy ? 'One moment' : 'Get'}
         </Button>
+      )}
+      {questions.length > 0 && (
+        <div className="-mt-4 basis-full pl-15 max-rail:pl-0">
+          {(is === 'stuck' || (is === 'off' && problem === null)) && home.stops === null && (
+            <Questions all={questions} said={said} onSay={setSaid} disabled={busy} />
+          )}
+          {works && (
+            <AnswerAnew
+              all={questions}
+              again={is === 'runs'}
+              send={(answers) => addHomeAppFn({ data: { id: app.id, answers } }).then(onTold)}
+            />
+          )}
+        </div>
       )}
     </li>
   )

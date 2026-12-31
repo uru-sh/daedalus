@@ -99,12 +99,24 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
     let keys = Arc::new(Keys::load(dir).unwrap());
     let registry = Registry::new(Arc::default(), Limits::default());
     let registry = registry.with_who(Arc::new(belongs::Home::open(dir, keys.clone())));
-    let placed = crate::controller::placed::Places::open(dir);
+    let table = orders::table(dir);
+    let placed = crate::controller::placed::Places::open(dir, table, orders::at_first);
     let registry = Arc::new(registry.with_placed(placed.clone()));
     // An older home knows no such talk.
     if std::env::var(format!("{ROLE}_OLDER")).is_err() {
-        placed.start(Arc::downgrade(&registry), keys.clone(), Shutdown::new());
+        placed.start(
+            Arc::downgrade(&registry),
+            keys.clone(),
+            orders::folder,
+            Shutdown::new(),
+        );
     }
+    // `OWN`: this computer keeps the home by itself, so it has a list too.
+    let own = std::env::var(format!("{ROLE}_OWN")).ok().map(|_| {
+        let (alone, lines) = orders::with_apps(&dir.join("own"), &id, &Shutdown::new());
+        placed.keeps_here(lines.clone());
+        (alone, lines)
+    });
     let allow = |keys: &str| {
         let known = keys.split_whitespace().map(|key| {
             let (key, name) = key.split_once(':').unwrap_or((key, ""));
@@ -161,10 +173,21 @@ fn home(dir: &Path, id: Identity, at: &str, relay: String, only_relay: bool) {
             let _ = registry.refresh_who();
             who::say_home(registry.who().unwrap());
             orders::say_home(&placed, &registry);
+            if let Some((alone, _)) = &own {
+                orders::say_apps(alone);
+            }
             std::thread::sleep(Duration::from_millis(100));
         });
         for line in std::io::stdin().lines() {
             let line = line.unwrap();
+            if let (Some((alone, lines)), Some((what, app))) = (&own, line.split_once(' ')) {
+                if what == "takes_off" {
+                    lines.taken_off(app).unwrap();
+                }
+                if alone.told(what, app) {
+                    continue;
+                }
+            }
             match line.split_once(' ').unwrap_or((&line, "")) {
                 ("known", keys) => {
                     std::fs::write(&known, keys).unwrap();
@@ -257,6 +280,10 @@ fn node(dir: &Path, id: Identity, at: &str, pin: String) {
         Err(e) => say(key, &format!("failed: {:?}", e.kind())),
     };
     std::thread::scope(|s| {
+        s.spawn(|| loop {
+            alone.show(&shared.containers);
+            std::thread::sleep(Duration::from_millis(200));
+        });
         s.spawn(|| {
             let mut last = String::new();
             let mut who = None;
@@ -278,7 +305,7 @@ fn node(dir: &Path, id: Identity, at: &str, pin: String) {
                     who::say_node(dir);
                     who = list;
                 }
-                say("apps", &alone.say());
+                orders::say_apps(&alone);
                 if let Some(e) = l.error {
                     say("error", &e);
                 }
@@ -295,7 +322,7 @@ fn node(dir: &Path, id: Identity, at: &str, pin: String) {
                 continue;
             }
             if what == "takes_off" {
-                ordered.left(n).unwrap();
+                ordered.taken_off(n).unwrap();
             }
             if alone.told(what, n) || apps.told(&shared.front, what, n) {
                 continue;

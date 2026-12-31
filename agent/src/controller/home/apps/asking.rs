@@ -49,14 +49,18 @@ impl Starter {
         self.asked().whole(|q| Some(runs.contains(q)))
     }
 
-    /// It is here with the parts that these answers ask for.
-    pub(super) fn is_as(&self, app: &ContainerApp, answers: &Answers) -> bool {
-        let runs = self.manifest["runs"].as_object().into_iter().flatten();
-        let mut asked = runs.filter(|(run, _)| self.asked().of(run).is_some());
-        asked.all(|(run, _)| {
-            let here = app.runs.iter().any(|r| r.name == *run);
-            here == self.asked().runs_with(run, answers)
-        })
+    /// `plan` is another choice for this computer, where it `had` these images:
+    /// an app whose folder says its versions is there still in those of then. Of
+    /// all others the runner knows the list.
+    pub(super) fn stays(
+        &self,
+        plan: &mut Plan,
+        had: &BTreeMap<String, String>,
+        architecture: &str,
+    ) {
+        if let Some((own, app)) = self.own.as_deref().zip(plan.apps.get_mut(&self.id)) {
+            Tested(own).stay(&self.id, app, had, architecture);
+        }
     }
 
     /// What it runs on a computer of `architecture`, from `tested` unless its
@@ -101,6 +105,7 @@ pub(super) fn kept<'a>(
         match had(s).map(|h| s.asked().memory(&h)) {
             Some(is) if s.id == of => is,
             Some(is) => is.max(will),
+            None if s.id == of => 0,
             None => will,
         }
     };
@@ -148,15 +153,15 @@ pub(super) fn unfit(
 pub(super) fn questions(
     s: &Starter,
     here: &Here,
-    (now, had): (&Answers, Option<&Answers>),
+    (is, now, had): (Is, &Answers, Option<&Answers>),
     (list, kept): (&List, u64),
     server: bool,
 ) -> Vec<Question> {
     let not = |a: &Answers| unfit(s, here, (a, had), (list, kept), server);
     let mut all = s.asked().ask(now, not);
     for q in &mut all {
-        // Said and not possible any more: it can still be taken back.
-        q.yes |= had.is_some() && now[&q.id];
+        // It runs with it or is to, whether it fits or not: it can be taken back.
+        q.yes |= matches!(is, Is::Runs | Is::Coming) && now[&q.id];
         let with = s.asked().whole(|id| Some(id == q.id));
         let size = |a: &Answers| s.download(list, architecture(here), a);
         q.download = size(&with).saturating_sub(size(&s.asked().none())) / 1_000_000;
@@ -171,7 +176,8 @@ pub fn questions_of(id: &str, now: &Value, applied: Option<&Value>) -> Vec<Quest
         return Vec::new();
     };
     let had = applied.map(|a| s.asked().in_settings(a));
-    let answers = (&s.asked().in_settings(now), had.as_ref());
+    let is = if had.is_some() { Is::Runs } else { Is::Off };
+    let answers = (is, &s.asked().in_settings(now), had.as_ref());
     questions(s, &this_computer(), answers, (&tested::list(), 0), true)
 }
 

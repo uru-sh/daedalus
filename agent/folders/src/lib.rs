@@ -162,6 +162,14 @@ const PICTURE: Kind = Kind {
     required: Some(says::NO_PICTURE),
     page: false,
 };
+/// The same picture in dots, as our pages draw it (look/AGENTS.md). Without
+/// it a page draws the first letter of the name.
+const DOTS: Kind = Kind {
+    names: &["icon.dots.txt"],
+    read: dots,
+    required: None,
+    page: false,
+};
 const PAGE: Kind = Kind {
     names: &["page.json"],
     read: page::read,
@@ -193,6 +201,7 @@ pub const KINDS: &[Kind] = &[
         page: false,
     },
     PICTURE,
+    DOTS,
     PAGE,
     Kind {
         names: &["files/"],
@@ -231,6 +240,7 @@ pub const GROUP_KINDS: &[Kind] = &[
         page: false,
     },
     PICTURE,
+    DOTS,
     PAGE,
     README,
     AGENTS,
@@ -396,6 +406,20 @@ fn picture(r: &mut Reading) {
         r.said.push(says::NOT_A_PICTURE.with(&[("at", &at)]));
     }
     r.icon = Some(name);
+}
+
+/// 32 lines of 32: `#` is ink, `.` is paper.
+fn dots(r: &mut Reading) {
+    let name = "icon.dots.txt";
+    let right = r.text(name).is_some_and(|t| {
+        t.lines().count() == 32
+            && t.lines()
+                .all(|l| l.len() == 32 && l.bytes().all(|b| matches!(b, b'#' | b'.')))
+    });
+    if !right {
+        let at = At::file(r.folder, name);
+        r.said.push(says::NOT_A_PICTURE.with(&[("at", &at)]));
+    }
 }
 
 /// Texts that are only held against the others' words, or read by people.

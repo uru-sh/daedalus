@@ -269,6 +269,11 @@ in
   };
 
   config = lib.mkIf config.fleet.modules.traefik.enable {
+    fleet.doors.apps.traefik.entry = true;
+    fleet.doors.units = [ "podman-network-traefik-net.service" ];
+    # The other end of an exit's link for its pages.
+    fleet.vpnLinks.readers.proxy.run = "traefik";
+
     # The rules dir copies <route>.yml then raw-rule files into one
     # namespace — a raw rule named after a route would silently win.
     assertions = [
@@ -307,6 +312,8 @@ in
     # traefik-net is the shared ingress bridge; app-db appends pg-wire
     # membership to this list when the postgres TCP route is active.
     fleet.networkRuns.traefik.attachments = [ "traefik" ];
+    fleet.homeRuns = [ "traefik" ];
+    fleet.sharedBridges.traefik = [ "traefik" ];
     # The proxy tab's version, codename, uptime and router counts
     # (Traefik's API, read by the metrics reader) and the release gap.
     fleet.daedalus.metricInputs."network.proxy.traefik" = "TRAEFIK";

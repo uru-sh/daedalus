@@ -2,8 +2,8 @@
 //! process of a test has for its containers (controller/line/tests/orders.rs).
 
 use super::*;
-use crate::node::orders::Runs;
-use crate::orders::Stand;
+use crate::list::{Images, Word};
+use crate::node::list::{Did, Runs};
 
 #[derive(Clone)]
 pub(crate) struct Alone {
@@ -17,7 +17,7 @@ pub(crate) struct Alone {
 struct Now {
     asked: u32,
     doing: bool,
-    last: Option<(u32, Stand, String)>,
+    last: Option<(u32, Did)>,
 }
 
 impl Alone {
@@ -50,6 +50,11 @@ impl Alone {
                 }
                 fake(&self.dir).runner().off().unwrap();
             }
+            // Somebody put it there without the home.
+            "by_hand" => drop(self.ask(Carry {
+                put: own(with, "home"),
+                ..Carry::default()
+            })),
             // A person removes it there, with what it kept.
             "takes_off" => drop(fake(&self.dir).runner().remove_app(with, true).unwrap()),
             // What this computer has too little of, or is not.
@@ -71,6 +76,33 @@ impl Alone {
             *said = (at.filter(|at| old(*at)), self.look());
         }
         said.1.clone()
+    }
+
+    /// What the home is told of the apps here.
+    pub fn show(&self, hub: &ContainersHub) {
+        let state = world(&self.dir).disk;
+        let plan = state.current.unwrap_or_else(|| plan(&[]));
+        let app = |(id, a): (&String, &daedalus_plan::document::App)| ContainerApp {
+            id: id.clone(),
+            name: a.name.clone(),
+            number: plan.home_of(id).unwrap_or(0),
+            version: None,
+            newer: None,
+            copy: None,
+            waiting: None,
+            without: vec![],
+            runs: vec![],
+            addresses: vec![],
+        };
+        let kept = state.folders.into_values().map(|made| made.app);
+        let kept: BTreeSet<_> = kept.filter(|id| !plan.apps.contains_key(id)).collect();
+        hub.publish(ContainersReport {
+            on: self.on().is_some(),
+            doing: self.doing(),
+            apps: plan.apps.iter().map(app).collect(),
+            kept: kept.into_iter().collect(),
+            ..Default::default()
+        });
     }
 
     fn look(&self) -> String {
@@ -140,18 +172,22 @@ impl Runs for Alone {
                 .and_then(|()| r.carry(&c));
             let mut now = all.lock_ok();
             now.doing = false;
-            let stand = match &did {
-                Ok(()) => Stand::Done,
-                Err(_) if r.offline => Stand::Later,
-                Err(_) => Stand::Refused,
+            let did = match did {
+                Ok(()) => Did::Done(String::new()),
+                Err(why) if r.offline => Did::Waits(Word::NoInternet.says(why)),
+                Err(why) => Did::Not(Word::Failed.says(why)),
             };
-            now.last = Some((id, stand, did.err().unwrap_or_default()));
+            now.last = Some((id, did));
         });
         Ok(id)
     }
-    fn answer(&self, id: u32) -> Option<(Stand, String)> {
+    fn answer(&self, id: u32) -> Option<Did> {
         let last = self.now.lock_ok().last.clone()?;
-        (last.0 == id).then_some((last.1, last.2))
+        (last.0 == id).then_some(last.1)
+    }
+    fn images(&self, app: &str) -> Option<Images> {
+        let current = world(&self.dir).disk.current?;
+        current.apps.get(app).map(images)
     }
     fn doing(&self) -> Option<String> {
         self.now.lock_ok().doing.then(|| "Starting".into())
@@ -195,5 +231,18 @@ pub(crate) fn notes(id: &str, computer: &str) -> Plan {
     });
     let mut p = plan(&[(id, a)]);
     p.machine = computer.into();
+    p
+}
+
+/// The same with nothing for a person to enter.
+pub(crate) fn own(id: &str, computer: &str) -> Plan {
+    let mut p = notes(id, computer);
+    let a = p.apps.get_mut(id).unwrap();
+    a.secrets.remove("key");
+    a.runs
+        .get_mut("web")
+        .unwrap()
+        .secrets
+        .retain(|s| s != "key");
     p
 }

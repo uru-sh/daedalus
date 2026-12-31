@@ -11,7 +11,7 @@ import { usePoll } from '../poll'
 export function Elsewhere({ home }: { home: OwnHome }) {
   const [all, setAll] = useState<AppPlaces[] | null>(null)
   const ids = home.apps
-    .filter((a) => a.stands === 'offered')
+    .filter((a) => a.is === 'off')
     .map((a) => a.id)
     .join(' ')
   const load = useCallback(
@@ -42,7 +42,7 @@ export function Elsewhere({ home }: { home: OwnHome }) {
           key={at.app}
           className="border-border border-t py-4 first:border-t-0"
           data-other={at.app}
-          data-now={at.placed?.now ?? 'nowhere'}
+          data-is={at.placed?.is ?? 'nowhere'}
         >
           <h3 className="m-0 mb-1.5 font-semibold text-body">{at.name}</h3>
           <Body at={at} load={load} page={false} />

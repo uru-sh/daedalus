@@ -92,20 +92,20 @@ const STEPS = {
   async pick(app) {
     const page = await open(START)
     await row(page, app).getByRole('button', { name: 'Get' }).click()
-    await page.locator(`[data-app="${app}"]:not([data-stands="offered"])`).waitFor()
+    await page.locator(`[data-app="${app}"]:not([data-is="off"])`).waitFor()
   },
   /** Has it run on the only other computer. */
   async there(app) {
     const page = await open(START)
     const at = page.locator(`[data-other="${app}"]`)
     await at.getByRole('button', { name: /^Run / }).click()
-    await page.locator(`[data-other="${app}"][data-now="runs"]`).waitFor()
+    await page.locator(`[data-other="${app}"][data-is="runs"]`).waitFor()
     return { says: await at.innerText() }
   },
   /** Waits until it runs, where it does not open. */
   async runs(app) {
     const page = await open(START)
-    await page.locator(`[data-app="${app}"][data-stands="runs"]`).waitFor()
+    await page.locator(`[data-app="${app}"][data-is="runs"]`).waitFor()
   },
   /** From a server's usual first page back to the one it began on. */
   async around() {
@@ -141,7 +141,7 @@ const STEPS = {
     await page.waitForLoadState('networkidle')
     const apps = page.locator('[data-app]')
     const said = await apps.evaluateAll((all) =>
-      all.map((e) => [e.dataset.app, { stands: e.dataset.stands, says: e.innerText }]),
+      all.map((e) => [e.dataset.app, { is: e.dataset.is, says: e.innerText }]),
     )
     return {
       path: new URL(page.url()).pathname,

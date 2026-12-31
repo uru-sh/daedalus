@@ -163,11 +163,9 @@ server's (`src/controller/home.rs`, which has the table of its folders).
   NixOS can run (`src/controller/home/apps.rs`), with the name, the words and the
   picture of the folder. The versions and sizes of ours are the tested ones, in
   `nix/tested/list.json` and nowhere else.
-- **Whose an app is** the home writes down once, as `from` beside `enabled` in its
-  `site/modules.json`, when it first sees it. Another folder with that name waits,
-  ours too, so an update never puts our app over a home's data. A home of 0.51.0
-  gets the word at its first start (`apps.rs` `older`). To change it, take the line
-  out or write the other word, with Daedalus stopped.
+- **Whose an app is** the home writes down once, in `placed.json`, when it first sees it. Another folder with that name waits,
+  ours too, so an update never puts our app over a home's data. To change it, write the
+  other word (`own` or `daedalus`) under `whose` there, with Daedalus stopped.
   The home's own folders are in `apps/` of its settings
   (`src/controller/folders.rs`); both are read by the crate `folders`, which
   `daedalus-plan index` prints for NixOS.
@@ -896,32 +894,44 @@ what it was tried on.
 ## An app the home put here
 
 A person picks a computer on an app's page and it runs there ("Run Memos on
-studio"). `src/orders.rs` is what the two say, `src/controller/placed.rs` the
-home's end and `src/node/orders.rs` the computer's.
+studio"). The home's own computer gets its apps the same way when it has no
+NixOS. `src/list.rs` is what the two say, `src/controller/placed.rs` the home's
+end and `src/node/list.rs` the computer's. Only apps are in it.
 
-- **An order is a difference**: the apps to run, to stop, or to delete with what
-  they kept. An app the home does not know of is never touched. It is signed for
-  one computer by the key that holds the settings, and it has a number: an older
-  one, one said again, or one of another home changes nothing.
-- **The choice is kept at the home** (`placed.json`, for root and the home alone)
-  before it is said, and at the computer before it is carried out. It waits while the
-  computer is away, it is done once, and the home asks again until it has the
-  answer.
+- **Each computer has one list**: what the home wants there, signed for
+  that computer by the key that holds the settings. It has a number that rises
+  with each change, and an older one changes nothing. A computer that was away
+  for a month gets one list. A line that did not change is not done again, so an
+  app that failed does not start by itself.
+- **How each line stands is one of five words**: off, coming, runs, stuck,
+  leaving. `next` says what happens now, `why` what is wrong and what helps.
+- **An app stops when its line says so, and what it kept stays** until a line says
+  `forget`. An app the list does not name runs on, so a home that lost its record,
+  or has an old one back, stops nothing. A line older than the last list a computer
+  took starts nothing there that it does not know.
+- **An app given up with its computer stops if that one ever comes back.** By then
+  another computer may have it. What the old copy kept stays there.
+- **What was chosen is on disk first**: at the home (`placed.json`, for root and
+  the home alone) before it is said, at the computer (`containers/orders.json`)
+  before it is done. A start that was cut off three times is stuck.
 - **The computer has the last word.** Its owner lets it run apps or it refuses,
   and what a plan cannot have there is refused before anything is pulled, in the
   same words the page shows. A refused first start leaves nothing.
-  What a person removes at the computer itself stays away, and the home hears of
-  it (`Orders::left`).
-- **What a person enters** goes with the order to that computer alone and is not
-  kept at the home. A secret Daedalus makes is made where the app runs.
+  What a person removes at the computer stays away until somebody at the home who
+  knows of it chooses again, and a version a person chose there stays.
+- **What a person enters** goes with the list to that computer alone, and is not
+  kept at the home once the app runs. A secret Daedalus makes is made where the
+  app runs.
 - **An app has one home.** With data at the server or on another computer it
   stays there: nothing moves data yet.
 - **Which apps can** is read from their own files (`src/controller/placing.rs`):
   the plan is made for that computer, and what stands in its way is said in words.
   `private: true` in `module.json` keeps an app to the computers of the person
   who puts it there.
-- The computer speaks first on that talk, so an agent from before this hears
-  nothing and is marked as sent nothing. A home from before this never opens it.
+- An agent from before the list gets one order for each app that changed, and a
+  home from before it still sends those: `src/list/before.rs` knows their words
+  and the files of then. All of it goes at once (`GOES_IN`,
+  `core/src/link/before.rs`).
 
 ## Opening an app
 

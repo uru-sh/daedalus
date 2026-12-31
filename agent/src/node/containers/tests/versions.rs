@@ -245,6 +245,35 @@ fn an_order_of_the_home_takes_no_app_back_to_an_older_version() {
     assert_eq!(ordered(&f, &put, &[]), Some(image('a')));
 }
 
+/// The list says the version the home knows of. Another one that is there was
+/// chosen at this computer, and stays, even one that is not on the list of
+/// tested versions.
+#[test]
+fn a_version_chosen_here_stays_and_the_one_the_home_knows_goes_on() {
+    let f = Fake::new();
+    let says = |f: &Fake, put: Plan, had: Option<Plan>| {
+        let had = had.map(|p| ("a".into(), images(&p.apps["a"])));
+        let c = Carry {
+            had: had.into_iter().collect(),
+            ..order(put, &[], &[])
+        };
+        with_list(f).carry(&c).unwrap();
+        f.running()["daedalus-a.web"].0.clone()
+    };
+    assert_eq!(says(&f, runs('a'), None), image('a'));
+    // The home has another plan now, for the version that is there.
+    assert_eq!(says(&f, runs('d'), Some(runs('a'))), image('d'));
+    // It does not know of this one.
+    run(&f, &chosen()).unwrap();
+    assert_eq!(says(&f, runs('d'), Some(runs('d'))), image('f'));
+    // And with what it knows, the next plan is taken.
+    assert_eq!(says(&f, runs('d'), Some(chosen())), image('d'));
+    // But no older version, whatever it knows.
+    run(&f, &runs('a')).unwrap();
+    move_on(&f).unwrap();
+    assert_eq!(says(&f, runs('a'), Some(moved())), image('c'));
+}
+
 #[test]
 fn a_power_cut_in_an_update_leaves_one_version_or_the_other() {
     let ran = || {
@@ -346,15 +375,20 @@ fn a_newer_version_that_cannot_come_says_why() {
 }
 
 /// A list that came later: the step in between is taken first, then the last.
+/// Version 2 of `a`, as the list has it.
+fn two(a: &daedalus_pins::Thing) -> daedalus_pins::Release {
+    let mut two = a.now.clone();
+    two.version = "2".into();
+    two.from = Some("example.org/app:2".into());
+    two.builds.get_mut("linux-x64").unwrap().digest = format!("sha256:{}", "b".repeat(64));
+    two
+}
+
 #[test]
 fn a_stop_on_the_way_is_not_jumped_over() {
     let stop = list_with(|a| {
-        let mut two = a.now.clone();
-        two.version = "2".into();
-        two.from = Some("example.org/app:2".into());
-        two.builds.get_mut("linux-x64").unwrap().digest = format!("sha256:{}", "b".repeat(64));
+        a.before = vec![two(a)];
         a.now.comes_from = Some("2".into());
-        a.before = vec![two];
     });
     let f = Fake::new();
     run(&f, &runs('a')).unwrap();
@@ -459,6 +493,17 @@ fn another_answer_takes_no_app_back_to_an_older_version() {
         let parts = 1 + usize::from(asked);
         assert_eq!(images, vec![tagged("3", 'c'); parts], "{had} {asked}");
     }
+    // On the home's own computer the images here stay, also the older ones: an
+    // update alone brings another version, and a part that comes is of this one.
+    let f = Fake::new();
+    run(&f, &of("2", 'b', false)).unwrap();
+    let mut newest = order(of("3", 'c', true), &[], &[]);
+    newest.had = [("a".to_string(), BTreeMap::new())].into();
+    let mut r = with_list(&f);
+    r.tested = list_with(|a| a.before = vec![two(a)]);
+    let after = r.merged(&newest);
+    let images = after.apps["a"].runs.values().map(|r| json!(r.image));
+    assert_eq!(images.collect::<Vec<_>>(), vec![tagged("2", 'b'); 2]);
     // A newer order is carried out as it stands.
     let f = Fake::new();
     run(&f, &of("2", 'b', false)).unwrap();

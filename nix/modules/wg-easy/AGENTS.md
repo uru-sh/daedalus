@@ -36,3 +36,7 @@ up whether or not anybody can sign in to the page.
   Its controller holds no password; the broker renders its own copy.
 - No `sso.discoveryConsumers`: discovery is read when somebody signs in, so an identity
   provider that is down breaks the sign-in and not the container.
+- **`way-in/` answers on this app's port while the app is down**, with a copy of its keys: off until
+  the host sets `wayIn.enable`. It is no part of this app's unit, so turning it on restarts nothing.
+  A change there is proven by `./dev prove way-in`: a mistake in it is found by nobody until the
+  house is out of reach.

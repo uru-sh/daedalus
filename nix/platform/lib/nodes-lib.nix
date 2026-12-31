@@ -9,7 +9,7 @@
 # own provider, or null: withdrawn, or its machine left), the provider kind,
 # the model and the revision a reassignment names (specs/1-site-files.md,
 # "Bindings by alias → machine, kind, model, revision"). The controller's
-# nodes-file writer is the only writer; it migrates a schema 1 file on its
+# site-file writer is the only writer; it migrates a schema 1 file on its
 # next write (agent controller-core `render::nodes`, whose checks these
 # mirror). Since card 11.8 a binding may also hold the other computers that
 # may answer, and its two switches.

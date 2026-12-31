@@ -9,7 +9,7 @@
 #   127.0.0.1:1189           the supervisor's GET /v1/account: the endpoints, Bridge's
 #                            certificate and the Bridge password, for the one client
 #   proton-bridge-imap-watch every five minutes: restarts a Bridge whose IMAP hangs
-#   /var/lib/proton-bridge   the vault, the mail cache and its index (uid 2001, 0700)
+#   /var/lib/proton-bridge   the vault, the mail cache and its index (its own user, 0700)
 #   /run/proton-bridge-status/status.json   what Communications reads, and all it reads
 #
 # The firewall, in the container's own network namespace:
@@ -98,7 +98,7 @@ let
     dmenuSupport = false;
   };
 
-  uid = 2001; # container uid -> host 102000; no other stack uses it
+  uid = config.fleet.userNumbers.proton-bridge.number;
   stateDir = "/var/lib/proton-bridge";
   # tmpfs; not /run/proton-bridge, which is the unit's own RuntimeDirectory
   # and goes whenever the container stops.

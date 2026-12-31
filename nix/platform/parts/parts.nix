@@ -110,6 +110,7 @@ in
         })
       ) several
     );
+    fleet.privateBridges = lib.mapAttrs' (app: _: lib.nameValuePair (bridge app) app) several;
     fleet.bridgeSubnets = lib.mapAttrs' (
       app: _:
       lib.nameValuePair (bridge app) (lib.mkDefault (cfg.allocations.subnet (bridge app) (usual.of app)))

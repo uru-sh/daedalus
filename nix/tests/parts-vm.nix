@@ -35,6 +35,7 @@ let
           fleet = {
             moduleDefinitions.board = lib.recursiveUpdate board changes;
             modules.board.enable = true;
+            ownNetworks = true;
             front.apps = front;
             images = {
               board = images.plain.reference;
@@ -58,8 +59,19 @@ let
     "podman-board-database"
     "board-cache-ready"
     "board-database-ready"
-    "podman-network-parts-board-net"
   ];
+  # And the networks they are on.
+  networks =
+    c:
+    map (s: "podman-network-${lib.head (lib.splitString ":" s)}-net") (
+      lib.unique (
+        lib.concatMap (id: c.fleet.ownNetworkPlan.attachments.${id}) [
+          "board"
+          "board-cache"
+          "board-database"
+        ]
+      )
+    );
   # What every app's containers need first.
   before = [
     "podman-rootless-ready"
@@ -103,7 +115,7 @@ let
   itsFolders = more (c: c.fleet.statePaths);
 
   # ── NixOS, the page opened through the agent's own front ──────────────────
-  movedUnits = before ++ [ "daedalus-front-guard" ] ++ parts;
+  movedUnits = before ++ [ "daedalus-front-guard" ] ++ parts ++ networks moved;
 
   # ── the agent ────────────────────────────────────────────────────────────
   run =
@@ -165,10 +177,12 @@ let
     name: apps:
     pkgs.writeText "${name}.json" (
       builtins.toJSON {
-        version = 3;
+        version = 4;
         machine = "desk";
         timezone = "Europe/Lisbon";
-        homes = lib.mapAttrs (_: _: 1) apps;
+        homes = lib.concatMapAttrs (
+          id: a: lib.mapAttrs' (run: _: lib.nameValuePair "app/${id}#${run}" 1) a.runs
+        ) apps;
         inherit apps;
       }
     );
@@ -201,7 +215,14 @@ in
         };
         config = {
           systemd.units =
-            unitsOf good before // lib.optionalAttrs (config.running != null) (unitsOf config.running parts);
+            unitsOf good before
+            // lib.optionalAttrs (config.running != null) (
+              unitsOf config.running (parts ++ networks config.running)
+            );
+          # The list the units read, whoever is on it.
+          environment.etc = lib.optionalAttrs (config.running != null) {
+            "daedalus/own-networks".text = config.running.environment.etc."daedalus/own-networks".text;
+          };
           specialisation = {
             never.configuration.running = lib.mkForce (hostWith { } silent);
             gone.configuration.running = lib.mkForce null;

@@ -9,20 +9,6 @@
   ...
 }:
 let
-  inherit (config.fleet) allocations;
-  # The shared exit's private links, one per consumer role, wired as a host
-  # wires them: the exit module declares its side, the host the readers.
-  readers = {
-    proxy = "traefik";
-    metrics = "prometheus";
-  };
-  links = map (role: "gluetun-${role}") (
-    lib.attrNames readers
-    ++ [
-      "control"
-      "pg"
-    ]
-  );
   folders = import ../../lib/manifest/folders-in.nix { inherit lib; } { root = ../../modules; };
   # NixOS gives no folder the home's models yet, so one that needs them stays off.
   models = app: (lib.importJSON (app.dir + "/app.json")).needs or { } ? models;
@@ -30,6 +16,8 @@ in
 {
   # An app that is a folder needs nothing said here.
   imports = [
+    # mkHost gives it a home's own file; this host names a fixture.
+    (import ../../providers/vpn/exits.nix ./network.json)
     {
       fleet.modules = lib.listToAttrs (
         map (app: lib.nameValuePair app.id { enable = lib.mkDefault (!models app); }) folders.apps
@@ -58,22 +46,13 @@ in
         };
       };
     };
-    # A ledger, as site/network.json would be: the VPN exit, its readers
+    # A ledger, as site/network.json would be: two VPN exits, their readers
     # and the listeners that exist only in one.
     networkLedger = ./network.json;
-    bridgeSubnets = lib.genAttrs links (bridge: allocations.subnets.${bridge});
-    internalBridges = links;
-    networkRuns =
-      lib.recursiveUpdate
-        (lib.mapAttrs' (
-          role: run:
-          lib.nameValuePair run {
-            attachments = [ "gluetun-${role}:ip=${allocations.peer "gluetun-${role}" "reader"}" ];
-          }
-        ) readers)
-        {
-          pg.attachments = [ "gluetun-pg:ip=${allocations.peer "gluetun-pg" "pg"}" ];
-        };
+    vpnLinks.enable = true;
+    ddns.enable = true;
+    doors.somebodyHome = false;
+    dockerHubMirror.enable = true;
     # Bulk-data roots the media and photo modules read.
     data = {
       books = "/srv/books";
@@ -208,6 +187,7 @@ in
         };
       };
       wg-easy = {
+        wayIn.enable = true;
         enable = true;
       };
     };
@@ -264,8 +244,6 @@ in
       bazarr = "docker.io/linuxserver/bazarr:v1.6.3-ls377@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       cleanuparr = "ghcr.io/cleanuparr/cleanuparr:2.11.3@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       flaresolverr = "docker.io/flaresolverr/flaresolverr:v3.5.2@sha256:0000000000000000000000000000000000000000000000000000000000000000";
-      gluetun = "docker.io/qmcgaw/gluetun:latest@sha256:0000000000000000000000000000000000000000000000000000000000000000";
-      gluetun-exporter = "ghcr.io/thecfu/gluetun-exporter:latest@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       janitorr = "ghcr.io/schaka/janitorr:jvm-v2.2.2@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       jellyfin = "docker.io/linuxserver/jellyfin:12.4ubu2604-ls64@sha256:0000000000000000000000000000000000000000000000000000000000000000";
       minecraft = "docker.io/itzg/minecraft-server:2026.12.0-java25@sha256:0000000000000000000000000000000000000000000000000000000000000000";

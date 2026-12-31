@@ -19,11 +19,12 @@ pub mod front;
 /// What this computer has, ours or not.
 pub mod inventory;
 pub mod link;
+/// The home's list, and the loop that makes this computer like it.
+pub mod list;
 /// What the home asks on the line: an app, or the models here.
 pub mod models;
 /// The files of an older agent, put into today's words once.
 pub mod moved;
-pub mod orders;
 pub mod pair;
 /// What this machine allows, switched at the machine.
 pub mod permit;

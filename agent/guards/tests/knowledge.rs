@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use daedalus_guards::exceptions::Files;
 use daedalus_guards::knowledge::{self, Tree};
 use daedalus_guards::read::Repo;
+use daedalus_guards::temporary;
 
 /// A folder that goes with the test.
 struct Folder(PathBuf);
@@ -271,4 +272,103 @@ fn notes_go_with_their_app() {
     );
     let found = knowledge::nobody(&tree(&home, Some(&engine)));
     assert_eq!(said(&found), ["custom/gone/AGENTS.md: 1"]);
+}
+
+fn row(what: &str, place: &str, until: &str) -> String {
+    format!(r#"{{"what":"{what}","where":"{place}","why":"Because.","until":"{until}"}}"#)
+}
+
+#[test]
+fn what_is_temporary_has_a_row_with_a_day() {
+    let notes = "# Temporary: until the new one is there.\n{ }\n";
+    let files = |list: &str| {
+        said(&temporary::temporary(&tree(
+            &Folder::new(
+                "temporary",
+                &[
+                    ("temporary.json", list),
+                    ("custom/a.nix", notes),
+                    ("custom/b/b.sh", "# It stays. TEMPORARY, for the trial.\n"),
+                    ("custom/c.nix", "# Writes a temporary file, for now.\n{ }\n"),
+                    ("custom/d.nix", "\"Temporary: a word of the program\"\n"),
+                ],
+            ),
+            None,
+        )))
+    };
+    let (a, b) = (
+        row("a", "custom/a.nix", "2027-01-01"),
+        row("b", "custom/b/", "2027-01-01"),
+    );
+    // A day that has come is not this rule's: it stops no landing.
+    let past = row("b", "custom/b", "2020-01-01");
+    assert_eq!(files(&format!("[{a},{b}]")), NONE);
+    assert_eq!(files(&format!("[{a},{past}]")), NONE);
+    assert_eq!(files("[]"), ["custom/a.nix: 1", "custom/b/b.sh: 1"]);
+    for wrong in [
+        row("c", "custom/gone.nix", "2027-01-01"),
+        row("c", "", "2027-01-01"),
+        row("c", "custom/a.nix", "2027-02-30"),
+        row("c", "custom/a.nix", "soon"),
+        row(" ", "custom/a.nix", "2027-01-01"),
+        b.clone(),
+        a.replace("Because.", ""),
+    ] {
+        let got = files(&format!("[{a},{b},{wrong}]"));
+        assert_eq!(got, ["temporary.json: 1"], "{wrong}");
+    }
+    for wrong in ["{", "{}", r#"[{"what":"a"}]"#] {
+        assert_eq!(files(wrong).last().unwrap(), "temporary.json: 1", "{wrong}");
+    }
+    let more = a.replace("{", r#"{"until when":"later","#);
+    assert_eq!(
+        files(&format!("[{more}]")).last().unwrap(),
+        "temporary.json: 1"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_folder_is_a_place() {
+    let list = format!("[{}]", row("a", "old", "2027-01-01"));
+    let home = Folder::new("link", &[("temporary.json", &*list), ("new/a.nix", "")]);
+    assert_eq!(
+        said(&temporary::temporary(&tree(&home, None))),
+        ["temporary.json: 1"]
+    );
+    std::os::unix::fs::symlink("new", home.0.join("old")).unwrap();
+    let found = temporary::temporary(&tree(&home, None));
+    assert!(found.is_empty());
+}
+
+#[test]
+fn a_day_that_came_is_said() {
+    let list = format!(
+        "[{},{},{}]",
+        row("yesterday", "a.nix", "2026-06-14"),
+        row("today", "a.nix", "2026-06-15"),
+        row("tomorrow", "a.nix", "2026-06-16")
+    );
+    let waits = "# A\n\nA.\n\n## Waiting\n\n\
+        - Do a. Waits for: 2026-06-15. Since: 2026-01-01.\n\
+        - Do b. Waits for: 2026-06-16. Since: 2026-01-01.\n\
+        - Do c. Waits for: the operator. Since: 2026-01-01.\n";
+    let home = Folder::new(
+        "ended",
+        &[
+            ("temporary.json", &*list),
+            ("a.nix", ""),
+            ("a/AGENTS.md", waits),
+        ],
+    );
+    assert_eq!(
+        temporary::ended(&tree(&home, None)),
+        [
+            "temporary.json since 2026-06-14: yesterday (a.nix)",
+            "temporary.json since 2026-06-15: today (a.nix)",
+            "a/AGENTS.md:7 since 2026-06-15"
+        ]
+    );
+    let none = Folder::new("ended-none", &[("a.nix", "")]);
+    assert_eq!(temporary::ended(&tree(&none, None)), NONE);
 }

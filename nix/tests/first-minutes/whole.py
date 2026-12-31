@@ -41,5 +41,5 @@ with subtest("another app beside it"):
         shown = browse("open", app, within=600)
         print(f"APP {app}: {time.monotonic() - begun:.1f} s, {shown}")
     seen = browse("look")
-    assert [seen["apps"][a]["stands"] for a in ("metube", "stirling-pdf")] == ["runs"] * 2, seen
+    assert [seen["apps"][a]["is"] for a in ("metube", "stirling-pdf")] == ["runs"] * 2, seen
     print(desk.succeed("free -m; df -h /; podman stats --no-stream 2>&1 | head -5; true"))

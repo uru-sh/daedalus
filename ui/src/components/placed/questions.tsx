@@ -26,14 +26,16 @@ export function Questions({
         const hint = hintOf(q)
         return (
           <div key={q.id} className="border-border border-b last:border-b-0">
-            <Toggle
-              label={q.label}
-              {...(hint === undefined ? {} : { hint })}
-              checked={isYes(q, said)}
-              disabled={disabled || isShut(q, said)}
-              {...(q.why === null ? {} : { describedBy: `${id}-${q.id}` })}
-              onChange={(v) => onSay({ ...said, [q.id]: v })}
-            />
+            <div>
+              <Toggle
+                label={q.label}
+                {...(hint === undefined ? {} : { hint })}
+                checked={isYes(q, said)}
+                disabled={disabled || isShut(q, said)}
+                {...(q.why === null ? {} : { describedBy: `${id}-${q.id}` })}
+                onChange={(v) => onSay({ ...said, [q.id]: v })}
+              />
+            </div>
             {q.why !== null && (
               <p id={`${id}-${q.id}`} className="m-0 pb-2.5 text-muted-foreground text-ui">
                 {q.why}
@@ -46,13 +48,16 @@ export function Questions({
   )
 }
 
-/** The same for an app that runs: another answer is sent with its button. */
+/** The same for an app that runs or is on its way: another answer is sent with its button. */
 export function AnswerAnew({
   all,
+  again,
   newer = false,
   send,
 }: {
   all: readonly Question[]
+  /** It runs now, so it stops for that. */
+  again: boolean
   /** It comes in another version then: there is one, and it is sent whole. */
   newer?: boolean
   send: (answers: Said) => Promise<unknown>
@@ -78,7 +83,7 @@ export function AnswerAnew({
           >
             {busy ? 'One moment' : 'Change it'}
           </Button>
-          <span className="text-note text-muted-foreground">{againOf(newer)}</span>
+          {again && <span className="text-note text-muted-foreground">{againOf(newer)}</span>}
         </div>
       )}
       {error !== null && (

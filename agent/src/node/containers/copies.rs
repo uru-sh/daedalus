@@ -515,15 +515,17 @@ impl<M: Machine> Containers<M> {
         };
         plan.apps.insert(id.into(), to.clone());
         let mut previous = self.state.previous.clone();
+        let before = || previous.as_ref()?.home_of(id);
+        // Its parts may be others than the ones that ran.
+        let number = plan.home_of(id).or_else(before).unwrap_or(1);
+        plan.lives(id, number);
         if let Some(before) = &mut previous {
-            if let Some(number) = before.homes.get(id) {
-                plan.homes.entry(id.into()).or_insert(*number);
-            }
             if plan.machine.is_empty() {
                 plan.machine = before.machine.clone();
             }
             // Each other app of that change can still go back.
             before.apps.insert(id.into(), to.clone());
+            before.lives(id, number);
         }
         let no = render::refusals(&plan, &self.m.root(), &self.m.places()?);
         if !no.is_empty() {

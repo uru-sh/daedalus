@@ -404,14 +404,12 @@ fn a_folder_is_checked_alone() {
     assert!(why[0].contains("all.nothing"), "{why:?}");
     assert_eq!(
         told(with(|app| {
-            app["runs"]["notes"]["internet"] = false.into();
             app["needs"]["graphics"] =
                 json!({"runs": ["notes"], "optional": "Pictures take longer."});
         }))
         .unwrap(),
         [
             "Notes is right",
-            "Notes says it needs no internet. This home does not hold it back yet",
             "Notes asks for a graphics chip. This home cannot give it yet. Pictures take longer",
             "notes: nobody said which version works. Add versions.json, or choose one on its page",
         ]

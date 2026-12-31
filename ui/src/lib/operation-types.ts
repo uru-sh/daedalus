@@ -38,6 +38,7 @@ export type {
   EndingList,
   HealthAsk,
   HealthDays,
+  LivesWhere,
   Look,
   Methods,
   OwnHome,

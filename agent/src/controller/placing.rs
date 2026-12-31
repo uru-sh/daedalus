@@ -130,6 +130,13 @@ impl Entry {
             .whole(|id| given.get(id).copied().or_else(|| here(id)))
     }
 
+    /// Its parts, by name.
+    pub fn parts(&self) -> Vec<String> {
+        records(&self.manifest["runs"])
+            .map(|(part, _)| part.clone())
+            .collect()
+    }
+
     /// What a person enters for it.
     pub fn asks(&self) -> Vec<Asks> {
         let m = &self.manifest;
@@ -265,7 +272,7 @@ impl Placing {
                 domains: self.domains.clone(),
                 addresses: BTreeMap::new(),
                 homes: [
-                    (id.to_string(), at(on)),
+                    (rows::app(id, rows::main_part(&app.manifest)), at(on)),
                     (rows::SIGN_IN.to_string(), at(server)),
                 ]
                 .into(),
@@ -367,6 +374,18 @@ impl Placing {
             Err(e) => e.kind() != std::io::ErrorKind::NotFound,
         };
         app.folders.iter().any(holds).then_some(There::Data)
+    }
+
+    /// Why the app can be put on no other computer, in a person's words.
+    pub fn stays(&self, id: &str) -> Option<String> {
+        let (name, server) = (self.apps.get(id)?.name(), &self.computer);
+        let what = match self.at_the_server(id)? {
+            There::On => format!("{name} is on {server}, and so is its data."),
+            There::Data => format!("The data of {name} is on {server}."),
+        };
+        Some(format!(
+            "{what} It stays there: Daedalus cannot move it yet."
+        ))
     }
 }
 

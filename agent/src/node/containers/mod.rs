@@ -41,8 +41,8 @@
 //! at any point goes back to the last plan that ran, at its next start. The
 //! same look brings everything up after a boot, and every `KEEP` after that.
 //!
-//! A plan comes from the home, an order of one app at a time
-//! (node/orders.rs, `Ask::Carry`), or is given whole at the machine by root:
+//! A plan comes from the home, a list of what is to run here
+//! (node/list.rs, `Ask::Carry`), or is given whole at the machine by root:
 //! `daedalus-agent containers check|apply FILE` and `undo APP`, each one `ask`.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -63,18 +63,21 @@ use crate::util::{write_atomic, Access, LockExt, Shutdown};
 #[cfg(unix)]
 pub mod calls;
 mod change;
+mod closed;
 mod copies;
 mod files;
 mod goes;
 mod render;
+mod report;
 mod runner;
 mod state;
 pub mod tested;
 
 pub use files::*;
 pub use render::PORTS;
-pub use runner::{carries, Containers, Look, Machine, Ready};
-pub use state::{ContainersLast, State};
+pub use report::*;
+pub use runner::{carries, images, Containers, Look, Machine, Ready};
+pub use state::{nothing, ContainersLast, State};
 
 /// The Daedalus folder, on the Linux that has the apps.
 pub const BASE: &str = "/var/lib/uru-apps";
@@ -109,7 +112,7 @@ pub fn switched_on() -> bool {
 /// Whether an app has folders that were made for it here. One that cannot be
 /// told has.
 pub fn keeps(app: &str) -> bool {
-    load(&dir()).is_ok_and(|s| s.folders.values().any(|made| made.app == app))
+    load(&dir()).map_or(true, |s| s.folders.values().any(|made| made.app == app))
 }
 
 /// Turn it on or off; the loop does the rest.
@@ -150,7 +153,7 @@ pub fn remove() -> std::io::Result<()> {
 
 /// The Controller it was said to is gone (pair.rs, enroll.rs).
 pub fn forget() {
-    crate::node::orders::forget(&dir());
+    crate::node::list::forget(&dir());
     if let Err(e) = switch(false) {
         tracing::error!(error = %e, "containers: the switch was not turned off");
     }
@@ -169,7 +172,7 @@ pub enum Ask {
     /// Everything short of starting it.
     Check(Plan),
     Apply(Plan),
-    /// What the home orders of this computer.
+    /// What the home's list asks of this computer.
     Carry(Carry),
     /// One app as it ran before its last change, or with `copy` as it was when
     /// its copy was made: what was saved in it since then is lost.
@@ -204,6 +207,23 @@ pub struct Carry {
     /// their images go, and what they kept stays.
     #[serde(default)]
     pub gone: BTreeSet<String>,
+    /// The images each app was last known to have here. Where others are, a
+    /// person chose them, and they stay.
+    #[serde(default)]
+    pub had: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+impl Default for Carry {
+    fn default() -> Self {
+        Self {
+            put: nothing(""),
+            going: BTreeSet::new(),
+            delete: BTreeSet::new(),
+            fresh: BTreeSet::new(),
+            gone: BTreeSet::new(),
+            had: BTreeMap::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -221,112 +241,6 @@ pub struct PlaceAsk {
 pub struct RemoveAsk {
     pub app: String,
     pub data: Option<bool>,
-}
-
-/// Apps on this machine, as its page and `containers status` show them.
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct ContainersReport {
-    pub on: bool,
-    /// The home may order apps here (node/orders.rs); an older agent says
-    /// nothing of it.
-    #[serde(default)]
-    pub takes_orders: bool,
-    /// Why it cannot run them now, and what fixes it.
-    pub problem: Option<String>,
-    /// What it does right now.
-    pub doing: Option<String>,
-    /// What to know of apps on this computer, a sentence each.
-    #[serde(default)]
-    pub notes: Vec<String>,
-    pub apps: Vec<ContainerApp>,
-    /// Apps that are gone, and whose data is still here.
-    #[serde(default)]
-    pub kept: Vec<String>,
-    /// Apps that do not run and left what is not their data: a cache, or an
-    /// image to go back to.
-    #[serde(default)]
-    pub leaves: Vec<String>,
-    /// Apps the home put here that a person took off here, each with the last
-    /// order this computer had then (node/orders.rs).
-    #[serde(default)]
-    pub left: BTreeMap<String, u64>,
-    pub can_undo: bool,
-    pub last: Option<ContainersLast>,
-    /// Bytes that apps may still take, roughly; an older agent says nothing of
-    /// it.
-    #[serde(default)]
-    #[cfg_attr(test, ts(type = "number | null"))]
-    pub memory_free: Option<u64>,
-}
-
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ContainerApp {
-    pub id: String,
-    pub name: String,
-    /// The version it runs, as its maker calls it; null when its image does not say.
-    #[serde(default)]
-    pub version: Option<String>,
-    /// A newer one that is tested.
-    #[serde(default)]
-    pub newer: Option<ContainerNewer>,
-    /// What it kept before an update, while that is here.
-    #[serde(default)]
-    pub copy: Option<ContainerCopy>,
-    /// What it waits for before it starts, in a person's words.
-    pub waiting: Option<String>,
-    /// What it runs without here, one sentence for each.
-    #[serde(default)]
-    pub without: Vec<String>,
-    pub runs: Vec<ContainerRun>,
-    pub addresses: Vec<ContainerAddress>,
-}
-
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ContainerNewer {
-    pub version: String,
-    /// It may change what the app keeps, so that the version before cannot
-    /// read it any more: a copy is made first.
-    pub changes_data: bool,
-    /// The bytes of that copy, once it is known.
-    #[cfg_attr(test, ts(type = "number | null"))]
-    #[serde(default)]
-    pub copy: Option<u64>,
-    /// Why it cannot come now, a sentence; none where one press brings it.
-    #[serde(default)]
-    pub waits: Option<String>,
-    /// What its publisher says is new, made short; none where nobody read it,
-    /// and for the same version built again.
-    #[serde(default)]
-    pub notes: Option<daedalus_pins::Notes>,
-}
-
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ContainerCopy {
-    /// The version it is of, which comes back with it.
-    pub version: Option<String>,
-    #[cfg_attr(test, ts(type = "number"))]
-    pub bytes: u64,
-    /// When it goes by itself (RFC 3339).
-    pub until: String,
-}
-
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ContainerRun {
-    pub name: String,
-    pub image: String,
-    pub running: bool,
-}
-
-#[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ContainerAddress {
-    pub name: String,
-    pub answers: bool,
 }
 
 #[derive(Default)]
@@ -401,20 +315,9 @@ impl ContainersHub {
     fn publish(&self, report: ContainersReport) {
         self.0.lock_ok().report = Some(ContainersReport {
             takes_orders: true,
-            left: crate::node::orders::left_here(),
+            left: crate::node::list::off_here(),
             ..report
         });
-    }
-}
-
-impl ContainersReport {
-    fn well(&self) -> bool {
-        let up = |a: &ContainerApp| {
-            a.waiting.is_none()
-                && a.runs.iter().all(|r| r.running)
-                && a.addresses.iter().all(|x| x.answers)
-        };
-        self.problem.is_none() && self.apps.iter().all(up)
     }
 }
 
@@ -472,11 +375,12 @@ fn report<M: Machine>(r: &mut Containers<M>, problem: Option<String>) -> Contain
             return out;
         }
     };
-    let apps = r.state.current.as_ref().map(|p| p.apps.clone());
-    for (id, a) in &apps.unwrap_or_default() {
+    let plan = r.state.current.clone();
+    for (id, a) in plan.iter().flat_map(|p| &p.apps) {
         out.apps.push(ContainerApp {
             id: id.clone(),
             name: a.name.clone(),
+            number: plan.as_ref().and_then(|p| p.home_of(id)).unwrap_or(0),
             version: tested.version(id, a),
             newer: r.newer(id, a),
             copy: r.copy_of(id).map(|c| ContainerCopy {
@@ -654,7 +558,7 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
 }
 
 /// The update that found no internet, asked once more under its own number. The
-/// home says its own orders again.
+/// home's list says its own again.
 fn waited(state: &State) -> Option<(u32, Ask)> {
     let last = state.last.as_ref().filter(|l| l.waits)?;
     Some((last.id, Ask::Update(last.app.clone()?)))

@@ -5,7 +5,12 @@ import { cn } from '../../../lib/cn'
 import type { MachinesData } from '../../../lib/dashboard/machines'
 import type { ModuleSwitch } from '../../../lib/module-switch'
 import { featurePatch } from '../../../lib/modules/features'
-import type { FeatureDef, FeatureMachine, Placement } from '../../../lib/operation-types'
+import type {
+  FeatureDef,
+  FeatureMachine,
+  Placement,
+  LivesWhere as Where,
+} from '../../../lib/operation-types'
 import { HERE } from '../../../lib/places'
 import { useShown } from '../../../lib/shown'
 import { saveNodePolicyFn } from '../../../server/nodes'
@@ -20,6 +25,7 @@ import { State } from '../overview'
 import { DevicePhoto } from '../photo'
 import { AliasRow } from './alias'
 import { Histories } from './kept'
+import { LivesWhere } from './lives-where'
 
 // What each device does for the others: a switch per computer, the server's own part, and which of
 // them answers for each model. A computer's own settings can refuse; that wins over the switch here.
@@ -236,13 +242,21 @@ export function Roles({
   placement,
   switches,
   machines,
+  where,
 }: {
   placement: Placement | null
   switches: ModuleSwitch[]
   machines: MachinesData | null
+  where: Where | null
 }) {
+  const lives = <LivesWhere where={where} duties={machines?.here?.duties ?? []} />
   if (placement === null)
-    return <Nothing>Your home does not say yet what each computer does. Update it first.</Nothing>
+    return (
+      <>
+        {lives}
+        <Nothing>Your home does not say yet what each computer does. Update it first.</Nothing>
+      </>
+    )
   const names = new Map(placement.machines.map((m) => [m.id, m.name]))
   const sync = placement.gateway.lastSync
   return (
@@ -250,6 +264,7 @@ export function Roles({
       <Group title="Computers" place="computers/roles#Computers">
         <Computers placement={placement} machines={machines} />
       </Group>
+      {lives}
       <Group
         title="Who answers for the models"
         place="computers/roles#Models"

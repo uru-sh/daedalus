@@ -2,6 +2,7 @@
 import { operation } from '../lib/operation'
 import type {
   AppPlaces,
+  LivesWhere,
   PlacedApp,
   Placing,
 } from '../lib/operation-types'
@@ -30,3 +31,8 @@ export const takeAppOffFn = operation<
   { app: string; delete: boolean },
   Placing
 >('apps.take_off', 'W')
+
+export const fetchHomesFn = operation<
+  undefined,
+  LivesWhere | null
+>('homes.list', 'R')

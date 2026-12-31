@@ -1,12 +1,5 @@
-use super::whose::{older, theirs, WERE_OURS};
 use super::*;
 use crate::node::containers::tested::on;
-
-fn site() -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 /// Two of the ones every home offers and the list knows, whichever they are, in
 /// the order of a set. None in a tree whose folders were taken out.
@@ -25,42 +18,9 @@ fn no() -> Answers {
     Answers::new()
 }
 
-#[test]
-fn a_pick_is_kept_once_beside_what_was_there() {
-    let Some([one, other]) = two() else { return };
-    let dir = site();
-    let at = dir.as_path();
-    assert!(picked(at).unwrap().is_empty());
-    pick(at, other, &no()).unwrap();
-    let first = std::fs::read(at.join("modules.json")).unwrap();
-    pick(at, other, &no()).unwrap();
-    assert_eq!(std::fs::read(at.join("modules.json")).unwrap(), first);
-    pick(at, one, &no()).unwrap();
-    let ids: Vec<_> = picked(at).unwrap().into_iter().collect();
-    assert_eq!(ids, [one, other]);
-    // It says whose it is.
-    assert_eq!(modules(at).unwrap()["modules"][one]["from"], "daedalus");
-    // Nothing that is not offered, and no path.
-    for bad in ["nobody", "../x", ""] {
-        assert!(pick(at, bad, &no()).is_err(), "{bad}");
-    }
-    // A record cut short is not taken for "nothing was picked".
-    std::fs::write(at.join("modules.json"), "{\"modules\": {").unwrap();
-    assert!(picked(at).is_err() && pick(at, one, &no()).is_err());
-    std::fs::remove_dir_all(at).unwrap();
-}
-
-fn nothing() -> ContainersReport {
-    ContainersReport::default()
-}
-
-fn of(ids: &BTreeSet<String>, list: &List, here: &ContainersReport) -> Chosen<'static> {
-    chosen(
-        starters().iter().filter(|s| ids.contains(&s.id)),
-        list,
-        here,
-        &|s| s.asked().none(),
-    )
+fn of(ids: &BTreeSet<String>, list: &List) -> Chosen<'static> {
+    let all = starters().iter().filter(|s| ids.contains(&s.id));
+    chosen(all.map(|s| (s, s.asked().none())), list)
 }
 
 /// The list is another after a fetch, with no restart between: the next app
@@ -69,11 +29,7 @@ fn of(ids: &BTreeSet<String>, list: &List, here: &ContainersReport) -> Chosen<'s
 fn an_app_gets_what_the_list_says_then() {
     let Some([one, _]) = two() else { return };
     let of = |list: &List| {
-        let plan = plan(
-            "Etc/UTC".into(),
-            &of(&[one.into()].into(), list, &nothing()),
-        )
-        .unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&[one.into()].into(), list)).unwrap();
         let run = plan.apps[one].runs.values().next().unwrap().image.clone();
         let architecture = architecture(&this_computer());
         let images = known(one)
@@ -95,42 +51,16 @@ fn an_app_gets_what_the_list_says_then() {
     assert_eq!(of(&list), (image, before.1 + 1));
 }
 
-/// It goes on running, and the others come.
+/// Another one comes all the same.
 #[test]
 fn an_app_the_list_lost_stops_no_other() {
     let Some(two) = two() else { return };
     let [lost, other] = two.map(String::from);
-    let (lost, other) = (&lost, &other);
     let mut list = List::clone(&tested::list());
-    list.things.remove(lost);
-    let all: BTreeSet<String> = [lost.clone(), other.clone()].into();
-    let is = |chosen: &Chosen| {
-        let plan = plan("Etc/UTC".into(), chosen).unwrap();
-        plan.apps.into_keys().collect::<BTreeSet<_>>()
-    };
-    let images = of(&all, &list, &nothing());
-    let why = lacks(&all, &images).unwrap();
-    let name = &known(lost).unwrap().name;
-    assert!(
-        why.starts_with(&format!("{name} does not run on this computer")),
-        "{why}"
-    );
-    assert_eq!(is(&images), [other.clone()].into());
-
-    let runs = format!("ghcr.io/a-maker/app:1:{}", "a".repeat(64));
-    let app = serde_json::from_value(json!({
-        "id": lost, "name": name, "waiting": null, "addresses": [],
-        "runs": [{ "name": lost, "image": runs, "running": true }],
-    }));
-    let here = ContainersReport {
-        apps: vec![app.unwrap()],
-        ..nothing()
-    };
-    let images = of(&all, &list, &here);
-    let (_, its, _) = images.iter().find(|(s, ..)| s.id == *lost).unwrap();
-    assert!(its.values().all(|image| *image == runs));
-    assert_eq!(lacks(&all, &images), None);
-    assert_eq!(is(&images), all);
+    list.things.remove(&lost);
+    let its = of(&[lost, other.clone()].into(), &list);
+    let plan = plan("Etc/UTC".into(), &its).unwrap();
+    assert_eq!(plan.apps.into_keys().collect::<Vec<_>>(), [other]);
 }
 
 /// A server asks its models at LiteLLM and has Open WebUI for that.
@@ -160,11 +90,10 @@ fn read(own: &str, written: &[(&str, From)]) -> Folders {
 fn the_apps_of_a_home_of_0_51_keep_their_data_and_their_names() {
     let had: BTreeMap<String, Value> =
         serde_json::from_str(include_str!("fixtures/before-0.51.json")).unwrap();
-    assert_eq!(had.keys().collect::<Vec<_>>(), WERE_OURS);
     // One that has no folder any more has no plan.
     for (id, mut had) in had.into_iter().filter(|(id, _)| known(id).is_some()) {
         let set = [id.clone()].into();
-        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list(), &nothing())).unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list())).unwrap();
         let mut now = serde_json::to_value(&plan.apps[&id]).unwrap();
         for (_, run) in now["runs"].as_object_mut().unwrap() {
             run["image"] = "".into();
@@ -196,66 +125,13 @@ fn the_apps_of_a_home_of_0_51_keep_their_data_and_their_names() {
     }
 }
 
-/// The one step, on the record as 0.51.0 left it: ours stay ours, theirs stays
-/// theirs also when Daedalus brings one with its name, and nothing goes off.
-#[test]
-fn a_home_of_0_51_writes_down_whose_its_apps_are_once() {
-    let [chat, metube, ..] = WERE_OURS;
-    // One of its own, whose name one of ours has since.
-    let ours = &folders().index.apps;
-    let late = ours.keys().find(|id| !WERE_OURS.contains(&id.as_str()));
-    let late = late.unwrap().as_str();
-    let mut site = json!({"managedBy": "x", "version": 1, "modules": {
-        metube: {"enabled": true}, chat: {"enabled": true},
-        late: {"enabled": true, "kept": 1}, "notes": {"enabled": false},
-    }});
-    let step = |site: &mut Value| {
-        let new = older(site);
-        let many = new.len();
-        for (id, m) in new {
-            site["modules"][id] = m;
-        }
-        many
-    };
-    assert_eq!(step(&mut site), 4);
-    assert_eq!(
-        site["modules"],
-        json!({
-            metube: {"enabled": true, "from": "daedalus"},
-            chat: {"enabled": true, "from": "daedalus"},
-            late: {"enabled": true, "kept": 1, "from": "own"},
-            "notes": {"enabled": false, "from": "own"},
-        })
-    );
-    assert_eq!((step(&mut site), &site["version"]), (0, &json!(1)));
-
-    // Its own has no folder now: ours does not start on its data.
-    let own = |from| {
-        let all = read("nowhere", &[(late, from)]);
-        all.index.apps.contains_key(late)
-    };
-    assert!(own(From::Daedalus) && !own(From::Own));
-}
-
-/// A folder is written down as soon as it is read, before anybody picks it.
-#[test]
-fn a_folder_of_the_home_is_written_down_when_it_is_first_seen() {
-    let all = read("folders", &[]);
-    let new = theirs(&json!({"modules": {}}), &all);
-    let of = |id: &str| new.iter().find(|(i, _)| i == id).map(|(_, m)| m.clone());
-    assert_eq!(of("notes"), Some(json!({"enabled": false, "from": "own"})));
-    assert!(ids().iter().all(|ours| of(ours).is_none()));
-    let on = json!({"modules": {"notes": {"enabled": true, "from": "own"}}});
-    assert!(theirs(&on, &all).iter().all(|(id, _)| id != "notes"));
-}
-
 #[test]
 fn each_app_and_all_of_them_have_a_plan() {
     let ids: Vec<_> = can().map(|s| s.id.clone()).collect();
     let mut sets: Vec<BTreeSet<String>> = ids.iter().map(|i| [i.clone()].into()).collect();
     sets.push(ids.iter().cloned().collect());
     for set in sets {
-        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list(), &nothing())).unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list())).unwrap();
         assert_eq!(plan.apps.keys().cloned().collect::<BTreeSet<_>>(), set);
         for (id, app) in &plan.apps {
             // It works alone: nothing it asks of a server, no secret but one
@@ -315,38 +191,12 @@ fn a_server_says_the_same_of_its_apps() {
     assert!(home.server && home.stops.is_none());
     let of = |id: &str| home.apps.iter().find(|a| a.id == id).unwrap();
     let (runs, coming) = (of(one), of(other));
-    assert_eq!(runs.stands, Stands::Runs);
+    assert_eq!(runs.is, Is::Runs);
     let address = format!("http://{one}.localhost");
     assert_eq!(runs.address.as_ref(), Some(&address));
     assert_eq!(runs.problem, None);
-    assert_eq!((coming.stands, &coming.address), (Stands::Coming, &None));
+    assert_eq!((coming.is, &coming.address), (Is::Coming, &None));
     assert_eq!(coming.problem.as_deref(), Some("It did not work"));
-}
-
-/// A wrong folder holds nobody up: its app stays as it runs, and the runner is
-/// asked for the others alone.
-#[test]
-fn an_app_with_a_wrong_folder_stays_as_it_is() {
-    let set = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<BTreeSet<_>>();
-    let known = |id: &str| ["notes", "clock", "torn-need", "old"].contains(&id);
-    let wrong = |id: &str| id.starts_with("torn");
-    let of = |on: &[&str], here: &[&str], left: &[&str]| {
-        Change::of(&set(on), (&set(here), &set(left)), &known, &wrong)
-    };
-    // One runs and its folder broke, one asks for what nobody does here any
-    // more, one never ran: none is named, so none is touched.
-    let on = ["notes", "clock", "torn", "torn-need", "torn-new"];
-    let change = of(&on, &["notes", "torn", "torn-need"], &["torn-new"]);
-    assert_eq!(change.put, set(&["clock", "notes"]));
-    assert_eq!((change.going, change.gone), (set(&[]), set(&[])));
-    // One without a folder stops, one put here by hand does not.
-    let here = ["notes", "lost", "by-hand", "old"];
-    let change = of(&["notes", "lost"], &here, &["clock", "off-and-lost"]);
-    assert_eq!(change.put, set(&["notes"]));
-    assert_eq!(
-        (change.going, change.gone),
-        (set(&["lost", "old"]), set(&["lost", "off-and-lost"]))
-    );
 }
 
 /// Its service cannot ask podman, and its owner could install none there.
@@ -371,7 +221,9 @@ fn a_server_is_not_asked_for_what_nixos_brings() {
 
 #[test]
 fn each_app_can_go_to_another_computer() {
-    let all = placing().unwrap();
+    let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
+    let homes = crate::controller::homes::Homes::new(&dir, crate::controller::homes::plainly);
+    let all = placing(&Places::open(&dir, homes, |_| Ok(None))).unwrap();
     for id in can().map(|s| s.id.as_str()) {
         assert_eq!(all.cannot(id), Vec::<String>::new(), "{id}");
         assert!(all.apps[id].asks().is_empty(), "{id}");
@@ -401,9 +253,7 @@ fn an_unknown_folder_is_one_more_app() {
         ("Notes", 128, false)
     );
     assert!(notes.does.starts_with("Keeps what you write"));
-    let its = chosen(std::iter::once(notes), &tested::list(), &nothing(), &|_| {
-        no()
-    });
+    let its = chosen(std::iter::once((notes, no())), &tested::list());
     let plan = plan("Etc/UTC".into(), &its).unwrap();
     let image = &plan.apps["notes"].runs["notes"].image;
     assert!(image.starts_with("docker.io/example/notes:1.4.0@sha256:"));
@@ -423,7 +273,7 @@ fn an_unknown_folder_is_one_more_app() {
     assert_eq!(notes.images(versions, "amd64", &no()), None);
     notes.manifest["runs"]["more"]["when"] = json!("assistants");
     assert_eq!(notes.images(versions, "amd64", &no()).unwrap().len(), 1);
-    let its = chosen(std::iter::once(&*notes), versions, &nothing(), &|_| no());
+    let its = chosen(std::iter::once((&*notes, no())), versions);
     assert_eq!(its[0].1.len(), 1);
 
     // Ours stand as they stood, whatever is wrong beside them.
@@ -443,17 +293,14 @@ fn pictures() -> Starter {
     all.swap_remove(at)
 }
 
-/// What runs of it on this computer: these parts, of one version.
-fn runs(parts: &[&str]) -> ContainersReport {
+/// It runs with these parts.
+fn runs(parts: &[&str]) -> ContainerApp {
     let run = |part: &&str| json!({"name": part, "image": "here", "running": true});
-    let app = serde_json::from_value(json!({
+    let app = json!({
         "id": "pictures", "name": "Pictures", "version": "2.0.1", "waiting": null,
         "addresses": [], "runs": parts.iter().map(run).collect::<Vec<_>>(),
-    }));
-    ContainersReport {
-        apps: vec![app.unwrap()],
-        ..nothing()
-    }
+    });
+    serde_json::from_value(app).unwrap()
 }
 
 #[test]
@@ -469,14 +316,12 @@ fn an_answer_says_which_parts_come_and_what_runs_says_what_was_answered() {
     );
     let list = tested::list();
     for (answers, parts) in [(&yes, &["find", "pictures"][..]), (&no, &["pictures"])] {
-        let its = chosen(std::iter::once(&s), &list, &nothing(), &|_| answers.clone());
+        let its = chosen(std::iter::once((&s, answers.clone())), &list);
         let plan = plan("Etc/UTC".into(), &its).unwrap();
         assert_eq!(plan.apps["pictures"].runs.keys().collect::<Vec<_>>(), parts);
         assert!(plan.apps["pictures"].folders.contains_key("found"));
-        let app = &runs(parts).apps[0];
+        let app = &runs(parts);
         assert_eq!(s.had(app), *answers);
-        assert!(s.is_as(app, answers));
-        assert!(!s.is_as(app, if answers == &yes { &no } else { &yes }));
     }
 }
 
@@ -484,21 +329,28 @@ fn an_answer_says_which_parts_come_and_what_runs_says_what_was_answered() {
 #[test]
 fn a_part_that_comes_later_is_of_the_same_version() {
     let mut s = pictures();
-    let mut list = List::clone(s.own.as_deref().unwrap());
-    let find = list.things.get_mut("pictures-find").unwrap();
-    let mut newest = find.now.clone();
-    newest.version = "3.0.0".into();
-    newest.from = Some("docker.io/example/find:3.0.0".into());
-    find.before
-        .insert(0, std::mem::replace(&mut find.now, newest));
-    s.own = Some(Arc::new(list));
-    let yes = s.asked().whole(|_| Some(true));
-    let of = |here: &ContainersReport| {
-        let its = chosen(std::iter::once(&s), &tested::list(), here, &|_| yes.clone());
-        its[0].1["pictures-find"].clone()
+    let (yes, no) = (s.asked().whole(|_| Some(true)), s.asked().none());
+    let of = |s: &Starter, answers: &Answers, had: &BTreeMap<String, String>| {
+        let its = chosen(std::iter::once((s, answers.clone())), &tested::list());
+        let mut plan = plan("Etc/UTC".into(), &its).unwrap();
+        s.stays(&mut plan, had, architecture(&this_computer()));
+        crate::node::containers::images(&plan.apps["pictures"])
     };
-    assert!(of(&nothing()).contains("find:3.0.0@"), "{}", of(&nothing()));
-    assert!(of(&runs(&["pictures"])).contains("find:2.0.1@"));
+    let none = BTreeMap::new();
+    let (had, whole) = (of(&s, &no, &none), of(&s, &yes, &none));
+    // Its folder says a newer version since.
+    let mut list = List::clone(s.own.as_deref().unwrap());
+    for thing in list.things.values_mut() {
+        let before = thing.now.clone();
+        thing.now.version = "3.0.0".into();
+        let digest = |b: &mut Build| b.digest = b.digest.replace(['3', '4', '5', '6'], "7");
+        thing.now.builds.values_mut().for_each(digest);
+        thing.before.insert(0, before);
+    }
+    s.own = Some(Arc::new(list));
+    assert_ne!(of(&s, &yes, &none), whole);
+    assert_eq!(of(&s, &yes, &had), whole);
+    assert_eq!(of(&s, &no, &whole), had);
 }
 
 #[test]
@@ -507,30 +359,34 @@ fn a_yes_that_does_not_fit_is_said_and_stands_at_no() {
     let own = s.asked().whole(|_| None);
     let no = s.asked().none();
     let list = tested::list();
-    let ask = |mb: u64, now: &Answers, had: Option<&Answers>| {
+    let ask = |is: Is, mb: u64, now: &Answers, had: Option<&Answers>| {
         let mut here = Here::plenty();
         here.memory_for_apps = Some(mb * MB);
-        let mut all = questions(&s, &here, (now, had), (&list, 0), true);
+        let mut all = questions(&s, &here, (is, now, had), (&list, 0), true);
         assert_eq!(all.len(), 1);
         all.remove(0)
     };
-    let fits = ask(4000, &own, None);
+    let fits = ask(Is::Off, 4000, &own, None);
     assert_eq!((fits.yes, fits.memory, fits.download), (true, 2048, 700));
     assert_eq!(fits.why, None);
-    let not = ask(1000, &own, None);
+    let not = ask(Is::Off, 1000, &own, None);
     let why = not.why.unwrap();
     assert!(
         !not.yes && why.starts_with("Pictures needs 3 GB of free memory."),
         "{why}"
     );
     // It runs without: only what a yes takes beside that is asked.
-    assert_eq!(ask(2100, &no, Some(&no)).why, None);
+    assert_eq!(ask(Is::Runs, 2100, &no, Some(&no)).why, None);
     // It runs with it, and nothing is free: that is no reason against it.
-    let had = ask(0, &own, Some(&own));
+    let had = ask(Is::Runs, 0, &own, Some(&own));
     assert!(had.yes && had.why.is_none());
     // A yes that did not get there can be taken back.
-    let waits = ask(1000, &own, Some(&no));
-    assert!(waits.yes && waits.why.is_some());
+    for had in [Some(&no), None] {
+        let waits = ask(Is::Coming, 1000, &own, had);
+        assert!(waits.yes && waits.why.is_some());
+    }
+    // One that did not start is asked like a new one.
+    assert!(!ask(Is::Stuck, 1000, &own, None).yes);
 }
 
 /// While a yes is on its way its memory is not there yet: its own question
@@ -549,6 +405,8 @@ fn a_yes_on_its_way_is_counted_once() {
     assert_eq!(kept(&no, Some(&yes), "pictures"), 2560);
     assert_eq!(kept(&no, Some(&yes), "another"), 2560);
     assert_eq!(kept(&yes, None, "another"), 2560);
+    // It comes with it, and nothing of it is there yet.
+    assert_eq!(kept(&yes, None, "pictures"), 0);
 }
 
 /// What only a yes needs entered stops the yes and not the app.
@@ -562,7 +420,15 @@ fn a_yes_that_needs_a_secret_is_shut_where_none_can_be_entered() {
     let why = s.stuck(&yes, false).unwrap();
     assert!(why.contains("KEY"), "{why}");
     let list = tested::list();
-    let asks = |server| questions(&s, &Here::plenty(), (&yes, None), (&list, 0), server);
+    let asks = |server| {
+        questions(
+            &s,
+            &Here::plenty(),
+            (Is::Off, &yes, None),
+            (&list, 0),
+            server,
+        )
+    };
     assert_eq!(
         (asks(false)[0].yes, &asks(false)[0].why),
         (false, &Some(why))

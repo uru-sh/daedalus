@@ -251,7 +251,7 @@ pub(in crate::service) fn last_sync() -> Value {
 
 static NODES_FILE: OnceLock<mpsc::SyncSender<()>> = OnceLock::new();
 
-/// A nodes-file sync, not awaited: queued once however often it is asked,
+/// A sync of nodes.json, not awaited: queued once however often it is asked,
 /// and run on its own thread, since the commit may wait on the rebuild lock.
 pub(in crate::service) fn request_nodes_file() {
     let tx = NODES_FILE.get_or_init(|| {
@@ -261,7 +261,7 @@ pub(in crate::service) fn request_nodes_file() {
             .spawn(move || {
                 for () in rx {
                     if let Err(e) = sync_nodes_file() {
-                        tracing::warn!(error = %format!("{e:#}"), "nodes-file: not written");
+                        tracing::warn!(error = %format!("{e:#}"), "nodes.json: not written");
                     }
                 }
             });
@@ -309,7 +309,7 @@ fn sync_nodes_file() -> Result<()> {
             }),
         )?;
         let outcome = answer["outcome"].as_str().unwrap_or("").to_owned();
-        tracing::info!(%outcome, commit = %answer["commit"], "nodes-file");
+        tracing::info!(%outcome, commit = %answer["commit"], "nodes.json");
         if outcome != "stale" {
             return Ok(());
         }

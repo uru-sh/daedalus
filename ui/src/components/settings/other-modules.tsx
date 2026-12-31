@@ -107,7 +107,7 @@ function Other({ m }: { m: ModuleSwitch }) {
   return (
     <>
       {row}
-      <li className="pb-2.5">
+      <li className="pb-2.5 pl-[2.875rem]">
         <Asked m={m} />
       </li>
     </>

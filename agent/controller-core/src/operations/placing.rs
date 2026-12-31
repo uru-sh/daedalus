@@ -3,6 +3,10 @@ use super::{asks, read, write, Access::Owner, Action};
 // An app of the catalog on another computer (card 11.6): where it is, and what a person
 // decides of it.
 pub(super) const ACTIONS: &[Action] = &[
+    // What lives on which computer.
+    read("homes.list", Owner)
+        .answers("LivesWhere | null")
+        .browser("placing", "fetchHomesFn"),
     // Every app a person put on another computer.
     read("apps.placed", Owner)
         .answers("PlacedApp[]")

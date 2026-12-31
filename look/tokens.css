@@ -1,0 +1,56 @@
+/* Colours, type and spacing of Uru, for the website and the app. Day and night follow
+ * `color-scheme`: `light dark` takes the system's, `light` or `dark` sets it.
+ *
+ * Gold is a fill, never a text colour: on paper it is too light to read. Vermilion is the sun, and
+ * --bad says that something is wrong. Neither is ever a button.
+ * Text on --paper and on --pick reaches 4.5:1 in --ink, --muted and --bad. */
+
+@font-face {
+  font-family: Geist;
+  src: url("./fonts/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Geist;
+  src: url("./fonts/geist-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./fonts/geist-mono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --paper: light-dark(#fbfaf6, #191a1f);
+  --ink: light-dark(#1b1916, #f1eee6);
+  --muted: light-dark(#6b675e, #a19d94);
+  /* a line between rows, and the edge of a thing that can be pressed */
+  --line: light-dark(#e6e3da, #2e2f36);
+  --edge: light-dark(#cfcabd, #4a4b54);
+  /* what is picked, or under the pointer */
+  --pick: light-dark(#f1efe7, #24252b);
+  --bad: light-dark(#c8380c, #ff7d55);
+
+  /* the one thing to do here, by day and by night; the text on it is always --on-gold */
+  --gold: #f7a900;
+  --gold-over: #ffb81f;
+  --gold-down: #e39b00;
+  --on-gold: #1b1916;
+
+  --sans: Geist, system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+
+  --round: 8px;
+}

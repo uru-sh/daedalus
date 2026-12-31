@@ -173,7 +173,7 @@ let
     fleet.modules.lamp.enable = true;
   };
   lampOf =
-    { config, ... }:
+    { config, mkRootlessContainer, ... }:
     let
       inherit
         (import ../lib/manifest/here.nix {
@@ -191,11 +191,14 @@ let
     {
       systemd.services.podman-lamp.script = "true";
       sops.secrets.lamp-key.sopsFile = ./folders.nix;
+      virtualisation.oci-containers.containers.beside = mkRootlessContainer {
+        image = "docker.io/example/beside:1@sha256:${lib.concatStrings (lib.replicate 64 "1")}";
+      };
       fleet = {
         dnsHosts = [ "192.0.2.7 lamp.${config.fleet.baseDomain}" ];
         appDatabases.lamp = { };
         statePaths."${data}/old".uid = 0;
-        bridgeSubnets.iso-lamp = "10.9.9.0/24";
+        networkRuns.beside.attachments = [ "iso-lamp" ];
         ssoClients.lamp.callbackURLs = [ "https://lamp.example.org/" ];
       };
     };
@@ -204,6 +207,15 @@ let
   taken = settled [
     lampOn
     lampOf
+  ];
+  # A person chose the ranges of its networks, as the build tells them to.
+  ranged = settled [
+    lampOn
+    {
+      fleet.bridgeSubnets = lib.genAttrs [ "iso-lamp" "parts-lamp" "tools-lamp" "out-lamp" "own-lamp" ] (
+        n: "10.9.${toString (lib.stringLength n)}${lib.substring 0 0 n}.0/24"
+      );
+    }
   ];
   # An app that is told who came has a network of its own, and nobody gave it one.
   told = settled [ { fleet.modules.badge.enable = true; } ];
@@ -336,6 +348,7 @@ assert lib.any (lib.hasInfix "the name board-cache is already taken by a part of
   still.warnings;
 # On, it takes nothing from anybody: Nix would make one of the two and say nothing.
 assert refused alone == [ ] && alone.virtualisation.oci-containers.containers ? lamp;
+assert refused ranged == [ ] && ranged.virtualisation.oci-containers.containers ? lamp;
 assert !(taken.virtualisation.oci-containers.containers ? lamp);
 assert lib.length (refused taken) == 1;
 assert lib.assertMsg (lib.all

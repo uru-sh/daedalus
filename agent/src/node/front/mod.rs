@@ -44,6 +44,7 @@ mod hosts;
 pub(crate) mod http;
 mod names;
 mod page;
+mod places;
 pub mod public;
 mod run;
 
@@ -232,7 +233,7 @@ pub struct Front {
     now: Mutex<Now>,
     open: AtomicUsize,
     refused: AtomicUsize,
-    places: public::Places,
+    places: places::Places,
 }
 
 /// Finds the way to another computer's app, with what is held for as long as
@@ -313,7 +314,7 @@ impl Front {
             now: Mutex::default(),
             open: AtomicUsize::new(0),
             refused: AtomicUsize::new(0),
-            places: public::Places::default(),
+            places: places::Places::default(),
         }
     }
 

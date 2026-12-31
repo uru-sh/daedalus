@@ -2,7 +2,7 @@
 //! browser they use, how long they stay and what they fill. And what has to pass.
 
 use super::*;
-use crate::node::front::public::{FORMS_EACH, KNOCKING};
+use crate::node::front::places::{FORMS_EACH, KNOCKING};
 
 // 7
 

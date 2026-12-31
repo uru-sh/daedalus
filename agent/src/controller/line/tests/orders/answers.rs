@@ -69,7 +69,10 @@ pub fn say_home(placed: &Places, registry: &Registry) {
     let page = page.map(|(app, said)| format!("{app} {};", flag(&said).1));
     say("page", &page.collect::<String>());
     let ended = rows.iter().filter(|p| p.ended.is_some());
-    say("ended", &ended.map(|p| format!("{};", p.app)).collect::<String>());
+    say(
+        "ended",
+        &ended.map(|p| format!("{};", p.app)).collect::<String>(),
+    );
 }
 
 /// The same, as the test reads it.

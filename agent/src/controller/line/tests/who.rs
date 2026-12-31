@@ -23,8 +23,9 @@ pub(super) fn say_node(dir: &Path) {
         return say("who", "none");
     };
     say("who", &hex::encode(who.mark()));
-    say("number", &who.number().to_string());
-    say("holder", &short(&who.holder()));
+    let holder = short(&who.holder());
+    say("number", &format!("{holder} {}", who.number()));
+    say("holder", &holder);
 }
 
 pub(super) fn say_home(home: &Home) {
@@ -103,11 +104,21 @@ fn same(home: &Side, node: &Side, secs: u64) -> Duration {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
-/// What one computer held never became older.
+/// What one computer held never became older: the numbers of one holder rise,
+/// and a holder it left does not come back. Between two holders the word
+/// decides, whatever the numbers (they are seconds, on two computers).
 fn only_newer(node: &Side) {
-    let numbers = node.all("number");
-    let numbers: Vec<u64> = numbers.iter().map(|n| n.parse().unwrap()).collect();
-    assert!(numbers.windows(2).all(|w| w[0] <= w[1]), "{numbers:?}");
+    let said = node.all("number");
+    let mut held: Vec<(&str, u64)> = vec![];
+    for (holder, number) in said.iter().map(|s| s.split_once(' ').unwrap()) {
+        let number = number.parse().unwrap();
+        let older = match held.last() {
+            Some((now, last)) if *now == holder => number < *last,
+            _ => held.iter().any(|(before, _)| *before == holder),
+        };
+        assert!(!older, "{said:?}");
+        held.push((holder, number));
+    }
 }
 
 #[test]

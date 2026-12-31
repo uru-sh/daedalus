@@ -211,8 +211,8 @@ fn stops(cfg: &Config) -> Option<&'static str> {
 }
 
 /// "Start here", in the config.toml at `path`: this computer has both duties of
-/// a home. The service then starts over as one. Asked again, or by a second
-/// window, it is the same home.
+/// a home. The service starts over as one once this is answered. Asked again, or
+/// by a second window, it is the same home.
 pub fn start(shared: &Shared, path: &Path) -> Result<()> {
     let cfg = config::load_at(path)?;
     if here(&cfg) {
@@ -232,7 +232,7 @@ pub fn start(shared: &Shared, path: &Path) -> Result<()> {
         false => e,
     })?;
     tracing::info!("home: started here");
-    shared.stop.stop();
+    shared.home.begin();
     Ok(())
 }
 
@@ -313,13 +313,14 @@ mod tests {
         let first = shared();
         start(&first, &path).unwrap();
         let made = read();
-        assert!(first.stop.is_stopped() && made.contains("# mine") && made.contains(LISTEN));
+        assert!(first.home.begun_here() && !first.stop.is_stopped());
+        assert!(made.contains("# mine") && made.contains(LISTEN));
         let cfg = config::load_at(&path).unwrap();
         assert!(here(&cfg) && report(&first, &cfg).on && !report(&first, &cfg).can);
         // A second window, or a second press.
         let second = shared();
         start(&second, &path).unwrap();
-        assert!(!second.stop.is_stopped());
+        assert!(!second.home.begun_here());
         assert_eq!(read(), made);
 
         let pin = crate::identity::fingerprint(&[7; 32]);

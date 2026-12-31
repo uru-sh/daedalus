@@ -3,6 +3,7 @@
 //! controller/home.rs, in a build that can.
 
 use std::sync::Mutex;
+use std::thread::ThreadId;
 
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +40,8 @@ pub struct HomeHub(Mutex<Now>);
 struct Now {
     problem: Option<String>,
     owned: bool,
+    /// Who pressed "Start here", by the thread that answers them.
+    begun: Option<ThreadId>,
 }
 
 impl HomeHub {
@@ -47,6 +50,15 @@ impl HomeHub {
     }
     pub fn stands(&self, problem: Option<String>) {
         self.0.lock_ok().problem = problem;
+    }
+    /// A home was started on this thread. The service starts over with it once
+    /// its answer is on the wire (`ipc/local/server.rs`): going down sooner cuts
+    /// the person off, who then reads that it failed.
+    pub fn begin(&self) {
+        self.0.lock_ok().begun = Some(std::thread::current().id());
+    }
+    pub fn begun_here(&self) -> bool {
+        self.0.lock_ok().begun == Some(std::thread::current().id())
     }
     /// A home that has an owner has one for good: asked until then.
     pub fn owned(&self, ask: impl FnOnce() -> bool) -> bool {

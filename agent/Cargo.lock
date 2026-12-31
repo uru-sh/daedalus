@@ -1288,6 +1288,7 @@ dependencies = [
  "base64 0.22.1",
  "daedalus-controller-core",
  "daedalus-core",
+ "daedalus-names",
  "daedalus-store",
  "rand_core 0.6.4",
  "ring",
@@ -1343,6 +1344,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "daedalus-controller-core",
+ "daedalus-names",
  "rusqlite",
  "rustix",
  "serde",

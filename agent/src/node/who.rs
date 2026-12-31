@@ -111,7 +111,7 @@ impl NodeWho {
             Some(held) => {
                 // Or the home lost its own, began again, and has it back.
                 let back = new.restores(held) && new.number() > held.number();
-                if !new.beats(held) && !back {
+                if !new.beats(held) && !back && !new.renews(held) {
                     tracing::warn!("who belongs: an older or a foreign list was not taken");
                     return Ok(false);
                 }

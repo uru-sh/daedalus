@@ -55,31 +55,50 @@ fn recovery_key() -> String {
 }
 /// A recovery key as somebody typed it, or as it was just made. It is not
 /// kept, printed or logged: only what is made of it is.
-pub struct TypedKey(zeroize::Zeroizing<String>);
+///
+/// What is made of it has the name of the program that made it in it, and nothing
+/// on the paper says which that was. So a typed one is read both ways, and the
+/// caller looks for the one that is known here. A key of the old name works until
+/// its owner makes another.
+pub struct TypedKey {
+    text: zeroize::Zeroizing<String>,
+    of: &'static str,
+}
+const NAMES: [&str; 2] = ["daedalus", "uru"];
 
 impl TypedKey {
     /// Case, spaces and dashes forgiven, and Crockford's look-alikes read as
-    /// the digits they stand for.
-    pub fn read(typed: &str) -> Option<Self> {
-        normal(typed).map(|n| Self(n.into()))
+    /// the digits they stand for. None of it where that is no key.
+    pub fn readings(typed: &str) -> Vec<Self> {
+        let text = normal(typed);
+        let of = |of| {
+            let text = text.clone()?.into();
+            Some(Self { text, of })
+        };
+        NAMES.into_iter().filter_map(of).collect()
+    }
+    /// One this program has just made.
+    pub fn made(key: &str) -> Option<Self> {
+        let new = usize::from(daedalus_names::called::mine().is_new());
+        Self::readings(key).into_iter().nth(new)
     }
     /// What the store knows it by.
     pub fn digest(&self) -> [u8; 32] {
-        self.under("daedalus-recovery-key:")
+        self.under("key")
     }
     /// What signs, in the list every computer keeps, which computer holds
     /// the settings.
     pub fn signer(&self) -> Identity {
-        Identity::from_seed(self.under("daedalus-recovery-signer:"))
+        Identity::from_seed(self.under("signer"))
     }
-    fn under(&self, prefix: &str) -> [u8; 32] {
-        let whole = zeroize::Zeroizing::new(format!("{prefix}{}", *self.0));
-        sha256(whole.as_bytes())
+    fn under(&self, what: &str) -> [u8; 32] {
+        let whole = format!("{}-recovery-{what}:{}", self.of, *self.text);
+        sha256(zeroize::Zeroizing::new(whole).as_bytes())
     }
 }
 
-fn key_digest(typed: &str) -> Option<[u8; 32]> {
-    TypedKey::read(typed).map(|k| k.digest())
+fn made_digest(key: &str) -> [u8; 32] {
+    TypedKey::made(key).expect("a made key parses").digest()
 }
 fn normal(typed: &str) -> Option<String> {
     let mut norm = String::with_capacity(KEY_CHARS);
@@ -196,8 +215,9 @@ impl People {
             return Ok(Err(RecoveryRefusal::Password));
         }
         let live = self.recovery_key_of(actor.person.id)?;
-        Ok(TypedKey::read(key)
-            .filter(|k| live == Some(k.digest()))
+        let mut read = TypedKey::readings(key).into_iter();
+        Ok(read
+            .find(|k| live == Some(k.digest()))
             .ok_or(RecoveryRefusal::Key))
     }
 
@@ -222,7 +242,7 @@ impl People {
             return Ok(Err(RecoveryRefusal::Password));
         }
         let key = recovery_key();
-        let digest = key_digest(&key).expect("a made key parses");
+        let digest = made_digest(&key);
         Ok(
             if self.access(true, |s| {
                 s.recovery_key_make(&actor.person.username, &digest, now)
@@ -293,18 +313,25 @@ impl People {
         password: &str,
         now: i64,
     ) -> Result<Result<Restored, RecoveryRefusal>> {
-        let Some(digest) = key_digest(key) else {
+        let read = TypedKey::readings(key);
+        if read.is_empty() {
             return Ok(Err(RecoveryRefusal::Key));
-        };
+        }
         if !valid_password(password) {
             return Ok(Err(RecoveryRefusal::WeakPassword));
         }
         let phc = hash_password(password)?;
         let (next_key, token) = (recovery_key(), Token::mint());
-        let next = key_digest(&next_key).expect("a made key parses");
-        let got = self.access(true, |s| {
-            s.recover_with_key(&digest, &phc, &next, &token.digest(), now, TIMING)
-        })?;
+        let next = made_digest(&next_key);
+        let mut got = Recovered::NoSecret;
+        for digest in read.iter().map(TypedKey::digest) {
+            got = self.access(true, |s| {
+                s.recover_with_key(&digest, &phc, &next, &token.digest(), now, TIMING)
+            })?;
+            if !matches!(got, Recovered::NoSecret) {
+                break;
+            }
+        }
         Ok(restored(got, token, next_key, now, RecoveryRefusal::Key))
     }
 
@@ -343,7 +370,7 @@ impl People {
         }
         let phc = hash_password(password)?;
         let (next_key, token) = (recovery_key(), Token::mint());
-        let next = key_digest(&next_key).expect("a made key parses");
+        let next = made_digest(&next_key);
         let got = self.access(true, |s| {
             s.recover_with_console(&digest, username, &phc, &next, &token.digest(), now, TIMING)
         })?;

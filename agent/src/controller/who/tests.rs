@@ -198,3 +198,55 @@ fn what_is_said_strictly_and_never_replaced_by_noise() {
     assert_eq!(one.mark(), mark);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The home starts under its new name: the computers it had hold the new list
+/// after one word each, and none of them joins again. Then it goes on as before.
+#[test]
+fn a_home_under_its_new_name_keeps_its_computers() {
+    let dir = scratch("renamed");
+    let [id, a, b, recovery] = [(); 4].map(|()| Identity::generate());
+    let one = home(&dir, &id);
+    one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+    one.name_recovery(None, Some(named(&recovery))).unwrap();
+    // Two real computers: what each believes is its own to say.
+    let pin = crate::identity::digest(&key(&id));
+    let computers = [&a, &b].map(|id| {
+        let own = dir.join(id.public_key_hex());
+        std::fs::create_dir_all(&own).unwrap();
+        let who = crate::node::who::NodeWho::default();
+        who.open(&own);
+        (key(id), own, who)
+    });
+    let talk = |home: &Home| {
+        for (key, _, who) in &computers {
+            for _ in 0..2 {
+                let ask = who.ask(&mut None).unwrap();
+                let (told, ..) = home.hear(key, &ask).unwrap();
+                who.told(&pin, serde_json::to_value(told).unwrap()).unwrap();
+            }
+        }
+    };
+    talk(&one);
+    let old = one.mark();
+    drop(one);
+
+    crate::called::pretend(&crate::called::NEW);
+    let one = home(&dir, &id);
+    let new = one.mark();
+    assert_ne!(new, old);
+    assert_eq!(one.view().named, Some(named(&recovery)));
+    talk(&one);
+    assert!(one.view().without.is_empty(), "{:?}", one.view());
+    for (_, own, _) in &computers {
+        assert_eq!(who::load(own).unwrap().map(|w| w.mark()), new);
+    }
+    // Once, and what is signed after it is taken as well.
+    drop(one);
+    let one = home(&dir, &id);
+    assert_eq!(one.mark(), new);
+    one.refresh(|| Ok(set(&[&a]))).unwrap();
+    talk(&one);
+    let held = who::load(&computers[0].1).unwrap().unwrap();
+    assert!(!held.has(&key(&b)) && held.recovery() == Some(key(&recovery)));
+    let _ = std::fs::remove_dir_all(&dir);
+}

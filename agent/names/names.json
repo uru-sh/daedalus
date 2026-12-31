@@ -27,5 +27,7 @@
   "newMeeting": "meet.uru.sh",
   "newTap": "uru-sh/tap",
   "newTapRepo": "uru-sh/homebrew-tap",
-  "newMacService": "sh.uru.service"
+  "newMacService": "sh.uru.service",
+  "newMacApp": "sh.uru.window",
+  "newPhone": "sh.uru.app"
 }

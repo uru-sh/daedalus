@@ -11,7 +11,11 @@
 use anyhow::{ensure, Result};
 use std::{collections::BTreeSet, path::Path};
 
-const HEADER: &str = "daedalus-mcp-revoked-v1\n";
+/// The first line, by the name of the program that wrote it: either is read.
+const HEADERS: [&str; 2] = ["daedalus-mcp-revoked-v1\n", "uru-mcp-revoked-v1\n"];
+fn header() -> &'static str {
+    HEADERS[usize::from(daedalus_names::called::mine().is_new())]
+}
 // One controller process writes the witness; this keeps two revocations
 // from racing on the read-modify-write.
 static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -34,8 +38,9 @@ fn uuid(s: &str) -> bool {
 /// group- or world-accessible or malformed file: the caller fails closed.
 pub fn read(path: &Path) -> Result<BTreeSet<String>> {
     let text = file::read(path)?;
-    let body = text
-        .strip_prefix(HEADER)
+    let body = HEADERS
+        .iter()
+        .find_map(|h| text.strip_prefix(h))
         .ok_or_else(|| anyhow::anyhow!("invalid MCP token witness"))?;
     let mut ids = BTreeSet::new();
     for line in body.lines() {
@@ -53,7 +58,7 @@ pub fn read(path: &Path) -> Result<BTreeSet<String>> {
 
 /// Replace the witness with `ids`.
 fn write(path: &Path, ids: &BTreeSet<String>) -> Result<()> {
-    let mut text = String::from(HEADER);
+    let mut text = String::from(header());
     for id in ids {
         ensure!(uuid(id), "invalid MCP token id");
         text.push_str(id);
@@ -71,6 +76,17 @@ pub fn add(path: &Path, id: &str) -> Result<()> {
         write(path, &ids)?;
     }
     Ok(())
+}
+
+/// One from before the program's new name has the first line of that name from
+/// here on. What it cannot read it leaves alone.
+pub fn renew(path: &Path) -> Result<()> {
+    let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let ids = read(path)?;
+    if file::read(path)?.starts_with(header()) {
+        return Ok(());
+    }
+    write(path, &ids)
 }
 
 /// Write the witness from scratch, keeping any id it already holds: a
@@ -111,6 +127,29 @@ mod tests {
     const A: &str = "00000000-0000-4000-8000-000000000001";
     const B: &str = "00000000-0000-4000-8000-000000000002";
 
+    /// A token revoked under the old name is refused under the new one, and one
+    /// that goes back reads the file still.
+    #[test]
+    fn a_revoked_token_stays_so_under_the_new_name() -> Result<()> {
+        use daedalus_names::called::{pretend, NEW, OLD};
+        let d = dir();
+        let w = d.join("mcp-revoked");
+        pretend(&OLD);
+        seal(&w, [A.to_owned()])?;
+        let old = fs::read(&w)?;
+        renew(&w)?;
+        assert_eq!(fs::read(&w)?, old, "nothing to do");
+        pretend(&NEW);
+        assert!(read(&w)?.contains(A));
+        renew(&w)?;
+        assert_ne!(fs::read(&w)?, old);
+        add(&w, B)?;
+        pretend(&OLD);
+        assert_eq!(read(&w)?, BTreeSet::from([A.to_owned(), B.to_owned()]));
+        let _ = fs::remove_dir_all(d);
+        Ok(())
+    }
+
     #[test]
     fn a_witness_only_grows_and_refuses_what_it_cannot_trust() -> Result<()> {
         let d = dir();
@@ -127,7 +166,7 @@ mod tests {
         fs::set_permissions(&w, fs::Permissions::from_mode(0o644))?;
         assert!(read(&w).is_err(), "a readable witness is not trusted");
         fs::set_permissions(&w, fs::Permissions::from_mode(0o600))?;
-        fs::write(&w, format!("{HEADER}{A}"))?;
+        fs::write(&w, format!("{}{A}", header()))?;
         fs::set_permissions(&w, fs::Permissions::from_mode(0o600))?;
         assert!(read(&w).is_err(), "a truncated line is refused");
         fs::write(&w, "other\n")?;

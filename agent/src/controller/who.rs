@@ -14,6 +14,9 @@
 //! **Files**, each written whole or not at all: `who.json`, what every
 //! computer holds too, and `who-heard.json`, which one each of them holds.
 //! Without the second the computers only say it again.
+//!
+//! **Under the new name** the list is begun again at the first start, with the
+//! same keys (`renew`); each computer takes it for the one it holds.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -149,7 +152,29 @@ impl Home {
                 "who belongs: no word for the new key"
             );
         }
+        if let Err(e) = this.renew(&mut this.now.lock_ok()) {
+            tracing::error!(
+                error = format!("{e:#}"),
+                "who belongs: still under the old name"
+            );
+        }
         this
+    }
+
+    /// Not while the home's key changes, nor when it no longer holds the
+    /// settings: then it stays as it is, and is read as before.
+    fn renew(&self, now: &mut Now) -> Result<()> {
+        let Some(who) = now.who.as_ref().filter(|_| crate::called::mine().is_new()) else {
+            return Ok(());
+        };
+        let id = self.keys.current();
+        let holds = who.holder() == *id.public_key().as_bytes()
+            && self.keys.forward().public_key() == id.public_key();
+        let next = holds.then(|| who.renewed(&id, who::now())).transpose()?;
+        match next.flatten() {
+            Some(next) => self.keep(now, next),
+            None => Ok(()),
+        }
     }
 
     /// A new key that has no word yet: the last start was cut off between
@@ -215,7 +240,8 @@ impl Home {
             None => {
                 // The old key first: computers that trust it can follow.
                 let old = self.keys.current();
-                self.keep(now, Who::begin(&old, members, who::now())?)?;
+                let first = Who::begin_under(who::labels(), &old, members, who::now())?;
+                self.keep(now, first)?;
                 self.follow_keys(now)?;
                 None
             }
@@ -361,7 +387,7 @@ impl Home {
     /// Before a word: no computer ever joined, and none holds a list.
     fn begin(&self, now: &mut Now) -> Result<()> {
         if now.who.is_none() {
-            let first = Who::begin(&self.keys.current(), vec![], who::now())?;
+            let first = Who::begin_under(who::labels(), &self.keys.current(), vec![], who::now())?;
             self.keep(now, first)?;
             self.follow_keys(now)?;
         }

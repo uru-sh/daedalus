@@ -24,7 +24,9 @@ zeroize = "1"
 daedalus-controller-core = { path = "../controller-core" }
 # The key that signs a session note, and the note itself (note.rs).
 daedalus-core = { path = "../core" }
+daedalus-names = { path = "../names" }
 daedalus-store = { path = "../store" }
 
 [dev-dependencies]
+daedalus-names = { path = "../names", features = ["testing"] }
 daedalus-store = { path = "../store", features = ["testing"] }

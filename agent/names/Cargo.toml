@@ -13,3 +13,7 @@ path = "src/lib.rs"
 
 [build-dependencies]
 serde_json = "1"
+
+[features]
+# A test goes by either name (called.rs).
+testing = []

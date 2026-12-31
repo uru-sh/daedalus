@@ -78,6 +78,8 @@ pub mod who;
 #[cfg(all(test, feature = "controller"))]
 mod ts;
 
+/// Which of its two names this program goes by.
+pub use daedalus_names::called;
 pub const SERVICE_NAME: &str = daedalus_names::SERVICE;
 pub const DISPLAY_NAME: &str = daedalus_names::APP;
 pub use os::TRAY_EXE;

@@ -9,6 +9,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 pub use daedalus_core::who::{By, Kind, Member, Who};
+use daedalus_core::who::{Labels, NEW, OLD};
 use serde::{Deserialize, Serialize};
 
 use crate::util::{write_atomic, Access};
@@ -47,6 +48,14 @@ pub fn load(dir: &Path) -> Result<Option<Who>> {
 pub fn keep(dir: &Path, who: &Who) -> Result<()> {
     write_atomic(&dir.join(FILE), who.text().as_bytes(), Access::Private)
         .with_context(|| format!("keeping {FILE}"))
+}
+
+/// What a home that begins its list signs it with: its program's name.
+pub fn labels() -> &'static Labels {
+    match crate::called::mine().is_new() {
+        true => &NEW,
+        false => &OLD,
+    }
 }
 
 /// Seconds, for a number that is at least the time.

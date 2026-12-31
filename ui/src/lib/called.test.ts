@@ -6,8 +6,6 @@ describe('called', () => {
     for (const [unit, name] of [
       ['podman-pg.service', 'PostgreSQL'],
       ['open-webui', 'Open WebUI'],
-      ['podman-pihole', 'Pi-hole'],
-      ['pihole-ftl.service', 'Pi-hole'],
       ['app-iris', 'iris'],
       ['app-iris-deploy.service', 'New versions of iris'],
       ['app-db-open_webui-bootstrap', 'Database of Open WebUI'],

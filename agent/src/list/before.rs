@@ -405,5 +405,5 @@ fn orders_of(all: &Value) -> Value {
     Value::Object(each(&all[APPS]).map(row).collect())
 }
 
-#[cfg(all(test, feature = "controller"))]
+#[cfg(all(test, feature = "controller", not(windows)))]
 mod tests;

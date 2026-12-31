@@ -80,6 +80,14 @@ FACTS = (
     f" cat session.json; cat {ROWS} | sha256sum"
 )
 
+INSTALL = (
+    "mkdir -p /opt/daedalus-agent/bin /usr/local/bin && "
+    f"cp {AGENT} /opt/daedalus-agent/bin/daedalus-agent && chmod 755 /opt/daedalus-agent /opt/daedalus-agent/bin && "
+    "ln -sf /opt/daedalus-agent/bin/daedalus-agent /usr/local/bin/daedalus-agent && "
+    "SUDO_USER=ana /opt/daedalus-agent/bin/daedalus-agent install 2>&1 | tee /dev/stderr"
+)
+
+
 def prepared():
     with subtest("an installed computer, with an app that runs"):
         first = computer("first", DISK)
@@ -89,10 +97,7 @@ def prepared():
         first.succeed("mkdir -p /run/test/home; export HOME=/run/test/home TMPDIR=/run/test; " + PUSH, timeout=120)
         first.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
         first.succeed(
-            "mkdir -p /opt/daedalus-agent/bin /usr/local/bin && "
-            f"cp {AGENT} /opt/daedalus-agent/bin/daedalus-agent && chmod 755 /opt/daedalus-agent /opt/daedalus-agent/bin && "
-            "ln -sf /opt/daedalus-agent/bin/daedalus-agent /usr/local/bin/daedalus-agent && "
-            "SUDO_USER=ana /opt/daedalus-agent/bin/daedalus-agent install 2>&1 | tee /dev/stderr",
+            INSTALL,
             timeout=120,
         )
         first.wait_until_succeeds("timeout 5 daedalus-agent status >/dev/null 2>&1", timeout=60)
@@ -151,8 +156,11 @@ def life(name, broken, cut):
     m.fail(f"test -e /etc/systemd/user/{other}-session.service")
     m.fail(f"test -e /opt/{other}/bin")
     m.succeed(f"test $(readlink -f /usr/local/bin/{of}) = {run}")
-    m.fail(f"test -L /usr/local/bin/{other}")
-    if not broken:
+    if broken:
+        m.fail("test -L /usr/local/bin/uru")
+    else:
+        # The old command goes on, and is the new program.
+        m.succeed(f"{OLD} version | grep '^uru '", f"{OLD} status >/dev/null")
         m.fail(f"test -e /opt/{OLD}", "test -e /opt/uru/move.json", "test -e /opt/uru/answer.json")
         m.succeed(f"test -L /var/lib/{OLD}")
     m.crash()
@@ -160,10 +168,85 @@ def life(name, broken, cut):
     return was_cut
 
 
+FULL = """
+until grep -q '"'$1'"' /opt/uru/move.json 2>/dev/null; do sleep 0.03; done
+fallocate -l $(($(df --output=avail -B1 / | tail -1) - 1048576)) /fill1
+dd if=/dev/zero of=/fill2 bs=4k 2>/dev/null
+dd if=/dev/zero of=/fill3 bs=512 2>/dev/null
+tr -d '\\n ' </opt/uru/move.json >/run/full-at
+"""
+
+
+def full(name, step, broken):
+    """The disk is full from `step` on for a while: one works, never both, and
+    it goes on once there is room."""
+    m = computer(name, installed)
+    up(m)
+    m.wait_until_succeeds(f"{OLD} containers status | grep -E '\"running\": *true'", timeout=180)
+    if broken:
+        m.succeed("touch /var/test/broken")
+    m.succeed(f"cat >/run/full.sh <<'END'{FULL}END", f"systemd-run --unit=test-full --collect bash /run/full.sh {step}")
+    m.succeed("touch /var/test/go; sync")
+    m.wait_until_succeeds("test -s /run/full-at", timeout=60)
+    print(name, m.succeed("cat /run/full-at; df -B1 / | tail -1"))
+    seen = []
+    for _ in range(20):
+        seen.append(" ".join(m.succeed(f"bash {JUDGE} who").split()))
+        time.sleep(2)
+    print(name, "who works, every two seconds:", seen)
+    print(m.execute(f"journalctl -b -u {OLD} -u uru -n 12 --no-pager -o cat 2>&1")[1])
+    assert "old new" not in seen, f"both work: {seen}"
+    assert all(seen[8:]), f"nobody works on a full disk: {seen}"
+    m.succeed(f"timeout 10 {OLD} status >/dev/null", "rm -f /fill1 /fill2 /fill3")
+    judged(m)
+    off(m, 300 if broken else 150)
+    up(m)
+    m.succeed("test -e /var/test/rests")
+    assert m.execute("test -e /var/test/bad")[0] != 0, m.succeed("cat /var/test/bad")
+    assert m.succeed(FACTS.format(data=f"/var/lib/{OLD}")) == facts
+    m.crash()
+    os.remove(m.at)
+
+
+def kept(name):
+    """Uru is taken off and the data stays; the old program is installed again, and
+    moves again."""
+    m = computer(name, installed)
+    up(m)
+    m.succeed("touch /var/test/go; sync")
+    gone = "test ! -e /opt/uru/move.json && test ! -e /etc/systemd/system/daedalus-agent.service && uru status >/dev/null"
+    m.wait_until_succeeds(gone, timeout=120)
+    print(m.succeed("uru uninstall keep-data --sure 2>&1", timeout=120))
+    m.fail("test -L /usr/local/bin/uru", "test -L /usr/local/bin/daedalus-agent", "test -e /opt/uru")
+    m.succeed("test -d /var/lib/uru/containers", "rm /var/test/go")
+    m.succeed(INSTALL, timeout=120)
+    m.wait_until_succeeds(f"timeout 5 {OLD} status >/dev/null 2>&1", timeout=60)
+    m.succeed("touch /var/test/go; sync")
+    m.wait_until_succeeds(gone, timeout=120)
+    m.crash()
+    os.remove(m.at)
+
+
 found, cuts = [], {}
 try:
     with within("first", 480):
         installed, conmons, facts = prepared()
+    with subtest("a full disk, and an install over what was kept"), ThreadPoolExecutor(3) as three:
+        def one(name, what, *how):
+            try:
+                with within(name, 480):
+                    what(name, *how)
+                print(f"DONE {name}")
+            except Exception as e:
+                found.append(f"{name}: {e!r}"[:3000])
+                print("FAILED", found[-1])
+
+        for w in [
+            three.submit(one, "fullhanding", full, "handing", False),
+            three.submit(one, "fullhanded", full, "handed", True),
+            three.submit(one, "kept", kept),
+        ]:
+            w.result()
     with subtest("the move, whole and with the power gone at every step"), ThreadPoolExecutor(3) as three:
         for broken in [False, True]:
             kind = "broken" if broken else "moves"

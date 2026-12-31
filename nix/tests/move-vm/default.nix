@@ -9,6 +9,9 @@
 # tries and not three. The app ends when it is asked: one that takes its half minute
 # was tried too, and makes this twice as long.
 #
+# Then three more: the disk full at the hand-over and after it, and Uru taken off
+# with its data kept and the old program installed again.
+#
 # Not a flake check (no VM builds in CI):
 # `nix build --no-link .#vmtest-move-debian -L`, `-ubuntu` and `-ubuntu-26`.
 { pkgs, agent }:
@@ -21,8 +24,12 @@ let
     pname = "agent-that-moves";
     # In a release `power_cut` is nothing.
     postPatch = (o.postPatch or "") + ''
+      substituteInPlace names/src/called.rs \
+        --replace-fail 'pub const ON: bool = false;' 'pub const ON: bool = true;'
+      # What a release says beside it (controller/roster/bridge.rs); no home is here.
       substituteInPlace src/node/moving/mod.rs \
-        --replace-fail 'if !ON ||' 'if !std::path::Path::new("/var/test/go").exists() ||' \
+        --replace-fail 'if !ON || mine().is_new() || elsewhere()' \
+          'if !std::path::Path::new("/var/test/go").exists() || mine().is_new() || elsewhere()' \
         --replace-fail 'Duration::from_secs(3600)' 'Duration::from_secs(2)' \
         --replace-fail 'Duration::from_secs(600)' 'Duration::from_secs(1)' \
         --replace-fail 'STEADY: Duration = Duration::from_secs(10)' 'STEADY: Duration = Duration::from_secs(1)' \

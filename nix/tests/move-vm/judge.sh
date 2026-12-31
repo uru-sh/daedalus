@@ -1,7 +1,7 @@
 #!/bin/bash
 # Beside the move, on the computer it happens on: what may never be is written
 # down the moment it is, and once all is at rest the computer is stopped.
-#   judge.sh HOW-MANY-CONTAINERS
+#   judge.sh HOW-MANY-CONTAINERS | who
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 apps=$1 broken=/var/test/broken
 
@@ -18,6 +18,13 @@ works() {
   find "/proc/$pid/fd" -lname '/var/lib/*' -printf '%l\n' 2>/dev/null |
     grep -E '^/var/lib/(daedalus-agent|uru)/' | grep -qv 'agent\.lock'
 }
+
+# Which of the two works, for test.py.
+if [ "$1" = who ]; then
+  works daedalus-agent && echo old
+  works uru && echo new
+  exit 0
+fi
 
 well() {
   timeout 10 "$1" status >/dev/null 2>&1 &&

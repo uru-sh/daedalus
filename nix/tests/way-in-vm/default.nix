@@ -9,7 +9,7 @@
 # a public name server.
 #
 # Not a flake check (no VM builds in CI):
-# `nix build --no-link .#vmtest-way-in -L`.
+# `nix build --no-link .#vmtest-way-in-internet -L`.
 { pkgs, agent }:
 let
   inherit (pkgs) lib;
@@ -43,7 +43,7 @@ let
     '';
 in
 pkgs.testers.runNixOSTest {
-  name = "way-in";
+  name = "way-in-internet";
   skipTypeCheck = true;
   skipLint = true;
   # The one computer is no NixOS: the script starts it itself.

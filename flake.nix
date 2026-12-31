@@ -157,7 +157,7 @@
           agent = self.packages.${system}.daedalus-agent-with-pages;
         };
         # The way in from the internet on a Debian, and the wall around it.
-        vmtest-way-in = import ./nix/tests/way-in-vm {
+        vmtest-way-in-internet = import ./nix/tests/way-in-vm {
           inherit pkgs;
           agent = self.packages.${system}.daedalus-agent-with-pages;
         };

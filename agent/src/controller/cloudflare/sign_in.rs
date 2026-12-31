@@ -14,6 +14,7 @@
 //! - that a client without a secret may end its key (`Ends`).
 
 use std::net::{Ipv4Addr, TcpListener};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -23,6 +24,7 @@ use tiny_http::{Header, Response, Server};
 use zeroize::Zeroizing;
 
 use super::{http, json_of, Key, No};
+use crate::util::{write_atomic, Access};
 
 /// Below it: their page `/oauth2/auth`, the exchange `/oauth2/token`, the end
 /// `/oauth2/revoke`.
@@ -34,6 +36,27 @@ const PORT: u16 = 8976;
 const LONGEST: usize = 8192;
 /// A sign-in that nobody finishes is over after this.
 const OPEN: Duration = Duration::from_secs(600);
+/// Begins the name of the file that says a sign-in may be open.
+const NOTE: &str = "cloudflare-sign-in-";
+
+/// What such a file means, for the person to read.
+pub const MAY_BE_OPEN: &str = "A sign-in with Cloudflare may still be open. You can end it in your profile at Cloudflare, among the applications you allowed.";
+
+/// The sign-ins that Cloudflare may have open: a crash or a power cut came
+/// before the end, or Cloudflare did not say that it ended them. One file each,
+/// without the key. Tell the person, then delete these files.
+///
+/// To be asked at a start: a sign-in that is in use has its file too.
+pub fn left_open(notes: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut all = Vec::new();
+    for file in std::fs::read_dir(notes)? {
+        let file = file?;
+        if file.file_name().to_string_lossy().starts_with(NOTE) {
+            all.push(file.path());
+        }
+    }
+    Ok(all)
+}
 
 /// Daedalus, as Cloudflare knows it. Neither is a secret.
 pub struct Client<'a> {
@@ -51,6 +74,8 @@ pub(super) struct Ends {
     longer: Option<Zeroizing<String>>,
     /// Seconds, as they said.
     lasts: Option<u64>,
+    /// Says that it may be open, and goes only when it has ended.
+    note: PathBuf,
 }
 
 impl Ends {
@@ -59,6 +84,7 @@ impl Ends {
         let longer = self.longer.as_ref();
         let longer = longer.is_none_or(|k| self.revoke(k, "refresh_token"));
         if self.revoke(key, "access_token") && longer {
+            let _ = std::fs::remove_file(&self.note);
             return None;
         }
         let long = match self.lasts {
@@ -97,14 +123,16 @@ pub struct SignIn {
     state: String,
     verifier: Zeroizing<String>,
     until: Instant,
+    notes: PathBuf,
 }
 
 impl SignIn {
-    pub fn begin(client: &Client) -> Result<Self, String> {
-        Self::at(DASH, PORT, client)
+    /// `notes`: the folder for what `left_open` reads.
+    pub fn begin(client: &Client, notes: &Path) -> Result<Self, String> {
+        Self::at(DASH, PORT, client, notes)
     }
 
-    fn at(dash: &str, port: u16, client: &Client) -> Result<Self, String> {
+    fn at(dash: &str, port: u16, client: &Client, notes: &Path) -> Result<Self, String> {
         let door = TcpListener::bind((Ipv4Addr::LOCALHOST, port));
         let (door, port) = door
             .and_then(|d| d.local_addr().map(|at| (d, at.port())))
@@ -130,6 +158,7 @@ impl SignIn {
             state,
             verifier,
             until: Instant::now() + OPEN,
+            notes: notes.into(),
         })
     }
 
@@ -191,6 +220,12 @@ impl SignIn {
     }
 
     fn exchange(&self, code: &str) -> Result<Key, String> {
+        // Before there is a key, or a crash could leave one that nobody knows of.
+        let note = self.notes.join(format!("{NOTE}{}", random()));
+        write_atomic(&note, b"", Access::Private).map_err(|e| {
+            format!("This sign-in could not be written down, so it was not finished: {e}")
+        })?;
+        let may_be_open = |why: String| format!("{why} {MAY_BE_OPEN}");
         let to = format!("{}/oauth2/token", self.dash);
         let sent = http(to.starts_with("https:")).post(&to).send_form(&[
             ("grant_type", "authorization_code"),
@@ -200,32 +235,46 @@ impl SignIn {
             ("code_verifier", &self.verifier),
         ]);
         let answer = match sent {
-            Ok(r) => json_of(r).map_err(|no| no.to_string())?,
+            Ok(r) => json_of(r).map_err(|no| may_be_open(no.to_string()))?,
             Err(ureq::Error::Status(400..=499, r)) => {
+                // They gave no key.
+                let _ = std::fs::remove_file(&note);
                 let answer = json_of(r).unwrap_or_default();
                 let why = word(answer["error"].as_str().unwrap_or("no reason given"));
                 return Err(format!(
                     "Cloudflare did not finish the sign-in ({why}). Sign in again."
                 ));
             }
-            Err(_) => return Err("Cloudflare did not answer. Sign in again.".into()),
+            Err(_) => {
+                let why = "Cloudflare did not answer. Sign in again.";
+                return Err(may_be_open(why.into()));
+            }
         };
         let bearer = answer["token_type"].as_str().unwrap_or_default();
         let key = answer["access_token"].as_str().unwrap_or_default();
-        let fits = (1..=LONGEST).contains(&key.len()) && key.bytes().all(|b| b.is_ascii_graphic());
-        if !bearer.eq_ignore_ascii_case("bearer") || !fits {
-            return Err(No::Odd.to_string());
+        if key.is_empty() {
+            return Err(may_be_open(No::Odd.to_string()));
         }
         let longer = answer["refresh_token"].as_str();
-        Ok(Key {
+        let mut in_hand = Key {
             text: Zeroizing::new(key.into()),
             ends: Some(Ends {
                 dash: self.dash.clone(),
                 client: self.client.clone(),
                 longer: longer.map(|k| Zeroizing::new(k.into())),
                 lasts: answer["expires_in"].as_u64(),
+                note,
             }),
-        })
+        };
+        let fits = key.len() <= LONGEST && key.bytes().all(|b| b.is_ascii_graphic());
+        if !bearer.eq_ignore_ascii_case("bearer") || !fits {
+            let odd = No::Odd.to_string();
+            return Err(match in_hand.end() {
+                None => odd,
+                Some(open) => format!("{odd} {open}"),
+            });
+        }
+        Ok(in_hand)
     }
 }
 

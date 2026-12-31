@@ -4,26 +4,40 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use sha2::{Digest, Sha256};
+use serde::{Deserialize, Serialize};
 
 use super::Domain;
 
-/// Begins the name of every tunnel we make.
-const OURS: &str = "daedalus-";
-const MARK: &str = "Made by Daedalus";
+/// How a tunnel's name and a record's comment begin, for people to read. What is
+/// ours is told by the word (`Whose`) alone, so it stays ours when the product
+/// gets another name.
+const OURS: &str = concat!(daedalus_names::home!(), "-");
+const BY: &str = "Made by ";
+const MARK: &str = concat!("Made by ", daedalus_names::product!());
 const TUNNELS: &str = ".cfargotunnel.com";
 
-/// This one computer of this one home, in a word that says neither. Two of one
-/// name in one account differ in it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One random word for each computer that has a tunnel. The home keeps it in its
+/// settings, in that computer's row beside the tunnel's ID, for as long as the
+/// row is there: with another word, nothing at Cloudflare is ours any more. It
+/// is no secret.
+///
+/// A copy of a home has the same one. If its first computer still lives, the
+/// copy takes a new word and forgets the tunnel's ID; see `Plan::takes_away`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Whose(String);
 
 impl Whose {
-    /// Of two IDs that never change: with another one, nothing at Cloudflare is
-    /// ours any more. So neither is a name, nor a key that is changed at times.
-    pub fn of(home: &str, computer: &str) -> Self {
-        let both = Sha256::digest(format!("{home}\n{computer}"));
-        Self(hex::encode(&both[..8]))
+    pub fn random() -> Self {
+        let mut b = [0u8; 8];
+        rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut b);
+        Self(hex::encode(b))
+    }
+
+    /// The word in a tunnel's name, whatever the computer was called then.
+    fn of(tunnel: &str) -> Option<Self> {
+        let (_, word) = tunnel.rsplit_once('-')?;
+        Self::try_from(word.to_string()).ok()
     }
 
     /// The name of its tunnel. A person reads the computer's in it.
@@ -31,15 +45,31 @@ impl Whose {
         format!("{OURS}{computer}-{}", self.0)
     }
 
-    /// Whether a tunnel of this name was made for it, whatever the computer was
-    /// called then.
     pub fn made(&self, tunnel: &str) -> bool {
-        made_by_us(tunnel) && tunnel.ends_with(&format!("-{}", self.0))
+        Self::of(tunnel).as_ref() == Some(self)
+    }
+
+    /// Made for another computer, or for another home.
+    pub fn is_not_of(&self, tunnel: &str) -> bool {
+        Self::of(tunnel).is_some_and(|w| w != *self)
     }
 }
 
-pub fn made_by_us(tunnel: &str) -> bool {
-    tunnel.starts_with(OURS)
+impl TryFrom<String> for Whose {
+    type Error = &'static str;
+    fn try_from(word: String) -> Result<Self, Self::Error> {
+        let fits = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+        match word.len() == 16 && word.bytes().all(fits) {
+            true => Ok(Self(word)),
+            false => Err("not the word of a computer"),
+        }
+    }
+}
+
+impl From<Whose> for String {
+    fn from(whose: Whose) -> Self {
+        whose.0
+    }
 }
 
 /// Where a record points so that a name leads to this tunnel.
@@ -49,12 +79,18 @@ pub fn leads_to(tunnel: &str) -> String {
 
 /// The comment of every record we make. A free domain allows 100 characters.
 pub fn mark(tunnel: &str, whose: &Whose) -> String {
-    format!("{MARK}, tunnel {tunnel}, for {}", whose.0)
+    format!("{MARK}{}", mark_ends(tunnel, whose))
+}
+
+fn mark_ends(tunnel: &str, whose: &Whose) -> String {
+    format!(", tunnel {tunnel}, for {}", whose.0)
 }
 
 /// How one computer is to be reached, all of it: a name of ours that is not
 /// here goes, and with no name at all the tunnel goes too.
 pub struct Want {
+    /// Where its tunnel is, if it has one: in another account it is not found,
+    /// and would be forgotten.
     pub account: String,
     pub computer: String,
     pub whose: Whose,
@@ -71,6 +107,8 @@ pub struct Want {
 pub struct Held {
     pub id: String,
     pub name: String,
+    /// What it carries is said on the computer, not in the account.
+    pub local: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,8 +131,10 @@ impl Record {
     }
     /// Only this may be deleted. The tunnel need not be there any more.
     pub fn ours(&self, whose: &Whose) -> bool {
-        self.tunnel()
-            .is_some_and(|t| self.comment == mark(&t, whose))
+        self.comment.starts_with(BY)
+            && self
+                .tunnel()
+                .is_some_and(|t| self.comment.ends_with(&mark_ends(&t, whose)))
     }
 }
 
@@ -154,6 +194,26 @@ pub struct Plan {
     /// In this order.
     pub steps: Vec<Step>,
     pub left: Vec<Left>,
+}
+
+impl Plan {
+    /// The names and the tunnel that would be gone after it.
+    ///
+    /// For a home that came back from a copy: the first one may still live, and
+    /// has the same word. If there is a `tunnel`, show this list and ask before
+    /// the first change; with an empty list too, or both would run that tunnel.
+    pub fn takes_away(&self) -> Vec<&str> {
+        let again = |gone: &String| {
+            let made = |s: &Step| matches!(s, Step::MakeName { name, .. } if name == gone);
+            self.steps.iter().any(made)
+        };
+        let gone = self.steps.iter().filter_map(|s| match s {
+            Step::DeleteName { name, .. } if !again(name) => Some(name.as_str()),
+            Step::DeleteTunnel { name, .. } => Some(name.as_str()),
+            _ => None,
+        });
+        gone.collect()
+    }
 }
 
 /// `domains` and `records` are all of the account's that the key can see.
@@ -220,12 +280,9 @@ pub fn plan(want: &Want, domains: &[Domain], tunnel: Option<Held>, records: &[Re
     }
     steps.extend(make);
 
-    if let (true, Some(Held { id, name })) = (names.is_empty(), &tunnel) {
+    if let (true, Some(Held { id, name, .. })) = (names.is_empty(), &tunnel) {
         if !want.whose.made(name) {
-            left.push(Left::new(
-                name,
-                format!("Daedalus did not make the tunnel {name}, so it stays."),
-            ));
+            left.push(Left::new(name, format!("The tunnel {name} does not have a name that Daedalus gives, so it stays. If it should go, delete it at Cloudflare.")));
         } else if domains.is_empty() {
             left.push(Left::new(name, format!("This sign-in sees no domain, so names may still lead to the tunnel {name}, and it stays. Sign in again and allow your domains.")));
         } else if left.is_empty() {
@@ -233,6 +290,11 @@ pub fn plan(want: &Want, domains: &[Domain], tunnel: Option<Held>, records: &[Re
                 id: id.clone(),
                 name: name.clone(),
             });
+        }
+    }
+    if let (false, Some(Held { name, local, .. })) = (names.is_empty(), &tunnel) {
+        if want.whose.made(name) && !local {
+            left.push(Left::new(name, format!("Somebody changed the tunnel {name} to be managed at Cloudflare, so rules made there may decide what a visitor reaches. Delete it at Cloudflare and try again: Daedalus makes a new one.")));
         }
     }
     Plan {

@@ -7,6 +7,26 @@ use std::thread;
 
 const SOON: Duration = Duration::from_secs(10);
 
+/// A folder for the notes, gone with its test.
+struct Notes(PathBuf);
+
+impl Notes {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("sign-in-{}", random()));
+        std::fs::create_dir(&dir).unwrap();
+        Self(dir)
+    }
+    fn open(&self) -> usize {
+        left_open(&self.0).unwrap().len()
+    }
+}
+
+impl Drop for Notes {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 fn pairs(url: &str) -> BTreeMap<String, String> {
     let url = ureq::get(url).request_url().unwrap();
     let pairs = url.query_pairs().into_iter();
@@ -43,14 +63,27 @@ fn not_yet(come: Result<Come, String>) -> SignIn {
     }
 }
 
-fn begin(dash: &str) -> (SignIn, BTreeMap<String, String>) {
+fn begin(dash: &str, notes: &Notes) -> (SignIn, BTreeMap<String, String>) {
     let client = Client {
         id: "client-1",
         rights: "one.write two.read",
     };
-    let sign_in = SignIn::at(dash, 0, &client).unwrap();
+    let sign_in = SignIn::at(dash, 0, &client, &notes.0).unwrap();
     let asked = pairs(&sign_in.page);
     (sign_in, asked)
+}
+
+/// A whole sign-in at this Cloudflare.
+fn come(dash: &str, notes: &Notes) -> Result<Key, String> {
+    let (sign_in, asked) = begin(dash, notes);
+    let _page = back(
+        &asked["redirect_uri"],
+        &[("code", "c"), ("state", &asked["state"])],
+    );
+    match sign_in.wait(SOON)? {
+        Come::In(key) => Ok(key),
+        Come::NotYet(_) => panic!("nobody came"),
+    }
 }
 
 /// The browser coming back with this; the page it is shown.
@@ -73,7 +106,8 @@ fn a_sign_in_gives_a_key_that_works() {
         json!({"access_token": KEY, "token_type": "bearer", "expires_in": 3600,
             "refresh_token": "never kept"}),
     )]);
-    let (sign_in, asked) = begin(&dash);
+    let notes = Notes::new();
+    let (sign_in, asked) = begin(&dash, &notes);
     assert!(sign_in.page.starts_with(&format!("{dash}/oauth2/auth?")));
     assert_eq!(asked["response_type"], "code");
     assert_eq!(asked["client_id"], "client-1");
@@ -107,7 +141,11 @@ fn a_sign_in_gives_a_key_that_works() {
 
 #[test]
 fn only_the_one_who_was_sent_can_come_back() {
-    let (mut sign_in, asked) = begin("http://127.0.0.1:9");
+    let notes = Notes::new();
+    let (mut sign_in, asked) = begin("http://127.0.0.1:9", &notes);
+    // From this computer alone.
+    let door = sign_in.door.server_addr().to_ip().unwrap();
+    assert_eq!(door.ip(), Ipv4Addr::LOCALHOST);
     let to = &asked["redirect_uri"];
     for wrong in [
         &[("code", "x"), ("state", "guessed")][..],
@@ -138,28 +176,143 @@ fn a_refused_exchange_says_so() {
         400,
         json!({"error": "invalid_grant", "error_description": "code expired"}),
     )]);
-    let (sign_in, asked) = begin(&dash);
-    let _page = back(
-        &asked["redirect_uri"],
-        &[("code", "old"), ("state", &asked["state"])],
-    );
-    let no = sign_in.wait(SOON).err().unwrap();
+    let notes = Notes::new();
+    let no = come(&dash, &notes).err().unwrap();
     assert_eq!(
         no,
         "Cloudflare did not finish the sign-in (invalid_grant). Sign in again."
     );
+    assert_eq!(notes.open(), 0);
+}
+
+/// Each time Cloudflare may have made a key, and we have none to use.
+#[test]
+fn an_odd_exchange_tells_what_may_be_open() {
+    let token = |status, says| ("/oauth2/token", status, says);
+    let odd = json!({"access_token": KEY, "token_type": "mac"});
+    let long = json!({"access_token": "k".repeat(LONGEST + 1), "token_type": "bearer"});
+    // Ended before it is refused, or it is told.
+    for gave in [odd, long] {
+        for status in [200, 400] {
+            let end = ("/oauth2/revoke", status, Value::Null);
+            let (dash, sent) = exchange(&[token(200, gave.clone()), end]);
+            let notes = Notes::new();
+            let no = come(&dash, &notes).err().unwrap();
+            assert!(no.starts_with(&No::Odd.to_string()) && !no.contains(KEY));
+            assert_eq!(no.contains("Cloudflare did not end it."), status != 200);
+            assert_eq!(notes.open(), usize::from(status != 200));
+            assert_eq!(sent.iter().nth(1).unwrap()["token"], gave["access_token"]);
+        }
+    }
+    // No key that could be ended.
+    for (status, says) in [
+        (200, json!({"token_type": "bearer"})),
+        (200, "no list".into()),
+        (302, Value::Null),
+        (503, Value::Null),
+    ] {
+        let (dash, _sent) = exchange(&[token(status, says)]);
+        let notes = Notes::new();
+        let no = come(&dash, &notes).err().unwrap();
+        assert!(no.ends_with(MAY_BE_OPEN), "{status}: {no}");
+        assert_eq!(notes.open(), 1);
+    }
+}
+
+/// A crash runs nothing of ours any more. The note is there before the key is.
+#[test]
+fn after_a_crash_an_open_sign_in_is_known() {
+    let gave = json!({"access_token": KEY, "token_type": "bearer"});
+    let (dash, _sent) = exchange(&[("/oauth2/token", 200, gave)]);
+    let notes = Notes::new();
+    std::mem::forget(come(&dash, &notes).unwrap());
+    // These files are deleted once they are told, so no other may be among them.
+    std::fs::write(notes.0.join("settings.json"), "{}").unwrap();
+    let left = left_open(&notes.0).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(std::fs::read(&left[0]).unwrap(), b"");
+
+    // Where none can be written, no key is asked for: nobody answers here.
+    let gone = Notes::new();
+    std::fs::remove_dir(&gone.0).unwrap();
+    let no = come("http://127.0.0.1:9", &gone).err().unwrap();
+    assert!(no.starts_with("This sign-in could not be written down"));
+}
+
+/// Whatever became of the change, the one who asked for it is told.
+#[test]
+fn a_change_tells_that_its_sign_in_is_open() {
+    use crate::controller::cloudflare::plan::{Want, Whose};
+    use crate::controller::cloudflare::Home;
+    struct Nobody;
+    impl Home for Nobody {
+        fn want(&mut self, _: Whose) -> Result<Want, String> {
+            Err("The disk is full.".into())
+        }
+        fn write(&mut self, _: Option<&str>) -> Result<(), String> {
+            unreachable!()
+        }
+        fn keep(&mut self, _: &str, _: &str) -> Result<(), String> {
+            unreachable!()
+        }
+        fn gone(&mut self) -> Result<(), String> {
+            unreachable!()
+        }
+    }
+    struct Empty;
+    impl Home for Empty {
+        fn want(&mut self, new: Whose) -> Result<Want, String> {
+            Ok(Want {
+                account: crate::controller::cloudflare::tests::pretend::ACCOUNT.into(),
+                computer: "mini".into(),
+                whose: new,
+                tunnel: None,
+                names: Default::default(),
+                domains: Default::default(),
+            })
+        }
+        fn write(&mut self, _: Option<&str>) -> Result<(), String> {
+            unreachable!()
+        }
+        fn keep(&mut self, _: &str, _: &str) -> Result<(), String> {
+            unreachable!()
+        }
+        fn gone(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let gave = json!({"access_token": KEY, "token_type": "bearer", "expires_in": 3600});
+    // A redirect is no yes.
+    for (status, ended) in [(200, true), (302, false), (400, false)] {
+        for fails in [false, true] {
+            let revoke = ("/oauth2/revoke", status, Value::Null);
+            let (dash, _sent) = exchange(&[("/oauth2/token", 200, gave.clone()), revoke]);
+            let notes = Notes::new();
+            let key = come(&dash, &notes).unwrap();
+            let at = Pretend::new();
+            let account = at.by(key);
+            let settled = match fails {
+                true => account.settle(&mut Nobody),
+                false => account.settle(&mut Empty),
+            };
+            assert_eq!(settled.done.is_err(), fails);
+            assert_eq!(settled.open.is_none(), ended);
+            assert_eq!(notes.open(), usize::from(!ended));
+        }
+    }
 }
 
 #[test]
 fn two_at_once_are_told() {
-    let (first, _) = begin("http://127.0.0.1:9");
+    let notes = Notes::new();
+    let (first, _) = begin("http://127.0.0.1:9", &notes);
     let port = first.back.rsplit(':').next().unwrap();
     let port = port.trim_end_matches("/callback").parse::<u16>().unwrap();
     let client = Client {
         id: "c",
         rights: "",
     };
-    let no = SignIn::at("http://127.0.0.1:9", port, &client)
+    let no = SignIn::at("http://127.0.0.1:9", port, &client, &notes.0)
         .err()
         .unwrap();
     assert!(no.starts_with(&format!("Port {port} of this computer is in use")));
@@ -186,14 +339,8 @@ fn a_key_from_a_sign_in_is_ended_after_its_change() {
             let mut answers = vec![("/oauth2/token", 200, gave.clone())];
             answers.extend(vec![("/oauth2/revoke", status, Value::Null); ends]);
             let (dash, sent) = exchange(&answers);
-            let (sign_in, asked) = begin(&dash);
-            let _page = back(
-                &asked["redirect_uri"],
-                &[("code", "c"), ("state", &asked["state"])],
-            );
-            let Come::In(mut key) = sign_in.wait(SOON).unwrap() else {
-                panic!("nobody came")
-            };
+            let notes = Notes::new();
+            let mut key = come(&dash, &notes).unwrap();
             sent.recv().unwrap();
             match change {
                 true => {
@@ -212,13 +359,15 @@ fn a_key_from_a_sign_in_is_ended_after_its_change() {
                 .collect();
             assert_eq!(ended.len(), ends);
             assert_eq!(ended[ends - 1], (KEY.into(), "client-1".into()));
+            assert_eq!(notes.open(), usize::from(status != 200));
         }
     }
 }
 
 #[test]
 fn no_visit_is_taken_after_the_time() {
-    let (mut sign_in, asked) = begin("http://127.0.0.1:9");
+    let notes = Notes::new();
+    let (mut sign_in, asked) = begin("http://127.0.0.1:9", &notes);
     let to = &asked["redirect_uri"];
     let _page = back(
         to,
@@ -234,7 +383,8 @@ fn no_visit_is_taken_after_the_time() {
 
 #[test]
 fn after_its_answer_the_door_is_shut() {
-    let (sign_in, asked) = begin("http://127.0.0.1:9");
+    let notes = Notes::new();
+    let (sign_in, asked) = begin("http://127.0.0.1:9", &notes);
     let to = asked["redirect_uri"].clone();
     let page = back(
         &to,

@@ -9,14 +9,19 @@ use super::{Home, Key, No};
 use pretend::{zone, Pretend, ACCOUNT, KEY};
 
 pub(super) mod pretend;
+mod whose;
 
 fn names(all: &[&str]) -> BTreeSet<String> {
     all.iter().map(|n| n.to_string()).collect()
 }
 
-/// The computer `mini` of a home.
+fn word(of: &str) -> Whose {
+    Whose::try_from(of.to_string()).unwrap()
+}
+
+/// The word of the computer `mini`.
 fn mini() -> Whose {
-    Whose::of("home-1", "computer-1")
+    word("0123456789abcdef")
 }
 fn named() -> String {
     mini().named("mini")
@@ -24,7 +29,7 @@ fn named() -> String {
 
 /// A home as far as a change asks for it.
 struct Rows {
-    whose: Whose,
+    whose: Option<Whose>,
     tunnel: Option<String>,
     names: BTreeSet<String>,
     domains: BTreeSet<String>,
@@ -36,7 +41,7 @@ struct Rows {
 impl Rows {
     fn new(tunnel: Option<&str>, all: &[&str]) -> Self {
         Self {
-            whose: mini(),
+            whose: Some(mini()),
             tunnel: tunnel.map(Into::into),
             names: names(all),
             domains: BTreeSet::new(),
@@ -47,11 +52,11 @@ impl Rows {
 }
 
 impl Home for Rows {
-    fn want(&mut self) -> Result<Want, String> {
+    fn want(&mut self, new: Whose) -> Result<Want, String> {
         Ok(Want {
             account: ACCOUNT.into(),
             computer: "mini".into(),
-            whose: self.whose.clone(),
+            whose: self.whose.get_or_insert(new).clone(),
             tunnel: self.tunnel.clone(),
             names: self.names.clone(),
             domains: self.domains.clone(),
@@ -90,11 +95,11 @@ fn settle(at: &Pretend, tunnel: Option<&str>, all: &[&str]) -> Result<Done, No> 
         .iter()
         .map(|z| z["name"].as_str().unwrap().into())
         .collect();
-    let done = at.cloudflare().settle(&mut rows)?;
+    let left = at.cloudflare().settle(&mut rows).done?;
     Ok(Done {
         tunnel: rows.tunnel,
         kept: rows.kept,
-        left: done.left,
+        left,
     })
 }
 
@@ -106,7 +111,7 @@ fn made(at: &Pretend, all: &[&str]) -> String {
 fn tunnel_would_go(at: &Pretend, id: &str, domains: &[&str]) -> bool {
     let mut rows = Rows::new(Some(id), &[]);
     rows.domains = names(domains);
-    let plan = at.cloudflare().plan(&rows.want().unwrap()).unwrap();
+    let plan = at.cloudflare().plan(&rows.want(mini()).unwrap()).unwrap();
     plan.steps
         .iter()
         .any(|s| matches!(s, Step::DeleteTunnel { .. }))
@@ -124,7 +129,7 @@ fn foreign(at: &Pretend, tunnel: &str) -> Vec<Value> {
             "CNAME",
             "films.example.com",
             &leads_to(other),
-            &mark(other, &Whose::of("home-2", "computer-1")),
+            &mark(other, &word("fedcba9876543210")),
         ),
         // Our tunnel, no mark; and the mark of another tunnel.
         at.record('b', "CNAME", "hand.example.com", &leads_to(tunnel), ""),
@@ -135,7 +140,22 @@ fn foreign(at: &Pretend, tunnel: &str) -> Vec<Value> {
             &leads_to(tunnel),
             &mark(other, &mini()),
         ),
-        // Our mark, on something else.
+        // Somebody made it their own.
+        at.record(
+            'b',
+            "CNAME",
+            "own.example.com",
+            &leads_to(tunnel),
+            &format!("Mine. {}", mark(tunnel, &mini())),
+        ),
+        // Our mark, on something else. This one's words even lead to our tunnel.
+        at.record(
+            'b',
+            "TXT",
+            "words.example.com",
+            &leads_to(tunnel),
+            &mark(tunnel, &mini()),
+        ),
         at.record(
             'b',
             "TXT",
@@ -172,7 +192,7 @@ fn a_foreign_record_survives_everything() {
         }
         if want == on_them {
             let left: Vec<_> = done.left.iter().map(|l| l.name.as_str()).collect();
-            // The two that lead here already do what is wanted.
+            // The three that lead here already do what is wanted.
             assert_eq!(
                 left,
                 [
@@ -180,7 +200,8 @@ fn a_foreign_record_survives_everything() {
                     "films.example.com",
                     "home.example.com",
                     "moved.example.com",
-                    "note.example.com"
+                    "note.example.com",
+                    "words.example.com"
                 ]
             );
             assert_eq!(
@@ -194,7 +215,7 @@ fn a_foreign_record_survives_everything() {
     }
     // Ours came and went, and nothing but ours was written to.
     assert_eq!(at.records(), all);
-    // Two names of others lead to the tunnel, so it is still there.
+    // Three names of others lead to the tunnel, so it is still there.
     assert_eq!(at.stands().1, [named()]);
 }
 
@@ -320,6 +341,7 @@ fn each_refusal_has_its_sentence_and_changes_nothing() {
     let wrong = at
         .with(&"x".repeat(40))
         .settle(&mut Rows::new(None, &["a.example.com"]))
+        .done
         .err();
     assert_eq!(wrong, Some(No::SignInOver));
     assert!(No::SignInOver.to_string().ends_with("Sign in again."));
@@ -335,6 +357,10 @@ fn each_refusal_has_its_sentence_and_changes_nothing() {
     assert_eq!(said(302, json!({"result": []})), No::Odd);
     // An answer without its list is no empty list.
     assert_eq!(said(200, json!({"success": true})), No::Odd);
+    // A no with the number of a yes.
+    let no = json!({"success": false, "errors": [{"message": "not now"}], "result": []});
+    assert_eq!(said(200, no), No::Refused(200, "not now".into()));
+
     // What it says may hold the key it was asked with.
     let echo = json!({"errors": [{"code": 6003, "message": format!("bad header Authorization: Bearer {KEY}")}]});
     let no = said(400, echo).to_string();
@@ -442,8 +468,9 @@ fn a_name_is_made_marked_and_made_once() {
     assert_eq!(made["type"], "CNAME");
     assert_eq!(made["proxied"], true);
     assert_eq!(made["content"], format!("{tunnel}.cfargotunnel.com"));
-    let comment = made["comment"].as_str().unwrap();
-    assert!(comment.starts_with(&format!("Made by Daedalus, tunnel {tunnel}, for ")));
+    let by = daedalus_names::PRODUCT;
+    let comment = format!("Made by {by}, tunnel {tunnel}, for 0123456789abcdef");
+    assert_eq!(made["comment"], comment);
 
     let wrote = at.state.lock().unwrap().writes.len();
     let again = settle(&at, Some(&tunnel), &["Photos.example.com"]).unwrap();
@@ -451,37 +478,118 @@ fn a_name_is_made_marked_and_made_once() {
     assert_eq!(at.state.lock().unwrap().writes.len(), wrote);
 }
 
-/// Two homes, or two computers of one home, both called `mini`.
+/// What another hand deleted just before us is gone, and no error.
 #[test]
-fn two_of_one_name_share_no_tunnel() {
-    for other in [
-        Whose::of("home-2", "computer-1"),
-        Whose::of("home-1", "computer-2"),
-    ] {
+fn what_is_gone_already_is_as_good_as_deleted() {
+    // Domains, tunnel, records; then the record is read, and deleted.
+    for at_request in [4, 5] {
         let at = Pretend::new();
-        let first = settle(&at, None, &["photos.example.com"]).unwrap();
-        let mut second = Rows::new(None, &["films.example.com", "photos.example.com"]);
-        second.whose = other;
-        let left = at.cloudflare().settle(&mut second).unwrap().left;
-        assert!(left[0]
-            .why
-            .contains("leads to another tunnel that Daedalus made"));
-        assert!(second.tunnel.is_some() && second.tunnel != first.tunnel);
-        assert_eq!(at.stands().0, ["films.example.com", "photos.example.com"]);
-        assert_eq!(at.stands().1.len(), 2);
-
-        // A copy of the first one's rows on another computer: not even by its ID.
-        second.tunnel = first.tunnel.clone();
-        second.names = names(&["films.example.com"]);
-        at.cloudflare().settle(&mut second).unwrap();
-        assert_ne!(second.tunnel, first.tunnel);
-        second.names = names(&[]);
-        at.cloudflare().settle(&mut second).unwrap();
-        assert_eq!(
-            at.stands(),
-            (vec!["photos.example.com".into()], vec![named()])
-        );
+        let id = made(&at, &["a.example.com", "b.example.com"]);
+        {
+            let mut s = at.state.lock().unwrap();
+            s.asked = 0;
+            s.meanwhile = Some((at_request, |s| drop(s.records.remove(1))));
+        }
+        assert_eq!(settle(&at, Some(&id), &["a.example.com"]).unwrap().left, []);
     }
+    // Twice domains, tunnel, records; then the tunnel is deleted.
+    let at = Pretend::new();
+    let id = at.tunnel(&named(), "down");
+    at.state.lock().unwrap().meanwhile = Some((7, |s| {
+        s.tunnels[0]["deleted_at"] = "2026-12-30T12:00:00Z".into();
+    }));
+    let done = settle(&at, Some(&id), &[]).unwrap();
+    assert_eq!((done.tunnel, done.left), (None, vec![]));
+    let writes = at.state.lock().unwrap().writes.clone();
+    assert_eq!(writes.len(), 1, "{writes:?}");
+}
+
+#[test]
+fn a_domain_of_another_account_is_not_touched() {
+    let at = Pretend::new();
+    at.domain('c', "example.org", "active");
+    {
+        let mut s = at.state.lock().unwrap();
+        s.zones[1]["account"]["id"] = "c".repeat(32).into();
+        s.all_accounts = true;
+    }
+    let id = at.tunnel(&named(), "down");
+    let mark = mark(&id, &mini());
+    let there = at.record('c', "CNAME", "a.example.org", &leads_to(&id), &mark);
+    let done = settle(&at, Some(&id), &["b.example.org"]).unwrap();
+    assert!(done.left[0].why.contains("not in this Cloudflare account"));
+    assert_eq!(at.records(), [there]);
+}
+
+/// What it calls a domain or a record goes into the address of the next request.
+#[test]
+fn an_id_of_another_shape_is_not_asked_with() {
+    let at = Pretend::new();
+    let id = made(&at, &["a.example.com"]);
+    at.state.lock().unwrap().records[0]["id"] = "../../accounts".into();
+    let done = settle(&at, Some(&id), &["b.example.com"]);
+    assert_eq!(done.err(), Some(No::Odd));
+    let mut s = at.state.lock().unwrap();
+    s.zones[0]["id"] = "../../accounts".into();
+    s.asked = 0;
+    drop(s);
+    assert_eq!(settle(&at, Some(&id), &[]).err(), Some(No::Odd));
+    assert_eq!(at.state.lock().unwrap().asked, 1);
+}
+
+#[test]
+fn a_list_that_never_ends_is_left() {
+    let at = Pretend::new();
+    at.state.lock().unwrap().repeats = true;
+    assert_eq!(settle(&at, None, &["a.example.com"]).err(), Some(No::Odd));
+}
+
+/// The first look misses our domain, and the second finds it.
+#[test]
+fn a_domain_missed_between_two_pages_loses_nothing() {
+    let at = Pretend::new();
+    at.state.lock().unwrap().zones.clear();
+    for n in 0..50 {
+        at.domain('d', &format!("d{n:02}.example"), "active");
+    }
+    at.domain('b', "example.com", "active");
+    let id = made(&at, &["a.example.com"]);
+    {
+        let mut s = at.state.lock().unwrap();
+        s.asked = 0;
+        s.meanwhile = Some((2, |s| drop(s.zones.remove(0))));
+    }
+    // This home does not remember in which domains it had names.
+    let mut rows = Rows::new(Some(&id), &[]);
+    let left = at.cloudflare().settle(&mut rows).done.unwrap();
+    assert_eq!((left.len(), left[0].name.as_str()), (1, "a.example.com"));
+    assert!(left[0].why.contains("is still at Cloudflare"));
+    assert_eq!((rows.tunnel, at.stands().1), (Some(id), vec![named()]));
+}
+
+#[test]
+fn a_tunnel_changed_to_be_managed_at_cloudflare_is_told() {
+    let at = Pretend::new();
+    let id = made(&at, &["a.example.com"]);
+    at.state.lock().unwrap().tunnels[0]["config_src"] = "cloudflare".into();
+    let left = settle(&at, Some(&id), &["a.example.com"]).unwrap().left;
+    assert_eq!((left.len(), left[0].name.as_str()), (1, named().as_str()));
+    assert!(left[0].why.contains("managed at Cloudflare"));
+    // It may go all the same.
+    assert_eq!(settle(&at, Some(&id), &[]).unwrap().left, []);
+    assert_eq!(at.stands(), (vec![], vec![]));
+}
+
+/// A crash there writes no picture of the memory. The unit of a Linux without
+/// NixOS has its own test.
+#[test]
+fn the_controllers_service_leaves_no_picture_of_its_memory() {
+    let nix = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nix/stacks/daedalus/controller.nix");
+    let nix = std::fs::read_to_string(nix).unwrap();
+    let (_, unit) = nix
+        .split_once("systemd.services.daedalus-controller = {")
+        .unwrap();
+    assert!(unit.contains("\n        LimitCORE = 0;\n"));
 }
 
 /// Whatever comes after, the home knows which tunnel is its own.
@@ -489,8 +597,8 @@ fn two_of_one_name_share_no_tunnel() {
 fn the_id_is_written_down_before_a_name_is_made() {
     struct Full(Rows);
     impl Home for Full {
-        fn want(&mut self) -> Result<Want, String> {
-            self.0.want()
+        fn want(&mut self, new: Whose) -> Result<Want, String> {
+            self.0.want(new)
         }
         fn write(&mut self, _: Option<&str>) -> Result<(), String> {
             Err("The disk is full.".into())
@@ -504,15 +612,15 @@ fn the_id_is_written_down_before_a_name_is_made() {
     }
     let at = Pretend::new();
     let mut full = Full(Rows::new(None, &["a.example.com"]));
-    let no = at.cloudflare().settle(&mut full).unwrap_err();
+    let no = at.cloudflare().settle(&mut full).done.unwrap_err();
     assert_eq!(no.to_string(), "The disk is full.");
     assert_eq!(at.stands(), (vec![], vec![named()]));
 
     let mut rows = Rows::new(None, &["a.example.com"]);
-    at.cloudflare().settle(&mut rows).unwrap();
+    at.cloudflare().settle(&mut rows).done.unwrap();
     assert_eq!(rows.did, ["write", "keep"]);
     rows.names.clear();
-    at.cloudflare().settle(&mut rows).unwrap();
+    at.cloudflare().settle(&mut rows).done.unwrap();
     assert_eq!(rows.did, ["write", "keep", "gone", "write"]);
     assert_eq!((at.stands(), rows.tunnel), ((vec![], vec![]), None));
 }
@@ -537,10 +645,12 @@ fn a_domain_that_is_not_seen_is_not_empty() {
     // A home that forgot its domains, and a key that sees none.
     hide(&["example.org", "example.com"]);
     let mut rows = Rows::new(Some(&id), &[]);
-    let left = at.cloudflare().settle(&mut rows).unwrap().left;
+    let left = at.cloudflare().settle(&mut rows).done.unwrap();
     assert!(left[0].why.contains("sees no domain"));
     assert_eq!(at.stands().1, [named()]);
     hide(&[]);
+    // As a person may write it.
+    assert!(tunnel_would_go(&at, &id, &["Example.com", "example.org"]));
     assert!(tunnel_would_go(&at, &id, &["example.com", "example.org"]));
     assert_eq!(settle(&at, Some(&id), &[]).unwrap().left, []);
     assert_eq!(at.stands(), (vec![], vec![]));
@@ -594,10 +704,10 @@ fn one_change_at_a_time() {
     use std::time::Duration;
     struct Slow(Rows, Sender<()>, Receiver<()>);
     impl Home for Slow {
-        fn want(&mut self) -> Result<Want, String> {
+        fn want(&mut self, new: Whose) -> Result<Want, String> {
             self.1.send(()).unwrap();
             self.2.recv().unwrap();
-            self.0.want()
+            self.0.want(new)
         }
         fn write(&mut self, tunnel: Option<&str>) -> Result<(), String> {
             self.0.write(tunnel)
@@ -616,7 +726,7 @@ fn one_change_at_a_time() {
             let (go, may) = channel();
             let mut home = Slow(Rows::new(None, &[name]), asks, may);
             let account = at.cloudflare();
-            all.spawn(move || account.settle(&mut home).unwrap());
+            all.spawn(move || account.settle(&mut home).done.unwrap());
             (asked, go)
         };
         let long = Duration::from_secs(20);
@@ -660,78 +770,4 @@ fn only_one_word_goes_in_front_of_a_domain() {
     assert!(at.state.lock().unwrap().writes.is_empty());
     let done = settle(&at, None, &["a.example.com."]).unwrap();
     assert_eq!((done.left.len(), at.records().len()), (1, 0));
-}
-
-#[test]
-fn a_tunnel_no_name_leads_to_is_not_run() {
-    let at = Pretend::new();
-    let id = at.tunnel(&named(), "down");
-    at.record('b', "A", "a.example.com", "192.0.2.1", "");
-    let done = settle(&at, Some(&id), &["a.example.com"]).unwrap();
-    assert_eq!((done.kept, done.left.len()), (None, 1));
-}
-
-#[test]
-fn the_last_name_of_every_domain_takes_the_tunnel_along() {
-    let at = Pretend::new();
-    at.domain('c', "example.org", "active");
-    let two = ["a.example.com", "b.example.org"];
-    let id = made(&at, &two);
-    settle(&at, Some(&id), &two[1..]).unwrap();
-    assert_eq!(at.stands(), (vec!["b.example.org".into()], vec![named()]));
-
-    // Cloudflare keeps a tunnel that is running. The name is gone all the same.
-    at.state.lock().unwrap().tunnels[0]["status"] = "healthy".into();
-    let done = settle(&at, Some(&id), &[]).unwrap();
-    assert!(done.left[0]
-        .why
-        .starts_with("The names are gone, and the tunnel"));
-    assert_eq!(at.stands(), (vec![], vec![named()]));
-    assert_eq!(done.tunnel.as_ref(), Some(&id));
-    at.state.lock().unwrap().tunnels[0]["status"] = "down".into();
-    let done = settle(&at, Some(&id), &[]).unwrap();
-    assert_eq!((done.tunnel, done.left), (None, vec![]));
-    assert_eq!(at.stands(), (vec![], vec![]));
-}
-
-#[test]
-fn a_tunnel_of_somebody_else_is_neither_used_nor_deleted() {
-    let at = Pretend::new();
-    at.tunnel("daedalus-mini", "inactive");
-    settle(&at, None, &[]).unwrap();
-    // Known, and with a name that we do not give.
-    let hand = at.tunnel("made-by-hand", "down");
-    let done = settle(&at, Some(&hand), &[]).unwrap();
-    assert!(done.left[0]
-        .why
-        .contains("did not make the tunnel made-by-hand"));
-    assert!(at.state.lock().unwrap().writes.is_empty());
-    let done = settle(&at, None, &["photos.example.com"]).unwrap();
-    assert!(done.tunnel.is_some_and(|t| t != hand));
-    assert_eq!(at.stands().1, ["daedalus-mini", "made-by-hand", &named()]);
-}
-
-#[test]
-fn a_tunnel_deleted_by_hand_is_made_again() {
-    let two = ["a.example.com", "b.example.com"];
-    for (want, cut) in [(&two[..], false), (&two[..], true), (&[], false)] {
-        let at = Pretend::new();
-        let id = made(&at, &["a.example.com"]);
-        at.state.lock().unwrap().tunnels[0]["deleted_at"] = "2026-12-30T12:00:00Z".into();
-        let mut known = Some(id.clone());
-        if cut {
-            // The new one is made and written down, and no name yet.
-            known = Some(at.tunnel(&named(), "inactive"));
-        }
-        let done = settle(&at, known.as_deref(), want).unwrap();
-        // Its own old record is made anew, or goes.
-        assert_eq!(done.left, []);
-        assert!(done.tunnel.as_ref() != Some(&id) && done.tunnel.is_none() == want.is_empty());
-        assert_eq!(at.stands().0, want);
-        let to = done.tunnel.map(|t| leads_to(&t));
-        assert!(at
-            .records()
-            .iter()
-            .all(|r| r["content"].as_str() == to.as_deref()));
-    }
 }

@@ -6,16 +6,17 @@
 //! second one shows, never of what was asked for. There is no memory of a
 //! change that was cut off: the next one reads again and does the rest.
 //!
-//! A record is ours if it carries the mark of this computer of this home
-//! (`Whose`) and the ID of the tunnel it leads to. Any other is never changed or
-//! deleted, whatever its name. A tunnel is ours by the ID that the home wrote
-//! down, or by that mark in its name. What the computer is called says nothing:
-//! two homes may share an account.
+//! A record is ours if it carries this computer's own word (`Whose`) and the ID
+//! of the tunnel it leads to. Any other is never changed or deleted, whatever its
+//! name. A tunnel is ours by the ID that the home wrote down, or by that word in
+//! its name, and is deleted only with the word. What the computer is called says
+//! nothing: two homes may share an account.
 //!
 //! The access key lives in a `Key`: it is owned by the one `Cloudflare` that a
 //! change uses up, and is never written, logged or shown. Where it comes from,
 //! a sign-in (sign_in.rs) or a person who pastes it, is nothing to the rest.
-//! One from a sign-in is ended when it is dropped.
+//! One from a sign-in is ended when it is dropped, and until Cloudflare says that
+//! it has ended, a file says that it may be open (`sign_in::left_open`).
 
 pub mod look;
 pub mod plan;
@@ -34,7 +35,7 @@ use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
 use crate::util::LockExt;
-use plan::{leads_to, made_by_us, mark, Held, Left, Plan, Record, Step, Want, Whose};
+use plan::{leads_to, mark, Held, Left, Plan, Record, Step, Want, Whose};
 
 /// One request, all of it.
 const TIME: Duration = Duration::from_secs(20);
@@ -68,7 +69,8 @@ impl Key {
     }
 }
 
-/// Also after a change that was cut off, and one that was never made.
+/// If no change was made with it. A crash does not come by here: a release stops
+/// at once. The file stays then, as it does after this warning.
 impl Drop for Key {
     fn drop(&mut self) {
         if let Some(why) = self.end() {
@@ -95,6 +97,8 @@ pub enum No {
     TooMany,
     NoAnswer,
     Odd,
+    /// The tunnel that is written down has another computer's word in its name.
+    Another(String),
     /// Cloudflare's own words.
     Refused(u16, String),
     /// The home could not do its part, in its words.
@@ -109,6 +113,7 @@ impl std::fmt::Display for No {
             Self::TooMany => "Cloudflare was asked too much at once. Wait five minutes, then try again.",
             Self::NoAnswer => "Cloudflare did not answer. Try again: it goes on where it stopped.",
             Self::Odd => "Cloudflare gave an answer that this version of Daedalus does not understand. Nothing more was changed.",
+            Self::Another(name) => return write!(f, "The tunnel {name} is written down for this computer, but it was made for another one. Nothing more was changed."),
             Self::Refused(status, said) => return write!(f, "Cloudflare refused ({status}): {said}"),
             Self::Home(why) => why,
         })
@@ -121,9 +126,12 @@ impl std::error::Error for No {}
 pub trait Home {
     /// How it is to be. Asked when this change's turn has come: read earlier, it
     /// could bring back a name that was closed since.
-    fn want(&mut self) -> Result<Want, String>;
-    /// Writes down which tunnel is this computer's, or that it has none. Nothing
-    /// more is made at Cloudflare before this is done.
+    ///
+    /// `new` is the word of a computer that has none yet. The home writes it down
+    /// before it answers, so that a tunnel is never there without its word here.
+    fn want(&mut self, new: Whose) -> Result<Want, String>;
+    /// Writes down which tunnel is this computer's, or that it has none. The word
+    /// stays. Nothing more is made at Cloudflare before this is done.
     fn write(&mut self, tunnel: Option<&str>) -> Result<(), String>;
     /// To be reached by this tunnel from now on. The key opens nothing else in
     /// the account.
@@ -132,11 +140,12 @@ pub trait Home {
     fn gone(&mut self) -> Result<(), String>;
 }
 
-/// What a change came to.
+/// What a change came to. Both are for the person to read.
 #[derive(Debug, PartialEq, Eq)]
+#[must_use]
 pub struct Settled {
     /// Empty: a look afterwards shows all of it as it was wanted.
-    pub left: Vec<Left>,
+    pub done: Result<Vec<Left>, No>,
     /// The sign-in could not be ended, and what that means.
     pub open: Option<String>,
 }
@@ -220,18 +229,18 @@ impl Cloudflare {
 
     /// Makes the account as the home wants it, and the home as the account is.
     /// It uses the key up, and ends the sign-in it came from.
-    pub fn settle(mut self, home: &mut impl Home) -> Result<Settled, No> {
+    pub fn settle(mut self, home: &mut impl Home) -> Settled {
         let _turn = ONE.lock_ok();
-        let mut want = home.want().map_err(No::Home)?;
+        let done = self.change(home);
+        let open = self.key.end();
+        Settled { done, open }
+    }
+
+    fn change(&self, home: &mut impl Home) -> Result<Vec<Left>, No> {
+        let want = &mut home.want(Whose::random()).map_err(No::Home)?;
         if want.names.is_empty() {
             home.gone().map_err(No::Home)?;
         }
-        let left = self.change(&mut want, home)?;
-        let open = self.key.end();
-        Ok(Settled { left, open })
-    }
-
-    fn change(&self, want: &mut Want, home: &mut impl Home) -> Result<Vec<Left>, No> {
         let first = self.plan(want)?;
         write_down(first.tunnel.map(|t| t.id), want, home)?;
         let mut refused = BTreeMap::new();
@@ -272,18 +281,21 @@ impl Cloudflare {
                     left.push(Left::new(&name, why));
                 }
                 Step::DeleteName { name, .. } => {
-                    let why = format!("{name} is still at Cloudflare, although it was deleted. Try again in a few minutes.");
+                    let why = format!("{name} is still at Cloudflare. Try again in a few minutes.");
                     left.push(Left::new(&name, why));
                 }
                 // The plan has it after the names. One of them is still there.
                 Step::DeleteTunnel { .. } if !left.is_empty() => {}
                 Step::DeleteTunnel { id, name } => {
-                    match self.delete(&format!("/accounts/{}/cfd_tunnel/{id}", want.account)) {
-                        Err(No::Refused(_, said)) => left.push(Left::new(&name, format!("The names are gone, and the tunnel {name} is still there. Cloudflare deletes it only when no computer is connected to it. Try again in a few minutes. It said: {said}"))),
-                        done => {
-                            done?;
-                            write_down(None, want, home)?;
-                        }
+                    let path = format!("/accounts/{}/cfd_tunnel/{id}", want.account);
+                    let said = match self.delete(&path) {
+                        Err(No::Refused(_, said)) => format!(" It said: {said}"),
+                        done => done.map(|()| String::new())?,
+                    };
+                    // Its yes alone is not enough to forget the tunnel.
+                    match self.tunnel(want)? {
+                        None => write_down(None, want, home)?,
+                        Some(_) => left.push(Left::new(&name, format!("The names are gone, and the tunnel {name} is still there. Cloudflare deletes it only when no computer is connected to it. Try again in a few minutes.{said}"))),
                     }
                 }
             }
@@ -296,39 +308,41 @@ impl Cloudflare {
         Ok(left)
     }
 
-    /// The tunnel this home wrote down, or else the one that carries our mark:
-    /// a run of ours was cut off before it heard the ID. One that Daedalus made
-    /// for another computer is neither, also if a copied home names its ID.
+    /// The tunnel this home wrote down, whatever it is called now, or else the one
+    /// with our word: a run of ours was cut off before it heard the ID.
+    ///
+    /// Both are looked for in the list. "Gone" is then an empty one, and not a
+    /// number of an error that their papers do not give.
     fn tunnel(&self, want: &Want) -> Result<Option<Held>, No> {
         #[derive(Deserialize)]
         struct Found {
             id: String,
             name: String,
             deleted_at: Option<String>,
+            config_src: Option<String>,
         }
-        let all = format!("/accounts/{}/cfd_tunnel", want.account);
+        let find = |of: &str, is: &dyn Fn(&Found) -> bool| {
+            let all = format!(
+                "/accounts/{}/cfd_tunnel?is_deleted=false&{of}",
+                want.account
+            );
+            let found = self.pages::<Found>(&all)?.into_iter();
+            let mut found = found.filter(|t| t.deleted_at.is_none() && tunnel_id(&t.id));
+            Ok(found.find(is).map(|t| Held {
+                local: t.config_src.is_none_or(|c| c == "local"),
+                id: t.id,
+                name: t.name,
+            }))
+        };
         if let Some(id) = &want.tunnel {
-            match self.ask("GET", &format!("{all}/{id}"), None) {
-                Ok(a) => {
-                    let Found {
-                        name, deleted_at, ..
-                    } = read(a.result)?;
-                    let others = made_by_us(&name) && !want.whose.made(&name);
-                    if deleted_at.is_none() && !others {
-                        let id = id.clone();
-                        return Ok(Some(Held { id, name }));
-                    }
-                }
-                Err(No::Refused(404, _)) => {}
-                Err(no) => return Err(no),
+            let known = find(&format!("uuid={id}&"), &|t| t.id == *id)?;
+            match known {
+                Some(t) if want.whose.is_not_of(&t.name) => return Err(No::Another(t.name)),
+                Some(t) => return Ok(Some(t)),
+                None => {}
             }
         }
-        let found =
-            self.pages::<Found>(&format!("{all}?is_deleted=false&include_prefix=daedalus-&"))?;
-        let mut found = found.into_iter();
-        let found =
-            found.find(|t| want.whose.made(&t.name) && t.deleted_at.is_none() && tunnel_id(&t.id));
-        Ok(found.map(|Found { id, name, .. }| Held { id, name }))
+        find("", &|t| want.whose.made(&t.name))
     }
 
     /// Every record of a domain, however many answers it takes.

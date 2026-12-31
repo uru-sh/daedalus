@@ -36,6 +36,10 @@ pub struct State {
     pub refuses: Option<String>,
     /// Says yes to a deletion and does nothing.
     pub deaf: bool,
+    /// Gives the zones of every account, whichever is asked for.
+    pub all_accounts: bool,
+    /// Every list of records ends with the same "next".
+    pub repeats: bool,
     /// Somebody else, just before the request of this number is done.
     pub meanwhile: Option<(usize, Does)>,
     made: u32,
@@ -78,7 +82,10 @@ impl Pretend {
         self.with(KEY)
     }
     pub fn with(&self, key: &str) -> Cloudflare {
-        Cloudflare::at(self.base.clone(), Key::pasted(key).unwrap())
+        self.by(Key::pasted(key).unwrap())
+    }
+    pub fn by(&self, key: Key) -> Cloudflare {
+        Cloudflare::at(self.base.clone(), key)
     }
 
     pub fn domain(&self, letter: char, name: &str, status: &str) {
@@ -176,7 +183,8 @@ impl State {
                 let of = q("account.id");
                 let shown = |z: &&Value| {
                     !self.hidden.iter().any(|h| z["name"] == **h)
-                        && of.as_ref().is_none_or(|a| z["account"]["id"] == **a)
+                        && (self.all_accounts
+                            || of.as_ref().is_none_or(|a| z["account"]["id"] == **a))
                 };
                 page(self.zones.iter().filter(shown).cloned().collect(), 50)
             }
@@ -195,6 +203,10 @@ impl State {
                 said["result_info"] = json!({});
                 if q("cursor").is_some() && from + per < all.len() {
                     said["result_info"]["cursor"] = format!("next +/={}", from + per).into();
+                }
+                if self.repeats {
+                    assert!(self.asked < 50, "it reads for ever");
+                    said["result_info"]["cursor"] = "next +/=0".into();
                 }
                 (200, said)
             }
@@ -239,10 +251,10 @@ impl State {
             }
             ("GET", ["accounts", ACCOUNT, "cfd_tunnel"]) => {
                 let gone = q("is_deleted").map(|d| d == "true");
-                let begins = q("include_prefix").unwrap_or_default();
+                let id = q("uuid");
                 let of = |t: &&Value| {
                     gone.is_none_or(|g| g != t["deleted_at"].is_null())
-                        && t["name"].as_str().unwrap().starts_with(&begins)
+                        && id.as_ref().is_none_or(|id| t["id"] == **id)
                 };
                 page(self.tunnels.iter().filter(of).cloned().collect(), 1000)
             }
@@ -260,17 +272,19 @@ impl State {
                 (200, good(self.tunnels.last().unwrap().clone()))
             }
             (_, ["accounts", ACCOUNT, "cfd_tunnel", id, more @ ..]) => {
-                let Some(t) = self.tunnels.iter_mut().find(|t| t["id"] == *id) else {
+                let is = |t: &&mut Value| t["id"] == *id && t["deleted_at"].is_null();
+                let Some(t) = self.tunnels.iter_mut().find(is) else {
                     return no(404, 1003, "tunnel not found");
                 };
                 match (method, more) {
-                    ("GET", []) => (200, good(t.clone())),
                     ("GET", ["token"]) => (200, good(format!("key-of-{id}").into())),
                     ("DELETE", []) if t["status"] == "healthy" => {
                         no(400, 1022, "the tunnel has active connections")
                     }
                     ("DELETE", []) => {
-                        t["deleted_at"] = "2026-12-30T12:00:00Z".into();
+                        if !self.deaf {
+                            t["deleted_at"] = "2026-12-30T12:00:00Z".into();
+                        }
                         (200, good(t.clone()))
                     }
                     _ => no(405, 1000, "no such call"),

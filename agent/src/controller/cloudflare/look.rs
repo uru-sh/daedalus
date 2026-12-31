@@ -44,15 +44,15 @@ pub(super) fn look(
     let plan = at.plan(&Want {
         account: account.into(),
         computer: "this-computer".into(),
-        // Of no home: whatever Daedalus made there is somebody's.
-        whose: Whose::of("", ""),
+        // Of nobody: whatever Daedalus made there is somebody's.
+        whose: Whose::random(),
         tunnel: Some(tunnel.into()),
         names,
         domains: BTreeSet::new(),
     })?;
     ensure!(
         plan.tunnel.is_some(),
-        "the tunnel {tunnel} is not in this account, or Daedalus itself made it"
+        "the tunnel {tunnel} is not in this account"
     );
     let mut says = String::new();
     for step in &plan.steps {

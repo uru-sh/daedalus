@@ -63,7 +63,14 @@ in
   ubuntu = with-a-person "ubuntu" (
     pkgs.vmTools.diskImageFuns.ubuntu2404x86_64 {
       size = 8192;
-      extraPackages = packages ++ [ "linux-image-virtual" ];
+      # Its podman still needs these for a network. A person's Ubuntu has iptables,
+      # and install.sh brings the others.
+      extraPackages = packages ++ [
+        "linux-image-virtual"
+        "iptables"
+        "slirp4netns"
+        "catatonit"
+      ];
     }
   );
 }

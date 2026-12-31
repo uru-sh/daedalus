@@ -407,6 +407,17 @@ fn what_is_kept_is_what_was_said() {
     }
 }
 
+/// What the small Linux of a Mac writes beside its disk (os/macos/linux.rs).
+#[test]
+fn nothing_of_a_mac_s_small_linux_stays() {
+    let d = disk("macos");
+    for file in ["job.plist", "machine.json", "size.json", "image.json"] {
+        write(&d.w.data.join("linux").join(file), "ours");
+    }
+    d.go(Choice::Everything, &mut Fake::default()).unwrap();
+    assert!(!wipe::there(&d.w.data.join("linux")));
+}
+
 /// The way in from the internet is no data: its key goes with either answer.
 #[test]
 fn the_way_in_from_the_internet_goes_with_its_key() {

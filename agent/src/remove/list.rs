@@ -460,7 +460,14 @@ pub fn macos(w: &Where) -> Vec<Thing> {
         .data = true;
     let files: &[&str] = &["*.sock", "*.img", "*.log*", "*.json", "mac", "lock", HALF];
     l.put("apps-data", DATA, Is::Files(own, files)).data = true;
-    let files: &[&str] = &["job.plist", "machine.json", "image.json", "*.log*", HALF];
+    let files: &[&str] = &[
+        "job.plist",
+        "machine.json",
+        "size.json",
+        "image.json",
+        "*.log*",
+        HALF,
+    ];
     l.put("apps-data", DATA, Is::Files(linux, files)).data = true;
 
     l.data();

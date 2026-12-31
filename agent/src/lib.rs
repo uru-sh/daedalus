@@ -31,6 +31,15 @@
 //! that differs by OS is behind `os` (os/mod.rs lists the surface); nothing
 //! else in the crate tests the target.
 
+/// std's ends the program where the line cannot be written: on a Mac the log is a
+/// file, and a full disk would end the service. (The tests keep std's, which they catch.)
+#[cfg(not(test))]
+macro_rules! eprintln {
+    ($($said:tt)*) => {
+        $crate::util::say(&mut std::io::stderr(), format_args!($($said)*))
+    };
+}
+
 // The roles: the service and the Claude session.
 pub mod service;
 pub mod session;

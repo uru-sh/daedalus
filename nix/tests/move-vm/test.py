@@ -160,7 +160,7 @@ def life(name, broken, cut):
         m.fail("test -L /usr/local/bin/uru")
     else:
         # The old command goes on, and is the new program.
-        m.succeed(f"{OLD} version | grep '^uru '", f"{OLD} status >/dev/null")
+        m.succeed(f"{OLD} version | grep '^uru '", f"{OLD} status >/dev/null 2>&1")
         m.fail(f"test -e /opt/{OLD}", "test -e /opt/uru/move.json", "test -e /opt/uru/answer.json")
         m.succeed(f"test -L /var/lib/{OLD}")
     m.crash()
@@ -197,7 +197,7 @@ def full(name, step, broken):
     print(m.execute(f"journalctl -b -u {OLD} -u uru -n 12 --no-pager -o cat 2>&1")[1])
     assert "old new" not in seen, f"both work: {seen}"
     assert all(seen[8:]), f"nobody works on a full disk: {seen}"
-    m.succeed(f"timeout 10 {OLD} status >/dev/null", "rm -f /fill1 /fill2 /fill3")
+    m.succeed(f"timeout 10 {OLD} status >/dev/null 2>&1", "rm -f /fill1 /fill2 /fill3")
     judged(m)
     off(m, 300 if broken else 150)
     up(m)
@@ -214,7 +214,7 @@ def kept(name):
     m = computer(name, installed)
     up(m)
     m.succeed("touch /var/test/go; sync")
-    gone = "test ! -e /opt/uru/move.json && test ! -e /etc/systemd/system/daedalus-agent.service && uru status >/dev/null"
+    gone = "test ! -e /opt/uru/move.json && test ! -e /etc/systemd/system/daedalus-agent.service && uru status >/dev/null 2>&1"
     m.wait_until_succeeds(gone, timeout=120)
     print(m.succeed("uru uninstall keep-data --sure 2>&1", timeout=120))
     m.fail("test -L /usr/local/bin/uru", "test -L /usr/local/bin/daedalus-agent", "test -e /opt/uru")

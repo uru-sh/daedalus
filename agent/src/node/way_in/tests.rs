@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use super::heard::{Heard, Trouble};
-use super::keep::{next_wait, words, Keeper, Machine, NotBrought, Turn};
+use super::keep::{next_wait, words, Keeper, Machine, NotBrought, Turn, TOO_MUCH};
 use super::{fits, may, new_lines, Files, Report, State};
 use crate::os::way_in::{arguments, ids, settings, Wall, NO_WALL};
 
@@ -52,6 +52,7 @@ struct Pretend {
     starts: Result<(), String>,
     says: Vec<String>,
     runs: bool,
+    too_much: bool,
     there: bool,
     did: Vec<String>,
 }
@@ -68,6 +69,7 @@ impl Pretend {
             starts: Ok(()),
             says: vec![],
             runs: false,
+            too_much: false,
             there: false,
             did: vec![],
         }
@@ -110,6 +112,9 @@ impl Machine for Pretend {
     }
     fn runs(&mut self) -> bool {
         self.runs
+    }
+    fn too_much(&self) -> bool {
+        self.too_much
     }
     fn stop(&mut self) -> Result<(), String> {
         self.did.push("stop".into());
@@ -204,6 +209,21 @@ fn killed_it_starts_again_slower_each_time() {
     k.look(&mut m);
     assert_eq!(until_started(&mut k, &mut m), 2);
     assert_eq!(next_wait(u64::MAX, 300), 300);
+}
+
+/// Whatever it said last, that is not why it ended.
+#[test]
+fn ended_by_too_much_at_once_it_says_so_and_waits_longer_each_time() {
+    let (mut k, mut m) = up();
+    m.says = vec![refused("Unauthorized")];
+    m.too_much = true;
+    for wait in [2, 4, 8] {
+        m.runs = false;
+        m.now += 2;
+        let said = k.look(&mut m).unwrap();
+        assert_eq!((said.state, said.said.as_str()), (State::Stopped, TOO_MUCH));
+        assert_eq!(until_started(&mut k, &mut m), wait);
+    }
 }
 
 #[test]

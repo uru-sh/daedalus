@@ -14,7 +14,7 @@ pub mod ports;
 pub mod wall;
 
 pub use super::imp::way_in::{
-    can, computer, leave, look_at_wall, mark, not_in_backups, program, runs, start, stop, there,
+    can, computer, leave, look_at_wall, mark, not_in_backups, program, runs, start, stop, there, too_much,
     SUPPORTED, TRIED, WALL,
 };
 

@@ -7,6 +7,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -117,6 +118,10 @@ func tunnel() {
 			say(map[string]any{"level": "info", "message": "Registered tunnel connection", "connIndex": 0})
 		}
 		say(map[string]any{"message": "round"})
+		// More visits than it has memory for.
+		for kept := [][]byte{}; os.Getenv("FLOOD") != ""; time.Sleep(20 * time.Millisecond) {
+			kept = append(kept, bytes.Repeat([]byte("x"), 16<<20))
+		}
 		time.Sleep(3 * time.Second)
 	}
 }

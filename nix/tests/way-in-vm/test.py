@@ -135,6 +135,8 @@ try:
         # It says so itself, and the pretend internet does not speak its language.
         m.wait_until_succeeds(f"grep -q 'Starting tunnel' {OURS}/log", timeout=90)
         assert m.succeed(f"systemctl show -p User --value {UNIT}").strip() == "uru-tunnel"
+        assert m.succeed(f"systemctl show -p MemoryMax --value {UNIT}").strip() == str(512 << 20)
+        print("the maker's own, with no line up:", m.succeed(f"systemctl show -p MemoryCurrent -p MemoryPeak {UNIT}; grep VmHWM /proc/$(systemctl show -p MainPID --value {UNIT})/status"))
 
     with subtest("it reaches the front and Cloudflare, nothing of the home and nothing else"):
         put(PRETEND, PRETEND_NOTE)
@@ -181,6 +183,17 @@ try:
             m.wait_until_succeeds(
                 f"now=$(systemctl show -p MainPID --value {UNIT}); [ $now != 0 ] && [ $now != {was} ]", timeout=60)
             state("connected")
+
+    with subtest("too much at once ends it, and nothing else"):
+        others = "systemctl show -p MainPID --value daedalus-agent test-listen"
+        ran = m.succeed(others)
+        wall("Environment=FLOOD=1")
+        m.succeed(f"systemctl kill -s KILL {UNIT}")
+        m.wait_until_succeeds(f"grep -q 'ended by too much at once' {OURS}/state.json", timeout=120)
+        m.succeed("journalctl -k --no-pager | grep -q 'Memory cgroup out of memory.*way-in'")
+        assert m.succeed(others) == ran, ran
+        wall()
+        state("connected", timeout=400)
 
     with subtest("without the wall it is not started"):
         # What a system without one does: it says nothing, and starts the unit.

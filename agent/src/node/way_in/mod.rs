@@ -472,6 +472,10 @@ impl Machine for Here {
         os::runs()
     }
 
+    fn too_much(&self) -> bool {
+        os::too_much()
+    }
+
     fn stop(&mut self) -> Result<(), String> {
         os::stop()
     }

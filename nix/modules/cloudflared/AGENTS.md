@@ -53,5 +53,8 @@ The agent's own `cloudflared`:
   addresses, local network privacy lets every launchd daemon through (TN3179), and a Network Extension
   content filter needs a system extension that a person allows. A whole wall later: the small Linux of a
   Mac, with the wall it has on a Linux.
+- **On a Linux it gets 512 MB and no swap** (`MEMORY`, `agent/src/os/linux/way_in.rs`): a flood of visits ends
+  it and never an app, and the agent starts it again after a pause that grows. A Mac has no such limit: launchd
+  takes one for a job and does not hold it.
 - **"Lead to this computer" is said only once an address was opened from outside** (`way_in::opened`). A line
   to Cloudflare is "connected": it stands with other rules, a silent front or a deleted name too.

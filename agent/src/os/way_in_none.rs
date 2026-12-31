@@ -43,6 +43,10 @@ pub fn runs() -> bool {
     false
 }
 
+pub fn too_much() -> bool {
+    false
+}
+
 pub fn stop() -> Result<(), String> {
     Ok(())
 }

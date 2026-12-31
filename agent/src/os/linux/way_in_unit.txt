@@ -9,6 +9,8 @@ ExecStartPre=/agent way-in-wall
 ExecStart=/way-in tunnel --no-autoupdate --config /settings.json --metrics 127.0.0.1:0 --management-diagnostics=false --output json --loglevel info --grace-period 5s run --token-file /key
 Restart=no
 TimeoutStopSec=15
+MemoryMax=512M
+MemorySwapMax=0
 StandardOutput=null
 StandardError=append:/data/a b/way-in/log
 

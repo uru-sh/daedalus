@@ -4,7 +4,8 @@
 #
 # The maker's program is started once as it is, to see that it lives in the
 # room it is given. Then a pretend one (pretend.go) stands in its place, which
-# tries every way into the home and writes down how each ended. The internet is
+# tries every way into the home and writes down how each ended, and once takes
+# more memory than it gets. The internet is
 # a pretend one too: a second network inside the computer, with the address of
 # a public name server.
 #

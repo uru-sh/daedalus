@@ -24,6 +24,8 @@
 //! has the system's own score, 0, and each part of an app 500
 //! (node/containers/render.rs). The agent starts it again.
 //!
+//! **Too many visits end it, and never an app**: `MEMORY` is all it gets.
+//!
 //! The unit lies in `/run`: it is made anew at each start and is gone with the
 //! power. Never on NixOS, which has the tunnel from its own configuration.
 
@@ -72,6 +74,10 @@ const CLOUDFLARE: &[&str] = &[
 /// Cloudflare's public name servers.
 /// https://developers.cloudflare.com/1.1.1.1/ip-addresses/
 const NAMES: &[&str] = &["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111"];
+
+/// All the memory it gets, and no swap beside it. One in use had 41 MB, and 54 MB
+/// at most in a month with up to 169 visits at once (2026-12-31).
+const MEMORY: &str = "512M";
 
 fn resolv_conf() -> String {
     NAMES
@@ -155,6 +161,8 @@ fn unit(files: &Files, agent: &Path) -> String {
          ExecStart=/way-in {command}\n\
          Restart=no\n\
          TimeoutStopSec=15\n\
+         MemoryMax={MEMORY}\n\
+         MemorySwapMax=0\n\
          StandardOutput=null\n\
          StandardError=append:{log}\n\
          \n\
@@ -259,6 +267,12 @@ pub fn runs() -> bool {
     let state = systemctl(&["show", "--property=ActiveState", "--value", UNIT]);
     // No answer is no reason to start a second one.
     state.map_or(true, |s| !["inactive", "failed"].contains(&s.trim()))
+}
+
+/// Whether it ended for want of memory.
+pub fn too_much() -> bool {
+    let why = systemctl(&["show", "--property=Result", "--value", UNIT]);
+    why.is_ok_and(|w| w.trim() == "oom-kill")
 }
 
 pub fn stop() -> Result<(), String> {

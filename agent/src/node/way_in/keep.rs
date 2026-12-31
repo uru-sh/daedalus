@@ -59,6 +59,8 @@ pub trait Machine {
     /// What it said since the last look.
     fn lines(&mut self) -> Vec<String>;
     fn runs(&mut self) -> bool;
+    /// It does not run, because it asked for more memory than it gets.
+    fn too_much(&self) -> bool;
     fn stop(&mut self) -> Result<(), String>;
     /// Anything of it is on this computer.
     fn there(&self) -> bool;
@@ -101,6 +103,10 @@ pub struct Keeper {
     leaving: bool,
     wall: Wall,
 }
+
+/// What is said of one that ended for want of memory.
+pub const TOO_MUCH: &str = "The way in from the internet was ended by too much at once: more visits \
+                            than fit in the memory it gets. Your apps run on, and it is started again.";
 
 pub fn words(state: State) -> &'static str {
     match state {
@@ -341,7 +347,11 @@ impl Keeper {
             self.end(m);
         }
         self.run = None;
-        let (state, said) = trouble.map_or((State::Stopped, words(State::Stopped)), why);
+        let (state, said) = match trouble {
+            _ if !runs && m.too_much() => (State::Stopped, TOO_MUCH),
+            Some(trouble) => why(trouble),
+            None => (State::Stopped, words(State::Stopped)),
+        };
         let longest = match trouble {
             Some(Trouble::Offline) => LONGEST_OFFLINE,
             _ => LONGEST,

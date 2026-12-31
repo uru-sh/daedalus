@@ -156,6 +156,11 @@ fn plist(files: &Files) -> PathBuf {
     files.dir.join("job.plist")
 }
 
+/// No Mac says so: launchd holds no job to a limit of memory.
+pub fn too_much() -> bool {
+    false
+}
+
 pub fn start(files: &Files) -> Result<(), String> {
     stop()?;
     if !Path::new(ports::BY).exists() {

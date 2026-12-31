@@ -854,6 +854,18 @@ mod tests {
         got
     }
 
+    /// All of `sent` came back, and nothing else: how long it is and where it
+    /// first differs, when not.
+    fn whole(got: &[u8], sent: &[u8]) {
+        let differs = got.iter().zip(sent).position(|(g, s)| g != s);
+        assert!(
+            got == sent,
+            "{} bytes of {} came back, the first other one at {differs:?}",
+            got.len(),
+            sent.len()
+        );
+    }
+
     fn until(what: &str, f: impl Fn() -> bool) {
         let deadline = Deadline::after(Duration::from_secs(10));
         while !f() {
@@ -1164,7 +1176,7 @@ mod tests {
         assert_eq!(p.connections(), 1);
         let data = noise(1 << 20);
         assert!(data.len() > daedalus_core::tunnel::TCP_BUFFER);
-        assert!(round_trip(&s, &data) == data, "the bytes came back changed");
+        whole(&round_trip(&s, &data), &data);
         let st = t.status();
         assert!(st.last_handshake_secs.is_some(), "{st:?}");
         assert!(st.tx_bytes >= 1 << 20 && st.rx_bytes >= 1 << 20, "{st:?}");
@@ -1180,7 +1192,7 @@ mod tests {
             .map(|s| {
                 std::thread::spawn(move || {
                     let data = noise(300 << 10);
-                    assert!(round_trip(&s, &data) == data);
+                    whole(&round_trip(&s, &data), &data);
                 })
             })
             .collect();

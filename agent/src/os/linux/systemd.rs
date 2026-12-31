@@ -85,6 +85,8 @@ pub const WATCHES_TRAY: bool = false;
 /// what its jobs need — its data directory and its own binary directory
 /// writable (both outside what `ProtectSystem=full` makes read-only), the
 /// block devices for SMART, logind on the bus, every process in /proc.
+/// `LimitCORE=0`: a crash writes no picture of its memory, which may hold a
+/// key. On a Mac that is so without a word: launchd starts with that limit.
 pub fn service_unit(exe: &Path) -> String {
     format!(
         "[Unit]\n\
@@ -110,6 +112,7 @@ pub fn service_unit(exe: &Path) -> String {
          RestrictSUIDSGID=yes\n\
          RestrictRealtime=yes\n\
          LockPersonality=yes\n\
+         LimitCORE=0\n\
          \n\
          [Install]\n\
          WantedBy=multi-user.target\n",
@@ -676,6 +679,7 @@ ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 RestrictRealtime=yes
 LockPersonality=yes
+LimitCORE=0
 
 [Install]
 WantedBy=multi-user.target

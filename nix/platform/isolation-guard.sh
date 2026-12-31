@@ -16,7 +16,10 @@ flock -w 60 9
 
 while read -r app net pin; do
   # Nobody is on a network that is not there, and podman starts nothing on it.
-  podman network exists "$net" || continue
+  # Podman says that with 1; any other word is no answer, and the pin is asked.
+  gone=0
+  podman network exists "$net" || gone=$?
+  [ "$gone" != 1 ] || continue
   have=$(podman network inspect "$net" --format '{{range .Subnets}}{{.Subnet}} {{end}}' || true)
   if [ "$have" != "$pin " ]; then
     echo "iso guard: $net is on '$have', not its pin $pin" >&2

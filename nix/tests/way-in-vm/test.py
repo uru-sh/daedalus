@@ -185,7 +185,8 @@ try:
         state("connected", timeout=400)
 
     with subtest("the last address gone, all of it is"):
-        m.succeed("daedalus-agent way-in remove")
+        # In one breath: "gone" is said once it has ended, and not at the agent's next look.
+        m.succeed("pgrep -x way-in && daedalus-agent way-in remove && ! pgrep -x way-in")
         nothing_left("the last address")
 
     with subtest("a disk that was copied opens nothing on another computer"):

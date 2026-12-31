@@ -388,6 +388,35 @@ fn a_cut_before_it_got_smaller_is_made_good_by_the_same_order() {
 }
 
 #[test]
+fn an_app_that_was_taken_off_comes_back_as_any_other() {
+    let away = || {
+        let f = both_run();
+        f.runner().remove_app("b", false).unwrap();
+        f.0.borrow_mut().did.clear();
+        f
+    };
+    let f = away();
+    f.runner().go_back("b", false).unwrap();
+    assert_eq!(starts(&f), ["linux 3012"]);
+    holds_only(&f, &both(), "b is back");
+    // It does not start with that.
+    let f = away();
+    f.0.borrow_mut().too_much = Some(3000);
+    let mut r = f.runner();
+    let why = r.go_back("b", false).unwrap_err();
+    assert!(
+        why.starts_with("b stays off. The apps here need 3 GB"),
+        "{why}"
+    );
+    assert!(why.ends_with("What ran before runs again."), "{why}");
+    holds_only(&f, &small(), "b stays off");
+    assert_eq!(starts(&f), ["linux 3012"]);
+    let why = r.go_back("b", false).unwrap_err();
+    assert!(why.ends_with("Nothing was started."), "{why}");
+    assert!(starts(&f).is_empty(), "and nobody is away again");
+}
+
+#[test]
 fn before_another_size_each_app_ends_before_its_database() {
     let f = mac();
     let of = |more: &[(&str, Value)]| {

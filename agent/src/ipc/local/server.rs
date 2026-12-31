@@ -597,6 +597,9 @@ pub(super) fn serve_one(shared: &Shared, c: Conn) {
     let _ = w.write_all(line_of(&response).as_bytes());
     let _ = w.flush();
     (c.close)();
+    if shared.home.begun_here() {
+        shared.stop.stop();
+    }
 }
 
 /// How often a local socket that could not be made tries again.

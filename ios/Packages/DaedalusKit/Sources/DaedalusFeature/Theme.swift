@@ -4,7 +4,7 @@ import UIKit
 /// What little this app draws itself (pairing, and the words for a page that will not start) has the pages'
 /// own look: their canvas and one accent.
 enum DS {
-    static let brand = Color(light: 0xE2795A, dark: 0xE2795A)
+    static let brand = Look.isNew ? Look.ink.color : Color(light: 0xE2795A, dark: 0xE2795A)
     static let canvas = Color(uiColor: .canvas)
     static let radius: CGFloat = 14
 }
@@ -12,7 +12,9 @@ enum DS {
 extension UIColor {
     /// The pages' background (ui/src/theme.css, `--background`), and the launch screen's (`LaunchBackground` in
     /// the app's assets): the three are one colour, so nothing flashes between them.
-    nonisolated static var canvas: UIColor { UIColor(light: 0xFDFDFD, dark: 0x1C1C1E) }
+    nonisolated static var canvas: UIColor {
+        Look.isNew ? Look.paper.uiColor : UIColor(light: 0xFDFDFD, dark: 0x1C1C1E)
+    }
 
     /// A colour that follows the light/dark appearance, from two `0xRRGGBB` values.
     ///

@@ -150,7 +150,7 @@ struct QRScannerView: View {
     }
 }
 
-private struct QRScanner: UIViewControllerRepresentable {
+struct QRScanner: UIViewControllerRepresentable {
     let onPayload: (String) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {

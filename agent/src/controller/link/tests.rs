@@ -60,6 +60,8 @@ fn controller(limits: Limits) -> Ctl {
 fn fast() -> Limits {
     Limits {
         ack_timeout: Duration::from_secs(3),
+        // Well within what a machine of `cadence` waits for a word.
+        heartbeat: Duration::from_millis(500),
         ..Limits::default()
     }
 }
@@ -1059,7 +1061,8 @@ fn connections_and_pending_keys_are_capped() {
 #[test]
 fn pending_keys_are_capped_per_address_and_expire() {
     let ctl = controller(Limits {
-        pending_ttl: Duration::from_secs(1),
+        // Three computers come before the first one is over.
+        pending_ttl: Duration::from_secs(4),
         ..fast()
     });
     let (_a, a) = raw(&ctl, &id(15)).unwrap();
@@ -1071,7 +1074,7 @@ fn pending_keys_are_capped_per_address_and_expire() {
         "{c}"
     );
     // Past the TTL a pending connection is closed.
-    wait_for("the pending ones to expire", 5, || {
+    wait_for("the pending ones to expire", 20, || {
         ctl.registry.open_connections() == 0
     });
 }

@@ -187,11 +187,34 @@ pub fn in_a_home(link: &Arc<LinkHub>) -> Arc<Front> {
     }))
 }
 
-/// It listens, on a port of its own.
-pub fn listening(front: &Arc<Front>) -> (run::Doors, u16) {
+/// Until it is so. A port stays taken for a moment after it is closed: a
+/// program that another test starts just then has a copy of it until it runs.
+pub fn until(what: &str, mut so: impl FnMut() -> bool) {
+    let started = Instant::now();
+    while !so() {
+        assert!(started.elapsed() < Duration::from_secs(20), "never {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+pub fn closed(port: u16) {
+    until("closed", || {
+        TcpStream::connect(("127.0.0.1", port)).is_err()
+    });
+}
+
+/// A port nobody has.
+pub fn free() -> u16 {
     let free = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = free.local_addr().unwrap().port();
     drop(free);
+    closed(port);
+    port
+}
+
+/// It listens, on a port of its own.
+pub fn listening(front: &Arc<Front>) -> (run::Doors, u16) {
+    let port = free();
     let mut doors = run::Doors::at(front.clone(), port);
     doors.look();
     assert_eq!(front.report().problem, None);

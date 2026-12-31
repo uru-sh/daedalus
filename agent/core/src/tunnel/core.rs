@@ -3,7 +3,7 @@
 //! of IP packets, the UDP socket, and the endpoint (the module doc of
 //! `tunnel` says why each is as it is).
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -162,6 +162,11 @@ pub(super) struct Core {
     tunn: Tunn,
     iface: Interface,
     pub(super) sockets: SocketSet<'static>,
+    /// The connections whose peer said goodbye, with what it had sent and
+    /// nobody read yet. smoltcp forgets both, the goodbye and the bytes, ten
+    /// seconds after both sides said it; a connection that is closed and not
+    /// here was cut.
+    pub(super) ended: HashMap<SocketHandle, VecDeque<u8>>,
     queue: Queue,
     wire: Wire,
     /// The box: the one inner source accepted.
@@ -172,7 +177,7 @@ pub(super) struct Core {
     resolved_at: Option<Instant>,
     rebound_at: Option<Instant>,
     /// smoltcp's clock: monotonic, from here.
-    epoch: Instant,
+    pub(super) epoch: Instant,
     next_port: u16,
     /// Sockets whose streams are all gone, finishing their goodbye.
     orphans: Vec<(SocketHandle, Instant)>,
@@ -217,6 +222,7 @@ impl Core {
             tunn,
             iface,
             sockets: SocketSet::new(Vec::new()),
+            ended: HashMap::new(),
             queue,
             wire: Wire {
                 udp: Arc::new(bind_udp()?),
@@ -246,12 +252,35 @@ impl Core {
     pub(super) fn poll(&mut self) {
         let now = self.now();
         self.iface.poll(now, &mut self.queue, &mut self.sockets);
+        self.goodbyes();
         while let Some(packet) = self.queue.tx.pop_front() {
             match self.tunn.encapsulate(&packet, &mut self.scratch) {
                 TunnResult::WriteToNetwork(datagram) => self.wire.send(datagram),
                 TunnResult::Err(e) => tracing::debug!(error = ?e, "tunnel: a packet not sealed"),
                 _ => {}
             }
+        }
+    }
+
+    /// Keep what a peer that said goodbye had sent (`ended`): nothing more
+    /// comes after it.
+    fn goodbyes(&mut self) {
+        for (handle, socket) in self.sockets.iter_mut() {
+            let smoltcp::socket::Socket::Tcp(s) = socket;
+            let said = matches!(
+                s.state(),
+                tcp::State::CloseWait
+                    | tcp::State::LastAck
+                    | tcp::State::Closing
+                    | tcp::State::TimeWait
+            );
+            if !said || self.ended.contains_key(&handle) {
+                continue;
+            }
+            let mut rest = vec![0; s.recv_queue()];
+            let n = s.recv_slice(&mut rest).unwrap_or(0);
+            rest.truncate(n);
+            self.ended.insert(handle, rest.into());
         }
     }
 
@@ -439,13 +468,14 @@ impl Core {
     }
 
     fn reap(&mut self) {
-        let sockets = &mut self.sockets;
+        let (sockets, ended) = (&mut self.sockets, &mut self.ended);
         self.orphans.retain(|(h, since)| {
             let s = sockets.get_mut::<tcp::Socket>(*h);
             let done = matches!(s.state(), tcp::State::Closed | tcp::State::TimeWait);
             if done || since.elapsed() >= LINGER {
                 s.abort();
                 sockets.remove(*h);
+                ended.remove(h);
                 false
             } else {
                 true

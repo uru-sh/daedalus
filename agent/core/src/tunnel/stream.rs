@@ -1,7 +1,8 @@
 //! A TCP connection through the tunnel, with what the link and the santree
 //! pipe use of a `TcpStream`: blocking reads and writes under the
 //! connection's timeouts (a timeout is `WouldBlock`, as a socket's is),
-//! half-closes, and clones that share the connection. A read or write moves
+//! half-closes, and clones that share the connection. The end of the stream
+//! is the peer's goodbye alone; a connection that was cut is an error. A read or write moves
 //! its bytes under the tunnel's lock and pushes what they produced out at
 //! once (core.rs `poll`); a wait sleeps on the tunnel's condition variable,
 //! which the thread raises whenever anything moved.
@@ -146,6 +147,12 @@ impl Stream {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub(super) fn state(&self) -> tcp::State {
+        let core = self.0.inner.core.lock_ok();
+        core.sockets.get::<tcp::Socket>(self.0.socket).state()
+    }
+
     fn lock(&self) -> io::Result<MutexGuard<'_, Core>> {
         if self.0.inner.stopped.load(Ordering::SeqCst) {
             return Err(stopped());
@@ -191,6 +198,9 @@ impl Read for Stream {
             if self.0.read_shut.load(Ordering::SeqCst) {
                 return Ok(0);
             }
+            if let Some(rest) = core.ended.get_mut(&self.0.socket) {
+                return rest.read(buf);
+            }
             let s = core.sockets.get_mut::<tcp::Socket>(self.0.socket);
             if s.can_recv() {
                 let n = s
@@ -201,9 +211,12 @@ impl Read for Stream {
                 return Ok(n);
             }
             if !s.may_recv() {
-                // The peer said goodbye, or the connection is gone (a reset,
-                // a timeout): the end, either way.
-                return Ok(0);
+                // Gone without a goodbye (a reset, `TCP_TIMEOUT`): what came
+                // is not all of it.
+                return Err(io::Error::new(
+                    io::ErrorKind::ConnectionReset,
+                    "the connection through the tunnel was cut",
+                ));
             }
             core = self.wait(core, deadline)?;
         }

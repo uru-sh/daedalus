@@ -1,6 +1,8 @@
 //! Where an app lives, when the home's table, its record of choices and the
 //! computers do not say the same: which of them is right, and what waits.
 
+use daedalus_core::meeting::signed::Bytes32;
+
 use super::{foreign, summary, Computer, Places, Registry, Row, Why, Word};
 use crate::api::wire::{NodeKind, NodeSummary};
 use crate::controller::homes::{self, DAEDALUS};
@@ -34,11 +36,13 @@ impl Places {
             let (home, known) = (table.of(&app), self.number_at(registry, &row.on, &app));
             let there = home.computer == row.on.id;
             // One that the first computer had and lives elsewhere now stops
-            // there (own.rs).
-            if there && home.number >= known || !there && row.on.is_first() {
+            // there (own.rs), but not where it has the higher number: then the
+            // table is the old one.
+            let first = row.on.is_first();
+            if home.number >= known && (there || first) {
                 continue;
             }
-            let free = match there {
+            let free = match there || first {
                 true => Ok(()),
                 false => self.left_by(registry, &app, &home.computer),
             };
@@ -46,6 +50,52 @@ impl Places {
             all = did.map(|_| ()).and(all);
         }
         all
+    }
+
+    /// An old copy stops, also one that this record does not know any more: its
+    /// computer says a lower number than the table, and the computer the table
+    /// names has the app. Where this record says that it is there, a person decides.
+    pub(super) fn stops_old(&self, registry: &Registry) -> Result<(), String> {
+        let table = self.homes.table()?;
+        for node in approved(registry) {
+            let says = node.status.as_ref().and_then(|s| s.containers.as_ref());
+            for a in says.into_iter().flat_map(|c| &c.apps) {
+                let home = table.of(&a.id);
+                // 0: it does not say (before 0.52), or nobody put it there.
+                let old = a.number > 0 && a.number < home.number && home.computer != node.id;
+                if !old || !self.is_at(registry, &a.id, &home.computer) {
+                    continue;
+                }
+                let mut held = self.held();
+                let mut kept = held.kept()?.clone();
+                let told = kept.lists.get(&node.id);
+                if told.is_some_and(|l| l.gone.contains_key(&a.id))
+                    || (kept.apps.get(&a.id)).is_some_and(|r| r.on.id == node.id)
+                {
+                    continue;
+                }
+                let key = hex::decode(&node.public_key).ok();
+                let key = key.and_then(|k| k.try_into().ok()).ok_or("not a key")?;
+                let on = Computer {
+                    name: registry.node_name(&node.id).unwrap_or(node.id.clone()),
+                    id: node.id.clone(),
+                    key: Bytes32(key),
+                };
+                tracing::info!(app = a.id, computer = node.id, "placed: an old copy stops");
+                self.leaves(&mut kept, &on, &a.id)?;
+                self.keep(&mut held, kept)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `computer`, where the table has it, has `app`. No where nobody can say.
+    fn is_at(&self, registry: &Registry, app: &str, computer: &str) -> bool {
+        if computer == homes::FIRST {
+            return matches!(self.stays_at_first(app), Ok(Some(_)));
+        }
+        let node = approved(registry).find(|n| n.id == computer);
+        node.is_some_and(|n| has(&n, app).is_some())
     }
 
     /// Nothing of `app` is at `computer`, where the table has it; or why that

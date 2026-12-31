@@ -1785,7 +1785,7 @@
     "registry: nix/stacks/daedalus/daedalus.nix": 1,
     "registry: nix/stacks/daedalus/host/build-stages/0-request.sh": 1,
     "registry: nix/stacks/daedalus/modules-reader.nix": 2,
-    "registry: nix/tests/remove-vm/default.nix": 1,
+    "registry: nix/tests/parts-vm-image.nix": 1,
     "registry: ui/public/icon-zot.svg": 1,
     "registry: ui/src/components/apply-bar.test.ts": 1,
     "registry: ui/src/components/apply-bar.tsx": 1,

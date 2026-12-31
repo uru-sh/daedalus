@@ -164,7 +164,7 @@ try:
         m.wait_until_succeeds(f"grep -q 'Starting tunnel' {OURS}/log", timeout=90)
         assert m.succeed(f"systemctl show -p User --value {UNIT}").strip() == "uru-tunnel"
         assert m.succeed(f"systemctl show -p MemoryMax --value {UNIT}").strip() == str(512 << 20)
-        print("the maker's own, with no line up:", m.succeed(f"systemctl show -p MemoryCurrent -p MemoryPeak {UNIT}; grep VmHWM /proc/$(systemctl show -p MainPID --value {UNIT})/status"))
+        print("the maker's own, with no line up:", m.succeed(f"systemctl show -p MemoryPeak {UNIT}"))
 
     with subtest("it reaches the front and Cloudflare, nothing of the home and nothing else"):
         put(PRETEND, PRETEND_NOTE)
@@ -264,7 +264,9 @@ try:
         print(m.succeed(f"daedalus-agent containers apply {PLAN} 2>&1"))
         # No plan opens an address.
         m.fail(f"test -e {DOOR}")
-        assert visit("board", KEYS["board"])[0] == "502"
+        # The tunnel waits for a door, or finds nobody there: either way no app.
+        closed = visit("board", KEYS["board"])
+        assert closed[0] in ["502", "530"], closed
         addresses(board=True, shelf=True)
         gets("board", KEYS["board"], "=")
         gets("shelf", KEYS["shelf"], "=")

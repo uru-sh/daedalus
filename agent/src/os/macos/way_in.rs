@@ -61,7 +61,7 @@ pub fn program(files: &Files) -> PathBuf {
 
 /// Names the socket that is at `door` now: one made again there is another.
 pub fn mark(door: &Path) -> Option<String> {
-    super::super::unix::socket_mark(door)
+    super::super::tunnel::socket_mark(door)
 }
 
 /// This Mac and no copy of its disk.
@@ -186,7 +186,7 @@ pub fn start(files: &Files) -> Result<(), String> {
         (files.log(), 0o600),
         (files.door.clone(), 0o600),
     ] {
-        super::super::unix::for_one_account(&file, mode, ids)?;
+        super::super::tunnel::for_one_account(&file, mode, ids)?;
     }
     let wall = files.dir.join("wall.sb");
     write_atomic(

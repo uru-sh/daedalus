@@ -121,7 +121,7 @@ pub fn program(_: &Files) -> PathBuf {
 
 /// Names the socket that is at `door` now: one made again there is another.
 pub fn mark(door: &Path) -> Option<String> {
-    super::super::unix::socket_mark(door)
+    super::super::tunnel::socket_mark(door)
 }
 
 /// The unit. What it is given is bound to a short name of its own, so that no
@@ -245,7 +245,7 @@ pub fn start(files: &Files) -> Result<(), String> {
             .map_err(|e| format!("{}: {e}", path.display()))?;
     }
     for (file, mode) in its_own(files) {
-        super::super::unix::for_one_account(&file, mode, (uid, gid))?;
+        super::super::tunnel::for_one_account(&file, mode, (uid, gid))?;
     }
     let agent = Path::new(INSTALL_DIR).join(crate::SERVICE_NAME);
     let text = unit(files, &agent);

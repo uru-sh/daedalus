@@ -1,5 +1,8 @@
-//! What the way in from the internet (node/front/public.rs) needs of a Mac and
-//! of Linux: whose the tunnel's program is, and room for its visits.
+//! What the way in from the internet (node/front/public.rs, node/way_in/) needs of a
+//! Mac and of Linux: whose the tunnel's program is, what is given to it alone, and
+//! room for its visits.
+
+use std::path::Path;
 
 use crate::ipc::door::{Allowed, Peer};
 
@@ -64,6 +67,29 @@ pub fn more_files() {
     if !set {
         tracing::warn!("front: this computer gives no room for more visits");
     }
+}
+
+/// Names the socket that is at `path` now. One made again there is another,
+/// though the system may give it the same number.
+pub fn socket_mark(path: &Path) -> Option<String> {
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    let m = std::fs::symlink_metadata(path).ok()?;
+    let made = || format!("{}-{}-{}", m.ino(), m.mtime(), m.mtime_nsec());
+    m.file_type().is_socket().then(made)
+}
+
+/// A file or socket of root's given to one account, and closed to all others.
+/// Only for one in a folder that root alone can write in.
+pub fn for_one_account(path: &Path, mode: u32, to: (u32, u32)) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let given = || -> std::io::Result<()> {
+        if std::fs::symlink_metadata(path)?.is_symlink() {
+            return Err(std::io::Error::other("it is a link"));
+        }
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
+        std::os::unix::fs::lchown(path, Some(to.0), Some(to.1))
+    };
+    given().map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[cfg(test)]

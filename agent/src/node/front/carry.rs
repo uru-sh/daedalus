@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use super::http::{Body, Head, Reader};
 use super::page::NOT_KEPT;
-use super::public::{COOKIE, HEADER};
+use super::public::{COOKIE, HEADER, HSTS};
 use crate::net::Sock;
 use crate::util::LockExt;
 
@@ -289,9 +289,13 @@ pub fn carry(
                 .retain(|(n, v)| !n.eq_ignore_ascii_case("set-cookie") || !ours(v));
             if last.is_some_and(|l| l.public) {
                 head.drop(|n| {
-                    n.eq_ignore_ascii_case(NOT_KEPT) || n.eq_ignore_ascii_case("cdn-cache-control")
+                    [NOT_KEPT, "cdn-cache-control", "strict-transport-security"]
+                        .iter()
+                        .any(|own| n.eq_ignore_ascii_case(own))
                 });
                 head.put(NOT_KEPT, "no-store");
+                // An app's own may speak for names beside it.
+                head.put("Strict-Transport-Security", HSTS);
             }
             for (name, value) in &mut head.headers {
                 if name.eq_ignore_ascii_case("set-cookie") {

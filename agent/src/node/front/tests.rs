@@ -91,7 +91,7 @@ fn page(name: &str, sock: TcpStream, saw: &mpsc::Sender<String>, left: &mpsc::Se
         ),
         // An app that would have its page kept on the way, and our cookie as its own.
         "/kept" => say(
-            "200 OK\r\nCache-Control: public, max-age=99\r\nCDN-Cache-Control: max-age=99\r\ncloudflare-cdn-cache-control: max-age=99\r\nSet-Cookie: __Host-door-key=its; Path=/; Secure\r\nSet-Cookie: c=3",
+            "200 OK\r\nCache-Control: public, max-age=99\r\nCDN-Cache-Control: max-age=99\r\nStrict-Transport-Security: max-age=9; includeSubDomains; preload\r\ncloudflare-cdn-cache-control: max-age=99\r\nSet-Cookie: __Host-door-key=its; Path=/; Secure\r\nSet-Cookie: c=3",
             "",
         ),
         "/range" => {

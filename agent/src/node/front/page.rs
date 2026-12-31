@@ -96,6 +96,11 @@ impl Why {
     }
 
     pub fn send(&self, person: bool, to: &mut impl Write) -> io::Result<()> {
+        self.send_with(person, "", to)
+    }
+
+    /// `more`: whole lines of a head.
+    pub fn send_with(&self, person: bool, more: &str, to: &mut impl Write) -> io::Result<()> {
         let number = self.number();
         let said = match number {
             300 => "Multiple Choices",
@@ -118,7 +123,7 @@ impl Why {
         };
         write!(
             to,
-            "HTTP/1.1 {number} {said}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n{again}\
+            "HTTP/1.1 {number} {said}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n{again}{more}\
              Cache-Control: no-store\r\n{NOT_KEPT}: no-store\r\nX-Content-Type-Options: nosniff\r\n\
              Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'\r\n\
              Connection: close\r\n\r\n{text}",

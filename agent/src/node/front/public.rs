@@ -18,6 +18,12 @@
 //! **Whoever is refused**, for whatever reason, gets the same bytes. They name
 //! no app, no version and nobody, and say nothing of what was wrong.
 //!
+//! **Only over https.** Cloudflare says how a visitor came to it. One who came
+//! over plain http is sent to https and gets nothing else: no page to type a key
+//! on, no word of the app, and a key or cookie they brought does not count. A
+//! browser that was here once goes to https by itself. What a program sends to an
+//! `http://` address by itself is sent before anybody can say no: `IN_CLEAR`.
+//!
 //! **The places here are counted apart** from those of the home's own visits,
 //! and those of strangers from those of whoever brought the key. No visitor has
 //! all of those for the forms of our page, and no app all of those for guests.
@@ -61,6 +67,11 @@ pub const HEADER: &str = "x-door-key";
 /// another one under the same domain.
 pub const COOKIE: &str = "__Host-door-key";
 const COOKIE_LASTS: u64 = 30 * 24 * 60 * 60;
+/// What a browser keeps for a year: this very name over https alone. Never its
+/// neighbours, which are not ours.
+pub const HSTS: &str = "max-age=31536000";
+/// Beside the address, wherever it is shown.
+pub const IN_CLEAR: &str = "Give an app on your phone the whole address, with https:// in front. With http:// it would send the key where others on the way can read it.";
 /// Where our page sends what was typed. The one path of an app that is ours,
 /// written in this one way.
 const TYPED: &str = "/.door";
@@ -291,6 +302,8 @@ enum Said {
     Nothing,
     /// The one page of whoever is refused.
     Closed,
+    /// They came over plain http: the same address over https.
+    Forward(String),
     /// The key was typed: the cookie, and where to go on.
     In { word: String, to: String },
     /// They brought the key, and the app is not to be had.
@@ -324,6 +337,13 @@ impl Front {
     pub fn key(&self, app: &str) -> Option<String> {
         let now = self.now.lock_ok();
         now.kept.public.get(app).map(|a| a.key.0.clone())
+    }
+
+    /// This app's address, as it is shown and copied: always with https.
+    pub fn address(&self, app: &str) -> Option<String> {
+        let now = self.now.lock_ok();
+        let kept = now.kept.public.get(app)?;
+        Some(format!("https://{}", kept.name))
     }
 
     /// Nobody comes in from the internet from now on, and whoever is in goes.
@@ -400,8 +420,12 @@ impl Front {
         let sent = match self.knock(sock, caller, &allowed, &mut sends) {
             Ok(()) | Err(Said::Nothing) => return,
             Err(Said::Closed) => back.write_all(closed().as_bytes()),
+            Err(Said::Forward(to)) => back.write_all(forward(&to).as_bytes()),
             Err(Said::In { word, to }) => back.write_all(went_in(&word, &to).as_bytes()),
-            Err(Said::Why(why, person)) => why.send(person, &mut back),
+            Err(Said::Why(why, person)) => {
+                let hsts = format!("Strict-Transport-Security: {HSTS}\r\n");
+                why.send_with(person, &hsts, &mut back)
+            }
         };
         let slot = (sends && sent.is_ok()).then(|| Slot::take(&self.places.sending, SENDING));
         // Held until they were heard out.
@@ -433,6 +457,10 @@ impl Front {
         let body = head.request();
         *sends = !matches!(body, Ok(Body::None));
         let body = body.map_err(|_| Said::Closed)?;
+        // Of every name alike, so nothing is learnt by it.
+        if !decide::over_https(&head) {
+            return Err(over_there(&head).map_or(Said::Nothing, Said::Forward));
+        }
         let typed = if head.first[0] == "POST" && head.first[1] == TYPED {
             let Body::Sized(size @ ..=FORM) = body else {
                 return Err(Said::Closed);
@@ -487,7 +515,7 @@ impl Front {
 
     /// The app whose open address this request names. The apps of this computer
     /// alone: never the home's pages, its models or what another computer has.
-    fn asked(&self, head: &Head) -> Option<(App, Address)> {
+    pub(super) fn asked(&self, head: &Head) -> Option<(App, Address)> {
         let asked = head.one("host")?;
         let now = self.now.lock_ok();
         let named = |a: &&App| (a.public.as_deref()).is_some_and(|n| n.eq_ignore_ascii_case(asked));
@@ -560,6 +588,26 @@ fn typed(form: Vec<u8>) -> Option<String> {
     Some(key.replace("%20", "").replace('+', "").to_ascii_lowercase())
 }
 
+/// The same address over https, for a name that can be one.
+fn over_there(head: &Head) -> Option<String> {
+    let name = head.one("host")?;
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'.' || b == b'-';
+    let path = match head.first[1].as_str() {
+        TYPED => "/",
+        path if path.starts_with('/') => path,
+        _ => "/",
+    };
+    (!name.is_empty() && name.bytes().all(plain)).then(|| format!("https://{name}{path}"))
+}
+
+/// 301: a form becomes a plain question, and what was typed is not sent on.
+fn forward(to: &str) -> String {
+    format!(
+        "HTTP/1.1 301 Moved Permanently\r\nLocation: {to}\r\nContent-Length: 0\r\n\
+         Cache-Control: no-store\r\n{NOT_KEPT}: no-store\r\nConnection: close\r\n\r\n"
+    )
+}
+
 /// The page of this very name that our own was shown in place of.
 fn came_from(head: &Head, name: &str) -> String {
     let own = format!("https://{name}");
@@ -573,11 +621,13 @@ fn went_in(word: &str, to: &str) -> String {
     format!(
         "HTTP/1.1 303 See Other\r\nLocation: {to}\r\n\
          Set-Cookie: {COOKIE}={word}; Path=/; Max-Age={COOKIE_LASTS}; Secure; HttpOnly; SameSite=Lax\r\n\
+         Strict-Transport-Security: {HSTS}\r\n\
          Content-Length: 0\r\nCache-Control: no-store\r\n{NOT_KEPT}: no-store\r\nConnection: close\r\n\r\n"
     )
 }
 
-/// The same for everybody who is refused.
+/// The same for everybody who is refused. What could not be read may have come
+/// over plain http: its form goes to https all the same (`upgrade-…`).
 fn closed() -> String {
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
@@ -591,8 +641,8 @@ fn closed() -> String {
     format!(
         "HTTP/1.1 403 Forbidden\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\n{NOT_KEPT}: no-store\r\nX-Content-Type-Options: nosniff\r\n\
-         Referrer-Policy: same-origin\r\n\
-         Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n\
+         Referrer-Policy: same-origin\r\nStrict-Transport-Security: {HSTS}\r\n\
+         Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; upgrade-insecure-requests\r\n\
          Connection: close\r\n\r\n{page}",
         page.len()
     )

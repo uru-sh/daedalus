@@ -26,6 +26,7 @@
 //! 9. **Stay**: after the address was closed or its key changed; after a restart;
 //!     after the app was removed, or open to a key no longer, or under another
 //!     name, and when it comes back; with a cookie that renews itself.
+//!     (And whoever listens on the way: a key sent over plain http.)
 //! 10. **Fill the house**: many who say nothing, many who send slowly or without
 //!     end, forms without end, for a name that nobody has too; from another
 //!     account of this computer; a head full of cookies; one app's guests in the
@@ -38,9 +39,12 @@ use super::*;
 
 mod ends;
 mod fills;
+mod plain;
 mod stays;
 
 const NAME: &str = "photos.example.org";
+/// How a visitor came, as Cloudflare says it.
+const HTTPS: &str = "X-Forwarded-Proto: https\r\nCF-Visitor: {\"scheme\":\"https\"}\r\n";
 const CLOSED: &str = "This app is closed";
 
 struct Open {
@@ -104,7 +108,9 @@ fn send(f: &Arc<Front>, text: &str) -> Got {
 
 /// As Cloudflare hands on a visit from the internet.
 fn from(name: &str, first: &str, more: &str) -> String {
-    format!("{first} HTTP/1.1\r\nHost: {name}\r\nCF-Connecting-IP: 203.0.113.7\r\n{more}\r\n")
+    format!(
+        "{first} HTTP/1.1\r\nHost: {name}\r\nCF-Connecting-IP: 203.0.113.7\r\n{HTTPS}{more}\r\n"
+    )
 }
 
 impl Open {
@@ -285,7 +291,7 @@ fn only_exactly_its_name_is_asked_for() {
         o.refuses(host, &o.send(&from(host, "GET /", &o.with())));
     }
     let none = format!(
-        "GET / HTTP/1.1\r\nCF-Connecting-IP: 203.0.113.7\r\n{}\r\n",
+        "GET / HTTP/1.1\r\nCF-Connecting-IP: 203.0.113.7\r\n{HTTPS}{}\r\n",
         o.with()
     );
     o.refuses("no name", &o.send(&none));
@@ -467,7 +473,7 @@ fn a_path_leads_to_no_page_of_ours() {
 fn a_request_that_can_be_read_in_two_ways_is_refused() {
     let o = open();
     let with = o.with();
-    let ip = "CF-Connecting-IP: 203.0.113.7\r\n";
+    let ip = format!("CF-Connecting-IP: 203.0.113.7\r\n{HTTPS}");
     let head = format!("Host: {NAME}\r\n{ip}{with}");
     for text in [
         format!("POST / HTTP/1.1\r\n{head}Content-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"),
@@ -540,7 +546,12 @@ fn nothing_goes_in_behind_or_inside_a_request() {
 #[test]
 fn a_visitor_is_from_where_cloudflare_says_and_never_from_home() {
     let o = open();
-    let says = |ip: &str| format!("GET / HTTP/1.1\r\nHost: {NAME}\r\n{ip}{}\r\n", o.with());
+    let says = |ip: &str| {
+        format!(
+            "GET / HTTP/1.1\r\nHost: {NAME}\r\n{HTTPS}{ip}{}\r\n",
+            o.with()
+        )
+    };
     o.refuses("nothing said", &o.send(&says("")));
     for ip in [
         "",
@@ -574,10 +585,10 @@ fn a_visitor_is_from_where_cloudflare_says_and_never_from_home() {
 fn the_app_hears_what_we_say_of_a_visitor_and_not_what_they_do() {
     let o = open();
     let lies = "X-Forwarded-For: 127.0.0.1\r\nx-forwarded-for: 127.0.0.2\r\nX_Forwarded_For: 127.0.0.3\r\n\
-        X-Forwarded-Host: evil.example\r\nX-Forwarded-Proto: gopher\r\nX-Forwarded-User: admin\r\n\
+        X-Forwarded-Host: evil.example\r\nX_Forwarded_Proto: gopher\r\nX-Forwarded-User: admin\r\n\
         X_Forwarded-User: admin\r\nX-Forwarded-Prefix: /evil\r\nForwarded: for=127.0.0.4\r\n\
         X-Real-IP: 127.0.0.5\r\nX_Real_IP: 127.0.0.5\r\nX-Client-IP: 127.0.0.6\r\nTrue-Client-IP: 127.0.0.7\r\n\
-        X-Cluster-Client-IP: 127.0.0.8\r\nCF-Visitor: evil\r\nCF-Ray: evil\r\nCF_IPCountry: evil\r\n\
+        X-Cluster-Client-IP: 127.0.0.8\r\nCF_Visitor: evil\r\nCF-Ray: evil\r\nCF_IPCountry: evil\r\n\
         Cf-Access-Authenticated-User-Email: admin\r\nCDN-Loop: evil\r\n\
         Remote-User: admin\r\nRemote_User: admin\r\nRemote-Groups: admin\r\nX-Remote-User: admin\r\n\
         X-WEBAUTH-USER: admin\r\nX-Authentik-Username: admin\r\nX-Auth-Request-Email: admin\r\n\

@@ -17,7 +17,8 @@
 //!
 //! **From the internet** (public.rs) anybody may ask. A visit counts as such only
 //! on the tunnel's own socket, held by the tunnel's own account; it asks for
-//! exactly the app's name, says from where it comes, and brings the app's key.
+//! exactly the app's name, came over https, says from where it comes, and brings
+//! the app's key.
 //! It is never one from this computer, whatever it says of itself.
 
 use std::net::IpAddr;
@@ -104,6 +105,17 @@ fn at_home(ip: IpAddr) -> bool {
 pub fn from_afar(head: &Head) -> Option<IpAddr> {
     let ip = head.one("cf-connecting-ip")?.parse().ok()?;
     (!at_home(ip) && !ip.to_canonical().is_unspecified()).then_some(ip)
+}
+
+/// Whether the visitor came to Cloudflare over https, which it says of each and
+/// lets nobody say themselves. Not said is no.
+pub fn over_https(head: &Head) -> bool {
+    let is = |v: &str| v.eq_ignore_ascii_case("https");
+    let visitor = |v: &[u8]| {
+        let said = serde_json::from_slice::<serde_json::Value>(v).ok();
+        said.is_some_and(|v| v["scheme"].as_str().is_some_and(is))
+    };
+    head.one("x-forwarded-proto").is_some_and(is) && head.all("cf-visitor").all(visitor)
 }
 
 fn asks_for(head: &Head, named: Named) -> Option<No> {
@@ -208,6 +220,7 @@ pub(super) fn decide(
             Who::Keyed,
         ) => {
             peer_allowed(*caller, allowed)
+                && over_https(head)
                 && from_afar(head).is_some()
                 && address.opens(head, *typed)
         }

@@ -12,6 +12,7 @@
 //!   kickstart — the `svc` surface;
 //! - `linux`: the small Linux apps run in, and the program that runs it;
 //! - `containers`: podman, which is in that Linux;
+//! - `cloudflared`: the way in from the internet, as a job of its own;
 //! - `jobs`: Claude's server and resumed sessions as launchd jobs of the
 //!   user's gui domain;
 //! - `telemetry`: the collector and its tiers.
@@ -33,6 +34,7 @@ mod net;
 mod power;
 pub mod runner;
 mod telemetry;
+pub mod way_in;
 
 pub use super::unix::{
     claude_holder, connect_local, contain, create_private, ensure_private, file_owner,

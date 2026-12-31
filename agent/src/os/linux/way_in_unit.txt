@@ -1,0 +1,54 @@
+[Unit]
+Description=The way in from the internet to this computer's apps
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=uru-tunnel
+ExecStartPre=/agent way-in-wall
+ExecStart=/way-in tunnel --no-autoupdate --config /settings.json --metrics 127.0.0.1:0 --management-diagnostics=false --output json --loglevel info --grace-period 5s run --token-file /key
+Restart=no
+TimeoutStopSec=15
+StandardOutput=null
+StandardError=append:/data/a b/way-in/log
+
+# The wall.
+IPAddressDeny=any
+IPAddressAllow=198.41.128.0/17
+IPAddressAllow=104.16.0.0/13
+IPAddressAllow=2606:4700::/48
+IPAddressAllow=2606:4700:a0::/48
+IPAddressAllow=2606:4700:a8::/48
+IPAddressAllow=1.1.1.1
+IPAddressAllow=1.0.0.1
+IPAddressAllow=2606:4700:4700::1111
+
+# The room.
+TemporaryFileSystem=/:ro
+BindReadOnlyPaths="/opt/daedalus-agent/way-in/way-in":/way-in
+BindReadOnlyPaths="/opt/x/agent":/agent
+BindReadOnlyPaths="/data/a b/way-in/key":/key
+BindReadOnlyPaths="/data/a b/way-in/settings.json":/settings.json
+BindReadOnlyPaths="/data/a b/run/tunnel.sock":/tunnel.sock
+BindReadOnlyPaths="/data/a b/way-in/resolv.conf":/etc/resolv.conf
+BindReadOnlyPaths=-/etc/ssl/certs/ca-certificates.crt
+BindReadOnlyPaths=-/etc/pki/tls/certs/ca-bundle.crt
+PrivateDevices=yes
+PrivateTmp=yes
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+# Its key is in its memory.
+LimitCORE=0
+UMask=0077

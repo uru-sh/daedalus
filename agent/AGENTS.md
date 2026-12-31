@@ -34,6 +34,7 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **`uru-apps` cannot read the journal**, where podman writes events by default: every call says
   `--events-backend=file`.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
+- The way in from the internet has one too, with what its wall holds: [the cloudflared folder](../nix/modules/cloudflared/AGENTS.md).
 
 ## Decided
 
@@ -68,12 +69,22 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **Keep a home on NixOS off 0.51** once it ran 0.52: 0.51 cannot read its `placed.json`. It then puts and
   takes off nothing. The released 0.51.0 also lets an app of another computer be turned on at the first
   one; the engine after it (8752adbd4) turns on none. What runs goes on, and 0.52 finds all of it again.
+- **For who wires the way in** (`src/node/way_in/`): "no address leads here" is a word of its own in the
+  home's message, because a field that is missing reads as `None` too, and `agree(None)` deletes a key that
+  only a new sign-in at Cloudflare brings back. The home writes its row before it sends the key. `gone` and
+  `agree` wait for the program to end, minutes at worst: never on the thread that reads the home's line.
+  After each new line to Cloudflare an address is opened from outside again, or "lead to this computer" is
+  never said.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting
 
 - Give the sign-in with Cloudflare its client (`Client` in `src/controller/cloudflare/sign_in.rs`: the ID, and what the rights are called), or take a pasted key in its place. Waits for: the operator. Since: 2026-12-30.
   What only a try at the real Cloudflare can tell is in the header of that file.
+- Let people depend on the way in from the internet, with the signed list published (`LIST_PUBLIC_KEYS`, `src/node/tested.rs`). Waits for: the operator. Since: 2026-12-30.
+  Until then **nobody may depend on it**: the list has no key, so a mended `cloudflared` reaches a computer only with a new release of the agent.
+- Let an app on a Mac have an address: `TRIED` in `src/os/macos/way_in.rs` becomes true, and until then `keep` refuses. Waits for: the operator. Since: 2026-12-30.
+  The port wall has to be seen to hold on a real Mac first (`way-in start ID --untried`).
 - Try BBR3 on the line again: it keeps a small message fast beside a copy, and gets stuck on a fast path. Waits for: https://github.com/n0-computer/noq/issues/882. Since: 2026-12-28.
   On Windows also https://github.com/n0-computer/noq/issues/939. How: `.claude/skills/iroh/SKILL.md`, the traps.
 - Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `plan/src/older.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.

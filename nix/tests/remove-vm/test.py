@@ -59,6 +59,8 @@ def up(m):
     m.wait_until_succeeds(f"{CURL} -sf http://127.0.0.1:5000/v2/", timeout=60)
     m.succeed("mkdir -p /run/test/home; export HOME=/run/test/home TMPDIR=/run/test; " + PUSH)
     m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
+    # A search in a file that is not there has found nothing (setup.sh: the two lines).
+    m.fail("grep -q anything /run/test/not-there")
 
 
 def look(m, name):

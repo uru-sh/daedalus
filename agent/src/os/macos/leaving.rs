@@ -15,6 +15,7 @@ impl System for Leaving {
         match id {
             list::JOBS => jobs(),
             "apps-running" => crate::node::containers::depart(keep),
+            "way-in" => super::way_in::leave(),
             "app-names" => names(),
             list::WINDOW_OPEN => window(),
             "app-dragged" => return dragged(),
@@ -25,7 +26,7 @@ impl System for Leaving {
 }
 
 /// A job ended and unloaded. One that is not loaded is that already.
-fn bootout(target: &str) -> Result<(), String> {
+pub(super) fn bootout(target: &str) -> Result<(), String> {
     let _ = launchctl_timeout(&["bootout", target], 60);
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
     loop {

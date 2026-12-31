@@ -24,6 +24,7 @@ impl System for Leaving {
             "apps-running" => crate::node::containers::depart(keep),
             "lingering" => lingering(),
             "units" => units(),
+            "way-in" => super::way_in::leave(),
             "lemonade" => super::lemonade::leave(),
             "packages" => return super::packages::gone(),
             "apps-account" => return super::containers::account_gone(),

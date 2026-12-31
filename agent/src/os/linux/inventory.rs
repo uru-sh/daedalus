@@ -20,7 +20,12 @@ use crate::node::inventory::starts::{self, Start, When};
 use crate::node::inventory::Found;
 
 /// The services `install` registers, and the app it starts at a sign-in.
-pub const OURS: &[&str] = &[systemd::SERVICE_UNIT, systemd::SESSION_UNIT, TRAY];
+pub const OURS: &[&str] = &[
+    systemd::SERVICE_UNIT,
+    systemd::SESSION_UNIT,
+    super::way_in::UNIT,
+    TRAY,
+];
 const TRAY: &str = concat!(daedalus_names::tray!(), ".desktop");
 
 const WITHIN: Duration = Duration::from_secs(4);

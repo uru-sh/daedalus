@@ -18,7 +18,11 @@ use crate::node::inventory::starts::{self, Start};
 use crate::node::inventory::Found;
 
 /// The jobs `install` registers.
-pub const OURS: &[&str] = &[launchd::DAEMON_LABEL, launchd::TRAY_LABEL];
+pub const OURS: &[&str] = &[
+    launchd::DAEMON_LABEL,
+    launchd::TRAY_LABEL,
+    super::way_in::LABEL,
+];
 
 const WITHIN: Duration = Duration::from_secs(4);
 

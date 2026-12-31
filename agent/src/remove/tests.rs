@@ -407,6 +407,43 @@ fn what_is_kept_is_what_was_said() {
     }
 }
 
+/// The way in from the internet is no data: its key goes with either answer.
+#[test]
+fn the_way_in_from_the_internet_goes_with_its_key() {
+    for (which, beside) in [("linux", "opt/daedalus-agent/way-in"), ("macos", "")] {
+        let d = disk(which);
+        let (own, program) = (d.w.data.join("way-in"), d.w.root.join(beside));
+        write(&own.join("key"), "a key");
+        write(&d.w.data.join("way-in.lock"), "");
+        write(&program.join("way-in"), "its program");
+        let mut system = Fake::default();
+        d.go(Choice::KeepData, &mut system).unwrap();
+        assert!(system.asked.contains(&"way-in keep".to_string()));
+        assert!(!wipe::there(&own), "{which}");
+        assert!(beside.is_empty() || !wipe::there(&program));
+        assert!(!wipe::there(&d.w.data.join("way-in.lock")));
+    }
+}
+
+/// What is at Cloudflare is out of reach from here, and the person hears it:
+/// before, and at the end.
+#[test]
+fn the_tunnel_at_cloudflare_is_said_to_stay() {
+    for which in ["linux", "macos"] {
+        let d = disk(which);
+        let said = || {
+            let p = look(&d.w, &d.things(), &Fake::default(), None);
+            let end = super::ended(Choice::Everything, &p, &super::Outcome::default()).unwrap();
+            let before = p.stays.iter().any(|s| s.contains("at Cloudflare"));
+            assert_eq!(before, end.contains("at Cloudflare"));
+            before
+        };
+        assert!(!said(), "{which}");
+        write(&d.w.data.join("way-in/wanted.json"), "{}");
+        assert!(said(), "{which}");
+    }
+}
+
 /// The system's own packages, by their names, and what of them stays.
 #[test]
 fn packages_are_named_before_they_go() {

@@ -16,6 +16,8 @@ use daedalus_agent::{os, VERSION};
 
 #[path = "daedalus-agent/containers.rs"]
 mod containers;
+#[path = "daedalus-agent/way_in.rs"]
+mod way_in;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -92,6 +94,8 @@ fn main() {
         "tools" => tools_cmd(rest),
         "check" => check_cmd(rest),
         "containers" => containers::run(rest),
+        "way-in" => way_in::run(rest),
+        "way-in-wall" => os::way_in::look_at_wall(rest),
         // The agent in the small Linux of a Mac: its unit starts it.
         #[cfg(target_os = "linux")]
         "inside" => os::inside::run(rest),
@@ -150,6 +154,7 @@ fn print_help() {
          containers network APP on|off\n                       (Linux, macOS) whether anyone on your home network can open an app\n  \
          containers remove APP [keep-data | everything]\n                       (Linux, macOS) an app leaves this computer; without a word, what would go\n  \
          containers remove-all --sure\n                       (Linux, macOS; root) as off, and all the apps kept is gone too\n  \
+         way-in start TUNNEL-ID | status | remove\n                       (Linux, macOS; root) the way in from the internet; start reads the\n                       tunnel's key from standard input\n  \
          claude restart       ask the session to restart `claude remote-control`\n  \
          claude-holder …      (Windows) a resumed session's terminal; the tray starts it\n  \
          root-helper --table FILE\n                       (home computer) one connection to the root helper; systemd starts it\n  \

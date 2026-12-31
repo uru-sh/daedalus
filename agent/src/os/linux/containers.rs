@@ -85,7 +85,7 @@ pub(super) fn tool(name: &str, args: &[&str]) -> Result<String, String> {
 
 /// The machine's accounts, changed by a unit of its own: the service's unit
 /// makes `/etc` read-only to it (`ProtectSystem`), and stays that way.
-fn accounts(name: &str, args: &[&str]) -> Result<String, String> {
+pub(super) fn accounts(name: &str, args: &[&str]) -> Result<String, String> {
     let path = locate(name).ok_or_else(|| format!("no `{name}` on this machine"))?;
     let path = path.display().to_string();
     // No `--pipe`: SELinux lets no service hand its own to the system.

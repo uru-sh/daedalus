@@ -9,6 +9,8 @@
 pub mod asks;
 /// Whether this computer can do what it is asked, before anything is changed.
 pub mod checks;
+/// The way in from the internet to the apps here.
+pub mod way_in;
 // Apps from the plan, on a machine with only the agent.
 pub mod containers;
 // Leaving the box, and a tunnel of this machine's own (tunnel/).

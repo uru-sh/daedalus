@@ -1,0 +1,66 @@
+# The way in from the internet on a Debian: `cloudflared` under the agent, with
+# the home closed to it. A container cannot show that: the wall is the
+# system's own and needs a real one.
+#
+# The maker's program is started once as it is, to see that it lives in the
+# room it is given. Then a pretend one (pretend.go) stands in its place, which
+# tries every way into the home and writes down how each ended. The internet is
+# a pretend one too: a second network inside the computer, with the address of
+# a public name server.
+#
+# Not a flake check (no VM builds in CI):
+# `nix build --no-link .#vmtest-way-in -L`.
+{ pkgs, agent }:
+let
+  inherit (pkgs) lib;
+  disk = import ../remove-vm/debian.nix { inherit pkgs; };
+  release = (lib.importJSON ../../tested/list.json).things.way-in;
+  real = pkgs.fetchurl {
+    # Its maker's file has the name of the folder it is in (node/way_in/bring.rs).
+    url = "${release.from}${builtins.elemAt (lib.splitString "/" release.from) 4}-linux-amd64";
+    hash = release.builds.linux-x64.digest;
+  };
+  pretend =
+    pkgs.runCommand "pretend-way-in"
+      {
+        nativeBuildInputs = [ pkgs.go ];
+        CGO_ENABLED = 0;
+      }
+      ''
+        export HOME=$TMPDIR
+        cp ${./pretend.go} main.go
+        go vet main.go
+        go build -o $out main.go
+      '';
+  # Beside the program lies which one it is (node/way_in/bring.rs): with
+  # this the agent takes the one that is there, and asks nobody for it.
+  note =
+    program:
+    pkgs.runCommand "program.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
+      jq -n --slurpfile r ${pkgs.writeText "release.json" (builtins.toJSON release)} \
+        --arg sha256 "$(sha256sum < ${program} | cut -d' ' -f1)" \
+        '{release: $r[0], sha256: $sha256}' > $out
+    '';
+in
+pkgs.testers.runNixOSTest {
+  name = "way-in";
+  skipTypeCheck = true;
+  skipLint = true;
+  # The one computer is no NixOS: the script starts it itself.
+  nodes = { };
+  testScript =
+    lib.concatStrings (
+      lib.mapAttrsToList (k: v: "${k} = ${builtins.toJSON "${v}"}\n") {
+        QEMU = "${pkgs.qemu_test}/bin";
+        DISK = "${disk}/disk-image.qcow2";
+        KERNEL = "${disk}/kernel";
+        INITRD = "${disk}/initrd";
+        AGENT = lib.getExe' agent "daedalus-agent";
+        REAL = real;
+        REAL_NOTE = note real;
+        PRETEND = pretend;
+        PRETEND_NOTE = note pretend;
+      }
+    )
+    + builtins.readFile ./test.py;
+}

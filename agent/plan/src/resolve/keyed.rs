@@ -12,6 +12,11 @@ impl Resolver<'_> {
                 self.input.machine
             ));
         }
+        if self.m["services"]["web"].get("signedInAs").is_some() {
+            return Some(format!(
+                "{name} is told who opens it by the home's sign-in, and a key says nobody. Choose the people you invite"
+            ));
+        }
         let of_the_home = [rows::SIGN_IN, offers::MODELS, "database"];
         let mut offers = of_the_home.iter().filter_map(|o| self.m["offers"].get(o));
         offers
@@ -29,6 +34,9 @@ mod tests {
     #[test]
     fn only_the_agent_s_front_opens_an_app_to_whoever_has_its_key() {
         let mut s = alone("badge");
+        let told = s["modules"]["badge"]["services"]["web"]
+            .as_object_mut()
+            .and_then(|w| w.remove("signedInAs"));
         opens_to(&mut s, "badge", "keyed");
         assert_eq!(
             answer(s.clone()).unwrap_err(),
@@ -45,6 +53,13 @@ mod tests {
         let mut none = s.clone();
         moved(&mut none, "badge", None);
         assert!(answer(none).unwrap_err()[0].contains("has no address on the internet"));
+        // Nor one that is told who came: any visitor could say it.
+        let mut says = s.clone();
+        says["modules"]["badge"]["services"]["web"]["signedInAs"] = told.unwrap();
+        assert_eq!(
+            answer(says).unwrap_err(),
+            ["badge: Badge is told who opens it by the home's sign-in, and a key says nobody. Choose the people you invite"]
+        );
         // Never what the whole home stands on.
         for offer in ["sign-in", "models", "database"] {
             let mut s = s.clone();

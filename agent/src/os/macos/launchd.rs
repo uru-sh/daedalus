@@ -32,7 +32,7 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
 use super::bundle;
-use crate::called::{mine, Called};
+use crate::called::{mine, Called, NEW, OLD};
 use crate::core::config::{self, Config};
 use crate::core::paths;
 
@@ -251,7 +251,7 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
     if state.probation.take().is_some() {
         state.save();
     }
-    link_cli();
+    link_cli(mine());
 
     std::fs::create_dir_all(paths::log_dir()).context("creating the log directory")?;
     let path = config::write_for_install(cfg)?;
@@ -352,7 +352,11 @@ pub(super) fn ensure_home(home: &Path) -> Result<()> {
             );
         }
     }
+    // Where a move went back, the old folder is a link of ours to the new one.
+    let new = super::data_of(&NEW);
+    let ours = home == super::data_of(&OLD) && crate::core::moving::our_link(home, &new, 0);
     match std::fs::symlink_metadata(home) {
+        Ok(_) if ours => {}
         Ok(m) if m.is_dir() && m.uid() == 0 => {}
         Ok(_) => bail!("{} is not a directory of root's", home.display()),
         Err(_) => {
@@ -364,9 +368,9 @@ pub(super) fn ensure_home(home: &Path) -> Result<()> {
 }
 
 /// The command in /usr/local/bin, a link to the canonical service.
-pub(super) fn link_cli() {
+pub(super) fn link_cli(c: &Called) {
     let target = bundle::service_exe(&bundle::canonical());
-    let link = cli_link(mine());
+    let link = cli_link(c);
     let placed = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(link.parent().expect("a directory"))?;
         let tmp = link.with_extension("new");

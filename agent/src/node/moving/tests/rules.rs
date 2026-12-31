@@ -275,3 +275,38 @@ fn it_begins_when_nothing_would_be_lost() {
     s.runners.pretend(false);
     assert!(may(true), "a runner that waits for a job is none");
 }
+
+#[test]
+fn only_our_own_link_to_our_own_folder_is_taken_for_the_old_one() {
+    use crate::core::moving::our_link;
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let w = at(None);
+    let me = crate::os::own_uid().unwrap();
+    let (old, new, other) = (w.at("link"), w.at("data-new"), w.at("other"));
+    let mode = |m| fs::set_permissions(&new, fs::Permissions::from_mode(m)).unwrap();
+    for dir in [&new, &other] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    mode(0o755);
+    assert!(!our_link(&old, &new, me), "nothing is there");
+    symlink(&other, &old).unwrap();
+    assert!(!our_link(&old, &new, me), "it leads elsewhere");
+    fs::remove_file(&old).unwrap();
+    symlink(&new, &old).unwrap();
+    assert!(our_link(&old, &new, me));
+    assert!(!our_link(&old, &new, me + 1), "somebody else made it");
+    mode(0o777);
+    assert!(!our_link(&old, &new, me), "anybody writes there");
+    fs::remove_dir_all(&new).unwrap();
+    symlink(&other, &new).unwrap();
+    assert!(!our_link(&old, &new, me), "it leads on elsewhere");
+}
+
+/// Where the rename is not one step with its link, a cut leaves none (Windows).
+#[test]
+fn whoever_starts_makes_the_link_that_is_missing() {
+    let w = at(Some(record(Step::Handed, true, 0)));
+    fs::rename(w.at("data-old"), w.at("data-new")).unwrap();
+    assert_eq!(w.mover(Shutdown::new()).new_turn(), Turn::Work);
+    assert_eq!(fs::read_link(w.at("data-old")).unwrap(), w.at("data-new"));
+}

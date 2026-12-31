@@ -36,6 +36,22 @@ pub fn the_folder(old: PathBuf, new: PathBuf) -> PathBuf {
     }
 }
 
+/// Whether `at` is the link a move leaves in the place of the old folder: made by
+/// `owner`, to `to` and nowhere else, and that a folder of theirs which nobody else
+/// may write. Anybody else's, or one to another place, is not.
+#[cfg(any(target_os = "macos", all(test, unix)))]
+pub fn our_link(at: &Path, to: &Path, owner: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let of = |p: &Path| {
+        std::fs::symlink_metadata(p)
+            .ok()
+            .filter(|m| m.uid() == owner)
+    };
+    of(at).is_some_and(|m| m.is_symlink())
+        && std::fs::read_link(at).is_ok_and(|is| is == to)
+        && of(to).is_some_and(|m| m.is_dir() && m.mode() & 0o022 == 0)
+}
+
 /// The same of a person's own folder in `parent`: it has no key, and moves when
 /// their window or session first starts under the new name (`persons_move`).
 pub fn persons(parent: &Path, name: fn(&Called) -> &'static str) -> PathBuf {

@@ -178,8 +178,10 @@ pub fn clean() -> Result<()> {
     kickstart_tray();
 
     if std::fs::symlink_metadata(cli_link(&OLD)).is_ok_and(|m| m.is_symlink()) {
-        link_cli();
-        std::fs::remove_file(cli_link(&OLD)).context("the old command")?;
+        // The old one stays until the release after this one: people have it in their
+        // hands, and in their scripts.
+        link_cli(&NEW);
+        link_cli(&OLD);
     }
     // It was in the data folder, and went along with it.
     app_gone(&OLD, &super::default_data_dir())

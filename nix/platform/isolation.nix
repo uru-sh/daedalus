@@ -83,10 +83,12 @@ let
   # guarded with the app's subnets, and the one other bridge it may sit on.
   readersOf = id: lib.attrNames (lib.filterAttrs (_: link: link.service == id) cfg.isolatedReaders);
   # An app that needs no internet has a network of its own that is closed, and
-  # none of these (own-networks/).
+  # none of these (own-networks/). What it had stays in the list, which every
+  # guard reads: else that change would start them all again, the edge too. A
+  # rule for a network that is not there holds nothing back.
   used = lib.unique (map bridgeOf (lib.concatLists (lib.attrValues cfg.ownNetworkPlan.attachments)));
-  guarded = lib.filter (g: lib.elem g.bridge used) all;
-  hasGuard = app: lib.any (g: g.app == app) guarded;
+  guarded = lib.filter (g: lib.elem g.bridge used || cfg.bridgeSubnets ? ${g.bridge}) all;
+  hasGuard = app: lib.any (g: g.app == app && lib.elem g.bridge used) all;
   all =
     lib.concatLists (
       lib.mapAttrsToList (

@@ -37,6 +37,15 @@ fn wakes(world: &World, dir: &str, id: &Identity) -> Side {
     node
 }
 
+/// The only computer goes, and the home knows it: before that, the table can
+/// still be written for it. The computer has its line a moment before the home
+/// says so.
+fn sleeps(home: &Side, node: Side) {
+    home.wait("lines", "1", 30);
+    node.kill();
+    home.wait("lines", "0", 30);
+}
+
 /// The home's record comes back from the days when a choice still waited.
 #[test]
 fn a_choice_is_nothing_once_the_app_moved() {
@@ -81,9 +90,7 @@ fn a_choice_waits_and_what_it_asked_is_asked_again() {
         // Put on another computer, at that computer.
         ("", " notes", "runs on laptop already"),
     ] {
-        node.kill();
-        // Before that, the table can still be written for it.
-        home.wait("lines", "0", 30);
+        sleeps(&home, node);
         home.tell(&format!("says {laptop}"));
         let _ = std::fs::remove_file(file(&world, "first"));
         home.tell(&format!("put notes {studio}"));
@@ -244,8 +251,7 @@ fn a_choice_changed_while_its_row_is_written_starts_nothing() {
 fn a_choice_taken_back_before_its_row_is_written_moves_nothing() {
     let (world, mut home, a, node) = two("since-second");
     let studio = on(&a, "studio");
-    node.kill();
-    home.wait("lines", "0", 30);
+    sleeps(&home, node);
     std::fs::write(file(&world, "slow"), "4").unwrap();
     home.tell(&format!("put diary {studio} plain"));
     home.tell(&format!("put notes {studio}"));

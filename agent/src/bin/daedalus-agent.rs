@@ -156,7 +156,7 @@ fn print_help() {
          outcome done|refused WORDS\n                       (home computer) a root verb's unit says how its run ended (host/lib.sh)\n  \
          redact               standard input, line by line, without the keys and passwords in it\n  \
          check-nodes FILE     (home computer) site/nodes.json against the nodes table on stdin, read-only\n  \
-         cloudflare look ACCOUNT TUNNEL FILE\n                       (home computer) what Daedalus would change at Cloudflare so that the names in\n                       FILE lead to TUNNEL; read-only, with the access key on standard input\n  \
+         cloudflare look ACCOUNT TUNNEL FILE\n                       (home computer) what Daedalus would change at Cloudflare so that the names in\n                       FILE lead to TUNNEL, one it had before; read-only, with the access key on\n                       standard input. Ends with 0: nothing, 1: something, 2: it could not tell\n  \
          access setup         (home computer) a one-time code for the first owner's browser sign-in\n  \
          access console       (home computer) a one-time code that restores an owner (recovery)\n  \
          access grants        (home computer) review or change signed grants in an SSH terminal\n  \

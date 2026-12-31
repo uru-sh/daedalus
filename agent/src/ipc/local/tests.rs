@@ -531,7 +531,7 @@ fn the_one_who_starts_a_home_is_answered_before_the_service_goes_down() {
     };
     s.home.begin();
     // Another window asks at the same moment: that ends nothing.
-    std::thread::scope(|t| t.spawn(&once).join().unwrap());
+    std::thread::scope(|t| t.spawn(once).join().unwrap());
     assert!(!s.stop.is_stopped());
     assert_eq!(once(), [false]);
     assert!(s.stop.is_stopped());

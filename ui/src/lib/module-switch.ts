@@ -3,6 +3,8 @@
 // tab and the service dialog import from here; the reads and the writes are
 // the controller's (service/web/site/switches.rs).
 
+import type { Service } from './services'
+
 /** One published hostname as the operator may move it: null keeps the host's word. */
 export type WebOverride = { label: string | null; public: boolean | null }
 
@@ -61,3 +63,9 @@ export function structuralWhy(m: Pick<ModuleSwitch, 'why'>): string {
 
 /** One account on a game server's roster (core/site/file.ts `SitePlayer`). */
 export type RosterPlayer = { name: string; uuid: string; op: boolean }
+
+/** The addresses that are this service's own. */
+export const webOf = (s: Service, sw: ModuleSwitch) =>
+  s.runs === undefined
+    ? sw.web
+    : sw.web.filter((w) => w.name === (s.web ?? s.id) || s.runs?.includes(w.name))

@@ -24,7 +24,7 @@ import type { Owner, Run } from '../host/controller/generated'
 import { isServiceTab, type ServiceTab } from '../lib/app-items'
 import { notYet } from '../lib/folders'
 import { known } from '../lib/known'
-import type { ModuleSwitch } from '../lib/module-switch'
+import { type ModuleSwitch, webOf } from '../lib/module-switch'
 import { isDrawn, moduleById } from '../lib/modules/registry'
 import { servicesOf } from '../lib/places'
 import { SERVICES, type Service } from '../lib/services'
@@ -288,12 +288,6 @@ const isOf = (r: Run, s: Service): boolean =>
   r.owner?.kind === 'module' &&
   r.owner.id === s.module &&
   (s.runs === undefined || s.runs.some((c) => (r.container ?? r.id).includes(c)))
-
-/** The addresses that are this service's own. */
-const webOf = (s: Service, sw: ModuleSwitch) =>
-  s.runs === undefined
-    ? sw.web
-    : sw.web.filter((w) => w.name === (s.web ?? s.id) || s.runs?.includes(w.name))
 
 function Waits({ page }: { page: string }) {
   const [category = '', tab = ''] = page.split('/')

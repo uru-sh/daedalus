@@ -81,6 +81,7 @@ export function PageHead({
             everything && 'min-h-[1lh]',
             'mt-2 flex min-w-0 max-w-[44rem] flex-wrap items-center gap-x-2 text-pretty text-state text-muted-foreground',
             // A state in two lines has its dot at the first.
+            either('empty:hidden', ''),
             '[&_span>span:empty:first-child]:mt-[calc((1lh-0.5rem)/2)] [&_span>span:empty:first-child]:self-start',
           )}
         >

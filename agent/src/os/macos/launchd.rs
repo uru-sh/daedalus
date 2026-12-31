@@ -80,7 +80,7 @@ pub fn run_service() -> Result<()> {
     let stop = Shutdown::new();
     let relay = stop.clone();
     super::on_interrupt(move || relay.stop());
-    if !crate::node::moving::my_turn(&stop) {
+    if !crate::service::my_turn(&stop) {
         return Ok(());
     }
     if is_root() {
@@ -196,7 +196,7 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
         "install runs from inside the app (open it, or use install.sh): \
          this binary is not inside one",
     )?;
-    crate::node::moving::may_install()?;
+    crate::service::may_install()?;
     crate::remove::begin_install(None)?;
     let sudo = sudo_user()?;
     let app = opts.installer_uid.map(|uid| (uid, account_of_uid(uid)));

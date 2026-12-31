@@ -24,9 +24,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context, Result};
+use daedalus_core::time::unix;
 use serde::{Deserialize, Serialize};
 
-use super::one_folder;
+use crate::core::moving::{one_folder, Hands, Places};
 use crate::util::{power_cut, write_atomic, Access, Shutdown};
 
 /// How often one release is tried before it is left alone.
@@ -69,23 +70,6 @@ struct Answer {
     works: bool,
 }
 
-pub fn now() -> u64 {
-    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    since.map_or(0, |d| d.as_secs())
-}
-
-/// Where everything is.
-#[derive(Clone, Debug)]
-pub struct Places {
-    /// The data under the old name, and under the new one.
-    pub old: PathBuf,
-    pub new: PathBuf,
-    /// The new program's folder, where the records are.
-    pub records: PathBuf,
-    /// An open file keeps its folder from being renamed (Windows).
-    pub open_blocks: bool,
-}
-
 pub struct Times {
     /// The new service has this long to say its version.
     pub says: Duration,
@@ -105,30 +89,6 @@ impl Default for Times {
             look: Duration::from_millis(500),
         }
     }
-}
-
-/// What a system does for it. Each may be asked again after a cut.
-pub trait Hands {
-    /// The new program's folder, where the records go too: root's alone.
-    fn folder(&mut self) -> Result<()>;
-    /// The new program in its place, its service registered and started anew.
-    fn put(&mut self) -> Result<()>;
-    /// The new service stopped. It stays registered.
-    fn stop_new(&mut self) -> Result<()>;
-    /// The new service and its program gone.
-    fn off(&mut self) -> Result<()>;
-    /// The old service is registered.
-    fn old_there(&self) -> bool;
-    /// Every app stopped, and none starts before a service starts it.
-    fn rest(&mut self) -> Result<(), String>;
-    /// The settings in the words the old one reads, by the new one.
-    fn words_back(&mut self) -> Result<()>;
-    /// The lock of whoever works, if it is free.
-    fn lock(&mut self) -> io::Result<Option<std::fs::File>>;
-    /// `at` a link to the folder `to`.
-    fn link(&mut self, to: &Path, at: &Path) -> io::Result<()>;
-    /// The old service, program and window gone, the new window there.
-    fn clean(&mut self) -> Result<()>;
 }
 
 /// What a start does next.
@@ -198,7 +158,7 @@ impl<H: Hands> Mover<H> {
     fn keep(&self, r: &Record, step: Step) -> Result<Record> {
         let r = Record {
             step,
-            at: now(),
+            at: unix().as_secs(),
             ..r.clone()
         };
         let text = serde_json::to_vec_pretty(&r)?;

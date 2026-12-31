@@ -94,7 +94,7 @@ let
             AGENT = "${moving}/bin/daedalus-agent";
             PLAN = plan;
             JUDGE = ./judge.sh;
-            REGISTRY = "${lib.getExe' pkgs.distribution "registry"} serve ${registry}";
+            REGISTRY = "${pkgs.distribution}/bin/registry serve ${registry}";
             PUSH = "${pkgs.skopeo}/bin/${images.plain.push}";
             CURL = lib.getExe pkgs.curl;
           }

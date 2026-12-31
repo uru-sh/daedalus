@@ -7,7 +7,6 @@
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -19,8 +18,7 @@ use super::launchd::{
 };
 use super::leaving::{bootout, windows_and_claude};
 use crate::called::{Called, NEW, OLD};
-use crate::node::moving::{Hands, Places};
-use crate::node::update::remove;
+use crate::core::moving::{Hands, Places};
 
 pub fn places() -> Places {
     Places {
@@ -42,7 +40,10 @@ pub fn window() -> PathBuf {
     bundle::tray_exe(&bundle::canonical_of(&NEW))
 }
 
-pub struct System;
+pub struct System {
+    /// Every app stopped, and none starts before a service starts it.
+    pub rest: fn() -> Result<(), String>,
+}
 
 fn ended(c: &Called) -> Result<()> {
     bootout(&daemon_target(c)).map_err(anyhow::Error::msg)
@@ -73,16 +74,14 @@ impl Hands for System {
     fn old_there(&self) -> bool {
         daemon_plist_of(&OLD).exists()
     }
+
     fn rest(&mut self) -> Result<(), String> {
-        crate::node::containers::pause()
+        (self.rest)()
     }
 
     fn words_back(&mut self) -> Result<()> {
-        let mut cmd = Command::new(bundle::service_exe(&bundle::canonical_of(&NEW)));
-        cmd.args(["moving", "back"]);
-        crate::exec::stdout_or(cmd, Duration::from_secs(60), crate::exec::Text::Lossy)
-            .map(drop)
-            .map_err(|e| anyhow::anyhow!("the settings in the words of before: {e}"))
+        let new = bundle::service_exe(&bundle::canonical_of(&NEW));
+        crate::exec::asked(&new, &["moving", "back"], Duration::from_secs(60)).map(drop)
     }
 
     fn lock(&mut self) -> io::Result<Option<File>> {
@@ -147,7 +146,12 @@ fn file_gone(file: &Path) -> Result<()> {
 fn app_gone(c: &Called, folder: &Path) -> Result<()> {
     for name in [".update".to_string(), bundle::app_name(c)] {
         let at = folder.join(name);
-        remove(&at).with_context(|| format!("removing {}", at.display()))?;
+        match std::fs::remove_dir_all(&at) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                return Err(e).with_context(|| format!("removing {}", at.display()))
+            }
+            _ => {}
+        }
     }
     Ok(())
 }

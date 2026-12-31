@@ -6,7 +6,6 @@
 use std::fs::File;
 use std::io;
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -17,7 +16,7 @@ use super::systemd::{
     user_systemctl,
 };
 use crate::called::{Called, NEW, OLD};
-use crate::node::moving::{Hands, Places};
+use crate::core::moving::{Hands, Places};
 use crate::util::power_cut;
 
 pub fn places() -> Places {
@@ -33,23 +32,26 @@ pub fn window() -> std::path::PathBuf {
     install_dir(&NEW).join(NEW.window)
 }
 
-pub struct System;
+pub struct System {
+    /// Every app stopped, and none starts before a service starts it.
+    pub rest: fn() -> Result<(), String>,
+}
 
 /// `exe moving <word>`, outside the service.
 fn outside(c: &Called, word: &str) -> Result<()> {
     let run = crate::exec::locate("systemd-run").context("no systemd-run on this machine")?;
-    let mut cmd = Command::new(run);
-    cmd.args(["--quiet", "--wait", "--collect", "--pipe"])
-        .arg(install_dir(c).join(c.service))
-        .args(["moving", word]);
-    ran(cmd)
-}
-
-fn ran(cmd: Command) -> Result<()> {
-    let what = format!("{cmd:?}");
-    crate::exec::stdout_or(cmd, Duration::from_secs(120), crate::exec::Text::Lossy)
-        .map(drop)
-        .map_err(|e| anyhow::anyhow!("{what}: {e}"))
+    let program = install_dir(c).join(c.service);
+    let program = program.to_string_lossy();
+    let args = [
+        "--quiet",
+        "--wait",
+        "--collect",
+        "--pipe",
+        &program,
+        "moving",
+        word,
+    ];
+    crate::exec::asked(&run, &args, Duration::from_secs(120)).map(drop)
 }
 
 impl Hands for System {
@@ -72,14 +74,14 @@ impl Hands for System {
     fn old_there(&self) -> bool {
         service_path(&OLD).exists()
     }
+
     fn rest(&mut self) -> Result<(), String> {
-        crate::node::containers::pause()
+        (self.rest)()
     }
 
     fn words_back(&mut self) -> Result<()> {
-        let mut cmd = Command::new(install_dir(&NEW).join(NEW.service));
-        cmd.args(["moving", "back"]);
-        ran(cmd)
+        let new = install_dir(&NEW).join(NEW.service);
+        crate::exec::asked(&new, &["moving", "back"], Duration::from_secs(60)).map(drop)
     }
 
     fn lock(&mut self) -> io::Result<Option<File>> {

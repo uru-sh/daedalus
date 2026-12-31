@@ -96,9 +96,16 @@ fn a_manifest_signed_by_openssl_holds() {
     verify_manifest(br#"{"product":"daedalus-agent"}"#, &sig, &[key]).unwrap();
 }
 
+type Asset = (&'static str, &'static str, &'static str);
+/// Every file of a release, the window's too when asked.
+fn files(optional: bool) -> impl Iterator<Item = &'static Asset> {
+    let more: &[_] = if optional { words().optional } else { &[] };
+    words().assets.iter().chain(more)
+}
+
 #[test]
 fn every_asset_has_a_target_and_a_local_name() {
-    for (target, remote, local) in words().assets.iter().chain(words().optional) {
+    for (target, remote, local) in files(true) {
         assert!(!target.is_empty() && !remote.is_empty() && !local.is_empty());
         assert!(remote.contains(target), "{remote} is named for {target}");
         assert!(!local.contains('/') && !local.contains('\\'));
@@ -110,10 +117,7 @@ fn every_asset_has_a_target_and_a_local_name() {
 fn manifest(version: &str, optional: bool, bytes: &[u8]) -> Manifest {
     use sha2::Digest;
     let sha = hex::encode(sha2::Sha256::digest(bytes));
-    let entries = words()
-        .assets
-        .iter()
-        .chain(if optional { words().optional } else { &[] })
+    let entries = files(optional)
         .map(|(target, name, local)| ManifestAsset {
             target: target.to_string(),
             role: role_of(local).into(),
@@ -165,10 +169,8 @@ fn the_manifest_decides_the_version_the_target_and_the_files() {
         .iter()
         .all(|a| a.size == 3 && a.url.starts_with("https://x/")));
     // Not installed here: only the required ones.
-    assert_eq!(
-        pick(&m, &listed(&m), false).unwrap().1.len(),
-        words().assets.len()
-    );
+    let got = pick(&m, &listed(&m), false).unwrap().1;
+    assert_eq!(got.len(), files(false).count());
     // Listed under another tag than it says (an old release re-published
     // as a new one), or a version that is not its tag's.
     let r = ApiRelease {
@@ -480,12 +482,7 @@ fn staged_in(dir: &Path) -> Staged {
         (target, new)
     };
     Staged {
-        files: words()
-            .assets
-            .iter()
-            .chain(words().optional)
-            .map(both)
-            .collect(),
+        files: files(true).map(both).collect(),
     }
 }
 
@@ -495,12 +492,7 @@ fn a_power_cut_at_any_step_of_an_update_leaves_a_service_to_start() {
     let dir = std::env::temp_dir().join(format!("daedalus-swap-cut-{}", std::process::id()));
     let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
     let service = words().assets[0].2;
-    let all: Vec<&str> = words()
-        .assets
-        .iter()
-        .chain(words().optional)
-        .map(|(_, _, local)| *local)
-        .collect();
+    let all: Vec<&str> = files(true).map(|(_, _, local)| *local).collect();
     let run = |what: &str, at: usize| {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--ignored", "--exact", "--nocapture"])

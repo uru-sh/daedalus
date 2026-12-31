@@ -75,7 +75,7 @@ fn serve_under_scm() -> Result<()> {
     };
 
     report(ServiceState::Running, 0);
-    if !crate::node::moving::my_turn(&stop) {
+    if !crate::service::my_turn(&stop) {
         report(ServiceState::Stopped, 0);
         return Ok(());
     }
@@ -138,7 +138,7 @@ fn installed_exe() -> Result<std::path::PathBuf> {
 pub fn install(cfg: &Config) -> Result<()> {
     let c = mine();
     let exe = installed_exe()?;
-    crate::node::moving::may_install()?;
+    crate::service::may_install()?;
     let service = register(c)?;
 
     let path = config::write_for_install(cfg)?;
@@ -338,13 +338,19 @@ pub fn interactive_user() -> bool {
 /// on the new binary (Claude runs on in its detached jobs). A tray in
 /// another session comes back at its user's next logon.
 pub fn restart_desktop_side() {
-    kill_trays(mine());
-    std::thread::sleep(Duration::from_secs(1));
-    match launch_tray_or_session() {
+    match tray_anew(mine()) {
         Ok(()) => tracing::info!("tray restarted on the new version"),
         Err(e) => tracing::info!(error = format!("{e:#}"), "tray not restarted"),
     }
 }
+
+/// The trays of `c` ended, and the console user's of this program started.
+pub(super) fn tray_anew(c: &Called) -> Result<()> {
+    kill_trays(c);
+    std::thread::sleep(Duration::from_secs(1));
+    launch_tray_or_session()
+}
+
 /// The service restarts a tray that stopped reporting.
 pub use super::leaving::Leaving;
 pub const WATCHES_TRAY: bool = true;

@@ -14,14 +14,14 @@ mod steps;
 #[cfg(all(test, target_os = "linux"))]
 mod tests;
 
-pub use steps::{Hands, Mover, Places, Times, Turn};
+use steps::{Mover, Times, Turn};
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
 
-use crate::called::{mine, Called, NEW, OLD};
+use crate::called::mine;
 use crate::core::config::Config;
 use crate::core::paths;
 use crate::core::shared::Shared;
@@ -42,34 +42,6 @@ const LOOK: Duration = Duration::from_secs(600);
 const STEADY: Duration = Duration::from_secs(10);
 
 // ── where things are ──────────────────────────────────────────────────────
-
-/// The folder with everything on this computer in it: under the new name if it
-/// is there, else under the old one. A new one without a key never hides an old
-/// one that has it. With neither, it is the asker's own.
-pub fn one_folder(old: PathBuf, new: PathBuf) -> PathBuf {
-    let keyed = |dir: &Path| dir.join("identity.key").exists();
-    let new_one = match (old.is_dir(), new.is_dir()) {
-        (true, true) => keyed(&new) || !keyed(&old),
-        (false, false) => mine().is_new(),
-        (_, is) => is,
-    };
-    if new_one {
-        new
-    } else {
-        old
-    }
-}
-
-/// The same of a person's own folder in `parent`: it has no key, and moves when
-/// their window or session first starts under the new name (`persons_move`).
-pub fn persons(parent: &Path, name: fn(&Called) -> &'static str) -> PathBuf {
-    let (old, new) = (parent.join(name(&OLD)), parent.join(name(&NEW)));
-    if new.is_dir() || (mine().is_new() && !old.is_dir()) {
-        new
-    } else {
-        old
-    }
-}
 
 /// The person's folders under the new name, a link in their place. One that is
 /// in use stays, and is tried at the next start.
@@ -97,7 +69,10 @@ pub fn again(exe: PathBuf) -> PathBuf {
 }
 
 fn mover(stop: Shutdown) -> Mover<System> {
-    Mover::new(crate::os::moving::places(), Times::default(), System, stop)
+    let hands = System {
+        rest: crate::node::containers::pause,
+    };
+    Mover::new(crate::os::moving::places(), Times::default(), hands, stop)
 }
 
 /// Not the installed service: a development run, or a server nix built.
@@ -150,7 +125,7 @@ pub fn go(cfg: &Config, shared: &Shared) -> Result<(), Duration> {
     if let Some((tries, why)) = r.as_ref().and_then(|r| Some((r.tries, r.why.as_ref()?))) {
         tracing::warn!(tries, why, "going to the new name did not work");
     }
-    let rest = rest_of(r.as_ref(), steps::now()).ok_or(Duration::MAX)?;
+    let rest = rest_of(r.as_ref(), daedalus_core::time::unix().as_secs()).ok_or(Duration::MAX)?;
     // What it goes back to is this version, once that has proved itself; and what
     // the new one is to reach is a home that this one does.
     let home = LinkKeys::of(cfg).paired() || shared.link.keys().0.paired();

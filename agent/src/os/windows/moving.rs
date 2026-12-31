@@ -7,7 +7,6 @@
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -16,11 +15,11 @@ use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
 use super::leaving::{listed, service_gone, stopped, unlisted};
 use super::service::{
-    install_dir, kill_trays, launch_tray_or_session, register, start_menu_ensure, start_menu_entry,
-    tray_register, window_file,
+    install_dir, register, start_menu_ensure, start_menu_entry, tray_anew, tray_register,
+    window_file,
 };
 use crate::called::{Called, NEW, OLD};
-use crate::node::moving::{Hands, Places};
+use crate::core::moving::{Hands, Places};
 
 pub fn places() -> Places {
     Places {
@@ -35,7 +34,10 @@ pub fn window() -> PathBuf {
     install_dir(&NEW).join(window_file(&NEW))
 }
 
-pub struct System;
+pub struct System {
+    /// Every app stopped, and none starts before a service starts it.
+    pub rest: fn() -> Result<(), String>,
+}
 
 impl Hands for System {
     fn folder(&mut self) -> Result<()> {
@@ -62,16 +64,14 @@ impl Hands for System {
                 .is_ok()
         })
     }
+
     fn rest(&mut self) -> Result<(), String> {
-        crate::node::containers::pause()
+        (self.rest)()
     }
 
     fn words_back(&mut self) -> Result<()> {
-        let mut cmd = Command::new(install_dir(&NEW).join(Called::file(NEW.service)));
-        cmd.args(["moving", "back"]);
-        crate::exec::stdout_or(cmd, Duration::from_secs(60), crate::exec::Text::Lossy)
-            .map(drop)
-            .map_err(|e| anyhow::anyhow!("the settings in the words of before: {e}"))
+        let new = install_dir(&NEW).join(Called::file(NEW.service));
+        crate::exec::asked(&new, &["moving", "back"], Duration::from_secs(60)).map(drop)
     }
 
     fn lock(&mut self) -> io::Result<Option<File>> {
@@ -146,9 +146,7 @@ pub fn clean() -> Result<()> {
     // Whoever signs in from now on has the new window; who is there now, at once.
     if listed(&OLD) {
         tray_register(&NEW, &window())?;
-        kill_trays(&OLD);
-        std::thread::sleep(Duration::from_secs(1));
-        if let Err(e) = launch_tray_or_session() {
+        if let Err(e) = tray_anew(&OLD) {
             tracing::info!(error = %format!("{e:#}"), "the new window starts at the next logon");
         }
         unlisted(&OLD).map_err(anyhow::Error::msg)?;

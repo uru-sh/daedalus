@@ -2,7 +2,8 @@
 //! for the places, and this test for the service manager, which starts what is
 //! registered, starts it again when it ends, and cuts the power.
 
-use super::steps::{Hands, Mover, Places, Record, Step, Times, Turn, TRIES};
+use super::steps::{Mover, Record, Step, Times, Turn, TRIES};
+use crate::core::moving::{one_folder, Hands, Places};
 use crate::util::{Shutdown, CUT_AT};
 use anyhow::{bail, Result};
 use std::fs::{self, File};
@@ -85,7 +86,7 @@ impl World {
         self.mover(Shutdown::new()).record()
     }
     fn folder(&self) -> PathBuf {
-        super::one_folder(self.at("data-old"), self.at("data-new"))
+        one_folder(self.at("data-old"), self.at("data-new"))
     }
 }
 
@@ -195,7 +196,7 @@ fn work(w: &World, who: &str) -> (File, File) {
 /// The other processes of the tests below: `old` and `new`, in the pretend
 /// computer they are told.
 #[test]
-#[ignore = "run by the tests of the move"]
+#[ignore = "run by the_power_may_go_at_any_step_of_a_move"]
 fn a_process_of_the_computer() {
     let w = World(std::env::var("MOVE_WORLD").unwrap().into());
     let cut = std::env::var("MOVE_CUT").unwrap().parse().unwrap();
@@ -520,7 +521,7 @@ fn the_folder_with_the_key_is_the_folder() {
     let dir = std::env::temp_dir().join(format!("uru-one-folder-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let (old, new) = (dir.join("old"), dir.join("new"));
-    let one = || super::one_folder(old.clone(), new.clone());
+    let one = || one_folder(old.clone(), new.clone());
     fs::create_dir_all(&old).unwrap();
     assert_eq!(one(), old);
     // One somebody made does not hide the one with the key.
@@ -555,7 +556,7 @@ fn turn_of_the_new(step: Option<Step>, so: impl Fn(&World), then: impl Fn(&World
             step,
             version: crate::VERSION.into(),
             tries: 0,
-            at: super::steps::now(),
+            at: 0,
             begun: false,
             home: false,
             why: None,

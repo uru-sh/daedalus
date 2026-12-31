@@ -59,7 +59,7 @@ use crate::called::{Called, NEW, OLD};
 /// `C:\ProgramData\daedalus-agent`, or the new one; beside the binary, in `data\`, on a
 /// machine without `ProgramData` in its environment.
 pub fn default_data_dir() -> PathBuf {
-    crate::node::moving::one_folder(data_of(&OLD), data_of(&NEW))
+    crate::core::moving::one_folder(data_of(&OLD), data_of(&NEW))
 }
 
 pub fn data_of(c: &Called) -> PathBuf {
@@ -107,7 +107,7 @@ pub fn user_state_dir() -> Option<PathBuf> {
         return None;
     }
     std::env::var_os("LOCALAPPDATA")
-        .map(|d| crate::node::moving::persons(&PathBuf::from(d), |c| c.folder))
+        .map(|d| crate::core::moving::persons(&PathBuf::from(d), |c| c.folder))
 }
 
 // ── the status page's port ────────────────────────────────────────────────

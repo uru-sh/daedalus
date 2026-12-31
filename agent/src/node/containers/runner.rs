@@ -434,12 +434,11 @@ impl<M: Machine> Containers<M> {
         let ours = |labels: &Option<BTreeMap<String, String>>| {
             (labels.as_ref()).is_some_and(|l| l.get(other.machine).is_some_and(|m| m == machine))
         };
-        let (gone, stay) = std::mem::take(all).into_iter().partition(|c| {
+        let (gone, stay): (Vec<_>, _) = std::mem::take(all).into_iter().partition(|c| {
             let name = c.names.first().map_or("", String::as_str);
             ours(&c.labels) || (c.state == "storage" && name.starts_with(other.first))
         });
         *all = stay;
-        let gone: Vec<Listed> = gone;
         for name in gone.iter().filter_map(|c| c.names.first()) {
             self.remove(name)?;
         }
@@ -500,10 +499,8 @@ impl<M: Machine> Containers<M> {
     fn networks(&mut self, machine: &str) -> Result<BTreeMap<String, bool>, String> {
         let mut all = BTreeMap::new();
         for n in self.listed_networks()? {
-            let has = |word| {
-                let l = n.labels.as_ref();
-                l.is_some_and(|l| l.get(word).is_some_and(|m| m == machine))
-            };
+            let on = n.labels.unwrap_or_default();
+            let has = |word| on.get(word).is_some_and(|m| m == machine);
             if has(render::other_words().machine) {
                 self.podman(&["network", "rm", &n.name])?;
                 continue;

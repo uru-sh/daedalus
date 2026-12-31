@@ -292,7 +292,8 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
             Ok(()) => {
                 shared.update.set_restart_pending();
                 tracing::info!("exiting: the next start hands over to the new name");
-                std::thread::sleep(Duration::from_secs(2));
+                // A moment for the log.
+                stop.wait(Duration::from_secs(2));
                 std::process::exit(3);
             }
             Err(again) => again,

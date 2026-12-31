@@ -6,7 +6,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 OLD, NEW = "daedalus-agent", "uru"
-BOARD = "/var/lib/uru-apps/apps/board/rows"
+# What the app wrote.
+ROWS = "/var/lib/uru-apps/*/board/rows/rows"
 machines = []
 
 
@@ -54,7 +55,7 @@ def off(m, limit):
 # What a computer is, before and after.
 FACTS = (
     "cd {data}; sha256sum <identity.key; stat -c '%a %u' identity.key; sha256sum <config.toml;"
-    " cat session.json; sha256sum <" + f"{BOARD}/rows"
+    f" cat session.json; cat {ROWS} | sha256sum"
 )
 
 def prepared():
@@ -74,7 +75,7 @@ def prepared():
         first.wait_until_succeeds("timeout 5 daedalus-agent status >/dev/null 2>&1", timeout=60)
         first.succeed("daedalus-agent containers on 2>&1")
         print(first.succeed(f"daedalus-agent containers apply {PLAN} 2>&1"))
-        first.wait_until_succeeds(f"test -s {BOARD}/rows", timeout=120)
+        first.wait_until_succeeds(f"test -s {ROWS}", timeout=120)
         first.wait_until_succeeds("daedalus-agent containers status | grep -E '\"running\": *true'", timeout=120)
         conmons = first.succeed("pgrep -xc conmon").strip()
         facts = first.succeed(FACTS.format(data=f"/var/lib/{OLD}"))

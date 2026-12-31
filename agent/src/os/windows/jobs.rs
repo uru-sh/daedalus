@@ -295,7 +295,7 @@ pub fn stop_every_users_jobs() {
     };
     for p in profiles.flatten() {
         let local = p.path().join("AppData").join("Local");
-        let jobs = crate::node::moving::persons(&local, |c| c.folder).join("jobs");
+        let jobs = crate::core::moving::persons(&local, |c| c.folder).join("jobs");
         let Ok(entries) = std::fs::read_dir(&jobs) else {
             continue;
         };

@@ -72,8 +72,9 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - Delete what speaks to agents of before 0.52 or moves their files: every `before.rs`, `plan/src/older.rs`, `src/node/moved.rs`, `../ui/src/lib/before.ts`, their tests and the lab's `older` set. Waits for: 2027-02-01. Since: 2026-12-29.
   Only when every computer and every phone runs 0.52 or newer (Computers › Updates). What each holds and who calls it:
   `core/src/net/SPEC.md`, Agents 0.50 and 0.51. The action `roles.list` can then get its word too.
-- Delete the move to the new name: `src/node/moving/`, the three `src/os/*/moving.rs`, `names/src/called.rs` with
-  every `OLD`, and the second reading of the old labels in `core/src/who.rs`, `people/src/recovery.rs` and
-  `store/src/ownership/mcp/witness.rs`. Waits for: the release after the one with `ON: true`. Since: 2026-12-30.
-  Before it: every computer goes by `uru`, and the owner has made a new recovery key and said so. A computer
-  that moved has a link at its old place: `uninstall` must go on knowing it.
+- Delete the move to the new name, with what is listed below. Waits for: 2027-02-15. Since: 2026-12-30.
+  It is `src/node/moving/`, `src/core/moving.rs`, the three `src/os/*/moving.rs`, `names/src/called.rs` with every
+  `OLD`, and the second reading of the old labels in `core/src/who.rs`, `people/src/recovery.rs` and
+  `store/src/ownership/mcp/witness.rs`. Only in the release after the one with `ON: true`, when every computer
+  goes by `uru` and the owner has made a new recovery key and said so. A computer that moved has a link at
+  its old place: `uninstall` must go on knowing it.

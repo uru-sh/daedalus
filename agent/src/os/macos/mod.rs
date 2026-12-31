@@ -52,7 +52,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use crate::called::{Called, NEW, OLD};
-use crate::node::moving::persons;
+use crate::core::moving::persons;
 /// One command's stdout, as text; empty when it fails. For the quick
 /// facts (`sw_vers`, `sysctl`, `scutil`, `route`, `ifconfig`), which
 /// answer at once.
@@ -70,7 +70,7 @@ fn stdout_of(cmd: &str, args: &[&str]) -> String {
 // ── paths ─────────────────────────────────────────────────────────────────
 
 pub fn default_data_dir() -> PathBuf {
-    crate::node::moving::one_folder(data_of(&OLD), data_of(&NEW))
+    crate::core::moving::one_folder(data_of(&OLD), data_of(&NEW))
 }
 
 /// The folder of one side: the app is in it.

@@ -59,6 +59,8 @@
 //!   elsewhere (`TRAY_OWNS_SESSION`); the rest of it is app/src/os/.
 
 #[cfg(unix)]
+mod exchange;
+#[cfg(unix)]
 mod unix;
 
 #[cfg(windows)]
@@ -83,9 +85,9 @@ compile_error!("daedalus-agent builds for Windows, macOS and Linux");
 pub use imp::{default_data_dir, user_log_dir, user_state_dir};
 // going to the new name (node/moving/)
 #[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
-pub use self::unix::exchange;
+pub use self::exchange::exchange;
 #[cfg(unix)]
-pub use self::unix::rename_and_link;
+pub use self::exchange::rename_and_link;
 #[cfg(windows)]
 pub use imp::rename_and_link;
 pub use imp::{moving, person_folders};

@@ -10,6 +10,7 @@ pub mod facts;
 pub mod home;
 pub mod logging;
 pub mod logring;
+pub mod moving;
 pub mod paths;
 pub mod role;
 pub mod shared;

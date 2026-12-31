@@ -69,7 +69,7 @@ fn read_line(path: impl AsRef<Path>) -> Option<String> {
 
 /// Root's, like the service: `/var/lib/daedalus-agent`, or the new one.
 pub fn default_data_dir() -> PathBuf {
-    crate::node::moving::one_folder(data_of(&OLD), data_of(&NEW))
+    crate::core::moving::one_folder(data_of(&OLD), data_of(&NEW))
 }
 
 pub fn data_of(c: &Called) -> PathBuf {
@@ -81,7 +81,7 @@ pub fn data_of(c: &Called) -> PathBuf {
 /// Under `DAEDALUS_AGENT_DATA_DIR` — a development run — None, so they
 /// write beside the service's logs in the moved directory.
 pub fn user_log_dir() -> Option<PathBuf> {
-    Some(crate::node::moving::persons(&state_home()?, |c| c.service))
+    Some(crate::core::moving::persons(&state_home()?, |c| c.service))
 }
 
 /// A person's own folders, each as it was and as it is to be.

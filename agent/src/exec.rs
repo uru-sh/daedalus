@@ -29,6 +29,7 @@
 //! reader tells "not installed" from "failed".
 
 use std::io::Read;
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -182,6 +183,14 @@ pub fn stdout_or(cmd: Command, deadline: Duration, text: Text) -> Result<String,
         (0, stdout, _) => Ok(stdout),
         (code, _, first) => Err(Failed::Exit(code, first)),
     }
+}
+
+/// A program asked for one thing: its stdout, or the command with why not.
+pub fn asked(program: &Path, args: &[&str], deadline: Duration) -> anyhow::Result<String> {
+    let mut cmd = Command::new(program);
+    cmd.args(args);
+    stdout_or(cmd, deadline, Text::Lossy)
+        .map_err(|e| anyhow::anyhow!("{} {}: {e}", program.display(), args.join(" ")))
 }
 
 /// A command's whole stdout and its exit code, whatever the code — for the

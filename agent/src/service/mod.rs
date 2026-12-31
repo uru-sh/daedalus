@@ -47,6 +47,7 @@ use crate::node::update;
 use crate::os;
 use crate::util::Shutdown;
 
+pub use crate::node::moving::{may_install, my_turn};
 #[cfg(feature = "controller")]
 pub use controller::{start_controller, ControllerDoors, ControllerStart};
 pub use hold::HoldKeeper;

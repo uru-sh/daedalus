@@ -27,7 +27,9 @@
 //! **A connection** is two threads, one each way, copying until the end of
 //! their side: an end (FIN) from the app closes the box's side for writing
 //! and the answers keep coming, and the other way round; an error either
-//! way ends both. At most `MAX_CONNECTIONS` at once; one more is `503`.
+//! way ends both. **An end the box did not say reaches the app as a reset**,
+//! never as an end: what it got is not all of it, and nothing else tells it
+//! so. At most `MAX_CONNECTIONS` at once; one more is `503`.
 //! `stop` shuts every socket and joins every thread; a tunnel that stops
 //! ends its connections by itself (their reads fail).
 //!
@@ -51,6 +53,9 @@ use daedalus_core::ipc::deadline::{Deadline, Watchdog};
 use daedalus_core::net::Sock as Visit;
 use daedalus_core::tunnel::{Stream, Tunnel};
 use daedalus_core::util::LockExt;
+
+mod cut;
+use cut::{ToApp, CUT_LOOK};
 
 /// The longest request head taken, its end included.
 pub const HEAD_CAP: usize = 8 * 1024;
@@ -159,9 +164,13 @@ struct Conns {
 
 /// A connection's sockets, kept to shut them from outside its threads.
 struct Conn {
-    client: TcpStream,
+    client: Visit,
     /// The box's side, once dialled.
     remote: Option<Box<dyn Remote>>,
+    /// The box said goodbye, and the app was told: it has everything.
+    whole: bool,
+    /// Shut from here, or by an error.
+    cut: bool,
 }
 
 /// 32 hex characters from the system's random source.
@@ -237,7 +246,7 @@ impl Proxy {
     /// takes: stop the tunnel first (`Node::stop` does), and it fails at once.
     pub fn stop(&self) {
         self.shared.stopped.store(true, Ordering::SeqCst);
-        for c in self.shared.conns.lock_ok().open.values() {
+        for c in self.shared.conns.lock_ok().open.values_mut() {
             c.shut();
         }
         if let Some(acceptor) = self.acceptor.lock_ok().take() {
@@ -273,8 +282,16 @@ impl Drop for Proxy {
 }
 
 impl Conn {
-    fn shut(&self) {
-        let _ = self.client.shutdown(Shutdown::Both);
+    /// End it now. An app that does not have everything is not told
+    /// goodbye: its socket ends with a reset, once both threads let go of it.
+    fn shut(&mut self) {
+        self.cut = true;
+        if self.whole {
+            let _ = self.client.shutdown(Shutdown::Both);
+        } else {
+            self.client.hang_up();
+            let _ = self.client.shutdown(Shutdown::Read);
+        }
         if let Some(r) = &self.remote {
             r.shutdown(Shutdown::Both);
         }
@@ -355,8 +372,10 @@ fn serve(shared: &Arc<Shared>, mut client: TcpStream) {
         conns.open.insert(
             id,
             Conn {
-                client: kept,
+                client: kept.into(),
                 remote: None,
+                whole: false,
+                cut: false,
             },
         );
         conns.threads.push(thread);
@@ -648,7 +667,7 @@ fn copy<R: Read + ?Sized, W: Write + ?Sized>(from: &mut R, to: &mut W) -> bool {
 /// Shut both sides of a connection, from either of its threads: the other
 /// one's read ends.
 fn sever(shared: &Shared, id: u64) {
-    if let Some(c) = shared.conns.lock_ok().open.get(&id) {
+    if let Some(c) = shared.conns.lock_ok().open.get_mut(&id) {
         c.shut();
     }
 }
@@ -663,11 +682,11 @@ fn pump(
     mut remote: Box<dyn Remote>,
     early: &[u8],
 ) {
-    // No timeout from here: an app that reads slowly is waited for, and
-    // `stop` is what ends a connection that hangs.
-    let _ = client.set_write_timeout(None);
+    // No deadline from here: an app that reads slowly is waited for
+    // (`ToApp`), and `stop` is what ends a connection that hangs.
+    let _ = client.set_write_timeout(Some(CUT_LOOK));
     let _ = client.set_read_timeout(None);
-    let (Ok(mut down_client), Ok(mut down_remote)) = (client.try_clone(), remote.another()) else {
+    let (Ok(down_client), Ok(mut down_remote)) = (client.try_clone(), remote.another()) else {
         sever(shared, id);
         return;
     };
@@ -676,8 +695,13 @@ fn pump(
         std::thread::Builder::new()
             .name("proxy-down".into())
             .spawn(move || {
-                if copy(&mut *down_remote, &mut down_client) {
-                    let _ = down_client.shutdown(Shutdown::Write);
+                let mut app = ToApp {
+                    client: down_client,
+                    shared: &shared,
+                    id,
+                };
+                if copy(&mut *down_remote, &mut app) {
+                    app.goodbye();
                 } else {
                     sever(&shared, id);
                 }
@@ -819,7 +843,7 @@ mod tests {
     }
 
     /// CONNECT with the credential; the stream once the proxy said 200.
-    fn connected(p: &Proxy, authority: &str) -> TcpStream {
+    pub(super) fn connected(p: &Proxy, authority: &str) -> TcpStream {
         let mut s = client(p);
         s.write_all(
             format!(
@@ -854,7 +878,19 @@ mod tests {
         got
     }
 
-    fn until(what: &str, f: impl Fn() -> bool) {
+    /// All of `sent` came back, and nothing else: how long it is and where it
+    /// first differs, when not.
+    fn whole(got: &[u8], sent: &[u8]) {
+        let differs = got.iter().zip(sent).position(|(g, s)| g != s);
+        assert!(
+            got == sent,
+            "{} bytes of {} came back, the first other one at {differs:?}",
+            got.len(),
+            sent.len()
+        );
+    }
+
+    pub(super) fn until(what: &str, f: impl Fn() -> bool) {
         let deadline = Deadline::after(Duration::from_secs(10));
         while !f() {
             assert!(!deadline.passed(), "never: {what}");
@@ -1137,11 +1173,11 @@ mod tests {
             p.shared.conns.lock_ok().open.len() == 2
         });
         p.stop();
-        // `stop` came back: every thread is joined. The app's sockets see
-        // the end, and nothing listens any more.
+        // `stop` came back: every thread is joined. The app's connection was
+        // cut and says so, and nothing listens any more.
         assert!(p.shared.conns.lock_ok().threads.is_empty());
         assert!(p.shared.conns.lock_ok().open.is_empty());
-        assert!(matches!(open.read(&mut one), Ok(0) | Err(_)));
+        assert!(open.read(&mut one).is_err());
         assert!(matches!(waiting.read(&mut one), Ok(0) | Err(_)));
         assert!(TcpStream::connect(("127.0.0.1", p.port())).is_err());
         assert!(!p.running());
@@ -1164,7 +1200,7 @@ mod tests {
         assert_eq!(p.connections(), 1);
         let data = noise(1 << 20);
         assert!(data.len() > daedalus_core::tunnel::TCP_BUFFER);
-        assert!(round_trip(&s, &data) == data, "the bytes came back changed");
+        whole(&round_trip(&s, &data), &data);
         let st = t.status();
         assert!(st.last_handshake_secs.is_some(), "{st:?}");
         assert!(st.tx_bytes >= 1 << 20 && st.rx_bytes >= 1 << 20, "{st:?}");
@@ -1180,7 +1216,7 @@ mod tests {
             .map(|s| {
                 std::thread::spawn(move || {
                     let data = noise(300 << 10);
-                    assert!(round_trip(&s, &data) == data);
+                    whole(&round_trip(&s, &data), &data);
                 })
             })
             .collect();
@@ -1188,7 +1224,7 @@ mod tests {
             t.join().unwrap();
         }
 
-        // The tunnel stops under an open connection: the app sees its end,
+        // The tunnel stops under an open connection: the app sees it cut,
         // the next CONNECT is a 502 that says so, and the proxy stops
         // without waiting for anything.
         let mut s = connected(&p, "box:443");
@@ -1196,7 +1232,7 @@ mod tests {
         let mut one = [0u8; 1];
         s.read_exact(&mut one).unwrap();
         t.stop();
-        assert!(matches!(s.read(&mut one), Ok(0) | Err(_)));
+        assert!(s.read(&mut one).is_err());
         let (status, body) = refused(
             &p,
             &format!("CONNECT box:443 HTTP/1.1\r\n{}\r\n", credential(&p)),

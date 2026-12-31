@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use boringtun::x25519::StaticSecret;
+use smoltcp::socket::tcp;
 
 use super::testbox::{config, echo, noise, spawn_box, tunnel, BOX};
 use super::*;
@@ -48,6 +49,52 @@ fn four_mib_go_through_the_tunnel_and_back_whole() {
     r.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
     r.read_to_end(&mut rest).unwrap();
     assert!(rest.is_empty());
+}
+
+/// smoltcp's clock, `by` seconds later.
+fn later(t: &Tunnel, by: u64) {
+    t.inner.core.lock_ok().epoch -= Duration::from_secs(by);
+}
+
+#[test]
+fn a_cut_connection_is_an_error_and_never_an_end() {
+    let machine = StaticSecret::random_from_rng(rand_core::OsRng);
+    let b = spawn_box(&machine, ECHO, 0);
+    let t = tunnel(&machine, &b);
+    let mut s = t.connect(ECHO, Duration::from_secs(10)).unwrap();
+    assert!(echo(&s, &[7; 5000]) == [7; 5000]);
+    // The box is gone: what is sent now is never acknowledged.
+    drop(b);
+    s.write_all(b"x").unwrap();
+    later(&t, TCP_TIMEOUT.as_secs() + 1);
+    let e = s.read(&mut [0; 8]).unwrap_err();
+    assert_eq!(e.kind(), std::io::ErrorKind::ConnectionReset, "{e}");
+}
+
+#[test]
+fn what_came_before_a_goodbye_is_read_however_late() {
+    let machine = StaticSecret::random_from_rng(rand_core::OsRng);
+    let b = spawn_box(&machine, ECHO, 0);
+    let t = tunnel(&machine, &b);
+    let mut s = t.connect(ECHO, Duration::from_secs(10)).unwrap();
+    s.write_all(&[7; 5000]).unwrap();
+    s.shutdown(std::net::Shutdown::Write).unwrap();
+    // Until the connection is over at both ends and forgotten.
+    let since = Instant::now();
+    while s.state() != tcp::State::TimeWait {
+        assert!(since.elapsed() < Duration::from_secs(20), "no goodbye");
+        std::thread::yield_now();
+    }
+    later(&t, 60);
+    while s.state() != tcp::State::Closed {
+        assert!(since.elapsed() < Duration::from_secs(20), "never closed");
+        std::thread::yield_now();
+    }
+    let mut got = Vec::new();
+    s.read_to_end(&mut got).unwrap();
+    assert_eq!(got.len(), 5000);
+    // And the end stays an end.
+    assert_eq!(s.read(&mut [0; 8]).unwrap(), 0);
 }
 
 #[test]

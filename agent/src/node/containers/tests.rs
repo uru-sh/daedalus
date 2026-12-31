@@ -84,8 +84,6 @@ struct World {
     started: BTreeMap<String, u64>,
     /// How often podman started each again, and how much later it is.
     again: BTreeMap<String, u32>,
-    /// Those podman ever saw ending for want of memory.
-    too_much: BTreeSet<String>,
     /// How each ended, and when, in milliseconds; the newest last.
     codes: BTreeMap<String, Vec<(u64, u8)>>,
     /// The kernel's log.
@@ -191,12 +189,27 @@ impl Fake {
     }
     /// It ended so, long after anything here.
     fn ended(&self, name: &str, codes: &[u8]) {
-        let all = codes.iter().map(|code| (u64::MAX >> 16, *code)).collect();
-        self.0.borrow_mut().codes.insert(name.into(), all);
+        let all = (LONG_AFTER..).step_by(1000).zip(codes.iter().copied());
+        self.0.borrow_mut().codes.insert(name.into(), all.collect());
+    }
+    /// The same, and the kernel had just ended a process of it.
+    fn ran_out(&self, name: &str, codes: &[u8]) {
+        self.ended(name, codes);
+        let last = LONG_AFTER + 1000 * codes.len().saturating_sub(1) as u64;
+        self.0.borrow_mut().kernel = killed(last - 40);
     }
     fn born(&self, name: &str) -> usize {
         self.0.borrow().boxes[name].born
     }
+}
+
+const LONG_AFTER: u64 = u64::MAX >> 16;
+
+/// The kernel's line of a container here, at that millisecond.
+fn killed(at: u64) -> String {
+    let id = "a".repeat(64);
+    let line = format!("oom-kill:x,task_memcg=/libpod-{id}.scope/container,task=x");
+    json!({"__REALTIME_TIMESTAMP": (at * 1000).to_string(), "MESSAGE": line}).to_string()
 }
 
 fn labels(args: &[String]) -> BTreeMap<String, String> {
@@ -354,17 +367,12 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             w.boxes.remove(&last);
             Ok(String::new())
         }
-        ["container", "inspect", what, name] if what.contains("OOMKilled") => {
+        ["container", "inspect", what, name] if what.contains("FinishedAt") => {
             if !w.boxes.contains_key(name) {
                 return no("no such container");
             }
             let last = w.codes.get(name).and_then(|all| all.last());
-            let flag = w.too_much.contains(name);
-            Ok(format!(
-                "{flag} {} {}",
-                "a".repeat(64),
-                last.map_or(0, |l| l.0)
-            ))
+            Ok(format!("{} {}", "a".repeat(64), last.map_or(0, |l| l.0)))
         }
         ["events", "--stream=false", since, name, "--filter=event=died", format] => {
             assert!(format.contains("ContainerExitCode"));

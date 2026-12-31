@@ -852,9 +852,8 @@ what it was tried on.
   computer is full, the largest app goes first and the agent last (`OOMScoreAdjust`
   in its unit; its containers go before all else, by `--oom-score-adj`, and on NixOS
   every container has the same score). Podman starts the app again,
-  and for a day its page says that it ran out of memory and was started again. Podman
-  says why it ended, or the kernel's log where podman does not (Ubuntu 24.04). A server
-  on NixOS does not say so yet.
+  and for a day its page says that it ran out of memory and was started again. The
+  kernel's log says why it ended. A server on NixOS does not say so yet.
 - **Refused before anything is pulled**, by field: what a plan asks that this
   cannot do (a header that says who signed in, an isolated address, a
   database, mail, another app to wait for), a person's folder nobody has

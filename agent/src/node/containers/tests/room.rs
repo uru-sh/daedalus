@@ -99,25 +99,24 @@ fn an_end_for_want_of_memory_is_said_for_a_day() {
     f.0.borrow_mut().again.insert(web.into(), 1);
     assert_eq!(stopped(&mut r), None);
     let ends = |codes: &[u8], again: u32| {
-        f.ended(web, codes);
+        f.ran_out(web, codes);
         let mut w = f.0.borrow_mut();
         w.again.insert(web.into(), again);
     };
-    f.0.borrow_mut().too_much.insert(web.into());
     ends(&[7, 137], 2);
     let why = "It ran out of memory and was started again.";
     assert_eq!(stopped(&mut r).as_deref(), Some(why));
     // Podman is asked once for each start.
     let asked = || {
         let w = f.0.borrow();
-        w.did.iter().filter(|c| c.contains("OOMKilled")).count()
+        w.did.iter().filter(|c| c.contains("FinishedAt")).count()
     };
     let before = asked();
     assert_eq!(stopped(&mut r).as_deref(), Some(why));
     assert_eq!(asked(), before);
     f.0.borrow_mut().later = 25 * 60 * 60;
     assert_eq!(stopped(&mut r), None);
-    // Podman's flag stays: a later end for another reason, and one that nobody
+    // A later end for another reason, and one that nobody
     // wrote down before the computer started, are not said.
     ends(&[137, 7], 3);
     assert_eq!(stopped(&mut r), None);
@@ -132,8 +131,7 @@ fn a_part_that_keeps_ending_says_why_only_when_it_is_known() {
         let web = "daedalus-a.web";
         let mut r = f.runner();
         r.keep().unwrap();
-        f.0.borrow_mut().too_much.insert(web.into());
-        f.ended(web, &codes);
+        f.ran_out(web, &codes);
         f.0.borrow_mut().again.insert(web.into(), 9);
         r.keep().unwrap();
         let said = format!("Its part \"web\" keeps stopping{why}. It is tried again every minute.");
@@ -150,8 +148,7 @@ fn an_end_keeps_its_day_when_the_agent_starts_again() {
     let f = one_runs(|_| {});
     let web = "daedalus-a.web";
     let day = 24 * 60 * 60;
-    f.0.borrow_mut().too_much.insert(web.into());
-    f.ended(web, &[137]);
+    f.ran_out(web, &[137]);
     let started = crate::who::now() - day + 60 * 60;
     f.0.borrow_mut().started.insert(web.into(), started);
     // This computer is on for longer than that.
@@ -180,8 +177,7 @@ fn a_visitor_reads_why_it_is_away() {
     f.0.borrow_mut().boxes.get_mut(web).unwrap().running = false;
     let said = "It stopped. It is being started again.";
     assert_eq!(not().as_deref(), Some(said));
-    f.0.borrow_mut().too_much.insert(web.into());
-    f.ended(web, &[137]);
+    f.ran_out(web, &[137]);
     f.0.borrow_mut().again.insert(web.into(), 1);
     let said = "It ran out of memory. It is being started again.";
     assert_eq!(not().as_deref(), Some(said));
@@ -192,8 +188,7 @@ fn a_start_that_fails_for_want_of_memory_says_so() {
     let f = Fake::new();
     let web = "daedalus-a.web";
     f.0.borrow_mut().broken.insert(image('d'));
-    f.0.borrow_mut().too_much.insert(web.into());
-    f.ended(web, &[137]);
+    f.ran_out(web, &[137]);
     let why = run(&f, &plan(&[("a", app("a", 'd'))])).unwrap_err();
     assert!(
         why.contains("apps.a.runs.web stops as soon as it starts: it ran out of memory"),
@@ -201,19 +196,14 @@ fn a_start_that_fails_for_want_of_memory_says_so() {
     );
 }
 
-/// Podman 4.9 never says it, and the kernel does.
+/// An end is held against the kernel's line of just before it.
 #[test]
-fn the_kernel_says_it_where_podman_does_not() {
+fn the_kernel_says_which_end_was_for_want_of_memory() {
     let web = "daedalus-a.web";
     let end = crate::who::now() * 1000;
-    let said = |ends: &[(u64, u8)], killed: u64| {
+    let said = |ends: &[(u64, u8)], at: u64| {
         let f = one_runs(|_| {});
-        let line = format!(
-            "oom-kill:x,task_memcg=/libpod-{}.scope/container,task=x",
-            "a".repeat(64)
-        );
-        let line = json!({"__REALTIME_TIMESTAMP": (killed * 1000).to_string(), "MESSAGE": line});
-        f.0.borrow_mut().kernel = line.to_string();
+        f.0.borrow_mut().kernel = killed(at);
         f.0.borrow_mut().codes.insert(web.into(), ends.into());
         f.0.borrow_mut().started.insert(web.into(), end / 1000);
         report(&mut f.runner(), None).apps[0].stopped.is_some()

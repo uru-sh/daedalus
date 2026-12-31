@@ -186,31 +186,36 @@ def swaps(m):
 
 
 def out_of_memory(m, system):
-    """The kernel ends a process of the app, and then the app: only the second
-    is said, by the agent itself."""
+    """The kernel ends a process of the app, then a hand ends the app, and then
+    the kernel does: only the last is said, by the agent itself."""
     name = f"daedalus-{APP}.{APP}"
 
-    def seen():
-        pid = m.succeed(podman(f"container inspect --format={{{{.State.Pid}}}} {name}")).strip()
-        return pid, "ran out of memory" in m.succeed("daedalus-agent containers status")
+    def of(what):
+        return m.succeed(podman(f"container inspect --format={{{{.State.{what}}}}} {name}")).strip()
 
-    before, said = seen()
-    assert not said
+    def said():
+        return "ran out of memory" in m.succeed("daedalus-agent containers status")
+
+    first = of("Pid")
+    assert not said()
     m.fail(podman(f"exec {name} tail /dev/zero"))
     m.succeed("dmesg | grep -q 'oom-kill:.*task=tail'")
-    m.sleep(20)
-    assert seen() == (before, False), seen()
-    # All its room is taken away: what ends is the app. Four megabytes were enough
-    # for one whose memory was already in the compressed swap.
-    m.succeed(f"group=/sys/fs/cgroup$(cut -d: -f3 /proc/{before}/cgroup); group=${{group%/container}}; "
+    m.sleep(10)
+    assert of("Pid") == first and not said()
+    m.succeed(f"kill -KILL {first}")
+    m.sleep(10)
+    opens(m)
+    second = of("Pid")
+    # Podman's own word is of the first of these, or none at all.
+    print(system, "killed by hand; podman says", of("ExitCode"), of("OOMKilled"))
+    assert second != first and not said()
+    # All its room is taken away. Four megabytes were enough for one whose memory
+    # was already in the compressed swap.
+    m.succeed(f"group=/sys/fs/cgroup$(cut -d: -f3 /proc/{second}/cgroup); group=${{group%/container}}; "
               "echo 0 >$group/memory.swap.max; echo 0 >$group/memory.max")
     m.wait_until_succeeds("daedalus-agent containers status | grep -F 'It ran out of memory and was started again.'", timeout=90)
-    after, _ = seen()
-    flag = m.succeed(podman(f"container inspect --format={{{{.State.OOMKilled}}}} {name}")).strip()
-    print(system, "ran out of memory; podman's own word:", flag)
-    assert after != before
-    # The kernel alone says it there: conmon 2.1.10.
-    assert flag == ("false" if system == "ubuntu-24.04" else "true"), flag
+    print(system, "ran out of memory; podman says", of("OOMKilled"))
+    assert of("Pid") != second
     opens(m)
 
 

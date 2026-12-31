@@ -77,21 +77,17 @@ impl<M: Machine> Containers<M> {
     }
 
     /// Whether the end around `at`, a time in seconds since 1970, was for want
-    /// of memory: it has to have been a kill, and podman or the kernel says
-    /// which one. Nothing is known of an end before the computer started.
+    /// of memory: it has to have been a kill, and the kernel says which one.
+    /// Nothing is known of an end before the computer started.
     pub(super) fn wanted_more(&mut self, name: &str, at: u64) -> bool {
         let since = at.saturating_sub(WITHIN.as_secs()).to_string();
         if self.died(name, &since).last().map(String::as_str) != Some("137") {
             return false;
         }
-        let what = "--format={{.State.OOMKilled}} {{.Id}} {{.State.FinishedAt.UnixMilli}}";
+        let what = "--format={{.Id}} {{.State.FinishedAt.UnixMilli}}";
         let said = self.podman(&["container", "inspect", what, name]);
         let said = said.unwrap_or_default();
         let mut said = said.split_whitespace();
-        // Podman's flag stays for every later end, and podman 4.9 never sets it.
-        if said.next() == Some("true") {
-            return true;
-        }
         let (Some(id), Some(Ok(ended))) = (said.next(), said.next().map(str::parse::<u64>)) else {
             return false;
         };
@@ -118,7 +114,7 @@ impl<M: Machine> Containers<M> {
         ends.split_whitespace().map(String::from).collect()
     }
 
-    /// An app of which a part ended lately because it needed more memory.
+    /// An app of which a part ended lately for want of memory.
     pub(super) fn too_much(&self, id: &str, app: &App) -> bool {
         let now = self.m.now();
         let mut parts = app.runs.keys().map(|run| render::container(id, run));

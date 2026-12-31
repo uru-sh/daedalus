@@ -394,6 +394,8 @@ async fn failures_slow_one_name_down() {
             401
         );
     }
+    // The first wait is one second at most: made longer than the test.
+    gate(&f.web).failures.lock().unwrap().get_mut("ana").unwrap().1 += 60;
     let res = send(
         f.web.clone(),
         post(HOST, ORIGIN, "/access/api/sign-in", None, bad),

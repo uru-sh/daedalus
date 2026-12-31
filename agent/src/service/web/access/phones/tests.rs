@@ -438,6 +438,8 @@ async fn a_wrong_password_approves_nothing_and_the_phone_still_waits() -> Result
         assert_eq!(f.approve(&id, &phone, "not it").await?.0, 403);
     }
     // The sixth waits, even with the right one: the same count as a sign-in.
+    // The first wait is one second at most, so it is made longer than the test.
+    f.gate.failures.lock().unwrap().get_mut("ana").unwrap().1 += 60;
     assert_eq!(f.approve(&id, &phone, PASSWORD).await?.0, 429);
     assert_eq!(f.invitation(&phone).await.err(), Some(202));
     f.gate.failures.lock().unwrap().clear();

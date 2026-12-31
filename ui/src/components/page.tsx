@@ -1,6 +1,7 @@
 import { ArrowDownIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../lib/cn'
+import { either } from '../look/on'
 
 /**
  * The title block: what this page is, how it is in one line, and what can be
@@ -34,8 +35,11 @@ export function PageHead({
   return (
     <header
       className={cn(
-        'mb-11 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 [&:has(+[data-tabs])]:mb-5 max-rail:[&:has(+[data-tabs])]:mb-3.5',
-        place && 'max-rail:pr-[100px]',
+        either(
+          'mb-11 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 [&:has(+[data-tabs])]:mb-5 max-rail:[&:has(+[data-tabs])]:mb-3.5',
+          'mb-[30px] grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-6',
+        ),
+        place && either('max-rail:pr-[100px]', ''),
       )}
     >
       <h1
@@ -64,7 +68,7 @@ export function PageHead({
         <div
           className={cn(
             mark === undefined ? 'col-span-full' : 'col-start-1 max-rail:col-span-full',
-            place && 'max-rail:-mr-[100px]',
+            place && either('max-rail:-mr-[100px]', ''),
             // Its line is there before its words are.
             everything && 'min-h-[1lh]',
             'mt-2 flex min-w-0 max-w-[44rem] flex-wrap items-center gap-x-2 text-pretty text-state text-muted-foreground',
@@ -104,7 +108,10 @@ export function Crumbs({ children }: { children: ReactNode }) {
   return (
     <nav
       aria-label="Above this page"
-      className="absolute -top-[38px] -left-2.5 flex items-center gap-0.5 text-ui text-muted-foreground max-rail:hidden [&>a]:flex [&>a]:h-[26px] [&>a]:items-center [&>a]:gap-1 [&>a]:rounded-md [&>a]:px-1.5 [&_svg]:size-4 [&_svg]:flex-none [&>a]:text-muted-foreground [&>a]:no-underline [&>a:hover]:bg-raised [&>a:hover]:text-foreground"
+      className={either(
+        'absolute -top-[38px] -left-2.5 flex items-center gap-0.5 text-ui text-muted-foreground max-rail:hidden [&>a]:flex [&>a]:h-[26px] [&>a]:items-center [&>a]:gap-1 [&>a]:rounded-md [&>a]:px-1.5 [&_svg]:size-4 [&_svg]:flex-none [&>a]:text-muted-foreground [&>a]:no-underline [&>a:hover]:bg-raised [&>a:hover]:text-foreground',
+        '-mt-[18px] mb-[22px] flex h-[18px] items-center gap-1 text-muted-foreground text-note max-rail:hidden [&>a:hover]:text-foreground [&>a]:relative [&>a]:flex [&>a]:items-center [&>a]:gap-1 [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:after:absolute [&>a]:after:-inset-x-1 [&>a]:after:-inset-y-3 [&_svg]:size-3.5 [&_svg]:flex-none',
+      )}
     >
       {children}
     </nav>

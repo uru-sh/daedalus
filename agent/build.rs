@@ -51,7 +51,19 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/icon.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("assets/icon.ico");
+        // The new look's (../look/native.xcconfig), as app/build.rs chooses it.
+        let switch = "../look/native.xcconfig";
+        println!("cargo:rerun-if-changed={switch}");
+        println!("cargo:rerun-if-env-changed=LOOK");
+        let new = std::env::var("LOOK").map_or_else(
+            |_| std::fs::read_to_string(switch).is_ok_and(|s| s.lines().any(|l| l == "LOOK = NEW")),
+            |v| v == "NEW",
+        );
+        res.set_icon(if new {
+            "assets/new/icon.ico"
+        } else {
+            "assets/icon.ico"
+        });
         res.set("ProductName", "Daedalus Agent");
         res.set("FileDescription", "Daedalus Agent");
         res.set("CompanyName", "daedalus");

@@ -4,6 +4,8 @@ import type { Account } from '../../core/settings/types'
 import { placeDots } from '../../lib/home'
 import type { ModuleManifest } from '../../lib/modules/manifest'
 import type { ThemeChoice } from '../../lib/theme'
+import { Frame } from '../../look/frame'
+import { LOOK } from '../../look/on'
 import { ConnectionNotice } from '../connection'
 import { ControllerBanner } from '../controller-banner'
 import { EngineOverrideBanner } from '../engine-override-banner'
@@ -46,16 +48,36 @@ export function Shell({
   const search = useCallback(() => setSearching(true), [])
   useKeys({ open, modules, alone, peek, fold: toggle, unpeek: close, search: setSearching })
   const person = { account, theme }
+  const found = (
+    <Search
+      open={searching}
+      onOpenChange={setSearching}
+      modules={modules}
+      theme={theme}
+      onFold={toggle}
+    />
+  )
 
+  if (LOOK)
+    return (
+      <>
+        {found}
+        <Frame
+          {...{ open, modules, alone, peek, searching, ...person }}
+          onSearch={setSearching}
+          onClose={close}
+          foot={<PendingApplyBar />}
+        >
+          <ConnectionNotice />
+          <EngineOverrideBanner on={engineOverride} />
+          <ControllerBanner />
+          {children}
+        </Frame>
+      </>
+    )
   return (
     <>
-      <Search
-        open={searching}
-        onOpenChange={setSearching}
-        modules={modules}
-        theme={theme}
-        onFold={toggle}
-      />
+      {found}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-y-0 right-0 left-(--sidebar-w) z-10 rounded-l-[14px] shadow-[0_0_0_1px_var(--border),0_0_0_20px_var(--sidebar)] max-rail:hidden"

@@ -12,6 +12,7 @@ import { Days, Dot, Facts, Section } from '../../../components/viz'
 import { called } from '../../../lib/called'
 import { DASH, flagOf, num, pct } from '../../../lib/format'
 import { dated, dayOf } from '../../../lib/home'
+import { LOOK } from '../../../look/on'
 import type { NetworkData } from '../data'
 import feeds from '../feeds.json'
 
@@ -219,7 +220,7 @@ function Exit({ t }: { t: Tunnel }) {
               k: 'VPN from',
               v: (
                 <span className="inline-flex items-center gap-2 align-top">
-                  {t.provider === 'ProtonVPN' ? (
+                  {LOOK ? null : t.provider === 'ProtonVPN' ? (
                     <img src="/icon-protonvpn.svg" alt="" width={16} height={16} />
                   ) : (
                     <Globe size={16} aria-hidden="true" />

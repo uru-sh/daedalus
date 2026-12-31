@@ -1,16 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AppsHead, AppsPage } from '../components/apps/apps-page'
 import { GuardedAwait } from '../components/error'
+import { fetchList } from '../components/every-app'
 import { type GroupId, isGroup } from '../lib/app-groups'
-import { fetchModuleSwitches } from '../server/modules'
-import { fetchApps } from '../server/registry'
 
 // Every app, by what it is for.
 export const Route = createFileRoute('/apps/')({
   validateSearch: (search: Record<string, unknown>): { tab?: GroupId } =>
     isGroup(search.tab) ? { tab: search.tab } : {},
   // One group or another is one read.
-  loader: () => ({ list: Promise.all([fetchApps(), fetchModuleSwitches()]) }),
+  loader: () => ({ list: fetchList() }),
   component: AppsRoute,
 })
 

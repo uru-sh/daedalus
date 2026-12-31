@@ -44,3 +44,18 @@ test -d "$mnt/Daedalus Agent.app"
 [ "$(readlink "$mnt/Applications")" = /Applications ]
 test -f "$mnt/.background/background.png"
 test -f "$mnt/.DS_Store"
+
+# The other look packages too, whichever is on (look/native.xcconfig): its icon in every size, and the
+# image that wears it. These programs again, so only what is around them is new.
+hdiutil detach "$mnt" > /dev/null
+mnt=""
+other="$pkg/other"
+mkdir "$other"
+LOOK=NEW macos/package.sh "$version" "${CARGO_TARGET_DIR:-target}/debug" "$other"
+iconutil -c iconset "$other/Daedalus Agent.app/Contents/Resources/AppIcon.icns" -o "$other/icon.iconset"
+[ "$(find "$other/icon.iconset" -name '*.png' | wc -l | tr -d ' ')" = 10 ]
+mnt="$(mktemp -d)"
+hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$other/daedalus-agent-macos.dmg" > /dev/null
+cmp "$mnt/.VolumeIcon.icns" "$other/Daedalus Agent.app/Contents/Resources/AppIcon.icns"
+said="$(xattr -px com.apple.FinderInfo "$mnt" | tr -d ' \n')"
+[ "${said:16:4}" = 0400 ]

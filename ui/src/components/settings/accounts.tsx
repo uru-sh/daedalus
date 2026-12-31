@@ -1,6 +1,8 @@
 import type { BoxSettings, IntegrationStatus } from '../../core/settings/types'
 import type { SiteEdit } from '../../core/site'
 import type { Accounts as AccountsData, EndingList } from '../../lib/operation-types'
+import { Mark } from '../../look/mark'
+import { either } from '../../look/on'
 import { Ago } from '../ago'
 import { PLATFORM_ICONS } from '../apps/platform-icons'
 import { SidePanel } from '../parts/panel'
@@ -24,14 +26,18 @@ import { VercelPanel } from './vercel'
 
 export type { GithubAppProps }
 
-const VERCEL = (size: number) => (
-  <span
-    className="grid flex-none place-items-center rounded-[23%] bg-white text-[#000] shadow-[inset_0_0_0_1px_var(--rim)] dark:brightness-90"
-    style={{ width: size, height: size }}
-  >
-    {PLATFORM_ICONS.Vercel}
-  </span>
-)
+const VERCEL = either(vercelTile, (size: number) => <Mark id="vercel" size={size} />)
+
+function vercelTile(size: number) {
+  return (
+    <span
+      className="grid flex-none place-items-center rounded-[23%] bg-white text-[#000] shadow-[inset_0_0_0_1px_var(--rim)] dark:brightness-90"
+      style={{ width: size, height: size }}
+    >
+      {PLATFORM_ICONS.Vercel}
+    </span>
+  )
+}
 
 const KNOWN = ['github', 'cloudflare', 'vercel']
 

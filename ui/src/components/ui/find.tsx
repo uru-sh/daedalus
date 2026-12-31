@@ -1,4 +1,5 @@
 import { SearchIcon } from 'lucide-react'
+import { either } from '../../look/on'
 import { Input } from './input'
 
 /** The field in a page's title line that narrows what the page lists. */
@@ -19,7 +20,7 @@ export function Find({
       />
       <Input
         type="search"
-        className="h-8 rounded-full bg-raised pl-9 shadow-none max-rail:h-10"
+        className={either('h-8 rounded-full bg-raised pl-9 shadow-none max-rail:h-10', 'h-9 pl-9')}
         placeholder={label}
         aria-label={label}
         value={value}

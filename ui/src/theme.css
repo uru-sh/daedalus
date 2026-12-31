@@ -233,7 +233,21 @@
   --color-surface-hover: var(--panel-2);
   --color-hairline: var(--border);
 
+  /* The new look's own (look/tokens.css): only what stands behind its switch names them. */
+  --color-gold: var(--gold);
+  --color-gold-over: var(--gold-over);
+  --color-gold-down: var(--gold-down);
+  --color-on-gold: var(--on-gold);
+  --color-edge: var(--edge);
+  --color-line: var(--line);
+  --color-pick: var(--pick);
+  --color-bad: var(--bad);
+
   --shadow-float: var(--float-shadow);
+  --shadow-edge: inset 0 0 0 1px var(--edge);
+  --shadow-line: inset 0 0 0 1px var(--line);
+  --shadow-bad: inset 0 0 0 2px var(--bad);
+  --shadow-pen: inset 0 0 0 2px var(--ink);
 
   --font-sans: "Host Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;

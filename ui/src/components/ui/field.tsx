@@ -8,6 +8,7 @@
 
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { either } from '../../look/on'
 import { Label } from './label'
 
 function Field({
@@ -39,7 +40,7 @@ function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
   return (
     <Label
       data-slot="field-label"
-      className={cn('gap-1 group-data-[invalid]/field:text-danger-ink', className)}
+      className={cn('gap-1', either('group-data-[invalid]/field:text-danger-ink', ''), className)}
       {...props}
     />
   )
@@ -50,7 +51,8 @@ function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
     <p
       data-slot="field-description"
       className={cn(
-        'text-ui text-muted-foreground [&>a]:underline [&>a]:underline-offset-4',
+        either('text-ui', 'text-note'),
+        'text-muted-foreground [&>a]:underline [&>a]:underline-offset-4',
         className,
       )}
       {...props}
@@ -81,7 +83,7 @@ function FieldError({
     <div
       data-slot="field-error"
       role="alert"
-      className={cn('text-ui text-danger-ink', className)}
+      className={cn(either('text-ui', 'text-note'), 'text-danger-ink', className)}
       {...props}
     >
       {content}

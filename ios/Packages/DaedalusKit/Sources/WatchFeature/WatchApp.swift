@@ -7,7 +7,9 @@ import WatchKit
 
 /// The watch app's one product. The app target embeds `WatchApp.rootView` and forwards its refresh.
 public enum WatchApp {
-    public static var rootView: some View { GlanceView() }
+    @ViewBuilder public static var rootView: some View {
+        if GlancePage.isBuilt { GlancePage() } else { GlanceView() }
+    }
 
     /// The background refresh's name (the app target's `.backgroundTask(.appRefresh(…))`).
     public static let refreshTask = "report"

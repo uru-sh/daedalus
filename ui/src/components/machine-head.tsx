@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import type { Tone } from '../lib/tone'
+import { MACHINES } from '../look/machines'
+import { either } from '../look/on'
 import { NOTE } from './tokens'
 import { Board, Chip } from './viz'
 
@@ -9,7 +11,7 @@ import { Board, Chip } from './viz'
 // machine with these, and so do the pages about one machine's service (AI ›
 // Providers, Actions' runners).
 
-export const OS_MARK: Record<string, { src: string; invert: boolean }> = {
+const MARKS: Record<string, { src: string; invert: boolean }> = {
   windows: { src: '/icon-windows.svg', invert: false },
   macos: { src: '/icon-apple.svg', invert: true },
   linux: { src: '/icon-linux.webp', invert: false },
@@ -19,6 +21,8 @@ export const OS_MARK: Record<string, { src: string; invert: boolean }> = {
   // A phone's watch (lib/agent/accessory.ts), where it is drawn as a machine.
   watchos: { src: '/icon-watch.svg', invert: true },
 }
+
+export const OS_MARK = either(MARKS, MACHINES)
 
 /** A page's line, under its title. */
 const COMPACT = 'contents'

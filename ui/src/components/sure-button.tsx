@@ -1,5 +1,7 @@
 import { type ReactNode, useRef } from 'react'
 import { cn } from '../lib/cn'
+import { either } from '../look/on'
+import { AskButton } from '../look/sure'
 import { ARM_MS } from './armed-confirm'
 import { Button, type buttonVariants } from './ui/button'
 import { startHere, useArmed, useOpener } from './use-armed'
@@ -13,7 +15,9 @@ const DOUBLE_MS = 350
  * A button that asks before it does it, in its own place: the verb once more, and Cancel. Escape,
  * Cancel and ten seconds take the question away, and the keyboard is back on the button.
  */
-export function SureButton({
+export const SureButton = either(AskHere, AskButton)
+
+function AskHere({
   label,
   working,
   ask,

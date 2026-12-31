@@ -41,6 +41,8 @@ pub const REDEEM: &str = "/api/device/pair/redeem";
 pub const TICKET_SECONDS: i64 = 300;
 
 const PREFIX: &str = "daedalus://pair?p=";
+/// The same from a home of the new name.
+const NEXT: &str = "uru://pair?p=";
 const VERSION: u8 = 2;
 
 /// What the QR code and the link say. No Debug: it holds the secret.
@@ -137,9 +139,10 @@ impl Ticket {
     }
     pub fn parse(link: &str) -> Result<Self> {
         ensure!(link.len() <= 2048, "not a pairing link");
+        let link = link.trim();
         let payload = link
-            .trim()
             .strip_prefix(PREFIX)
+            .or_else(|| link.strip_prefix(NEXT))
             .context("not a pairing link")?;
         let json = Zeroizing::new(URL_SAFE_NO_PAD.decode(payload)?);
         let content: Content =
@@ -395,6 +398,8 @@ mod tests {
         let read = Ticket::parse(&format!(" {}\n", *link)).unwrap();
         assert!(read.id() == t.id() && read.app == t.app && read.pin == t.pin);
         assert_eq!(format_fingerprint(&t.pin), controller.fingerprint());
+        let next = Zeroizing::new(link.replacen(PREFIX, NEXT, 1));
+        assert!(Ticket::parse(&next).unwrap().id() == t.id());
         for app in [
             "http://box",
             "https://",

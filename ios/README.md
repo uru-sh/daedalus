@@ -1,4 +1,4 @@
-# Daedalus for iPhone and iPad
+# Uru for iPhone and iPad
 
 The server in your pocket. The app is the same interface a browser shows (`ui/`), carried as files of the
 app and drawn in one web view, whole screen. It opens at once with or without a network, and says itself
@@ -6,7 +6,7 @@ what is wrong when the server cannot be reached.
 
 ## How it reaches the box
 
-The app is a **light node** of the box. Pairing (a QR code from Daedalus, six digits to compare, the owner's approval) gives it:
+The app is a **light node** of the box. Pairing (a QR code from your home, six digits to compare, the owner's approval) gives it:
 
 - a WireGuard client of the box, confined to two ports, that the app runs **inside itself**. No VPN
   profile and no Network Extension: nothing else on the device uses the tunnel, and the app works
@@ -55,6 +55,10 @@ agent itself is built from. The contract with the box is [`docs/api.md`](docs/ap
 | `core/` | The Rust library and its C header (`include/daedalus_ios.h`) |
 | `scripts/build-core.sh` | Builds `core/` into `Packages/DaedalusKit/Frameworks/DaedalusCoreFFI.xcframework` |
 
+A pairing code says `daedalus://pair` or `uru://pair` (`agent/core/src/joining.rs`); homes make the first. The app reads
+both when it scans or is given a link, but only `uru` opens it from outside: `daedalus` is the older app's, and iOS
+does not say which app gets a scheme that two have.
+
 ## Building
 
 iOS 27, Xcode 27, Swift 6. On a Mac with rustup:
@@ -96,11 +100,21 @@ Its `testflight` job ships a green `main` to TestFlight once the repository vari
 
 Signing is cloud-managed with that key. By hand, once:
 
-1. Register the bundle id `com.santiagotoscanini.daedalus` (App IDs, explicit) at
-   <https://developer.apple.com/account/resources/identifiers/add/bundleId>.
-2. Create the app with it at <https://appstoreconnect.apple.com/apps> (the **+** beside "Apps", New App,
-   platform iOS).
+1. Register the bundle id `sh.uru.app` (App IDs, type App, explicit, no capability) at
+   <https://developer.apple.com/account/resources/identifiers/add/bundleId>. The watch's id,
+   `sh.uru.app.watchkitapp`, is made by the first upload: with `-allowProvisioningUpdates` "xcodebuild will
+   create and update profiles, app IDs, and certificates" (its manual). If that job says there is no profile
+   for it, register it the same way and start the job again.
+2. Create the app with it at <https://appstoreconnect.apple.com/apps> (the **+** beside "Apps", New App):
+   platform iOS, name `Uru: Your Cloud` (`Uru` alone was taken; people see `Uru` under the icon), subtitle
+   `Your apps, on your computers`, SKU `uru`. Done on 2026-12-30, as was 1.
+   After the first build: TestFlight, Internal Testing, **+**, a group with automatic distribution, and
+   yourself in it.
 3. On a Mac with the key's `.p8` in `~/Downloads`: `ios/scripts/setup-ci.sh` (it sets the three secrets
    and the variable). The key itself is made at <https://appstoreconnect.apple.com/access/integrations/api>.
+
 The version is `MARKETING_VERSION` in `Config/Shared.xcconfig`; the
 build number is the workflow's run number.
+
+Until 2026-12-30 the app was Daedalus, `com.santiagotoscanini.daedalus`. To Apple and to the phone that is another
+app: it stays as it is, beside this one, with its own pairing, until its owner deletes it.

@@ -55,7 +55,7 @@ struct GlanceView: View {
                 }
             } else {
                 Section {
-                    Text("Open Daedalus on the iPhone once, and your home shows here.")
+                    Text("Open Uru on the iPhone once, and your home shows here.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

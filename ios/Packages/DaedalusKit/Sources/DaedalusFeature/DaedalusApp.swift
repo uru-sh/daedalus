@@ -111,7 +111,7 @@ private struct PageScreen: View {
     var body: some View {
         if shell.gaveUp {
             ContentUnavailableView {
-                Label("Daedalus keeps stopping", systemImage: "exclamationmark.triangle")
+                Label("Uru keeps stopping", systemImage: "exclamationmark.triangle")
             } description: {
                 Text("It may be short of memory. Nothing is lost.")
             } actions: {

@@ -1,4 +1,4 @@
-# Daedalus for iPhone and iPad: notes for whoever changes it
+# Uru for iPhone and iPad: notes for whoever changes it
 
 What a phone needs around the control plane's pages: pairing, a tunnel, a token. What the app
 does and its layout is [README.md](README.md); what it says to the server is [docs/api.md](docs/api.md).

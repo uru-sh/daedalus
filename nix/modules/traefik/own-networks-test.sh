@@ -20,7 +20,9 @@ CLOSED=$closed evaluate --json --expr "import $folder/own-networks-rules.nix {
 # The home's own route to its database, with a page in the database's place.
 rule=$(cat "$scripts"/../../modules/*/assets/traefik-tcp.yml)
 rule=${rule//@baseDomain@/example.org}
-rule=${rule//pg:5432/$p-plain:8080}
+place=$(sed -n 's/^ *- address: "\(.*\)"$/\1/p' <<<"$rule")
+[ -n "$place" ] || fail "the route to the database has no address"
+rule=${rule//"$place"/$p-plain:8080}
 # No certificate of a real name: Traefik makes one itself.
 rule=${rule/certResolver: dns-cloudflare/}
 printf "%s\n" "${rule/@notClosed@/" && !($closed)"}" >"$work/rules/database.yml"

@@ -407,5 +407,6 @@ fn orders_of(all: &Value) -> Value {
     Value::Object(each(&all[APPS]).map(row).collect())
 }
 
-#[cfg(all(test, feature = "controller"))]
+// They use the runner of maps, which no Windows has.
+#[cfg(all(test, feature = "controller", not(windows)))]
 mod tests;

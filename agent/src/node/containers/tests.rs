@@ -531,6 +531,7 @@ impl Machine for Fake {
         env: Option<&str>,
         _: Duration,
     ) -> Result<String, String> {
+        #[cfg(target_os = "linux")]
         if let Some(real) = &self.0.borrow().real {
             return networks::podman(real, args);
         }

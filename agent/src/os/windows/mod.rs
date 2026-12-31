@@ -45,7 +45,9 @@ pub use facts::{cpu_name, memory_bytes, os_name, os_version};
 pub use here::{free_at, here};
 pub use holder::run as claude_holder;
 pub use net::{caller, primary_adapter};
-pub use pipe::{connect_local, local_allowed, local_socket_path, serve_local, LocalSocket};
+pub use pipe::{
+    connect_local, local_allowed, local_socket_path, serve_local, tunnel_allowed, LocalSocket,
+};
 pub use power::{converge_plan, os_uptime_secs, requests_report, Hold};
 pub use service as svc;
 pub use telemetry::{read_updates, Collector};

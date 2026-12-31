@@ -35,6 +35,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_folders::From as Whose;
 use daedalus_plan::document::Plan;
+use daedalus_plan::kept;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -316,7 +317,9 @@ fn read(dir: &Path) -> Result<Kept, String> {
         format!("Which app is on which computer cannot be read, so nothing is changed: {e}.")
     };
     match std::fs::read(dir.join(FILE)) {
-        Ok(text) => serde_json::from_slice(&text).map_err(|e| no(e.to_string())),
+        Ok(text) => serde_json::from_slice(&text)
+            .and_then(kept::read)
+            .map_err(|e| no(e.to_string())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kept::default()),
         Err(e) => Err(no(e.to_string())),
     }
@@ -361,7 +364,8 @@ impl Places {
     /// On disk, and then so.
     fn keep(&self, held: &mut Held, kept: Kept) -> Result<(), String> {
         step();
-        let text = serde_json::to_vec(&kept).map_err(|e| e.to_string())?;
+        let text = kept::write(&kept).and_then(|all| serde_json::to_vec(&all));
+        let text = text.map_err(|e| e.to_string())?;
         write_atomic(&self.dir.join(FILE), &text, Access::Private)
             .map_err(|e| format!("The choice was not kept: {e}."))?;
         step();

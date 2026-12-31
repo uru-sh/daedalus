@@ -55,8 +55,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::allow::Offer;
 use crate::core::shared::Shared;
+use crate::node::asks;
 use crate::node::checks;
-use crate::node::{asks, front};
 use crate::os::containers as os;
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
@@ -69,6 +69,7 @@ mod ends;
 mod files;
 mod goes;
 mod keeps;
+mod lead;
 pub mod memory;
 mod render;
 mod report;
@@ -77,6 +78,7 @@ mod state;
 pub mod tested;
 
 pub use files::*;
+use lead::{lead_to, shut};
 pub use memory::{needs_mb, AppsMemory, OthersStay, Resized};
 pub use render::PORTS;
 use report::report;
@@ -346,40 +348,9 @@ fn notes() -> Vec<String> {
     all
 }
 
-/// The apps with a way in, for the front. One that is not to be opened now has
-/// the reason with it.
-fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<front::App> {
-    let apps = r.state.current.iter().flat_map(|p| &p.apps);
-    let app = |(id, a): (&String, &daedalus_plan::document::App)| {
-        let route = a.route.as_ref()?;
-        let x = a.addresses.get(&route.address)?;
-        let not = match now {
-            None => Some("It is being started.".into()),
-            Some(now) => match now.apps.iter().find(|a| a.id == *id) {
-                None => now.problem.clone(),
-                Some(a) if a.waiting.is_some() => a.waiting.clone(),
-                Some(a) => {
-                    let up = a.runs.iter().any(|r| r.name == x.run && r.running);
-                    let why = a.stopped.as_ref().map_or("stopped", |_| ends::TOO_MUCH);
-                    (!up).then(|| format!("It {why}. It is being started again."))
-                }
-            },
-        };
-        Some(front::App {
-            id: id.clone(),
-            name: a.name.clone(),
-            who: route.who,
-            network: route.home_network,
-            at: r.at(id, &x.run, x.port)?,
-            not,
-        })
-    };
-    apps.filter_map(app).collect()
-}
-
 /// What runs here, to the two that lead to it and from it.
 fn show<M: Machine>(shared: &Shared, r: &Containers<M>, now: Option<&ContainersReport>) {
-    shared.front.here(opens(r, now));
+    lead_to(&shared.front, r, now);
     let apps = r.state.current.iter().flat_map(|p| &p.apps);
     let each = apps.filter_map(|(id, a)| Some((id, a, a.asks_models()?)));
     let asks = each.flat_map(|(id, a, (secret, runs))| {
@@ -454,9 +425,8 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
                 looked = Instant::now();
             } else if was_on != Some(None) || remove_file().exists() {
                 hub.begin(on, "Removing the apps");
-                shared.front.here(vec![]);
                 asks::here(vec![]);
-                problem = leave(&mut r).err();
+                problem = shut(&shared.front, &mut r, leave).err();
                 // Not all gone: tried again.
                 if problem.is_none() {
                     was_on = Some(None);
@@ -498,7 +468,7 @@ fn waited(state: &State) -> Option<(u32, Ask)> {
 /// The machine able, an interrupted plan taken back, the current one up.
 fn up(r: &mut Containers<os::Podman>) -> Result<(), String> {
     if r.state.unread.is_some() {
-        r.state = files::beside(&dir(), std::mem::take(&mut r.state));
+        r.state = files::beside(&dir(), std::mem::take(&mut r.state), &Default::default());
     }
     let here = r.m.here();
     if r.idle() {

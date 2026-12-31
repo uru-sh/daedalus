@@ -1,7 +1,7 @@
 //! The runner against a machine of maps: podman's own commands, read as it
 //! reads them, and a power cut before or after any one of them.
 
-use super::state::{nothing, Made};
+use super::state::{nothing, Copied, Made, Stage};
 use super::*;
 use crate::list::step;
 use crate::node::checks::Layer;
@@ -22,6 +22,7 @@ mod closed;
 mod copies;
 mod goes;
 mod kept;
+pub(crate) mod keyed;
 mod memory;
 #[cfg(target_os = "linux")]
 mod networks;

@@ -1,9 +1,11 @@
 //! The files of `<data>/containers`: the record of what runs, where folders
 //! are, and the secrets with their notes.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use daedalus_plan::kept;
 use daedalus_plan::places::Places;
 
 use super::state::Beside;
@@ -11,17 +13,22 @@ use super::{dir, State};
 use crate::util::{mint_id, write_atomic, Access};
 
 pub fn load(dir: &Path) -> Result<State, String> {
-    let state = record(&dir.join("state.json")).map_err(|e| {
+    let state = match std::fs::read(dir.join("state.json")) {
+        Ok(text) => State::read(&text).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+        Err(e) => Err(e.to_string()),
+    };
+    let (state, keyed) = state.map_err(|e| {
         format!("the record of what runs here cannot be read, so nothing is touched: {e}")
     })?;
-    Ok(beside(dir, state))
+    Ok(beside(dir, state, &keyed))
 }
 
 /// `state` with what its second file says. One that cannot be read stops no
-/// app: only what needs a copy.
-pub(super) fn beside(dir: &Path, mut state: State) -> State {
+/// app: only what needs a copy. `keyed` is what the first says of it.
+pub(super) fn beside(dir: &Path, mut state: State, keyed: &BTreeSet<String>) -> State {
     let path = dir.join("copies.json");
-    match record::<Beside>(&path) {
+    match second(&path, keyed) {
         Ok(beside) => {
             state.unread = None;
             state.with(beside)
@@ -36,12 +43,14 @@ pub(super) fn beside(dir: &Path, mut state: State) -> State {
     }
 }
 
-fn record<T: Default + serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
-    match std::fs::read(path) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|e| e.to_string()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
-        Err(e) => Err(e.to_string()),
-    }
+fn second(path: &Path, keyed: &BTreeSet<String>) -> Result<Beside, String> {
+    let mut all = match std::fs::read(path) {
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| e.to_string())?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Beside::default()),
+        Err(e) => return Err(e.to_string()),
+    };
+    kept::back(&mut all, keyed);
+    serde_json::from_value(all).map_err(|e| e.to_string())
 }
 
 pub fn save(state: &State) -> Result<(), String> {
@@ -49,17 +58,14 @@ pub fn save(state: &State) -> Result<(), String> {
 }
 
 pub(super) fn save_at(dir: &Path, state: &State) -> Result<(), String> {
-    let (record, beside) = state.apart();
+    let (text, beside) = state.texts().map_err(|e| e.to_string())?;
     let beside_at = dir.join("copies.json");
-    let nothing = beside == Beside::default();
-    let text = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
-    let beside = serde_json::to_vec_pretty(&beside).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir)
-        .and_then(|()| match nothing {
+        .and_then(|()| match &beside {
             _ if state.unread.is_some() => Ok(()),
-            true if !beside_at.exists() => Ok(()),
-            true => std::fs::remove_file(&beside_at).map(|()| flush(dir)),
-            false => write_atomic(&beside_at, &beside, Access::Private),
+            None if !beside_at.exists() => Ok(()),
+            None => std::fs::remove_file(&beside_at).map(|()| flush(dir)),
+            Some(beside) => write_atomic(&beside_at, beside, Access::Private),
         })
         .and_then(|()| write_atomic(&dir.join("state.json"), &text, Access::Private))
         .map_err(|e| e.to_string())

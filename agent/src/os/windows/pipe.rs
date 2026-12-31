@@ -189,6 +189,11 @@ fn own_sid() -> Option<Peer> {
     }
 }
 
+/// No tunnel runs on Windows yet, so nobody comes through one (node/front/public.rs).
+pub fn tunnel_allowed() -> Allowed {
+    Allowed::default()
+}
+
 /// Whom the pipe serves (ipc/local/): SYSTEM, this process's own user (a
 /// development run's), and the user of every session someone is logged on
 /// to, at the console or remotely — each of whom has a tray that runs

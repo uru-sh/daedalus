@@ -1320,7 +1320,7 @@ pub fn carries(need: Need) -> bool {
         | Need::Models
         | Need::WithoutInternet
         | Need::MayBePublic => true,
-        // The front opens nothing to people who are not known (10.8), nor
+        // The front opens nothing to people without a key of the owner's, nor
         // one app to another.
         Need::Public
         | Need::OthersDoor

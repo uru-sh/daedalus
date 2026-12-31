@@ -9,8 +9,8 @@
 //!
 //! **Closed unless a check said yes.** `decide::decide` is the one place that
 //! lets a visit in. It is asked on the computer the visit comes in at and again
-//! on the one with the app. Every app starts as "only my devices": there is no
-//! public address, and nothing here listens beyond this computer.
+//! on the one with the app. Every app starts as "only my devices", and
+//! nothing here listens beyond this computer.
 //!
 //! **The name.** Browsers take every name that ends in `.localhost` for the
 //! computer they run on, so nothing is written anywhere for it (on a Mac see
@@ -33,6 +33,9 @@
 //! **Also on the home network** is a switch of each app, for a television or
 //! what else cannot run Daedalus. Off, nothing listens. On, that one app has a
 //! port of its own there and anybody on that network can open it.
+//!
+//! **From the internet** an app is reached through a tunnel, with a key:
+//! `public.rs`.
 
 mod away;
 mod carry;
@@ -41,6 +44,8 @@ mod hosts;
 pub(crate) mod http;
 mod names;
 mod page;
+mod places;
+pub mod public;
 mod run;
 
 use std::any::Any;
@@ -77,6 +82,9 @@ use crate::ipc::door::{peer_allowed, Allowed, Peer};
 use crate::net::Sock;
 use crate::util::{write_atomic, Access, LockExt};
 
+/// What it keeps, in the agent's folder: read before the apps are led here, or an
+/// app that left meanwhile keeps its key a moment longer (service/mod.rs).
+pub const FILE: &str = "front.json";
 /// How long a browser may take to say what it wants.
 const HEAD: Duration = Duration::from_secs(10);
 /// Visits carried at once: in all, to one app, and at most this many refused
@@ -102,6 +110,8 @@ pub struct App {
     pub who: Who,
     /// The plan opens it on the home network.
     pub network: bool,
+    /// Its whole name on the internet, for whoever brings its key (public.rs).
+    pub public: Option<String>,
     /// Where it answers, for `os::containers::connect`.
     pub at: String,
     /// Why it cannot be opened now, in a sentence.
@@ -126,6 +136,8 @@ struct Kept {
     there: Vec<Elsewhere>,
     /// What was said here about the home network, by app.
     network: BTreeMap<String, Switch>,
+    /// Its apps' addresses on the internet, by app.
+    public: BTreeMap<String, public::Address>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -181,6 +193,8 @@ pub struct Ways {
     pub caller: Box<dyn Fn(SocketAddr, SocketAddr) -> Option<Peer> + Send + Sync>,
     /// Who may come in from this computer.
     pub allowed: Box<dyn Fn() -> Allowed + Send + Sync>,
+    /// Who may come in on the tunnel's socket: its program alone.
+    pub tunnel: Box<dyn Fn() -> Allowed + Send + Sync>,
     /// A connection to an app of this computer (`App::at`).
     pub app: Box<ToApp>,
     /// A connection to the front of the computer with this app.
@@ -207,6 +221,13 @@ struct Now {
     ip: Option<String>,
     /// The visits to each app.
     visits: BTreeMap<String, usize>,
+    /// The visits from the internet that were let in, and the last one's number.
+    guests: Vec<public::Guest>,
+    guest: u64,
+    /// What is kept is not on the disk yet: tried again at each look.
+    waits: bool,
+    /// The front is over, and lets nobody in from the internet.
+    stopped: bool,
 }
 
 pub struct Front {
@@ -215,6 +236,7 @@ pub struct Front {
     now: Mutex<Now>,
     open: AtomicUsize,
     refused: AtomicUsize,
+    places: places::Places,
 }
 
 /// Finds the way to another computer's app, with what is held for as long as
@@ -275,6 +297,7 @@ impl Front {
         Self::new(Ways {
             caller: Box::new(crate::os::caller),
             allowed: Box::new(crate::os::operator_allowed),
+            tunnel: Box::new(crate::os::tunnel_allowed),
             app: Box::new(|at| match at.strip_prefix(SOCKET) {
                 None if at == MODELS => crate::node::asks::at_home()
                     .unwrap_or_else(|| Err(io::ErrorKind::NotFound.into())),
@@ -294,6 +317,7 @@ impl Front {
             now: Mutex::default(),
             open: AtomicUsize::new(0),
             refused: AtomicUsize::new(0),
+            places: places::Places::default(),
         }
     }
 
@@ -307,7 +331,9 @@ impl Front {
 
     /// The apps of this computer, as they are now.
     pub fn here(&self, apps: Vec<App>) {
-        self.now.lock_ok().here = apps;
+        let mut now = self.now.lock_ok();
+        now.here = apps;
+        now.ask_again();
     }
 
     /// These apps are closed, and why, until `here` says otherwise.
@@ -327,6 +353,7 @@ impl Front {
             name: name.into(),
             who: Who::Devices,
             network: false,
+            public: None,
             at,
             not: None,
         });
@@ -339,6 +366,7 @@ impl Front {
             name: "The models of your home".into(),
             who: Who::Devices,
             network: false,
+            public: None,
             at: MODELS.into(),
             not: None,
         });
@@ -356,16 +384,30 @@ impl Front {
         let mut now = self.now.lock_ok();
         if now.kept.there != apps {
             now.kept.there = apps;
-            self.keep(&now.kept);
+            let _ = self.keep(&mut now);
         }
     }
 
-    fn keep(&self, kept: &Kept) {
-        let Some(file) = self.file.get() else { return };
-        let text = serde_json::to_vec(kept).unwrap_or_default();
-        if let Err(e) = write_atomic(file, &text, Access::Private) {
-            tracing::warn!(error = %e, "front: not kept");
+    /// What counts already, kept; or it waits, and is tried again.
+    fn keep(&self, now: &mut Now) -> io::Result<()> {
+        let kept = self.write(&now.kept);
+        if let Some(e) = kept.as_ref().err().filter(|_| !now.waits) {
+            tracing::warn!(error = %e, "front: not kept yet");
         }
+        now.waits = kept.is_err();
+        kept
+    }
+
+    fn keep_what_waits(&self) {
+        let mut now = self.now.lock_ok();
+        if now.waits {
+            let _ = self.keep(&mut now);
+        }
+    }
+
+    fn write(&self, kept: &Kept) -> io::Result<()> {
+        let file = self.file.get().ok_or(io::ErrorKind::NotConnected)?;
+        write_atomic(file, &serde_json::to_vec(kept)?, Access::Private)
     }
 
     /// Whether an app of this computer is open on the home network from now
@@ -378,7 +420,7 @@ impl Front {
         let port = now.kept.port_of(app).ok_or("no port is free for it")?;
         let switch = Switch { on: Some(on), port };
         now.kept.network.insert(app.into(), switch);
-        self.keep(&now.kept);
+        let _ = self.keep(&mut now);
         Ok(())
     }
 
@@ -472,15 +514,7 @@ impl Front {
             }
         };
         let _ = why.send(person, &mut back);
-        let _ = back.shutdown(Shutdown::Write);
-        // What the visitor still sends is read for a moment, or the page would
-        // be lost with it.
-        let _ = back.set_read_timeout(Some(Duration::from_millis(200)));
-        let mut left = [0; 4096];
-        if (0..64).all(|_| matches!(back.read(&mut left), Ok(1..))) {
-            back.hang_up();
-        }
-        let _ = back.shutdown(Shutdown::Both);
+        leave(&mut back);
     }
 
     /// A request to its app, or why not.
@@ -581,6 +615,7 @@ impl Front {
                         _ => "127.0.0.1".into(),
                     },
                     mark: matches!(came, Came::Network(..)).then_some(mark.as_str()),
+                    public: false,
                 };
                 self.carried(visitor, head, body, app, Some(&last), a.name)
             }
@@ -619,6 +654,18 @@ impl Front {
         *n += 1;
         Ok(Visit(self, app.into()))
     }
+}
+
+/// The end of a visit that got a page of ours. What the visitor still sends is
+/// read for a moment, or the page would be lost with it.
+fn leave(back: &mut Sock) {
+    let _ = back.shutdown(Shutdown::Write);
+    let _ = back.set_read_timeout(Some(Duration::from_millis(200)));
+    let mut left = [0; 4096];
+    if (0..64).all(|_| matches!(back.read(&mut left), Ok(1..))) {
+        back.hang_up();
+    }
+    let _ = back.shutdown(Shutdown::Both);
 }
 
 impl Now {

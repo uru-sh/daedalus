@@ -35,7 +35,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
 use daedalus_plan::document::Plan;
-use daedalus_plan::rows;
+use daedalus_plan::{kept, rows};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -253,6 +253,7 @@ fn plain(name: &str) -> bool {
 fn read(dir: &Path) -> Result<Kept, String> {
     match std::fs::read(dir.join(FILE)) {
         Ok(b) => serde_json::from_slice(&b)
+            .and_then(kept::read)
             .map_err(|e| format!("its record of what it was asked cannot be read: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kept::default()),
         Err(e) => Err(format!("its record of what it was asked: {e}")),
@@ -260,7 +261,8 @@ fn read(dir: &Path) -> Result<Kept, String> {
 }
 
 fn write(dir: &Path, kept: &Kept) -> Result<(), String> {
-    let text = serde_json::to_vec(kept).map_err(|e| e.to_string())?;
+    let text = kept::write(kept).and_then(|all| serde_json::to_vec(&all));
+    let text = text.map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir)
         .and_then(|()| write_atomic(&dir.join(FILE), &text, Access::Private))
         .map_err(|e| format!("the list was not kept: {e}"))
@@ -769,3 +771,6 @@ fn may(
     }
     Ok(plan)
 }
+
+#[cfg(all(test, feature = "controller", not(windows)))]
+mod tests;

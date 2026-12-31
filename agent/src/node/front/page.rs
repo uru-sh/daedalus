@@ -5,6 +5,10 @@ use std::io::{self, Write};
 
 use super::http::Head;
 
+/// What Cloudflare reads before every other word on what it may keep. A copy it
+/// kept would be anybody's, without the key.
+pub const NOT_KEPT: &str = "Cloudflare-CDN-Cache-Control";
+
 /// Why a visit does not get to an app.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Why {
@@ -92,6 +96,11 @@ impl Why {
     }
 
     pub fn send(&self, person: bool, to: &mut impl Write) -> io::Result<()> {
+        self.send_with(person, "", to)
+    }
+
+    /// `more`: whole lines of a head.
+    pub fn send_with(&self, person: bool, more: &str, to: &mut impl Write) -> io::Result<()> {
         let number = self.number();
         let said = match number {
             300 => "Multiple Choices",
@@ -114,8 +123,8 @@ impl Why {
         };
         write!(
             to,
-            "HTTP/1.1 {number} {said}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n{again}\
-             Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
+            "HTTP/1.1 {number} {said}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n{again}{more}\
+             Cache-Control: no-store\r\n{NOT_KEPT}: no-store\r\nX-Content-Type-Options: nosniff\r\n\
              Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'\r\n\
              Connection: close\r\n\r\n{text}",
             text.len(),
@@ -150,7 +159,7 @@ impl Why {
     }
 }
 
-const STYLE: &str = include_str!("page.css");
+pub const STYLE: &str = include_str!("page.css");
 
 /// Whether a person reads the answer: a page opened, not a part of one.
 pub fn person(head: &Head) -> bool {

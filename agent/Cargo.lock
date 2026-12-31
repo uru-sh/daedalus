@@ -1098,6 +1098,7 @@ dependencies = [
  "ed25519-dalek 2.2.0",
  "flate2",
  "hex",
+ "hmac",
  "http-body-util",
  "hyper",
  "hyper-util",

@@ -62,6 +62,8 @@
 //!   elsewhere (`TRAY_OWNS_SESSION`); the rest of it is app/src/os/.
 
 #[cfg(unix)]
+mod tunnel;
+#[cfg(unix)]
 mod unix;
 
 #[cfg(windows)]
@@ -116,6 +118,14 @@ pub use imp::caller;
 // the operator: whom santree's socket (santree.rs) and a log-in (enroll.rs) serve
 #[cfg(unix)]
 pub use self::unix::user_name;
+// the socket of this computer's tunnel, and who may use it (node/front/public.rs)
+#[cfg(unix)]
+pub use self::{
+    tunnel::{more_files, tunnel_allowed},
+    unix::{bind_local, peer_uid, Accepts},
+};
+#[cfg(windows)]
+pub use imp::tunnel_allowed;
 #[cfg(unix)]
 pub use imp::{operator_allowed, operator_uid};
 // the controller's neighbours: sockets whose peer the kernel names, files whose owner counts

@@ -6,6 +6,9 @@ use crate::core::status::StatusDocument;
 use crate::node::containers::AppsMemory;
 use serde_json::json;
 
+#[cfg(not(windows))]
+mod keyed;
+
 const KEY: [u8; 32] = [7; 32];
 
 /// A Mac whose small Linux has 2 GB, with these apps and the MB each has.

@@ -21,7 +21,9 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - A `.md` file under a crate's `src/` is part of the server's build. Write next to the crate instead.
 - **An older agent refuses a record with a word it does not know**, and then looks after no app. What
   only a newer one says of the apps goes in the second file (`Beside` in
-  `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
+  `src/node/containers/state.rs`), unless an older one must not start anything meanwhile. A new word
+  inside a plan stays out of every file that holds one: `plan/src/kept.rs` says it beside the plan, where
+  that agent reads past it, and it is gone once that agent acts.
 - **An app that says it needs no internet does not start where `ip` (iproute2) is missing**, and says so.
   The Mac's small Linux has it from the image after `mac-linux-v3` on.
 - **A container gets the agent's own score for a full memory** unless it is given one. The agent's says

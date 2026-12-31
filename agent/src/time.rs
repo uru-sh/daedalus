@@ -27,6 +27,12 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+/// Now, in unix seconds; nothing when the clock is before 1970.
+pub fn now_unix() -> Option<u64> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.ok().map(|d| d.as_secs())
+}
+
 /// Now, as RFC 3339 in UTC.
 pub fn now_rfc3339() -> String {
     rfc3339_ago(0)
@@ -34,10 +40,7 @@ pub fn now_rfc3339() -> String {
 
 /// `ago` seconds before now, as RFC 3339 in UTC.
 pub fn rfc3339_ago(ago: u64) -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let now = now_unix().unwrap_or(0);
     rfc3339_of(now.saturating_sub(ago))
 }
 

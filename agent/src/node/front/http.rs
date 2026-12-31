@@ -163,6 +163,26 @@ impl Reader {
         }
     }
 
+    /// A body of this size, all of it `within`.
+    pub fn whole(&mut self, size: usize, within: Duration) -> io::Result<Vec<u8>> {
+        let until = Deadline::after(within);
+        let mut text = Vec::new();
+        while text.len() < size {
+            if until.passed() {
+                return Err(ErrorKind::TimedOut.into());
+            }
+            self.sock.set_read_timeout(Some(until.timeout(within)))?;
+            let part = self.next()?;
+            if part.is_empty() {
+                return Err(ErrorKind::UnexpectedEof.into());
+            }
+            let n = part.len().min(size - text.len());
+            text.extend_from_slice(&part[..n]);
+            self.at += n;
+        }
+        Ok(text)
+    }
+
     /// Passes a body on as it comes. The end of the connection before the
     /// body's own is an error, so nobody takes half of it for all.
     pub fn body(&mut self, body: Body, to: &mut Sock) -> io::Result<()> {

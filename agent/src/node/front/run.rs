@@ -82,6 +82,11 @@ impl Door {
     }
 }
 
+/// No connection came: out of descriptors, say, and no reason to spin.
+fn pause() {
+    std::thread::sleep(Duration::from_millis(100));
+}
+
 fn accept<C>(front: &Arc<Front>, listener: &TcpListener, stop: &AtomicBool, came: &Arc<C>)
 where
     C: Fn(&Front, SocketAddr, SocketAddr) -> Came + Send + Sync + 'static,
@@ -92,8 +97,7 @@ where
             return;
         }
         let Ok((sock, from)) = next else {
-            // Out of descriptors, say: no reason to spin.
-            std::thread::sleep(Duration::from_millis(100));
+            pause();
             continue;
         };
         let Ok(at) = sock.local_addr() else { continue };
@@ -102,6 +106,26 @@ where
         let spawned = thread.spawn(move || {
             let came = came(&front, from, at);
             front.serve(Sock::Tcp(sock), came);
+        });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "front: no thread for a visit");
+        }
+    }
+}
+
+/// Each connection on the tunnel's socket, with whose it is.
+#[cfg(unix)]
+fn from_tunnel(front: &Arc<Front>, visits: &crate::os::Accepts) {
+    while let Some(next) = visits.next() {
+        let Ok(sock) = next else {
+            pause();
+            continue;
+        };
+        let front = front.clone();
+        let thread = std::thread::Builder::new().name("front-guest".into());
+        let spawned = thread.spawn(move || {
+            let caller = crate::os::peer_uid(&sock).map(crate::ipc::door::Peer::Uid);
+            front.tunnel(Sock::Unix(sock), caller.as_ref());
         });
         if let Err(e) = spawned {
             tracing::warn!(error = %e, "front: no thread for a visit");
@@ -147,10 +171,15 @@ pub struct Doors {
     refused: bool,
     port: u16,
     asked: Option<Instant>,
+    /// Where the tunnel finds the front, and the socket there while an address is open.
+    #[cfg(unix)]
+    tunnel: (std::path::PathBuf, Option<crate::os::LocalSocket>),
 }
 
 impl Doors {
-    pub fn new(front: Arc<Front>) -> Self {
+    /// `dir`: the agent's data folder.
+    #[cfg_attr(windows, expect(unused_variables, reason = "no tunnel there yet"))]
+    pub fn new(front: Arc<Front>, dir: &Path) -> Self {
         Self {
             front,
             here: Vec::new(),
@@ -159,15 +188,17 @@ impl Doors {
             refused: false,
             port: PORT,
             asked: None,
+            #[cfg(unix)]
+            tunnel: (dir.join(super::public::SOCKET), None),
         }
     }
 
     /// The same with another port than 80, for a test beside others.
     #[cfg(test)]
-    pub fn at(front: Arc<Front>, port: u16) -> Self {
+    pub fn at(front: Arc<Front>, port: u16, dir: &Path) -> Self {
         Self {
             port,
-            ..Self::new(front)
+            ..Self::new(front, dir)
         }
     }
 
@@ -191,7 +222,7 @@ impl Doors {
             for app in new {
                 if let Some(port) = now.kept.port_of(&app) {
                     now.kept.network.insert(app, Switch { on: None, port });
-                    self.front.keep(&now.kept);
+                    let _ = self.front.keep(&mut now);
                 }
             }
             let any = now.home.is_some() || !now.here.is_empty() || !now.kept.there.is_empty();
@@ -224,6 +255,10 @@ impl Doors {
                 }
             }
         }
+        #[cfg(unix)]
+        if let Err(e) = self.look_tunnel() {
+            problem.get_or_insert(format!("No app can be reached from the internet: {e:#}."));
+        }
         let due = self.asked.is_none_or(|at| at.elapsed() > ADDRESS);
         let ip = (due && !self.network.is_empty()).then(crate::net::primary);
         let mut now = self.front.now.lock_ok();
@@ -238,6 +273,22 @@ impl Doors {
             }
             now.problem = problem;
         }
+    }
+
+    /// The tunnel's socket is there while an address is open.
+    #[cfg(unix)]
+    fn look_tunnel(&mut self) -> anyhow::Result<()> {
+        let (at, door) = &mut self.tunnel;
+        if !self.front.now.lock_ok().any_address() {
+            *door = None;
+        } else if door.is_none() {
+            let (socket, visits) = crate::os::bind_local(at, true)?;
+            let front = self.front.clone();
+            let thread = std::thread::Builder::new().name("front-tunnel".into());
+            thread.spawn(move || from_tunnel(&front, &visits))?;
+            *door = Some(socket);
+        }
+        Ok(())
     }
 
     fn look_here(&mut self, any: bool) -> Option<String> {
@@ -291,19 +342,22 @@ impl Doors {
 
 /// The front, until `stop`.
 pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
-    let doors = Doors::new(shared.front.clone());
-    run(&shared, doors, &crate::core::paths::data_dir(), stop);
+    #[cfg(unix)]
+    crate::os::more_files();
+    let dir = crate::core::paths::data_dir();
+    let doors = Doors::new(shared.front.clone(), &dir);
+    run(&shared, doors, stop);
 }
 
 /// The same at a port and in a folder of its own, for a test.
 #[cfg(test)]
 pub fn run_at(shared: &Shared, port: u16, dir: &Path, stop: Shutdown) {
-    run(shared, Doors::at(shared.front.clone(), port), dir, stop);
+    shared.front.open(dir.join(super::FILE));
+    run(shared, Doors::at(shared.front.clone(), port, dir), stop);
 }
 
-fn run(shared: &Shared, mut doors: Doors, dir: &Path, stop: Shutdown) {
+fn run(shared: &Shared, mut doors: Doors, stop: Shutdown) {
     let front = shared.front.clone();
-    front.open(dir.join("front.json"));
     let follower = {
         let (front, link, stop) = (front.clone(), shared.link.clone(), stop.clone());
         let thread = std::thread::Builder::new().name("front-apps".into());
@@ -314,9 +368,11 @@ fn run(shared: &Shared, mut doors: Doors, dir: &Path, stop: Shutdown) {
     }
     loop {
         doors.look();
+        front.keep_what_waits();
         #[cfg(target_os = "macos")]
         super::hosts::say(&labels(&front));
         if stop.wait(LOOK) {
+            front.stop();
             return;
         }
     }

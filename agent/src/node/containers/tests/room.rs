@@ -1,6 +1,7 @@
 //! Room for an app, and parts that crash (node/checks/).
 
 use super::*;
+use crate::node::containers::lead::opens;
 
 /// `app`, which says it needs this much memory.
 fn hungry(id: &str, c: char, mb: u32) -> Value {

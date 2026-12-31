@@ -9,7 +9,7 @@
 //! the order that put it there, which rose at every choice. Nothing with data
 //! had ever moved, so each of those homes is the first.
 
-use crate::document::{App, Plan, VERSION};
+use crate::document::{App, Plan, Who, VERSION};
 use crate::rows::DUTIES;
 use serde::Deserialize;
 use serde_json::Value;
@@ -70,6 +70,15 @@ impl Plan {
             if let Some(app) = self.apps.values().find(held) {
                 return Err(format!(
                     "{} says it needs no internet, and the Daedalus on {} cannot hold it back yet. Update Daedalus there, then start it again",
+                    app.name, self.machine
+                ));
+            }
+            // Nor this word: said as its person's devices, it would be a yes to
+            // what was not asked.
+            let keyed = |a: &&App| a.route.as_ref().is_some_and(|r| r.who == Who::Keyed);
+            if let Some(app) = self.apps.values().find(keyed) {
+                return Err(format!(
+                    "{} opens to whoever brings its key, and the Daedalus on {} does not know keys yet. Update Daedalus there, then start it again",
                     app.name, self.machine
                 ));
             }
@@ -209,6 +218,16 @@ mod tests {
         assert_eq!(offers.for_daedalus(Some("0.51.0"), 7).unwrap(), before);
         for new in ["0.52.0", "1.0.0"] {
             assert_eq!(plan.for_daedalus(Some(new), 7).unwrap(), doc, "{new}");
+        }
+
+        let mut keyed = plan.clone();
+        let app = keyed.apps.values_mut().find(|a| a.route.is_some());
+        app.unwrap().route.as_mut().unwrap().who = Who::Keyed;
+        let new = keyed.for_daedalus(Some("0.52.0"), 7).unwrap();
+        assert_eq!(Plan::read(&new).unwrap(), keyed);
+        for old in [None, Some("0.51.0")] {
+            let why = keyed.for_daedalus(old, 7).unwrap_err();
+            assert!(why.contains(" opens to whoever brings its key"), "{why}");
         }
 
         let app = plan.apps.values_mut().next().unwrap();

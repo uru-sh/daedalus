@@ -2,7 +2,9 @@
 //! disk before any of it is done: a power cut finds here what was meant.
 
 use daedalus_plan::document::{App, Plan, VERSION};
+use daedalus_plan::kept;
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -85,6 +87,40 @@ impl State {
             self.moved.entry(app).or_insert(images);
         }
         self
+    }
+
+    /// The texts of its two files. The word `keyed` of both (`daedalus_plan::kept`)
+    /// is in `last` of the first: agent 0.51.0 passes over what it does not know
+    /// there alone, and the second has no such place. That agent writes a `last` of
+    /// its own with the first order it takes, and the word is gone.
+    pub fn texts(&self) -> serde_json::Result<(Vec<u8>, Option<Vec<u8>>)> {
+        let (record, beside) = self.apart();
+        let second = (beside != Beside::default()).then(|| serde_json::to_value(beside));
+        let (mut all, mut second) = (serde_json::to_value(record)?, second.transpose()?);
+        let mut keyed = kept::aside(&mut all);
+        keyed.extend(second.iter_mut().flat_map(kept::aside));
+        if !keyed.is_empty() {
+            if all["last"].is_null() {
+                all["last"] = json!({"id": 0, "ok": true, "said": ""});
+            }
+            all["last"]["keyed"] = json!(keyed);
+        }
+        let second = second.as_ref().map(serde_json::to_vec_pretty).transpose()?;
+        Ok((serde_json::to_vec_pretty(&all)?, second))
+    }
+
+    /// The first file, and which apps are `keyed`, for the second.
+    pub fn read(text: &[u8]) -> serde_json::Result<(State, BTreeSet<String>)> {
+        let mut all: Value = serde_json::from_slice(text)?;
+        let last = all.get_mut("last").and_then(Value::as_object_mut);
+        let keyed = last.and_then(|l| l.remove("keyed"));
+        let keyed = keyed.map(serde_json::from_value).transpose()?;
+        let keyed = keyed.unwrap_or_default();
+        kept::back(&mut all, &keyed);
+        let mut state: State = serde_json::from_value(all)?;
+        // What was asked is counted from 1: this one only held the word.
+        state.last = state.last.filter(|l| l.id > 0 || !l.said.is_empty());
+        Ok((state, keyed))
     }
 }
 

@@ -87,6 +87,8 @@ pub const WATCHES_TRAY: bool = false;
 /// block devices for SMART, logind on the bus, every process in /proc.
 /// With the memory full it is the last to go, as SSH is: each app is started
 /// with a score of its own (node/containers/render.rs).
+/// `LimitCORE=0`: a crash writes no picture of its memory, which may hold a
+/// key. On a Mac that is so without a word: launchd starts with that limit.
 pub fn service_unit(exe: &Path) -> String {
     format!(
         "[Unit]\n\
@@ -113,6 +115,7 @@ pub fn service_unit(exe: &Path) -> String {
          RestrictSUIDSGID=yes\n\
          RestrictRealtime=yes\n\
          LockPersonality=yes\n\
+         LimitCORE=0\n\
          \n\
          [Install]\n\
          WantedBy=multi-user.target\n",
@@ -680,6 +683,7 @@ ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 RestrictRealtime=yes
 LockPersonality=yes
+LimitCORE=0
 
 [Install]
 WantedBy=multi-user.target

@@ -16,6 +16,9 @@ public names in Cloudflare the same as the published apps.
 - If it cannot register because of names, the home's DNS is down and took it along. Adding
   `--dns=1.1.1.1` to its options gets it back.
 - A body over 100 MB is refused by Cloudflare. An app that takes larger files gets them in pieces.
+- The agent's own code for Cloudflare (`agent/src/controller/cloudflare.rs`) deletes only what carries
+  its mark. What this script made carries another, so it would leave it standing for good.
+  `daedalus-agent cloudflare look` says, reading only, what that code would change here.
 
 ## Decided
 

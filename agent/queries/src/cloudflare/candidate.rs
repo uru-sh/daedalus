@@ -99,7 +99,7 @@ pub fn shape_error(value: &str) -> Option<&'static str> {
     (!ok).then_some("that does not look like a Cloudflare API token.")
 }
 
-fn record_id(s: &str) -> bool {
+pub fn record_id(s: &str) -> bool {
     !s.is_empty()
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')

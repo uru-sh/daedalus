@@ -1670,6 +1670,9 @@ in
         # Each machine's link a thread and a descriptor, up to 64 admitted
         # and 32 in the handshake; beside telemetry and the session's tools.
         LimitNOFILE = 4096;
+        # A picture of its memory on the disk would have somebody's key to
+        # Cloudflare in it.
+        LimitCORE = 0;
 
         # The root helper is its only way to root (root-helper.nix), so
         # it may not take another: no setuid (sudo is on its PATH for the

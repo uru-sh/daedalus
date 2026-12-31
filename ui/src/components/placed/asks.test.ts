@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { PlaceAsks, Question } from '../../host/controller/generated'
 import type { ModuleSwitch } from '../../lib/module-switch'
-import { answersOf, askingOf, asksNow, hintOf, isChanged, isNeeded, isShut, takes } from './asks'
+import {
+  answersOf,
+  askingOf,
+  asksNow,
+  asksWith,
+  hintOf,
+  isChanged,
+  isMissing,
+  isNeeded,
+  isShut,
+  takes,
+} from './asks'
 
 const find: Question = {
   id: 'find',
@@ -29,6 +40,14 @@ describe('what an app asks before it runs', () => {
   it('sends every answer that was shown', () => {
     expect(answersOf([find, maps], {})).toEqual({ find: true, maps: false })
     expect(answersOf([find, maps], { find: false })).toEqual({ find: false, maps: false })
+  })
+  it('sends no answer with a button that shows no question', () => {
+    // It was said yes and sent, and no since: "Update" in the same panel sends no old yes.
+    const said = { find: true }
+    for (const is of ['runs', 'coming', 'leaving'] as const)
+      expect(answersOf(asksWith(is, [find, maps]), said)).toEqual({})
+    for (const is of ['off', 'stuck'] as const)
+      expect(answersOf(asksWith(is, [find, maps]), said)).toEqual({ find: true, maps: false })
   })
   it('lets nobody say a yes that is not possible, and lets one be taken back and given again', () => {
     expect(isShut(find, {})).toBe(false)
@@ -61,6 +80,10 @@ describe('what an app asks before it runs', () => {
     expect(isNeeded(key, { find: false, maps: true })).toBe(true)
     expect(isNeeded({ ...key, questions: [] }, {})).toBe(true)
     expect(isNeeded({ ...key, required: false }, { find: true })).toBe(false)
+    expect(isMissing([key], { find: true }, { key: ' ' })).toBe(true)
+    expect(isMissing([key], { find: true }, { key: 'k' })).toBe(false)
+    expect(isMissing([key], { find: true }, {}, ['key'])).toBe(false)
+    expect(isMissing([key], { find: false }, {})).toBe(false)
   })
   it('counts what was said yes to', () => {
     const app = { memory: 512, download: 90 }

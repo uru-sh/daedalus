@@ -1,42 +1,50 @@
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
-import type { PlacedApp, Question } from '../../host/controller/generated'
+import type { AppPlaces, PlacedApp } from '../../host/controller/generated'
 import { forgetAppPlaceFn, putAppFn, takeAppOffFn } from '../../server/placing'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { deviceTo } from '../shell/open'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { answersOf, type Said } from './asks'
+import { answersOf, asksWith, isMissing, type Said } from './asks'
+import { Entered } from './entered'
 import { Questions } from './questions'
 
 /** What a person can do with an app on another computer. What happens to its data is said first. */
 export function Choices({
   p,
-  newer = false,
+  at,
   link = false,
-  questions = [],
   onChanged,
 }: {
   p: PlacedApp
-  /** There is another version than the one that runs. */
-  newer?: boolean
+  /** What is known of the app and its computers, where the page has it: what the app asks and needs
+   * is shown before it is run again. */
+  at?: AppPlaces
   /** A way to the page of its computer, where the app is opened. */
   link?: boolean
-  /** What it asks at its computer, shown before it is run again. */
-  questions?: readonly Question[]
   onChanged: () => unknown
 }) {
   const [said, setSaid] = useState<Said>({})
   const { run, busy, error, what } = useAction()
   const [asked, setAsked] = useState<Asked | null>(null)
+  const [typed, setTyped] = useState<Record<string, string>>({})
   const { app, name, computerName: on } = p
+  const again = !p.gone && (p.is === 'stuck' || p.is === 'off')
+  const asks = asksWith(p.is, at?.computers.find((c) => c.id === p.computer)?.questions ?? [])
+  const answers = answersOf(asks, said)
+  const missing = again && isMissing(at?.asks ?? [], answers, typed, p.entered)
   const put = () =>
     run(
-      () =>
-        putAppFn({
-          data: { app, computer: p.computer, values: {}, answers: answersOf(questions, said) },
-        }),
-      { onDone: onChanged, what: 'put' },
+      () => putAppFn({ data: { app, computer: p.computer, values: again ? typed : {}, answers } }),
+      {
+        onDone: () => {
+          setSaid({})
+          setTyped({})
+          return onChanged()
+        },
+        what: 'put',
+      },
     )
   const off = (gone: boolean) =>
     run(() => takeAppOffFn({ data: { app, delete: gone } }), {
@@ -44,7 +52,7 @@ export function Choices({
       what: gone ? 'delete' : 'off',
     })
   const button = (id: string, label: string, doing: string, go: () => void): ReactNode => (
-    <Button size="sm" variant="outline" disabled={busy} onClick={go}>
+    <Button size="sm" variant="outline" disabled={busy || (id === 'put' && missing)} onClick={go}>
       {busy && what === id ? doing : label}
     </Button>
   )
@@ -57,8 +65,11 @@ export function Choices({
     })
   return (
     <>
-      {!p.gone && (p.is === 'stuck' || p.is === 'off') && (
-        <Questions all={questions} said={said} onSay={setSaid} disabled={busy} />
+      {again && (
+        <>
+          <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
+          {at !== undefined && <Entered at={at} typed={typed} onType={setTyped} kept={p.entered} />}
+        </>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {p.gone ? (
@@ -91,7 +102,7 @@ export function Choices({
                 <Link {...deviceTo(p.computer, 'work')}>Where to open it</Link>
               </Button>
             )}
-            {newer && button('put', 'Update', 'Asking it', put)}
+            {at?.newer && button('put', 'Update', 'Asking it', put)}
             {button('off', p.sent || p.data ? 'Take it off' : 'Leave it', 'Asking it', () =>
               p.sent || p.data
                 ? setAsked({

@@ -1,4 +1,4 @@
-import type { PlaceAsks, Question } from '../../host/controller/generated'
+import type { Is, PlaceAsks, Question } from '../../host/controller/generated'
 import type { ModuleSwitch } from '../../lib/module-switch'
 import { sizeOf } from '../own-home/words'
 
@@ -12,6 +12,12 @@ export const isYes = (q: Question, said: Said): boolean => said[q.id] ?? q.yes
 export const isShut = (q: Question, said: Said): boolean =>
   q.why !== null && !q.yes && !isYes(q, said)
 
+/** What the button that runs an app asks. One that is on its way or runs has its questions apart,
+ * with a button of their own: this one shows none and says nothing of them, so what was said last
+ * stays. */
+export const asksWith = (is: Is, all: readonly Question[]): readonly Question[] =>
+  is === 'off' || is === 'stuck' ? all : []
+
 /** Every answer, also those nobody touched: what was shown is what is done. */
 export const answersOf = (all: readonly Question[], said: Said): Said =>
   Object.fromEntries(all.map((q) => [q.id, isYes(q, said)]))
@@ -22,6 +28,17 @@ export const isChanged = (all: readonly Question[], said: Said): boolean =>
 /** Whether the app needs this entered, with these answers. */
 export const isNeeded = (a: PlaceAsks, answers: Said): boolean =>
   a.required && (a.questions.length === 0 || a.questions.some((id) => answers[id] === true))
+
+/** Something the app needs with these answers was not typed, and its computer has it not. */
+export const isMissing = (
+  asks: readonly PlaceAsks[],
+  answers: Said,
+  typed: Record<string, string>,
+  kept: readonly string[] = [],
+): boolean =>
+  asks.some(
+    (a) => isNeeded(a, answers) && !kept.includes(a.id) && (typed[a.id] ?? '').trim() === '',
+  )
 
 type Asking = { id: string; questions: readonly Question[] }
 

@@ -5,7 +5,7 @@ import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
 import { LINE, Meet, useMeeting } from '../device/manage/meet'
 import { IconTile } from '../icon-tile'
 import { HAS_SESSION } from '../in-browser'
-import { answersOf, type Said, takes } from '../placed/asks'
+import { answersOf, asksWith, type Said, takes } from '../placed/asks'
 import { AnswerAnew, Questions } from '../placed/questions'
 import { useLiveValue } from '../poll'
 import { ERROR_NOTE } from '../settings/shared'
@@ -114,10 +114,15 @@ function AppRow({
   const { run, busy, error } = useAction()
   const [said, setSaid] = useState<Said>({})
   const { is, problem, questions } = app
+  const asks =
+    home.stops === null && (is === 'stuck' || problem === null) ? asksWith(is, questions) : []
   const add = () =>
-    run(() => addHomeAppFn({ data: { id: app.id, answers: answersOf(questions, said) } }), {
+    run(() => addHomeAppFn({ data: { id: app.id, answers: answersOf(asks, said) } }), {
       invalidate: false,
-      onDone: onTold,
+      onDone: (h) => {
+        setSaid({})
+        onTold(h)
+      },
     })
   const whole = takes(app, questions, said)
   const address = opensAt(app.address, home.server, globalThis.location)
@@ -187,9 +192,7 @@ function AppRow({
       )}
       {questions.length > 0 && (
         <div className="-mt-4 basis-full pl-15 max-rail:pl-0">
-          {(is === 'stuck' || (is === 'off' && problem === null)) && home.stops === null && (
-            <Questions all={questions} said={said} onSay={setSaid} disabled={busy} />
-          )}
+          <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
           {works && (
             <AnswerAnew
               all={questions}

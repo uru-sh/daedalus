@@ -55,6 +55,10 @@ with subtest("a part that never answers fails the switch, and going back is whol
     assert whole() == rows
 
 with subtest("the app removed leaves nothing but its data"):
+    # A switch asks for one stop after the other, in no order: the network's may
+    # come while every part still runs. Here it always does.
+    machine.succeed(f"systemctl stop podman-network-{NET}")
+    assert NET in networks() and len(there()) == 3, there()
     code, said = switch(f"{base}/specialisation/gone")
     assert code == 0, said
     assert there() == [], there()

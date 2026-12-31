@@ -8,7 +8,7 @@ root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 export ROOT=$root/home STATE_DIRECTORY=$root/state root
 data=$ROOT/apps
-export APPS=$root/apps HAS=$root/has USED=$root/used
+export APPS=$root/apps HAS=$root/has USED=$root/used NETWORKS=$root/networks
 KEPT=$root/kept
 export APPS_USER=apps APPS_GROUP=apps APPS_HOME=/ APPS_RUN=/run
 mkdir "$root/bin" "$root/state"
@@ -27,6 +27,8 @@ case "$1 $2" in
   "image exists") [ -e "$at" ] ;;
   "image inspect") cat "$at" 2>/dev/null ;;
   "rmi --") ! grep -qx "$(cat "$at")" "$root/runs" && rm "$at" ;;
+  "network ls") cat "$root/nets" ;;
+  "network rm") ! grep -qx -- "${!#}" "$root/busy" && sed -i "/^${!#}\$/d" "$root/nets" ;;
   *) exit 99 ;;
 esac
 E
@@ -68,7 +70,18 @@ leaves() { # an app: its folder is gone
   sed -i "/\/$1\//d" "$USED"
 }
 
+# The network of an app's parts goes with the app, once no container is on it;
+# never one that is not of parts.
+rows home-net parts-lamp-net >"$NETWORKS"
+rows home-net parts-lamp-net parts-desk-net my-parts-net own-desk-net >"$root/nets"
+echo parts-desk-net >"$root/busy"
 : >"$USED" && : >"$KEPT"
+begin
+grep -qx parts-desk-net "$root/nets" || fail "a network somebody is on went"
+: >"$root/busy"
+run
+rows home-net parts-lamp-net my-parts-net own-desk-net | cmp - "$root/nets" || fail "not the networks that stay"
+
 begin
 run
 here "$ROOT"/cache/{lamp,clock,desk} "$root"/images/{x_shared,x_desk,x_old}

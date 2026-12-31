@@ -116,7 +116,8 @@ in
       lib.nameValuePair (bridge app) (lib.mkDefault (cfg.allocations.subnet (bridge app) (usual.of app)))
     ) several;
     systemd.services = lib.mkMerge (
-      # Its last part gone, so is the network.
+      # Its last part gone, so is the network. Where a part still runs, as may be
+      # at a switch, podman refuses and ../apps-gone.nix takes it.
       lib.mapAttrsToList (app: _: {
         "podman-network-${bridge app}-net".preStop = ''
           ${podman}/bin/podman network rm ${bridge app}-net || true

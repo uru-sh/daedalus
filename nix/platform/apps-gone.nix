@@ -6,6 +6,11 @@
 # The configuration cannot name an app it no longer has. So each start writes
 # down what the apps of today have here, and the next one reads it: of whoever
 # is not an app any more, that goes. One that is only off keeps everything.
+#
+# The network of an app's parts (parts/parts.nix) goes here too, also of one that
+# is off. Its own unit asks for that as it stops, but a switch asks for one stop
+# after the other, so its containers may still run then. This starts when all
+# that the switch stops has stopped.
 {
   config,
   lib,
@@ -39,12 +44,15 @@ let
   own = at: lib.hasPrefix "/" at && !lib.hasPrefix builtins.storeDir at;
   around = at: lib.hasPrefix "${at}/" "${fleet.stateRoot}/cache/";
   used = chosen ++ lib.filter (at: own at && !around at) (volumes ++ lib.attrNames fleet.statePaths);
+  networks = map (n: "${lib.head (lib.splitString ":" n)}-net") (
+    lib.concatLists (lib.attrValues fleet.ownNetworkPlan.attachments)
+  );
   lines = name: all: pkgs.writeText name (lib.concatMapStrings (l: "${l}\n") (lib.unique all));
 in
 {
   config.fleet.monitoredJobs.apps-gone = { };
   config.systemd.services.apps-gone = {
-    description = "Remove the cache and the images of apps whose folder is gone";
+    description = "Remove the cache, the images and the networks of apps that are gone";
     wantedBy = [ "multi-user.target" ];
     wants = [ "podman-rootless-ready.service" ];
     after = [ "podman-rootless-ready.service" ];
@@ -62,6 +70,7 @@ in
       APPS = lines "known" (lib.attrNames apps);
       HAS = lines "has" has;
       USED = lines "used" used;
+      NETWORKS = lines "networks" networks;
       APPS_USER = appsUser.user;
       APPS_GROUP = appsUser.group;
       APPS_HOME = appsUser.home;

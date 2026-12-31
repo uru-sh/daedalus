@@ -216,6 +216,8 @@ in
         config = {
           systemd.units =
             unitsOf good before
+            # What takes away what an app left, told of the apps of its host.
+            // unitsOf (if config.running == null then host.config else config.running) [ "apps-gone" ]
             // lib.optionalAttrs (config.running != null) (
               unitsOf config.running (parts ++ networks config.running)
             );

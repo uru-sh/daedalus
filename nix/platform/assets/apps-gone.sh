@@ -1,7 +1,7 @@
 # What an app whose folder is gone left, but its data (../apps-gone.nix). APPS,
-# HAS, USED and the argument are files with a line for each: the apps there are,
-# `app<TAB>cache or image<TAB>which` for what they have, the folders somebody
-# uses, and the images somebody runs. What could not go is tried again next time.
+# HAS, USED, NETWORKS and the argument are files with a line for each: the apps
+# there are, `app<TAB>cache or image<TAB>which` for what they have, the folders
+# somebody uses, the networks there are, and the images somebody runs. What could not go is tried again next time.
 set -uo pipefail
 record=$STATE_DIRECTORY/has
 kept_images=$1
@@ -59,6 +59,20 @@ image() { # its name
   echo "$1 is gone"
 }
 
+# Those of apps in parts alone: a person may have made another.
+networks() {
+  local all net
+  all=$(pod network ls --format '{{.Name}}') || return
+  while read -r net; do
+    [[ $net = parts-*-net ]] || continue
+    ! grep -qxF -- "$net" "$NETWORKS" || continue
+    # Podman refuses one that a container is on.
+    pod network rm -- "$net" && echo "$net is gone"
+  done <<<"$all"
+  return 0
+}
+
+networks || failed=1
 touch "$record"
 cat "$HAS" >"$record.new"
 while IFS=$'\t' read -r app what which; do

@@ -5,6 +5,7 @@ import { freshnessRow, LinkRow, ServiceHead, verdictOf } from '../../../componen
 import { Button } from '../../../components/ui/button'
 import { ArrowUpRight as ArrowUpRightIcon } from '../../../components/ui/signs'
 import { cn } from '../../../lib/cn'
+import { LOOK } from '../../../look/on'
 import type { LitellmData } from '../data/litellm'
 import { WhoAsks } from './callers'
 import { NeighbourPair, RequestDays, RightNow, TokenDays } from './litellm-boards'
@@ -38,7 +39,7 @@ export function LitellmView({ data }: { data: LitellmData }) {
         actions={
           <Button asChild size="sm" variant="outline">
             <a href={`${data.url}/ui`} target="_blank" rel="noreferrer">
-              Open LiteLLM <ArrowUpRightIcon />
+              Open LiteLLM {!LOOK && <ArrowUpRightIcon />}
             </a>
           </Button>
         }

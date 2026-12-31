@@ -3,7 +3,7 @@ import type { ImagesData, PackagesData } from '../lib/apps/registries'
 import { cn } from '../lib/cn'
 import { bytes, DASH, num } from '../lib/format'
 import { useSite } from '../lib/site-context'
-import { either } from '../look/on'
+import { either, LOOK } from '../look/on'
 import { useCut } from './cut'
 import { TWO } from './figure'
 import { LogBoard, type LogNeighbour } from './logs'
@@ -33,7 +33,7 @@ function Open({ url, name, module }: { url: string; name: string; module: string
     <>
       <Button asChild variant="outline" size="sm">
         <a href={url} target="_blank" rel="noreferrer">
-          Open {name} <ArrowUpRightIcon />
+          Open {name} {!LOOK && <ArrowUpRightIcon />}
         </a>
       </Button>
       <ServiceSettingsButton ids={[module]} label="Settings" />

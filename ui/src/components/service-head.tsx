@@ -319,7 +319,7 @@ export function Open({ name, host, href }: { name: string; host?: string; href?:
     <Button asChild size="sm" variant="outline">
       <a href={to} target="_blank" rel="noreferrer">
         Open {name}
-        <ArrowUpRightIcon />
+        {!LOOK && <ArrowUpRightIcon />}
       </a>
     </Button>
   )

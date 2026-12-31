@@ -11,10 +11,10 @@ import { Code, Details, Lines, Setting } from './kit'
 // What leaves this computer: Daedalus itself, or one of its apps. Each says first what goes, how big it
 // is and what stays; what a person keeps there goes only after a second question of its own.
 
-const BY_HAND: Record<ThisComputer['platform'], { where: string; line: string }> = {
-  macos: { where: 'In Terminal', line: 'sudo daedalus-agent uninstall' },
-  linux: { where: 'In a terminal', line: 'sudo daedalus-agent uninstall' },
-  windows: { where: 'In PowerShell as an administrator', line: 'daedalus-agent uninstall' },
+const BY_HAND: Record<ThisComputer['platform'], { where: string; sudo: string }> = {
+  macos: { where: 'In Terminal', sudo: 'sudo ' },
+  linux: { where: 'In a terminal', sudo: 'sudo ' },
+  windows: { where: 'In PowerShell as an administrator', sudo: '' },
 }
 
 const BOX = 'mt-3 flex flex-col gap-4 rounded-xl bg-raised p-4 text-body'
@@ -59,6 +59,7 @@ export function RemoveDaedalus({ here }: { here: Here }) {
   const go = (choice: 'keep-data' | 'everything') => ask({ do: 'uninstall', choice })
   const prompt = 'Your computer asks for an administrator, and this window closes at the end.'
   const by = BY_HAND[c.platform]
+  const line = `${by.sudo}${c.dashboard?.status.agent ?? 'daedalus-agent'} uninstall`
   let below: ReactNode = null
   if (open && found === null) below = <p className="m-0">Looking at what is here…</p>
   else if (open && typeof found === 'string')
@@ -67,7 +68,7 @@ export function RemoveDaedalus({ here }: { here: Here }) {
         <p className="m-0">
           Daedalus does not say what is here: {found}. It can be removed without it. {by.where}:
         </p>
-        <Code copy>{by.line}</Code>
+        <Code copy>{line}</Code>
       </>
     )
   else if (open && found !== null && typeof found !== 'string') {

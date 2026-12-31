@@ -116,9 +116,10 @@ pub fn admit(
     policy: &Policy,
 ) -> Result<(String, [u8; 32]), ApiError> {
     if !paired {
-        return Err(unavailable(
-            "this computer is not paired with your home (daedalus-agent pair)",
-        ));
+        return Err(unavailable(format!(
+            "this computer is not paired with your home ({} pair)",
+            crate::called::mine().service
+        )));
     }
     match link_state {
         Some(LinkState::Pending) => {

@@ -8,6 +8,7 @@
 use daedalus_agent::util::Shutdown;
 
 use anyhow::{bail, Context, Result};
+use daedalus_agent::called::{OLD, ON};
 use daedalus_agent::core::{config, role};
 use daedalus_agent::ipc::local::LocalRequest;
 use daedalus_agent::node::update;
@@ -16,15 +17,29 @@ use daedalus_agent::{os, VERSION};
 
 #[path = "daedalus-agent/containers.rs"]
 mod containers;
+#[path = "daedalus-agent/uninstall.rs"]
+mod uninstall;
+
+/// What a person types here to run this.
+fn me() -> &'static str {
+    daedalus_agent::called::mine().service
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let verb = args.first().map(String::as_str).unwrap_or("help");
     let rest = &args[args.len().min(1)..];
 
+    // Under the new name it would look for a computer nobody moved there.
+    let early = me() != OLD.service && !ON;
+    if early && !["version", "--version", "-V"].contains(&verb) {
+        eprintln!("this release does not go by the name {} yet", me());
+        std::process::exit(2);
+    }
+
     let outcome = match verb {
         "install" => install(rest),
-        "uninstall" => uninstall(rest),
+        "uninstall" => uninstall::uninstall(rest),
         "join" => join(rest),
         "code" => code(rest),
         "home" => home(rest),
@@ -102,7 +117,7 @@ fn main() {
         // A step of going to the new name (node/moving/), never a person's.
         "moving" => daedalus_agent::node::moving::verb(rest),
         "version" | "--version" | "-V" => {
-            println!("{} {VERSION}", daedalus_agent::called::mine().service);
+            println!("{} {VERSION}", me());
             Ok(())
         }
         "help" | "--help" | "-h" => {
@@ -116,15 +131,16 @@ fn main() {
     };
 
     if let Err(e) = outcome {
-        eprintln!("daedalus-agent: {e:#}");
+        eprintln!("{}: {e:#}", me());
         std::process::exit(2);
     }
 }
 
 fn print_help() {
+    let me = me();
     println!(
-        "daedalus-agent {VERSION}\n\n\
-         usage: daedalus-agent <verb>\n\n  \
+        "{me} {VERSION}\n\n\
+         usage: {me} <verb>\n\n  \
          install [--key FINGERPRINT] [--at HOST:PORT]\n                       register and start the service and the tray (administrator);\n                       with --key it is paired at once, without it it runs unpaired\n                       (macOS: from inside Daedalus Agent.app, which it puts in place;\n                       [--installer-uid UID] is the app's own, [--replace-operator]\n                       lets another user become the one it serves)\n  \
          join CODE            join the home that shows this code (administrator): it says whose\n                       home it is, and asks before it trusts it\n  \
          code                 show your home's code, for another computer or a phone to join by\n  \
@@ -226,14 +242,14 @@ fn access_cmd(args: &[String]) -> Result<()> {
         match &args[1..] {
             [] => return daedalus_agent::controller::console_code::run(false),
             [v] if v == "print" => return daedalus_agent::controller::console_code::run(true),
-            _ => bail!("usage: daedalus-agent access console [print]"),
+            _ => bail!("usage: {} access console [print]", me()),
         }
     }
     if matches!(args, [v] if v == "invite") {
         return daedalus_agent::controller::enrollment::issuance::run_ssh();
     }
     if !matches!(args, [v] if v == "setup") {
-        bail!("usage: daedalus-agent access setup");
+        bail!("usage: {} access setup", me());
     }
     let file = std::env::var_os("DAEDALUS_CONTROLLER_STORE")
         .context("DAEDALUS_CONTROLLER_STORE names the controller's store")?;
@@ -263,7 +279,7 @@ fn check_nodes(args: &[String]) -> Result<()> {
     use daedalus_controller_core::nodes_file::{compare_table, Machine};
     use std::io::Read;
     let [path] = args else {
-        bail!("usage: daedalus-agent check-nodes SITE/nodes.json < table.json");
+        bail!("usage: {} check-nodes SITE/nodes.json < table.json", me());
     };
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
@@ -387,7 +403,8 @@ fn say_allowed() {
     if none {
         println!(
             "\nThe server may use this computer for nothing yet. Switch on what it may in the \
-             Daedalus app under Settings, or with `daedalus-agent allow`."
+             Daedalus app under Settings, or with `{} allow`.",
+            me()
         );
     }
 }
@@ -478,8 +495,10 @@ fn join(args: &[String]) -> Result<()> {
     let code = args.join(" ");
     if !is_code(&code) {
         bail!(
-            "usage: daedalus-agent join CODE\nThe code is in Daedalus, Computers › Add and \
-             manage, or `daedalus-agent code` on another of your computers"
+            "usage: {} join CODE\nThe code is in Daedalus, Computers › Add and \
+             manage, or `{} code` on another of your computers",
+            me(),
+            OLD.service
         );
     }
     let path = daedalus_agent::core::paths::config_path();
@@ -535,7 +554,7 @@ fn join(args: &[String]) -> Result<()> {
 fn code(args: &[String]) -> Result<()> {
     use daedalus_agent::meeting::{ShowParams, Shown};
     if !args.is_empty() {
-        bail!("usage: daedalus-agent code");
+        bail!("usage: {} code", me());
     }
     let shown: Shown = daedalus_agent::ipc::local::call_within(
         &LocalRequest::Code(ShowParams { show: true }),
@@ -554,9 +573,10 @@ fn code(args: &[String]) -> Result<()> {
     let left = (shown.until.unwrap_or_default() - now.as_secs() as i64).max(0) / 60;
     println!(
         "\n  {code}\n\nOn the other computer, type it in the Daedalus app, or run\n  \
-         sudo daedalus-agent join {code}\n(Windows: without sudo, in an administrator \
+         sudo {} join {code}\n(Windows: without sudo, in an administrator \
          PowerShell)\n\nIt works once, for {left} more minutes. Then open Daedalus, Computers › \
-         Add and manage, and say whose computer it is."
+         Add and manage, and say whose computer it is.",
+        OLD.service
     );
     Ok(())
 }
@@ -572,7 +592,7 @@ fn home(args: &[String]) -> Result<()> {
             role().allow_install("home start")?;
             call::<()>(&LocalRequest::HomeStart)?;
         }
-        _ => bail!("usage: daedalus-agent home [start]"),
+        _ => bail!("usage: {} home [start]", me()),
     }
     // It starts over as a home first, which takes some seconds.
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -601,7 +621,7 @@ fn home(args: &[String]) -> Result<()> {
 /// to it from anywhere (enroll.rs). The operator's, no administrator.
 fn tunnel(args: &[String]) -> Result<()> {
     if !args.is_empty() {
-        bail!("usage: daedalus-agent tunnel");
+        bail!("usage: {} tunnel", me());
     }
     #[cfg(windows)]
     bail!("no tunnel on Windows yet: this computer reaches Daedalus at home only");
@@ -633,53 +653,9 @@ fn say_standing(pin: &str) {
     }
     println!(
         "\nyour home has not answered yet. For now a computer reaches it on the home network only.\n\
-         `daedalus-agent status` shows how it stands"
+         `{} status` shows how it stands",
+        me()
     );
-}
-
-/// `uninstall [keep-data|everything] [--sure]` (remove/).
-fn uninstall(args: &[String]) -> Result<()> {
-    use daedalus_agent::remove::{self, Choice};
-    const USAGE: &str = "usage: daedalus-agent uninstall [keep-data | everything] [--sure]";
-    config::refuse_env_override("uninstall")?;
-    if remove::of_the_system() {
-        bail!("this computer's configuration installs Daedalus, so it is removed there and not by this command");
-    }
-    // A file that cannot be read is what this command is for, too.
-    if config::load_for_user().is_ok() {
-        role().allow_install("uninstall")?;
-    }
-    let mut words: Vec<&str> = args.iter().map(String::as_str).collect();
-    let sure = words.last() == Some(&"--sure");
-    if sure {
-        words.pop();
-    }
-    let said = match words[..] {
-        [] => None,
-        [word] => Some(Choice::parse(word).context(USAGE)?),
-        _ => bail!(USAGE),
-    };
-    let before = remove::preview(None);
-    let choice = match (said, before.began) {
-        (Some(c), _) if sure => c,
-        // It was said twice then.
-        (None, Some(c)) => c,
-        (Some(c), Some(b)) if b == c => c,
-        _ if sure => bail!(USAGE),
-        (said, _) => {
-            print!("{}", remove::words(&before));
-            match remove::ask(said)? {
-                Some(c) => c,
-                None => {
-                    println!("Nothing was removed.");
-                    return Ok(());
-                }
-            }
-        }
-    };
-    let out = remove::run(choice)?;
-    remove::say(&remove::ended(choice, &before, &out)?);
-    Ok(())
 }
 
 /// `line`: the last events, one a row: when, which line since the start, what.
@@ -729,7 +705,7 @@ fn update_cmd(args: &[String]) -> Result<()> {
     let apply = match args {
         [] => false,
         [a] if a == "--apply" => true,
-        _ => bail!("usage: daedalus-agent update [--apply]"),
+        _ => bail!("usage: {} update [--apply]", me()),
     };
     if apply && !role().self_update {
         bail!("`update --apply` refuses in controller mode: nix moves this agent");
@@ -831,7 +807,7 @@ fn tools_cmd(args: &[String]) -> Result<()> {
         }
         ["pick", tool, file] => (tool, Some(std::path::absolute(file)?)),
         ["forget", tool] => (tool, None),
-        _ => bail!("usage: daedalus-agent tools [pick NAME FILE | forget NAME]"),
+        _ => bail!("usage: {} tools [pick NAME FILE | forget NAME]", me()),
     };
     pick(&root(), tool, file.as_deref()).map_err(anyhow::Error::msg)?;
     println!("written down; it is looked at in a moment");
@@ -862,7 +838,7 @@ fn allow_cmd(args: &[String]) -> Result<()> {
                 .with_context(|| format!("no {name:?} to switch; there is: {}", names()))?;
             (entry, on == "on")
         }
-        _ => bail!("usage: daedalus-agent allow [on NAME | off NAME]"),
+        _ => bail!("usage: {} allow [on NAME | off NAME]", me()),
     };
     if cfg!(windows) && on {
         if !role().link {
@@ -888,6 +864,6 @@ fn claude_cmd(args: &[String]) -> Result<()> {
             println!("{said}");
             Ok(())
         }
-        _ => bail!("usage: daedalus-agent claude restart"),
+        _ => bail!("usage: {} claude restart", me()),
     }
 }

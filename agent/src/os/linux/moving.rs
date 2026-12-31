@@ -178,15 +178,18 @@ pub fn clean() -> Result<()> {
     }
     power_cut();
     let command = Path::new("/usr/local/bin");
-    let was = command.join(OLD.service);
-    if std::fs::read_link(&was).is_ok_and(|to| to.starts_with("/opt")) {
-        let _ = std::fs::remove_file(command.join(NEW.service));
-        std::os::unix::fs::symlink(
-            install_dir(&NEW).join(NEW.service),
-            command.join(NEW.service),
-        )
-        .context("the command in /usr/local/bin")?;
-        std::fs::remove_file(&was).context("the old command")?;
+    let program = install_dir(&NEW).join(NEW.service);
+    if std::fs::read_link(command.join(OLD.service)).is_ok_and(|to| to.starts_with("/opt")) {
+        // The old one last, so a cut before it does this again. It stays until the
+        // release after this one: people and their scripts have it.
+        for c in [&NEW, &OLD] {
+            let at = command.join(c.service);
+            let new = command.join(format!(".{}.new", c.service));
+            let _ = std::fs::remove_file(&new);
+            std::os::unix::fs::symlink(&program, &new)
+                .and_then(|()| std::fs::rename(&new, &at))
+                .with_context(|| format!("the command {}", at.display()))?;
+        }
     }
     power_cut();
     programs_gone(&OLD)

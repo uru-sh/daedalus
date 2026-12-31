@@ -21,7 +21,7 @@ export function Developer({
   tokens: McpTokenRow[]
 }) {
   const d = settings.developer
-  const build = d.version.replace(/^daedalus-agent /, '')
+  const build = d.version.replace(/^\S+ /, '')
   const path = (v: string) => (v === '' ? 'Not known' : <Mono className="text-note">{v}</Mono>)
   return (
     <div className={SECTIONS}>

@@ -98,8 +98,9 @@ pub fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 /// The agent's `uninstall` as root, and what it said.
 pub fn uninstall(exe: &std::path::Path, args: &[String]) -> Result<Option<String>, String> {
-    let by_hand = "In a terminal:\n  sudo daedalus-agent uninstall";
-    elevated(exe, args, by_hand).map(Some)
+    let me = daedalus_agent::called::mine().service;
+    let by_hand = format!("In a terminal:\n  sudo {me} uninstall");
+    elevated(exe, args, &by_hand).map(Some)
 }
 
 /// Run `pair` as root through polkit's `pkexec`, which asks for an

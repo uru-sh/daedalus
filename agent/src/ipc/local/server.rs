@@ -209,7 +209,8 @@ pub(super) fn allow_set(
         return Err(ApiError::new(
             ErrorCode::Forbidden,
             format!(
-                "an administrator switches it on: `daedalus-agent allow on {}`",
+                "an administrator switches it on: `{} allow on {}`",
+                crate::called::mine().service,
                 p.entry
             ),
         ));

@@ -52,7 +52,10 @@ pub(super) fn bootout_everywhere(label: &str) -> Result<(), String> {
 /// The service, and the builds it ran. The window's job still stands.
 fn jobs() -> Result<(), String> {
     if !is_root() {
-        return Err("it needs root: sudo daedalus-agent uninstall".into());
+        return Err(format!(
+            "it needs root: sudo {} uninstall",
+            crate::called::mine().service
+        ));
     }
     // The window started this one, and closes before the end.
     // SAFETY: no arguments; failing (already a group leader) is harmless.

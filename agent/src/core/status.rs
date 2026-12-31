@@ -119,7 +119,7 @@ pub fn document(shared: &Shared) -> StatusDocument {
     let claude = shared.claude.view();
     let settings = settings_view(shared, None);
     StatusDocument {
-        agent: crate::SERVICE_NAME.into(),
+        agent: crate::called::mine().service.into(),
         version: crate::VERSION.into(),
         hostname: crate::core::facts::hostname(),
         facts: shared.facts.clone(),

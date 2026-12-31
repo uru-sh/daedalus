@@ -441,6 +441,13 @@ pub fn linux(w: &Where) -> Vec<Thing> {
         let files: &[&str] = if c.is_new() { PROGRAM_FILES } else { &[] };
         l.put("program", PROGRAM, Is::Files(folder, files));
     }
+    // The old command stays after a move, and leads to the new program.
+    let old = w.at("/usr/local/bin").join(OLD.service);
+    l.put(
+        "program",
+        PROGRAM,
+        Is::Link(old, w.at("/opt").join(NEW.service)),
+    );
     let program = l.programs_folders();
     l.shared(program);
     l.all
@@ -536,6 +543,9 @@ pub fn macos(w: &Where) -> Vec<Thing> {
         let app = folder.join(format!("{}.app", c.app));
         l.put("program", PROGRAM, Is::Folder(app));
     }
+    // The old command stays after a move, and leads to the new app.
+    let old = w.at("/usr/local/bin").join(OLD.service);
+    l.put("program", PROGRAM, Is::Link(old, new.clone()));
     l.put("program", PROGRAM, Is::Files(w.config.clone(), &[]));
     l.put("program", PROGRAM, Is::Files(new, PROGRAM_FILES));
     let program = l.programs_folders();

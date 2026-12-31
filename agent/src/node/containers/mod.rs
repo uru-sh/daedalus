@@ -265,10 +265,10 @@ impl ContainersHub {
     pub fn ask(&self, ask: Ask) -> Result<u32, String> {
         let mut h = self.0.lock_ok();
         let Some(r) = h.report.as_ref().filter(|r| r.on) else {
-            return Err(
-                "running apps here is off: turn it on with sudo daedalus-agent containers on"
-                    .into(),
-            );
+            return Err(format!(
+                "running apps here is off: turn it on with sudo {} containers on",
+                crate::called::mine().service
+            ));
         };
         if let Some(why) = r.problem.clone().filter(|_| h.lost) {
             return Err(why);

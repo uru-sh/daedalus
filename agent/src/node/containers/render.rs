@@ -246,7 +246,8 @@ pub fn refusals(plan: &Plan, root: &str, places: &Places) -> Vec<String> {
                 Err(why) => {
                     let own = places::own_name(name);
                     no.push(format!(
-                        "{at}: {why}. Run: sudo daedalus-agent containers place {app} {own} PATH"
+                        "{at}: {why}. Run: sudo {} containers place {app} {own} PATH",
+                        crate::called::mine().service
                     ));
                     continue;
                 }

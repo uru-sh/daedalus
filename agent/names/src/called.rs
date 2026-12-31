@@ -91,7 +91,9 @@ pub fn mine() -> &'static Called {
         return c;
     }
     static MINE: OnceLock<&Called> = OnceLock::new();
-    MINE.get_or_init(|| std::env::current_exe().map_or(&OLD, |exe| by(&exe)))
+    // The old command stays, as a link to the new program, and a Mac names the link.
+    let file = || std::env::current_exe().and_then(|exe| exe.canonicalize());
+    MINE.get_or_init(|| file().map_or(&OLD, |exe| by(&exe)))
 }
 
 #[cfg(feature = "testing")]

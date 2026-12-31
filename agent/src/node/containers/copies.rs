@@ -581,8 +581,9 @@ impl<M: Machine> Containers<M> {
     ) -> Result<App, String> {
         let price = |c: &Copied| {
             format!(
-                "It can go back to {}; what was saved in it since then is lost. If that is meant: daedalus-agent containers undo {id} with-copy",
-                self.called_copy(c)
+                "It can go back to {}; what was saved in it since then is lost. If that is meant: {} containers undo {id} with-copy",
+                self.called_copy(c),
+                crate::called::mine().service
             )
         };
         let unread = self.state.unread.clone();

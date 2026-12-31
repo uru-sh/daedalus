@@ -178,13 +178,15 @@ pub fn command_line(pin: &str, controller: Option<&str>) -> String {
         Some(c) => format!(" --at {c}"),
         None => String::new(),
     };
+    let me = crate::called::mine();
+    let (folder, me) = (me.folder, me.service);
     if cfg!(windows) {
         format!(
-            "& \"$env:ProgramFiles\\daedalus-agent\\daedalus-agent.exe\" pair --key {pin}{tail} \
+            "& \"$env:ProgramFiles\\{folder}\\{me}.exe\" pair --key {pin}{tail} \
              (an administrator PowerShell)"
         )
     } else {
-        format!("sudo daedalus-agent pair --key {pin}{tail}")
+        format!("sudo {me} pair --key {pin}{tail}")
     }
 }
 

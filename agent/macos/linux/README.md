@@ -22,6 +22,7 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 | `image.sh` | makes the Linux: Debian 13 as it was on one day, podman, the agent |
 | `mac-linux` in `nix/tested/list.json` | the image a Mac runs, by its fingerprint (`agent/pins/README.md`) |
 | `e2e.sh`, `e2e/` | everything on a real Mac, from nothing to nothing |
+| `by-hand.sh` | before and after a test by hand of the installed Daedalus: refuses where apps hold data |
 | `NOTES.md` | what was measured, and how |
 
 ## What holds
@@ -43,7 +44,7 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
   a running Linux no more, so another size is another start and every app is away for it, a
   minute or more: the pages say so before the yes. Images are downloaded first.
 - **Its size changes only for what somebody asked for**: it grows for a change that asks for
-  more than the apps that run, and shrinks once an app has left. A look never changes it, nor
+  more than the apps that run, and shrinks after a change that asks for less. A look never changes it, nor
   does an app that did not start. Apps that have less than they ask for run in that, and
   the page says so.
 - **The size that worked is kept** (`size.json`), written only once the Linux is up with it. A

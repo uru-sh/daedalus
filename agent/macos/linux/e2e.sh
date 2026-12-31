@@ -93,6 +93,29 @@ inside() { # podman as the apps' user, in the Linux; what it answers
 }
 of() { inside container inspect "--format=$2" "daedalus-$1"; }
 
+add() { # a row, noted once it was answered
+  curl -fsS -m 2 -o /dev/null -H 'content-type: application/json' \
+    -d "{\"id\":$1,\"said\":\"$1\"}" "$notes/notes" 2>/dev/null && echo "$1" >>"$work/answered"
+}
+kept() { # every row that was answered is there
+  curl -fsS "$notes/notes?select=id" |
+    python3 -c '
+import json, sys
+have = {r["id"] for r in json.load(sys.stdin)}
+want = {int(l) for l in open(sys.argv[1])}
+print(len(want), "answered,", len(want - have), "lost")
+sys.exit(bool(want - have) or not want)' "$work/answered"
+}
+removed() { # no file, no job, no program
+  local job
+  job=$(plutil -extract label raw "$linux/machine.json")
+  a containers remove-all --sure
+  [ ! -e "$linux" ] && [ ! -e "$work/d/containers" ] || fail "files stay"
+  if launchctl print "gui/$(id -u)/$job" >/dev/null 2>&1; then fail "the job stays"; fi
+  if pgrep -f "$work/bin/$service-linux" >/dev/null; then fail "a program stays"; fi
+  say "removed: no file, no job, no program"
+}
+
 # ── the memory follows the apps ───────────────────────────────────────────
 machine() { pgrep -f "$work/bin/$service-linux(\.real)? run"; }
 size() { plutil -extract memory_mb raw "$linux/machine.json"; }
@@ -107,11 +130,11 @@ bigger() { # MB FILE [IMAGE]
     ($plan->{apps}{big}, $plan->{homes}{big}) = ($big, 1);
     print encode_json($plan)' "$1" "${3:-}" "$here/e2e/two-apps.json" >"$2"
 }
-# How long "web" is away while a command runs, in seconds.
+# How long "notes", which has a database, is away while a command runs, in seconds.
 watched() { # COMMAND…
   touch "$work/watching"
   while [ -e "$work/watching" ]; do
-    if curl -fsS -m 2 -o /dev/null "$web/" 2>/dev/null; then echo "$(now) 1"; else echo "$(now) 0"; fi
+    if curl -fsS -m 2 -o /dev/null "$notes/notes?limit=1" 2>/dev/null; then echo "$(now) 1"; else echo "$(now) 0"; fi
     sleep 0.2
   done >"$work/seen" &
   local watcher=$! did=0
@@ -127,11 +150,13 @@ watched() { # COMMAND…
 both_open() {
   until_ 90 "web is not back" curl -fsS -m 2 -o /dev/null "$web/"
   until_ 90 "notes is not back" curl -fsS -m 2 -o /dev/null "$notes/notes?limit=1"
+  rows=$(kept) || fail "a row that was answered is gone: $rows"
 }
 # With the two apps up, and it leaves them up.
 memory() {
   local gb least need more half two="$here/e2e/two-apps.json" ran
   web=$(address web) notes=$(address notes)
+  until_ 30 "notes takes no row" add 9000001
   gb=$(($(sysctl -n hw.memsize) / 1073741824))
   least=$((gb / 4))
   if [ "$least" -lt 2 ]; then least=2; elif [ "$least" -gt 4 ]; then least=4; fi
@@ -154,7 +179,7 @@ memory() {
 
   ran=$(machine)
   watched a containers apply "$work/big.json" || fail "$(cat "$work/said")"
-  [ "$away" = 0.0 ] || fail "asked for the same again, web was away for $away s"
+  [ "$away" = 0.0 ] || fail "asked for the same again, notes was away for $away s"
   kill -9 "$serving"
   serve
   # It looks at its apps once a minute.
@@ -211,6 +236,10 @@ X
   both_open
   [ "$(size)" = "$least" ] || fail "it did not get smaller"
   say "memory: and $least MB once it left. The others were away for $away s"
+  # Switched off, a database may lose what it wrote last.
+  grep -q "Linux stopped" "$linux/own/helper.log" || fail "the Linux never ended by itself"
+  if grep "switched off" "$linux/own/helper.log"; then fail "the Linux did not end by itself"; fi
+  say "memory: the Linux ended by itself each time; rows $rows"
 }
 
 # ── what is tested ────────────────────────────────────────────────────────
@@ -239,8 +268,7 @@ if [ "$1" = memory ]; then
   a containers apply "$here/e2e/two-apps.json" >/dev/null
   opens web
   memory
-  a containers remove-all --sure
-  [ ! -e "$linux" ] || fail "files stay"
+  removed
   echo E2E_OK
   exit
 fi
@@ -344,23 +372,11 @@ say "a picked folder is served, and the Linux sees nothing around it"
 
 # ── killed while it writes ────────────────────────────────────────────────
 row=0
-write() { # rows, one by one, each noted once it was answered
+write() { # rows, one by one
   while [ -e "$work/writing" ]; do
     row=$((row + 1))
-    if curl -fsS -m 2 -o /dev/null -H 'content-type: application/json' \
-      -d "{\"id\":$1$row,\"said\":\"$row\"}" "$notes/notes" 2>/dev/null; then
-      echo "$1$row" >>"$work/answered"
-    fi
+    add "$1$row" || true
   done
-}
-kept() {
-  curl -fsS "$notes/notes?select=id" |
-    python3 -c '
-import json, sys
-have = {r["id"] for r in json.load(sys.stdin)}
-want = {int(l) for l in open(sys.argv[1])}
-print(len(want), "answered,", len(want - have), "lost")
-sys.exit(bool(want - have))' "$work/answered"
 }
 for i in 1 2 3; do
   touch "$work/writing"
@@ -463,10 +479,5 @@ opens notes
 notes=$(address notes)
 rows=$(kept) || fail "a row that was answered is gone"
 say "off and on again: rows $rows"
-job=$(plutil -extract label raw "$linux/machine.json")
-a containers remove-all --sure
-[ ! -e "$linux" ] && [ ! -e "$work/d/containers" ] || fail "files stay"
-if launchctl print "gui/$(id -u)/$job" >/dev/null 2>&1; then fail "the job stays"; fi
-if pgrep -f "$work/bin/$service-linux" >/dev/null; then fail "a program stays"; fi
-say "removed: no file, no job, no program"
+removed
 echo E2E_OK

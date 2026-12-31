@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::node::front::tests::front;
+use daedalus_plan::document::Who;
 
 const NAME: &str = "a.example.org";
 
@@ -189,34 +190,6 @@ pub(crate) mod released {
         pub said: String,
         #[serde(default)]
         app: Option<String>,
-    }
-
-    /// Of what the home asked (orders.rs), whose own fields it passes over too.
-    #[derive(Deserialize, Serialize)]
-    pub struct Kept {
-        pub number: u64,
-        pub doing: Option<Doing>,
-        pub answer: Option<Value>,
-        pub apps: Vec<String>,
-        pub runs: Option<Value>,
-        pub left: Value,
-    }
-
-    #[derive(Deserialize, Serialize)]
-    pub struct Doing {
-        pub carry: Carry,
-        tries: u32,
-        brought: Vec<(String, String)>,
-    }
-
-    #[derive(Deserialize, Serialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct Carry {
-        pub put: Value,
-        going: Vec<String>,
-        delete: Vec<String>,
-        #[serde(default)]
-        fresh: Vec<String>,
     }
 
     /// Who opens `a` there, as that agent reads the plan.

@@ -217,7 +217,7 @@ impl Resolver<'_> {
         self.assets();
         let m = self.m;
         let web = &m["services"]["web"];
-        let who = self.who(web);
+        let who = self.who();
         let sso = self.issuer().is_some();
         let front = self.here.front && matches!(who, Who::Devices | Who::Keyed);
         let gate = web["signIn"] == "box" && who != Who::Everyone && !front;
@@ -345,7 +345,7 @@ impl Resolver<'_> {
     }
 
     /// Who can open it: what was chosen, else only my devices.
-    fn who(&mut self, web: &Value) -> Who {
+    fn who(&mut self) -> Who {
         let who = self.choices.who.unwrap_or(Who::Devices);
         let name = self.name();
         if who != Who::Devices && self.address().is_none() {
@@ -354,13 +354,7 @@ impl Resolver<'_> {
             );
             return self.refuse(why);
         }
-        if let Some(why) = (who == Who::Keyed).then(|| self.not_keyed()).flatten() {
-            return self.refuse(why);
-        }
-        if who == Who::Everyone && web.get("signedInAs").is_some() {
-            let why = format!(
-                "{name} is told who opens it by the home's sign-in, so it cannot be open to everyone. Choose the people you invite"
-            );
+        if let Some(why) = self.not_open_to(who) {
             return self.refuse(why);
         }
         who
@@ -1167,11 +1161,11 @@ mod tests {
         answer(site).unwrap_err()
     }
 
-    /// The site, with this app at another name, or at none.
     pub(super) fn opens_to(site: &mut Value, id: &str, who: &str) {
         site["apps"][id]["who"] = json!(who);
     }
 
+    /// The site, with this app at another name, or at none.
     pub(super) fn moved(site: &mut Value, id: &str, name: Option<&str>) {
         let all = site["home"]["addresses"].as_object_mut().unwrap();
         all.retain(|_, a| a["app"] != id);
@@ -1457,12 +1451,6 @@ mod tests {
         assert_eq!(
             who(&s).unwrap_err(),
             ["stirling-pdf: Stirling-PDF has no address on the internet, so only your devices can open it. Give it a name under a domain of yours first"]
-        );
-        let mut s = alone("badge");
-        opens_to(&mut s, "badge", "everyone");
-        assert_eq!(
-            who(&s).unwrap_err(),
-            ["badge: Badge is told who opens it by the home's sign-in, so it cannot be open to everyone. Choose the people you invite"]
         );
     }
 

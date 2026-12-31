@@ -94,24 +94,24 @@ mod tests {
             None => json!({"name": "a.example.org"}),
         };
         let all = json!({
-            "runs": {"apps": {"a": {"route": route(Some("keyed"))}, "b": {"route": route(None)}}},
+            "runs": {"all": {"a": {"route": route(Some("keyed"))}, "b": {"route": route(None)}}},
             "copies": [
                 {"id": "x", "was": {"route": route(Some("keyed"))}},
                 {"id": "y", "was": {"route": route(Some("everyone"))}},
             ],
         });
         let mut text = write(&all).unwrap();
-        assert_eq!(text["keyed"], json!(["/copies/x/was", "/runs/apps/a"]));
-        assert_eq!(text["runs"]["apps"]["a"]["route"], route(None));
+        assert_eq!(text["keyed"], json!(["/copies/x/was", "/runs/all/a"]));
+        assert_eq!(text["runs"]["all"]["a"]["route"], route(None));
         assert_eq!(read::<Value>(text.clone()).unwrap(), all);
         // Another order in the list, and another word said since.
         text["copies"].as_array_mut().unwrap().reverse();
-        text["runs"]["apps"]["a"]["route"] = route(Some("invited"));
+        text["runs"]["all"]["a"]["route"] = route(Some("invited"));
         let now: Value = read(text).unwrap();
         assert_eq!(now["copies"][1]["was"]["route"]["who"], "keyed");
         assert_eq!(now["copies"][0]["was"]["route"]["who"], "everyone");
-        assert_eq!(now["runs"]["apps"]["a"]["route"]["who"], "invited");
+        assert_eq!(now["runs"]["all"]["a"]["route"]["who"], "invited");
         // Nothing to say is not said.
-        assert!(write(&json!({"apps": {}})).unwrap().get("keyed").is_none());
+        assert!(write(&json!({"all": {}})).unwrap().get("keyed").is_none());
     }
 }

@@ -50,7 +50,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use daedalus_plan::document::{Plan, Runner, Who};
+use daedalus_plan::document::{Plan, Runner};
 use serde::{Deserialize, Serialize};
 
 use crate::core::allow::Offer;

@@ -1,18 +1,28 @@
-//! An app open to whoever brings its key from the internet (`Who::Keyed`).
+//! Whom an app never opens to, whatever was chosen. Most of it is of one open to
+//! whoever brings its key from the internet (`Who::Keyed`).
 
 use super::*;
 
 impl Resolver<'_> {
-    /// Why this one is never open to a key, if so.
-    pub(super) fn not_keyed(&self) -> Option<String> {
+    /// Why this one never opens to `who`, if so.
+    pub(super) fn not_open_to(&self, who: Who) -> Option<String> {
         let name = self.name();
+        let told = self.m["services"]["web"].get("signedInAs").is_some();
+        if who == Who::Everyone && told {
+            return Some(format!(
+                "{name} is told who opens it by the home's sign-in, so it cannot be open to everyone. Choose the people you invite"
+            ));
+        }
+        if who != Who::Keyed {
+            return None;
+        }
         if !self.here.front {
             return Some(format!(
                 "{name} is on {}, where nothing asks for a key. Choose the people you invite",
                 self.input.machine
             ));
         }
-        if self.m["services"]["web"].get("signedInAs").is_some() {
+        if told {
             return Some(format!(
                 "{name} is told who opens it by the home's sign-in, and a key says nobody. Choose the people you invite"
             ));
@@ -30,6 +40,16 @@ mod tests {
     use super::super::tests::{alone, answer, moved, opens_to};
     use crate::document::Need;
     use serde_json::json;
+
+    #[test]
+    fn an_app_that_is_told_who_opens_it_never_opens_to_everyone() {
+        let mut s = alone("badge");
+        opens_to(&mut s, "badge", "everyone");
+        assert_eq!(
+            answer(s).unwrap_err(),
+            ["badge: Badge is told who opens it by the home's sign-in, so it cannot be open to everyone. Choose the people you invite"]
+        );
+    }
 
     #[test]
     fn only_the_agent_s_front_opens_an_app_to_whoever_has_its_key() {

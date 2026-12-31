@@ -7,6 +7,35 @@ fn who(plan: &Option<Plan>) -> Who {
     plan.as_ref().unwrap().apps["a"].route.as_ref().unwrap().who
 }
 
+/// The words of agent 0.51.0 for what the home asked, as it was released. It passes
+/// over a field of `Kept` that it does not know, and refuses one of `Carry`.
+#[derive(Deserialize, Serialize)]
+struct OldKept {
+    number: u64,
+    doing: Option<OldDoing>,
+    answer: Option<Value>,
+    apps: Vec<String>,
+    runs: Option<Value>,
+    left: Value,
+}
+
+#[derive(Deserialize, Serialize)]
+struct OldDoing {
+    carry: OldCarry,
+    tries: u32,
+    brought: Vec<(String, String)>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct OldCarry {
+    put: Value,
+    going: Vec<String>,
+    delete: Vec<String>,
+    #[serde(default)]
+    fresh: Vec<String>,
+}
+
 /// No plan in the file has the word `keyed`, so agent 0.51.0 reads what an update
 /// that goes back left it, and has the app open to its person's devices. What it is
 /// asked then counts.
@@ -30,7 +59,7 @@ fn agent_0_51_0_reads_what_was_asked_and_its_word_counts() {
     assert_eq!(who(&now.runs), Who::Keyed);
 
     files_back(&data).unwrap();
-    let mut old: released::Kept = serde_json::from_value(text()).unwrap();
+    let mut old: OldKept = serde_json::from_value(text()).unwrap();
     for plan in [
         &old.doing.as_ref().unwrap().carry.put,
         old.runs.as_ref().unwrap(),

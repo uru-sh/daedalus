@@ -16,6 +16,8 @@ pub const ACCOUNT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 /// Of nobody: no scanner of secrets has to stop here.
 pub const KEY: &str = "pretend-key-pretend-key-pretend-key-00";
 
+type Does = fn(&mut State);
+
 #[derive(Default)]
 pub struct State {
     pub zones: Vec<Value>,
@@ -28,6 +30,14 @@ pub struct State {
     pub cut: Option<(usize, bool)>,
     /// Every request is answered with this.
     pub only: Option<(u16, Value)>,
+    /// Domains that the key was not given.
+    pub hidden: Vec<String>,
+    /// No record of this name is taken.
+    pub refuses: Option<String>,
+    /// Says yes to a deletion and does nothing.
+    pub deaf: bool,
+    /// Somebody else, just before the request of this number is done.
+    pub meanwhile: Option<(usize, Does)>,
     made: u32,
 }
 
@@ -162,7 +172,14 @@ impl State {
             (200, said)
         };
         match (method, path) {
-            ("GET", ["zones"]) => page(self.zones.clone(), 50),
+            ("GET", ["zones"]) => {
+                let of = q("account.id");
+                let shown = |z: &&Value| {
+                    !self.hidden.iter().any(|h| z["name"] == **h)
+                        && of.as_ref().is_none_or(|a| z["account"]["id"] == **a)
+                };
+                page(self.zones.iter().filter(shown).cloned().collect(), 50)
+            }
             ("GET", ["zones", zone, "dns_records"]) => {
                 let all = self.records.iter().filter(|r| r["zone"] == *zone);
                 let mut all: Vec<_> = all.cloned().collect();
@@ -192,6 +209,9 @@ impl State {
                 if body["comment"].as_str().unwrap().chars().count() > 100 {
                     return no(400, 9207, "the comment is too long");
                 }
+                if self.refuses.as_ref().is_some_and(|n| body["name"] == **n) {
+                    return no(400, 9000, "this name is not allowed");
+                }
                 self.made += 1;
                 let mut r = body;
                 r["zone"] = (*zone).into();
@@ -199,18 +219,31 @@ impl State {
                 self.records.push(r.clone());
                 (200, good(r))
             }
+            ("GET", ["zones", zone, "dns_records", id]) => {
+                let is = |r: &&Value| r["zone"] == *zone && r["id"] == *id;
+                match self.records.iter().find(is) {
+                    Some(r) => (200, good(r.clone())),
+                    None => no(404, 81044, "record does not exist"),
+                }
+            }
             ("DELETE", ["zones", zone, "dns_records", id]) => {
                 let is = |r: &Value| r["zone"] == *zone && r["id"] == *id;
                 let Some(at) = self.records.iter().position(is) else {
                     return no(404, 81044, "record does not exist");
                 };
-                self.records.remove(at);
+                if !self.deaf {
+                    self.records.remove(at);
+                }
                 // The papers show no `success` here.
                 (200, json!({"result": {"id": id}}))
             }
             ("GET", ["accounts", ACCOUNT, "cfd_tunnel"]) => {
                 let gone = q("is_deleted").map(|d| d == "true");
-                let of = |t: &&Value| gone.is_none_or(|g| g != t["deleted_at"].is_null());
+                let begins = q("include_prefix").unwrap_or_default();
+                let of = |t: &&Value| {
+                    gone.is_none_or(|g| g != t["deleted_at"].is_null())
+                        && t["name"].as_str().unwrap().starts_with(&begins)
+                };
                 page(self.tunnels.iter().filter(of).cloned().collect(), 1000)
             }
             ("POST", ["accounts", ACCOUNT, "cfd_tunnel"]) => {
@@ -269,6 +302,9 @@ fn answer(state: &Mutex<State>, mut request: Request) {
     let known = key.is_some_and(|h| h.value.as_str() == format!("Bearer {KEY}"));
 
     s.asked += 1;
+    if let Some((_, does)) = s.meanwhile.filter(|(at, _)| s.asked == *at) {
+        does(&mut s);
+    }
     let cut = s.cut.filter(|(at, _)| s.asked >= *at);
     let heard = cut.is_none_or(|(at, done)| done && s.asked == at);
     let (status, said) = match s.only.clone() {

@@ -39,7 +39,7 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   at most the one key its role needs, sends only the fixed requests of `queries/`, and answers one
   user of the system. The strongest key (the one to Cloudflare that a home keeps) sits alone, never
   beside code that reads text from the internet. A person's own sign-in there is not kept: the
-  controller holds it in memory for one change (`src/controller/cloudflare.rs`).
+  controller holds it in memory for one change and ends it at Cloudflare (`src/controller/cloudflare.rs`).
 - **The key of a model service outside the home is kept by LiteLLM alone.** It passes through the
   controller once and is not stored, logged or answered.
 - **A model request that was sent is never sent again.** A computer that stops half way is an error

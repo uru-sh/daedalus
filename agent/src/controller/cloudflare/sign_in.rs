@@ -8,8 +8,10 @@
 //! **Only trial T1 can confirm** (it needs a client, which nobody has made):
 //! - what `Client` holds: its ID, and what the three rights are called there;
 //! - that `http://127.0.0.1:8976/callback` is taken as the way back;
-//! - that the key opens tunnels, DNS and the list of domains, how long it
-//!   lasts, and that a key that ran out is answered with 401.
+//! - that the key opens tunnels, DNS and the list of domains, and how long it
+//!   lasts: their papers do not say;
+//! - that a bad key, or one that ran out, gets 401, and a missing right 403;
+//! - that a client without a secret may end its key (`Ends`).
 
 use std::net::{Ipv4Addr, TcpListener};
 use std::time::{Duration, Instant};
@@ -22,12 +24,16 @@ use zeroize::Zeroizing;
 
 use super::{http, json_of, Key, No};
 
-/// Their page and the exchange are below it (`/oauth2/auth`, `/oauth2/token`).
+/// Below it: their page `/oauth2/auth`, the exchange `/oauth2/token`, the end
+/// `/oauth2/revoke`.
+/// https://developers.cloudflare.com/fundamentals/oauth/integrate-with-cloudflare/
 const DASH: &str = "https://dash.cloudflare.com";
 /// Written in the client at Cloudflare, so it cannot be any free one.
 const PORT: u16 = 8976;
 /// The longest key taken.
 const LONGEST: usize = 8192;
+/// A sign-in that nobody finishes is over after this.
+const OPEN: Duration = Duration::from_secs(600);
 
 /// Daedalus, as Cloudflare knows it. Neither is a secret.
 pub struct Client<'a> {
@@ -36,7 +42,51 @@ pub struct Client<'a> {
     pub rights: &'a str,
 }
 
-/// One sign-in under way. Dropped, it is over and nothing comes of it.
+/// How a key from a sign-in is ended. Their page gives the address and no more;
+/// what is sent is the standard's (RFC 7009).
+pub(super) struct Ends {
+    dash: String,
+    client: String,
+    /// A key that makes new ones, if they gave one. It is never used.
+    longer: Option<Zeroizing<String>>,
+    /// Seconds, as they said.
+    lasts: Option<u64>,
+}
+
+impl Ends {
+    /// `None`: ended.
+    pub(super) fn end(self, key: &str) -> Option<String> {
+        let longer = self.longer.as_ref();
+        let longer = longer.is_none_or(|k| self.revoke(k, "refresh_token"));
+        if self.revoke(key, "access_token") && longer {
+            return None;
+        }
+        let long = match self.lasts {
+            Some(s) if longer => format!("It ends by itself after {} minutes.", s.div_ceil(60)),
+            _ => "Cloudflare did not say when it ends by itself.".into(),
+        };
+        Some(format!("Daedalus forgot this sign-in, but Cloudflare did not end it. {long} You can end it in your profile at Cloudflare, among the applications you allowed."))
+    }
+
+    fn revoke(&self, key: &str, kind: &str) -> bool {
+        let to = format!("{}/oauth2/revoke", self.dash);
+        let sent = http(to.starts_with("https:")).post(&to).send_form(&[
+            ("token", key),
+            ("token_type_hint", kind),
+            ("client_id", &self.client),
+        ]);
+        sent.is_ok_and(|r| r.status() == 200)
+    }
+}
+
+/// What came of waiting.
+pub enum Come {
+    /// Nobody yet. The sign-in is still open.
+    NotYet(SignIn),
+    In(Key),
+}
+
+/// One sign-in under way. Its answer uses it up; dropped, nothing comes of it.
 pub struct SignIn {
     /// The page to open.
     pub page: String,
@@ -46,6 +96,7 @@ pub struct SignIn {
     dash: String,
     state: String,
     verifier: Zeroizing<String>,
+    until: Instant,
 }
 
 impl SignIn {
@@ -57,7 +108,7 @@ impl SignIn {
         let door = TcpListener::bind((Ipv4Addr::LOCALHOST, port));
         let (door, port) = door
             .and_then(|d| d.local_addr().map(|at| (d, at.port())))
-            .map_err(|_| "Another sign-in with Cloudflare is open on this computer. Finish or close it first.")?;
+            .map_err(|_| format!("Port {port} of this computer is in use, by another sign-in with Cloudflare or by another program. Finish or close that first."))?;
         let door = Server::from_listener(door, None).map_err(|e| e.to_string())?;
         let back = format!("http://127.0.0.1:{port}/callback");
         let verifier = Zeroizing::new(random());
@@ -78,18 +129,25 @@ impl SignIn {
             dash: dash.into(),
             state,
             verifier,
+            until: Instant::now() + OPEN,
         })
     }
 
-    /// Waits this long for the person to come back. `None`: not yet.
-    pub fn wait(&self, long: Duration) -> Result<Option<Key>, String> {
+    /// Waits this long for the person to come back.
+    pub fn wait(self, long: Duration) -> Result<Come, String> {
         let end = Instant::now() + long;
         loop {
-            let left = end.saturating_duration_since(Instant::now());
+            let now = Instant::now();
+            if now >= self.until {
+                return Err("Nobody finished this sign-in with Cloudflare. Start it again.".into());
+            }
+            // Not one visit more, or whoever keeps knocking keeps this waiting.
+            if now >= end {
+                return Ok(Come::NotYet(self));
+            }
+            let left = end.min(self.until) - now;
             let come = self.door.recv_timeout(left).map_err(|e| e.to_string())?;
-            let Some(visit) = come else {
-                return Ok(None);
-            };
+            let Some(visit) = come else { continue };
             // Any page in the browser can knock here, so only the one that
             // knows this sign-in's own word ends it.
             let Some(code) = self.answer(visit.url()) else {
@@ -105,7 +163,7 @@ impl SignIn {
             let mut page = Response::from_string(words);
             page.add_header(plain.expect("a header of ours"));
             let _ = visit.respond(page);
-            return key.map(Some);
+            return key.map(Come::In);
         }
     }
 
@@ -150,16 +208,24 @@ impl SignIn {
                     "Cloudflare did not finish the sign-in ({why}). Sign in again."
                 ));
             }
-            Err(_) => return Err(No::NoAnswer.to_string()),
+            Err(_) => return Err("Cloudflare did not answer. Sign in again.".into()),
         };
-        // Whatever else is in it, a longer-lived key too, is dropped here.
         let bearer = answer["token_type"].as_str().unwrap_or_default();
         let key = answer["access_token"].as_str().unwrap_or_default();
         let fits = (1..=LONGEST).contains(&key.len()) && key.bytes().all(|b| b.is_ascii_graphic());
         if !bearer.eq_ignore_ascii_case("bearer") || !fits {
             return Err(No::Odd.to_string());
         }
-        Ok(Key(Zeroizing::new(key.into())))
+        let longer = answer["refresh_token"].as_str();
+        Ok(Key {
+            text: Zeroizing::new(key.into()),
+            ends: Some(Ends {
+                dash: self.dash.clone(),
+                client: self.client.clone(),
+                longer: longer.map(|k| Zeroizing::new(k.into())),
+                lasts: answer["expires_in"].as_u64(),
+            }),
+        })
     }
 }
 

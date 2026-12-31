@@ -16,7 +16,11 @@
 //! Without the second the computers only say it again.
 //!
 //! **Under the new name** the list is begun again at the first start, with the
-//! same keys (`renew`); each computer takes it for the one it holds.
+//! same keys (`renew`); each computer takes it for the one it holds. It is in a
+//! file of its own, `who-uru.json`, and `who.json` stays: a server that goes back
+//! a generation goes on with it. The computers hear nothing from it meanwhile, as
+//! theirs is newer. Coming forward, the home goes on with the new one, and with
+//! the recovery key that was named in between (`meanwhile`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -132,7 +136,7 @@ impl Home {
     /// Before the first computer is answered. A damaged list is begun again,
     /// and taken back from the first computer that holds it.
     pub fn open(dir: &Path, keys: Arc<Keys>) -> Self {
-        let who = who::load(dir).unwrap_or_else(|e| {
+        let who = who::load_home(dir).unwrap_or_else(|e| {
             tracing::error!(error = format!("{e:#}"), "who belongs: beginning again");
             None
         });
@@ -161,19 +165,43 @@ impl Home {
         this
     }
 
-    /// Not while the home's key changes, nor when it no longer holds the
+    /// Not when the home's key was changed, nor when it no longer holds the
     /// settings: then it stays as it is, and is read as before.
     fn renew(&self, now: &mut Now) -> Result<()> {
         let Some(who) = now.who.as_ref().filter(|_| crate::called::mine().is_new()) else {
             return Ok(());
         };
+        if who.is_new() {
+            return self.meanwhile(now);
+        }
         let id = self.keys.current();
-        let holds = who.holder() == *id.public_key().as_bytes()
-            && self.keys.forward().public_key() == id.public_key();
+        let holds = who.holder() == *id.public_key().as_bytes();
         let next = holds.then(|| who.renewed(&id, who::now())).transpose()?;
         match next.flatten() {
             Some(next) => self.keep(now, next),
             None => Ok(()),
+        }
+    }
+
+    /// The program before may have run since, and it knows only the other list. Who
+    /// belongs is asked of the store again; the recovery key is in no other place.
+    fn meanwhile(&self, now: &mut Now) -> Result<()> {
+        let ours = now.who.as_ref().context("no list yet")?;
+        let Some(old) = who::load(&self.dir)?.filter(|old| old.last_word() > ours.last_word())
+        else {
+            return Ok(());
+        };
+        if self.signer(&old).is_none() {
+            // The recovery key named another computer there: that stands here too.
+            now.who = Some(old);
+            return Ok(());
+        }
+        match (self.signer(ours), old.recovery()) {
+            (Some(id), key) if key != ours.recovery() => {
+                let next = ours.with_word(By::Holder, &id, &id, key, who::now())?;
+                self.keep(now, next)
+            }
+            _ => Ok(()),
         }
     }
 
@@ -192,7 +220,7 @@ impl Home {
     }
 
     fn keep(&self, now: &mut Now, who: Who) -> Result<()> {
-        who::keep(&self.dir, &who)?;
+        who::keep_home(&self.dir, &who)?;
         now.who = Some(who);
         Ok(())
     }
@@ -256,6 +284,7 @@ impl Home {
             let gone = now.who.iter().flat_map(Who::members);
             for m in gone.filter(|m| !next.has(&m.key.0)) {
                 let key = hex::encode(m.key.0);
+                heard.removed.retain(|r| r.key != m.key);
                 heard.removed.push(Removed {
                     key: m.key,
                     name: heard.names.get(&key).cloned().unwrap_or(key),

@@ -250,3 +250,131 @@ fn a_home_under_its_new_name_keeps_its_computers() {
     assert!(!held.has(&key(&b)) && held.recovery() == Some(key(&recovery)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Numbers are the time, in seconds, and a test takes none: words that say nothing
+/// new raise them as well.
+fn later(home: &Home, recovery: &Identity) {
+    for _ in 0..5 {
+        let same = Some(named(recovery));
+        home.name_recovery(None, same).unwrap();
+    }
+}
+
+/// The server goes back a generation after the change, where a recovery key is
+/// made again and a computer is removed, and comes forward once more.
+#[test]
+fn a_home_that_went_back_and_forward_is_heard_again() {
+    for again in [false, true] {
+        crate::called::pretend(&crate::called::OLD);
+        let dir = scratch("back");
+        let [id, a, b, recovery, second] = [(); 5].map(|()| Identity::generate());
+        let pin = crate::identity::digest(&key(&id));
+        let own = dir.join("a");
+        std::fs::create_dir_all(&own).unwrap();
+        let who = crate::node::who::NodeWho::default();
+        who.open(&own);
+        let talk = |home: &Home| {
+            for _ in 0..3 {
+                let ask = who.ask(&mut None).unwrap();
+                let (told, ..) = home.hear(&key(&a), &ask).unwrap();
+                who.told(&pin, serde_json::to_value(told).unwrap()).unwrap();
+            }
+        };
+        let held = || who::load(&own).unwrap().unwrap();
+        let one = home(&dir, &id);
+        one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+        one.name_recovery(None, Some(named(&recovery))).unwrap();
+        talk(&one);
+        let before = std::fs::read(dir.join(who::FILE)).unwrap();
+        drop(one);
+
+        crate::called::pretend(&crate::called::NEW);
+        let one = home(&dir, &id);
+        talk(&one);
+        assert_eq!(Some(held().mark()), one.mark());
+        drop(one);
+
+        // Back. That program finds the list it left, in its own words.
+        crate::called::pretend(&crate::called::OLD);
+        assert_eq!(std::fs::read(dir.join(who::FILE)).unwrap(), before);
+        let one = home(&dir, &id);
+        assert_eq!(one.view().recovery, Some(key(&recovery)));
+        if again {
+            later(&one, &recovery);
+            one.name_recovery(None, Some(named(&second))).unwrap();
+        }
+        one.refresh(|| Ok(set(&[&a]))).unwrap();
+        // What the computer holds is newer than all this one says.
+        let told = Told {
+            who: who::load(&dir).unwrap().map(|w| w.text()),
+        };
+        who.told(&pin, serde_json::to_value(told).unwrap()).unwrap();
+        assert!(held().has(&key(&b)));
+        drop(one);
+
+        // Forward: the removed one is refused, and the last recovery key counts.
+        crate::called::pretend(&crate::called::NEW);
+        let one = home(&dir, &id);
+        one.refresh(|| Ok(set(&[&a]))).unwrap();
+        talk(&one);
+        assert_eq!(Some(held().mark()), one.mark(), "again: {again}");
+        assert!(!held().has(&key(&b)), "a removed computer is let in");
+        let last = if again { &second } else { &recovery };
+        assert_eq!(held().recovery(), Some(key(last)));
+        assert_eq!(one.view().named, Some(named(last)));
+        assert!(one.view().removed.is_empty(), "{:?}", one.view());
+        // Once.
+        let mark = one.mark();
+        drop(one);
+        assert_eq!(home(&dir, &id).mark(), mark);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn a_home_that_was_overruled_while_it_was_back_stays_so() {
+    let dir = scratch("overruled-back");
+    let [id, other, recovery] = [(); 3].map(|()| Identity::generate());
+    let one = home(&dir, &id);
+    one.name_recovery(None, Some(named(&recovery))).unwrap();
+    crate::called::pretend(&crate::called::NEW);
+    assert!(!home(&dir, &id).view().overruled);
+    crate::called::pretend(&crate::called::OLD);
+    let one = home(&dir, &id);
+    later(&one, &recovery);
+    one.new_key(&other, Some(&recovery)).unwrap();
+    assert!(one.view().overruled);
+    crate::called::pretend(&crate::called::NEW);
+    assert!(home(&dir, &id).view().overruled);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The list is begun again by its first key alone. Another's, and one that a change
+/// of the key leads on from, stay in the words they have.
+#[test]
+fn only_a_home_that_still_has_its_first_key_begins_its_list_again() {
+    let dir = scratch("first-key");
+    let [id, other] = [(); 2].map(|()| Identity::generate());
+    let one = home(&dir, &id);
+    one.refresh(|| Ok(set(&[&other]))).unwrap();
+    let mark = one.mark();
+    crate::called::pretend(&crate::called::NEW);
+    assert_eq!(home(&dir, &other).mark(), mark);
+    assert!(!dir.join(who::NEW_FILE).exists());
+
+    // The home's key changes at this very start.
+    crate::called::pretend(&crate::called::OLD);
+    let dir = scratch("key-changes");
+    let keys = Arc::new(Keys::load(&dir).unwrap());
+    let one = Home::open(&dir, Arc::clone(&keys));
+    one.refresh(|| Ok(set(&[&other]))).unwrap();
+    let hour = std::time::Duration::from_secs(3600);
+    keys.start(hour, |_, new| one.new_key(new, None)).unwrap();
+    let mark = one.mark();
+    drop(one);
+    crate::called::pretend(&crate::called::NEW);
+    let one = Home::open(&dir, keys);
+    assert_eq!(one.mark(), mark);
+    assert!(!one.view().overruled && !dir.join(who::NEW_FILE).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

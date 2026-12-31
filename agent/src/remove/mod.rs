@@ -392,7 +392,7 @@ fn kept_folders(w: &Where) -> Result<usize, String> {
 fn first(w: &Where) -> Vec<String> {
     let mut all = vec![];
     if w.home {
-        let who = crate::who::load(&w.data).ok().flatten();
+        let who = crate::who::load_home(&w.data).ok().flatten();
         let mine = crate::identity::load_at(&w.data.join(crate::identity::FILE))
             .map(|i| i.public_key().to_bytes())
             .ok();

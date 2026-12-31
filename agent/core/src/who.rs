@@ -454,7 +454,7 @@ impl Who {
     /// changed, because whoever trusts its first key needs the words that lead on
     /// from there.
     pub fn renewed(&self, home: &Identity, now: u64) -> Result<Option<Self>> {
-        if *self.head().labels == NEW || self.whole.origin.0 != self.holder() {
+        if self.is_new() || self.whole.origin.0 != self.holder() {
             return Ok(None);
         }
         let now = after(self.list.number, now)?;
@@ -470,13 +470,24 @@ impl Who {
     /// thief of the first cannot get rid of the second this way.
     pub fn renews(&self, ours: &Self) -> bool {
         let first = self.heads.get(1).and_then(|h| h.recovery);
-        *self.head().labels == NEW
-            && *ours.head().labels == OLD
+        self.is_new()
+            && !ours.is_new()
             && self.whole.origin == ours.whole.origin
             && ours.holder() == ours.whole.origin.0
             && (ours.recovery().is_none() || first == ours.recovery())
             && self.list.number > ours.list.number
     }
+    /// Whether it is under the new labels.
+    pub fn is_new(&self) -> bool {
+        *self.head().labels == NEW
+    }
+
+    /// The number of the last word, which only rises, as the time does: of one home's
+    /// two chains the one with the higher was spoken in last. 0 before the first.
+    pub fn last_word(&self) -> u64 {
+        self.head().number
+    }
+
     /// The digest of the whole, to say which one a computer holds.
     pub fn mark(&self) -> [u8; 32] {
         mark(self.head().labels, b"whole", self.text().as_bytes())

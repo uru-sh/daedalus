@@ -314,10 +314,17 @@ fn nobody_else_begins_a_home_again() {
     let old = home();
     // Another key, or this one without the recovery key that stands over it.
     let theirs = Who::begin(&key(9), members(&[11, 12]), NOW + 99).unwrap();
-    assert!(!theirs.renewed(&key(9), NOW).unwrap().unwrap().renews(&old));
+    let theirs = theirs.renewed(&key(9), NOW).unwrap().unwrap();
+    assert!(!theirs.renews(&old));
     let alone = Who::begin_under(&NEW, &key(1), members(&[11]), NOW + 99).unwrap();
     assert!(!alone.renews(&old));
     assert!(!named(&alone, 1, 66, NOW + 99).renews(&old));
+    // A stranger who knows its public recovery key, which is in every list.
+    let theirs = theirs
+        .with_word(By::Holder, &key(9), &key(9), old.recovery(), NOW + 99)
+        .unwrap();
+    assert!(old.recovery().is_some() && theirs.recovery() == old.recovery());
+    assert!(!theirs.renews(&old));
     // One of before what this computer holds.
     let late = old
         .with_members(&key(1), members(&[12]), NOW + 999)

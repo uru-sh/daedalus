@@ -125,6 +125,7 @@ const DATA_FILES: &[&str] = &[
     "tunnel.toml",
     "who.json",
     "who-heard.json",
+    "who-uru.json",
     "line.json",
     "home-line.json",
     "line-talks.json",

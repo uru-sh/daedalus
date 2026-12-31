@@ -18,6 +18,8 @@ HOME = ["127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80", "[fd00:9
 LISTED = ["198.41.192.7:7844", "[2606:4700:a0::1]:7844", "104.18.0.109:443"]
 OTHERS = ["198.41.127.1:7844", "172.64.128.1:443", "[2606:4700:cf1:1000::1]:7844",
           "203.0.113.5:80", "[2001:db8:5::5]:80"]
+# The keys of two addresses, as the front makes them.
+KEYS = {app: letter * 32 for app, letter in [("board", "a"), ("shelf", "b")]}
 
 at = f"{os.getcwd()}/desk.qcow2"
 subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", DISK, "-f", "qcow2", at], check=True)
@@ -25,7 +27,7 @@ m = create_machine(
     f"{QEMU}/qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -smp 2 -no-reboot"
     f" -kernel {KERNEL} -initrd {INITRD}"
     " -append 'root=/dev/vda rw console=ttyS0 net.ifnames=0 quiet'"
-    f" -drive file={at},if=virtio,format=qcow2"
+    f" -drive file={at},if=virtio,format=qcow2,cache=writethrough"
     " -netdev user,id=n -device virtio-net-pci,netdev=n"
     " -virtfs local,path=/nix/store,security_model=none,mount_tag=nix-store,readonly=on"
     " $QEMU_OPTS",
@@ -77,6 +79,53 @@ def wall(*lines):
     m.succeed(f"mkdir -p /run/systemd/system/{UNIT}.d && printf '{text}' > {at}" if lines else f"rm {at}", "systemctl daemon-reload")
 
 
+def around():
+    """The programs of the test, a home beside the computer, and an internet: a
+    power cut takes them along."""
+    m.wait_until_succeeds("mkdir -p /run/test && { mountpoint -q /nix/store ||"
+                          " mount -t 9p -o trans=virtio,version=9p2000.L,ro,msize=262144 nix-store /nix/store; }", timeout=60)
+    m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
+    m.succeed(
+        "ip netns add out",
+        "ip link add home type veth peer name eth0 netns out",
+        "ip addr add 10.9.0.1/24 dev home && ip addr add fd00:9::1/64 dev home nodad && ip link set home up",
+        "ip -n out addr add 10.9.0.2/24 dev eth0 && ip -n out addr add fd00:9::2/64 dev eth0 nodad",
+        "ip -n out link set eth0 up && ip -n out link set lo up && ip -n out addr add 1.1.1.1/32 dev lo",
+        "ip route add 1.1.1.1/32 via 10.9.0.2",
+        *[
+            line
+            for to in LISTED + OTHERS
+            for ip in [to.rsplit(":", 1)[0].strip("[]")]
+            for line in [
+                f"ip -n out addr add {ip} dev lo" + (" nodad" if ":" in ip else ""),
+                f"ip route add {ip} via " + ("fd00:9::2" if ":" in ip else "10.9.0.2"),
+            ]
+        ],
+        f"systemd-run --unit=test-outside --collect ip netns exec out {PRETEND} outside",
+        f"systemd-run --unit=test-listen --collect {PRETEND} listen",
+    )
+
+
+def visit(app, key=""):
+    """What somebody out there gets at the app's address: the number, and the page."""
+    number, _, page = m.succeed(f"{PRETEND} visit {app}.example.org {key}").partition("\n")
+    return number, page
+
+
+def gets(app, key, want, timeout=120):
+    """The app's own page, or another."""
+    m.wait_until_succeeds(f"test \"$({PRETEND} visit {app}.example.org {key} | tail -n +2)\" {want} page", timeout=timeout)
+
+
+def addresses(**opened):
+    """Opened at the computer, or closed: what the front keeps of it, for as long
+    as no page asks it to (`Front::open_address`, `close_address`)."""
+    kept = {app: {"name": f"{app}.example.org", "open": yes, "key": KEYS[app]} for app, yes in opened.items()}
+    m.succeed("systemctl stop daedalus-agent")
+    m.succeed(f"printf %s '{json.dumps({'public': kept})}' > {DATA}/front.json && chmod 600 {DATA}/front.json")
+    m.succeed("systemctl start daedalus-agent")
+
+
 def nothing_left(what):
     for gone in [PLACE, OURS, f"/run/systemd/system/{UNIT}"]:
         m.wait_until_fails(f"test -e {gone}", timeout=60)
@@ -90,28 +139,7 @@ def nothing_left(what):
 try:
     with subtest("a Debian, a home beside it, and an internet"):
         m.start()
-        m.wait_until_succeeds("mkdir -p /run/test && { mountpoint -q /nix/store ||"
-                              " mount -t 9p -o trans=virtio,version=9p2000.L,ro,msize=262144 nix-store /nix/store; }", timeout=60)
-        m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
-        m.succeed(
-            "ip netns add out",
-            "ip link add home type veth peer name eth0 netns out",
-            "ip addr add 10.9.0.1/24 dev home && ip addr add fd00:9::1/64 dev home nodad && ip link set home up",
-            "ip -n out addr add 10.9.0.2/24 dev eth0 && ip -n out addr add fd00:9::2/64 dev eth0 nodad",
-            "ip -n out link set eth0 up && ip -n out link set lo up && ip -n out addr add 1.1.1.1/32 dev lo",
-            "ip route add 1.1.1.1/32 via 10.9.0.2",
-            *[
-                line
-                for to in LISTED + OTHERS
-                for ip in [to.rsplit(":", 1)[0].strip("[]")]
-                for line in [
-                    f"ip -n out addr add {ip} dev lo" + (" nodad" if ":" in ip else ""),
-                    f"ip route add {ip} via " + ("fd00:9::2" if ":" in ip else "10.9.0.2"),
-                ]
-            ],
-            f"systemd-run --unit=test-outside --collect ip netns exec out {PRETEND} outside",
-            f"systemd-run --unit=test-listen --collect {PRETEND} listen",
-        )
+        around()
         # A search in a file that is not there has found nothing (setup.sh: the two lines).
         m.fail("grep -q anything /run/test/not-there")
         # Without a wall every one of them is open, or the test shows nothing.
@@ -225,6 +253,60 @@ try:
         put(PRETEND, PRETEND_NOTE)
         state("connected")
         m.fail(f"grep 'lets nothing out' {OURS}/log")
+
+    with subtest("two apps, opened to whoever has their key"):
+        # From here on the door is the front's own.
+        m.succeed("systemctl stop test-door-of-front", f"rm -f {DOOR}",
+                  f"systemd-run --unit=test-registry --collect {REGISTRY}")
+        m.wait_until_succeeds(f"{CURL} -sf http://127.0.0.1:5000/v2/", timeout=60)
+        m.succeed("mkdir -p /run/test/home; export HOME=/run/test/home TMPDIR=/run/test; " + PUSH)
+        m.succeed("daedalus-agent containers on 2>&1")
+        print(m.succeed(f"daedalus-agent containers apply {PLAN} 2>&1"))
+        # No plan opens an address.
+        m.fail(f"test -e {DOOR}")
+        assert visit("board", KEYS["board"])[0] == "502"
+        addresses(board=True, shelf=True)
+        gets("board", KEYS["board"], "=")
+        gets("shelf", KEYS["shelf"], "=")
+
+    with subtest("without the key, or with another's, nobody learns that it is there"):
+        nobody = visit("nobody")
+        print(nobody)
+        for key in ["", KEYS["shelf"]]:
+            assert visit("board", key) == nobody, visit("board", key)
+        assert nobody[0] != "502" and "board" not in nobody[1]
+
+    with subtest("the power cut: it is open again, to the same key alone"):
+        m.crash()
+        m.start()
+        around()
+        room_for_this_build()
+        m.succeed("systemctl daemon-reload && systemctl restart daedalus-agent")
+        gets("board", KEYS["board"], "=", timeout=300)
+        assert visit("board") == nobody == visit("board", KEYS["shelf"])
+
+    with subtest("switched off, its key opens nothing, and the other one goes on"):
+        addresses(board=False, shelf=True)
+        gets("shelf", KEYS["shelf"], "=")
+        assert visit("board", KEYS["board"]) == nobody
+        # Open again, and then its person says: only my devices.
+        addresses(board=True, shelf=True)
+        gets("board", KEYS["board"], "=")
+        print(m.succeed(f"daedalus-agent containers apply {PLAN_CLOSED} 2>&1"))
+        gets("board", KEYS["board"], "!=")
+        assert visit("board", KEYS["board"]) == nobody
+        gets("shelf", KEYS["shelf"], "=")
+        m.fail(f"grep -q {KEYS['board']} {DATA}/front.json")
+        m.succeed(f"grep -q {KEYS['shelf']} {DATA}/front.json")
+        # The power cut once more: it stays closed.
+        m.crash()
+        m.start()
+        around()
+        room_for_this_build()
+        m.succeed("systemctl daemon-reload && systemctl restart daedalus-agent")
+        gets("shelf", KEYS["shelf"], "=", timeout=300)
+        assert visit("board", KEYS["board"]) == nobody
+        print(m.succeed("daedalus-agent containers remove-all --sure 2>&1"))
 
     with subtest("the last address gone, all of it is"):
         # In one breath: "gone" is said once it has ended, and not at the agent's next look.

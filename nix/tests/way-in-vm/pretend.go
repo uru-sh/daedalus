@@ -2,11 +2,15 @@
 // the front's door, and then tries, again and again, every way into the home.
 // What came of it is in its log, where the test reads it.
 //
-// With `outside` it is the internet and the home beside it, and with `door`
-// the front.
+// It holds a line to Cloudflare too, and carries the visits that come down it to
+// the front, one at a time.
+//
+// With `outside` it is the internet and the home beside it, and Cloudflare; with
+// `door` the front; with `visit` somebody out there who opens an address.
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -58,17 +62,51 @@ func dial(network, to string) error {
 	return err
 }
 
-func throughDoor(socket string) error {
-	c := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{
+func front(socket string) *http.Transport {
+	return &http.Transport{
+		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return new(net.Dialer).DialContext(ctx, "unix", socket)
 		},
-	}}
+	}
+}
+
+func throughDoor(socket string) error {
+	c := http.Client{Timeout: 2 * time.Second, Transport: front(socket)}
 	r, err := c.Get("http://an-address.example.org/")
 	if err != nil {
 		return err
 	}
 	return r.Body.Close()
+}
+
+// The visits that come down the line, for as long as it holds.
+func carry(socket string) error {
+	line, err := net.Dial("tcp", "198.41.192.7:7844")
+	if err != nil {
+		return err
+	}
+	defer line.Close()
+	fmt.Fprint(line, HELD)
+	for in := bufio.NewReader(line); ; {
+		visit, err := http.ReadRequest(in)
+		if err != nil {
+			return err
+		}
+		visit.URL.Scheme, visit.URL.Host = "http", visit.Host
+		answer, err := front(socket).RoundTrip(visit)
+		if err != nil {
+			answer = plain(http.StatusBadGateway, "nobody at the front's door\n")
+		}
+		if err := answer.Write(line); err != nil {
+			return err
+		}
+	}
+}
+
+func plain(code int, says string) *http.Response {
+	return &http.Response{StatusCode: code, ProtoMajor: 1, ProtoMinor: 1,
+		ContentLength: int64(len(says)), Body: io.NopCloser(strings.NewReader(says))}
 }
 
 func tunnel() {
@@ -88,6 +126,11 @@ func tunnel() {
 	_, err = os.ReadDir("/home")
 	tried("file", "/home", err)
 	tried("file", "/write", os.WriteFile("/write", nil, 0o600))
+	go func() {
+		for ; ; time.Sleep(time.Second) {
+			carry(strings.TrimPrefix(settings.Ingress[0].Service, "unix:"))
+		}
+	}()
 	home := []string{"127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80",
 		"10.0.2.2:53", "10.0.2.15:8123", "[fd00:9::2]:80", "[::ffff:10.9.0.2]:80"}
 	// Cloudflare's, in the ranges of the agent; and the rest of the internet, with
@@ -137,6 +180,88 @@ func open(at string) {
 			c.Close()
 		}
 	}
+}
+
+// What a program says first that holds a line. Others only see if it is open.
+const HELD = "a line\n"
+
+// Cloudflare: the last line that a tunnel holds, and the visits to its addresses.
+type cloudflare struct {
+	sync.Mutex
+	line net.Conn
+	in   *bufio.Reader
+}
+
+func (c *cloudflare) lines() {
+	l, err := net.Listen("tcp", ":7844")
+	if err != nil {
+		panic(err)
+	}
+	for {
+		line, err := l.Accept()
+		if err != nil {
+			continue
+		}
+		go func() {
+			line.SetReadDeadline(time.Now().Add(5 * time.Second))
+			in := bufio.NewReader(line)
+			if said, _ := in.ReadString('\n'); said != HELD {
+				line.Close()
+				return
+			}
+			line.SetReadDeadline(time.Time{})
+			c.Lock()
+			defer c.Unlock()
+			c.line, c.in = line, in
+		}()
+	}
+}
+
+func (c *cloudflare) ServeHTTP(w http.ResponseWriter, visit *http.Request) {
+	c.Lock()
+	defer c.Unlock()
+	answer := plain(530, "no line to that home\n")
+	if c.line != nil {
+		// It says how a visitor came, over what they say themselves.
+		visit.Header.Set("X-Forwarded-Proto", "https")
+		visit.Header.Set("CF-Connecting-IP", "198.51.100.7")
+		c.line.SetDeadline(time.Now().Add(10 * time.Second))
+		err := visit.Write(c.line)
+		if err == nil {
+			var said *http.Response
+			if said, err = http.ReadResponse(c.in, visit); err == nil {
+				answer = said
+			}
+		}
+		if err != nil {
+			c.line.Close()
+			c.line = nil
+		}
+	}
+	defer answer.Body.Close()
+	for name, all := range answer.Header {
+		w.Header()[name] = all
+	}
+	w.WriteHeader(answer.StatusCode)
+	io.Copy(w, answer.Body)
+}
+
+// Somebody out there opens an address, with its key or without: what they see.
+func visit(name, key string) {
+	ask, err := http.NewRequest("GET", "http://203.0.113.5:8080/", nil)
+	if err != nil {
+		panic(err)
+	}
+	ask.Host = name
+	if key != "" {
+		ask.Header.Set("X-Door-Key", key)
+	}
+	r, err := (&http.Client{Timeout: 20 * time.Second}).Do(ask)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(r.StatusCode)
+	io.Copy(os.Stdout, r.Body)
 }
 
 // Cloudflare's names, where the agent and the test look for them. Every other one
@@ -189,7 +314,9 @@ func main() {
 	switch os.Args[1] {
 	case "outside":
 		go names()
-		go open(":7844")
+		cloud := new(cloudflare)
+		go cloud.lines()
+		go http.ListenAndServe(":8080", cloud)
 		go open(":443")
 		open(":80")
 	case "listen":
@@ -202,6 +329,8 @@ func main() {
 		http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			io.WriteString(w, "the front")
 		}))
+	case "visit":
+		visit(os.Args[2], strings.Join(os.Args[3:], ""))
 	case "try":
 		// The same ways, by somebody with no wall: they are open.
 		if err := dial("tcp", os.Args[2]); err != nil {

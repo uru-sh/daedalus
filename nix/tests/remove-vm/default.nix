@@ -17,6 +17,8 @@ let
 
   disk = import ./debian.nix { inherit pkgs; };
 
+  said = lib.mapAttrsToList (k: v: "${k} = ${builtins.toJSON "${v}"}\n");
+
   plan = pkgs.writeText "plan.json" (
     builtins.toJSON {
       version = 4;
@@ -73,15 +75,6 @@ let
   folder =
     pkgs.runCommand "shelf" { }
       "cp -r ${../folder-run/shelf} $out; chmod +w $out; cp ${versions} $out/versions.json";
-
-  registry = pkgs.writeText "registry.yml" ''
-    version: 0.1
-    storage:
-      filesystem:
-        rootdirectory: /run/test/registry
-    http:
-      addr: 127.0.0.1:5000
-  '';
 in
 pkgs.testers.runNixOSTest {
   name = "remove";
@@ -91,7 +84,7 @@ pkgs.testers.runNixOSTest {
   nodes = { };
   testScript =
     lib.concatStrings (
-      lib.mapAttrsToList (k: v: "${k} = ${builtins.toJSON "${v}"}\n") {
+      said {
         QEMU = "${pkgs.qemu_test}/bin";
         DISK = "${disk}/disk-image.qcow2";
         KERNEL = "${disk}/kernel";
@@ -99,14 +92,9 @@ pkgs.testers.runNixOSTest {
         AGENT = lib.getExe' agent "daedalus-agent";
         LIST = ./list.sh;
         PLAN = plan;
-        REGISTRY = "${lib.getExe' pkgs.distribution "registry"} serve ${registry}";
-        PUSH = lib.concatMapStringsSep " && " (i: "${pkgs.skopeo}/bin/${i.push}") [
-          images.plain
-          images.own
-        ];
         FOLDER = folder;
-        CURL = lib.getExe pkgs.curl;
       }
+      ++ said images.beside
     )
     + builtins.readFile ./test.py;
 }

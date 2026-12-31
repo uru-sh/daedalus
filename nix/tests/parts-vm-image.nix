@@ -3,6 +3,15 @@
 # registry calls it.
 { pkgs }:
 let
+  inherit (pkgs) lib;
+  registry = pkgs.writeText "registry.yml" ''
+    version: 0.1
+    storage:
+      filesystem:
+        rootdirectory: /run/test/registry
+    http:
+      addr: 127.0.0.1:5000
+  '';
   part = pkgs.writeTextFile {
     name = "part";
     destination = "/bin/part";
@@ -42,6 +51,16 @@ let
 in
 {
   inherit plain own;
+  # For a computer that is no NixOS, in the words of its script: the registry it
+  # starts, and what puts both images in it.
+  beside = {
+    REGISTRY = "${lib.getExe' pkgs.distribution "registry"} serve ${registry}";
+    PUSH = lib.concatMapStringsSep " && " (i: "${pkgs.skopeo}/bin/${i.push}") [
+      plain
+      own
+    ];
+    CURL = lib.getExe pkgs.curl;
+  };
   # On a machine with a registry of its own that is called example.org.
   machine = {
     services.dockerRegistry.enable = true;

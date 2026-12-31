@@ -12,7 +12,7 @@ use daedalus_core::meeting::signed::Bytes32;
 use daedalus_core::net::line::{Held, No, NoTalk};
 
 use super::lives::Not;
-use super::{foreign, settle, version, Answer, Computer, Folder, Places, Row, DAEDALUS};
+use super::{foreign, settle, version, Answer, Computer, Folder, Kept, Places, Row, DAEDALUS};
 use crate::controller::homes;
 use crate::controller::link::Registry;
 use crate::controller::rotation::Keys;
@@ -59,7 +59,22 @@ impl Next {
         its.map(|(app, r)| (app.clone(), r.values.clone()))
             .collect()
     }
+
+    /// It is still the last list, and the choice for `app` the one that is
+    /// kept. A choice nobody heard is taken back without a new list, and the
+    /// table can take seconds to write.
+    fn stands(&self, kept: &Kept, app: &str) -> bool {
+        let choice = |r: &Row| (r.since, r.on.id.clone());
+        self.is_last(kept) && self.rows.get(app).map(choice) == kept.apps.get(app).map(choice)
+    }
+
+    fn is_last(&self, kept: &Kept) -> bool {
+        let list = kept.lists.get(&self.on.id);
+        list.is_some_and(|l| l.number == self.number)
+    }
 }
+
+const CHANGED: &str = "it was changed meanwhile";
 
 fn line_of(app: &str, row: &Row, home: u32) -> Result<Line> {
     Ok(Line {
@@ -117,11 +132,10 @@ impl Places {
     /// stood before.
     fn leaves_out(&self, next: &Next, out: Vec<(&String, Not)>) {
         self.change(|kept| {
-            let list = kept.lists.get(&next.on.id);
-            if list.is_none_or(|l| l.number != next.number) {
-                return false;
-            }
             for (app, not) in out {
+                if !next.stands(kept, app) {
+                    continue;
+                }
                 let Some(row) = kept.apps.get_mut(app) else {
                     continue;
                 };
@@ -173,6 +187,8 @@ impl Places {
         for (app, row) in &next.rows {
             let mut home = table.of(app);
             if row.wanted && new(row) {
+                let kept = self.held().kept().cloned();
+                ensure!(kept.is_ok_and(|k| next.stands(&k, app)), CHANGED);
                 let by = Some(row.by.as_str()).filter(|by| !by.is_empty());
                 let known = self.number_at(registry, &next.on, app);
                 let moved = (self.homes).moves(app, &next.on.id, known, by.unwrap_or(DAEDALUS));
@@ -208,7 +224,8 @@ impl Places {
         let mut same = false;
         let mut news = false;
         let kept = self.change(|kept| {
-            same = kept.lists.get(&next.on.id).map(|l| l.number) == Some(next.number);
+            let mut new = next.rows.iter().filter(|(a, r)| its(a) && !r.settled());
+            same = next.is_last(kept) && new.all(|(app, _)| next.stands(kept, app));
             let rows = kept.apps.iter_mut();
             for (_, row) in rows.filter(|(a, r)| its(a) && !r.settled() && !r.sent) {
                 row.sent = true;
@@ -216,15 +233,12 @@ impl Places {
             }
             same && news
         });
-        ensure!(same && (kept || !news), "it was changed meanwhile");
+        ensure!(same && (kept || !news), CHANGED);
         Ok(())
     }
 
     fn is_last(&self, next: &Next) -> bool {
-        let held = self.held();
-        let kept = held.kept().ok();
-        let list = kept.and_then(|k| k.lists.get(&next.on.id));
-        list.is_some_and(|l| l.number == next.number)
+        self.held().kept().is_ok_and(|kept| next.is_last(kept))
     }
 
     /// One word of a computer on its list. True: there is more to hear.
@@ -348,6 +362,7 @@ impl Places {
                 if Instant::now() >= write.0 {
                     let mut did = this
                         .written_down(&registry)
+                        .and_then(|()| this.stops_old(&registry))
                         .and_then(|()| this.says_again(&registry));
                     // The folders are read once, so this is asked once.
                     if did.is_ok() && !looked && this.own.get().is_some() {

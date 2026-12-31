@@ -72,7 +72,7 @@ pub fn by_hand(
 }
 
 /// The first computer, which keeps the home by itself.
-fn first(world: &World, more: &[(&str, &str)]) -> Side {
+pub fn first(world: &World, more: &[(&str, &str)]) -> Side {
     let own = world.dir.join("home/own/containers");
     std::fs::create_dir_all(&own).unwrap();
     std::fs::write(own.join("on"), "").unwrap();

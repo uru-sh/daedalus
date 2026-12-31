@@ -26,7 +26,8 @@ well() {
 
 rests() {
   if [ -e $broken ]; then
-    grep -q '"gone"' /opt/uru/move.json 2>/dev/null && grep -qE '"tries": *2' /opt/uru/move.json &&
+    # A cut in the last try counts it twice.
+    grep -q '"gone"' /opt/uru/move.json 2>/dev/null && grep -qE '"tries": *[23]' /opt/uru/move.json &&
       well /opt/daedalus-agent/bin/daedalus-agent
   else
     [ -e /etc/systemd/system/uru.service ] && [ ! -e /opt/uru/move.json ] &&

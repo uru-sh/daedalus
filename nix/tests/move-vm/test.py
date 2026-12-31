@@ -4,6 +4,8 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from functools import partial
 
 OLD, NEW = "daedalus-agent", "uru"
 # What the app wrote.
@@ -24,9 +26,29 @@ def computer(name, of):
         " $QEMU_OPTS",
         name=name,
     )
+    # A step has a minute, unless it says more: one that hangs says where.
+    m.succeed, m.fail = partial(m.succeed, timeout=60), partial(m.fail, timeout=60)
     m.at = at
     machines.append(m)
     return m
+
+
+@contextmanager
+def within(name, seconds):
+    """The whole of it has an end too: whoever still waits then, for a start or an
+    answer, loses the computer and says for what."""
+    def end():
+        print(f"HANGS {name}: more than {seconds} s, at the last step above of its computer")
+        for m in machines:
+            if m.name == name and m.process:
+                m.process.kill()
+
+    clock = threading.Timer(seconds, end)
+    clock.start()
+    try:
+        yield
+    finally:
+        clock.cancel()
 
 
 def up(m):
@@ -64,17 +86,18 @@ def prepared():
         up(first)
         first.succeed(f"systemd-run --unit=test-registry --collect {REGISTRY}")
         first.wait_until_succeeds(f"{CURL} -sf http://127.0.0.1:5000/v2/", timeout=60)
-        first.succeed("mkdir -p /run/test/home; export HOME=/run/test/home TMPDIR=/run/test; " + PUSH)
+        first.succeed("mkdir -p /run/test/home; export HOME=/run/test/home TMPDIR=/run/test; " + PUSH, timeout=120)
         first.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
         first.succeed(
             "mkdir -p /opt/daedalus-agent/bin /usr/local/bin && "
             f"cp {AGENT} /opt/daedalus-agent/bin/daedalus-agent && chmod 755 /opt/daedalus-agent /opt/daedalus-agent/bin && "
             "ln -sf /opt/daedalus-agent/bin/daedalus-agent /usr/local/bin/daedalus-agent && "
-            "SUDO_USER=ana /opt/daedalus-agent/bin/daedalus-agent install 2>&1 | tee /dev/stderr"
+            "SUDO_USER=ana /opt/daedalus-agent/bin/daedalus-agent install 2>&1 | tee /dev/stderr",
+            timeout=120,
         )
         first.wait_until_succeeds("timeout 5 daedalus-agent status >/dev/null 2>&1", timeout=60)
         first.succeed("daedalus-agent containers on 2>&1")
-        print(first.succeed(f"daedalus-agent containers apply {PLAN} 2>&1"))
+        print(first.succeed(f"daedalus-agent containers apply {PLAN} 2>&1", timeout=120))
         first.wait_until_succeeds(f"test -s {ROWS}", timeout=120)
         first.wait_until_succeeds("daedalus-agent containers status | grep -E '\"running\": *true'", timeout=120)
         conmons = first.succeed("pgrep -xc conmon").strip()
@@ -139,11 +162,15 @@ def life(name, broken, cut):
 
 found, cuts = [], {}
 try:
-    installed, conmons, facts = prepared()
+    with within("first", 480):
+        installed, conmons, facts = prepared()
     with subtest("the move, whole and with the power gone at every step"), ThreadPoolExecutor(3) as three:
         for broken in [False, True]:
             kind = "broken" if broken else "moves"
-            life(kind, broken, 0)
+            if found:
+                break
+            with within(kind, 480):
+                life(kind, broken, 0)
             print(f"DONE {kind}, whole")
             turn, over = itertools.count(1), threading.Event()
 
@@ -151,7 +178,9 @@ try:
                 while not over.is_set():
                     n = next(turn)
                     try:
-                        if not life(f"{kind}{n}", broken, n):
+                        with within(f"{kind}{n}", 480):
+                            met = life(f"{kind}{n}", broken, n)
+                        if not met:
                             over.set()
                             return
                         cuts[kind] = max(cuts.get(kind, 0), n)
@@ -159,8 +188,8 @@ try:
                     except Exception as e:
                         found.append(f"{kind}, cut {n}: {e!r}"[:3000])
                         print("FAILED", found[-1])
-                        if len(found) > 5:
-                            over.set()
+                        # Others wait for the lock this holds.
+                        over.set()
 
             for w in [three.submit(worker) for _ in range(3)]:
                 w.result()

@@ -6,7 +6,8 @@
 # The agent is this tree's with the move switched on once a file is there
 # (/var/test/go), shorter waits, and `power_cut` a real one: the n-th place takes
 # the computer down, without a word to its disk. What starts is systemd's. Two
-# tries and not three: each stops an app that takes its half minute.
+# tries and not three. The app ends when it is asked: one that takes its half minute
+# was tried too, and makes this twice as long.
 #
 # Not a flake check (no VM builds in CI):
 # `nix build --no-link .#vmtest-move-debian -L`, and `-ubuntu`.
@@ -21,11 +22,11 @@ let
     # In a release `power_cut` is nothing.
     postPatch = (o.postPatch or "") + ''
       substituteInPlace src/node/moving/mod.rs \
-        --replace-fail 'if !ON ||' 'if !Path::new("/var/test/go").exists() ||' \
+        --replace-fail 'if !ON ||' 'if !std::path::Path::new("/var/test/go").exists() ||' \
         --replace-fail 'Duration::from_secs(3600)' 'Duration::from_secs(2)' \
         --replace-fail 'Duration::from_secs(600)' 'Duration::from_secs(1)' \
         --replace-fail 'STEADY: Duration = Duration::from_secs(10)' 'STEADY: Duration = Duration::from_secs(1)' \
-        --replace-fail 'm.works();' 'if !Path::new("/var/test/broken").exists() { m.works(); }'
+        --replace-fail 'm.works();' 'if !std::path::Path::new("/var/test/broken").exists() { m.works(); }'
       substituteInPlace src/node/moving/steps.rs \
         --replace-fail 'pub const TRIES: u32 = 3;' 'pub const TRIES: u32 = 2;' \
         --replace-fail 'watch: Duration::from_secs(120)' \
@@ -53,7 +54,7 @@ let
           user = 70;
         };
         runs.database = {
-          image = images.plain.reference;
+          image = images.own.reference;
           environment = { };
           arguments = [ "rows" ];
           mounts = [
@@ -95,7 +96,7 @@ let
             PLAN = plan;
             JUDGE = ./judge.sh;
             REGISTRY = "${pkgs.distribution}/bin/registry serve ${registry}";
-            PUSH = "${pkgs.skopeo}/bin/${images.plain.push}";
+            PUSH = "${pkgs.skopeo}/bin/${images.own.push}";
             CURL = lib.getExe pkgs.curl;
           }
         )

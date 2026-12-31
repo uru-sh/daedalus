@@ -390,9 +390,7 @@ pub fn own(shared: &Shared, places: &Places) -> Result<OwnHome, String> {
         .filter(|a| a.runs.iter().all(|r| r.running) && a.addresses.iter().all(|x| x.answers));
     let runs: BTreeSet<_> = runs.map(|a| a.id.clone()).collect();
     let here = |s: &Starter| report.apps.iter().find(|a| a.id == s.id);
-    let said: BTreeMap<_, _> = (wanted.iter())
-        .map(|(id, (.., said))| (id.clone(), said.clone()))
-        .collect();
+    let said = places.said_here()?;
     let address = |id: &str| {
         let found = opens.iter().find(|o| o.id == id && o.computer.is_none());
         found.and_then(|o| o.address.clone())

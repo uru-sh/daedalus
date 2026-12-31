@@ -172,6 +172,23 @@ fn processor<'a>(all: &'a [Known], id: &str) -> Option<&'a str> {
     all.iter().find(|k| k.node.id == id)?.processor()
 }
 
+/// An app that runs is shown with the parts its computer says it runs: the
+/// record can be behind, after a word that never came. How a computer is comes
+/// seconds after its word on a choice, so until then the record is right.
+fn as_it_runs(mut p: Placed, entry: &Entry, all: &[Known]) -> Placed {
+    let k = all.iter().find(|k| k.node.id == p.computer);
+    let k = k.filter(|k| p.ended.is_none() || k.node.status_at > p.ended);
+    let app = k.and_then(|k| has(&k.node, &p.app));
+    let app = app.filter(|a| !a.runs.is_empty() && p.is == Is::Runs);
+    if let Some(app) = app {
+        let asked = entry.asked();
+        let on = |q: &str| app.runs.iter().any(|r| asked.of(&r.name) == Some(q));
+        p.answers = asked.whole(|q| Some(on(q)));
+        p.had = Some(p.answers.clone());
+    }
+    p
+}
+
 /// What `app` asks on this computer. One that never said how much memory it
 /// has free is asked itself, when the app goes there.
 fn questions(placing: &Placing, app: &str, k: &Known, placed: Option<&Placed>) -> Vec<Question> {
@@ -271,6 +288,7 @@ fn places(
     person: Option<i64>,
 ) -> Option<AppPlaces> {
     let entry = placing.apps.get(app)?;
+    let placed = placed.map(|p| as_it_runs(p, entry, all));
     let asks = entry.asks();
     let none = entry.asked().none();
     let plan = placing.plan(app, "another-computer", None, &every(entry), &none);
@@ -434,7 +452,7 @@ fn decide(
     person: Option<i64>,
     wanted: bool,
 ) -> Result<Put, String> {
-    let now = places(&app, placing, all, had.clone(), person);
+    let now = places(&app, placing, all, had, person);
     let now = now.ok_or("The catalog has no such app.")?;
     if let Some(why) = at_home(&now, placing) {
         return Err(why);
@@ -455,7 +473,7 @@ fn decide(
         return Err(why);
     }
     let key = key(&k.node).ok_or("That is not one of your computers.")?;
-    let had = had.filter(|p| p.computer == computer);
+    let had = now.placed.clone().filter(|p| p.computer == computer);
     let entry = &placing.apps[&app];
     if let Some(what) = entry.asked().unknown(&answers) {
         return Err(format!("{name} does not ask {what}."));

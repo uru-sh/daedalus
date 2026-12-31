@@ -20,7 +20,7 @@ mod cut;
 mod lists;
 mod since;
 use answers::answers;
-pub use answers::folder;
+pub use answers::{folder, say_home};
 
 /// What a person enters: it is looked for where it must never be.
 const VALUE: &str = "KEY=the-entered-value";
@@ -55,33 +55,6 @@ pub fn at_first(_: &str) -> Result<Option<String>, String> {
         Some(why) if why == "?" => Err("nobody can say".into()),
         why => Ok(why),
     }
-}
-
-pub fn say_home(placed: &Places, registry: &Registry) {
-    let all = placed.all(registry).unwrap();
-    let all = all.iter().map(|p| {
-        let why = p.why.as_ref().map(|w| w.says.as_str());
-        let why = why.or(p.next.as_deref());
-        let why = why.unwrap_or_default();
-        let flags = [
-            (p.data, "data"),
-            (p.gone, "gone"),
-            (p.sent, "sent"),
-            (p.held, "held"),
-            answers::flag(&p.answers),
-        ];
-        let flags = flags.iter().filter(|(is, _)| *is).map(|(_, f)| *f);
-        let flags = flags.collect::<Vec<_>>().join("+");
-        format!("{} {:?} {flags} {why};", p.app, p.is)
-    });
-    say("placed", &all.collect::<String>());
-    let here = placed.owns().unwrap_or_default().into_iter();
-    let here = here.map(|(app, (is, why, said))| {
-        let why = why.map_or(String::new(), |w| w.says);
-        let (said, flag) = answers::flag(&said);
-        format!("{app} {is:?} {}{why};", if said { flag } else { "" })
-    });
-    say("own", &here.collect::<String>());
 }
 
 /// A talk by hand. It may just be coming back, and the line before it end.
@@ -163,6 +136,12 @@ pub fn told(
                 &lists::by_hand(registry, keys, &computer(on), number, by, apps),
             );
             return true;
+        }
+        // Taken off at the first computer itself; its data stays.
+        ("left_here", [app]) => {
+            let left = [(app.to_string(), 1 << 40)].into();
+            placed.left_there(homes::FIRST, &left, &[app.to_string()]);
+            Ok(())
         }
         // One that is not in the test: the app it says it has, or none.
         ("says", [on, apps @ ..]) => {

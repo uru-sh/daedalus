@@ -77,6 +77,7 @@ pub(super) fn on(id: &str, name: &str, is: Is) -> Placed {
         answers: Answers::new(),
         had: (is == Is::Runs).then(Answers::new),
         held: false,
+        ended: None,
     }
 }
 
@@ -505,5 +506,50 @@ fn a_yes_that_does_not_fit_can_be_taken_back_while_it_stands() {
     assert_eq!(asked(Is::Coming, false, Some(true)), (false, false));
     for is in [Is::Off, Is::Stuck] {
         assert_eq!(asked(is, true, None), (false, true), "{is:?}");
+    }
+}
+
+/// The record of the home can be behind: what the computer says it runs is
+/// what the page shows, else its next "Update" stops or starts a part. Only
+/// what it said before its word on the last choice is older than the record.
+#[test]
+fn an_app_is_shown_with_the_parts_that_run() {
+    let catalog = with("folders-asked", "pictures").here("pictures", false, vec![]);
+    let shown = |said: bool, parts: &[&str], (status, ended): (Option<&str>, Option<&str>)| {
+        let mut there = report(&["pictures"]);
+        let run = |name: &&str| crate::node::containers::ContainerRun {
+            name: name.to_string(),
+            image: "x".into(),
+            running: true,
+        };
+        there.apps[0].runs = parts.iter().map(run).collect();
+        let placed = Placed {
+            app: "pictures".into(),
+            answers: find(said),
+            had: Some(find(said)),
+            ended: ended.map(String::from),
+            ..on("c1", "studio", Is::Runs)
+        };
+        let mut k = computer(1, "studio", Some(there));
+        k.node.status_at = status.map(String::from);
+        let all = [k];
+        let page = places("pictures", &catalog, &all, Some(placed.clone()), Some(1)).unwrap();
+        let yes = page.computers[0].questions[0].yes;
+        assert_eq!(page.placed.unwrap().answers, find(yes));
+        // "Update" says no answer: it goes on with those that are shown.
+        let update = ask("pictures", &[]);
+        let put = decide(update, &catalog, &all, Some(placed), Some(1), false);
+        assert_eq!(put.ok().expect("it was refused").answers, find(yes));
+        yes
+    };
+    let (then, later) = (Some("2026-12-31T10:00:00Z"), Some("2026-12-31T10:00:02Z"));
+    for at in [(then, None), (later, then)] {
+        assert!(shown(true, &["web", "find"], at));
+        assert!(shown(false, &["web", "find"], at));
+        assert!(!shown(true, &["web"], at));
+    }
+    for at in [(then, then), (then, later)] {
+        assert!(shown(true, &["web"], at));
+        assert!(!shown(false, &["web", "find"], at));
     }
 }

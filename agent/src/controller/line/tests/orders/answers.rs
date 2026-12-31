@@ -39,6 +39,39 @@ pub fn answers(words: &[&str]) -> Answers {
     more.into_iter().collect()
 }
 
+pub fn say_home(placed: &Places, registry: &Registry) {
+    let rows = placed.all(registry).unwrap();
+    let all = rows.iter().map(|p| {
+        let why = p.why.as_ref().map(|w| w.says.as_str());
+        let why = why.or(p.next.as_deref());
+        let why = why.unwrap_or_default();
+        let flags = [
+            (p.data, "data"),
+            (p.gone, "gone"),
+            (p.sent, "sent"),
+            (p.held, "held"),
+            flag(&p.answers),
+        ];
+        let flags = flags.iter().filter(|(is, _)| *is).map(|(_, f)| *f);
+        let flags = flags.collect::<Vec<_>>().join("+");
+        format!("{} {:?} {flags} {why};", p.app, p.is)
+    });
+    say("placed", &all.collect::<String>());
+    let here = placed.owns().unwrap_or_default().into_iter();
+    let here = here.map(|(app, (is, why, said))| {
+        let why = why.map_or(String::new(), |w| w.says);
+        let (said, flag) = flag(&said);
+        format!("{app} {is:?} {}{why};", if said { flag } else { "" })
+    });
+    say("own", &here.collect::<String>());
+    // What the page of the own home reads (home/apps.rs, `own`).
+    let page = placed.said_here().unwrap_or_default().into_iter();
+    let page = page.map(|(app, said)| format!("{app} {};", flag(&said).1));
+    say("page", &page.collect::<String>());
+    let ended = rows.iter().filter(|p| p.ended.is_some());
+    say("ended", &ended.map(|p| format!("{};", p.app)).collect::<String>());
+}
+
 /// The same, as the test reads it.
 pub fn flag(said: &Answers) -> (bool, &'static str) {
     let yes = said.get("more");
@@ -142,4 +175,46 @@ fn a_no_stays_when_a_folder_comes_back() {
     home.wait("own", "gone-clock Runs no;gone-notes Runs yes;", 30);
     let all = home.all(APPS);
     assert!(!all.last().unwrap().contains("gone-clock.more"), "{all:?}");
+}
+
+/// Off with its data, it is offered with what was said to it, not anew.
+#[test]
+fn a_no_is_still_said_of_an_app_that_was_taken_off_with_its_data() {
+    let world = World::new("answers-off-here");
+    let mut home = lists::first(&world, &[]);
+    home.tell("here notes no");
+    home.wait("own", "notes Runs no;", 30);
+    home.wait("page", "notes no;", 5);
+    home.tell("left_here notes");
+    home.wait("own", "", 10);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(home.all("page").last().unwrap(), "notes no;");
+}
+
+/// A change was refused, and later its computer lost its record of the list:
+/// what was refused does not start with the next list.
+#[test]
+fn what_was_refused_does_not_start_by_itself_later() {
+    let (world, mut home, a, mut node) = two("answers-refused-later");
+    let studio = on(&a, "studio");
+    home.tell(&format!("put notes {studio} no"));
+    home.wait("placed", "notes Runs data+no ;", 30);
+    home.wait("ended", "notes;", 5);
+    node.tell("lacks memory");
+    std::thread::sleep(Duration::from_millis(100));
+    home.tell(&format!("put notes {studio} yes"));
+    has(&home, "placed", "of free memory", 30);
+    node.tell("lacks nothing");
+    std::thread::sleep(Duration::from_millis(100));
+    node.kill();
+    std::fs::remove_file(world.dir.join("a/containers/orders.json")).unwrap();
+    let mut node = world.node("a", &a, &world.at());
+    node.tell("apps_on -");
+    node.wait("way", "direct", 30);
+    home.tell(&format!("put clock {studio} plain"));
+    has(&home, "placed", "clock Runs", 60);
+    std::thread::sleep(Duration::from_secs(2));
+    has(&home, "placed", "notes Runs data+no", 1);
+    let all = node.all(APPS);
+    assert!(!all.last().unwrap().contains(MORE), "{all:?}");
 }

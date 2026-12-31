@@ -37,6 +37,14 @@ impl Places {
         Ok(own.collect())
     }
 
+    /// What was said last to each app of the first computer, also to one that
+    /// is off.
+    pub fn said_here(&self) -> Result<BTreeMap<String, Answers>, String> {
+        let rows = self.held().kept()?.apps.clone().into_iter();
+        let here = rows.filter(|(_, r)| r.on.is_first());
+        Ok(here.map(|(app, r)| (app, r.said().clone())).collect())
+    }
+
     /// What was said last of `app`, and the images it was last known to have.
     pub fn last(&self, app: &str) -> Result<(Answers, Images), String> {
         let held = self.held();

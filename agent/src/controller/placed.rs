@@ -134,6 +134,9 @@ struct Row {
     /// What was said since, until its computer said how that ended.
     #[serde(default)]
     asked: Option<Answers>,
+    /// The plan it ran with, until then: one that is refused is not said again.
+    #[serde(default)]
+    was: Option<Plan>,
     /// What runs there was sent with the word that holds it back. False for all
     /// that was put there before there was one.
     #[serde(default)]
@@ -241,6 +244,9 @@ pub struct Placed {
     /// It was sent with the word that holds back an app without the internet.
     #[serde(skip)]
     pub held: bool,
+    /// When this home, since it started, heard that a choice was done.
+    #[serde(skip)]
+    pub ended: Option<String>,
 }
 
 impl Placed {
@@ -266,6 +272,8 @@ pub struct Places {
     kept: Mutex<Result<Kept, String>>,
     /// What each app's computer does now, or why it waits, as it last said.
     doing: Mutex<Doing>,
+    /// By app: when its computer last said that a choice was done.
+    ended: Mutex<BTreeMap<String, String>>,
     /// The loop of this computer, where it keeps the home by itself.
     own: OnceLock<Arc<Lines>>,
 }
@@ -330,6 +338,7 @@ impl Places {
             at_first,
             kept: Mutex::new(kept),
             doing: Mutex::default(),
+            ended: Mutex::default(),
             own: OnceLock::new(),
         })
     }
@@ -405,10 +414,14 @@ impl Places {
             mark: String::new(),
             answers: Answers::new(),
             asked: None,
+            was: None,
             held: false,
             gone: false,
         });
         row.data = row.is_there();
+        if row.settled() && row.runs() {
+            row.was = row.plan.clone();
+        }
         row.choose(self.next(&mut kept, &put.on)?);
         (kept.lists.entry(put.on.id.clone()).or_default().gone).remove(&put.app);
         (row.name, row.on, row.only) = (app.name.clone(), put.on, put.only);
@@ -511,6 +524,7 @@ impl Places {
                 entered: r.entered,
                 mark: r.mark,
                 held: r.held,
+                ended: self.ended.lock_ok().get(&app).cloned(),
                 app,
             }
         };
@@ -569,6 +583,10 @@ impl Places {
                     continue;
                 }
                 self.doing.lock_ok().remove(&app);
+                if s.is == Is::Runs && s.why.is_none() && !row.settled() {
+                    let now = crate::time::now_rfc3339();
+                    self.ended.lock_ok().insert(app.clone(), now);
+                }
                 let was = (row.done, row.is, row.wanted, row.data, row.images.clone());
                 settle(&mut row, s);
                 changed |= was != (row.done, row.is, row.wanted, row.data, row.images.clone());
@@ -662,6 +680,10 @@ fn settle(row: &mut Row, s: Seen) {
     row.values.clear();
     // After a change that was refused it runs on with the answers of before.
     let as_before = s.is == Is::Runs && s.why.is_some();
+    let was = row.was.take();
+    if as_before && !row.settled() {
+        row.plan = was;
+    }
     if let Some(asked) = row.asked.take().filter(|_| !as_before) {
         row.answers = asked;
     }

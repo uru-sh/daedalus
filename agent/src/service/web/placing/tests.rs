@@ -539,7 +539,7 @@ fn an_app_is_shown_with_the_parts_that_run() {
         // "Update" says no answer: it goes on with those that are shown.
         let update = ask("pictures", &[]);
         let put = decide(update, &catalog, &all, Some(placed), Some(1), false);
-        assert_eq!(put.ok().expect("it was refused").answers, find(yes));
+        assert_eq!(put.expect("it was refused").answers, find(yes));
         yes
     };
     let (then, later) = (Some("2026-12-31T10:00:00Z"), Some("2026-12-31T10:00:02Z"));

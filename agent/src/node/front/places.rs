@@ -12,8 +12,8 @@ use crate::util::LockExt;
 pub const KNOCKING: usize = 128;
 /// Refused ones that are still sending.
 pub const SENDING: usize = 16;
-/// Forms on their way: to names that are open, as many to names that are not,
-/// and of one visitor.
+/// Forms on their way: to every name, and of one visitor. A name that is not
+/// open takes them too: by a place of its own, or none, it would be known.
 pub const FORMS: usize = 64;
 pub const FORMS_EACH: usize = 4;
 /// Visits that brought a key: in all, and to one app. A browser asks for a
@@ -25,27 +25,23 @@ pub const GUESTS_EACH: usize = 128;
 pub struct Places {
     pub knocking: AtomicUsize,
     pub sending: AtomicUsize,
-    /// By whether the name is open, and by visitor.
-    pub forms: Mutex<BTreeMap<(bool, IpAddr), usize>>,
+    /// By visitor.
+    pub forms: Mutex<BTreeMap<IpAddr, usize>>,
 }
 
 /// The place of a form on its way, given back when dropped.
-pub struct Form<'a>(&'a Places, (bool, IpAddr));
+pub struct Form<'a>(&'a Places, IpAddr);
 impl<'a> Form<'a> {
-    /// A name that is not open has places too, of its own: refused before the
-    /// form is read, it would be known by that.
-    pub fn take(places: &'a Places, open: bool, from: IpAddr) -> Option<Self> {
+    pub fn take(places: &'a Places, from: IpAddr) -> Option<Self> {
         let from = visitor(from);
         let mut all = places.forms.lock_ok();
-        let of = |it: &dyn Fn(&(bool, IpAddr)) -> bool| -> usize {
-            all.iter().filter(|(k, _)| it(k)).map(|(_, n)| n).sum()
-        };
-        if of(&|k| k.1 == from) >= FORMS_EACH || of(&|k| k.0 == open) >= FORMS {
+        let theirs = all.get(&from).copied().unwrap_or_default();
+        if theirs >= FORMS_EACH || all.values().sum::<usize>() >= FORMS {
             return None;
         }
-        *all.entry((open, from)).or_default() += 1;
+        all.insert(from, theirs + 1);
         drop(all);
-        Some(Self(places, (open, from)))
+        Some(Self(places, from))
     }
 }
 impl Drop for Form<'_> {
@@ -60,10 +56,10 @@ impl Drop for Form<'_> {
     }
 }
 
-/// Whose an address is: of IPv6 a home has 2^64, told apart by nothing.
+/// Whose an address is. Of IPv6 a home has up to a /48, told apart by nothing.
 fn visitor(ip: IpAddr) -> IpAddr {
     match ip.to_canonical() {
-        IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() >> 64 << 64).into(),
+        IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() >> 80 << 80).into(),
         ip => ip,
     }
 }
@@ -73,34 +69,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_visitor_has_a_few_forms_and_a_name_that_is_not_open_its_own() {
+    fn a_visitor_has_a_few_forms_and_all_of_them_a_number() {
         let places = Places::default();
         let ip = |n: u32| IpAddr::from(n.to_be_bytes());
-        let take = |open, ip| Form::take(&places, open, ip);
-        let one: Vec<_> = (0..FORMS_EACH)
-            .map(|_| take(true, ip(1)).unwrap())
-            .collect();
-        // Nor under another name.
-        assert!(take(true, ip(1)).is_none() && take(false, ip(1)).is_none());
-        let others = FORMS - FORMS_EACH;
-        let all: Vec<_> = (0..others)
-            .map(|n| take(true, ip(2 + n as u32)).unwrap())
-            .collect();
-        assert!(take(true, ip(1000)).is_none());
-        let strangers: Vec<_> = (0..FORMS)
-            .map(|n| take(false, ip(2000 + n as u32)).unwrap())
-            .collect();
-        assert!(take(false, ip(1000)).is_none());
+        let take = |ip| Form::take(&places, ip);
+        let one: Vec<_> = (0..FORMS_EACH).map(|_| take(ip(1)).unwrap()).collect();
+        assert!(take(ip(1)).is_none());
+        let others = 0..(FORMS - FORMS_EACH) as u32;
+        let all: Vec<_> = others.map(|n| take(ip(2 + n)).unwrap()).collect();
+        assert!(take(ip(1000)).is_none());
         drop(one);
-        assert!(take(true, ip(1)).is_some());
-        drop((all, strangers));
+        assert!(take(ip(1)).is_some());
+        drop(all);
         assert!(places.forms.lock_ok().is_empty());
-        // A home has many addresses of IPv6, and one of its visitors all of them.
+        // A home has many networks of IPv6, and one of its visitors all of them.
         let six = |t: &str| t.parse::<IpAddr>().unwrap();
         let _one: Vec<_> = (0..FORMS_EACH)
-            .map(|n| take(true, six(&format!("2001:db8:0:1::{n}"))).unwrap())
+            .map(|n| take(six(&format!("2001:db8:1:{n:x}00::1"))).unwrap())
             .collect();
-        assert!(take(true, six("2001:db8:0:1:ffff::1")).is_none());
-        assert!(take(true, six("2001:db8:0:2::1")).is_some());
+        assert!(take(six("2001:db8:1:ffff:ffff::1")).is_none());
+        assert!(take(six("2001:db8:2::1")).is_some());
     }
 }

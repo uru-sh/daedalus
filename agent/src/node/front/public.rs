@@ -405,8 +405,7 @@ impl Front {
                 return Err(Said::Closed);
             };
             let from = decide::from_afar(&head).ok_or(Said::Closed)?;
-            let open = self.asked(&head).is_some();
-            let _form = Form::take(&self.places, open, from).ok_or(Said::Closed)?;
+            let _form = Form::take(&self.places, from).ok_or(Said::Closed)?;
             // A slow form has its own, and keeps out no request.
             place = None;
             let form = visitor.whole(size as usize, HEAD);

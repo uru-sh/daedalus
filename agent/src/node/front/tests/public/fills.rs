@@ -3,7 +3,7 @@
 
 use super::stays::{going_on, wait};
 use super::*;
-use crate::node::front::places::{FORMS_EACH, GUESTS, GUESTS_EACH, KNOCKING, SENDING};
+use crate::node::front::places::{FORMS, FORMS_EACH, GUESTS, GUESTS_EACH, KNOCKING, SENDING};
 
 /// The same from another place of the internet.
 fn from_ip(n: usize, name: &str, first: &str, more: &str) -> String {
@@ -75,30 +75,49 @@ fn a_head_and_a_form_have_their_time() {
     wait("forms", 0, || o.front.places.forms.lock_ok().len());
 }
 
+/// Half a form each, to `name`, from these addresses.
+fn half_forms(o: &Open, name: &str, from_: impl Iterator<Item = String>) -> Vec<TcpStream> {
+    let text = from(name, "POST /.door", "Content-Length: 900\r\n");
+    from_
+        .map(|ip| sends(o, &text.replace("203.0.113.7", &ip)))
+        .collect()
+}
+
+fn forms(o: &Open) -> usize {
+    o.front.places.forms.lock_ok().values().sum()
+}
+
+/// From one place, to any name: also one with more addresses of IPv6 than there
+/// are places.
 #[test]
-fn slow_forms_do_not_keep_the_owner_out() {
+fn slow_forms_of_one_place_do_not_keep_the_owner_out() {
     let o = open();
-    let size = "Content-Length: 900\r\n";
-    // To a name that nobody has, or has not opened, from everywhere.
-    let nobody: Vec<_> = (0..200)
-        .map(|n| {
-            let name = ["nobody.example.org", "notes.example.org"][n % 2];
-            sends(&o, &from_ip(n, name, "POST /.door", size))
-        })
-        .collect();
-    // To the right one, from one place.
-    let one: Vec<_> = (0..FORMS_EACH * 3)
-        .map(|_| sends(&o, &from_ip(900, NAME, "POST /.door", size)))
-        .collect();
-    let open = |yes: bool| {
-        let all = o.front.places.forms.lock_ok();
-        let all = all.iter().filter(|(k, _)| k.0 == yes);
-        all.map(|(_, n)| n).sum::<usize>()
-    };
-    wait("nobody's", 64, || open(false));
-    wait("one visitor's", FORMS_EACH, || open(true));
+    let one = |n: usize| ["198.51.100.1".into(), format!("2001:db8:0:{n:x}::1")];
+    let mut held = vec![];
+    for (which, name) in [NAME, "nobody.example.org"].iter().enumerate() {
+        let from_ = (0..FORMS * 2).map(|n| one(n)[which].clone());
+        held.push(half_forms(&o, name, from_));
+    }
+    wait("forms", FORMS_EACH * 2, || forms(&o));
     assert_eq!(o.types(&o.key, "").number, 303);
-    drop((nobody, one));
+}
+
+/// All places are taken, by forms to one name: then no other is answered in
+/// another way, or it is known which are open.
+#[test]
+fn full_places_say_nothing_of_the_name() {
+    for filled in ["nobody.example.org", NAME] {
+        let o = open();
+        let from_ = (0..FORMS).map(|n| format!("198.51.100.{}", n / FORMS_EACH));
+        let held = half_forms(&o, filled, from_);
+        wait("forms", FORMS, || forms(&o));
+        for name in [NAME, "notes.example.org", "nobody.example.org"] {
+            let half = from(name, "POST /.door", "Content-Length: 900\r\n");
+            o.refuses(name, &read(sends(&o, &half)));
+        }
+        o.takes("with the key", &o.get("/", ""));
+        drop(held);
+    }
 }
 
 /// Its size said before, and small: no parts, which have no end.

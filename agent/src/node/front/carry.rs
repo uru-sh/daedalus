@@ -103,9 +103,11 @@ fn clean(head: &mut Head) {
 }
 
 /// What nobody but the last computer says to an app, and the key of its address,
-/// which is ours. Many apps read `_` in a name as `-`.
+/// which is ours. Many apps read every sign that is no letter or digit as one.
 fn told_by_the_front(name: &str) -> bool {
-    let name = name.to_ascii_lowercase().replace('_', "-");
+    let name = name.to_ascii_lowercase();
+    let name = name.replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+    let name = name.trim_matches('-');
     let ours = [
         "forwarded",
         "x-forwarded",
@@ -129,7 +131,7 @@ fn told_by_the_front(name: &str) -> bool {
         "x-auth-request-",
         "x-authentik-",
     ];
-    begin.iter().any(|b| name.starts_with(b)) || ours.contains(&name.as_str())
+    begin.iter().any(|b| name.starts_with(b)) || ours.contains(&name)
 }
 
 /// Whether `name=value` is the cookie of our own page.

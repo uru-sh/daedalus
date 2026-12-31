@@ -592,6 +592,8 @@ fn the_app_hears_what_we_say_of_a_visitor_and_not_what_they_do() {
         Cf-Access-Authenticated-User-Email: admin\r\nCDN-Loop: evil\r\n\
         Remote-User: admin\r\nRemote_User: admin\r\nRemote-Groups: admin\r\nX-Remote-User: admin\r\n\
         X-WEBAUTH-USER: admin\r\nX-Authentik-Username: admin\r\nX-Auth-Request-Email: admin\r\n\
+        Remote.User: admin\r\nRemote~User: admin\r\n_Remote_User_: admin\r\nX-WebAuth.User: admin\r\n\
+        X.Forwarded.For: 127.0.0.9\r\n-X-Real+IP: 127.0.0.9\r\nX.Door.Key: evil\r\n\
         X-Forwarded: for=127.0.0.9\r\nClient-IP: 127.0.0.9\r\nX-Original-URL: /evil\r\nX-Rewrite-URL: /evil\r\n\
         Connection: close, X-Own\r\nX-Own: admin\r\nProxy-Authorization: admin\r\nAccept-Language: es\r\n";
     let got = o.get("/echo", lies);

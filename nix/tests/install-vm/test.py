@@ -186,34 +186,32 @@ def swaps(m):
 
 
 def out_of_memory(m, system):
-    """What the agent asks podman (src/node/containers/ends.rs), of this
-    system's podman and as the apps' user: a part that ran out of memory, and
-    then ended for another reason."""
-    kept = "--events-backend=file"
-    image = m.succeed(podman("container inspect --format={{.ImageName}} daedalus-" + APP + ".database")).strip()
-    script = shlex.quote("test -e /tmp/was && exit 7; touch /tmp/was; exec tail /dev/zero")
-    since = m.succeed("date +%s").strip()
-    m.succeed(podman(f"{kept} run --detach --name=light --network=none --memory=64m --memory-swap=64m "
-                     f"--entrypoint=sh {image} -c {script}"))
+    """The kernel ends a process of the app, and then the app: only the second
+    is said, by the agent itself."""
+    name = f"daedalus-{APP}.{APP}"
 
-    def asked(times):
-        # `podman wait` of 4.9 is back before the end is written down.
-        ends = (f"{kept} events --stream=false --since={since} --filter=container=light "
-                "--filter=event=died --format={{.ContainerExitCode}}")
-        m.wait_until_succeeds(f"test $({podman(ends)} | wc -w) = {times}", timeout=60)
-        flag = m.succeed(podman("container inspect --format={{.State.OOMKilled}} light")).strip()
-        return flag, m.succeed(podman(ends)).split()
+    def seen():
+        pid = m.succeed(podman(f"container inspect --format={{{{.State.Pid}}}} {name}")).strip()
+        return pid, "ran out of memory" in m.succeed("daedalus-agent containers status")
 
-    was = asked(1)
-    print("ran out of memory:", was)
-    # Ubuntu 24.04's podman (4.9) never says it, so no reason is given there.
-    flag = "false" if system == "ubuntu-24.04" else "true"
-    assert was == (flag, ["137"]), was
-    m.succeed(podman(f"{kept} start light"))
-    was = asked(2)
-    print("then ended by itself:", was)
-    assert was[1] == ["137", "7"], was
-    m.succeed(podman("rm light"))
+    before, said = seen()
+    assert not said
+    m.fail(podman(f"exec {name} tail /dev/zero"))
+    m.succeed("dmesg | grep -q 'oom-kill:.*task=tail'")
+    m.sleep(20)
+    assert seen() == (before, False), seen()
+    # All its room is taken away: what ends is the app. Four megabytes were enough
+    # for one whose memory was already in the compressed swap.
+    m.succeed(f"group=/sys/fs/cgroup$(cut -d: -f3 /proc/{before}/cgroup); group=${{group%/container}}; "
+              "echo 0 >$group/memory.swap.max; echo 0 >$group/memory.max")
+    m.wait_until_succeeds("daedalus-agent containers status | grep -F 'It ran out of memory and was started again.'", timeout=90)
+    after, _ = seen()
+    flag = m.succeed(podman(f"container inspect --format={{{{.State.OOMKilled}}}} {name}")).strip()
+    print(system, "ran out of memory; podman's own word:", flag)
+    assert after != before
+    # The kernel alone says it there: conmon 2.1.10.
+    assert flag == ("false" if system == "ubuntu-24.04" else "true"), flag
+    opens(m)
 
 
 def opens(m):

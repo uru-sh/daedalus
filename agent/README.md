@@ -851,9 +851,9 @@ what it was tried on.
   wins. `/proc/swaps` is read once, at the start. When the whole
   computer is full, the largest app goes first and the agent last (`OOMScoreAdjust`
   in its unit, `--oom-score-adj` on every container). Podman starts the app again,
-  and for a day its page says that it ran out of memory and was started again. A
-  server on NixOS does not say so yet, nor does Ubuntu 24.04: its podman (4.9) never
-  reports it.
+  and for a day its page says that it ran out of memory and was started again. Podman
+  says why it ended, or the kernel's log where podman does not (Ubuntu 24.04). A server
+  on NixOS does not say so yet.
 - **Refused before anything is pulled**, by field: what a plan asks that this
   cannot do (a header that says who signed in, an isolated address, a
   database, mail, another app to wait for), a person's folder nobody has

@@ -198,7 +198,7 @@ fn the_home_believes_only_its_computers_own_note() {
         )),
     });
     let open = open.unwrap();
-    until("on", 10, || open.0.now.lock_ok().on.is_some());
+    until("on", 10, || open.0.tell(&key, &Ask::default()).is_ok());
     let ask = |note: &str| {
         let ask = Ask {
             address: Some(note.to_string()),
@@ -267,6 +267,53 @@ fn the_home_believes_only_its_computers_own_note() {
     let (new, old) = (theirs("address"), theirs("note"));
     assert_eq!(old.way(KIND).unwrap().relays.len(), 1);
     assert!(old.number < new.number);
+}
+
+/// A line starts without its relays and gets them a moment later. In between,
+/// nobody hears an address: a computer would keep it in the place of a good one,
+/// and find the home by its own network alone.
+#[test]
+fn an_address_is_said_only_with_its_relays() {
+    let world = World::new("whole");
+    let home = |relays: Vec<Server>| {
+        Arc::new(HomeLine {
+            place: Place {
+                keys: Arc::new(Keys::fixed(&world.home).unwrap()),
+                registry: Weak::new(),
+                relays,
+                dir: world.dir.clone(),
+                port: Some(0),
+                visits: Arc::new(Visits::new(
+                    &world.dir,
+                    crate::controller::visits::moved(vec![]),
+                )),
+            },
+            now: Mutex::default(),
+            stop: Shutdown::new(),
+        })
+    };
+    let kept = Kept::load(&Files(world.dir.join("none")));
+    let key = one().public_key().to_bytes();
+    let relays = |home: &HomeLine| {
+        let told = home.tell(&key, &Ask::default()).ok()?;
+        let of = world.home.public_key().to_bytes();
+        let address = Address::open(&told.address.unwrap(), &of).unwrap();
+        Some(address.way(KIND).unwrap().relays.len())
+    };
+    let two = home(vec![
+        Server::at(&world.url),
+        Server::at("https://two.example"),
+    ]);
+    two.start(&kept, world.home.clone()).unwrap();
+    assert_eq!(relays(&two), None);
+    two.keep_up(&kept).unwrap();
+    assert_eq!(relays(&two), Some(2));
+    two.off();
+    // One that has no relay says the address it has.
+    let none = home(vec![]);
+    none.start(&kept, world.home.clone()).unwrap();
+    assert_eq!(relays(&none), Some(0));
+    none.off();
 }
 
 /// Up for longer than a pass runs: a relay that turns an end away for its old

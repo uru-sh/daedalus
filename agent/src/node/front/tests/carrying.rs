@@ -297,11 +297,11 @@ fn doors_open_with_the_first_app_and_close_with_the_last() {
 
     // It is free again: the front moves, and open pages go on.
     drop(taken);
-    for _ in 0..6 {
+    until("free again", || {
         doors.look();
-    }
+        f.report().problem.is_none()
+    });
     let r = f.report();
-    assert_eq!(r.problem, None);
     let now = format!("http://photos.localhost:{port}");
     assert_eq!(r.apps[0].address.as_deref(), Some(now.as_str()));
     assert_eq!(get(port, "photos", "/", "").body, "photos");
@@ -310,7 +310,7 @@ fn doors_open_with_the_first_app_and_close_with_the_last() {
     f.here(vec![]);
     doors.look();
     assert!(doors.open_at().is_empty());
-    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    closed(port);
 }
 
 #[test]
@@ -323,6 +323,15 @@ fn the_home_network_is_a_switch_of_each_app() {
     let file = std::env::temp_dir().join(format!("daedalus-front-{}.json", std::process::id()));
     f.open(file.clone());
     let (mut doors, _) = listening(&f);
+    // A port of the range, which another test run on this computer can have: so
+    // the one that is opened is another.
+    f.set_network("notes", true).unwrap();
+    let given = f.now.lock_ok().kept.network["notes"].port;
+    assert!(NETWORK.contains(&given));
+    f.set_network("notes", false).unwrap();
+    let (on, port) = (Some(false), free());
+    let had = Switch { on, port };
+    f.now.lock_ok().kept.network.insert("photos".into(), had);
     f.set_network("photos", true).unwrap();
     assert!(f.set_network("nothing", true).is_err());
     doors.look();
@@ -334,7 +343,7 @@ fn the_home_network_is_a_switch_of_each_app() {
             .collect::<Vec<_>>()
     };
     assert_eq!(on(&f), [Some(true), Some(false)]);
-    let port = f.now.lock_ok().kept.network["photos"].port;
+    assert_eq!(f.now.lock_ok().kept.network["photos"].port, port);
     // By its number or the computer's own name, and by no other name.
     let ask = |host: &str| {
         raw(
@@ -357,7 +366,7 @@ fn the_home_network_is_a_switch_of_each_app() {
     assert_eq!(on(&again), [Some(true)]);
     f.set_network("photos", false).unwrap();
     doors.look();
-    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    closed(port);
     std::fs::remove_file(file).unwrap();
 }
 

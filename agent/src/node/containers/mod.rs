@@ -201,8 +201,9 @@ pub struct Carry {
     #[serde(default)]
     pub fresh: BTreeSet<String>,
     /// Those whose folder the home has no more: what they can make again and
-    /// their images go, and what they kept stays.
-    #[serde(default)]
+    /// their images go, and what they kept stays. Not said when there is none:
+    /// agent 0.51.0 could not read the order.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub gone: BTreeSet<String>,
 }
 
@@ -534,6 +535,11 @@ fn opens<M: Machine>(r: &Containers<M>, now: Option<&ContainersReport>) -> Vec<f
 /// longer opens to a key under its name, has no address any more. Not said
 /// while a plan is on its way: it may be taken back.
 fn lead_to<M: Machine>(front: &front::Front, r: &Containers<M>, now: Option<&ContainersReport>) {
+    named(front, r);
+    front.here(opens(r, now));
+}
+
+fn named<M: Machine>(front: &front::Front, r: &Containers<M>) {
     if r.state.next.is_none() {
         let apps = r.state.current.iter().flat_map(|p| &p.apps);
         let keyed = apps.filter_map(|(id, a)| {
@@ -542,7 +548,19 @@ fn lead_to<M: Machine>(front: &front::Front, r: &Containers<M>, now: Option<&Con
         });
         front.named(&keyed.collect());
     }
-    front.here(opens(r, now));
+}
+
+/// The apps are switched off here. One that could not be stopped is not open
+/// either, and its address stays for as long as it is in the plan.
+fn shut<M: Machine>(
+    front: &front::Front,
+    r: &mut Containers<M>,
+    leave: impl FnOnce(&mut Containers<M>) -> Result<(), String>,
+) -> Result<(), String> {
+    front.here(vec![]);
+    let left = leave(r);
+    named(front, r);
+    left
 }
 
 /// What runs here, to the two that lead to it and from it.
@@ -622,10 +640,8 @@ pub fn run_loop(shared: Arc<Shared>, stop: Shutdown) {
                 looked = Instant::now();
             } else if was_on != Some(None) || remove_file().exists() {
                 hub.begin(on, "Removing the apps");
-                shared.front.here(vec![]);
                 asks::here(vec![]);
-                problem = leave(&mut r).err();
-                lead_to(&shared.front, &r, None);
+                problem = shut(&shared.front, &mut r, leave).err();
                 // Not all gone: tried again.
                 if problem.is_none() {
                     was_on = Some(None);
@@ -667,7 +683,7 @@ fn waited(state: &State) -> Option<(u32, Ask)> {
 /// The machine able, an interrupted plan taken back, the current one up.
 fn up(r: &mut Containers<os::Podman>) -> Result<(), String> {
     if r.state.unread.is_some() {
-        r.state = files::beside(&dir(), std::mem::take(&mut r.state));
+        r.state = files::beside(&dir(), std::mem::take(&mut r.state), &Default::default());
     }
     let here = r.m.here();
     if r.idle() {

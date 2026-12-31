@@ -23,6 +23,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use daedalus_core::net::line::Asked;
 use daedalus_plan::document::Plan;
+use daedalus_plan::kept;
 use serde::{Deserialize, Serialize};
 
 use crate::core::shared::Shared;
@@ -181,6 +182,7 @@ fn plain(name: &str) -> bool {
 fn read(dir: &Path) -> Result<Kept, String> {
     match std::fs::read(dir.join(FILE)) {
         Ok(b) => serde_json::from_slice(&b)
+            .and_then(kept::read)
             .map_err(|e| format!("its record of what it was asked cannot be read: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kept::default()),
         Err(e) => Err(format!("its record of what it was asked: {e}")),
@@ -188,7 +190,8 @@ fn read(dir: &Path) -> Result<Kept, String> {
 }
 
 fn write(dir: &Path, kept: &Kept) -> Result<(), String> {
-    let text = serde_json::to_vec(kept).map_err(|e| e.to_string())?;
+    let text = kept::write(kept).and_then(|all| serde_json::to_vec(&all));
+    let text = text.map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir)
         .and_then(|()| write_atomic(&dir.join(FILE), &text, Access::Private))
         .map_err(|e| format!("the order was not kept: {e}"))
@@ -558,4 +561,57 @@ fn after(runs: Option<Plan>, carry: &Carry) -> Option<Plan> {
         }
     }
     (!all.apps.is_empty()).then_some(all)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::node::containers::tests::keyed::{keyed, released};
+    use daedalus_plan::document::Who;
+
+    fn who(plan: &Plan) -> Who {
+        plan.apps["a"].route.as_ref().unwrap().who
+    }
+
+    /// Agent 0.51.0 reads what this one was asked, also when it was cut at it, and
+    /// has the app open to its person's devices. What it is asked then counts.
+    #[test]
+    fn agent_0_51_0_reads_what_was_asked_and_its_word_counts() {
+        let dir = std::env::temp_dir().join(crate::util::mint_id());
+        let kept = Kept {
+            number: 3,
+            doing: Some(Doing {
+                carry: Carry {
+                    put: keyed(),
+                    going: BTreeSet::new(),
+                    delete: BTreeSet::new(),
+                    fresh: BTreeSet::new(),
+                    gone: BTreeSet::new(),
+                },
+                tries: 1,
+                brought: vec![],
+            }),
+            runs: Some(keyed()),
+            ..Default::default()
+        };
+        write(&dir, &kept).unwrap();
+        let text = std::fs::read(dir.join(FILE)).unwrap();
+        let mut old: released::Kept = serde_json::from_slice(&text).unwrap();
+        for plan in [
+            &old.doing.as_ref().unwrap().carry.put,
+            old.runs.as_ref().unwrap(),
+        ] {
+            assert_eq!(released::who_opens_a(plan), released::Who::Devices);
+        }
+        let now = read(&dir).unwrap();
+        assert_eq!(who(&now.doing.unwrap().carry.put), Who::Keyed);
+        assert_eq!(who(&now.runs.unwrap()), Who::Keyed);
+        // It writes the file with every order it takes.
+        old.number += 1;
+        std::fs::write(dir.join(FILE), serde_json::to_vec(&old).unwrap()).unwrap();
+        let now = read(&dir).unwrap();
+        assert_eq!(who(&now.doing.unwrap().carry.put), Who::Devices);
+        assert_eq!(who(&now.runs.unwrap()), Who::Devices);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

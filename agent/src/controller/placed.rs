@@ -27,7 +27,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_plan::document::Plan;
+use daedalus_plan::kept;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::link::Registry;
@@ -175,9 +177,24 @@ pub fn mark(plan: &Plan, app: &str) -> String {
     hex::encode(&Sha256::digest(text)[..8])
 }
 
+/// The rows as the file has them, each with its own words (`kept`): the home
+/// before this one reads the file too.
+fn text_of(rows: &Rows) -> serde_json::Result<Vec<u8>> {
+    let rows = rows.iter().map(|(app, row)| Ok((app, kept::write(row)?)));
+    serde_json::to_vec(&rows.collect::<serde_json::Result<BTreeMap<_, _>>>()?)
+}
+
+fn rows_of(text: &[u8]) -> serde_json::Result<Rows> {
+    let rows: BTreeMap<String, Value> = serde_json::from_slice(text)?;
+    let rows = rows
+        .into_iter()
+        .map(|(app, row)| Ok((app, kept::read(row)?)));
+    rows.collect()
+}
+
 fn read(dir: &Path) -> Result<Rows, String> {
     match std::fs::read(dir.join(FILE)) {
-        Ok(text) => serde_json::from_slice(&text).map_err(|e| {
+        Ok(text) => rows_of(&text).map_err(|e| {
             format!("Which app is on which computer cannot be read, so nothing is changed: {e}.")
         }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Rows::new()),
@@ -215,7 +232,7 @@ impl Places {
     /// On disk, and then so.
     fn keep(&self, held: &mut Held, rows: Rows) -> Result<(), String> {
         step();
-        let text = serde_json::to_vec(&rows).map_err(|e| e.to_string())?;
+        let text = text_of(&rows).map_err(|e| e.to_string())?;
         write_atomic(&self.dir.join(FILE), &text, Access::Private)
             .map_err(|e| format!("The choice was not kept: {e}."))?;
         step();
@@ -612,4 +629,47 @@ fn called(registry: &Registry, on: &Computer) -> Option<String> {
     let there = all.find(|n| n.public_key.eq_ignore_ascii_case(&key));
     let there = there.filter(|n| matches!(n.state, NodeState::Approved))?;
     Some(registry.node_name(&there.id).unwrap_or(on.name.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::node::containers::tests::keyed::{keyed, released};
+
+    /// The home before this one reads the choices that wait, with the app open to
+    /// its person's devices.
+    #[test]
+    fn a_home_of_0_51_0_reads_a_choice_open_to_a_key() {
+        let on = Computer {
+            id: "desk".into(),
+            key: Bytes32([7; 32]),
+            name: "Desk".into(),
+        };
+        let row = Row {
+            name: "A".into(),
+            on,
+            only: None,
+            runs: false,
+            data: false,
+            done: 0,
+            entered: BTreeSet::new(),
+            mark: String::new(),
+            order: Some(Waiting {
+                number: 1,
+                sent: false,
+                put: Some(keyed()),
+                delete: false,
+                values: BTreeMap::new(),
+            }),
+            refused: None,
+            said: None,
+        };
+        let text = text_of(&[("a".to_string(), row)].into()).unwrap();
+        let all: Value = serde_json::from_slice(&text).unwrap();
+        let put = &all["a"]["order"]["put"];
+        assert_eq!(released::who_opens_a(put), released::Who::Devices);
+        let rows = rows_of(&text).unwrap();
+        let put = rows["a"].order.as_ref().unwrap().put.as_ref();
+        assert_eq!(put, Some(&keyed()));
+    }
 }

@@ -1,7 +1,7 @@
 //! The runner against a machine of maps: podman's own commands, read as it
 //! reads them, and a power cut before or after any one of them.
 
-use super::state::{nothing, Made};
+use super::state::{nothing, Copied, Made, Stage};
 use super::*;
 use crate::node::checks::Layer;
 use crate::orders::step;
@@ -21,7 +21,7 @@ mod back;
 mod copies;
 mod goes;
 mod kept;
-mod keyed;
+pub(crate) mod keyed;
 mod room;
 mod secrets;
 mod versions;

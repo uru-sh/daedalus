@@ -29,7 +29,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use daedalus_core::link::talks::Links;
 use daedalus_core::meeting::address::Address;
 use daedalus_core::meeting::pass::{For, Pass, LINE_LIFE};
@@ -380,11 +380,16 @@ impl HomeLine {
 
     /// The link's `line`, asked by an approved computer over its link. An
     /// error while there is no line yet: the computer keeps what it knows and
-    /// asks again. A home that has none at all says so (`Told::default`).
+    /// asks again. A home that has none at all says so (`Told::default`). An
+    /// address without the relays, which a line gets a moment after it starts
+    /// (`keep_up`), would take the place of a good one, so it is not said.
     pub fn tell(&self, key: &[u8; 32], ask: &Ask) -> Result<Told> {
         let mut now = self.now.lock_ok();
         let on = now.on.as_mut().context("no line yet")?;
-        Mine::newest(&mut on.mine, &on.id, &self.files(), on.line.way())?;
+        let way = on.line.way();
+        let whole = self.place.relays.is_empty() || !way.relays.is_empty();
+        ensure!(whole, "no line yet");
+        Mine::newest(&mut on.mine, &on.id, &self.files(), way)?;
         let theirs = ask.address.as_ref().or(ask.before.note.as_ref());
         // One this home cannot read, of a newer kind perhaps, is as none.
         let theirs = theirs.and_then(|note| {

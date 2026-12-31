@@ -289,7 +289,7 @@ fn a_page_says_a_name_and_never_runs_it() {
 fn doors_open_with_the_first_app_and_close_with_the_last() {
     let photos = app("photos");
     let f = front(Some(ME), vec![]);
-    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let taken = taken();
     let port = taken.local_addr().unwrap().port();
     let mut doors = run::Doors::at(f.clone(), port, Path::new("/nowhere"));
     doors.look();

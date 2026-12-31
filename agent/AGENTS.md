@@ -21,7 +21,8 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - A `.md` file under a crate's `src/` is part of the server's build. Write next to the crate instead.
 - **An older agent refuses a record with a word it does not know**, and then looks after no app. What
   only a newer one says of the apps goes in the second file (`Beside` in
-  `src/node/containers/state.rs`), unless an older one must not start anything meanwhile.
+  `src/node/containers/state.rs`), unless an older one must not start anything meanwhile. A new word
+  inside a plan goes in `last` (`State::text` there): it is read past, and gone once that agent acts.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
 
 ## Decided

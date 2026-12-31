@@ -21,6 +21,7 @@ mod back;
 mod copies;
 mod goes;
 mod kept;
+mod keyed;
 mod room;
 mod secrets;
 mod versions;

@@ -1,8 +1,9 @@
 //! What this machine was asked to run and what the runner made for it, on
 //! disk before any of it is done: a power cut finds here what was meant.
 
-use daedalus_plan::document::{App, Plan, VERSION};
+use daedalus_plan::document::{App, Plan, Who, VERSION};
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -85,6 +86,62 @@ impl State {
             self.moved.entry(app).or_insert(images);
         }
         self
+    }
+
+    fn plans(&mut self) -> [(&'static str, Option<&mut Plan>); 3] {
+        [
+            ("current", self.current.as_mut()),
+            ("previous", self.previous.as_mut()),
+            ("next", self.next.as_mut()),
+        ]
+    }
+
+    /// The first file. Agent 0.51.0 reads no plan with the word `keyed` in it,
+    /// and would look after no app. It passes over what it does not know in
+    /// `last` alone, so the word is there, and in the plan the app is open to its
+    /// person's devices: that is how such an agent opens it. It writes a `last`
+    /// of its own with the first order it takes, and the word is gone: what it
+    /// did meanwhile counts, and the app stays closed to the internet.
+    pub fn text(&self) -> serde_json::Result<Vec<u8>> {
+        let mut record = self.clone();
+        let mut keyed = BTreeMap::<&str, Vec<String>>::new();
+        for (which, plan) in record.plans() {
+            for (id, app) in plan.into_iter().flat_map(|p| &mut p.apps) {
+                if let Some(route) = app.route.as_mut().filter(|r| r.who == Who::Keyed) {
+                    route.who = Who::Devices;
+                    keyed.entry(which).or_default().push(id.clone());
+                }
+            }
+        }
+        let mut all = serde_json::to_value(record)?;
+        if !keyed.is_empty() {
+            if all["last"].is_null() {
+                all["last"] = json!({"id": 0, "ok": true, "said": ""});
+            }
+            all["last"]["keyed"] = json!(keyed);
+        }
+        serde_json::to_vec_pretty(&all)
+    }
+
+    pub fn read(text: &[u8]) -> Result<State, String> {
+        let mut all: Value = serde_json::from_slice(text).map_err(|e| e.to_string())?;
+        let last = all.get_mut("last").and_then(Value::as_object_mut);
+        let keyed = last.and_then(|l| l.remove("keyed")).unwrap_or(json!({}));
+        let keyed: BTreeMap<String, Vec<String>> =
+            serde_json::from_value(keyed).map_err(|e| e.to_string())?;
+        let mut state: State = serde_json::from_value(all).map_err(|e| e.to_string())?;
+        for (which, plan) in state.plans() {
+            let apps = plan.into_iter().flat_map(|p| &mut p.apps);
+            for (id, app) in apps {
+                let was = keyed.get(which).is_some_and(|all| all.contains(id));
+                if let Some(route) = app.route.as_mut().filter(|_| was) {
+                    route.who = Who::Keyed;
+                }
+            }
+        }
+        // What was asked is counted from 1: this one only held the word.
+        state.last = state.last.filter(|l| l.id > 0 || !l.said.is_empty());
+        Ok(state)
     }
 }
 

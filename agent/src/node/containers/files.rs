@@ -11,7 +11,12 @@ use super::{dir, State};
 use crate::util::{mint_id, write_atomic, Access};
 
 pub fn load(dir: &Path) -> Result<State, String> {
-    let state = record(&dir.join("state.json")).map_err(|e| {
+    let state = match std::fs::read(dir.join("state.json")) {
+        Ok(text) => State::read(&text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(State::default()),
+        Err(e) => Err(e.to_string()),
+    };
+    let state = state.map_err(|e| {
         format!("the record of what runs here cannot be read, so nothing is touched: {e}")
     })?;
     Ok(beside(dir, state))
@@ -52,7 +57,7 @@ pub(super) fn save_at(dir: &Path, state: &State) -> Result<(), String> {
     let (record, beside) = state.apart();
     let beside_at = dir.join("copies.json");
     let nothing = beside == Beside::default();
-    let text = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
+    let text = record.text().map_err(|e| e.to_string())?;
     let beside = serde_json::to_vec_pretty(&beside).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir)
         .and_then(|()| match nothing {

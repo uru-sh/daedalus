@@ -134,7 +134,8 @@ struct FirstPage<Words: View>: View {
     var body: some View {
         ViewThatFits(in: .vertical) {
             VStack(spacing: 0) {
-                page
+                // The words keep their own height and the picture takes the rest: without this it cut them.
+                page.fixedSize(horizontal: false, vertical: true)
                 PlacePicture()
             }
             ScrollView { page.padding(.bottom, 32) }

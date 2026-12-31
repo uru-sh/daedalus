@@ -31,6 +31,57 @@ struct LookTests {
             #expect(shown.width <= 320)
         }
     }
+
+    /// The picture beside the words takes any height it is offered: the words keep theirs, whole.
+    @Test(arguments: [CGSize(width: 402, height: 874), CGSize(width: 375, height: 667), CGSize(width: 874, height: 402),
+                      CGSize(width: 820, height: 1180), CGSize(width: 1180, height: 820)],
+          [DynamicTypeSize.large, .accessibility5])
+    func theFirstPageCutsNoWords(screen: CGSize, text: DynamicTypeSize) async throws {
+        let shown = Heights(), whole = Heights()
+        let page = UIHostingController(rootView: FirstPage { Words(heights: shown) }.environment(\.dynamicTypeSize, text))
+        // The same words at the same width with all the height they want.
+        let alone = UIHostingController(rootView: ScrollView { Words(heights: whole).frame(maxWidth: 480).padding(.horizontal, 24) }
+            .environment(\.dynamicTypeSize, text))
+        for controller in [page, alone] as [UIViewController] {
+            let window = UIWindow(frame: CGRect(origin: .zero, size: screen))
+            window.rootViewController = controller
+            window.isHidden = false
+            window.layoutIfNeeded()
+            for _ in 0..<100 where (controller === page ? shown : whole).of.count < Words.texts.count {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            window.isHidden = true
+        }
+        try #require(whole.of.count == Words.texts.count)
+        #expect(shown.of == whole.of)
+    }
+}
+
+/// The height each text of the first page was given.
+private final class Heights { var of: [Int: CGFloat] = [:] }
+
+/// The first page's words, as `PairPages` has them.
+private struct Words: View {
+    static let texts = [
+        "Pair with your home",
+        "In Uru on another phone or computer, open Computers, then Add. Then scan the code it shows.",
+        "This first time, be on your home’s Wi-Fi or its VPN. After that, any network will do.",
+    ]
+    let heights: Heights
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            measured(0, Text(Self.texts[0]).firstTitle())
+            measured(1, Text(Self.texts[1]).lead()).padding(.top, 16)
+            measured(2, Text(Self.texts[2]).lead()).padding(.top, 12)
+            Button("Scan the code") {}.buttonStyle(GoldButton()).padding(.top, 24)
+            Button("Paste a pairing link") {}.buttonStyle(WordsButton()).padding(.top, 10)
+        }
+    }
+
+    private func measured(_ index: Int, _ text: some View) -> some View {
+        text.onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { heights.of[index] = $0 }
+    }
 }
 
 private final class Marker {}

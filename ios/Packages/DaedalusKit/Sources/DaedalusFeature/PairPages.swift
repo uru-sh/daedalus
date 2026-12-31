@@ -116,6 +116,7 @@ private struct ScannerPage: View {
     /// Asked for on appear: the scanner reports itself unavailable until it is granted.
     @State private var cameraAllowed: Bool?
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         if cameraAllowed == false {
@@ -136,7 +137,7 @@ private struct ScannerPage: View {
         } else {
             VStack(spacing: 0) {
                 camera.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
-                HStack(alignment: .center, spacing: 16) {
+                row {
                     Text(message)
                         .lead()
                         .foregroundStyle(Look.ink.color)
@@ -144,12 +145,21 @@ private struct ScannerPage: View {
                     Button("Cancel", action: onCancel).buttonStyle(PlainButton())
                 }
                 .padding(20)
+                // Its own height, and the camera takes the rest: without this large text was cut.
+                .fixedSize(horizontal: false, vertical: true)
                 .background(Look.paper.color, ignoresSafeAreaEdges: .bottom)
             }
             .background(.black)
             .ignoresSafeArea(edges: .top)
             .task { cameraAllowed = await AVCaptureDevice.requestAccess(for: .video) }
         }
+    }
+
+    /// Side by side, or with large text one under the other, which leaves the camera more room.
+    private var row: AnyLayout {
+        textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
     }
 
     @ViewBuilder private var camera: some View {

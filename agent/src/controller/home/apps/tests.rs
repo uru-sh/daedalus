@@ -353,23 +353,26 @@ fn an_app_says_that_the_others_are_away_for_it() {
 #[test]
 fn an_app_that_is_still_coming_counts_already() {
     let Some([one, other]) = two() else { return };
-    let app = serde_json::from_value(json!({
-        "id": "here", "name": "here", "waiting": null, "addresses": [], "runs": [],
-    }));
+    let app = |id: &str| {
+        let app = json!({
+            "id": id, "name": id, "waiting": null, "addresses": [], "runs": [],
+        });
+        serde_json::from_value(app).unwrap()
+    };
     let mut here = ContainersReport {
-        apps: vec![app.unwrap()],
+        apps: vec![app("here")],
         ..nothing()
     };
     let mut memory = AppsMemory::of(8 << 30);
     memory.apps = memory.least - 512 - known(other).unwrap().memory_mb;
     here.memory = Some(memory);
-    let away = |wanted: &[&str]| {
+    let away = |here: &ContainersReport, wanted: &[&str]| {
         let home = page(Stand {
             wanted: wanted.iter().map(|id| id.to_string()).collect(),
             runs: BTreeSet::new(),
             doing: None,
             problem: None,
-            report: &here,
+            report: here,
             stops: None,
             server: false,
             address: &|_| None,
@@ -377,7 +380,10 @@ fn an_app_that_is_still_coming_counts_already() {
         let of = home.apps.iter().find(|a| a.id == other);
         of.unwrap().others_wait
     };
-    assert!(!away(&[]) && away(&[one]));
+    assert!(!away(&here, &[]) && away(&here, &[one]));
+    // Once it is there it keeps what it has, whatever the catalog says by now.
+    here.apps.push(app(one));
+    assert!(!away(&here, &[one]));
 }
 
 /// One more app comes, and nobody was told that those here would be away.

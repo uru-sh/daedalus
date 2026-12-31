@@ -142,11 +142,12 @@ impl ContainersReport {
         self.apps.iter().any(|a| a.id != app)
     }
 
-    /// `app` is on its way there with a need of `mb`, and counts already.
+    /// `app` is on its way there with a need of `mb`, and what it asks for more
+    /// than it has counts already.
     pub fn expect(&mut self, app: &str, mb: u64) {
-        let here = self.had(app).is_some();
-        if let Some(memory) = self.memory.as_mut().filter(|_| !here) {
-            memory.apps += mb;
+        let had = self.had(app).unwrap_or(0);
+        if let Some(memory) = &mut self.memory {
+            memory.apps += mb.saturating_sub(had);
         }
     }
 }

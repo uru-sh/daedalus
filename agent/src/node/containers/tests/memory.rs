@@ -446,6 +446,24 @@ fn what_needs_more_than_a_size_that_did_not_start_is_not_tried() {
     );
 }
 
+/// What the apps here were given is taken already.
+#[test]
+fn an_app_that_does_not_fit_beside_those_here_is_refused() {
+    let f = both_run();
+    let with = |mb| {
+        let mut all = both();
+        all.apps.extend(plan(&[("c", needs("c", 'c', mb))]).apps);
+        all.homes.insert("c".into(), 1);
+        all
+    };
+    let why = f.runner().may_add(&with(1100)).unwrap_err();
+    assert!(
+        why.contains("3.5 GB for all its apps, and 2.5 GB of it is taken"),
+        "{why}"
+    );
+    assert_eq!(f.runner().may_add(&with(1000)), Ok(()));
+}
+
 #[test]
 fn before_another_size_each_app_ends_before_its_database() {
     let f = mac();

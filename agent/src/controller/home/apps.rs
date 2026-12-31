@@ -732,7 +732,10 @@ fn page(of: Stand<'_>) -> OwnHome {
     let kept = of.wanted.iter().filter_map(|id| known(id));
     let kept: u64 = kept.map(|s| s.memory_mb * MB).sum();
     let mut report = of.report.clone();
-    for s in of.wanted.iter().filter_map(|id| known(id)) {
+    // One that is here keeps what it has (`stay`).
+    let is_here = |id: &&String| of.report.apps.iter().any(|a| a.id == **id);
+    let coming = of.wanted.iter().filter(|id| !is_here(id));
+    for s in coming.filter_map(|id| known(id)) {
         report.expect(&s.id, s.memory_mb);
     }
     let (list, architecture) = (tested::list(), architecture(&here));

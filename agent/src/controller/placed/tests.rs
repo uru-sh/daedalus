@@ -93,9 +93,26 @@ fn a_row_says_when_the_other_apps_are_away_for_it() {
         all.memory.unwrap().apps
     };
     assert_eq!((there("new"), there("big")), (2100, 100));
+    // An update on its way counts with what it asks for more.
+    let update = places.there(&mac(&[("a", 100), ("big", 500)]), "new");
+    assert_eq!(update.unwrap().memory.unwrap().apps, 2100);
     let mut other = mac(&[("a", 100)]);
     other.public_key = hex::encode([8; 32]);
     let there = places.there(&other, "new").unwrap();
     assert_eq!(there.memory.unwrap().apps, 100, "it goes to another one");
+
+    // Its computer has it, and somebody takes it off: it is not on its way.
+    let number = places.held().rows().unwrap()["big"]
+        .order
+        .as_ref()
+        .unwrap()
+        .number;
+    places.change("big", number, |r| {
+        r.runs = true;
+        true
+    });
+    places.take_off("big", false).unwrap();
+    let there = places.there(&mac(&[("a", 100)]), "new").unwrap();
+    assert_eq!(there.memory.unwrap().apps, 100, "it leaves");
     std::fs::remove_dir_all(&dir).unwrap();
 }

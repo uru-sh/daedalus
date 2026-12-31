@@ -138,7 +138,12 @@
   outline: none;
 }
 :root[data-look]
-  :is([role="radio"], nav[aria-label="Main"] a, nav[aria-label="Places"] a):focus-visible {
+  :is(
+    [role="radio"],
+    [data-tabs] a,
+    nav[aria-label="Main"] a,
+    nav[aria-label="Places"] a
+  ):focus-visible {
   outline-offset: -2px;
   border-radius: 8px;
 }

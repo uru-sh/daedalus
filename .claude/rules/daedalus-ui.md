@@ -95,6 +95,13 @@ card 16.10, and **off, every picture stays the same**.
 - Gold is one button on a page. Two is a mistake of the page.
 - **Red is a fault, nothing else.** `--warning` is red there, so what was amber without being wrong (a newer version,
   something that waits, a switch that is on) takes `BEHIND` (`src/lib/tone.ts`), or `PLAIN` and `NOTED` (`src/look/catalog/quiet.ts`).
+- One of each, so the pages stay one thing: the head of an app or a computer is `ThingTitle` (`src/look/thing-title.tsx`), of a
+  place `PlaceHead`; how many apps run is `tally(everyApp())` (`src/look/running.ts`) and nothing counts them again; a small sign
+  (arrow, cross, pencil, lock) comes from `src/components/ui/signs.tsx`, never from lucide; a second row of tabs is `TabBar`
+  with `under`; a wrong address is `MissingPage`, a page that broke `FailedPage` (`src/look/failed.tsx`).
+- `src/look/pictures.ts` holds every picture in dots. `src/look/start.ts` loads it, only with the switch on: never import it
+  from a page, or everybody pays for it. A test that needs a picture imports it.
+- `ExplainToggle` in the new look covers the word it stands beside: put it inside a `relative` box, or it covers the page.
 
 ## The look
 

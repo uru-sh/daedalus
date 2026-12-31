@@ -14,7 +14,7 @@ trap clean EXIT
 cargo build --locked -p daedalus-agent --features controller
 cargo build --locked -p daedalus-app
 version="$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/')"
-macos/package.sh "$version" "${CARGO_TARGET_DIR:-target}/debug" "$pkg"
+BRIDGE=1 macos/package.sh "$version" "${CARGO_TARGET_DIR:-target}/debug" "$pkg"
 
 app="$pkg/Daedalus Agent.app"
 codesign --verify --deep --strict --verbose=2 "$app"
@@ -30,6 +30,14 @@ grep -qx 'Identifier=me.toscanini.daedalus-agent-linux' <<< "$said"
 grep -q com.apple.security.virtualization <<< "$said"
 "$linux" state "$(mktemp -d)/none" | grep -q '"running":false'
 "$app/Contents/MacOS/daedalus-agent" version
+# The same programs under the new names, inside: whole on their own too.
+new="$app/Contents/Helpers/Uru.app"
+codesign --verify --deep --strict --verbose=2 "$new"
+for pair in sh.uru.window: sh.uru.service:/Contents/MacOS/uru sh.uru.service-linux:/Contents/MacOS/uru-linux; do
+  said="$(codesign -dv "$new${pair#*:}" 2>&1)"
+  grep -qx "Identifier=${pair%%:*}" <<< "$said"
+done
+grep -q '^uru ' <<< "$("$new/Contents/MacOS/uru" version)"
 # The menu and the window built in the window server, then gone.
 DAEDALUS_AGENT_SMOKE=1 "$app/Contents/MacOS/daedalus-agent-tray"
 # The zip unpacks to the one bundle, as the updater requires.

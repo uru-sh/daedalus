@@ -470,6 +470,14 @@ jobs:
           codesign --verify --strict -R "$(req me.toscanini.daedalus-agent)" "$app/Contents/MacOS/daedalus-agent"
           linux="$app/Contents/MacOS/daedalus-agent-linux"
           codesign --verify --strict -R "$(req me.toscanini.daedalus-agent-linux)" "$linux"
+          # In the release that moves a Mac to the new name, what its service checks.
+          new="$app/Contents/Helpers/Uru.app"
+          if [ -d "$new" ]; then
+            codesign --verify --deep --strict --verbose=2 "$new"
+            codesign --verify --strict -R "$(req sh.uru.window)" "$new"
+            codesign --verify --strict -R "$(req sh.uru.service)" "$new/Contents/MacOS/uru"
+            codesign --verify --strict -R "$(req sh.uru.service-linux)" "$new/Contents/MacOS/uru-linux"
+          fi
           said="$(codesign -d --entitlements - --xml "$linux" 2>&1)"
           grep -q com.apple.security.virtualization <<< "$said"
           for target in "$app" "$app/Contents/MacOS/daedalus-agent" "$linux"; do

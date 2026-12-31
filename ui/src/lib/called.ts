@@ -55,7 +55,7 @@ const SAID: Record<string, string> = {
   'node-exporter': 'Figures of your home',
   nscd: 'Name cache',
   pg: 'PostgreSQL',
-  'pihole-ftl': 'Pi-hole',
+  pihole: 'Pi-hole',
   'pocket-id': 'Pocket ID',
   proton: 'Proton Mail',
   'proton-bridge': 'Proton Bridge',
@@ -104,6 +104,7 @@ export function called(unit: string): string {
   const id = unit
     .replace(/\.(service|timer)$/, '')
     .replace(/^podman-/, '')
+    .replace(/-ftl$/, '')
     .replace(/@.*$/, '')
     .replace('node_exporter', 'node-exporter')
   const session = /^claude-session-([0-9a-f]{8})/.exec(id)

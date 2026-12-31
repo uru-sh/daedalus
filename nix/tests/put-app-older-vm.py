@@ -1,4 +1,4 @@
-# What put-app-older-vm.nix asks, after memos-on-studio.py.
+# What put-app-older-vm.nix asks of the app that is on studio by then.
 TABLE = "/etc/nixos/site/homes.json"
 HERE = {"computer": ID, "number": 2}
 

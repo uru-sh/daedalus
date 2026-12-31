@@ -242,17 +242,12 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
         json!(["key", "more"]),
     );
     let all = [studio()];
+    let needs = "Memos needs MEMOS_KEY. Enter it first.";
     let put = |values: &[(&str, &str)], had| {
         decide(ask("memos", values), &asks, &all, had, Some(1), false)
     };
-    assert_eq!(
-        why(put(&[], None)),
-        "Memos needs MEMOS_KEY. Enter it first."
-    );
-    assert_eq!(
-        why(put(&[("key", "  ")], None)),
-        "Memos needs MEMOS_KEY. Enter it first."
-    );
+    assert_eq!(why(put(&[], None)), needs);
+    assert_eq!(why(put(&[("key", "  ")], None)), needs);
     let said = [
         put(&[("key", "hunter2\nOTHER=x")], None),
         put(&[("key", "k"), ("more", "hunter2")], None),
@@ -276,10 +271,7 @@ fn what_a_person_enters_is_needed_and_in_no_message() {
     // Another computer had it: that one's is not this one's.
     let mut had = on("c2", "attic", Is::Stuck);
     had.entered = ["key".to_string()].into();
-    assert_eq!(
-        why(put(&[], Some(had))),
-        "Memos needs MEMOS_KEY. Enter it first."
-    );
+    assert_eq!(why(put(&[], Some(had))), needs);
 }
 
 /// The computers an app that is nowhere yet, or is `had`, can be on.

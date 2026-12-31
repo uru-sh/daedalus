@@ -1,4 +1,4 @@
-# "Run Memos on studio" while studio still has agent 0.51.0, as it was released
+# "Run it on studio" while studio still has agent 0.51.0, as it was released
 # (Daedalus 1.0 card 18.6): it is told in the words it knows, and the home
 # writes down where the app lives. Then studio is updated, with the app on it.
 #

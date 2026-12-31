@@ -258,9 +258,10 @@ struct Listed {
     pid: u32,
     #[serde(default)]
     restarts: u32,
-    /// In seconds since 1970.
+    /// In seconds since 1970; far below zero for one that was made and never
+    /// started, as a power cut leaves it.
     #[serde(default)]
-    started_at: u64,
+    started_at: i64,
 }
 
 pub(super) struct Have {
@@ -453,9 +454,11 @@ impl<M: Machine> Containers<M> {
                 if ours {
                     let all = crashes.entry(name.clone()).or_default();
                     all.count(c.restarts, now);
-                    let this = (c.started_at, running);
-                    if !half_made && all.asked.replace(this) != Some(this) {
-                        new.push((name.clone(), this));
+                    if let (false, Ok(at)) = (half_made, u64::try_from(c.started_at)) {
+                        let this = (at, running);
+                        if all.asked.replace(this) != Some(this) {
+                            new.push((name.clone(), this));
+                        }
                     }
                 }
                 if ours && running {

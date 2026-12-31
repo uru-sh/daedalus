@@ -911,7 +911,7 @@ what it was tried on.
 
 ## An app the home put here
 
-A person picks a computer on an app's page and it runs there ("Run Memos on
+A person picks a computer on an app's page and it runs there ("Run it on
 studio"). The home's own computer gets its apps the same way when it has no
 NixOS. `src/list.rs` is what the two say, `src/controller/placed.rs` the home's
 end and `src/node/list.rs` the computer's. Only apps are in it.

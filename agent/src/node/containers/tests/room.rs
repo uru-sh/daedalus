@@ -174,6 +174,22 @@ fn an_end_keeps_its_day_when_the_agent_starts_again() {
     assert_eq!(report(&mut r, None).apps[0].stopped, None);
 }
 
+/// The power went after podman made it and before it started it.
+#[test]
+fn one_that_never_started_is_started() {
+    let f = one_runs(|_| {});
+    let web = "daedalus-a.web";
+    f.0.borrow_mut().boxes.get_mut(web).unwrap().running = false;
+    f.0.borrow_mut().never.insert(web.into());
+    // Of the one before it that had this name.
+    f.ran_out(web, &[137]);
+    let mut r = f.runner();
+    assert_eq!(report(&mut r, None).apps[0].stopped, None);
+    r.recover().unwrap();
+    r.keep().unwrap();
+    assert!(f.running().contains_key(web));
+}
+
 /// Whoever opens it meanwhile reads the same reason.
 #[test]
 fn a_visitor_reads_why_it_is_away() {

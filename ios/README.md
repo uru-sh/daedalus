@@ -73,7 +73,7 @@ The tests, and a build without signing, from a terminal:
 
 ```sh
 cd ios/Packages/DaedalusKit && xcodebuild test -scheme DaedalusKit-Package -destination 'platform=iOS Simulator,name=<an available iPhone>'
-cd ios && xcodebuild build -project Daedalus.xcodeproj -scheme Daedalus -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+cd ios && xcodebuild build -project Daedalus.xcodeproj -scheme Daedalus -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
 ```
 
 Checks that run without a Mac:

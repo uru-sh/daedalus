@@ -84,7 +84,8 @@ def around():
     power cut takes them along."""
     m.wait_until_succeeds("mkdir -p /run/test && { mountpoint -q /nix/store ||"
                           " mount -t 9p -o trans=virtio,version=9p2000.L,ro,msize=262144 nix-store /nix/store; }", timeout=60)
-    m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
+    # Up to 120 s are the system's own, which waits so long for an address.
+    m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=180)
     m.succeed(
         "ip netns add out",
         "ip link add home type veth peer name eth0 netns out",
@@ -122,7 +123,9 @@ def addresses(**opened):
     as no page asks it to (`Front::open_address`, `close_address`)."""
     kept = {app: {"name": f"{app}.example.org", "open": yes, "key": KEYS[app]} for app, yes in opened.items()}
     m.succeed("systemctl stop daedalus-agent")
-    m.succeed(f"printf %s '{json.dumps({'public': kept})}' > {DATA}/front.json && chmod 600 {DATA}/front.json")
+    m.succeed(f"printf %s '{json.dumps({'public': kept})}' > {DATA}/front.json && chmod 600 {DATA}/front.json"
+              # A power cut comes later. The front itself waits for the disk too.
+              f" && sync {DATA}/front.json {DATA}")
     m.succeed("systemctl start daedalus-agent")
 
 
@@ -309,8 +312,13 @@ try:
         gets("shelf", KEYS["shelf"], "=", timeout=300)
         assert visit("board", KEYS["board"]) == nobody
         print(m.succeed("daedalus-agent containers remove-all --sure 2>&1"))
+        # No address is left to open: the tunnel stands still, and is there yet.
+        m.wait_until_fails("pgrep -x way-in", timeout=60)
+        m.succeed(f"test -e {PLACE}/way-in")
 
     with subtest("the last address gone, all of it is"):
+        put(PRETEND, PRETEND_NOTE)
+        state("connected")
         # In one breath: "gone" is said once it has ended, and not at the agent's next look.
         m.succeed("pgrep -x way-in && daedalus-agent way-in remove && ! pgrep -x way-in")
         nothing_left("the last address")

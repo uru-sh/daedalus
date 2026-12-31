@@ -72,6 +72,9 @@ struct Run {
     /// Since when it answers, or since when it does not.
     since: u64,
     answers: bool,
+    /// The line it has stands since then at the earliest: the look before the one
+    /// that saw it.
+    line: u64,
     patience: u64,
     version: String,
     /// Until then the front is said not to answer.
@@ -103,8 +106,8 @@ pub fn words(state: State) -> &'static str {
     match state {
         State::Starting => "The way in from the internet is starting.",
         State::Connected => {
-            "This computer is connected to Cloudflare. Nobody has opened an address from outside \
-             yet to see that it answers."
+            "This computer is connected to Cloudflare. Whether your addresses answer from outside \
+             was not tried since it connected."
         }
         State::Answering => "Your addresses on the internet lead to this computer.",
         State::OtherRules => {
@@ -117,8 +120,12 @@ pub fn words(state: State) -> &'static str {
              It tries on."
         }
         State::Blocked => {
-            "This network blocks it: nothing gets out on port 7844, which the way in from the \
-             internet needs. It works again on another network, or when this one lets that port out."
+            "Nothing gets out to Cloudflare on port 7844, which the way in from the internet \
+             needs. Either this network blocks it, or Daedalus needs an update."
+        }
+        State::NeedsUpdate => {
+            "Cloudflare asks for something that this version of Daedalus does not let out. The \
+             way in from the internet needs an update of Daedalus."
         }
         State::Stopped => "The way in from the internet has stopped. It is started again.",
         State::WrongFile => {
@@ -135,6 +142,7 @@ pub fn words(state: State) -> &'static str {
 fn why(trouble: Trouble) -> (State, &'static str) {
     match trouble {
         Trouble::Blocked => (State::Blocked, words(State::Blocked)),
+        Trouble::AsksMore => (State::NeedsUpdate, words(State::NeedsUpdate)),
         Trouble::NoWall => (State::NoWall, words(State::NoWall)),
         Trouble::Offline => (
             State::Stopped,
@@ -271,6 +279,7 @@ impl Keeper {
     }
 
     fn follow(&mut self, m: &mut impl Machine, now: u64) {
+        let before = self.last.unwrap_or(now);
         let Some(r) = &mut self.run else { return };
         // Asked before its last lines are read, so that none is missed.
         let runs = m.runs();
@@ -284,10 +293,11 @@ impl Keeper {
             (r.answers, r.since) = (answers, now);
             if answers {
                 r.patience = PATIENCE;
+                r.line = before;
             }
         }
         // Opened before this line stood, it says nothing of now.
-        let opened = m.opened().is_some_and(|at| at >= r.since);
+        let opened = m.opened().is_some_and(|at| at > r.line);
         r.shows = match () {
             () if !answers => State::Starting,
             () if r.heard.other_rules => State::OtherRules,
@@ -372,6 +382,7 @@ impl Keeper {
             heard,
             since: now,
             answers: false,
+            line: now,
             patience: PATIENCE,
             version,
             front: 0,

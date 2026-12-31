@@ -14,6 +14,8 @@ pub enum Trouble {
     Offline,
     /// There is internet, and port 7844 leads nowhere.
     Blocked,
+    /// It has to ask api.cftunnel.com first, which the wall closes.
+    AsksMore,
     /// Cloudflare does not take the key: the tunnel is gone, or another's.
     Refused,
     /// Cloudflare did not let it in this time.
@@ -69,6 +71,15 @@ impl Heard {
                 self.trouble = Some(match error.contains("Unauthorized") {
                     true => Trouble::Refused,
                     false => Trouble::NotNow,
+                });
+            }
+            // Cloudflare can switch this on by a record in its DNS, for a version that
+            // did without. It asks for ever, and tries no tunnel before the answer.
+            "Bootstrap request failed; retrying" if !self.answers() => {
+                let offline = error.contains("lookup ") || error.contains("network is unreachable");
+                self.trouble = Some(match offline {
+                    true => Trouble::Offline,
+                    false => Trouble::AsksMore,
                 });
             }
             "Updated to new configuration" => self.other_rules = true,

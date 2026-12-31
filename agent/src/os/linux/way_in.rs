@@ -7,7 +7,8 @@
 //! and to the name servers below, and drops every other packet: this computer,
 //! the home, and the rest of the internet. An allowed address is open on every
 //! port of it, so there is none of a home's among them, and names are not asked
-//! of the home's own name server.
+//! of the home's own name server. **Cloudflare's answer on port 443 for every
+//! site behind Cloudflare**, so those sites it does reach (seen on 2026-12-30).
 //!
 //! **systemd says nothing when it cannot make that wall** (a container, a
 //! kernel without it): the unit starts without one. So before each start this
@@ -43,7 +44,7 @@ pub const USER: &str = "uru-tunnel";
 /// Where Cloudflare takes tunnels in: `region1` and `region2.v2.argotunnel.com`,
 /// each address that Cloudflare says a firewall must let out to. It names single
 /// ones and no ranges. With one that is missing here the tunnel may read as
-/// "this network blocks it", so compare when the program gets a later version.
+/// "nothing gets out on port 7844", so compare when the program gets a later version.
 /// https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/configure-tunnels/tunnel-with-firewall/
 /// (its page of 2026-12-17, and the same from the names on 2026-12-30)
 const CLOUDFLARE: &[&str] = &[

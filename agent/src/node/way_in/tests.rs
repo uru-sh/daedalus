@@ -5,9 +5,11 @@ use std::sync::Arc;
 
 use super::heard::{Heard, Trouble};
 use super::keep::{next_wait, words, Keeper, Machine, NotBrought, Turn};
-use super::{fits, may, new_lines, Agreed, Files, Report, State};
+use super::{fits, may, new_lines, Files, Report, State};
 use crate::os::way_in::{arguments, ids, settings, Wall, NO_WALL};
 
+/// The home's word, and the lock.
+mod agreed;
 /// The program fetched and checked.
 mod brought;
 
@@ -243,6 +245,8 @@ fn a_network_that_blocks_the_port_is_said() {
     let r = k.look(&mut m).unwrap();
     assert_eq!(r.state, State::Blocked);
     assert!(r.said.contains("7844"), "{}", r.said);
+    // Or our list of Cloudflare's addresses is old: nobody can tell from here.
+    assert!(r.said.contains("Either this network"), "{}", r.said);
     // It stays said while it stands still, and the next start answers.
     m.runs = false;
     m.now += 2;
@@ -439,6 +443,7 @@ fn it_is_connected_and_answers_only_once_it_was_opened_from_outside() {
     let r = k.look(&mut m).unwrap();
     assert_eq!(r.state, State::Answering);
     assert_eq!(r.said, words(State::Answering));
+    assert!(!words(State::Connected).contains("Nobody"));
     // It lost its line and has another: nobody opened anything by that one.
     m.now += 10;
     m.says = vec![LOST.into()];
@@ -446,6 +451,56 @@ fn it_is_connected_and_answers_only_once_it_was_opened_from_outside() {
     m.now += 2;
     m.says = vec![REGISTERED.into()];
     assert_eq!(state(&mut k, &mut m), Some(State::Connected));
+}
+
+/// The home opens it the moment the line stands, and the look comes after.
+#[test]
+fn opened_before_the_look_that_saw_the_line_counts() {
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
+    k.look(&mut m);
+    m.says = vec![REGISTERED.into()];
+    m.opened = Some(m.now + 1);
+    m.now += 2;
+    assert_eq!(state(&mut k, &mut m), Some(State::Answering));
+}
+
+/// As cloudflared 2026.12.2 writes it. It says so for ever and tries no tunnel.
+#[test]
+fn what_our_wall_does_not_let_out_is_said() {
+    let line = |why: &str| {
+        let error =
+            format!("fetch /v1/root-ca: Get \"https://api.cftunnel.com/v1/root-ca\": {why}");
+        let said = "Bootstrap request failed; retrying";
+        serde_json::json!({ "level": "warn", "error": error, "message": said }).to_string()
+    };
+    let closed = line("dial tcp 104.18.0.109:443: i/o timeout");
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
+    k.look(&mut m);
+    m.says = vec![closed.clone()];
+    m.now += 2;
+    let r = k.look(&mut m).unwrap();
+    assert_eq!(r.state, State::NeedsUpdate);
+    assert_eq!(r.said, words(State::NeedsUpdate));
+    // Given up and started again and again, it is never "has stopped".
+    for _ in 0..200 {
+        m.now += 2;
+        m.says = vec![closed.clone()];
+        let now = state(&mut k, &mut m).unwrap();
+        assert!(
+            [State::NeedsUpdate, State::Starting].contains(&now),
+            "{now:?}"
+        );
+    }
+    assert!(m.started() > 1);
+
+    let mut heard = Heard::default();
+    for why in [
+        "dial tcp: lookup api.cftunnel.com on 1.0.0.1:53: i/o timeout",
+        "dial tcp 104.18.0.109:443: connect: network is unreachable",
+    ] {
+        heard.line(&line(why));
+        assert_eq!(heard.trouble, Some(Trouble::Offline), "{why}");
+    }
 }
 
 #[test]
@@ -629,31 +684,6 @@ fn on_another_computer_a_key_is_taken_away() {
     assert_eq!(ids::mac("\"IOPlatformUUID\" = \"\"\n"), None);
     assert_ne!(ids::named(uuid), ids::named("another"));
     assert!(!ids::named(uuid).contains("564"));
-}
-
-/// One that was off when its last address was closed hears of it when it is back.
-#[test]
-fn it_holds_to_what_the_home_says_leads_here() {
-    let folder = Folder::new();
-    let files = Files::of(&folder.0);
-    assert_eq!(files.agree(None, || Ok(())), Ok(Agreed::Same));
-    assert_eq!(
-        files.agree(Some("aaaa-1111"), || Ok(())),
-        Ok(Agreed::NeedsKey)
-    );
-    assert_eq!(std::fs::read_dir(&folder.0).unwrap().count(), 0);
-    let keep = || files.keep("here", "aaaa-1111", &key("aaaa-1111", "b25l"));
-    keep().unwrap();
-    assert_eq!(files.agree(Some("aaaa-1111"), || Ok(())), Ok(Agreed::Same));
-    assert!(files.key().exists());
-    assert_eq!(files.agree(None, || Ok(())), Ok(Agreed::Closed));
-    assert!(!files.key().exists() && files.wanted().is_none());
-    keep().unwrap();
-    assert_eq!(
-        files.agree(Some("bbbb-2222"), || Ok(())),
-        Ok(Agreed::NeedsKey)
-    );
-    assert!(!files.key().exists() && files.wanted().is_none());
 }
 
 #[test]

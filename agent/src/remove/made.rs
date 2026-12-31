@@ -78,7 +78,7 @@ const MADE: &[(&str, usize, &str)] = &[
         "apps-record apps-secrets",
     ),
     ("src/node/way_in/bring.rs", 3, "way-in"),
-    ("src/node/way_in/mod.rs", 9, "way-in"),
+    ("src/node/way_in/mod.rs", 10, "way-in"),
     ("src/node/containers/mod.rs", 4, "apps-switch apps-record"),
     ("src/node/front/hosts.rs", 1, "app-names"),
     ("src/node/front/mod.rs", 1, "data"),

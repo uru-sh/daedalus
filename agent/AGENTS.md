@@ -29,8 +29,15 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - systemd says nothing when it cannot make that wall and starts the unit without it, so the agent looks
   first (`src/os/way_in/wall.rs`). An `IPAddressAllow` opens every port of that address.
 - **Cloudflare's tunnel addresses are a list in `src/os/linux/way_in.rs`**, single ones as its page names
-  them. If it adds some, the tunnel may read as "this network blocks it" with nothing wrong at home.
-  Compare the list with the page beside it whenever the program's version moves.
+  them. If it adds some, "nothing gets out on port 7844" is said with nothing wrong at home. Compare the
+  list with the page beside it whenever the program's version moves. They also answer on 443 for every
+  site behind Cloudflare, so the wall keeps the home closed and not those sites.
+- **Cloudflare can stop every tunnel here with a record in its DNS, with no new version**:
+  `support_tunnel_bootstrap` in `cfd-features.argotunnel.com` makes `cloudflared` ask
+  `https://api.cftunnel.com` before it tries port 7844, for ever, and our wall closes that. No flag turns
+  it off. It reads as `needs-update`. Closed on purpose: the name's addresses are the ones that serve
+  everybody's sites, and Cloudflare publishes none for it. Look at the record when that state shows up:
+  `dig +short TXT cfd-features.argotunnel.com`.
 - `cloudflared`'s release notes give the fingerprint of the unpacked program for a Mac. The tested list
   has the one of the `.tgz`, which is what comes down. They differ, and both are right.
 - Model servers have a page of their own: [the Lemonade folder](../nix/providers/lemonade/AGENTS.md).
@@ -65,6 +72,12 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   Mac, with the wall it has on a Linux.
 - **"Lead to this computer" is said only once an address was opened from outside** (`way_in::opened`). A line
   to Cloudflare is "connected": it stands with other rules, a silent front or a deleted name too.
+- **For who wires the way in** (`src/node/way_in/`): "no address leads here" is a word of its own in the
+  home's message, because a field that is missing reads as `None` too, and `agree(None)` deletes a key that
+  only a new sign-in at Cloudflare brings back. The home writes its row before it sends the key. `gone` and
+  `agree` wait for the program to end, minutes at worst: never on the thread that reads the home's line.
+  After each new line to Cloudflare an address is opened from outside again, or "lead to this computer" is
+  never said.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting

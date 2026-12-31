@@ -72,6 +72,8 @@ pub enum State {
     FrontSilent,
     /// Nothing gets out on port 7844.
     Blocked,
+    /// Cloudflare wants something first that our wall does not let out.
+    NeedsUpdate,
     Stopped,
     /// What was downloaded has another fingerprint.
     WrongFile,
@@ -124,11 +126,12 @@ impl Files {
     /// a terminal. The lock is beside the folder, which goes and comes.
     fn locked<T>(&self, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         let at = self.dir.with_extension("lock");
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&at)
+        // Who can read a file can hold its lock, so it is nobody else's to read.
+        let open = || std::fs::OpenOptions::new().write(true).open(&at);
+        let file = open()
+            .or_else(|_| crate::os::create_private(&at))
+            // Another made it in between.
+            .or_else(|_| open())
             .and_then(|f| f.lock().map(|()| f))
             .map_err(|e| format!("{}: {e}", at.display()))?;
         let done = f();
@@ -239,21 +242,24 @@ impl Files {
         leads: Option<&str>,
         stop: impl FnOnce() -> Result<(), String>,
     ) -> Result<Agreed, String> {
-        let see = || {
-            let had = self.wanted();
-            if had.as_ref().map(|w| w.tunnel.as_str()) == leads {
+        // Most computers have no address, and then nothing is written.
+        if !self.dir.exists() {
+            return Ok(leads.map_or(Agreed::Same, |_| Agreed::NeedsKey));
+        }
+        self.locked(|| {
+            let had = self.wanted().map(|w| w.tunnel);
+            if leads.is_some() && had.as_deref() == leads {
                 return Ok(Agreed::Same);
             }
-            if had.is_some() {
-                self.close(stop)?;
-            }
-            Ok(leads.map_or(Agreed::Closed, |_| Agreed::NeedsKey))
-        };
-        // Most computers have no address, and then nothing is written.
-        match self.dir.exists() {
-            true => self.locked(see),
-            false => see(),
-        }
+            // With nothing wanted too: the last stop may have failed, and then the
+            // program still runs.
+            self.close(stop)?;
+            Ok(match (leads, had) {
+                (Some(_), _) => Agreed::NeedsKey,
+                (None, Some(_)) => Agreed::Closed,
+                (None, None) => Agreed::Same,
+            })
+        })
     }
 
     /// All of it taken away, unless an address was made meanwhile: that one is
@@ -354,7 +360,9 @@ pub fn gone() -> Result<(), String> {
 /// its last address was closed lets go of the key when it is back.
 ///
 /// Only with a word that came. A home that did not say, or a row that could not
-/// be read, is not "none".
+/// be read, is not "none": in the message that is a word of its own. This and
+/// `gone` may take minutes, so never on the thread that reads the home's line
+/// (AGENTS.md, "For who wires the way in").
 pub fn agree(leads: Option<&str>) -> Result<Agreed, String> {
     Files::here().agree(leads, os::stop)
 }

@@ -94,6 +94,8 @@ pub struct Keeper {
     /// When the last look was over.
     last: Option<u64>,
     newer_again: u64,
+    /// The last look found that no address leads here.
+    leaving: bool,
     wall: Wall,
 }
 
@@ -167,6 +169,7 @@ impl Keeper {
             wait: 0,
             last: None,
             newer_again: 0,
+            leaving: false,
             wall,
         }
     }
@@ -186,6 +189,7 @@ impl Keeper {
         let Some(wanted) = m.wanted() else {
             return self.away(m, now);
         };
+        self.leaving = false;
         if first {
             // One from before the agent was started again: its door is gone.
             if let Err(why) = m.stop() {
@@ -214,6 +218,10 @@ impl Keeper {
 
     fn away(&mut self, m: &mut impl Machine, now: u64) -> Option<Report> {
         self.run = None;
+        // What was waited for until now was a start.
+        if !std::mem::replace(&mut self.leaving, true) {
+            self.fresh();
+        }
         if !m.there() {
             self.fresh();
             return None;

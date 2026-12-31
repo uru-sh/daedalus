@@ -175,11 +175,36 @@ impl Files {
         write_atomic(&self.wanted_path(), &text, Access::Private).map_err(e)
     }
 
-    fn gone(&self) -> Result<(), String> {
+    fn gone(&self, stop: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         match self.dir.exists() {
-            true => self.locked(|| self.forget()),
+            true => self.locked(|| self.close(stop)),
             false => Ok(()),
         }
+    }
+
+    /// The key first, so that nothing starts again with it.
+    fn close(&self, stop: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+        self.forget()?;
+        stop().map_err(|why| {
+            format!(
+                "The key is gone from this computer, but its line to Cloudflare may still \
+                 stand: {why}. Daedalus goes on trying to stop it."
+            )
+        })
+    }
+
+    /// `start`, if `turn` is still what is wanted: under the same lock, so that
+    /// nothing starts behind the back of `gone`.
+    fn begin(
+        &self,
+        computer: Option<&str>,
+        turn: &str,
+        start: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.locked(|| match self.wanted_on(computer) {
+            Some(w) if w.turn == turn => start(),
+            _ => Err("no address leads here by that key any more".into()),
+        })
     }
 
     fn forget(&self) -> Result<(), String> {
@@ -209,14 +234,18 @@ impl Files {
         })
     }
 
-    fn agree(&self, leads: Option<&str>) -> Result<Agreed, String> {
+    fn agree(
+        &self,
+        leads: Option<&str>,
+        stop: impl FnOnce() -> Result<(), String>,
+    ) -> Result<Agreed, String> {
         let see = || {
             let had = self.wanted();
             if had.as_ref().map(|w| w.tunnel.as_str()) == leads {
                 return Ok(Agreed::Same);
             }
             if had.is_some() {
-                self.forget()?;
+                self.close(stop)?;
             }
             Ok(leads.map_or(Agreed::Closed, |_| Agreed::NeedsKey))
         };
@@ -313,9 +342,11 @@ pub fn keep_untried(tunnel: &str, key: &str) -> Result<(), String> {
 }
 
 /// The last address is gone: so is the key, at once, and all the rest with the
-/// service's next look.
+/// service's next look. It comes back once the program has ended, because
+/// Cloudflare deletes no tunnel that is connected; an error says it has not. The
+/// system waits for it some seconds and then kills it.
 pub fn gone() -> Result<(), String> {
-    Files::here().gone()
+    Files::here().gone(os::stop)
 }
 
 /// The home's word, at each connection to it: the ID of the tunnel by which its
@@ -325,7 +356,7 @@ pub fn gone() -> Result<(), String> {
 /// Only with a word that came. A home that did not say, or a row that could not
 /// be read, is not "none".
 pub fn agree(leads: Option<&str>) -> Result<Agreed, String> {
-    Files::here().agree(leads)
+    Files::here().agree(leads, os::stop)
 }
 
 /// An address that leads here was opened from outside, and answered or not. It
@@ -411,13 +442,16 @@ impl Machine for Here {
         })
     }
 
-    fn start(&mut self, _: &Turn) -> Result<(), String> {
+    fn start(&mut self, turn: &Turn) -> Result<(), String> {
         if self.computer.is_none() {
             return Err("this computer does not say which one it is".into());
         }
         self.read = 0;
-        write_atomic(&self.files.log(), b"", Access::Private).map_err(|e| e.to_string())?;
-        os::start(&self.files)
+        let files = &self.files;
+        files.begin(self.computer.as_deref(), &turn.wanted, || {
+            write_atomic(&files.log(), b"", Access::Private).map_err(|e| e.to_string())?;
+            os::start(files)
+        })
     }
 
     fn lines(&mut self) -> Vec<String> {

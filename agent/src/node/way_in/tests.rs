@@ -421,9 +421,9 @@ fn a_key_is_kept_for_its_tunnel_and_goes_at_once() {
     files.keep("here", "aaaa-1111", &other).unwrap();
     assert_ne!(files.wanted().unwrap().turn, first.turn);
 
-    files.gone().unwrap();
+    files.gone(|| Ok(())).unwrap();
     assert!(files.wanted().is_none() && !files.key().exists());
-    files.gone().unwrap();
+    files.gone(|| Ok(())).unwrap();
 }
 
 /// "Lead to this computer" is said when somebody saw it, and not before.
@@ -510,6 +510,62 @@ fn one_that_still_runs_is_stopped_at_the_first_look() {
     assert_eq!(m.did, ["stop", "bring", "start"]);
 }
 
+/// Cloudflare deletes no tunnel that is connected: who closes the last address
+/// hears "gone" when the program has ended, and nothing starts it meanwhile.
+#[test]
+fn the_last_address_is_gone_once_the_program_has_ended() {
+    let folder = Folder::new();
+    let files = Files::of(&folder.0);
+    let one = key("aaaa-1111", "b25l");
+    for by_the_home in [false, true] {
+        let leave = |stop: &dyn Fn() -> Result<(), String>| match by_the_home {
+            true => files.agree(None, stop).map(drop),
+            false => files.gone(stop),
+        };
+        files.keep("here", "aaaa-1111", &one).unwrap();
+        let turn = files.wanted().unwrap().turn;
+        let tries = AtomicUsize::new(0);
+        let start = || {
+            files.begin(Some("here"), &turn, || {
+                tries.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            })
+        };
+        start().unwrap();
+        assert!(files
+            .begin(Some("here"), "older", || panic!("started"))
+            .is_err());
+        let stops = AtomicUsize::new(0);
+        leave(&|| {
+            assert!(!files.key().exists() && files.wanted().is_none());
+            stops.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(stops.load(Ordering::SeqCst), 1);
+        assert!(start().is_err());
+        assert_eq!(tries.load(Ordering::SeqCst), 1);
+
+        // One that does not end is said, and its key is gone all the same.
+        files.keep("here", "aaaa-1111", &one).unwrap();
+        let why = leave(&|| Err("it still runs".into())).unwrap_err();
+        assert!(why.contains("may still stand: it still runs"), "{why}");
+        assert!(!files.key().exists());
+    }
+}
+
+/// What was waited for before was a start: it holds up no leaving.
+#[test]
+fn a_wrong_program_does_not_hold_up_the_leaving() {
+    let (mut k, mut m) = (Keeper::new(Wall::Whole), Pretend::new());
+    m.brought = Err(NotBrought::Wrong);
+    assert_eq!(state(&mut k, &mut m), Some(State::WrongFile));
+    (m.wanted, m.there) = (None, true);
+    m.now += 2;
+    assert_eq!(k.look(&mut m), None);
+    assert!(!m.there);
+}
+
 /// While the last one is taken away somebody makes another: it stays, and
 /// whoever made it is not told "made" for one that is then deleted.
 #[test]
@@ -518,7 +574,7 @@ fn an_address_made_during_a_removal_stays() {
     let files = Files::of(&folder.0);
     let (one, two) = (key("aaaa-1111", "b25l"), key("bbbb-2222", "dHdv"));
     files.keep("here", "aaaa-1111", &one).unwrap();
-    files.gone().unwrap();
+    files.gone(|| Ok(())).unwrap();
     let (begun, wait) = std::sync::mpsc::channel();
     let other = files.clone();
     let (second, made) = (two.clone(), Arc::new(AtomicUsize::new(0)));
@@ -580,17 +636,23 @@ fn on_another_computer_a_key_is_taken_away() {
 fn it_holds_to_what_the_home_says_leads_here() {
     let folder = Folder::new();
     let files = Files::of(&folder.0);
-    assert_eq!(files.agree(None), Ok(Agreed::Same));
-    assert_eq!(files.agree(Some("aaaa-1111")), Ok(Agreed::NeedsKey));
+    assert_eq!(files.agree(None, || Ok(())), Ok(Agreed::Same));
+    assert_eq!(
+        files.agree(Some("aaaa-1111"), || Ok(())),
+        Ok(Agreed::NeedsKey)
+    );
     assert_eq!(std::fs::read_dir(&folder.0).unwrap().count(), 0);
     let keep = || files.keep("here", "aaaa-1111", &key("aaaa-1111", "b25l"));
     keep().unwrap();
-    assert_eq!(files.agree(Some("aaaa-1111")), Ok(Agreed::Same));
+    assert_eq!(files.agree(Some("aaaa-1111"), || Ok(())), Ok(Agreed::Same));
     assert!(files.key().exists());
-    assert_eq!(files.agree(None), Ok(Agreed::Closed));
+    assert_eq!(files.agree(None, || Ok(())), Ok(Agreed::Closed));
     assert!(!files.key().exists() && files.wanted().is_none());
     keep().unwrap();
-    assert_eq!(files.agree(Some("bbbb-2222")), Ok(Agreed::NeedsKey));
+    assert_eq!(
+        files.agree(Some("bbbb-2222"), || Ok(())),
+        Ok(Agreed::NeedsKey)
+    );
     assert!(!files.key().exists() && files.wanted().is_none());
 }
 

@@ -24,9 +24,9 @@
 //! 8. **Use somebody's browser**: a page, form or WebSocket of another site or of
 //!    another name under the same domain; a way out to another site after our page.
 //! 9. **Stay**: after the address was closed or its key changed; after a restart;
-//!     after the app was removed, or open to a key no longer, or under another
-//!     name, and when it comes back; with a cookie that renews itself.
-//!     (And whoever listens on the way: a key sent over plain http.)
+//!    after the app was removed, or open to a key no longer, or under another
+//!    name, and when it comes back; with a cookie that renews itself.
+//!    (And whoever listens on the way: a key sent over plain http.)
 //! 10. **Fill the house**: many who say nothing, many who send slowly or without
 //!     end, forms without end, for a name that nobody has too; from another
 //!     account of this computer; a head full of cookies; one app's guests in the

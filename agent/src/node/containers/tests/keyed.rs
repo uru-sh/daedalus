@@ -88,6 +88,18 @@ mod released {
         app: Option<String>,
     }
 
+    /// Of a plan only what is asked here: the route of an app that has one.
+    #[derive(Deserialize)]
+    pub struct Plan {
+        pub apps: BTreeMap<String, App>,
+    }
+
+    #[derive(Deserialize)]
+    pub struct App {
+        #[serde(default)]
+        pub route: Option<Route>,
+    }
+
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase", deny_unknown_fields)]
     #[allow(dead_code)]
@@ -140,11 +152,12 @@ fn agent_0_51_0_reads_the_record_and_opens_the_app_at_home_alone() {
             state.last.as_ref().map_or(0, |l| l.id)
         );
         for plan in [&old.current, &old.previous, &old.next] {
-            let route = plan.as_ref().unwrap()["apps"]["a"]["route"].clone();
-            let route: released::Route = serde_json::from_value(route).unwrap();
+            let plan = plan.clone().unwrap();
+            let plan: released::Plan = serde_json::from_value(plan).unwrap();
+            let route = plan.apps["a"].route.as_ref().unwrap();
             assert_eq!(
-                (route.name.as_str(), route.who),
-                (NAME, released::Who::Devices)
+                (route.name.as_str(), &route.who),
+                (NAME, &released::Who::Devices)
             );
         }
         // The word is back for the agent that knows it, in all three.

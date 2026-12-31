@@ -201,7 +201,7 @@ impl<M: Machine> Containers<M> {
     }
 
     /// The size a Mac's small Linux needs before `plan` runs, where that is
-    /// more than it has. An error when it did not start with that size before.
+    /// more than it has. An error when it did not start with that, or with less.
     pub(super) fn more(&self, plan: &Plan) -> Result<Option<u64>, String> {
         let need = all_need(plan);
         let Some(memory) = self.memory().filter(|m| need > m.apps) else {
@@ -210,7 +210,7 @@ impl<M: Machine> Containers<M> {
         let want = memory.wanted(need);
         match &self.refused {
             _ if want <= memory.now => Ok(None),
-            Some((mb, why)) if want == *mb => Err(cannot(want, *mb, why)),
+            Some((mb, why)) if want >= *mb => Err(cannot(want, *mb, why)),
             _ => Ok(Some(want)),
         }
     }
@@ -223,7 +223,6 @@ impl<M: Machine> Containers<M> {
             return Ok(());
         };
         let Resized::No(why) = self.resize(want)? else {
-            self.refused = None;
             return Ok(());
         };
         let said = cannot(want, want, &why);

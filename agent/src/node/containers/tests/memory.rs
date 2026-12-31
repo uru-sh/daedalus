@@ -416,6 +416,36 @@ fn an_app_that_was_taken_off_comes_back_as_any_other() {
     assert!(starts(&f).is_empty(), "and nobody is away again");
 }
 
+/// Two orders in turn take everybody away once for each smaller size.
+#[test]
+fn what_needs_more_than_a_size_that_did_not_start_is_not_tried() {
+    let f = mac();
+    run(&f, &small()).unwrap();
+    f.0.borrow_mut().too_much = Some(3000);
+    let other = plan(&[("a", needs("a", 'a', 500)), ("c", needs("c", 'c', 2200))]);
+    let mut r = f.runner();
+    let mut away = Vec::new();
+    for p in [other.clone(), both(), other.clone(), both(), other.clone()] {
+        let (did, times) = put(&mut r, &f, &p);
+        away.extend(times);
+        let why = did.unwrap_err();
+        assert!(why.contains("Restart this Mac, and try again"), "{why}");
+    }
+    assert_eq!(away, ["linux 3212", "linux 3012"]);
+    // One that starts says nothing of the larger ones.
+    let fits = plan(&[("a", needs("a", 'a', 500)), ("c", needs("c", 'c', 1800))]);
+    assert_eq!(put(&mut r, &f, &fits), (Ok(()), vec!["linux 2812".into()]));
+    let (did, times) = put(&mut r, &f, &other);
+    assert!(did.is_err() && times.is_empty(), "{times:?}");
+    let why = r.may_add(&other).unwrap_err();
+    assert!(
+        why.contains(
+            "need 3.2 GB of memory together, and this Mac could not start them with 3 GB: "
+        ),
+        "{why}"
+    );
+}
+
 #[test]
 fn before_another_size_each_app_ends_before_its_database() {
     let f = mac();

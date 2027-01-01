@@ -79,6 +79,8 @@ struct World {
     rooms: BTreeMap<String, (u64, u64)>,
     /// Why the disk at a path cannot keep anything.
     unfit: BTreeMap<String, String>,
+    /// As a Mac: nothing is put on another disk.
+    one_disk: bool,
     /// Folders an app may not write.
     shut: BTreeSet<String>,
     secrets: BTreeMap<String, String>,
@@ -568,6 +570,9 @@ impl Machine for Fake {
     }
     fn disks(&mut self) -> Vec<Disk> {
         disks::all(self)
+    }
+    fn no_other_disk(&self) -> Option<String> {
+        (self.0.borrow().one_disk).then(|| "Another disk cannot be used.".into())
     }
     fn make_on(&mut self, top: &str, parts: [&str; 3], ids: (u32, u32)) -> Result<(), String> {
         disks::make(self, &format!("{top}/{}", parts.join("/")), ids)

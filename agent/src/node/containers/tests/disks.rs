@@ -180,6 +180,10 @@ fn what_cannot_be_is_refused_with_its_reason_and_leaves_nothing() {
         },
         "there are files in /mnt/films/daedalus/a/photos already",
     );
+    no(
+        &|f, _| f.0.borrow_mut().one_disk = true,
+        "Another disk cannot be used.",
+    );
     // One that does not start takes back what was made for it.
     no(
         &|f, _| {

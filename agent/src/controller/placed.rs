@@ -260,6 +260,9 @@ pub struct Placed {
     /// The name its plan opens to a key.
     #[serde(skip)]
     pub opened: Option<Opened>,
+    /// The person whose computers alone may have it.
+    #[serde(skip)]
+    pub only: Option<i64>,
     /// When this home, since it started, heard that a choice was done.
     #[serde(skip)]
     pub ended: Option<String>,
@@ -283,9 +286,9 @@ pub struct Places {
     dir: PathBuf,
     /// Which computer each app lives on.
     pub homes: Arc<Homes>,
-    /// Asked where NixOS makes that computer.
     /// The addresses that apps have on the internet.
     pub addresses: Arc<Addresses>,
+    /// Asked where NixOS makes that computer.
     at_first: AtFirst,
     kept: Mutex<Result<Kept, String>>,
     /// What each app's computer does now, or why it waits, as it last said.
@@ -578,6 +581,7 @@ impl Places {
                 deleting: !r.settled() && r.delete,
                 sent: !r.settled() && r.sent,
                 opened: self.addresses.of(&app, &r.on.id),
+                only: r.only,
                 computer: r.on.id,
                 name: r.name,
                 entered: r.entered,

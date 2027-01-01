@@ -1028,6 +1028,7 @@ impl Resolver<'_> {
 }
 
 mod keyed;
+pub use keyed::never_keyed;
 mod waiting;
 pub use waiting::questions_of;
 

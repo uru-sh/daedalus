@@ -3,6 +3,25 @@
 
 use super::*;
 
+/// Why an app with this manifest opens to nobody from the internet by a key, on
+/// whatever computer it is.
+pub fn never_keyed(m: &Value) -> Option<String> {
+    let name = m["name"].as_str().unwrap_or("It");
+    if !m["services"]["web"].is_object() {
+        return Some(format!("{name} has no page to open"));
+    }
+    if m["services"]["web"].get("signedInAs").is_some() {
+        return Some(format!(
+            "{name} is told who opens it by the home's sign-in, and a key says nobody. Choose the people you invite"
+        ));
+    }
+    let of_the_home = [rows::SIGN_IN, offers::MODELS, "database"];
+    let mut offers = of_the_home.iter().filter_map(|o| m["offers"].get(o));
+    offers
+        .next()
+        .map(|_| format!("{name} serves the whole home, so it never opens to the internet"))
+}
+
 impl Resolver<'_> {
     /// Why this one never opens to `who`, if so.
     pub(super) fn not_open_to(&self, who: Who) -> Option<String> {
@@ -22,16 +41,7 @@ impl Resolver<'_> {
                 self.input.machine
             ));
         }
-        if told {
-            return Some(format!(
-                "{name} is told who opens it by the home's sign-in, and a key says nobody. Choose the people you invite"
-            ));
-        }
-        let of_the_home = [rows::SIGN_IN, offers::MODELS, "database"];
-        let mut offers = of_the_home.iter().filter_map(|o| self.m["offers"].get(o));
-        offers
-            .next()
-            .map(|_| format!("{name} serves the whole home, so it never opens to the internet"))
+        never_keyed(self.m)
     }
 }
 

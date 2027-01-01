@@ -87,7 +87,7 @@ compile_error!("daedalus-agent builds for Windows, macOS and Linux");
 // paths
 pub use imp::{default_data_dir, user_log_dir, user_state_dir, TRAY_EXE};
 // facts
-pub use imp::{cpu_name, hostname, memory_bytes, os_name, os_version};
+pub use imp::{cpu_name, hostname, local_name, memory_bytes, os_name, os_version};
 // this computer, for the checks (node/checks/)
 pub use imp::{free_at, here};
 /// What this computer has, ours or not (node/inventory/).

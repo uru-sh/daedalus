@@ -533,7 +533,7 @@ fn write_down(now: Option<String>, want: &mut Want, home: &mut impl Home) -> Res
 }
 
 /// Only to where it is told: no way round by a redirect.
-fn http(https_only: bool) -> ureq::Agent {
+pub(in crate::controller) fn http(https_only: bool) -> ureq::Agent {
     ureq::AgentBuilder::new()
         .tls_connector(crate::os::tls())
         .user_agent(crate::http::USER_AGENT)

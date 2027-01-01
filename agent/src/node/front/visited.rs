@@ -26,6 +26,17 @@ impl Now {
 }
 
 impl Front {
+    /// The same address by the name this computer says on its network: a number
+    /// there is another one some day, and a phone keeps what was typed.
+    fn at_home(&self, address: String) -> Option<String> {
+        let name = &self.ways.computer;
+        let port = address.rsplit_once(':')?.1;
+        Some(match name.ends_with(".local") {
+            true => format!("http://{}:{port}", name.to_ascii_lowercase()),
+            false => address,
+        })
+    }
+
     /// Each app of this computer that the plan opens to a key, or that has one.
     pub fn addresses(&self) -> Vec<Here> {
         let opens = self.report().apps;
@@ -44,7 +55,7 @@ impl Front {
                 // Also while the plan is on its way: what is open stays to be closed.
                 open: kept.is_some_and(super::public::Address::is_open),
                 last: now.kept.visited.get(&app.id).copied(),
-                at_home: here.and_then(|o| o.network_address.clone()),
+                at_home: here.and_then(|o| self.at_home(o.network_address.clone()?)),
             })
         };
         now.here.iter().filter_map(its).collect()

@@ -29,7 +29,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use daedalus_plan::document::Who;
 use daedalus_plan::rows;
@@ -37,13 +37,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::address::{Ask, Said};
 use crate::controller::cloudflare::plan::{Want, Whose};
+use crate::core::config::CloudflareClient;
 use crate::util::{write_atomic, Access, LockExt};
 
 mod make;
 mod sign;
 mod watch;
 
-pub use make::{Job, Show, Step};
+pub use make::{answers_outside, Job, Show, Step};
 pub use sign::{Allowed, SignedIn};
 pub use watch::Seen;
 
@@ -228,6 +229,8 @@ pub struct Addresses {
     file: PathBuf,
     kept: Mutex<Result<Kept, String>>,
     pub sign: sign::Sign,
+    /// Daedalus, as Cloudflare knows it. Without it nothing can be opened.
+    pub client: OnceLock<CloudflareClient>,
     job: Mutex<Option<Job>>,
     /// The computers that are spoken to now: one change at a time for each.
     turns: Mutex<BTreeSet<String>>,
@@ -276,6 +279,7 @@ impl Addresses {
         let this = Self {
             kept: Mutex::new(kept),
             sign: sign::Sign::new(dir),
+            client: OnceLock::new(),
             job: Mutex::default(),
             turns: Mutex::default(),
             seen: Mutex::default(),
@@ -337,6 +341,13 @@ impl Addresses {
     /// Everything that is kept, for the page.
     pub fn all(&self) -> Result<Everything, String> {
         self.kept().map(|k| (k.apps, k.computers))
+    }
+
+    /// What a computer is called; of one that left the home, what it was.
+    pub fn called(&self, reach: &dyn Reach, computer: &str) -> String {
+        let was = || Some(self.kept().ok()?.computers.get(computer)?.name.clone());
+        let name = reach.name(computer).or_else(was);
+        name.unwrap_or_else(|| "Its computer".into())
     }
 
     fn turn(&self, computer: &str) -> Option<Turn<'_>> {

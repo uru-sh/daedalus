@@ -83,6 +83,7 @@ pub(super) fn on(id: &str, name: &str, is: Is) -> Placed {
         held: false,
         ended: None,
         opened: None,
+        only: None,
     }
 }
 

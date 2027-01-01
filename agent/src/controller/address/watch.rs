@@ -144,7 +144,7 @@ impl Addresses {
                     );
                     let app = here.app.clone();
                     let said = reach.ask(computer, &Ask::Close { app });
-                    let said = said.map_err(|no| no.says(computer))?;
+                    let said = said.map_err(|no| no.says(&self.called(reach, computer)))?;
                     self.remember(computer, &said);
                     if let Some(why) = said.no {
                         return Err(why);
@@ -176,7 +176,7 @@ impl Addresses {
             (Some(_), None) => return Ok(()),
         };
         let said = reach.ask(computer, &Ask::Agree { leads });
-        let said = said.map_err(|no| no.says(computer))?;
+        let said = said.map_err(|no| no.says(&self.called(reach, computer)))?;
         self.remember(computer, &said);
         if let Some(s) = self.seen.lock_ok().get_mut(computer) {
             s.needs_key = said.needs_key;

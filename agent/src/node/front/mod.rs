@@ -202,7 +202,8 @@ pub struct Ways {
     pub app: Box<ToApp>,
     /// A connection to the front of the computer with this app.
     pub away: Box<ToOther>,
-    /// What this computer is called on its network.
+    /// What this computer is called on its network. With `.local` where it says
+    /// that name there itself.
     pub computer: String,
 }
 
@@ -309,7 +310,7 @@ impl Front {
                 _ => crate::os::containers::connect(at),
             }),
             away: Box::new(move |app| away::open(&link.line, app)),
-            computer: crate::core::facts::hostname(),
+            computer: crate::os::local_name().unwrap_or_else(crate::core::facts::hostname),
         })
     }
 

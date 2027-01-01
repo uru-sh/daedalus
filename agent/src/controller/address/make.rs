@@ -3,12 +3,14 @@
 //! rows say what is wanted, so the next run reads Cloudflare again and does the
 //! rest.
 
+use std::io::Read;
 use std::time::{Duration, Instant};
 
 use super::{Account, Addresses, Allowed, Is, Kept, Left, NoAnswer, Reach, Row, Way};
 use crate::address::{Ask, Said};
 use crate::controller::cloudflare::plan::{self, Want, Whose};
-use crate::controller::cloudflare::{Cloudflare, Home, Settled};
+use crate::controller::cloudflare::{http, Cloudflare, Home, Settled};
+use crate::node::front::public::CLOSED;
 use crate::util::LockExt;
 
 /// How long an app may take to hear its name. It may start again with it, and
@@ -17,6 +19,9 @@ const READY: Duration = Duration::from_secs(15 * 60);
 /// A new name is known everywhere after some seconds, and the first line to
 /// Cloudflare needs its program.
 const OUTSIDE: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 4 * 60 });
+/// Asked before it is there, a name can stay unknown to this network for half an
+/// hour.
+const FIRST: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 5 });
 const AGAIN: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 2_000 });
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -128,6 +133,7 @@ impl Addresses {
     /// Opens an app to whoever brings its key, or goes on where that was cut
     /// off. It answers once it has begun; `run` is the rest of it.
     pub fn show(&self, show: &Show) -> Result<impl FnOnce(&Self, &dyn Reach), String> {
+        label(&show.label)?;
         self.kept()?;
         let (app, computer) = (show.app.clone(), show.computer.clone());
         let name = format!("{}.{}", show.label, show.domain);
@@ -233,6 +239,11 @@ impl Addresses {
             self.sign.used(at.end());
             return Err(stop);
         }
+        let way = self.kept()?.computers.remove(&row.computer);
+        self.step(match way.is_some_and(|w| w.tunnel.is_some()) {
+            true => Step::Name,
+            false => Step::Tunnel,
+        });
         let left = self.settles(reach, at, &row.computer)?;
         if let Some(no) = left.iter().find(|l| l.name == row.name) {
             return Err(Stop::Said(no.why.clone()));
@@ -244,7 +255,7 @@ impl Addresses {
     fn ready(&self, reach: &dyn Reach, app: &str, row: &Row) -> Result<(), Stop> {
         self.step(Step::Ready);
         let on = &row.computer;
-        let called = reach.name(on).unwrap_or_else(|| on.clone());
+        let called = self.called(reach, on);
         reach.put(app)?;
         let end = Instant::now() + READY;
         loop {
@@ -323,7 +334,7 @@ impl Addresses {
             return Err(Stop::Said("It was closed meanwhile.".into()));
         }
         let on = &row.computer;
-        let called = || reach.name(on).unwrap_or_else(|| on.clone());
+        let called = || self.called(reach, on);
         let no = match reach.ask(on, &Ask::Open { app: app.into() }) {
             Ok(said) => {
                 self.remember(on, &said);
@@ -336,6 +347,7 @@ impl Addresses {
             return Err(Stop::Said(sentence(&why)));
         }
         let end = Instant::now() + OUTSIDE;
+        std::thread::sleep(FIRST);
         loop {
             let well = reach.outside(&row.name);
             if well || Instant::now() > end {
@@ -360,7 +372,7 @@ impl Addresses {
             None => reach.lives(app)?,
         };
         let on = on.ok_or("It has no address on the internet.")?;
-        let called = reach.name(&on).unwrap_or_else(|| on.clone());
+        let called = self.called(reach, &on);
         // The front first: it is what a visitor meets.
         let asked = reach.ask(&on, &Ask::Close { app: app.into() });
         let wrote = self.change(|kept| {
@@ -516,8 +528,7 @@ struct Change<'a> {
 
 impl Change<'_> {
     fn said(&self, said: Result<Said, NoAnswer>) -> Result<Said, String> {
-        let called = self.reach.name(self.computer);
-        let called = called.unwrap_or_else(|| self.computer.into());
+        let called = self.all.called(self.reach, self.computer);
         let said = said.map_err(|no| no.says(&called))?;
         match &said.no {
             Some(why) => Err(sentence(why)),
@@ -572,6 +583,27 @@ impl Home for Change<'_> {
         self.said(said)
             .map(|said| self.all.remember(self.computer, &said))
     }
+}
+
+/// One word before the domain: a certificate of theirs covers no more.
+fn label(text: &str) -> Result<(), String> {
+    let ok = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
+    let ends = text.starts_with('-') || text.ends_with('-');
+    match !text.is_empty() && text.len() <= 63 && !ends && text.bytes().all(ok) {
+        true => Ok(()),
+        false => Err("A name has small letters, numbers and dashes, and no dot.".into()),
+    }
+}
+
+/// Opens `https://name/` as a stranger does: whether our closed door answers.
+pub fn answers_outside(name: &str) -> bool {
+    let opened = http(true).get(&format!("https://{name}/")).call();
+    let Err(ureq::Error::Status(403, page)) = opened else {
+        return false;
+    };
+    let mut text = String::new();
+    let read = page.into_reader().take(64 << 10).read_to_string(&mut text);
+    read.is_ok() && text.contains(CLOSED)
 }
 
 /// As a person reads it: with a capital, and an end.

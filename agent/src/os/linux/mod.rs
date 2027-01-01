@@ -180,6 +180,11 @@ pub fn hostname() -> Option<String> {
     super::unix::short_hostname()
 }
 
+/// Nothing here is sure to say a name on the network.
+pub fn local_name() -> Option<String> {
+    None
+}
+
 // ── HTTPS ─────────────────────────────────────────────────────────────────
 
 /// rustls over the system's CA bundle (rustls-native-certs reads

@@ -48,3 +48,10 @@ pub fn hostname() -> Option<String> {
         .filter(|n| !n.is_empty())
         .or_else(super::super::unix::short_hostname)
 }
+
+/// The name this Mac says on its network (`mac-mini.local`), which is not the one
+/// its person gave it.
+pub fn local_name() -> Option<String> {
+    let name = line("scutil", &["--get", "LocalHostName"]);
+    (!name.is_empty()).then(|| format!("{name}.local"))
+}

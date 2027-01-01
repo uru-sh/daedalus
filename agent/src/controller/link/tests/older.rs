@@ -138,3 +138,26 @@ fn a_released_older_agent_joins_and_comes_back() {
         crate::node::moved::back(&file, file.parent().unwrap()).unwrap();
     }
 }
+
+/// A home that `uru` made, its server back at a release that is not the bridge: whoever
+/// belongs is served, and a stranger is not.
+#[test]
+fn a_server_that_went_back_serves_who_belongs() {
+    use crate::called::{pretend, NEW, OLD};
+    let (dir, server, nid) = (scratch("went-back"), id(212), id(213));
+    let serves = |went| {
+        pretend(went);
+        let keys = Arc::new(Keys::fixed(&server).unwrap());
+        let who = Arc::new(crate::controller::who::Home::open(&dir, keys));
+        let registry = Registry::new(events(), fast()).with_who(who);
+        registry.refresh_who().unwrap();
+        assert!(crate::who::load(&dir).unwrap().unwrap().is_new());
+        approve(&registry, &nid, claude_policy());
+        assert!(registry.may_speak(nid.public_key().as_bytes()));
+        assert!(!registry.may_speak(id(214).public_key().as_bytes()));
+    };
+    serves(&NEW);
+    serves(&OLD);
+    serves(&NEW);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

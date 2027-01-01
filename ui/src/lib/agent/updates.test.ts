@@ -41,6 +41,28 @@ describe("one computer's update", () => {
     expect(waiting(null, null)).toBeNull()
   })
 
+  it('offers the bridge where the list of the computer no longer has it', () => {
+    const s = (over: object) =>
+      ({ version: '0.52.0', update_ready: null, restart_pending: false, ...over }) as never
+    expect(waiting(s({}), null, '0.53.0')).toBe('0.53.0')
+    expect(waiting(s({}), '0.53.0', '0.53.0')).toBeNull()
+    expect(waiting(s({ version: '0.53.0' }), null, '0.53.0')).toBeNull()
+    const late = machine('late', { running: '0.52.0' })
+    const all = [late, machine('on', { running: '0.60.0' })]
+    expect(updateAllOf(all, '0.53.0')).toEqual({
+      version: '0.53.0',
+      targets: [{ id: 'late', name: 'late', running: '0.52.0' }],
+    })
+    expect(updateAllOf(all, null)).toBeNull()
+  })
+
+  it('offers the second bridge to whoever the first did not move, and to nobody who moved', () => {
+    const s = (agent: string) =>
+      ({ version: '0.53.0', agent, update_ready: null, restart_pending: false }) as never
+    expect(waiting(s('daedalus-agent'), null, '0.55.0')).toBe('0.55.0')
+    expect(waiting(s('uru'), null, '0.55.0')).toBeNull()
+  })
+
   it('says which wait for a press: the ones from before each decided for itself, and those told to', () => {
     const s = (version: string, manual_updates = false) => ({ version, manual_updates }) as never
     expect(waitsForPress(s('0.41.0'))).toBe(true)

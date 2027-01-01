@@ -9,6 +9,8 @@ use ed25519_dalek::{Signer, SigningKey};
 
 use super::*;
 
+mod install;
+
 #[test]
 fn the_compiled_in_keys_parse() {
     assert!(!verifying_keys()
@@ -18,7 +20,7 @@ fn the_compiled_in_keys_parse() {
 
 /// A manifest signed as CI signs it: the context, then the bytes.
 fn signed(key: &SigningKey, manifest: &[u8]) -> Vec<u8> {
-    let mut m = MANIFEST_CONTEXT.to_vec();
+    let mut m = words().context.to_vec();
     m.extend_from_slice(manifest);
     key.sign(&m).to_bytes().to_vec()
 }
@@ -96,9 +98,16 @@ fn a_manifest_signed_by_openssl_holds() {
     verify_manifest(br#"{"product":"daedalus-agent"}"#, &sig, &[key]).unwrap();
 }
 
+type Asset = (&'static str, &'static str, &'static str);
+/// Every file of a release, the window's too when asked.
+fn files(optional: bool) -> impl Iterator<Item = &'static Asset> {
+    let more: &[_] = if optional { words().optional } else { &[] };
+    words().assets.iter().chain(more)
+}
+
 #[test]
 fn every_asset_has_a_target_and_a_local_name() {
-    for (target, remote, local) in ASSETS.iter().chain(OPTIONAL_ASSETS) {
+    for (target, remote, local) in files(true) {
         assert!(!target.is_empty() && !remote.is_empty() && !local.is_empty());
         assert!(remote.contains(target), "{remote} is named for {target}");
         assert!(!local.contains('/') && !local.contains('\\'));
@@ -110,9 +119,7 @@ fn every_asset_has_a_target_and_a_local_name() {
 fn manifest(version: &str, optional: bool, bytes: &[u8]) -> Manifest {
     use sha2::Digest;
     let sha = hex::encode(sha2::Sha256::digest(bytes));
-    let entries = ASSETS
-        .iter()
-        .chain(if optional { OPTIONAL_ASSETS } else { &[] })
+    let entries = files(optional)
         .map(|(target, name, local)| ManifestAsset {
             target: target.to_string(),
             role: role_of(local).into(),
@@ -122,7 +129,7 @@ fn manifest(version: &str, optional: bool, bytes: &[u8]) -> Manifest {
         })
         .collect();
     Manifest {
-        product: PRODUCT.into(),
+        product: words().product.into(),
         version: version.into(),
         tag: format!("agent-v{version}"),
         assets: entries,
@@ -159,12 +166,13 @@ fn the_manifest_decides_the_version_the_target_and_the_files() {
     // and hashed as the manifest says.
     let (v, got) = pick(&m, &listed(&m), true).unwrap();
     assert_eq!(v.to_string(), "0.21.0");
-    assert_eq!(got.len(), ASSETS.len() + OPTIONAL_ASSETS.len());
+    assert_eq!(got.len(), words().assets.len() + words().optional.len());
     assert!(got
         .iter()
         .all(|a| a.size == 3 && a.url.starts_with("https://x/")));
     // Not installed here: only the required ones.
-    assert_eq!(pick(&m, &listed(&m), false).unwrap().1.len(), ASSETS.len());
+    let got = pick(&m, &listed(&m), false).unwrap().1;
+    assert_eq!(got.len(), files(false).count());
     // Listed under another tag than it says (an old release re-published
     // as a new one), or a version that is not its tag's.
     let r = ApiRelease {
@@ -210,7 +218,7 @@ fn the_manifest_decides_the_version_the_target_and_the_files() {
     assert!(pick(&swapped, &listed(&swapped), false).is_err());
     // A file the manifest names that the release does not carry.
     let mut short = listed(&m);
-    short.assets.retain(|a| a.name != ASSETS[0].1);
+    short.assets.retain(|a| a.name != words().assets[0].1);
     assert!(pick(&m, &short, false).is_err());
     // A hash that is not one.
     let mut bad = m.clone();
@@ -422,19 +430,19 @@ fn a_roll_back_puts_the_old_binaries_back_and_keeps_the_bad_ones_aside() {
     let dir = std::env::temp_dir().join(format!("daedalus-rollback-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let service = ASSETS[0].2;
+    let service = words().assets[0].2;
     // Nothing to go back to: refused, nothing moved.
     std::fs::write(dir.join(service), "new").unwrap();
     assert!(roll_back_in(&dir).is_err());
     assert_eq!(std::fs::read_to_string(dir.join(service)).unwrap(), "new");
-    for (_, _, local) in ASSETS {
+    for (_, _, local) in words().assets {
         std::fs::write(dir.join(local), "new").unwrap();
         std::fs::write(dir.join(format!("{local}.old")), "old").unwrap();
     }
     // A `.bad` from an earlier rollback is replaced.
     std::fs::write(dir.join(format!("{service}.bad")), "older bad").unwrap();
     roll_back_in(&dir).unwrap();
-    for (_, _, local) in ASSETS {
+    for (_, _, local) in words().assets {
         assert_eq!(std::fs::read_to_string(dir.join(local)).unwrap(), "old");
         assert_eq!(
             std::fs::read_to_string(dir.join(format!("{local}.bad"))).unwrap(),
@@ -443,7 +451,7 @@ fn a_roll_back_puts_the_old_binaries_back_and_keeps_the_bad_ones_aside() {
         assert!(!dir.join(format!("{local}.old")).exists());
     }
     retire_in(&dir);
-    for (_, _, local) in ASSETS {
+    for (_, _, local) in words().assets {
         assert!(dir.join(local).exists());
         assert!(!dir.join(format!("{local}.bad")).exists());
     }
@@ -476,7 +484,7 @@ fn staged_in(dir: &Path) -> Staged {
         (target, new)
     };
     Staged {
-        files: ASSETS.iter().chain(OPTIONAL_ASSETS).map(both).collect(),
+        files: files(true).map(both).collect(),
     }
 }
 
@@ -485,12 +493,8 @@ fn staged_in(dir: &Path) -> Staged {
 fn a_power_cut_at_any_step_of_an_update_leaves_a_service_to_start() {
     let dir = std::env::temp_dir().join(format!("daedalus-swap-cut-{}", std::process::id()));
     let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_default();
-    let service = ASSETS[0].2;
-    let all: Vec<&str> = ASSETS
-        .iter()
-        .chain(OPTIONAL_ASSETS)
-        .map(|(_, _, local)| *local)
-        .collect();
+    let service = words().assets[0].2;
+    let all: Vec<&str> = files(true).map(|(_, _, local)| *local).collect();
     let run = |what: &str, at: usize| {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--ignored", "--exact", "--nocapture"])
@@ -624,105 +628,6 @@ fn scratch_store(name: &str) -> (crate::core::state::StateStore, std::path::Path
 
 fn on_disk(path: &std::path::Path) -> crate::core::state::State {
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
-}
-
-/// The one install the service and `update --apply` share: the probation
-/// on disk before anything is swapped, and undone — on disk too — when the
-/// swap fails or the binary in place says another version, which is then
-/// recorded as rolled back.
-#[test]
-fn an_install_records_its_probation_first_and_undoes_it_on_disk() {
-    let v = semver::Version::new(9, 9, 9);
-    let ok = |swapped: bool| -> anyhow::Result<()> {
-        if swapped {
-            Ok(())
-        } else {
-            anyhow::bail!("the swap failed")
-        }
-    };
-
-    // It holds: on probation, from this version.
-    let (store, path) = scratch_store("ok");
-    let rolled = std::cell::Cell::new(false);
-    install_staged(
-        &v,
-        &store,
-        "t",
-        Binaries {
-            swap_in: || {
-                // The probation is on disk before anything is replaced.
-                assert_eq!(on_disk(&path).probation.unwrap().version, "9.9.9");
-                ok(true)
-            },
-            installed_version: || Ok(v.clone()),
-            roll_back: || {
-                rolled.set(true);
-                Ok(())
-            },
-        },
-    )
-    .unwrap();
-    let s = on_disk(&path);
-    assert_eq!(s.probation.unwrap().from, crate::VERSION);
-    assert_eq!(s.updated_from.as_deref(), Some(crate::VERSION));
-    assert!(s.rolled_back.is_none() && !rolled.get());
-
-    // The swap fails: no probation left on disk, nothing rolled back.
-    let (store, path) = scratch_store("swap");
-    let e = install_staged(
-        &v,
-        &store,
-        "t",
-        Binaries {
-            swap_in: || ok(false),
-            installed_version: || Ok(v.clone()),
-            roll_back: || panic!("nothing was swapped"),
-        },
-    )
-    .unwrap_err();
-    assert!(e.to_string().contains("the swap failed"), "{e}");
-    let s = on_disk(&path);
-    assert!(s.probation.is_none() && s.rolled_back.is_none());
-
-    // Another version in place: rolled back, the probation cleared, and
-    // the version refused from then on.
-    let (store, path) = scratch_store("mismatch");
-    let rolled = std::cell::Cell::new(false);
-    let e = install_staged(
-        &v,
-        &store,
-        "t",
-        Binaries {
-            swap_in: || ok(true),
-            installed_version: || Ok(semver::Version::new(1, 0, 0)),
-            roll_back: || {
-                rolled.set(true);
-                Ok(())
-            },
-        },
-    )
-    .unwrap_err();
-    assert!(rolled.get());
-    assert!(e.to_string().contains("says 1.0.0, not 9.9.9"), "{e}");
-    let s = on_disk(&path);
-    assert!(s.probation.is_none());
-    assert_eq!(s.rolled_back.unwrap().version, "9.9.9");
-
-    // The probation cannot be recorded: nothing is swapped.
-    let (store, path) = scratch_store("unrecorded");
-    std::fs::create_dir_all(&path).unwrap();
-    let e = install_staged(
-        &v,
-        &store,
-        "t",
-        Binaries {
-            swap_in: || panic!("nothing may be replaced"),
-            installed_version: || Ok(v.clone()),
-            roll_back: || panic!("nothing was swapped"),
-        },
-    )
-    .unwrap_err();
-    assert!(e.to_string().contains("nothing was replaced"), "{e}");
 }
 
 /// The card's proof for the box's apply (wave 6.3.8): absent, equal, newer,

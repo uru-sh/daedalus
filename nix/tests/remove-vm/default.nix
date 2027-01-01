@@ -1,8 +1,6 @@
 # Daedalus put on a clean Debian and taken off again, with everything on the
 # computer listed before and after: files, jobs, accounts, programs, mounts,
-# the firewall and the network (list.sh). Debian and not NixOS, because a
-# NixOS has its apps and Daedalus from its own configuration and neither is
-# removed by a command there.
+# the firewall and the network (list.sh). The disk: disk.nix.
 #
 # The agent is this tree's, started from a copy as install.sh puts it; the
 # store it is linked against is shared with the VM, read-only, and is no part
@@ -15,7 +13,7 @@ let
   inherit (pkgs) lib;
   images = import ../parts-vm-image.nix { inherit pkgs; };
 
-  disk = import ./debian.nix { inherit pkgs; };
+  disk = (import ./disk.nix { inherit pkgs; }).debian;
 
   said = lib.mapAttrsToList (k: v: "${k} = ${builtins.toJSON "${v}"}\n");
 

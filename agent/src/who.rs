@@ -7,8 +7,9 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 pub use daedalus_core::who::{By, Kind, Member, Who};
+use daedalus_core::who::{Labels, NEW, OLD};
 use serde::{Deserialize, Serialize};
 
 use crate::util::{write_atomic, Access};
@@ -33,7 +34,7 @@ pub struct Told {
 }
 
 /// None where there is no file. A damaged one is an error: what it said is
-/// not known, and that is not the same as nothing.
+/// not known, and that is not the same as nothing. In either words: it is our own.
 pub fn load(dir: &Path) -> Result<Option<Who>> {
     match std::fs::read_to_string(dir.join(FILE)) {
         Ok(text) => Who::read(&text)
@@ -44,9 +45,29 @@ pub fn load(dir: &Path) -> Result<Option<Who>> {
     }
 }
 
+/// A list somebody else says. Before the release that knows the new words, one in them
+/// is nobody's, but for who holds such a list already (`held`): a server that went back.
+pub fn read(text: &str, held: bool) -> Result<Who> {
+    let who = Who::read(text)?;
+    ensure!(
+        !who.is_new() || held || crate::called::both(),
+        "a list in words of a later release"
+    );
+    Ok(who)
+}
+
 pub fn keep(dir: &Path, who: &Who) -> Result<()> {
     write_atomic(&dir.join(FILE), who.text().as_bytes(), Access::Private)
         .with_context(|| format!("keeping {FILE}"))
+}
+
+/// What a home that begins its list signs it with. `new`: its computers hold one in
+/// the new words, or nobody holds any.
+pub fn labels(new: bool) -> &'static Labels {
+    match new {
+        true => &NEW,
+        false => &OLD,
+    }
 }
 
 /// Seconds, for a number that is at least the time.

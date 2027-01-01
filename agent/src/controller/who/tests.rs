@@ -198,3 +198,236 @@ fn what_is_said_strictly_and_never_replaced_by_noise() {
     assert_eq!(one.mark(), mark);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A real computer: what it believes is its own to say.
+fn computer(dir: &Path, name: &str) -> (PathBuf, crate::node::who::NodeWho) {
+    let own = dir.join(name);
+    std::fs::create_dir_all(&own).unwrap();
+    let who = crate::node::who::NodeWho::default();
+    who.open(&own);
+    (own, who)
+}
+fn talk(home: &Home, of: &Identity, pin: &[u8; 32], who: &crate::node::who::NodeWho) {
+    for _ in 0..3 {
+        let ask = who.ask(&mut None).unwrap();
+        let (told, ..) = home.hear(&key(of), &ask).unwrap();
+        who.told(pin, serde_json::to_value(told).unwrap()).unwrap();
+    }
+}
+fn held(own: &Path) -> Who {
+    who::load(own).unwrap().unwrap()
+}
+
+/// The server goes to the program of the new name, back a generation, where a recovery
+/// key is made and a computer removed, and forward again. The list is one and the same,
+/// so a computer that was off at any of it hears its home afterwards.
+#[test]
+fn a_list_stays_in_its_words_whatever_the_program_is_called() {
+    use crate::called::{pretend, NEW, OLD};
+    for off_first in [false, true] {
+        pretend(&OLD);
+        let dir = scratch("words");
+        let [id, a, b, recovery, second] = [(); 5].map(|()| Identity::generate());
+        let pin = crate::identity::digest(&key(&id));
+        let (own, who) = computer(&dir, "a");
+        let one = home(&dir, &id);
+        one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+        one.name_recovery(None, Some(named(&recovery))).unwrap();
+        talk(&one, &a, &pin, &who);
+        let before = std::fs::read(dir.join(who::FILE)).unwrap();
+        drop(one);
+
+        pretend(&NEW);
+        let one = home(&dir, &id);
+        one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+        assert_eq!(std::fs::read(dir.join(who::FILE)).unwrap(), before);
+        if !off_first {
+            talk(&one, &a, &pin, &who);
+        }
+        drop(one);
+
+        pretend(&OLD);
+        let one = home(&dir, &id);
+        one.name_recovery(None, Some(named(&second))).unwrap();
+        talk(&one, &a, &pin, &who);
+        one.refresh(|| Ok(set(&[&a]))).unwrap();
+        if off_first {
+            talk(&one, &a, &pin, &who);
+        }
+        drop(one);
+
+        pretend(&NEW);
+        let one = home(&dir, &id);
+        talk(&one, &a, &pin, &who);
+        assert_eq!(Some(held(&own).mark()), one.mark(), "off: {off_first}");
+        assert!(!held(&own).is_new() && !held(&own).has(&key(&b)));
+        assert_eq!(held(&own).recovery(), Some(key(&second)));
+        assert_eq!(one.view().named, Some(named(&second)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Only a home that is made by the program of the new name has the new words; and a
+/// list that was lost begins again in the words its computers hold, and is healed.
+#[test]
+fn a_home_has_the_words_it_was_made_with() {
+    use crate::called::{pretend, NEW, OLD};
+    for made_by in [&OLD, &NEW] {
+        pretend(made_by);
+        let dir = scratch("made");
+        let [id, a, b, recovery] = [(); 4].map(|()| Identity::generate());
+        let pin = crate::identity::digest(&key(&id));
+        let (own, who) = computer(&dir, "a");
+        let one = home(&dir, &id);
+        one.name_recovery(None, Some(named(&recovery))).unwrap();
+        one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+        talk(&one, &a, &pin, &who);
+        assert_eq!(held(&own).is_new(), made_by.is_new());
+        drop(one);
+        pretend(&NEW);
+        for lost in [None, Some("half a li")] {
+            match lost {
+                None => std::fs::remove_file(dir.join(who::FILE)).unwrap(),
+                Some(text) => std::fs::write(dir.join(who::FILE), text).unwrap(),
+            }
+            let one = home(&dir, &id);
+            one.refresh(|| Ok(set(&[&a]))).unwrap();
+            talk(&one, &a, &pin, &who);
+            one.refresh(|| Ok(set(&[&a]))).unwrap();
+            talk(&one, &a, &pin, &who);
+            assert_eq!(Some(held(&own).mark()), one.mark(), "{lost:?}");
+            assert_eq!(held(&own).is_new(), made_by.is_new());
+            assert!(!held(&own).has(&key(&b)), "a removed computer is let in");
+            assert_eq!(held(&own).recovery(), Some(key(&recovery)));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    // One with computers and no list at all is an older one: theirs may know the old alone.
+    let dir = scratch("made-older");
+    let [id, a] = [(); 2].map(|()| Identity::generate());
+    let one = home(&dir, &id);
+    one.refresh(|| Ok(set(&[&id, &a]))).unwrap();
+    assert!(!held(&dir).is_new());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Somebody with a copy of the home's key begins its list in the other words, with a
+/// recovery key of their own. Nobody takes that, so the real recovery key still counts.
+#[test]
+fn a_list_in_other_words_is_a_strangers() {
+    use crate::called::{pretend, pretend_bridge, NEW, OLD};
+    use daedalus_core::who::{NEW as NEW_WORDS, OLD as OLD_WORDS};
+    for made_by in [&OLD, &NEW] {
+        let dir = scratch("thief");
+        let [id, a, recovery, evil, fresh] = [(); 5].map(|()| Identity::generate());
+        let pin = crate::identity::digest(&key(&id));
+        let (own, who) = computer(&dir, "a");
+        pretend(made_by);
+        let one = home(&dir, &id);
+        one.name_recovery(None, Some(named(&recovery))).unwrap();
+        one.refresh(|| Ok(set(&[&a]))).unwrap();
+        talk(&one, &a, &pin, &who);
+        let other = if made_by.is_new() {
+            &OLD_WORDS
+        } else {
+            &NEW_WORDS
+        };
+        let t = who::now() + 60;
+        let members = held(&own).members().to_vec();
+        let first = Who::begin_under(other, &id, members, t).unwrap();
+        let theirs = first
+            .with_word(By::Holder, &id, &id, Some(key(&evil)), t + 1)
+            .unwrap();
+        pretend_bridge(made_by);
+        for list in [&first, &theirs] {
+            assert!(
+                !who.take(&pin, &list.text()).unwrap(),
+                "it believes a thief"
+            );
+            assert!(!says(&one, &a, Some(list.text())).1, "its home does");
+        }
+        one.new_key(&fresh, Some(&recovery)).unwrap();
+        let said = one.list().unwrap().1.who.unwrap();
+        assert!(who.take(&pin, &said).unwrap());
+        assert_eq!(held(&own).holder(), key(&fresh));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Before the release that is the bridge: nobody takes one, nobody begins one, not
+/// even who holds nothing yet.
+#[test]
+fn new_words_are_nobodys_while_it_is_off() {
+    use daedalus_core::who::NEW as NEW_WORDS;
+    crate::called::pretend(&crate::called::OLD);
+    let dir = scratch("off");
+    let [id, a] = [(); 2].map(|()| Identity::generate());
+    let pin = crate::identity::digest(&key(&id));
+    let (own, who) = computer(&dir, "a");
+    let new = Who::begin_under(&NEW_WORDS, &id, vec![], who::now()).unwrap();
+    assert!(who.take(&pin, &new.text()).is_err() && !own.join(who::FILE).exists());
+    let one = home(&dir, &id);
+    one.refresh(|| Ok(set(&[&a]))).unwrap();
+    assert!(!held(&dir).is_new());
+    let ask = Ask {
+        who: Some(new.text()),
+    };
+    assert!(one.hear(&key(&a), &ask).is_err());
+    // And what is written is what it was.
+    let heard = std::fs::read_to_string(dir.join(HEARD_FILE)).unwrap();
+    assert!(!heard.contains("new"), "{heard}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A server of a home that `uru` made goes back to a release that is not the bridge:
+/// nobody is cut off, a removal is signed, another joins, and forward again all is the same.
+#[test]
+fn a_home_made_by_uru_goes_on_when_its_server_goes_back() {
+    use crate::called::{pretend, NEW, OLD};
+    for lost in [false, true] {
+        let dir = scratch("went-back");
+        let [id, fresh, a, b, c] = [(); 5].map(|()| Identity::generate());
+        let pin = crate::identity::digest(&key(&id));
+        let ((own, at_a), (_, at_b)) = (computer(&dir, "a"), computer(&dir, "b"));
+        pretend(&NEW);
+        let one = home(&dir, &id);
+        one.refresh(|| Ok(set(&[]))).unwrap();
+        one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+        talk(&one, &a, &pin, &at_a);
+        talk(&one, &b, &pin, &at_b);
+        one.new_key(&fresh, None).unwrap();
+        talk(&one, &a, &pin, &at_a);
+        talk(&one, &b, &pin, &at_b);
+        drop(one);
+        if lost {
+            std::fs::remove_file(dir.join(who::FILE)).unwrap();
+        }
+
+        for went in [&OLD, &NEW] {
+            pretend(went);
+            // The start asks this file whether the host's record is this home's.
+            if !lost {
+                assert!(held(&dir).leads(&key(&id), &key(&fresh)));
+            }
+            let one = home(&dir, &fresh);
+            // The computer starts with the older program too, or not.
+            at_a.open(&own);
+            one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+            assert!(held(&dir).is_new() && one.has_computer(&key(&a)));
+            talk(&one, &a, &pin, &at_a);
+            talk(&one, &b, &pin, &at_b);
+            assert!(held(&dir).leads(&key(&id), &key(&fresh)), "lost: {lost}");
+            let view = one.view();
+            assert!(!view.overruled && view.without.is_empty(), "{view:?}");
+            assert!(one.page(|_| true).without.is_empty());
+
+            one.refresh(|| Ok(set(&[&a, &c]))).unwrap();
+            assert!(one.has_computer(&key(&c)) && !one.has_computer(&key(&b)));
+            talk(&one, &a, &pin, &at_a);
+            assert!(!held(&own).has(&key(&b)), "a removed computer is let in");
+            one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+            talk(&one, &a, &pin, &at_a);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

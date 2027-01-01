@@ -15,6 +15,7 @@ use std::io::Read;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use daedalus_names as names;
 use daedalus_pins::Notes;
 use serde::Deserialize;
 
@@ -23,8 +24,6 @@ use super::*;
 /// The manifest's file name in a release, and its signature's.
 pub const MANIFEST: &str = "release.json";
 pub const MANIFEST_SIG: &str = "release.json.sig";
-/// What the manifest says it is for.
-pub const PRODUCT: &str = "daedalus-agent";
 /// The asset that says what people call this release (`About`). An agent from
 /// before it reads the role as one it does not know, and passes over it.
 pub const ROLE_ABOUT: &str = "about";
@@ -156,7 +155,10 @@ pub fn running_version() -> semver::Version {
 pub(super) fn role_of(local: &str) -> &'static str {
     if local.ends_with(".app.zip") {
         ROLE_BUNDLE
-    } else if local.starts_with("daedalus-agent-tray") {
+    } else if [names::TRAY, names::NEW_WINDOW]
+        .iter()
+        .any(|w| local.starts_with(w))
+    {
         "tray"
     } else {
         "service"
@@ -175,7 +177,7 @@ pub(super) fn candidates(
         .into_iter()
         .filter(|r| !r.draft && !r.prerelease)
         .filter_map(|r| {
-            let v = semver::Version::parse(r.tag_name.strip_prefix(TAG_PREFIX)?).ok()?;
+            let v = semver::Version::parse(r.tag_name.strip_prefix(words().tag)?).ok()?;
             (v > *running && refused != Some(&v)).then_some((v, r))
         })
         .collect();
@@ -193,14 +195,15 @@ fn checked_version(
     want: &Want,
     refused: Option<&semver::Version>,
 ) -> Result<semver::Version> {
-    if m.product != PRODUCT {
-        bail!("the manifest is for {:?}, not {PRODUCT}", m.product);
+    let (product, tag) = (words().product, words().tag);
+    if m.product != product {
+        bail!("the manifest is for {:?}, not {product}", m.product);
     }
     if m.tag != r.tag_name {
         bail!("the manifest is {}'s, not {}'s", m.tag, r.tag_name);
     }
     let version = semver::Version::parse(&m.version).context("the manifest's version")?;
-    if format!("{TAG_PREFIX}{}", m.version) != m.tag || !version.build.is_empty() {
+    if format!("{tag}{}", m.version) != m.tag || !version.build.is_empty() {
         bail!("version {} is not its tag {}'s", m.version, m.tag);
     }
     match want {
@@ -265,10 +268,10 @@ pub(super) fn assets_of(
         }))
     };
     let mut out = Vec::new();
-    for a in ASSETS {
+    for a in words().assets {
         out.push(pick(a)?.with_context(|| format!("no {} for {} in the manifest", a.1, a.0))?);
     }
-    for a in OPTIONAL_ASSETS.iter().filter(|a| installed(a.2)) {
+    for a in words().optional.iter().filter(|a| installed(a.2)) {
         if let Some(asset) = pick(a)? {
             out.push(asset);
         }
@@ -304,17 +307,18 @@ pub fn check(refused: Option<&str>, want: &Want) -> Result<Option<Release>> {
         if refused.as_ref() == Some(pin) {
             bail!("your home asks for {pin}, which this computer rolled back from");
         }
+        let tag = words().tag;
         let url = format!(
-            "https://api.github.com/repos/{}/releases/tags/{TAG_PREFIX}{pin}",
+            "https://api.github.com/repos/{}/releases/tags/{tag}{pin}",
             crate::core::config::DEFAULT_REPO
         );
-        let r: ApiRelease =
-            serde_json::from_slice(&fetch_capped(&url, 1 << 20).with_context(|| {
-                format!("asking GitHub for {TAG_PREFIX}{pin}, the pinned release")
-            })?)
-            .context("reading the pinned release")?;
+        let r: ApiRelease = serde_json::from_slice(
+            &fetch_capped(&url, 1 << 20)
+                .with_context(|| format!("asking GitHub for {tag}{pin}, the pinned release"))?,
+        )
+        .context("reading the pinned release")?;
         let release = fetched(&r, &keys, &running, want, refused.as_ref(), installed)
-            .with_context(|| format!("{TAG_PREFIX}{pin}, the pinned release"))?;
+            .with_context(|| format!("{tag}{pin}, the pinned release"))?;
         return Ok(Some(release));
     }
     for (_, r) in candidates(listed()?, &running, refused.as_ref()) {

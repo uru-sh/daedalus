@@ -14,6 +14,11 @@
 //! **Files**, each written whole or not at all: `who.json`, what every
 //! computer holds too, and `who-heard.json`, which one each of them holds.
 //! Without the second the computers only say it again.
+//!
+//! **In which words** (daedalus_core::who) is settled when the home is made, by the
+//! program that makes it, and never again: a list that is lost begins in the same
+//! ones (`Heard::new`), or its computers would take it for a stranger's. A server that
+//! goes back a release goes on in them too: its computers hold no other.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -43,6 +48,9 @@ struct Heard {
     removed: Vec<Removed>,
     /// Whose recovery key the words name.
     recovery: Option<Named>,
+    /// The list is in the new words.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    new: bool,
 }
 
 /// Off the list, and not yet known to every computer.
@@ -117,6 +125,8 @@ pub struct Waiting {
 struct Now {
     who: Option<Who>,
     heard: Heard,
+    /// No list was here at the start, nor a trace of one.
+    made_now: bool,
 }
 
 pub struct Home {
@@ -129,6 +139,7 @@ impl Home {
     /// Before the first computer is answered. A damaged list is begun again,
     /// and taken back from the first computer that holds it.
     pub fn open(dir: &Path, keys: Arc<Keys>) -> Self {
+        let made_now = ![who::FILE, HEARD_FILE].iter().any(|f| dir.join(f).exists());
         let who = who::load(dir).unwrap_or_else(|e| {
             tracing::error!(error = format!("{e:#}"), "who belongs: beginning again");
             None
@@ -141,6 +152,7 @@ impl Home {
             now: Mutex::new(Now {
                 who,
                 heard: heard.unwrap_or_default(),
+                made_now,
             }),
         };
         if let Err(e) = this.follow_keys(&mut this.now.lock_ok()) {
@@ -213,10 +225,7 @@ impl Home {
         members.dedup_by_key(|m| m.key.0);
         let next = match &now.who {
             None => {
-                // The old key first: computers that trust it can follow.
-                let old = self.keys.current();
-                self.keep(now, Who::begin(&old, members, who::now())?)?;
-                self.follow_keys(now)?;
+                self.first(now, members)?;
                 None
             }
             Some(who) if who.members() == members => None,
@@ -249,6 +258,18 @@ impl Home {
         Ok(all)
     }
 
+    /// The first list, or the first again where it was lost.
+    fn first(&self, now: &mut Now, members: Vec<Member>) -> Result<()> {
+        // The old key first: computers that trust it can follow.
+        let old = self.keys.current();
+        let own = *old.public_key().as_bytes();
+        let alone = now.made_now && members.iter().all(|m| m.key.0 == own);
+        let new = now.heard.new || (alone && crate::called::mine().is_new());
+        let first = Who::begin_under(who::labels(new), &old, members, who::now())?;
+        self.keep(now, first)?;
+        self.follow_keys(now)
+    }
+
     fn keep_heard_if(&self, now: &mut Now, heard: Heard) {
         if serde_json::to_value(&heard).ok() != serde_json::to_value(&now.heard).ok() {
             now.heard = heard;
@@ -261,10 +282,11 @@ impl Home {
     /// ours now: who belongs is asked for again. The mark is of the list it
     /// holds once it has the answer.
     pub fn hear(&self, key: &[u8; 32], ask: &Ask) -> Result<(Told, [u8; 32], bool)> {
-        let theirs = ask.who.as_deref().map(Who::read).transpose()?;
         let mut locked = self.now.lock_ok();
         let now = &mut *locked;
         let ours = now.who.as_ref().context("no list yet")?;
+        let read = |text| who::read(text, ours.is_new());
+        let theirs = ask.who.as_deref().map(read).transpose()?;
         let mut taken = false;
         if let Some(theirs) = &theirs {
             let back = self.signer(theirs).filter(|_| theirs.restores(ours));
@@ -361,9 +383,7 @@ impl Home {
     /// Before a word: no computer ever joined, and none holds a list.
     fn begin(&self, now: &mut Now) -> Result<()> {
         if now.who.is_none() {
-            let first = Who::begin(&self.keys.current(), vec![], who::now())?;
-            self.keep(now, first)?;
-            self.follow_keys(now)?;
+            self.first(now, vec![])?;
         }
         Ok(())
     }
@@ -471,6 +491,7 @@ impl Heard {
     /// What `who` leaves of it: who is off the list holds none, and a
     /// removal every holder heard of is over.
     fn settle(&mut self, who: &Who) {
+        self.new = who.is_new();
         let on = |key: &str| {
             let mut raw = [0; 32];
             hex::decode_to_slice(key, &mut raw).is_ok() && who.has(&raw)

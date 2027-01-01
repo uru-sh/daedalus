@@ -17,12 +17,12 @@
 //! running executable's: after an exchange that names the new bundle
 //! (review S5).
 
-use std::ffi::{CString, OsStr};
-use std::os::unix::ffi::OsStrExt;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
+use crate::os::exchange;
 pub struct Slot {
     pub live: PathBuf,
     pub work: PathBuf,
@@ -148,36 +148,6 @@ pub fn remove(path: &Path) -> Result<()> {
 fn euid() -> u32 {
     // SAFETY: no arguments.
     unsafe { libc::geteuid() }
-}
-
-fn c_path(p: &Path) -> std::io::Result<CString> {
-    CString::new(p.as_os_str().as_bytes())
-        .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidInput, "a NUL in the path"))
-}
-
-/// Exchange two directory entries in one step.
-fn exchange(a: &Path, b: &Path) -> std::io::Result<()> {
-    let (a, b) = (c_path(a)?, c_path(b)?);
-    // SAFETY: two NUL-terminated paths that outlive the call.
-    #[cfg(target_os = "macos")]
-    let rc = unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) };
-    // SAFETY: as above, relative to nothing (both paths are absolute or the
-    // caller's own).
-    #[cfg(target_os = "linux")]
-    let rc = unsafe {
-        libc::renameat2(
-            libc::AT_FDCWD,
-            a.as_ptr(),
-            libc::AT_FDCWD,
-            b.as_ptr(),
-            libc::RENAME_EXCHANGE,
-        )
-    };
-    if rc == 0 {
-        Ok(())
-    } else {
-        Err(std::io::Error::last_os_error())
-    }
 }
 
 #[cfg(test)]

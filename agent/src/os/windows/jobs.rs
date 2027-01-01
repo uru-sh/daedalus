@@ -230,7 +230,7 @@ fn start_server(j: &ServerJob) -> Result<(), String> {
 fn holder_exe() -> Result<PathBuf, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = me.parent().map(Path::to_path_buf).unwrap_or_default();
-    let installed = dir.join("daedalus-agent.exe");
+    let installed = dir.join(crate::called::Called::file(crate::called::mine().service));
     if !installed.is_file() {
         return Err(format!(
             "no {} to hold the session's terminal",
@@ -294,12 +294,8 @@ pub fn stop_every_users_jobs() {
         return;
     };
     for p in profiles.flatten() {
-        let jobs = p
-            .path()
-            .join("AppData")
-            .join("Local")
-            .join(crate::SERVICE_NAME)
-            .join("jobs");
+        let local = p.path().join("AppData").join("Local");
+        let jobs = crate::core::moving::persons(&local, |c| c.folder).join("jobs");
         let Ok(entries) = std::fs::read_dir(&jobs) else {
             continue;
         };

@@ -476,6 +476,16 @@ jobs:
           codesign --verify --strict -R "$(req me.toscanini.daedalus-agent)" "$app/Contents/MacOS/daedalus-agent"
           linux="$app/Contents/MacOS/daedalus-agent-linux"
           codesign --verify --strict -R "$(req me.toscanini.daedalus-agent-linux)" "$linux"
+          # In the release that moves a Mac to the new name, what its service checks.
+          new="$app/Contents/Helpers/Uru.app"
+          macos/moves.sh check "$pkg/$MAC_BUNDLE_ASSET"
+          if [ "$(macos/moves.sh on)" = 1 ]; then
+            codesign --verify --deep --strict --verbose=2 "$new"
+            codesign --verify --strict -R "$(req sh.uru.window)" "$new"
+            codesign --verify --strict -R "$(req sh.uru.service)" "$new/Contents/MacOS/uru"
+            codesign --verify --strict -R "$(req sh.uru.service-linux)" "$new/Contents/MacOS/uru-linux"
+            [ "$("$new/Contents/MacOS/uru" version)" = "uru ${REF_NAME#agent-v}" ]
+          fi
           said="$(codesign -d --entitlements - --xml "$linux" 2>&1)"
           grep -q com.apple.security.virtualization <<< "$said"
           for target in "$app" "$app/Contents/MacOS/daedalus-agent" "$linux"; do
@@ -667,6 +677,9 @@ jobs:
         run: |
           bash agent/release.sh manifest dist "$REF_NAME"
           cat dist/about.json dist/release.json
+      # Without Uru.app in it no Mac could go to the new name, and nothing else says so.
+      - name: The Mac's app is what the switch says
+        run: bash agent/macos/moves.sh check "dist/$MAC_BUNDLE_ASSET"
       - name: Sign
         env:
           AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}

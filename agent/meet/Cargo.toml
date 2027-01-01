@@ -20,6 +20,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 daedalus-core = { path = "../core" }
+daedalus-names = { path = "../names" }
 hex = "0.4"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
@@ -37,5 +38,6 @@ tokio-rustls = { version = "0.26", default-features = false }
 
 [dev-dependencies]
 daedalus-core = { path = "../core", features = ["line"] }
+daedalus-names = { path = "../names", features = ["testing"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 ureq = { version = "2", default-features = false, features = ["tls"] }

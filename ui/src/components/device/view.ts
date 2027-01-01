@@ -162,7 +162,8 @@ export function standing({ d, here }: Pick<View, 'd' | 'here'>): Standing {
     }
   if (here === null && s.allow?.switches?.some((x) => x.entry === 'state' && !x.on))
     return { dot: 'ok', words: 'It is connected', sub: 'It does not show how it is doing.' }
-  return { dot: 'ok', words: `${it} is fine` }
+  const sub = s.old_name === undefined ? {} : { sub: s.old_name }
+  return { dot: 'ok', words: `${it} is fine`, ...sub }
 }
 
 /** "Apple M3 Pro, 18 GB, macOS 26.2": what it is, in one line. */

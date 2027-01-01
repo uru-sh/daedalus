@@ -6,7 +6,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::super::unix;
-use super::{launchd, operator_uid};
+use super::operator_uid;
+use crate::called::{here, Called};
 use crate::exec::{self, Text};
 use crate::node::inventory::dns::{self, Server};
 use crate::node::inventory::firewall::{self, Firewall};
@@ -18,11 +19,11 @@ use crate::node::inventory::starts::{self, Start};
 use crate::node::inventory::Found;
 
 /// The jobs `install` registers.
-pub const OURS: &[&str] = &[
-    launchd::DAEMON_LABEL,
-    launchd::TRAY_LABEL,
-    super::way_in::LABEL,
-];
+pub fn ours() -> Vec<String> {
+    let of = |c: &&Called| [c.mac_service.to_string(), c.mac_app.to_string()];
+    let tunnel = super::way_in::LABEL.to_string();
+    here().iter().flat_map(of).chain([tunnel]).collect()
+}
 
 const WITHIN: Duration = Duration::from_secs(4);
 

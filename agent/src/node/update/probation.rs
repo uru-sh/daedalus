@@ -125,7 +125,8 @@ pub fn on_start() -> Start {
             });
             state.save();
             eprintln!(
-                "daedalus-agent: {}",
+                "{}: {}",
+                crate::called::mine().service,
                 state.last_update_result.as_deref().unwrap_or_default()
             );
             if done.is_ok() {

@@ -221,9 +221,24 @@ pub fn mint_uuid() -> String {
     )
 }
 
+/// One line of the log, or none where it cannot be written.
+pub fn say(log: &mut dyn std::io::Write, said: std::fmt::Arguments) {
+    let _ = writeln!(log, "{said}");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_line_nobody_can_write_ends_nothing() {
+        let mut full = std::fs::File::options()
+            .write(true)
+            .open("/dev/full")
+            .unwrap();
+        say(&mut full, format_args!("moving: {}", "the disk is full"));
+    }
 
     #[test]
     fn the_shortening_rule() {

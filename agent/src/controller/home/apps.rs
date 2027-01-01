@@ -24,7 +24,9 @@ use daedalus_plan::rows;
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::controller::address::Opened;
 use crate::controller::folders::{folders, Folders};
+use crate::controller::homes;
 use crate::controller::placed::{Folder, Places};
 use crate::controller::placing::{cannot_carry, Placing};
 use crate::controller::questions::{said, Answers, Asked, Question};
@@ -172,7 +174,7 @@ impl Starter {
             let digest = "0".repeat(64);
             let image = |pin: &str| (pin.to_owned(), format!("{pin}:1@sha256:{digest}"));
             let images = self.programs(&none).into_keys().map(image).collect();
-            match plan("Etc/UTC".into(), &vec![(self, images, none)]) {
+            match plan("Etc/UTC".into(), &vec![(self, images, none)], None) {
                 Ok(plan) => why = cannot_carry(&plan, "a server with NixOS"),
                 Err(no) => why.push(no.to_string()),
             }
@@ -237,7 +239,8 @@ fn chosen<'a>(all: impl Iterator<Item = (&'a Starter, Answers)>, list: &List) ->
 /// What the plan calls this computer: not its own name, which a person changes.
 const MACHINE: &str = "home";
 
-fn plan(timezone: String, chosen: &Chosen) -> Result<Plan> {
+/// `address`: what the one that is chosen has on the internet.
+fn plan(timezone: String, chosen: &Chosen, address: Option<&Opened>) -> Result<Plan> {
     let row = |thing: String, number| {
         let home = MACHINE.into();
         (thing, rows::Row { home, number })
@@ -253,10 +256,13 @@ fn plan(timezone: String, chosen: &Chosen) -> Result<Plan> {
                 models: true,
             },
         )]),
-        domains: BTreeMap::new(),
-        addresses: BTreeMap::new(),
+        domains: (address.iter()).map(|a| (a.domain.clone(), None)).collect(),
+        addresses: (address.iter().zip(chosen))
+            .map(|(a, (s, ..))| (a.name.clone(), a.leads(&s.id, MACHINE)))
+            .collect(),
         homes: std::iter::once(row("settings".into(), 1))
             .chain(chosen.iter().map(|(s, ..)| row(app(s), 1)))
+            .chain(address.map(|_| row(rows::door(MACHINE), 1)))
             .collect(),
         mail: None,
     };
@@ -274,6 +280,7 @@ fn plan(timezone: String, chosen: &Chosen) -> Result<Plan> {
                 let settings = said(&serde_json::Map::new(), answers);
                 let choices = Choices {
                     settings,
+                    who: Some(Opened::who(address)),
                     ..Choices::default()
                 };
                 (s.id.clone(), choices)
@@ -312,7 +319,7 @@ impl Tries {
 
 /// What the folder of `id` says, with these answers. The number of its home is
 /// the table's to say (`list::Line::home`).
-pub fn folder(id: &str, answers: &Answers) -> Folder {
+pub fn folder(places: &Places, id: &str, answers: &Answers) -> Folder {
     let Some(s) = known(id) else {
         return wrong(id).map_or(Folder::Gone, Folder::Wrong);
     };
@@ -325,7 +332,8 @@ pub fn folder(id: &str, answers: &Answers) -> Folder {
         let architecture = architecture(&this_computer());
         return Folder::Wrong(format!("{}.", no_build(&s.name, architecture)));
     }
-    match plan(timezone(), &chosen) {
+    let address = places.addresses.of(id, homes::FIRST);
+    match plan(timezone(), &chosen, address.as_ref()) {
         Ok(plan) => Folder::Right(Box::new(plan)),
         Err(why) => Folder::Wrong(why.to_string()),
     }
@@ -344,7 +352,7 @@ pub fn add(places: &Places, id: &str, said: &Answers, by: &str) -> Result<(), St
     let (last, had) = places.last(id)?;
     let new = |q: &str| said.get(q).or_else(|| last.get(q)).copied();
     let answers = s.asked().whole(new);
-    let mut plan = match folder(id, &answers) {
+    let mut plan = match folder(places, id, &answers) {
         Folder::Right(plan) => *plan,
         Folder::Wrong(why) => return Err(why),
         Folder::Gone => return Err("There is no such app to start with.".into()),

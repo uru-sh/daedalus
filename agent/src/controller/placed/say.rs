@@ -348,7 +348,7 @@ impl Places {
         self: &Arc<Self>,
         registry: Weak<Registry>,
         keys: Arc<Keys>,
-        folder: fn(&str, &Answers) -> Folder,
+        folder: fn(&Places, &str, &Answers) -> Folder,
         stop: Shutdown,
     ) {
         let talking = Arc::new(Talking::default());

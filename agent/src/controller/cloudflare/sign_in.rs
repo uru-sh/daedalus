@@ -210,7 +210,7 @@ impl SignIn {
         let path = address.trim().strip_prefix(&self.back);
         match path.and_then(|rest| self.answer(&format!("/callback{rest}"))) {
             None => Ok(Come::NotYet(self)),
-            Some(code) => self.exchange(&*code?).map(Come::In),
+            Some(code) => self.exchange(&code?).map(Come::In),
         }
     }
 

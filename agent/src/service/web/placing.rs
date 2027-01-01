@@ -310,12 +310,13 @@ fn places(
     let today = placed.as_ref().and_then(|p| {
         let entered: Vec<String> = p.entered.iter().cloned().collect();
         placing
-            .plan(
+            .plan_at(
                 app,
                 &p.computer_name,
                 processor(all, &p.computer),
                 &entered,
                 &entry.answers(&p.answers),
+                p.opened.as_ref(),
             )
             .ok()
     });
@@ -503,6 +504,8 @@ fn decide(
     said.extend(answers);
     // Said once, it stays so when the app itself says another later.
     let answers = entry.answers(&said);
+    // Its address stays at its computer: another one gets the app without.
+    let opened = had.as_ref().and_then(|p| p.opened.clone());
     let mut entered: Vec<String> = had
         .map(|p| p.entered.into_iter().collect())
         .unwrap_or_default();
@@ -525,7 +528,14 @@ fn decide(
         return Err(format!("{name} needs {what}. Enter it first."));
     }
     let plan = placing
-        .plan(&app, &k.name, k.processor(), &entered, &answers)
+        .plan_at(
+            &app,
+            &k.name,
+            k.processor(),
+            &entered,
+            &answers,
+            opened.as_ref(),
+        )
         .map_err(|why| why.join(" "))?;
     let on = Computer {
         id: computer,

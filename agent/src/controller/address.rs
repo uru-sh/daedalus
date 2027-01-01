@@ -31,6 +31,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use daedalus_plan::document::Who;
+use daedalus_plan::rows;
 use serde::{Deserialize, Serialize};
 
 use crate::address::{Ask, Said};
@@ -201,6 +203,27 @@ pub struct Opened {
     pub domain: String,
 }
 
+impl Opened {
+    /// Where it leads: to the app, by its own computer.
+    pub fn leads(&self, app: &str, computer: &str) -> rows::Address {
+        rows::Address {
+            app: app.into(),
+            door: computer.into(),
+        }
+    }
+
+    /// Who can open an app with this address, or with none.
+    pub fn who(address: Option<&Self>) -> Who {
+        match address {
+            Some(_) => Who::Keyed,
+            None => Who::Devices,
+        }
+    }
+}
+
+/// What is kept: the apps with an address, and how each computer is reached.
+pub type Everything = (BTreeMap<String, Row>, BTreeMap<String, Way>);
+
 pub struct Addresses {
     file: PathBuf,
     kept: Mutex<Result<Kept, String>>,
@@ -312,7 +335,7 @@ impl Addresses {
     }
 
     /// Everything that is kept, for the page.
-    pub fn all(&self) -> Result<(BTreeMap<String, Row>, BTreeMap<String, Way>), String> {
+    pub fn all(&self) -> Result<Everything, String> {
         self.kept().map(|k| (k.apps, k.computers))
     }
 

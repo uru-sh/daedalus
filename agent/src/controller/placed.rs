@@ -39,6 +39,7 @@ use daedalus_plan::kept;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::address::{Addresses, Opened};
 use super::homes::{self, Homes, DAEDALUS};
 use super::link::Registry;
 use super::questions::Answers;
@@ -256,6 +257,9 @@ pub struct Placed {
     /// It was sent with the word that holds back an app without the internet.
     #[serde(skip)]
     pub held: bool,
+    /// The name its plan opens to a key.
+    #[serde(skip)]
+    pub opened: Option<Opened>,
     /// When this home, since it started, heard that a choice was done.
     #[serde(skip)]
     pub ended: Option<String>,
@@ -280,6 +284,8 @@ pub struct Places {
     /// Which computer each app lives on.
     pub homes: Arc<Homes>,
     /// Asked where NixOS makes that computer.
+    /// The addresses that apps have on the internet.
+    pub addresses: Arc<Addresses>,
     at_first: AtFirst,
     kept: Mutex<Result<Kept, String>>,
     /// What each app's computer does now, or why it waits, as it last said.
@@ -349,6 +355,7 @@ impl Places {
         Arc::new(Self {
             dir: dir.into(),
             homes,
+            addresses: Addresses::open(dir, crate::os::way_in::computer()),
             at_first,
             kept: Mutex::new(kept),
             doing: Mutex::default(),
@@ -570,6 +577,7 @@ impl Places {
                 data: r.data,
                 deleting: !r.settled() && r.delete,
                 sent: !r.settled() && r.sent,
+                opened: self.addresses.of(&app, &r.on.id),
                 computer: r.on.id,
                 name: r.name,
                 entered: r.entered,

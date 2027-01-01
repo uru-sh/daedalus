@@ -82,6 +82,7 @@ pub(super) fn on(id: &str, name: &str, is: Is) -> Placed {
         had: (is == Is::Runs).then(Answers::new),
         held: false,
         ended: None,
+        opened: None,
     }
 }
 

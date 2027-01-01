@@ -50,7 +50,12 @@ export const Route = createRootRoute({
   beforeLoad: ({ location }) => {
     const instead = insteadOf(location.pathname)
     if (instead !== undefined) throw redirect({ ...instead, replace: true })
-    if (isOwnHome() && location.pathname !== '/start' && !isAccessPage(location.pathname))
+    if (
+      isOwnHome() &&
+      location.pathname !== '/start' &&
+      !location.pathname.startsWith('/address/') &&
+      !isAccessPage(location.pathname)
+    )
       throw redirect({ to: '/start', replace: true })
     if (client.computer !== null && ownNow()?.letIn === false) {
       if (location.pathname !== THIS_COMPUTER) throw redirect({ to: THIS_COMPUTER })

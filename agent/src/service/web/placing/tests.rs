@@ -1,6 +1,8 @@
 //! The decisions behind the page. The order itself is proven between
 //! processes in controller/line/tests/orders.rs.
 use super::*;
+use crate::controller::address::Opened;
+use daedalus_plan::document::Who;
 use crate::controller::placed::not_here;
 use crate::controller::placing::tests::{catalog, with};
 use crate::core::status::StatusDocument;
@@ -157,6 +159,32 @@ fn an_app_stays_where_it_is() {
     let all = [computer(1, "studio", Some(report(&["memos"])))];
     let had = Some(on("c1", "studio", Is::Runs));
     assert!(decide(ask("memos", &[]), &catalog(), &all, had, Some(1), false).is_ok());
+}
+
+/// Put again where it is, an app keeps its address. Another computer gets it with none.
+#[test]
+fn an_address_stays_at_its_computer() {
+    let all = [studio(), computer(2, "attic", Some(report(&[])))];
+    let name = "notes.example.com";
+    let who = |computer: &str| {
+        let had = Placed {
+            opened: Some(Opened {
+                name: name.into(),
+                domain: "example.com".into(),
+            }),
+            ..on("c1", "studio", Is::Stuck)
+        };
+        let to = PutIn {
+            computer: computer.into(),
+            ..ask("memos", &[])
+        };
+        let put = decide(to, &catalog(), &all, Some(had), Some(1), false);
+        let put = put.unwrap_or_else(|why| panic!("{why}"));
+        let route = put.plan.apps["memos"].route.clone().unwrap();
+        (route.who, route.name)
+    };
+    assert_eq!(who("c1"), (Who::Keyed, name.into()));
+    assert_eq!(who("c2").0, Who::Devices);
 }
 
 #[test]

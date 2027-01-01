@@ -4,6 +4,8 @@ import { cn } from '../../lib/cn'
 import { either, LOOK } from '../../look/on'
 import { LeadDot } from '../../look/shapes'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
+import { AddressRow } from '../address/row'
+import { type Has, useAddresses } from '../address/use-addresses'
 import { usePoll } from '../poll'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
@@ -30,11 +32,12 @@ export function Where({ app }: { app: string }) {
   }, [load])
   const placed = at?.placed ?? null
   usePoll(load, placed !== null && moving(placed) ? 2_000 : 10_000, at !== null)
+  const has = useAddresses()
   if (at === null) return null
   return (
     <section data-place="catalog#Your other computers">
       <h3 className="m-0 mb-1.5 font-semibold text-body">Your other computers</h3>
-      <Body at={at} load={load} />
+      <Body at={at} load={load} has={has} />
     </section>
   )
 }
@@ -42,10 +45,13 @@ export function Where({ app }: { app: string }) {
 export function Body({
   at,
   load,
+  has,
   page = true,
 }: {
   at: AppPlaces
   load: () => Promise<void>
+  /** The addresses of this home on the internet. */
+  has: Has
   /** Each computer has a page of its own here, which says where its apps open. */
   page?: boolean
 }) {
@@ -89,6 +95,7 @@ export function Body({
           {`Open it in Daedalus on your phone, or in the browser of ${placed.computerName}, at http://${placed.app}.localhost`}
         </p>
       )}
+      <AddressRow has={has} app={at.app} name={name} className="my-3" />
       {!placed.gone && (placed.is === 'runs' || placed.is === 'coming') && (
         <AnswerAnew
           all={questions}

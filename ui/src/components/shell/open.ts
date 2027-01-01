@@ -370,6 +370,8 @@ export function atOf(matches: readonly Match[]): At {
       }
     case '/apps/new':
       return { kind: 'page', key: '/catalog', sub: 'An app you made' }
+    case '/address/$app':
+      return { kind: 'page', key: 'apps:apps', sub: 'On the internet' }
     case '/apps/offbox/$id': {
       const d = m.loaderData as { site?: { name: string } } | undefined
       return { kind: 'page', key: 'apps:apps', sub: d?.site?.name ?? params.id ?? '' }

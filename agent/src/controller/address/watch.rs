@@ -96,7 +96,7 @@ impl Addresses {
     }
 
     /// One look at one computer, and what follows from it.
-    pub(super) fn look(&self, reach: &dyn Reach, computer: &str) {
+    pub fn look(&self, reach: &dyn Reach, computer: &str) {
         let Some(_turn) = self.turn(computer) else {
             return;
         };

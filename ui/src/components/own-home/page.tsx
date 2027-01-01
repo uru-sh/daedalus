@@ -5,6 +5,8 @@ import { cn } from '../../lib/cn'
 import { FirstPage } from '../../look/access/first'
 import { either, LOOK } from '../../look/on'
 import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
+import { AddressRow } from '../address/row'
+import { type Has, useAddresses } from '../address/use-addresses'
 import { LINE, Meet, useMeeting } from '../device/manage/meet'
 import { IconTile } from '../icon-tile'
 import { HAS_SESSION } from '../in-browser'
@@ -31,6 +33,7 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
     () => true,
   )
   const { m, set } = useMeeting(true)
+  const has = useAddresses()
   // A server is looked at from another computer.
   const here = home.server ? home.computer : home.mac ? 'this Mac' : 'this computer'
   const Page = home.server ? 'div' : 'main'
@@ -41,7 +44,7 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
         {home.stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{home.stops}</p>}
         <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
           {home.apps.map((app) => (
-            <AppRow key={app.id} app={app} home={home} onTold={setTold} />
+            <AppRow key={app.id} app={app} home={home} has={has} onTold={setTold} />
           ))}
         </ul>
       </Part>
@@ -69,7 +72,7 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
 
       {HAS_SESSION && !home.server && (
         <Part title="Your other computers">
-          <Elsewhere home={home} />
+          <Elsewhere home={home} has={has} />
         </Part>
       )}
     </>
@@ -132,10 +135,12 @@ const Part = ({
 function AppRow({
   app,
   home,
+  has,
   onTold,
 }: {
   app: HomeApp
   home: OwnHome
+  has: Has
   onTold: (h: OwnHome) => void
 }) {
   const { run, busy, error } = useAction()
@@ -205,6 +210,7 @@ function AppRow({
           </p>
         )}
         {error !== null && <p className={`${ERROR_NOTE} mt-2`}>{error}</p>}
+        <AddressRow has={has} app={app.id} name={app.name} className="mt-2" />
       </div>
       {address !== null ? (
         <Button asChild variant={either('default', alone ? 'default' : 'outline')}>

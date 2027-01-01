@@ -1,6 +1,7 @@
 use super::*;
 use crate::node::containers::tested::on;
 use crate::node::containers::AppsMemory;
+use daedalus_plan::document::Who;
 
 /// Two of the ones every home offers and the list knows, whichever they are, each
 /// of one part, in the order of a set. None in a tree whose folders were taken out.
@@ -315,6 +316,34 @@ fn each_app_can_go_to_another_computer() {
         for run in plan.apps[id].runs.values() {
             assert!(run.image.contains("@sha256:"), "{id}: {}", run.image);
             assert!(run.limits.as_ref().unwrap().memory_mb.is_some(), "{id}");
+        }
+    }
+}
+
+/// An address is in the plan of its app, on the first computer as on another, and
+/// an app that is offered one always gets a plan with it.
+#[test]
+fn an_app_with_an_address_is_open_to_its_key_by_its_own_computer() {
+    let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
+    let homes = crate::controller::homes::Homes::new(&dir, crate::controller::homes::plainly);
+    let all = placing(&Places::open(&dir, homes, |_| Ok(None))).unwrap();
+    let address = Opened {
+        name: "it.example.com".into(),
+        domain: "example.com".into(),
+    };
+    let opens = can().filter(|s| for_an_address(&s.id).unwrap().1);
+    let opens: Vec<_> = opens.collect();
+    assert!(!opens.is_empty());
+    for s in opens {
+        let id = s.id.as_str();
+        let its = chosen(std::iter::once((s, no())), &tested::list());
+        let here = plan("Etc/UTC".into(), &its, Some(&address)).unwrap();
+        let there = all.plan_at(id, "studio", None, &[], &no(), Some(&address));
+        for (plan, own) in [(here, MACHINE), (there.unwrap(), "studio")] {
+            let route = plan.apps[id].route.as_ref().unwrap();
+            assert_eq!((route.name.as_str(), route.who), ("it.example.com", Who::Keyed), "{id}");
+            let door = route.door.as_deref().unwrap_or(own);
+            assert_eq!(door, own, "{id}: by its own computer");
         }
     }
 }

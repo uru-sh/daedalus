@@ -1,0 +1,23 @@
+{
+  "before": [
+    "Cloudflare can read what passes, your photos and passwords too.",
+    "From away, a video over 100 MB does not arrive. It goes when you are home."
+  ],
+  "phone": [
+    {
+      "says": "Immich, Settings, Advanced, Custom proxy headers.",
+      "values": [
+        { "name": "Name", "value": "{header}" },
+        { "name": "Value", "value": "{key}" }
+      ]
+    },
+    {
+      "says": "Immich, Settings, Networking.",
+      "values": [
+        { "name": "At home", "value": "{home}" },
+        { "name": "Away", "value": "{away}" }
+      ]
+    },
+    { "says": "Sign in.", "values": [] }
+  ]
+}

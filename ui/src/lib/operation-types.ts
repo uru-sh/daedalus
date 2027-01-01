@@ -29,6 +29,7 @@ export type {
   ActionOutcome,
   Activity,
   ActivityAsk,
+  AddressPage,
   AppPlaces,
   Broke,
   BuildCommit,
@@ -108,6 +109,11 @@ export type { Result } from './result'
 export type { Site } from './site'
 export type { ThemeChoice } from './theme'
 export type { QueueItem } from './update-queue'
+
+/** What became of a change of an address. `says`: what a person should know of it. */
+export type AddressDid = { ok: true; says: string | null } | { ok: false; reason: string }
+/** The key of an app, to an owner who asked for it. */
+export type AddressKey = { ok: true; key: string } | { ok: false; reason: string }
 
 /** What became of a choice for an app on another computer. */
 export type Placing = { ok: true } | { ok: false; reason: string }

@@ -3,6 +3,7 @@ import type { AppPlaces, OwnHome } from '../../host/controller/generated'
 import { Mark } from '../../look/mark'
 import { LOOK } from '../../look/on'
 import { fetchAppPlacesFn } from '../../server/placing'
+import type { Has } from '../address/use-addresses'
 import { LINE } from '../device/manage/meet'
 import { moving } from '../placed/says'
 import { Body } from '../placed/where'
@@ -10,7 +11,7 @@ import { usePoll } from '../poll'
 
 /** The same first apps on the other computers of a home that one computer keeps: which can have
  * one, and where each is. An app that is on this one stays here. */
-export function Elsewhere({ home }: { home: OwnHome }) {
+export function Elsewhere({ home, has }: { home: OwnHome; has: Has }) {
   const [all, setAll] = useState<AppPlaces[] | null>(null)
   const ids = home.apps
     .filter((a) => a.is === 'off')
@@ -54,7 +55,7 @@ export function Elsewhere({ home }: { home: OwnHome }) {
           ) : (
             <h3 className="m-0 mb-1.5 font-semibold text-body">{at.name}</h3>
           )}
-          <Body at={at} load={load} page={false} />
+          <Body at={at} load={load} has={has} page={false} />
         </li>
       ))}
     </ul>

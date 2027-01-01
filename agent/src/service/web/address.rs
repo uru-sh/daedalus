@@ -235,12 +235,11 @@ fn problem(computer: &str, seen: &Seen) -> Option<String> {
     way.map(|way| kept::sentence(&way.said))
 }
 
-fn page(reach: &reach::Real, all: &Addresses) -> Result<AddressPage, String> {
+fn page(reach: &dyn Reach, mut known: BTreeMap<String, App>, all: &Addresses) -> AddressPage {
     let (rows, ways, broken) = match all.all() {
         Ok((rows, ways)) => (rows, ways, None),
         Err(why) => (BTreeMap::new(), BTreeMap::new(), Some(why)),
     };
-    let mut known = apps(reach)?;
     // One that left its computer keeps its line until it is closed there.
     for (app, row) in &rows {
         known.entry(app.clone()).or_insert_with(|| App {
@@ -332,7 +331,7 @@ fn page(reach: &reach::Real, all: &Addresses) -> Result<AddressPage, String> {
         taken: j.taken,
         copy: j.copy,
     });
-    Ok(AddressPage {
+    AddressPage {
         offered: all.client.get().is_some(),
         broken,
         sign_in,
@@ -341,7 +340,7 @@ fn page(reach: &reach::Real, all: &Addresses) -> Result<AddressPage, String> {
         job,
         header: HEADER.split('-').map(capital).collect::<Vec<_>>().join("-"),
         in_clear: IN_CLEAR.into(),
-    })
+    }
 }
 
 fn capital(word: &str) -> String {
@@ -377,7 +376,7 @@ pub(super) fn page_entry(_: &Context, value: Value) -> Boxed<'_> {
         ignored(value);
         let read = tokio::task::spawn_blocking(|| {
             let (reach, all) = home()?;
-            page(reach, &all)
+            Ok::<_, String>(page(&**reach, apps(reach)?, &all))
         });
         let read = read.await.map_err(|_| OpError::Failed)?;
         output(&read.map_err(|why| {

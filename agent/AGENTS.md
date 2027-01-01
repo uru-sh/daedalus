@@ -12,7 +12,10 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **A Mac's identifiers are fixed for good** (`macService` in `names/names.json` and its kin): macOS
   ties what a person allowed to them. The one exception is the move to the new name.
 - **The program knows which of its two names it goes by from its file's name** (`names/src/called.rs`).
-  A copy under another file name is the old one: in a script, copy it as `uru` to try the new one.
+  While `ON` is false it is the old one whatever the file is called, and what is called `uru` on a
+  computer is somebody else's: ask `called::here()`, never both by yourself.
+- **A list of who belongs keeps the words it was begun in for its whole life** (`core/src/who.rs`). It is never
+  begun again by the program: one in the other words is a stranger's.
 - **Two programs look for apps by the words on their containers.** Under another name's words an app is
   not seen and would start a second time: `renamed` in `src/node/containers/runner.rs` takes those away
   first. A word that changes there needs the same.
@@ -74,7 +77,7 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
   `core/src/net/SPEC.md`, Agents 0.50 and 0.51. The action `roles.list` can then get its word too.
 - Delete the move to the new name, with what is listed below. Waits for: 2027-02-15. Since: 2026-12-30.
   It is `src/node/moving/`, `src/core/moving.rs`, the three `src/os/*/moving.rs`, `names/src/called.rs` with every
-  `OLD`, and the second reading of the old labels in `core/src/who.rs`, `people/src/recovery.rs` and
-  `store/src/ownership/mcp/witness.rs`. Only in the release after the one with `ON: true`, when every computer
-  goes by `uru` and the owner has made a new recovery key and said so. A computer that moved has a link at
+  `OLD`. Only in the release after the one with `ON: true`, when every computer goes by `uru`. The old words in
+  `core/src/who.rs`, `people/src/recovery.rs`, `store/src/ownership/mcp/witness.rs` and `meet/src/homes.rs` stay until
+  no home is in them (`who-heard.json` says `new`) and each owner has made a new recovery key. A computer that moved has a link at
   its old place: `uninstall` must go on knowing it.

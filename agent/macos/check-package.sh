@@ -37,7 +37,8 @@ for pair in sh.uru.window: sh.uru.service:/Contents/MacOS/uru sh.uru.service-lin
   said="$(codesign -dv "$new${pair#*:}" 2>&1)"
   grep -qx "Identifier=${pair%%:*}" <<< "$said"
 done
-grep -q '^uru ' <<< "$("$new/Contents/MacOS/uru" version)"
+# Until the switch is on (names/src/called.rs) it says the old name, whatever its file is.
+grep -Eq '^(uru|daedalus-agent) ' <<< "$("$new/Contents/MacOS/uru" version)"
 # The menu and the window built in the window server, then gone.
 DAEDALUS_AGENT_SMOKE=1 "$app/Contents/MacOS/daedalus-agent-tray"
 # The zip unpacks to the one bundle, as the updater requires.

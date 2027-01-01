@@ -52,11 +52,7 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; the
 fi
 
 if [ -z "${BRIDGE:-}" ]; then
-  case "$(grep '^pub const ON: bool = ' "$here/../names/src/called.rs" || true)" in
-    *true\;) BRIDGE=1 ;;
-    *false\;) BRIDGE=0 ;;
-    *) echo "$0: names/src/called.rs does not say whether this release moves a computer" >&2; exit 1 ;;
-  esac
+  BRIDGE="$("$here/moves.sh" on)"
 fi
 
 # ── the bundle ────────────────────────────────────────────────────────────

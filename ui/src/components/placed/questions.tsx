@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import type { Question } from '../../host/controller/generated'
+import { either } from '../../look/on'
 import { Toggle } from '../slider'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
@@ -28,6 +29,7 @@ export function Questions({
           <div key={q.id} className="border-border border-b last:border-b-0">
             <div>
               <Toggle
+                under
                 label={q.label}
                 {...(hint === undefined ? {} : { hint })}
                 checked={isYes(q, said)}
@@ -37,7 +39,13 @@ export function Questions({
               />
             </div>
             {q.why !== null && (
-              <p id={`${id}-${q.id}`} className="m-0 pb-2.5 text-muted-foreground text-ui">
+              <p
+                id={`${id}-${q.id}`}
+                className={either(
+                  'm-0 pb-2.5 text-muted-foreground text-ui',
+                  'm-0 -mt-1.5 pb-2.5 text-note',
+                )}
+              >
                 {q.why}
               </p>
             )}
@@ -72,7 +80,7 @@ export function AnswerAnew({
   const { run, busy, error } = useAction()
   if (all.length === 0) return null
   return (
-    <div className="mt-3">
+    <div className={either('mt-3', 'mt-3 pb-1.5')}>
       <Questions all={all} said={said} onSay={setSaid} disabled={busy} />
       {isChanged(all, said) && (
         <div className="mt-2 flex flex-wrap items-center gap-3">

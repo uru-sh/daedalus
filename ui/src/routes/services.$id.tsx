@@ -256,7 +256,7 @@ function Shown({ service: s, sw, boards, updates }: Data) {
       <>
         <ThingHead at={at}>{LOOK && s.line}</ThingHead>
         <Together key={key}>
-          <div className="flex flex-col gap-11">
+          <div className="group/changed flex flex-col gap-11">
             {updates !== null && (
               <GuardedAwait resetKey={key} slot="versions" promise={updates} fallback={null}>
                 {(p: ModulePayload) => (

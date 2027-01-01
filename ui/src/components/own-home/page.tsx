@@ -157,6 +157,8 @@ function AppRow({
   const works = is === 'runs' || is === 'coming'
   // One try after another: what went wrong is said until the next one gets somewhere.
   const waits = is === 'coming' && home.doing !== null
+  // Gold is one button of the page: with two apps to open, neither is it.
+  const alone = home.apps.filter((a) => a.address !== null).length === 1
   return (
     <li
       className={either(
@@ -197,7 +199,7 @@ function AppRow({
           </p>
         ))}
         {problem !== null && !waits && (
-          <p className={`${ERROR_NOTE} mt-2`}>
+          <p className={cn(ERROR_NOTE, 'mt-2', LOOK && is === 'off' && 'text-foreground')}>
             {problem}
             {is === 'coming' && ' It is tried again by itself.'}
           </p>
@@ -205,7 +207,7 @@ function AppRow({
         {error !== null && <p className={`${ERROR_NOTE} mt-2`}>{error}</p>}
       </div>
       {address !== null ? (
-        <Button asChild>
+        <Button asChild variant={either('default', alone ? 'default' : 'outline')}>
           <a href={address} target="_blank" rel="noreferrer">
             Open
           </a>
@@ -226,8 +228,13 @@ function AppRow({
           {busy ? 'One moment' : 'Get'}
         </Button>
       )}
-      {questions.length > 0 && (
-        <div className="-mt-4 basis-full pl-15 max-rail:pl-0">
+      {(LOOK ? asks.length > 0 || (works && questions.length > 0) : questions.length > 0) && (
+        <div
+          className={either(
+            '-mt-4 basis-full pl-15 max-rail:pl-0',
+            '-mt-5 basis-full pb-1 pl-[84px] max-rail:-mt-4 max-rail:pl-0',
+          )}
+        >
           <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
           {works && (
             <AnswerAnew

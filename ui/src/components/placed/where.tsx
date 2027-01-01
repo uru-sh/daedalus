@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppPlaces } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
-import { LOOK } from '../../look/on'
+import { either, LOOK } from '../../look/on'
 import { LeadDot } from '../../look/shapes'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
 import { usePoll } from '../poll'
@@ -160,7 +160,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
             className="flex flex-wrap items-center gap-3 border-border border-b py-2 last:border-b-0"
           >
             <span className="min-w-0 flex-1">
-              <span className="block">{c.name}</span>
+              <span className={either('block', 'block font-medium text-ui')}>{c.name}</span>
               {(c.why !== null || !c.reached) && (
                 <span className="block text-muted-foreground text-ui">
                   {c.why ?? 'Asleep or off. It starts there when it is back.'}
@@ -204,7 +204,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
               </Button>
             )}
             {c.why === null && c.questions.length > 0 && (
-              <div className="w-full pl-4">
+              <div className={either('w-full pl-4', 'w-full')}>
                 <Questions
                   all={c.questions}
                   said={said[c.id] ?? {}}

@@ -86,14 +86,26 @@ export function ServiceHead({
     return (
       <p
         className={cn(
-          either('-mt-7', '-mt-6'),
           'm-0 mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-ui',
+          either('-mt-7', '-mt-6'),
         )}
       >
-        <span className="tabular-nums [overflow-wrap:anywhere]">
-          {version ?? 'No number'}
-          {versionNote !== undefined && `, ${versionNote}`}
-        </span>
+        {LOOK ? (
+          <>
+            {/* The list above it has the number already: here is only where it comes from. */}
+            <span className="tabular-nums [overflow-wrap:anywhere] group-has-[[data-version]]/changed:hidden">
+              {version ?? 'No number'}
+            </span>
+            {versionNote !== undefined && (
+              <span className="inline-block first-letter:uppercase">{versionNote}</span>
+            )}
+          </>
+        ) : (
+          <span className="tabular-nums [overflow-wrap:anywhere]">
+            {version ?? 'No number'}
+            {versionNote !== undefined && `, ${versionNote}`}
+          </span>
+        )}
         {verdict !== undefined && <VersionCompare verdict={verdict} rows={compare ?? []} />}
       </p>
     )

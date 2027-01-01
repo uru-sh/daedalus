@@ -84,6 +84,7 @@ card 16.10, and **off, every picture stays the same**.
 
 - What changes goes through `either(old, next)` or `LOOK`, never through a colour mode or a class on `html`.
   On 16.10 `either(old, next)` becomes `next` and the old half goes.
+- In `cn(…)` the last one wins: `either(…)` comes after the classes both looks share. A `m-0` after it took an `-mt-7` away.
 - Colours, type and the dots are in `look/` (its `AGENTS.md`); `src/look/look.css` gives every name of
   `theme.css` its new value. A component that uses the names needs nothing.
 - A page is made of `Part` with `LINES` (`src/look/part.tsx`); a list is lines, not boxes. A question that

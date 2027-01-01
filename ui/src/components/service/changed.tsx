@@ -25,7 +25,7 @@ export function Versions({ d, containers }: { d: UpdatesData; containers: readon
   if (mine.length === 0) return null
   return (
     <Section title={mine.length === 1 ? 'Version' : 'Versions'}>
-      <ul className={cn(TABLE, LOOK && 'border-line border-y')}>
+      <ul data-version className={cn(TABLE, LOOK && 'border-line border-y')}>
         {mine.map((r) => (
           <ImageRow key={r.container} r={r} status={d.status} table="row" />
         ))}

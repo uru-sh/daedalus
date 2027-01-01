@@ -14,7 +14,7 @@ import { everyApp, tally } from '../../../look/running'
 import { useEdges } from '../../edges'
 import { useVerdict } from '../../home/reads'
 import { FrontBoards } from '../../modules/app-boards'
-import { nowhere, says as stands } from '../../placed/says'
+import { nowhere, saysThere, says as stands } from '../../placed/says'
 import { usePlaced } from '../../placed/use-placed'
 import { appTo, serviceTo } from '../../shell/open'
 import { TAB, TAB_ON, TAB_ROW } from '../../tabs'
@@ -116,7 +116,7 @@ export function LookApps({
           ? null
           : {
               dot: now.dot === 'off' ? null : now.dot,
-              says: p.is === 'off' ? 'Off' : p.reached ? now.words : 'Asleep or off',
+              says: p.is === 'off' ? 'Off' : p.reached ? saysThere(p) : 'Asleep or off',
             },
       href: null,
       picture: (size) => <AppPicture id={p.app} name={p.name} size={size} />,

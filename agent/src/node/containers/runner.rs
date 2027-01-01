@@ -434,12 +434,11 @@ impl<M: Machine> Containers<M> {
             return Ok(());
         }
         let other = render::other_words();
-        let ours = |labels: &Option<BTreeMap<String, String>>| {
-            (labels.as_ref()).is_some_and(|l| l.get(other.machine).is_some_and(|m| m == machine))
-        };
         let (gone, stay): (Vec<_>, _) = std::mem::take(all).into_iter().partition(|c| {
             let name = c.names.first().map_or("", String::as_str);
-            ours(&c.labels) || (c.state == "storage" && name.starts_with(other.first))
+            let of = c.labels.as_ref().and_then(|l| l.get(other.machine));
+            of.is_some_and(|m| m == machine)
+                || (c.state == "storage" && name.starts_with(other.first))
         });
         *all = stay;
         for name in gone.iter().filter_map(|c| c.names.first()) {
@@ -497,8 +496,7 @@ impl<M: Machine> Containers<M> {
         Ok(all.filter(|(_, c)| c.ours).map(|(name, _)| name).collect())
     }
 
-    /// Every network by name, and whether it is ours. One of the program's other
-    /// name goes: its containers went before.
+    /// Every network by name, and whether it is ours. One of the other name goes.
     fn networks(&mut self, machine: &str) -> Result<BTreeMap<String, bool>, String> {
         let mut all = BTreeMap::new();
         for n in self.listed_networks()? {
@@ -508,8 +506,7 @@ impl<M: Machine> Containers<M> {
                 self.podman(&["network", "rm", &n.name])?;
                 continue;
             }
-            let ours = has(render::words().machine);
-            all.insert(n.name, ours);
+            all.insert(n.name, has(render::words().machine));
         }
         Ok(all)
     }

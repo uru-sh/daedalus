@@ -17,6 +17,7 @@ use crate::core::shared::Shared;
 use crate::core::state::State;
 use crate::link::wire::Policy;
 use crate::link::LinkStatus;
+use crate::node::settings::View as SettingsView;
 
 /// santree's door on the status page: how many connections pipe now, of
 /// how many it serves at once, and the last refusal.
@@ -89,7 +90,7 @@ pub struct StatusDocument {
     pub claude_restart_requested: bool,
     /// The settings this machine may ask the box for, and what became of
     /// the last requests (settings.rs).
-    pub settings: crate::node::settings::View,
+    pub settings: SettingsView,
     /// santree's door (santree.rs); null where there is none (Windows,
     /// the controller).
     pub santree: Option<SantreeDoor>,
@@ -206,7 +207,7 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
         }),
         tray: Tray::default(),
         claude_restart_requested: false,
-        settings: crate::node::settings::View {
+        settings: SettingsView {
             operator_uid: None,
             operator: None,
             ..all.settings
@@ -224,7 +225,7 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
 
 /// The settings as the pages show them (settings.rs `View`), with
 /// `may_change` for the peer asking where there is one.
-pub fn settings_view(shared: &Shared, may_change: Option<bool>) -> crate::node::settings::View {
+pub fn settings_view(shared: &Shared, may_change: Option<bool>) -> SettingsView {
     let linked = shared.link.linked();
     let (kept, pending, failed) = shared.settings.standing();
     #[cfg(unix)]
@@ -239,7 +240,7 @@ pub fn settings_view(shared: &Shared, may_change: Option<bool>) -> crate::node::
         Some(n) => (Some(n.id.clone()), Some(n.fingerprint.clone())),
         None => (None, None),
     };
-    crate::node::settings::View {
+    SettingsView {
         fingerprint_short: fingerprint.as_deref().map(crate::util::short_fingerprint),
         node,
         fingerprint,

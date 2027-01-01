@@ -28,6 +28,8 @@ fn a_key_from_before_the_new_name_works_until_the_next() {
     let (_, ana) = first_owner(&p);
     called::pretend(&called::OLD);
     let old = p.rotate_recovery_key(&ana, PW, 2).unwrap().unwrap();
+    // While it is off, in the old words alone.
+    assert_eq!(TypedKey::readings(&old).len(), 1);
     let signs = TypedKey::made(&old).unwrap().signer();
     called::pretend(&called::NEW);
     assert_ne!(

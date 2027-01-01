@@ -150,6 +150,11 @@ pub trait Machine {
             path.replace('\'', "'\\''")
         )
     }
+    /// Where a folder is, for a person: "in PATH", or what a person calls it
+    /// where that path is no place they can go to.
+    fn where_is(&self, path: &str) -> String {
+        format!("in {path}")
+    }
     /// Where another disk is connected at or in `path`, if one is.
     fn mounted_in(&mut self, _path: &str) -> Option<String> {
         None
@@ -778,6 +783,7 @@ impl<M: Machine> Containers<M> {
                 // An empty one would be taken for what the app kept.
                 continue;
             }
+            self.note_libraries(id, app, &places)?;
             for (name, f) in app.folders.iter().filter(|(_, f)| f.owner == *id) {
                 let at = |e| format!("apps.{id}.folders.{name}: {e}");
                 let found = places::find(&root, &places, id, name, f).map_err(at)?;
@@ -1261,6 +1267,11 @@ impl<M: Machine> Containers<M> {
         let made = self.state.folders.iter();
         let made = made.filter(|(path, made)| made.app == app && path.starts_with(&within));
         for path in made.map(|(path, _)| path.clone()).collect::<Vec<_>>() {
+            if self.state.libraries.contains_key(&path) {
+                self.drop_empty(&path)?;
+                self.save()?;
+                continue;
+            }
             let args = words(&["unshare", "rm", "-rf", "--one-file-system", "--", &path]);
             self.m
                 .podman(&args, None, PULL)

@@ -150,7 +150,8 @@ fn only_b(f: &Fake, at: &str) {
     assert_eq!(folders, ["/d/apps/b/data", "/mnt/films"], "{at}");
     assert_eq!(w.images.len(), 1, "{at}: its image is nobody else's");
     assert!(w.secrets.is_empty() && w.notes.is_empty(), "{at}");
-    assert!(w.places.is_empty(), "{at}");
+    // It is found again where it was.
+    assert_eq!(w.places["a"]["films"].at, "/mnt/films", "{at}");
     assert!(!w.disk.folders.values().any(|made| made.app == "a"), "{at}");
     assert_eq!((&w.disk.removing, &w.disk.previous), (&None, &None), "{at}");
 }
@@ -182,7 +183,11 @@ fn an_app_goes_and_its_data_stays_unless_it_is_said_too() {
     let said = r.remove_app("a", true).unwrap();
     assert!(said.contains("/mnt/films is yours and was not touched"));
     only_b(&f, "later");
-    assert!(r.kept().is_empty() && r.goes("a").is_err());
+    assert!(r.kept().is_empty());
+    // What is left of it is the person's, and it still says where that is.
+    let said = r.goes("a").unwrap();
+    assert!(said.contains("It has no data here."), "{said}");
+    assert!(said.contains("/mnt/films is yours and stays"), "{said}");
     assert!(r.go_back("a", true).is_err());
 }
 

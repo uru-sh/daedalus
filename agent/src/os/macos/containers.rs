@@ -335,6 +335,13 @@ impl Machine for Podman {
         volume(Path::new(path))
     }
 
+    fn where_is(&self, path: &str) -> String {
+        match PathBuf::from(path).starts_with(BASE) {
+            true => "on this Mac, in Daedalus's own room".into(),
+            false => format!("in {path}"),
+        }
+    }
+
     fn off_limits(&self, path: &str) -> Option<String> {
         forbidden(path)
     }

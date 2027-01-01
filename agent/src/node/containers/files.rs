@@ -9,8 +9,10 @@ use daedalus_plan::kept;
 use daedalus_plan::places::Places;
 
 use super::state::Beside;
-use super::{dir, State};
+use super::{dir, Libraries, State};
 use crate::util::{mint_id, write_atomic, Access};
+
+const LIBRARIES: &str = "libraries.json";
 
 pub fn load(dir: &Path) -> Result<State, String> {
     let state = match std::fs::read(dir.join("state.json")) {
@@ -21,7 +23,24 @@ pub fn load(dir: &Path) -> Result<State, String> {
     let (state, keyed) = state.map_err(|e| {
         format!("the record of what runs here cannot be read, so nothing is touched: {e}")
     })?;
-    Ok(beside(dir, state, &keyed))
+    let mut state = beside(dir, state, &keyed);
+    state.libraries = libraries_at(dir)?;
+    Ok(state)
+}
+
+/// Without it a library could be taken for what an app may lose, so one that
+/// cannot be read stops everything, as the record itself does.
+fn libraries_at(dir: &Path) -> Result<Libraries, String> {
+    let path = dir.join(LIBRARIES);
+    let no = |e: String| {
+        let at = path.display();
+        format!("The record of what people brought to their apps ({at}) cannot be read, so nothing is touched: {e}. Bring that file back from a backup.")
+    };
+    match std::fs::read(&path) {
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| no(e.to_string())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Libraries::new()),
+        Err(e) => Err(no(e.to_string())),
+    }
 }
 
 /// `state` with what its second file says. One that cannot be read stops no
@@ -61,6 +80,8 @@ pub(super) fn save_at(dir: &Path, state: &State) -> Result<(), String> {
     let (text, beside) = state.texts().map_err(|e| e.to_string())?;
     let beside_at = dir.join("copies.json");
     std::fs::create_dir_all(dir)
+        // First: no folder is known here before it is known what it is.
+        .and_then(|()| save_libraries(dir, &state.libraries))
         .and_then(|()| match &beside {
             _ if state.unread.is_some() => Ok(()),
             None if !beside_at.exists() => Ok(()),
@@ -69,6 +90,14 @@ pub(super) fn save_at(dir: &Path, state: &State) -> Result<(), String> {
         })
         .and_then(|()| write_atomic(&dir.join("state.json"), &text, Access::Private))
         .map_err(|e| e.to_string())
+}
+
+fn save_libraries(dir: &Path, all: &Libraries) -> std::io::Result<()> {
+    if libraries_at(dir).as_ref() == Ok(all) {
+        return Ok(());
+    }
+    let text = serde_json::to_vec_pretty(all)?;
+    write_atomic(&dir.join(LIBRARIES), &text, Access::Private)
 }
 
 /// What was removed in `dir` stays so when the power goes.

@@ -7,9 +7,11 @@
 //! secrets and their notes, its networks, and its images no other app uses.
 //! An app whose folder the home has no more leaves its data and its secrets,
 //! and nothing else (`forget`).
+//! A library stays where it is, here too (library.rs).
 //! A folder a person picked is not Daedalus's: only the record of where it is
-//! goes. It is written down first, so a cut anywhere is finished at the next
-//! look (`recover`).
+//! goes, and that of a library stays.
+//! It is written down first, so a cut anywhere is finished at the next look
+//! (`recover`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -66,7 +68,8 @@ impl<M: Machine> Containers<M> {
     /// The apps that are gone and whose data is still here.
     pub fn kept(&mut self) -> Vec<String> {
         let mut all: BTreeSet<String> = self.m.with_secrets().into_iter().collect();
-        all.extend(self.state.folders.values().map(|made| made.app.clone()));
+        let made = self.state.folders.values().map(|made| &made.app);
+        all.extend(made.filter(|app| self.state.keeps(app)).cloned());
         all.retain(|app| !self.runs(app));
         all.into_iter().collect()
     }
@@ -92,7 +95,7 @@ impl<M: Machine> Containers<M> {
         }
         self.no_way_back(app)?;
         self.stands(app, std::slice::from_ref(&cache))?;
-        self.clear(&cache)?;
+        self.clear(app, &cache)?;
         self.save()
     }
 
@@ -130,14 +133,19 @@ impl<M: Machine> Containers<M> {
         Ok(())
     }
 
-    /// The bytes an app keeps here, by folder.
+    /// The bytes an app keeps here beside its libraries, by folder.
     fn sizes(&mut self, app: &str) -> Result<Vec<(String, u64)>, String> {
         let mut all = Vec::new();
         for dir in self.own_folders(app)? {
             if self.m.look(&dir) == Look::Nothing {
                 continue;
             }
-            let bytes = self.weigh(&dir, WIPE)?;
+            let mut bytes = self.weigh(&dir, WIPE)?;
+            for path in self.state.libraries_in(app, Some(&dir)) {
+                if self.m.look(&path) != Look::Nothing {
+                    bytes = bytes.saturating_sub(self.weigh(&path, WIPE)?);
+                }
+            }
             all.push((dir, bytes));
         }
         Ok(all)
@@ -151,13 +159,15 @@ impl<M: Machine> Containers<M> {
         let mut said = match sizes.iter().map(|(_, bytes)| bytes).sum::<u64>() {
             _ if sizes.is_empty() => "It has no data here.".to_string(),
             bytes => {
-                let at: Vec<&str> = sizes.iter().map(|(at, _)| at.as_str()).collect();
-                format!("Its data is {} in {}.", room(bytes), at.join(" and "))
+                let mut at: Vec<_> = sizes.iter().map(|(at, _)| self.m.where_is(at)).collect();
+                at.dedup();
+                format!("Its data is {} {}.", room(bytes), at.join(" and "))
             }
         };
         if self.m.with_secrets().iter().any(|a| a == app) {
             said += " It has passwords and keys of its own, which go with its data.";
         }
+        said += &self.libraries_said(app);
         for at in self.picked(app)? {
             said += &format!(" {at} is yours and stays in either case.");
         }
@@ -182,7 +192,8 @@ impl<M: Machine> Containers<M> {
 
     fn here(&mut self, app: &str) -> Result<(), String> {
         self.own_folders(app)?;
-        if self.runs(app) || self.kept().iter().any(|a| a == app) {
+        let has = self.kept().iter().any(|a| a == app);
+        if has || self.runs(app) || !self.state.libraries_in(app, None).is_empty() {
             return Ok(());
         }
         Err(format!("{app} is not on this computer"))
@@ -216,10 +227,11 @@ impl<M: Machine> Containers<M> {
         self.save()?;
         self.finish_removing()?;
         let mut said = if data {
-            format!("{name} is gone, and its data with it.")
+            format!("{name} is gone, and its data with it.") + &self.libraries_said(app)
         } else {
             let [keeps, _] = self.own_folders(app)?;
-            format!("{name} is gone. Its data is in {keeps}: install it again and it is there.")
+            let at = self.m.where_is(&keeps);
+            format!("{name} is gone. Its data is {at}: install it again and it is there.")
         };
         for at in picked {
             said += &format!(" {at} is yours and was not touched.");
@@ -258,9 +270,12 @@ impl<M: Machine> Containers<M> {
         Ok(true)
     }
 
-    /// One of an app's own folders and all in it, gone.
-    fn clear(&mut self, dir: &str) -> Result<(), String> {
+    /// One of an app's own folders and all in it but its libraries, gone.
+    fn clear(&mut self, app: &str, dir: &str) -> Result<(), String> {
         if self.m.look(dir) != Look::Nothing {
+            if self.clear_around(app, dir, WIPE)? {
+                return Ok(());
+            }
             // As the apps' own user, whose files they are: a link an app
             // left in it is removed, and never followed.
             let gone = ["unshare", "rm", "-rf", "--one-file-system", "--", dir];
@@ -301,14 +316,22 @@ impl<M: Machine> Containers<M> {
     pub(super) fn wipe(&mut self, app: &str) -> Result<(), String> {
         let dirs = self.own_folders(app)?;
         self.stands(app, &dirs)?;
-        dirs.iter().try_for_each(|dir| self.clear(dir))?;
+        dirs.iter().try_for_each(|dir| self.clear(app, dir))?;
         self.m
             .forget_secrets(app)
             .map_err(|e| format!("its passwords and keys are not gone: {e}"))?;
         let mut places = self.m.places()?;
-        if places.remove(app).is_some() {
+        let was = places.clone();
+        if let Some(its) = places.get_mut(app) {
+            // Installed again it is looked for there.
+            let libraries = self.state.libraries_in(app, None);
+            its.retain(|_, p| libraries.iter().any(|at| render::overlap(at, &p.at)));
+        }
+        places.retain(|_, its| !its.is_empty());
+        if places != was {
             self.m.save_places(&places)?;
         }
+        self.libraries_stay(app);
         self.state.moved.remove(app);
         self.state.copies.retain(|c| c.app != app);
         self.held.remove(app);

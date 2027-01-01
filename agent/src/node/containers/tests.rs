@@ -23,6 +23,7 @@ mod copies;
 mod goes;
 mod kept;
 pub(crate) mod keyed;
+mod library;
 mod memory;
 #[cfg(target_os = "linux")]
 mod networks;
@@ -353,7 +354,31 @@ fn podman(w: &mut World, args: &[String], env: Option<&str>) -> Result<String, S
             w.folders.remove(path);
             Ok(String::new())
         }
-        ["unshare", "rmdir", "--", _] => Ok(String::new()),
+        ["unshare", "rmdir", "--", path] => {
+            let inside = format!("{path}/");
+            let written = w.data.by.get(path).is_some_and(|by| !by.is_empty());
+            if written || w.folders.keys().any(|f| f.starts_with(&inside)) {
+                return no("directory not empty");
+            }
+            w.folders.remove(path);
+            Ok(String::new())
+        }
+        // What library.rs asks: all in it but what is named.
+        ["unshare", "find", dir, "-xdev", "-mindepth", "1", ref rest @ ..] => {
+            assert!(rest.ends_with(&["rm", "-rf", "--one-file-system", "--", "{}", "+"]));
+            let after = |p: &[&str]| (p[0] == "-path").then(|| p[1].to_string());
+            let all: Vec<_> = rest.windows(2).filter_map(after).collect();
+            let inside = format!("{dir}/");
+            let stays = |f: &String| all.iter().any(|a| render::overlap(a, f));
+            let goes = w
+                .folders
+                .keys()
+                .filter(|f| f.starts_with(&inside) && !stays(f));
+            for path in goes.cloned().collect::<Vec<_>>() {
+                copies::gone(w, &path);
+            }
+            Ok(String::new())
+        }
         ["unshare", "chown", "-h", ids, "--", path] => match w.folders.get_mut(path) {
             Some(owner) => {
                 *owner = ids.into();

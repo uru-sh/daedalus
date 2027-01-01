@@ -71,15 +71,7 @@ export function Begin({
 }
 
 /** The page of Cloudflare is waited for. It comes back by itself to the computer that keeps the home. */
-export function Waiting({
-  to,
-  page,
-  load,
-}: {
-  to: string
-  page: AddressPage
-  load: Has['load']
-}) {
+export function Waiting({ to, page, load }: { to: string; page: AddressPage; load: Has['load'] }) {
   const id = useId()
   const [typed, setTyped] = useState('')
   const { run, busy, error } = useAction()

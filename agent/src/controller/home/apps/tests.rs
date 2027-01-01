@@ -341,7 +341,11 @@ fn an_app_with_an_address_is_open_to_its_key_by_its_own_computer() {
         let there = all.plan_at(id, "studio", None, &[], &no(), Some(&address));
         for (plan, own) in [(here, MACHINE), (there.unwrap(), "studio")] {
             let route = plan.apps[id].route.as_ref().unwrap();
-            assert_eq!((route.name.as_str(), route.who), ("it.example.com", Who::Keyed), "{id}");
+            assert_eq!(
+                (route.name.as_str(), route.who),
+                ("it.example.com", Who::Keyed),
+                "{id}"
+            );
             let door = route.door.as_deref().unwrap_or(own);
             assert_eq!(door, own, "{id}: by its own computer");
         }

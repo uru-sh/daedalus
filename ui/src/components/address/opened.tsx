@@ -1,11 +1,11 @@
 import { type ReactNode, useState } from 'react'
 import type { AddressApp, AddressOpen, AddressPage } from '../../host/controller/generated'
 import { post, type Refused } from '../../lib/browser-sign-in'
-import { SureButton } from '../sure-button'
 import { keyFn } from '../../server/address'
 import { proven, useProof } from '../access/proof'
 import { Copy } from '../copy'
 import { OutIcon } from '../out-icon'
+import { SureButton } from '../sure-button'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 import { CloseIt, CloseSaid, LastVisit, useClose } from './close'
@@ -75,7 +75,7 @@ function ShowKey({ app, onKey }: { app: string; onKey: (key: string) => void }) 
 }
 
 /** What is typed once on each phone and in each browser. The key itself is never drawn. */
-function Phones({
+export function Phones({
   its,
   address,
   page,

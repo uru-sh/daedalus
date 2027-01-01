@@ -6,7 +6,10 @@ import { Check, Copy as CopyIcon, X } from './ui/signs'
 const SAYS = { no: 'Could not copy. Select it instead.', yes: 'Copied' } as const
 
 /** Copies the text it stands beside, and says for a moment how that went. */
-export function Copy({ text, name = text }: {
+export function Copy({
+  text,
+  name = text,
+}: {
   text: string
   /** What it is, where the text is a secret and stays out of the page. */
   name?: string

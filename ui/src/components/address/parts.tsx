@@ -65,11 +65,7 @@ export function Before({ page, load }: { page: AddressPage; load: Has['load'] })
             <p className="m-0">{signIn.mayBeOpen}</p>
             <span className="mt-2.5 flex flex-wrap gap-2">
               <Button asChild size="sm" variant="outline">
-                <a
-                  href="https://dash.cloudflare.com/profile"
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <a href="https://dash.cloudflare.com/profile" target="_blank" rel="noreferrer">
                   Look at Cloudflare
                 </a>
               </Button>

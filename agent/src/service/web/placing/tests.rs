@@ -2,11 +2,11 @@
 //! processes in controller/line/tests/orders.rs.
 use super::*;
 use crate::controller::address::Opened;
-use daedalus_plan::document::Who;
 use crate::controller::placed::not_here;
 use crate::controller::placing::tests::{catalog, with};
 use crate::core::status::StatusDocument;
 use crate::node::containers::{AppsMemory, ContainerApp, ContainersReport};
+use daedalus_plan::document::Who;
 
 fn report(apps: &[&str]) -> ContainersReport {
     let app = |id: &&str| ContainerApp {

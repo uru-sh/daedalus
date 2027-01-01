@@ -6,17 +6,11 @@
   "phone": [
     {
       "says": "Immich, Settings, Advanced, Custom proxy headers.",
-      "values": [
-        { "name": "Name", "value": "{header}" },
-        { "name": "Value", "value": "{key}" }
-      ]
+      "values": [{ "name": "Name", "value": "{header}" }, { "name": "Value", "value": "{key}" }]
     },
     {
       "says": "Immich, Settings, Networking.",
-      "values": [
-        { "name": "At home", "value": "{home}" },
-        { "name": "Away", "value": "{away}" }
-      ]
+      "values": [{ "name": "At home", "value": "{home}" }, { "name": "Away", "value": "{away}" }]
     },
     { "says": "Sign in.", "values": [] }
   ]

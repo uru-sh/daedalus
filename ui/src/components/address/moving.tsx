@@ -1,7 +1,7 @@
 import type { AddressJob } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
-import { SureButton } from '../sure-button'
 import { copyFn } from '../../server/address'
+import { SureButton } from '../sure-button'
 import { Button } from '../ui/button'
 import { Check } from '../ui/signs'
 import { useAction } from '../use-action'
@@ -33,7 +33,9 @@ export function Making({ job, name }: { job: AddressJob; name: string }) {
                   aria-hidden="true"
                   className={cn(
                     'size-2 rounded-full',
-                    i === now ? 'animate-pulse bg-foreground motion-reduce:animate-none' : 'bg-faint',
+                    i === now
+                      ? 'animate-pulse bg-foreground motion-reduce:animate-none'
+                      : 'bg-faint',
                   )}
                 />
               )}

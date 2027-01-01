@@ -386,8 +386,8 @@ fn a_computer_that_stays_says_so_and_why() {
 
 #[test]
 fn none_is_installed_beside_the_service_of_the_other_name() {
-    assert!(may_install_beside(false).is_ok());
-    let e = may_install_beside(true).unwrap_err().to_string();
+    assert!(may_install_beside(true, || false).is_ok());
+    let e = may_install_beside(true, || true).unwrap_err().to_string();
     assert!(e.contains("uninstall it first"), "{e}");
 }
 
@@ -398,4 +398,33 @@ fn whoever_starts_makes_the_link_that_is_missing() {
     fs::rename(w.at("data-old"), w.at("data-new")).unwrap();
     assert_eq!(w.mover(Shutdown::new()).new_turn(), Turn::Work);
     assert_eq!(fs::read_link(w.at("data-old")).unwrap(), w.at("data-new"));
+}
+
+/// Before the release that moves, a record in the new folder is somebody else's: it is
+/// not read. With the switch on the same record is, so this looks at the right place.
+#[test]
+fn nobody_asks_the_new_folder_while_it_is_off() {
+    use super::super::{going_on, holds_updates, my_turn, AT};
+    use crate::called::{both, pretend, pretend_bridge, OLD};
+    let now = daedalus_core::time::unix().as_secs();
+    let w = at(Some(Record {
+        at: now,
+        ..record(Step::Over, false, 0)
+    }));
+    AT.set(Some(Places {
+        old: w.at("data-old"),
+        new: w.at("data-new"),
+        records: w.at("programs-new"),
+        open_blocks: false,
+    }));
+    // Where it waits for its turn it does not wait: it was stopped already.
+    let stop = Shutdown::new();
+    stop.stop();
+    let said = || [my_turn(&stop), !going_on(), !holds_updates()];
+    pretend(&OLD);
+    assert_eq!(said(), [true; 3]);
+    assert!(may_install_beside(both(), || panic!("asked")).is_ok());
+    pretend_bridge(&OLD);
+    assert_eq!(said(), [false; 3]);
+    AT.set(None);
 }

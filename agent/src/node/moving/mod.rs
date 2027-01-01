@@ -72,7 +72,21 @@ fn mover(stop: Shutdown) -> Mover<System> {
     let hands = System {
         rest: crate::node::containers::pause,
     };
-    Mover::new(crate::os::moving::places(), Times::default(), hands, stop)
+    Mover::new(places(), Times::default(), hands, stop)
+}
+
+fn places() -> crate::core::moving::Places {
+    #[cfg(test)]
+    if let Some(p) = AT.with_borrow(Clone::clone) {
+        return p;
+    }
+    crate::os::moving::places()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Where a test has its records: a question asked of them is seen by its answer.
+    static AT: std::cell::RefCell<Option<crate::core::moving::Places>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Not the installed service: a development run, or a server nix built.
@@ -291,16 +305,12 @@ impl Default for Settling {
 /// `install` is for a computer without us, or for one that has us under this name:
 /// two services would take turns.
 pub fn may_install() -> Result<()> {
-    if !both() {
-        return Ok(());
-    }
-    let m = mover(Shutdown::new());
-    may_install_beside(m.others(mine().is_new()))
+    may_install_beside(both(), || mover(Shutdown::new()).others(mine().is_new()))
 }
 
-fn may_install_beside(others: bool) -> Result<()> {
+fn may_install_beside(on: bool, others: impl FnOnce() -> bool) -> Result<()> {
     let (me, other) = (mine(), mine().other());
-    if others {
+    if on && others() {
         bail!(
             "this computer has {} already, which is {} under its other name: uninstall it first",
             other.app,
@@ -314,6 +324,7 @@ fn may_install_beside(others: bool) -> Result<()> {
 /// other program can. Never a person's.
 pub fn verb(args: &[String]) -> Result<()> {
     use crate::os::moving as here;
+    anyhow::ensure!(both(), "this release moves no computer");
     match args {
         [w] if w == "put" => here::put(),
         [w] if w == "off" => here::off(),

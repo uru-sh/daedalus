@@ -1,6 +1,6 @@
 //! The rules one at a time, each on a pretend computer at one step.
 
-use super::super::{answers, not_yet, STEADY};
+use super::super::{answers, holds, may_install_beside, not_yet, stays_for, REST, STEADY};
 use super::*;
 use crate::claude::{ClaudeState, Report, Session};
 use crate::core::facts::Facts;
@@ -300,6 +300,95 @@ fn only_our_own_link_to_our_own_folder_is_taken_for_the_old_one() {
     fs::remove_dir_all(&new).unwrap();
     symlink(&other, &new).unwrap();
     assert!(!our_link(&old, &new, me), "it leads on elsewhere");
+}
+
+/// Somebody's own folder in the new place gets another name, whatever is in it, and the
+/// move goes on.
+#[test]
+fn a_full_folder_of_somebody_in_the_new_place_is_put_aside() {
+    let w = at(Some(record(Step::Handing, false, 0)));
+    fs::create_dir_all(w.at("data-new")).unwrap();
+    fs::write(w.at("data-new/theirs"), "a stranger's").unwrap();
+    w.mover(Shutdown::new())
+        .let_go(&w.record().unwrap())
+        .unwrap();
+    assert_eq!(w.step(), Some(Step::Handed));
+    assert!(w.has("data-new/identity.key") && !w.has("data-new/theirs"));
+    let all = fs::read_dir(&w.0 .0).unwrap().flatten();
+    let aside = all.filter(|e| {
+        e.file_name()
+            .to_string_lossy()
+            .starts_with("data-new.aside-")
+    });
+    let aside: Vec<_> = aside.map(|e| e.path().join("theirs")).collect();
+    assert_eq!(aside.len(), 1);
+    assert_eq!(fs::read_to_string(&aside[0]).unwrap(), "a stranger's");
+}
+
+/// A try that was cut and cannot be begun again leaves nothing behind, keeps how often
+/// it was, and keeps no update away.
+#[test]
+fn what_a_try_leaves_holds_back_no_update() {
+    let w = at(Some(record(Step::Handing, true, 0)));
+    assert!(w.old_works(LONG));
+    w.write("full", "");
+    assert!(!holds(&w.record().unwrap(), 0), "before anything is tidied");
+    let mut m = w.mover(Shutdown::new());
+    m.tidy();
+    let r = w.record().unwrap();
+    assert_eq!((r.step, r.tries), (Step::Gone, 1));
+    assert!(r.why.is_some() && !w.has("unit-new"));
+    assert!(m.begin(crate::VERSION, false).is_err());
+    assert_eq!(w.record().unwrap(), r);
+
+    let hour = REST.as_secs();
+    for (step, now, is) in [
+        (Step::Handing, 9 * hour, true),
+        (Step::Handed, 9 * hour, true),
+        (Step::Over, hour - 1, true),
+        // The old one that cannot be taken away whole is no reason for ever.
+        (Step::Over, hour, false),
+        (Step::Wait, 0, false),
+        (Step::Back, 0, false),
+        (Step::Gone, 0, false),
+    ] {
+        assert_eq!(holds(&record(step, true, 0), now), is, "{step:?} {now}");
+    }
+}
+
+#[test]
+fn a_computer_that_stays_says_so_and_why() {
+    assert_eq!(stays_for(None, None), None);
+    let waits = Some("the disk is almost full".to_string());
+    let said = stays_for(None, waits.clone()).unwrap();
+    assert!(
+        said.contains("Daedalus") && said.contains("the disk is almost full"),
+        "{said}"
+    );
+    let with = |tries, version: &str| Record {
+        why: Some("it was cut".into()),
+        version: version.into(),
+        ..record(Step::Gone, false, tries)
+    };
+    let said = stays_for(Some(&with(1, crate::VERSION)), waits).unwrap();
+    assert!(
+        said.contains("it was cut; the disk is almost full"),
+        "{said}"
+    );
+    let said = stays_for(Some(&with(TRIES, crate::VERSION)), None).unwrap();
+    assert!(
+        said.contains("stays") && said.contains("it was cut"),
+        "{said}"
+    );
+    // Another release begins anew.
+    assert_eq!(stays_for(Some(&with(TRIES, "0.0.1")), None), None);
+}
+
+#[test]
+fn none_is_installed_beside_the_service_of_the_other_name() {
+    assert!(may_install_beside(false).is_ok());
+    let e = may_install_beside(true).unwrap_err().to_string();
+    assert!(e.contains("uninstall it first"), "{e}");
 }
 
 /// Where the rename is not one step with its link, a cut leaves none (Windows).

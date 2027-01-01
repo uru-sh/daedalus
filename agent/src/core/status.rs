@@ -59,6 +59,11 @@ pub struct Tray {
 pub struct StatusDocument {
     pub agent: String,
     pub version: String,
+    /// It stays under its old name, and why (node/moving/). Only the release that moves
+    /// computers says it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub old_name: Option<String>,
     pub hostname: String,
     #[serde(flatten)]
     pub facts: Facts,
@@ -121,6 +126,7 @@ pub fn document(shared: &Shared) -> StatusDocument {
     StatusDocument {
         agent: crate::called::mine().service.into(),
         version: crate::VERSION.into(),
+        old_name: crate::node::moving::stays(),
         hostname: crate::core::facts::hostname(),
         facts: shared.facts.clone(),
         uptime_secs: shared.started.elapsed().as_secs(),
@@ -178,6 +184,7 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
     StatusDocument {
         agent: all.agent,
         version: all.version,
+        old_name: all.old_name,
         hostname: all.hostname,
         facts: Facts {
             cpu: String::new(),

@@ -156,16 +156,22 @@ pub fn clean() -> Result<()> {
     session_file(&NEW)?;
     // One whose account is gone has none.
     if let Some(u) = session_user().filter(|u| uid_of(&u.user).is_ok()) {
+        // A session that does not start is theirs to start: it does not keep the old
+        // service here, which the rest of this takes away.
+        let tried = |r: Result<String>| {
+            if let Err(e) = r {
+                eprintln!("moving: the session of {}: {e:#}", u.user);
+            }
+        };
         let ask = |args: &[&str]| user_systemctl(&u.user, u.uid, args);
         // Theirs may be off: it is what begins the session, at each start.
         if !manager_socket(u.uid).exists() {
-            systemctl(&["start", &format!("user@{}.service", u.uid)])
-                .with_context(|| format!("the session of {}", u.user))?;
+            tried(systemctl(&["start", &format!("user@{}.service", u.uid)]));
         }
         let _ = ask(&["disable", "--now", &session_unit_of(&OLD)]);
-        ask(&["daemon-reload"])?;
-        ask(&["enable", &session_unit_of(&NEW)])?;
-        ask(&["restart", &session_unit_of(&NEW)])?;
+        tried(ask(&["daemon-reload"]));
+        tried(ask(&["enable", &session_unit_of(&NEW)]));
+        tried(ask(&["restart", &session_unit_of(&NEW)]));
     }
     power_cut();
     app_entries(&NEW)?;

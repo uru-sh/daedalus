@@ -303,7 +303,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         let running = running_version();
         let refused = shared.state.get().rolled_back.map(|r| r.version);
         let probation = shared.state.get().probation;
-        let moving = crate::node::moving::going_on();
+        let moving = crate::node::moving::holds_updates();
         let off = cfg.self_update_off();
         let asked = shared.update.take_apply();
 
@@ -471,7 +471,7 @@ fn install_kept(
         store,
         now,
         Binaries {
-            moving: crate::node::moving::going_on(),
+            moving: crate::node::moving::holds_updates(),
             swap_in: || swap_in(&staged),
             installed_version,
             roll_back,
@@ -490,7 +490,7 @@ pub fn install(rel: &Release, store: &StateStore, now: &str) -> anyhow::Result<(
         store,
         now,
         Binaries {
-            moving: crate::node::moving::going_on(),
+            moving: crate::node::moving::holds_updates(),
             swap_in: || swap_in(&staged),
             installed_version,
             roll_back,

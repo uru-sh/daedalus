@@ -255,7 +255,8 @@ impl<H: Hands> Mover<H> {
             Err(e) => Err(e),
         };
         if let Err(e) = said {
-            self.take_away(&r);
+            let why = Some(format!("{e:#}"));
+            self.take_away(&Record { why, ..r }, true);
             return Err(e);
         }
         self.keep(&r, Step::Handing)?;
@@ -296,7 +297,7 @@ impl<H: Hands> Mover<H> {
             let next = match r.step {
                 Step::Wait | Step::Gone => return Turn::Work,
                 Step::Back => {
-                    self.take_away(&r);
+                    self.take_away(&r, true);
                     return Turn::Work;
                 }
                 Step::Handing if r.begun => self.again(&r, "it was cut".into()),
@@ -360,7 +361,7 @@ impl<H: Hands> Mover<H> {
         Ok(())
     }
 
-    fn let_go(&mut self, r: &Record) -> Result<()> {
+    pub(super) fn let_go(&mut self, r: &Record) -> Result<()> {
         let mut lock = Some(self.own_lock()?);
         let rested = self.hands.rest();
         rested.map_err(|e| anyhow::anyhow!("the apps did not stop: {e}"))?;
@@ -469,16 +470,18 @@ impl<H: Hands> Mover<H> {
     }
 
     /// While this one works: what a try left. Met at work with the turn given away,
-    /// this one could not write that it took it back.
+    /// this one could not write that it took it back. A hand-over that was cut is
+    /// counted already.
     pub fn tidy(&mut self) {
-        let left = |r: &Record| matches!(r.step, Step::Back | Step::Handing | Step::Handed);
+        let left = |r: &Record| !matches!(r.step, Step::Gone | Step::Over);
         if let Some(r) = self.record().filter(left) {
-            self.take_away(&r);
+            self.take_away(&r, r.step != Step::Wait);
         }
     }
 
-    /// Nothing of the new one is left but how often it was tried.
-    fn take_away(&mut self, r: &Record) {
+    /// Nothing of the new one is left but how often it was tried, this time with it
+    /// where `counts`.
+    fn take_away(&mut self, r: &Record, counts: bool) {
         // Said first: it is not to work, whatever becomes of the rest.
         let said = self.keep(r, Step::Back);
         power_cut();
@@ -487,7 +490,7 @@ impl<H: Hands> Mover<H> {
             power_cut();
             self.forget_answer()?;
             let r = Record {
-                tries: r.tries + 1,
+                tries: r.tries + u32::from(counts),
                 begun: false,
                 ..r
             };

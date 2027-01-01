@@ -53,17 +53,17 @@ use crate::core::shared::Shared;
 use crate::core::status::StatusDocument;
 use crate::ipc::local::LocalRequest;
 use crate::link::wire::Policy;
+use crate::node::moving::going_on;
 use crate::tools::{Door, Keeper, Setup, ToolsAnswer, ToolsReport};
 use crate::VERSION;
 
 /// How often the page is read and the report sent.
 pub const POLL: Duration = Duration::from_secs(5);
 
-/// The service is another version, and this program is to leave for that one. Not
-/// while the computer goes to its new name: the program of the same name is still
-/// this one.
-fn replaces_this(page: &StatusDocument) -> bool {
-    page.replaces_this() && !crate::node::moving::going_on()
+/// The service is another version, and this program is to leave for that one. Not while
+/// the computer goes to its new name: the program of the same name is still this one.
+fn replaces_this(page: &StatusDocument, moving: bool) -> bool {
+    page.replaces_this() && !moving
 }
 
 /// What one `tick` did.
@@ -370,7 +370,7 @@ impl Backing for Session {
             return Tick::Idle;
         }
         let page = self.link.page();
-        if page.as_ref().is_some_and(replaces_this) {
+        if page.as_ref().is_some_and(|p| replaces_this(p, going_on())) {
             return Tick::VersionChanged;
         }
         let mut report = self.sup.report();
@@ -612,7 +612,7 @@ impl Backing for Watcher {
         self.next_poll = Instant::now() + POLL;
         let page = read_page();
         if let Some(p) = &page {
-            if replaces_this(p) {
+            if replaces_this(p, going_on()) {
                 return Tick::VersionChanged;
             }
             self.wanted = p.policy.claude_remote_control;
@@ -796,6 +796,9 @@ mod tests {
         // An older service: the tray stays, rather than relaunching itself
         // onto the same binary over and over.
         assert!(!page("0.0.1", false).replaces_this());
+        // While the computer goes to its new name this program stays for it.
+        let newer = page("999.0.0", false);
+        assert!(replaces_this(&newer, false) && !replaces_this(&newer, true));
     }
 
     #[test]

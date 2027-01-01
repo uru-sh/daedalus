@@ -8,7 +8,7 @@
 use daedalus_agent::util::Shutdown;
 
 use anyhow::{bail, Context, Result};
-use daedalus_agent::called::{OLD, ON};
+use daedalus_agent::called::OLD;
 use daedalus_agent::core::{config, role};
 use daedalus_agent::ipc::local::LocalRequest;
 use daedalus_agent::node::update;
@@ -29,13 +29,6 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let verb = args.first().map(String::as_str).unwrap_or("help");
     let rest = &args[args.len().min(1)..];
-
-    // Under the new name it would look for a computer nobody moved there.
-    let early = me() != OLD.service && !ON;
-    if early && !["version", "--version", "-V"].contains(&verb) {
-        eprintln!("this release does not go by the name {} yet", me());
-        std::process::exit(2);
-    }
 
     let outcome = match verb {
         "install" => install(rest),
@@ -675,6 +668,9 @@ fn status_cmd() -> Result<()> {
     let doc: daedalus_agent::core::status::StatusDocument =
         daedalus_agent::ipc::local::call(&LocalRequest::Status)?;
     println!("{}", serde_json::to_string_pretty(&doc)?);
+    if let Some(said) = &doc.old_name {
+        eprintln!("\n{said}");
+    }
     let Some(link) = doc.controller else {
         return Ok(());
     };

@@ -17,19 +17,20 @@ mod tests;
 use steps::{Mover, Times, Turn};
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
 
-use crate::called::mine;
+use crate::called::{both, mine, NEW, OLD};
 use crate::core::config::Config;
 use crate::core::paths;
 use crate::core::shared::Shared;
 use crate::link::LinkKeys;
 
 use crate::os::moving::System;
-use crate::util::Shutdown;
-use steps::{Step, TRIES};
+use crate::util::{LockExt, Shutdown};
+use steps::{Record, Step, TRIES};
 
 pub use crate::called::ON;
 
@@ -85,7 +86,7 @@ fn elsewhere() -> bool {
 /// path before, because the folder may get its name here. False when it was
 /// stopped before its turn came.
 pub fn my_turn(stop: &Shutdown) -> bool {
-    if elsewhere() {
+    if !both() || elsewhere() {
         return true;
     }
     let mut m = mover(stop.clone());
@@ -99,7 +100,7 @@ pub fn my_turn(stop: &Shutdown) -> bool {
 
 /// How long until this version may be tried: it was, and did not work. None once
 /// it was tried as often as it is.
-fn rest_of(r: Option<&steps::Record>, now: u64) -> Option<Duration> {
+fn rest_of(r: Option<&Record>, now: u64) -> Option<Duration> {
     match r.filter(|r| r.version == crate::VERSION) {
         Some(r) if r.tries >= TRIES => None,
         Some(r) if r.tries > 0 => {
@@ -109,10 +110,15 @@ fn rest_of(r: Option<&steps::Record>, now: u64) -> Option<Duration> {
     }
 }
 
-/// How long until this is asked again, where it is not to begin now.
-fn not_yet(r: Option<&steps::Record>, home: bool, shared: &Shared, now: u64) -> Option<Duration> {
+/// How long until this is asked again, where it is not to begin now, and why not.
+fn not_yet(
+    r: Option<&Record>,
+    home: bool,
+    shared: &Shared,
+    now: u64,
+) -> Option<(Duration, &'static str)> {
     let Some(rest) = rest_of(r, now) else {
-        return Some(Duration::MAX);
+        return Some((Duration::MAX, ""));
     };
     // What it goes back to is this version, once that has proved itself; and what
     // the new one is to reach is a home that this one does.
@@ -121,7 +127,14 @@ fn not_yet(r: Option<&steps::Record>, home: bool, shared: &Shared, now: u64) -> 
     // A GitHub build outlives a service, but not the change of its job's name; and a
     // Mac's Claude sessions end with its window.
     let works = shared.runners.works() || shared.claude.works();
-    (!rest.is_zero() || !proved || !linked || works).then(|| rest.max(LOOK))
+    let why = match () {
+        _ if !rest.is_zero() => "it is tried again in an hour",
+        _ if !proved => "this version is still being tried here",
+        _ if !linked => "your home does not answer it",
+        _ if works => "a build or a Claude session is at work",
+        _ => return None,
+    };
+    Some((rest.max(LOOK), why))
 }
 
 /// The old one's side while it works, in the updater's loop, so that never both
@@ -141,23 +154,79 @@ pub fn go(cfg: &Config, shared: &Shared) -> Result<(), Duration> {
     }
     let home = LinkKeys::of(cfg).paired() || shared.link.keys().0.paired();
     let now = daedalus_core::time::unix().as_secs();
-    if let Some(again) = not_yet(m.record().as_ref(), home, shared, now) {
+    if let Some((again, why)) = not_yet(m.record().as_ref(), home, shared, now) {
+        *WAITS.lock_ok() = Some(why.into());
         return Err(again);
     }
     match m.begin(crate::VERSION, home) {
         Ok(()) => Ok(()),
         Err(e) => {
             tracing::warn!(error = %format!("{e:#}"), "this computer stays under its old name");
+            *WAITS.lock_ok() = Some(format!("{e:#}"));
             Err(REST)
         }
     }
 }
 
-/// A move is going on: the version stays what it is (update/), and nobody takes the
-/// new service for an update (session.rs).
+/// A move is going on, and nobody takes the new service for an update (session.rs).
 pub fn going_on() -> bool {
-    let step = mover(Shutdown::new()).record().map(|r| r.step);
-    step.is_some_and(|s| s != Step::Gone)
+    both()
+        && mover(Shutdown::new())
+            .record()
+            .is_some_and(|r| r.step != Step::Gone)
+}
+
+/// The version stays what it is (update/): the two programs know each other's steps.
+pub fn holds_updates() -> bool {
+    let now = daedalus_core::time::unix().as_secs();
+    both()
+        && mover(Shutdown::new())
+            .record()
+            .is_some_and(|r| holds(&r, now))
+}
+
+/// Only while the one hands over to the other. What a try left behind, and an old
+/// one that is not all gone after an hour, keep no update away.
+fn holds(r: &Record, now: u64) -> bool {
+    match r.step {
+        Step::Handing | Step::Handed => true,
+        Step::Over => now.saturating_sub(r.at) < REST.as_secs(),
+        Step::Wait | Step::Back | Step::Gone => false,
+    }
+}
+
+/// Why the last look did not begin a move.
+static WAITS: Mutex<Option<String>> = Mutex::new(None);
+
+/// For a person: that this computer still goes by its old name, and why. None where
+/// there is nothing to go to.
+pub fn stays() -> Option<String> {
+    if !ON || mine().is_new() || elsewhere() {
+        return None;
+    }
+    let waits = WAITS.lock_ok().clone();
+    stays_for(mover(Shutdown::new()).record().as_ref(), waits)
+}
+
+fn stays_for(r: Option<&Record>, waits: Option<String>) -> Option<String> {
+    let r = r.filter(|r| r.version == crate::VERSION && r.tries > 0);
+    let why = r.and_then(|r| r.why.clone());
+    let (old, new) = (OLD.app, NEW.app);
+    if r.is_some_and(|r| r.tries >= TRIES) {
+        let why = why.unwrap_or_else(|| "nothing says why".into());
+        return Some(format!(
+            "This computer stays under its old name, {old}. Going to {new} did not work \
+             {TRIES} times: {why}. All else works as before, and updates still come."
+        ));
+    }
+    let why: Vec<_> = why.into_iter().chain(waits).collect();
+    (!why.is_empty()).then(|| {
+        format!(
+            "This computer still goes by its old name, {old}. It goes to {new} by itself once \
+             it can: {}.",
+            why.join("; ")
+        )
+    })
 }
 
 /// Whether the new one may say that it works: it answers here for a while, and its
@@ -222,9 +291,16 @@ impl Default for Settling {
 /// `install` is for a computer without us, or for one that has us under this name:
 /// two services would take turns.
 pub fn may_install() -> Result<()> {
+    if !both() {
+        return Ok(());
+    }
     let m = mover(Shutdown::new());
+    may_install_beside(m.others(mine().is_new()))
+}
+
+fn may_install_beside(others: bool) -> Result<()> {
     let (me, other) = (mine(), mine().other());
-    if m.others(me.is_new()) {
+    if others {
         bail!(
             "this computer has {} already, which is {} under its other name: uninstall it first",
             other.app,

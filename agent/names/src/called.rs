@@ -69,6 +69,22 @@ impl Called {
     }
 }
 
+/// Whether the new names mean anything here yet. Until then what somebody else calls
+/// `uru` is theirs, and nothing said in the new words is believed.
+pub fn both() -> bool {
+    #[cfg(feature = "testing")]
+    if let Some(c) = PRETENDED.get() {
+        return c.is_new() || BRIDGE.get();
+    }
+    ON
+}
+
+/// The names to look for on a computer: whoever takes something away by its name
+/// asks here.
+pub fn here() -> &'static [&'static Called] {
+    &BOTH[..if both() { 2 } else { 1 }]
+}
+
 /// By the name of a program or an app: `uru`, `uru.new` while it is asked its
 /// version, `Uru.app.zip`.
 pub fn by(file: &Path) -> &'static Called {
@@ -84,11 +100,15 @@ pub fn by(file: &Path) -> &'static Called {
     }
 }
 
-/// This program's. Read once: an update moves its file.
+/// This program's: the old one until `ON`, whatever somebody calls the file. Read
+/// once: an update moves it.
 pub fn mine() -> &'static Called {
     #[cfg(feature = "testing")]
     if let Some(c) = PRETENDED.get() {
         return c;
+    }
+    if !ON {
+        return &OLD;
     }
     static MINE: OnceLock<&Called> = OnceLock::new();
     // The old command stays, as a link to the new program, and a Mac names the link.
@@ -99,12 +119,21 @@ pub fn mine() -> &'static Called {
 #[cfg(feature = "testing")]
 thread_local! {
     static PRETENDED: std::cell::Cell<Option<&'static Called>> = const { std::cell::Cell::new(None) };
+    static BRIDGE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// A test's thread is this one from here on.
 #[cfg(feature = "testing")]
 pub fn pretend(c: &'static Called) {
     PRETENDED.set(Some(c));
+    BRIDGE.set(false);
+}
+
+/// As `pretend`, in the release that is the bridge: `both()`, whichever this is.
+#[cfg(feature = "testing")]
+pub fn pretend_bridge(c: &'static Called) {
+    pretend(c);
+    BRIDGE.set(true);
 }
 
 #[cfg(test)]
@@ -132,5 +161,12 @@ mod tests {
         ] {
             assert_eq!(by(Path::new(exe)), &OLD, "{exe}");
         }
+    }
+
+    #[test]
+    fn the_new_names_mean_nothing_until_it_is_on() {
+        assert_eq!((both(), here().len()), (ON, 1 + usize::from(ON)));
+        assert_eq!(mine(), &OLD);
+        assert_eq!(here()[0], &OLD);
     }
 }

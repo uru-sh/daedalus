@@ -61,9 +61,6 @@ async fn with_store<T: Send + 'static>(
         let mut slot = STORE.lock().map_err(|_| ())?;
         if slot.is_none() {
             *slot = Some(Store::open(&file).map_err(|_| ())?);
-            if let Some(Err(e)) = path(WITNESS).map(|w| witness::renew(&w)) {
-                tracing::error!(error = %format!("{e:#}"), "the revoked tokens' file is as it was");
-            }
         }
         let reply = f(slot.as_mut().ok_or(())?);
         if reply.is_err() {

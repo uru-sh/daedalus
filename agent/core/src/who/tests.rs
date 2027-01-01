@@ -281,62 +281,44 @@ fn a_chain_that_only_names_the_trusted_key_is_not_believed() {
     assert!(home().words().is_some());
 }
 
-/// Under the new name the home signs the same again, and every computer that
-/// holds the old one takes it, without joining anew.
+/// The same home, key, members and number in the other set of words: it reads, and it
+/// follows from nothing that is held, whichever of the two that is.
 #[test]
-fn the_home_begins_again_under_its_new_name_with_the_same_keys() {
-    let old = home();
-    let new = old.renewed(&key(1), NOW).unwrap().unwrap();
-    let read = Who::read(&new.text()).unwrap();
-    assert_eq!(read, new);
-    assert_eq!(
-        (new.holder(), new.recovery()),
-        (old.holder(), old.recovery())
-    );
-    assert_eq!(new.members(), old.members());
-    assert!(new.renews(&old) && !old.renews(&new));
-    // The old one, said again, stands over nothing; nor is it done twice.
-    assert!(!old.beats(&new) && !old.restores(&new) && !new.beats(&old));
-    assert!(new.renewed(&key(1), NOW).unwrap().is_none());
-    // A computer that was off meanwhile takes what came after as well.
-    let on = named(&new, 1, 101, NOW + 9);
-    assert!(on.renews(&old) && on.beats(&new));
-    let other = recovered(&on, 101, 2, 102, NOW + 20);
-    assert!(other.renews(&old));
-    // Who has nothing yet believes it for the key it trusts, and a meeting server too.
-    assert!(new.follows(&digest(&public(&key(1)))));
+fn a_chain_is_in_one_set_of_words_and_follows_from_none_in_the_other() {
+    let begin = |labels, now| Who::begin_under(labels, &key(1), members(&[11]), now).unwrap();
+    let on = |who: &Who, now| {
+        let who = named(who, 1, 101, now);
+        who.with_members(&key(1), members(&[12]), now + 1).unwrap()
+    };
+    let lists = [
+        (begin(&OLD, NOW), begin(&NEW, NOW + 99)),
+        (begin(&NEW, NOW), begin(&OLD, NOW + 99)),
+    ];
+    for (held, other) in lists {
+        for held in [held.clone(), on(&held, NOW + 1)] {
+            for other in [other.clone(), on(&other, NOW + 200)] {
+                assert_eq!(Who::read(&other.text()).unwrap(), other);
+                assert_ne!(other.is_new(), held.is_new());
+                assert!(!other.beats(&held) && !other.restores(&held));
+                // Nor does the list of one stand under a word of the other's.
+                let mut whole = held.whole.clone();
+                whole.list = other.whole.list.clone();
+                let mixed = Who::read(&serde_json::to_string(&whole).unwrap());
+                assert!(held.is_first() || mixed.is_err());
+            }
+            let goes_on = on(&held, NOW + 300);
+            assert!(goes_on.is_new() == held.is_new() && goes_on.beats(&held));
+        }
+    }
+    // A home that lost its list and has a new key since: back in the same words alone.
+    for (labels, other) in [(&OLD, &NEW), (&NEW, &OLD)] {
+        let moved = begin(labels, NOW).with_word(By::Holder, &key(1), &key(2), None, NOW + 1);
+        let again = |l| Who::begin_under(l, &key(2), vec![], NOW).unwrap();
+        let moved = moved.unwrap();
+        assert!(moved.restores(&again(labels)) && !moved.restores(&again(other)));
+    }
+    // A meeting server sees which it is.
+    let new = on(&begin(&NEW, NOW), NOW + 1);
     let words = Words::read(new.words().unwrap().as_bytes(), |k| *k == public(&key(1)));
-    assert_eq!(words.unwrap().holder(), public(&key(1)));
-}
-
-#[test]
-fn nobody_else_begins_a_home_again() {
-    let old = home();
-    // Another key, or this one without the recovery key that stands over it.
-    let theirs = Who::begin(&key(9), members(&[11, 12]), NOW + 99).unwrap();
-    let theirs = theirs.renewed(&key(9), NOW).unwrap().unwrap();
-    assert!(!theirs.renews(&old));
-    let alone = Who::begin_under(&NEW, &key(1), members(&[11]), NOW + 99).unwrap();
-    assert!(!alone.renews(&old));
-    assert!(!named(&alone, 1, 66, NOW + 99).renews(&old));
-    // A stranger who knows its public recovery key, which is in every list.
-    let theirs = theirs
-        .with_word(By::Holder, &key(9), &key(9), old.recovery(), NOW + 99)
-        .unwrap();
-    assert!(old.recovery().is_some() && theirs.recovery() == old.recovery());
-    assert!(!theirs.renews(&old));
-    // One of before what this computer holds.
-    let late = old
-        .with_members(&key(1), members(&[12]), NOW + 999)
-        .unwrap();
-    assert!(!old.renewed(&key(1), NOW).unwrap().unwrap().renews(&late));
-    // The words of one name do not pass for the other's.
-    let mut whole = old.whole.clone();
-    whole.list = old.renewed(&key(1), NOW).unwrap().unwrap().whole.list;
-    assert!(Who::read(&serde_json::to_string(&whole).unwrap()).is_err());
-    // A home whose key was changed keeps its words: they lead on from the first.
-    let moved = old
-        .with_word(By::Holder, &key(1), &key(2), old.recovery(), NOW + 5)
-        .unwrap();
-    assert!(moved.renewed(&key(2), NOW + 6).unwrap().is_none());
+    assert!(words.unwrap().is_new());
 }

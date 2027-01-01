@@ -61,7 +61,7 @@ pub(super) fn new_record(
 /// the same one, or the words of who belongs lead there (controller/who.rs).
 fn ours(then: &[u8; 32], now: &[u8; 32]) -> bool {
     then == now || {
-        let who = crate::who::load_home(&crate::core::paths::data_dir());
+        let who = crate::who::load(&crate::core::paths::data_dir());
         who.is_ok_and(|who| who.is_some_and(|who| who.leads(then, now)))
     }
 }

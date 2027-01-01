@@ -57,9 +57,9 @@ fn recovery_key() -> String {
 /// kept, printed or logged: only what is made of it is.
 ///
 /// What is made of it has the name of the program that made it in it, and nothing
-/// on the paper says which that was. So a typed one is read both ways, and the
-/// caller looks for the one that is known here. A key of the old name works until
-/// its owner makes another.
+/// on the paper says which that was. So a typed one is read both ways, once there
+/// are two, and the caller looks for the one that is known here. A key of the old
+/// name works until its owner makes another.
 pub struct TypedKey {
     text: zeroize::Zeroizing<String>,
     of: &'static str,
@@ -75,7 +75,8 @@ impl TypedKey {
             let text = text.clone()?.into();
             Some(Self { text, of })
         };
-        NAMES.into_iter().filter_map(of).collect()
+        let known = &NAMES[..daedalus_names::called::here().len()];
+        known.iter().filter_map(|n| of(*n)).collect()
     }
     /// One this program has just made.
     pub fn made(key: &str) -> Option<Self> {

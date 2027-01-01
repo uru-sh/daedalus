@@ -104,14 +104,14 @@ impl NodeWho {
     /// Takes what `text` says if this computer, which trusts the key of
     /// digest `pin`, is to believe it. True when it is kept now.
     pub fn take(&self, pin: &[u8; 32], text: &str) -> Result<bool> {
-        let new = Who::read(text)?;
+        let new = who::read(text)?;
         let mut now = self.now.lock_ok();
         match &now.held {
             Some(held) if *held == new => return Ok(false),
             Some(held) => {
                 // Or the home lost its own, began again, and has it back.
                 let back = new.restores(held) && new.number() > held.number();
-                if !new.beats(held) && !back && !new.renews(held) {
+                if !new.beats(held) && !back {
                     tracing::warn!("who belongs: an older or a foreign list was not taken");
                     return Ok(false);
                 }

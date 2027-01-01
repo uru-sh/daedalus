@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 pub use daedalus_core::who::{By, Kind, Member, Who};
 use daedalus_core::who::{Labels, NEW, OLD};
 use serde::{Deserialize, Serialize};
@@ -15,9 +15,6 @@ use serde::{Deserialize, Serialize};
 use crate::util::{write_atomic, Access};
 
 pub const FILE: &str = "who.json";
-/// The home's own, once it goes by its new name. The other stays as it was: a home
-/// that goes back to the program before finds it, in the words that one reads.
-pub const NEW_FILE: &str = "who-uru.json";
 
 /// The link's `who`: what a computer holds, if anything.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,43 +36,35 @@ pub struct Told {
 /// None where there is no file. A damaged one is an error: what it said is
 /// not known, and that is not the same as nothing.
 pub fn load(dir: &Path) -> Result<Option<Who>> {
-    load_file(dir, FILE)
-}
-
-/// The home's own.
-pub fn load_home(dir: &Path) -> Result<Option<Who>> {
-    if crate::called::mine().is_new() && dir.join(NEW_FILE).exists() {
-        return load_file(dir, NEW_FILE);
-    }
-    load(dir)
-}
-
-fn load_file(dir: &Path, file: &str) -> Result<Option<Who>> {
-    match std::fs::read_to_string(dir.join(file)) {
-        Ok(text) => Who::read(&text)
+    match std::fs::read_to_string(dir.join(FILE)) {
+        Ok(text) => read(&text)
             .map(Some)
-            .with_context(|| format!("{file} is damaged")),
+            .with_context(|| format!("{FILE} is damaged")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e).with_context(|| format!("reading {file}")),
+        Err(e) => Err(e).with_context(|| format!("reading {FILE}")),
     }
+}
+
+/// Every list that comes from a file or a line. One in the new words is nobody's
+/// before the release that knows them.
+pub fn read(text: &str) -> Result<Who> {
+    let who = Who::read(text)?;
+    ensure!(
+        !who.is_new() || crate::called::both(),
+        "a list in words of a later release"
+    );
+    Ok(who)
 }
 
 pub fn keep(dir: &Path, who: &Who) -> Result<()> {
-    keep_file(dir, FILE, who)
+    write_atomic(&dir.join(FILE), who.text().as_bytes(), Access::Private)
+        .with_context(|| format!("keeping {FILE}"))
 }
 
-pub fn keep_home(dir: &Path, who: &Who) -> Result<()> {
-    keep_file(dir, if who.is_new() { NEW_FILE } else { FILE }, who)
-}
-
-fn keep_file(dir: &Path, file: &str, who: &Who) -> Result<()> {
-    write_atomic(&dir.join(file), who.text().as_bytes(), Access::Private)
-        .with_context(|| format!("keeping {file}"))
-}
-
-/// What a home that begins its list signs it with: its program's name.
-pub fn labels() -> &'static Labels {
-    match crate::called::mine().is_new() {
+/// What a home that begins its list signs it with. `new`: its computers hold one in
+/// the new words, or nobody holds any.
+pub fn labels(new: bool) -> &'static Labels {
+    match new && crate::called::both() {
         true => &NEW,
         false => &OLD,
     }

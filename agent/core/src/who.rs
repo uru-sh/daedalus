@@ -18,9 +18,10 @@
 //!
 //! Only public keys are in here: no names, no addresses, no secret.
 //!
-//! **Under two names** (`Labels`): what is signed says which program it is of.
-//! The home signs its own again under the new one, once (`renewed`), and a
-//! computer takes that in the place of the old one (`renews`).
+//! **Two sets of words** (`Labels`): a home that began as Daedalus signs in the
+//! old ones for its whole life, one that began as Uru in the new ones. A chain is
+//! in one set from its first word to its last, so one in the other set follows
+//! from nothing that is held. The old ones go once no home is left in them (16.14).
 
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -248,6 +249,10 @@ impl Words {
     pub fn holder(&self) -> [u8; 32] {
         self.heads[self.heads.len() - 1].holder
     }
+    /// As `Who::is_new`.
+    pub fn is_new(&self) -> bool {
+        *self.heads[0].labels == NEW
+    }
     /// As `Who::beats`.
     pub fn beats(&self, ours: &Self) -> bool {
         over(&self.heads, &ours.heads) == Some(true)
@@ -446,46 +451,15 @@ impl Who {
     /// `ours` has no word yet and the same holder signs both. Its key could
     /// have signed any word here itself, so nobody gains by it.
     pub fn restores(&self, ours: &Self) -> bool {
-        self.whole.origin != ours.whole.origin && ours.is_first() && self.holder() == ours.holder()
+        self.whole.origin != ours.whole.origin
+            && self.is_new() == ours.is_new()
+            && ours.is_first()
+            && self.holder() == ours.holder()
     }
 
-    /// The same home under the new labels: its key, its recovery key, its members.
-    /// None where there is nothing to do; and never of a home whose key was
-    /// changed, because whoever trusts its first key needs the words that lead on
-    /// from there.
-    pub fn renewed(&self, home: &Identity, now: u64) -> Result<Option<Self>> {
-        if self.is_new() || self.whole.origin.0 != self.holder() {
-            return Ok(None);
-        }
-        let now = after(self.list.number, now)?;
-        let begun = Self::begin_under(&NEW, home, self.list.members.clone(), now)?;
-        match self.recovery() {
-            None => Ok(Some(begun)),
-            key => begun.with_word(By::Holder, home, home, key, now).map(Some),
-        }
-    }
-
-    /// Whether this one is `ours` under the new labels (`renewed`), or came after
-    /// that: the same key began it, and with the same recovery key over it. So a
-    /// thief of the first cannot get rid of the second this way.
-    pub fn renews(&self, ours: &Self) -> bool {
-        let first = self.heads.get(1).and_then(|h| h.recovery);
-        self.is_new()
-            && !ours.is_new()
-            && self.whole.origin == ours.whole.origin
-            && ours.holder() == ours.whole.origin.0
-            && (ours.recovery().is_none() || first == ours.recovery())
-            && self.list.number > ours.list.number
-    }
     /// Whether it is under the new labels.
     pub fn is_new(&self) -> bool {
         *self.head().labels == NEW
-    }
-
-    /// The number of the last word, which only rises, as the time does: of one home's
-    /// two chains the one with the higher was spoken in last. 0 before the first.
-    pub fn last_word(&self) -> u64 {
-        self.head().number
     }
 
     /// The digest of the whole, to say which one a computer holds.

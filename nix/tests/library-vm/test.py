@@ -159,8 +159,8 @@ def another_disk():
         assert "GB left on this disk" in films(r)["says"]
         m.succeed("fallocate -l $(( $(stat -f --format='%a*%S' /mnt/films) - 1024*1024*1024 )) /mnt/films/more")
         r = until(m, lambda r: films(r)["room"] == "last")
-        # To the last byte, by the app itself.
-        said = m.execute(podman("exec daedalus-shelf.shelf sh -c 'dd if=/dev/zero of=/films/two bs=1M' 2>&1"))[1]
+        # To the last byte, by the app itself, in pieces its small memory holds.
+        said = m.execute(podman("exec daedalus-shelf.shelf sh -c 'dd if=/dev/zero of=/films/two bs=16k' 2>&1"))[1]
         assert "No space left" in said, said
         m.succeed(f"grep -qx 'a film' {AT}/one")
         inside(m, "rm /films/two")

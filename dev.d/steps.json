@@ -75,7 +75,7 @@
   { "name": "nix-fingerprints", "set": "nix", "when": "fast", "needs": "nix", "run": "bad=0; bash dev.d/guards.sh fingerprints || bad=1; nix build --keep-going --no-link .#pages.pnpmDeps .#session-host.cargoDeps || bad=1; exit $bad" },
   { "name": "nix-programs", "set": "nix", "when": "all", "needs": "nix", "run": "nix build --no-link --print-build-logs .#checks.x86_64-linux.agent-scripts .#checks.x86_64-linux.enrollment .#checks.x86_64-linux.front .#edge" },
   { "name": "nix-check", "set": "hosts", "when": "all", "needs": "nix", "run": "bash dev.d/evaluate.sh" },
-  { "name": "package", "set": "package", "when": "all", "needs": "nix", "run": "nix build --no-link --print-build-logs .#daedalus-agent-with-pages" },
+  { "name": "package", "set": "package", "when": "all", "needs": "nix", "run": "nix build --no-link --print-build-logs .#daedalus-agent-with-pages .#meet" },
 
   { "name": "temporary", "set": "temporary", "when": "asked", "needs": "rust", "run": "cd agent && cargo run --locked -q -p daedalus-guards --bin knowledge -- .. --ended --today \"$(date -u +%F)\"" },
   { "name": "advisories-rust", "set": "advisories", "when": "asked", "needs": "nix", "run": "bash dev.d/guards.sh advisories-rust" },

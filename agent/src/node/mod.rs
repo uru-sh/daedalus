@@ -5,6 +5,8 @@
 //! (santree.rs), the apps it runs in containers (containers/) and its own
 //! updates (update/).
 
+/// What the home says of the addresses on the internet.
+pub mod address;
 /// An app here asks the models of the home.
 pub mod asks;
 /// Whether this computer can do what it is asked, before anything is changed.

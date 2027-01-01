@@ -52,7 +52,7 @@ use super::decide::{self, From, Named};
 use super::http::{Body, Head, Reader};
 use super::page::{person, NOT_KEPT, STYLE};
 use super::places::{Form, GUESTS, GUESTS_EACH, KNOCKING, SENDING};
-use super::{leave, App, Front, Now, Slot, Why, HEAD};
+use super::{leave, App, Front, Kept, Now, Slot, Why, HEAD};
 use crate::ipc::door::{peer_allowed, Allowed, Peer};
 use crate::net::Sock;
 use crate::util::LockExt;
@@ -132,6 +132,10 @@ pub(super) struct Address {
 }
 
 impl Address {
+    pub(super) fn is_open(&self) -> bool {
+        self.open
+    }
+
     /// Whether this request opens it: with the key in its header, or with our
     /// cookie. One that types a key is asked for that alone: a cookie would
     /// make itself last for ever.
@@ -307,6 +311,10 @@ impl Front {
         let stays = |app: &String, a: &mut Address| names.get(app) == Some(&a.name);
         now.kept.public.retain(stays);
         if now.kept.public.len() != had {
+            let Kept {
+                public, visited, ..
+            } = &mut now.kept;
+            visited.retain(|app, _| public.contains_key(app));
             now.ask_again();
             // One that fails is tried again.
             let _ = self.keep(&mut now);
@@ -514,6 +522,10 @@ impl Front {
             address: address.clone(),
             ends: vec![end],
         });
+        let at = crate::time::now_unix();
+        if at.is_some_and(|at| now.visited(&app.id, at)) {
+            let _ = self.keep(&mut now);
+        }
         Ok((LetIn(self, number), full))
     }
 }

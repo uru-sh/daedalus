@@ -47,6 +47,7 @@ mod page;
 mod places;
 pub mod public;
 mod run;
+mod visited;
 
 use std::any::Any;
 use std::collections::BTreeMap;
@@ -138,6 +139,8 @@ struct Kept {
     network: BTreeMap<String, Switch>,
     /// Its apps' addresses on the internet, by app.
     public: BTreeMap<String, public::Address>,
+    /// When somebody was let in there last.
+    visited: visited::Visited,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

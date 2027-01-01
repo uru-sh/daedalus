@@ -41,6 +41,7 @@ mod ends;
 mod fills;
 mod plain;
 mod stays;
+mod visited;
 
 const NAME: &str = "photos.example.org";
 /// How a visitor came, as Cloudflare says it.

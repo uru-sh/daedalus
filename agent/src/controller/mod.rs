@@ -7,6 +7,7 @@
 
 pub mod access_repair;
 pub mod actions_watched;
+pub mod address;
 pub(crate) mod admission;
 pub mod api;
 pub mod apply_run;

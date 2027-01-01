@@ -3,7 +3,8 @@
 //! is kept, and no secret of ours is in it (authorization code with PKCE).
 //!
 //! It gives a `Key` and nothing else, so a pasted one (`Key::pasted`) can take
-//! its place whole. The browser must be on the computer this runs on.
+//! its place whole. A browser on another computer cannot open the way back: its
+//! person copies that address here (`SignIn::pasted`).
 //!
 //! **Only trial T1 can confirm** (it needs a client, which nobody has made):
 //! - what `Client` holds: its ID, and what the three rights are called there;
@@ -132,7 +133,12 @@ impl SignIn {
         Self::at(DASH, PORT, client, notes)
     }
 
-    fn at(dash: &str, port: u16, client: &Client, notes: &Path) -> Result<Self, String> {
+    pub(in crate::controller) fn at(
+        dash: &str,
+        port: u16,
+        client: &Client,
+        notes: &Path,
+    ) -> Result<Self, String> {
         let door = TcpListener::bind((Ipv4Addr::LOCALHOST, port));
         let (door, port) = door
             .and_then(|d| d.local_addr().map(|at| (d, at.port())))
@@ -193,6 +199,18 @@ impl SignIn {
             page.add_header(plain.expect("a header of ours"));
             let _ = visit.respond(page);
             return key.map(Come::In);
+        }
+    }
+
+    /// The address that the browser was sent back to, copied by the person: where
+    /// the browser is not on this computer, its page does not open. It opens
+    /// nothing by itself: it has to have this sign-in's own word, and the other
+    /// half of its code never left this computer.
+    pub fn pasted(self, address: &str) -> Result<Come, String> {
+        let path = address.trim().strip_prefix(&self.back);
+        match path.and_then(|rest| self.answer(&format!("/callback{rest}"))) {
+            None => Ok(Come::NotYet(self)),
+            Some(code) => self.exchange(&*code?).map(Come::In),
         }
     }
 

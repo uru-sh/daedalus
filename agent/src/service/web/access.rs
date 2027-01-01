@@ -21,6 +21,7 @@
 //! | `POST /access/api/people/enable` | owner: `{username}`, may sign in again        |
 //! | `POST /access/api/password`      | anyone signed in: `{password, newPassword}`; their other sessions end |
 //! | `POST /access/api/machine/approve` | owner: `{id, publicKey, password}`, lets the machine that waits with that key in (machine.rs) |
+//! | `POST /access/api/address/show`, `/key` | owner: an app to the internet, and a new key for it (address.rs) |
 //! | `POST /access/api/people/pocket-id` | owner: `{username, subject}`, links a Pocket ID account |
 //! | `POST /access/api/people/pocket-id/unlink` | owner, or the person: `{username}` |
 //!
@@ -733,6 +734,7 @@ impl Gate {
                 self.decide_machine(&parts, body, people, path == "machine/approve")
                     .await
             }
+            (p, _, true) if address::owns(p) => self.address(&parts, p, body, people).await,
             (p, _, _) if meeting::owns(p) => self.meeting(&parts, p, get, post, body, people).await,
             (p, _, _) if passkeys::owns(p) => {
                 self.passkeys(&parts, p, get, post, body, people).await
@@ -984,6 +986,7 @@ fn field(form: &HashMap<String, String>, name: &str) -> String {
     form.get(name).cloned().unwrap_or_default()
 }
 
+mod address;
 mod enrollment;
 mod machine;
 mod meeting;

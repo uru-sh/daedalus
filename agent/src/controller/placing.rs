@@ -13,7 +13,7 @@ use std::sync::Arc;
 use daedalus_folders::offers;
 use daedalus_pins::List;
 use daedalus_plan::document::{Filled, Need, Plan};
-use daedalus_plan::resolve::{questions_of, resolve, Choices, Input};
+use daedalus_plan::resolve::{never_keyed, questions_of, resolve, Choices, Input};
 use daedalus_plan::rows::{self, Home, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -113,6 +113,10 @@ fn records(v: &Value) -> impl Iterator<Item = (&String, &Value)> {
 impl Entry {
     pub fn name(&self) -> &str {
         self.manifest["name"].as_str().unwrap_or_default()
+    }
+    /// Whether it may be open to whoever brings its key from the internet.
+    pub fn opens_by_a_key(&self) -> bool {
+        never_keyed(&self.manifest).is_none()
     }
     /// It runs only on the computers of the person it belongs to.
     pub fn private(&self) -> bool {

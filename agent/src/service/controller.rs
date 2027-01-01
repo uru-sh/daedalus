@@ -114,6 +114,10 @@ pub fn start_controller(cfg: &Config, shared: &Shared, stop: &Shutdown) -> Resul
     let registry = Arc::new(registry);
     keep_the_list(&registry, stop)?;
     if let Some(placed) = registry.placed() {
+        if let Some(client) = cfg.controller.cloudflare.clone() {
+            let _ = placed.addresses.client.set(client);
+        }
+        super::web::address::start(&registry, cfg.keeps_own_home(), stop.clone());
         placed.start(
             Arc::downgrade(&registry),
             Arc::clone(&parts.keys),

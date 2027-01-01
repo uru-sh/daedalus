@@ -607,7 +607,7 @@ pub fn answers_outside(name: &str) -> bool {
 }
 
 /// As a person reads it: with a capital, and an end.
-pub(super) fn sentence(why: &str) -> String {
+pub fn sentence(why: &str) -> String {
     let mut all = why.trim().chars();
     let first = all.next().map(|c| c.to_uppercase().to_string());
     let text = first.unwrap_or_default() + all.as_str();

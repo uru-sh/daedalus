@@ -19,7 +19,7 @@ use daedalus_folders::home::{gone, not_here};
 use daedalus_folders::{Entry, From};
 use daedalus_pins::{Build, List};
 use daedalus_plan::document::Plan;
-use daedalus_plan::resolve::{resolve, Choices, Input};
+use daedalus_plan::resolve::{never_keyed, resolve, Choices, Input};
 use daedalus_plan::rows;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -359,6 +359,13 @@ pub fn add(places: &Places, id: &str, said: &Answers, by: &str) -> Result<(), St
     };
     s.stays(&mut plan, &had, architecture(&this_computer()));
     places.put_here(id, (plan, answers), s.from, by)
+}
+
+/// An app as the home calls it, and whether it may be open to whoever brings its
+/// key from the internet.
+pub fn for_an_address(id: &str) -> Option<(&'static str, bool)> {
+    let s = known(id)?;
+    Some((&s.name, never_keyed(&s.manifest).is_none()))
 }
 
 /// The apps that the home's own folders say.

@@ -44,7 +44,7 @@ mod make;
 mod sign;
 mod watch;
 
-pub use make::{answers_outside, Job, Show, Step};
+pub use make::{answers_outside, sentence, Job, Show, Step};
 pub use sign::{Allowed, SignedIn};
 pub use watch::Seen;
 
@@ -79,7 +79,7 @@ pub enum NoAnswer {
 }
 
 impl NoAnswer {
-    fn says(&self, computer: &str) -> String {
+    pub fn says(&self, computer: &str) -> String {
         match self {
             Self::Away => format!("{computer} cannot be reached now. Turn it on, then try again."),
             Self::Old => format!("Update Daedalus on {computer} first."),

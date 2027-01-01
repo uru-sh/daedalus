@@ -67,6 +67,7 @@ fn export_all(cfg: &Config) -> Result<(), ts_rs::ExportError> {
     crate::remove::Preview::export_all(cfg)?;
     // What a page is answered (service/web/).
     crate::controller::home::apps::OwnHome::export_all(cfg)?;
+    crate::service::web::address::AddressPage::export_all(cfg)?;
     crate::service::web::activity::ActivityAsk::export_all(cfg)?;
     crate::service::web::activity::Activity::export_all(cfg)?;
     crate::service::web::broke::Broke::export_all(cfg)?;

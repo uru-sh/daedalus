@@ -65,6 +65,16 @@ async fn placing(ctx: &Context) -> Option<Placing> {
     read.await.ok()?.map_err(warn).ok()
 }
 
+/// The same, on a thread that may wait.
+pub(super) fn placing_now(ctx: &Context, record: &Places) -> Option<Placing> {
+    let read = match super::own_home::here() {
+        true => crate::controller::home::apps::placing(record),
+        false => said(ctx.export.as_ref()?),
+    };
+    let warn = |e| tracing::warn!(error = format!("{e:#}"), "placing: what the host says");
+    read.map_err(warn).ok()
+}
+
 /// Why an app stays at a first computer that NixOS makes, asked again just
 /// before another one gets it (controller/placed/lives.rs).
 pub(crate) fn at_first(app: &str) -> Result<Option<String>, String> {
@@ -153,7 +163,7 @@ pub(crate) struct AppPlaces {
 }
 
 /// What is known of a computer when an app is put on it.
-struct Known {
+pub(super) struct Known {
     node: NodeSummary,
     name: String,
     owner: Option<i64>,
@@ -236,7 +246,7 @@ fn every(entry: &Entry) -> Vec<String> {
 }
 
 /// Every computer of the home, for a question about `app`.
-fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
+pub(super) fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
     let line = registry.line();
     let all = registry.list().into_iter();
     let mine = all.filter(|n| n.kind == NodeKind::Agent && n.state == NodeState::Approved);
@@ -256,7 +266,7 @@ fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
     known.collect()
 }
 
-fn key(node: &NodeSummary) -> Option<[u8; 32]> {
+pub(super) fn key(node: &NodeSummary) -> Option<[u8; 32]> {
     hex::decode(&node.public_key).ok()?.try_into().ok()
 }
 
@@ -411,15 +421,15 @@ pub(super) fn placed_entry(_: &Context, value: Value) -> Boxed<'_> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PutIn {
-    app: String,
-    computer: String,
+pub(super) struct PutIn {
+    pub(super) app: String,
+    pub(super) computer: String,
     /// What was entered, by the secret's name.
     #[serde(default)]
-    values: BTreeMap<String, String>,
+    pub(super) values: BTreeMap<String, String>,
     /// Yes or no, by the setting. One that is not said stays as it was.
     #[serde(default)]
-    answers: Answers,
+    pub(super) answers: Answers,
 }
 
 /// What was entered as the lines the computer keeps, or what is wrong with
@@ -459,7 +469,7 @@ fn at_home(p: &AppPlaces, placing: &Placing) -> Option<String> {
 }
 
 /// What a person asked, as the record takes it; or why it cannot be.
-fn decide(
+pub(super) fn decide(
     PutIn {
         app,
         computer,

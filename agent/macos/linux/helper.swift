@@ -18,14 +18,15 @@
 // and any website could knock.
 //
 // The system disk is a fresh copy of the image at every start. The data disk is
-// made once, empty, and never touched again. Both are "cached, full writes":
+// made once, empty. It gets longer when `dataGb` is more, before Linux starts, and
+// never shorter; nothing in it is touched. Both are "cached, full writes":
 // what Linux was told is written has reached the disk. Never the automatic
 // caching, which has damaged disks on Apple chips.
 import Foundation
 import IOKit.pwr_mgt
 import Virtualization
 
-let revision = 3
+let revision = 4
 let callsPort: UInt32 = 1024
 /// Takes a port as two bytes, then is a connection to it.
 let doorPort: UInt32 = 1026
@@ -200,13 +201,7 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         // A clone, on the one file system: no time and no space.
         try FileManager.default.copyItem(at: from.appendingPathComponent("root.img"), to: system)
         chmod(system.path, 0o600)
-        if !FileManager.default.fileExists(atPath: data.path) {
-            let fd = open(data.path, O_CREAT | O_EXCL | O_WRONLY, 0o600)
-            guard fd >= 0, ftruncate(fd, off_t(w.dataGb << 30)) == 0 else {
-                throw Failure("the apps' disk was not made: \(String(cString: strerror(errno)))")
-            }
-            close(fd)
-        }
+        try Machine.make(data.path, off_t(w.dataGb << 30))
         for f in [data, system] {
             var u = f
             var v = URLResourceValues()
@@ -244,6 +239,17 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         vm = VZVirtualMachine(configuration: c)
         super.init()
         vm.delegate = self
+    }
+
+    /// The apps' disk, this long or longer. It is a file with holes: room it may
+    /// take, not room it takes. Cut off here, the next start does it.
+    static func make(_ path: String, _ size: off_t) throws {
+        let fd = open(path, O_CREAT | O_WRONLY | O_CLOEXEC, 0o600)
+        defer { if fd >= 0 { close(fd) } }
+        var now = stat()
+        guard fd >= 0, fstat(fd, &now) == 0, now.st_size >= size || ftruncate(fd, size) == 0 else {
+            throw Failure("the apps' disk was not made: \(String(cString: strerror(errno)))")
+        }
     }
 
     static func caching(_ s: String) throws -> VZDiskImageCachingMode {

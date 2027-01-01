@@ -118,6 +118,7 @@ impl Order {
                 wants,
                 forget: self.delete.contains(app),
                 had: None,
+                disks: BTreeMap::new(),
             })
             .collect()
     }

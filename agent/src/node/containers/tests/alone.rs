@@ -57,6 +57,11 @@ impl Alone {
             })),
             // A person removes it there, with what it kept.
             "takes_off" => drop(fake(&self.dir).runner().remove_app(with, true).unwrap()),
+            // Another disk is connected: where, and which.
+            "disk" => {
+                let (at, id) = with.split_once('=').unwrap();
+                fake(&self.dir).step(|w| w.disks.insert(at.into(), id.into()));
+            }
             // What this computer has too little of, or is not.
             "lacks" => std::fs::write(mark("lacks"), with).unwrap(),
             _ => return false,
@@ -132,6 +137,7 @@ fn world(dir: &Path) -> World {
     let mut w: World = text.map_or_else(World::default, |t| serde_json::from_slice(&t).unwrap());
     w.controllers = ["cpu", "memory", "pids"].map(String::from).to_vec();
     w.file = Some(dir.join("world.json"));
+    w.disk.libraries = std::mem::take(&mut w.libraries);
     let lacks = std::fs::read_to_string(dir.join("lacks")).unwrap_or_default();
     let mut here = checks::Here::plenty();
     w.sizes.clear();

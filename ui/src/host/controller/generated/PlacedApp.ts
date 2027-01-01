@@ -47,4 +47,9 @@ sent: boolean, entered: Array<string>, mark: string,
 /**
  * What was said last.
  */
-answers: { [key in string]: boolean }, };
+answers: { [key in string]: boolean }, 
+/**
+ * The disk picked for each folder people bring things to, as said last;
+ * one that is not named is on that computer's own.
+ */
+disks: { [key in string]: string }, };

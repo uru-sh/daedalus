@@ -34,6 +34,7 @@ use super::state::{nothing, State};
 use super::tested::{self, Tested};
 use super::{AppsMemory, Carry, Resized};
 use crate::node::checks::{self, Layer};
+use crate::os::Disk;
 use daedalus_pins::List;
 use daedalus_plan::document::{
     App, Checked, Filled, Need, Observed, Plan, Probe, Run, Runner, Source,
@@ -88,7 +89,7 @@ pub trait Machine {
     }
     /// The same where a folder is that a person picked, or Daedalus's own.
     fn free_at(&mut self, path: &str) -> Option<u64> {
-        crate::os::free_at(std::path::Path::new(path))
+        self.space_at(path).map(|(free, _)| free)
     }
     /// What there is to download of an image.
     fn layers(&mut self, image: &str, architecture: &str) -> Result<Vec<Layer>, String> {
@@ -129,6 +130,33 @@ pub trait Machine {
     fn save_places(&mut self, places: &Places) -> Result<(), String>;
     /// The ID of the disk `path` is on: of the nearest folder there is.
     fn disk(&mut self, path: &str) -> Option<String>;
+    /// Bytes free for apps where they are, and the size of that disk.
+    fn own_disk(&mut self) -> Option<(u64, u64)> {
+        None
+    }
+    /// What a person calls that disk.
+    fn own_disk_name(&self) -> &'static str {
+        "This computer's own disk"
+    }
+    /// The same of the disk a folder is on.
+    fn space_at(&mut self, path: &str) -> Option<(u64, u64)> {
+        crate::os::space_at(std::path::Path::new(path))
+    }
+    /// The disks beside it.
+    fn disks(&mut self) -> Vec<Disk> {
+        Vec::new()
+    }
+    /// Why nothing is put on another one here, if so.
+    fn no_other_disk(&self) -> Option<String> {
+        None
+    }
+    /// An empty folder on the disk at `top`, of this user and group; refused
+    /// when there is anything in it.
+    fn make_on(&mut self, _: &str, _: [&str; 3], _: (u32, u32)) -> Result<(), String> {
+        Err("nothing is kept on another disk here".into())
+    }
+    /// The same gone, if nobody put anything in it.
+    fn unmake_on(&mut self, _: &str, _: [&str; 3]) {}
     /// Why a folder at `path` may not be given to an app here, if so.
     fn off_limits(&self, _path: &str) -> Option<String> {
         None
@@ -1240,7 +1268,9 @@ impl<M: Machine> Containers<M> {
         let fresh: BTreeSet<_> = fresh.cloned().collect();
         for id in fresh.difference(&runs) {
             self.empty(id)?;
+            self.unchoose(id)?;
         }
+        self.choose(c)?;
         if self.state.current.is_some() || !plan.apps.is_empty() {
             let did = self.check(&plan).and_then(|_| self.apply());
             if did.is_err() && !self.m.stopping() {
@@ -1248,6 +1278,7 @@ impl<M: Machine> Containers<M> {
                 let runs: BTreeSet<_> = runs.cloned().collect();
                 for id in fresh.difference(&runs) {
                     let gone = self.empty(id).and_then(|()| self.m.forget_secrets(id));
+                    let gone = gone.and_then(|()| self.unchoose(id));
                     if let Err(e) = gone {
                         tracing::warn!(app = %id, error = %e, "containers: a start that failed left something");
                     }

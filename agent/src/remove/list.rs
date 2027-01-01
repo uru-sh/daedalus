@@ -230,10 +230,17 @@ impl List<'_> {
         self.put("apps-switch", APPS, Is::File(apps.join("remove")));
         // They go with the home that gave them.
         self.put("orders", SETTINGS, Is::File(apps.join("orders.json")));
-        // The secrets, their notes, and where each folder is.
+        // The secrets, their notes, and where each folder is. What people brought
+        // to another disk stays there (node/containers/disks.rs).
         self.put("apps-secrets", DATA, Is::Folder(apps.join("secrets")))
             .data = true;
-        let record: &[&str] = &["places.json", "state.json", "copies.json", HALF];
+        let record: &[&str] = &[
+            "places.json",
+            "libraries.json",
+            "state.json",
+            "copies.json",
+            HALF,
+        ];
         self.put("apps-record", DATA, Is::Files(apps, record)).data = true;
 
         // The home, where this computer started one (controller/home.rs). Its

@@ -6,6 +6,7 @@ pub(in crate::service) mod server;
 
 use super::operations::{ignored, input, output, Context, OpError, Reply};
 use crate::controller::home::{apps, models};
+use crate::controller::placed::disks::Picked;
 use crate::controller::questions::Answers;
 use crate::core::shared::Shared;
 use serde::Deserialize;
@@ -41,6 +42,10 @@ struct Pick {
     /// Yes or no, by the setting. One that is not said stays as it was.
     #[serde(default)]
     answers: Answers,
+    /// The disk for each folder people bring things to; null: this computer's
+    /// own. One that is not said stays as it was.
+    #[serde(default)]
+    disks: Picked,
 }
 #[derive(Deserialize)]
 struct Switch {
@@ -88,7 +93,9 @@ async fn answer(ctx: &Context, pick: Option<Pick>) -> Reply {
     let home = super::placing::work(move |_, record| {
         let picked = pick.zip(by);
         let no = picked.and_then(|(p, by)| {
-            let why = apps::add(record, &p.id, &p.answers, &by).err()?;
+            let report = shared.containers.get();
+            let said = (&p.answers, p.disks);
+            let why = apps::add(record, &p.id, said, report.as_ref(), &by).err()?;
             Some((why, p.id))
         });
         if let Some((why, id)) = no {

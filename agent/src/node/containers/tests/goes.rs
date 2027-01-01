@@ -11,6 +11,7 @@ pub(super) fn order(put: Plan, going: &[&str], delete: &[&str]) -> Carry {
         fresh: BTreeSet::new(),
         gone: BTreeSet::new(),
         had: Default::default(),
+        disks: Default::default(),
     }
 }
 
@@ -82,7 +83,7 @@ fn deleted_is_gone_wherever_the_power_goes() {
 
 #[test]
 fn a_first_start_that_was_cut_begins_again_from_nothing() {
-    let data = "/d/apps/c/data";
+    let data = &kept_at("c", "data");
     let before = || {
         let f = Fake::new();
         run(&f, &plan(&[("a", app("a", 'a'))])).unwrap();
@@ -108,7 +109,7 @@ fn a_first_start_that_was_cut_begins_again_from_nothing() {
         // Once it ran, what is in it is somebody's.
         let used = w.folders[data] == "used";
         assert_eq!(used, runs && had.is_some(), "{at}");
-        assert_eq!(w.folders["/d/apps/a/data"], "70:70", "{at}");
+        assert_eq!(w.folders[&kept_at("a", "data")], "70:70", "{at}");
     });
 }
 
@@ -147,7 +148,7 @@ fn only_b(f: &Fake, at: &str) {
     holds_only(f, &plan(&[("b", app("b", 'b'))]), at);
     let w = f.0.borrow();
     let folders: Vec<&str> = w.folders.keys().map(String::as_str).collect();
-    assert_eq!(folders, ["/d/apps/b/data", "/mnt/films"], "{at}");
+    assert_eq!(folders, [&data("b"), "/mnt/films"], "{at}");
     assert_eq!(w.images.len(), 1, "{at}: its image is nobody else's");
     assert!(w.secrets.is_empty() && w.notes.is_empty(), "{at}");
     // It is found again where it was.
@@ -234,8 +235,9 @@ fn data_that_may_not_go_stops_nothing() {
     assert!(refused(&f, "a").contains("goes through a link"));
     // Another disk is connected in it.
     let f = two_apps();
-    (f.0.borrow_mut().disks).insert("/d/apps/a/data/usb".into(), "x".into());
-    assert!(refused(&f, "a").contains("/d/apps/a/data/usb"));
+    let usb = kept_at("a", "data/usb");
+    (f.0.borrow_mut().disks).insert(usb.clone(), "x".into());
+    assert!(refused(&f, "a").contains(&usb));
     // Another app reads it.
     let f = Fake::new();
     let mut b = app("b", 'b');
@@ -270,7 +272,7 @@ fn three_with_caches() -> Fake {
 
 /// Where what it keeps is.
 fn data(app: &str) -> String {
-    format!("/d/apps/{app}/data")
+    kept_at(app, "data")
 }
 
 fn folder_gone(f: &Fake, app: &str) -> Result<(), String> {

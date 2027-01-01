@@ -17,11 +17,13 @@ use serde_json::json;
 
 mod answers;
 mod cut;
+mod disks;
 mod keys;
 mod lists;
 mod since;
 use answers::answers;
 pub use answers::{folder, say_home};
+use disks::{disks, with_films};
 
 /// What a person enters: it is looked for where it must never be.
 const VALUE: &str = "KEY=the-entered-value";
@@ -108,6 +110,9 @@ pub fn told(
             if more.contains(&"keyed") {
                 keys::opened(&mut plan, app);
             }
+            if more.iter().any(|w| w.starts_with("on=")) {
+                with_films(&mut plan, app);
+            }
             let answers = answers(more);
             placed.put(
                 registry,
@@ -121,6 +126,7 @@ pub fn told(
                         .collect(),
                     only: more.contains(&"private").then_some(1),
                     answers,
+                    disks: disks(more),
                 },
             )
         }
@@ -132,7 +138,7 @@ pub fn told(
         ("here", [app, more @ ..]) => {
             let said = answers(more);
             let plan = answers::with(own(app, "home"), &said);
-            placed.put_here(app, (plan, said), Whose::Own, "ada")
+            placed.put_here(app, (plan, said, disks(more)), Whose::Own, "ada")
         }
         // A list by hand: its number, whose key signs it, and what it names.
         ("list", [on, number, by, apps @ ..]) => {

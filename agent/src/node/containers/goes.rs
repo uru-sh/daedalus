@@ -38,7 +38,7 @@ impl<M: Machine> Containers<M> {
         Ok([Kind::State, Kind::Cache].map(|kind| places::home(&root, app, kind)))
     }
 
-    fn runs(&self, app: &str) -> bool {
+    pub(super) fn runs(&self, app: &str) -> bool {
         let plan = self.state.current.as_ref();
         plan.is_some_and(|p| p.apps.contains_key(app))
     }

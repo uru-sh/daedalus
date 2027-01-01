@@ -94,6 +94,7 @@ fn line_of(app: &str, row: &Row, home: u32) -> Result<Line> {
             true => Some(Images::new()),
             false => row.images.clone(),
         },
+        disks: row.disks.clone(),
     })
 }
 
@@ -221,6 +222,7 @@ impl Places {
             wants: Wants::Gone,
             forget: false,
             had: None,
+            disks: BTreeMap::new(),
         }));
         Ok(Some(lines))
     }

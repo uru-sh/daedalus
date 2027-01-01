@@ -5,6 +5,7 @@ use super::state::{nothing, Copied, Made, Stage};
 use super::*;
 use crate::list::step;
 use crate::node::checks::Layer;
+use crate::os::Disk;
 use daedalus_plan::places::Places;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -20,6 +21,7 @@ pub(crate) mod alone;
 mod back;
 mod closed;
 mod copies;
+mod disks;
 mod goes;
 mod kept;
 pub(crate) mod keyed;
@@ -73,6 +75,10 @@ struct World {
     places: Places,
     /// The disk mounted at a path.
     disks: BTreeMap<String, String>,
+    /// Bytes free on the disk at a path, and its size; the apps' own is `/`.
+    rooms: BTreeMap<String, (u64, u64)>,
+    /// Why the disk at a path cannot keep anything.
+    unfit: BTreeMap<String, String>,
     /// Folders an app may not write.
     shut: BTreeSet<String>,
     secrets: BTreeMap<String, String>,
@@ -86,6 +92,8 @@ struct World {
     /// How many values were ever made.
     minted: usize,
     disk: State,
+    /// `State` keeps them in a file of their own.
+    libraries: Libraries,
     /// Every command, for "nothing was pulled".
     did: Vec<String>,
     starts: usize,
@@ -139,6 +147,7 @@ impl World {
         if let Some(name) = &self.making {
             // Podman was making it: it holds the name.
             let mut half = serde_json::to_value(self).unwrap();
+            half["libraries"] = json!(self.disk.libraries);
             half["half_made"].as_array_mut().unwrap().push(json!(name));
             self.write(&half);
             step();
@@ -146,13 +155,22 @@ impl World {
         }
     }
     fn keep(&self) {
-        self.write(&serde_json::to_value(self).unwrap());
+        let mut all = serde_json::to_value(self).unwrap();
+        all["libraries"] = json!(self.disk.libraries);
+        self.write(&all);
         step();
     }
     fn write(&self, what: &Value) {
         let file = self.file.as_ref().unwrap();
         write_atomic(file, what.to_string().as_bytes(), Access::Private).unwrap();
     }
+}
+
+const PLENTY: (u64, u64) = (200 * checks::GB, 1000 * checks::GB);
+
+/// Where a folder of an app is.
+fn kept_at(app: &str, folder: &str) -> String {
+    format!("/d/apps/{app}/{folder}")
 }
 
 struct Cut;
@@ -537,8 +555,25 @@ impl Machine for Fake {
             false => "amd64",
         }
     }
-    fn free_at(&mut self, _: &str) -> Option<u64> {
-        None
+    fn own_disk(&mut self) -> Option<(u64, u64)> {
+        Some(self.0.borrow().rooms.get("/").copied().unwrap_or(PLENTY))
+    }
+    fn space_at(&mut self, path: &str) -> Option<(u64, u64)> {
+        let w = self.0.borrow();
+        let on = w
+            .rooms
+            .iter()
+            .filter(|(at, _)| path.starts_with(*at) && *at != "/");
+        on.map(|(_, room)| *room).next_back()
+    }
+    fn disks(&mut self) -> Vec<Disk> {
+        disks::all(self)
+    }
+    fn make_on(&mut self, top: &str, parts: [&str; 3], ids: (u32, u32)) -> Result<(), String> {
+        disks::make(self, &format!("{top}/{}", parts.join("/")), ids)
+    }
+    fn unmake_on(&mut self, top: &str, parts: [&str; 3]) {
+        disks::unmake(self, &format!("{top}/{}", parts.join("/")));
     }
     fn now(&self) -> Instant {
         Instant::now() + Duration::from_secs(self.0.borrow().later)
@@ -812,7 +847,10 @@ fn only_what_changed_is_started_again() {
     for has in [
         "--network=daedalus-a",
         "--restart=always",
-        "--mount=type=bind,source=/d/apps/a/data,destination=/data",
+        &format!(
+            "--mount=type=bind,source={},destination=/data",
+            kept_at("a", "data")
+        ),
         "--label=daedalus.machine=desk",
     ] {
         assert!(args.iter().any(|x| x == has), "{has} in {args:?}");
@@ -821,7 +859,7 @@ fn only_what_changed_is_started_again() {
     // Nothing of an app is a port of this computer.
     assert!(!args.iter().any(|a| a.starts_with("--publish")));
     assert!(f.0.borrow().disk.ports.is_empty());
-    assert_eq!(f.0.borrow().folders["/d/apps/a/data"], "70:70");
+    assert_eq!(f.0.borrow().folders[&kept_at("a", "data")], "70:70");
 
     let (was_a, was_b) = (f.born("daedalus-a.web"), f.born("daedalus-b.web"));
     a["runs"]["web"]["image"] = json!(image('c'));
@@ -1021,7 +1059,7 @@ fn what_was_not_made_here_is_never_touched() {
         running: true,
         born: 0,
     };
-    let folder = "/d/apps/a/data";
+    let folder = &kept_at("a", "data");
     let says = |prepare: &dyn Fn(&mut World)| {
         let f = Fake::new();
         prepare(&mut f.0.borrow_mut());
@@ -1301,93 +1339,6 @@ fn an_older_copy_never_replaces_a_newer_one() {
     assert_eq!(report(&mut f.runner(), None).apps[0].number, 4);
 }
 
-/// The disk a folder was recorded on, there, away, and another one in its
-/// place: its app waits and says so, and nobody else notices.
-#[test]
-fn an_app_waits_for_the_disk_its_folder_is_on() {
-    let f = Fake::new();
-    let films = "/mnt/films/seen";
-    let disk = |id: &str, there: bool| {
-        let mut w = f.0.borrow_mut();
-        w.disks.insert("/".into(), "system".into());
-        w.disks.remove("/mnt/films");
-        w.folders.remove(films);
-        if !id.is_empty() {
-            w.disks.insert("/mnt/films".into(), id.into());
-        }
-        if there {
-            w.folders.insert(films.into(), "alice".into());
-        }
-    };
-    let mut a = app("a", 'a');
-    a["folders"]["films"] = json!({"kind": "library", "owner": "person:alice"});
-    a["runs"]["web"]["mounts"] = json!([{"folder": "films", "target": "/films"}]);
-    a["without"] = json!({"mail": "It sends nothing."});
-    // Lent, by the same place.
-    let mut c = app("c", 'c');
-    c["folders"]["data"] = json!({"kind": "state", "owner": "b"});
-    let p = plan(&[("a", a), ("b", app("b", 'b')), ("c", c)]);
-    disk("films-1", true);
-    f.runner().place("a", "films", Some(films)).unwrap();
-    assert_eq!(
-        f.0.borrow().places["a"]["films"].disk.as_deref(),
-        Some("films-1")
-    );
-    run(&f, &p).unwrap();
-    let args = f.running()["daedalus-a.web"].1.clone();
-    for has in [
-        "--restart=no",
-        "--mount=type=bind,source=/mnt/films/seen,destination=/films",
-    ] {
-        assert!(args.iter().any(|x| x == has), "{has} in {args:?}");
-    }
-    let (lent, own) = (f.born("daedalus-c.web"), f.born("daedalus-b.web"));
-    let args = f.running()["daedalus-c.web"].1.clone();
-    let mount = "--mount=type=bind,source=/d/apps/b/data,destination=/data";
-    assert!(args.iter().any(|x| x == mount), "{args:?}");
-
-    let waits = |words: &str| {
-        let mut r = f.runner();
-        r.keep().unwrap();
-        assert!(!f.running().contains_key("daedalus-a.web"), "{words}");
-        assert!(r.waiting["a"].starts_with(words), "{:?}", r.waiting);
-        assert_eq!(r.waiting.len(), 1);
-        let seen = report(&mut r, None);
-        assert_eq!(seen.apps[0].waiting.as_ref(), Some(&r.waiting["a"]));
-        assert!(!seen.well());
-        let says = format!("{} runs without mail. It sends nothing.", seen.apps[0].name);
-        assert_eq!(seen.apps[0].without, [says]);
-    };
-    // Away, with the folder's name left on the disk below; and another disk.
-    disk("", true);
-    waits("Waiting for the disk with /mnt/films/seen. Connect it");
-    disk("", false);
-    waits("Waiting for the disk with /mnt/films/seen. Connect it");
-    disk("other", true);
-    waits("Waiting for the disk with /mnt/films/seen. Connect it");
-    disk("films-1", false);
-    waits("The disk is here, but the folder /mnt/films/seen is not on it.");
-    // Nothing was made in its place, and a plan given now is not refused.
-    assert!(!f.0.borrow().folders.contains_key(films));
-    let mut next = p.clone();
-    next.apps.get_mut("a").unwrap().name = "A".into();
-    run(&f, &next).unwrap();
-    assert!(!f.running().contains_key("daedalus-a.web"));
-
-    disk("films-1", true);
-    let mut r = f.runner();
-    r.keep().unwrap();
-    assert!(r.waiting.is_empty());
-    assert!(f.running().contains_key("daedalus-a.web"));
-    assert_eq!(f.0.borrow().folders[films], "alice");
-    assert_eq!(f.born("daedalus-c.web"), lent);
-    assert_eq!(f.born("daedalus-b.web"), own);
-    // Off takes the containers, never the folder or where it is.
-    r.off().unwrap();
-    assert_eq!(f.0.borrow().folders[films], "alice");
-    assert_eq!(f.0.borrow().places["a"]["films"].at, films);
-}
-
 /// Everything stopped, and what was in memory gone.
 fn boot(f: &Fake) {
     down(&mut f.0.borrow_mut());
@@ -1473,7 +1424,7 @@ fn a_power_cut_at_any_step_leaves_a_whole_plan() {
         assert!(current == old || current == new, "{at}");
         holds_only(f, &current, at);
         let owner = if current == old { "70:70" } else { "71:71" };
-        assert_eq!(f.0.borrow().folders["/d/apps/a/data"], owner, "{at}");
+        assert_eq!(f.0.borrow().folders[&kept_at("a", "data")], owner, "{at}");
         // And it can be asked again.
         run(f, &new).unwrap();
         holds_only(f, &new, at);
@@ -1803,7 +1754,7 @@ fn a_part_that_is_never_ready_starts_nothing_after_it_and_goes_back_whole() {
         );
         assert_eq!(f.running(), ran);
         assert_eq!(f.born("daedalus-b.web"), b);
-        assert_eq!(f.0.borrow().folders["/d/apps/a/data"], "70:70");
+        assert_eq!(f.0.borrow().folders[&kept_at("a", "data")], "70:70");
     }
     assert_ne!(f.born("daedalus-a.a"), page);
 
@@ -1843,7 +1794,7 @@ fn a_power_cut_between_any_two_parts_leaves_a_whole_app() {
             holds_only(f, p, at);
             let of = PARTS.map(|n| f.born(n));
             assert!(
-                f.0.borrow().folders.contains_key("/d/apps/a/data") && of[0] > 0,
+                f.0.borrow().folders.contains_key(&kept_at("a", "data")) && of[0] > 0,
                 "{at}"
             );
         });
@@ -1861,7 +1812,7 @@ fn a_power_cut_between_any_two_parts_leaves_a_whole_app() {
     cut_everywhere(&ran_old, &|f| run(f, &none).unwrap(), &|f, at| {
         run(f, &none).unwrap();
         holds_only(f, &none, at);
-        assert_eq!(f.0.borrow().folders["/d/apps/a/data"], "70:70", "{at}");
+        assert_eq!(f.0.borrow().folders[&kept_at("a", "data")], "70:70", "{at}");
     });
 }
 

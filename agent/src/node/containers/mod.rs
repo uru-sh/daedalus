@@ -60,11 +60,14 @@ use crate::node::checks;
 use crate::os::containers as os;
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
+#[cfg(any(test, target_os = "macos"))]
+pub mod ballast;
 #[cfg(unix)]
 pub mod calls;
 mod change;
 mod closed;
 mod copies;
+mod disks;
 mod ends;
 mod files;
 mod goes;
@@ -78,6 +81,7 @@ mod runner;
 mod state;
 pub mod tested;
 
+pub use disks::{brought, AppLibrary, AppsDisk};
 pub use files::*;
 use lead::{lead_to, shut};
 pub use library::{Libraries, Library};
@@ -219,6 +223,10 @@ pub struct Carry {
     /// person chose them, and they stay.
     #[serde(default)]
     pub had: BTreeMap<String, BTreeMap<String, String>>,
+    /// The disk picked for what people bring to an app, by app and folder. What
+    /// it does not name stays where it is.
+    #[serde(default)]
+    pub disks: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 impl Default for Carry {
@@ -230,6 +238,7 @@ impl Default for Carry {
             fresh: BTreeSet::new(),
             gone: BTreeSet::new(),
             had: BTreeMap::new(),
+            disks: BTreeMap::new(),
         }
     }
 }

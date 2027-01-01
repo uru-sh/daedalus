@@ -17,12 +17,15 @@ use std::time::{Duration, SystemTime};
 use daedalus_plan::places::Places;
 
 use super::linux::{Linux, Off};
+use super::room::Room;
 use crate::net::Sock;
-use crate::node::containers::calls::{Call, COMES, WAITS};
 use crate::node::containers::{
-    answers, dir, forget_secrets, load, made, mint_secret, note_made, places, save, save_places,
-    secret, secret_path, switched_on, with_secrets, AppsMemory, Look, Machine, Ready, Resized,
-    State, BASE, FILES, PRIVATE,
+    answers,
+    ballast::{for_apps, free},
+    calls::{Call, COMES, WAITS},
+    dir, forget_secrets, load, made, mint_secret, note_made, places, save, save_places, secret,
+    secret_path, switched_on, with_secrets, AppsMemory, Look, Machine, Ready, Resized, State, BASE,
+    FILES, PRIVATE,
 };
 use crate::os::unix::look_at;
 use crate::util::{LockExt, Shutdown};
@@ -102,6 +105,7 @@ pub struct Podman {
     leaving: bool,
     /// Which start of the Linux has been set up.
     start: Option<SystemTime>,
+    room: Room,
 }
 
 /// What a person should know of apps on this Mac.
@@ -121,13 +125,16 @@ impl Podman {
             linux: Linux::new(),
             leaving: false,
             start: None,
+            room: Room::default(),
         }
     }
 
     /// The Linux up, with the folders picked and the ports in use.
     pub fn setup(&mut self) -> Result<(), String> {
         self.leaving = false;
-        self.raise(None)
+        self.raise(None)?;
+        self.room.on(&self.stop);
+        Ok(())
     }
 
     fn raise(&mut self, tried: Option<u64>) -> Result<(), String> {
@@ -181,6 +188,7 @@ impl Podman {
 
     /// The Linux and all of it gone, but the disk with what the apps kept.
     pub fn rest(&mut self) -> Result<(), String> {
+        self.room.off();
         if !self.linux.there() {
             return Ok(());
         }
@@ -201,6 +209,7 @@ impl Podman {
     /// Daedalus leaves this Mac (remove/). The files are its list's; with
     /// `keep` the disk is made small first.
     pub fn depart(&mut self, keep: bool) -> Result<(), String> {
+        self.room.off();
         if keep && self.linux.running() {
             if let Err(e) = self.ask::<()>(&Call::Rest, LOOK * 5) {
                 tracing::warn!(error = %e, "containers: the disk was not made smaller");
@@ -215,6 +224,7 @@ impl Podman {
 
     /// Everything of the apps on this Mac, what they kept too.
     pub fn remove(&mut self) -> Result<(), String> {
+        self.room.off();
         self.linux.remove()
     }
 }
@@ -297,14 +307,29 @@ impl Machine for Podman {
         self.ask(&call, limit + LOOK)
     }
 
-    /// The disk its Linux has, and the Mac under it: that one is only as big as
-    /// what was written to it.
+    /// What its Linux has, and the Mac under it can give.
     fn room(&mut self) -> Option<u64> {
         let ask = ["unshare", "stat", "-f", "--format=%a %S", BASE].map(String::from);
-        let said = self.podman(&ask, None, LOOK).ok()?;
-        let (blocks, size) = said.trim().split_once(' ')?;
-        let inside = blocks.parse::<u64>().ok()? * size.parse::<u64>().ok()?;
-        self.here().disk.map(|mac| mac.min(inside))
+        let inside = free(&self.podman(&ask, None, LOOK).ok()?).ok()?;
+        self.here().disk.map(|mac| for_apps(mac).min(inside))
+    }
+
+    fn own_disk(&mut self) -> Option<(u64, u64)> {
+        // Asked without its Linux, which does not start to be looked at.
+        let (_, size) = self.space_at(&dir().display().to_string())?;
+        let free = match self.linux.running() {
+            true => self.room(),
+            false => self.here().disk.map(for_apps),
+        };
+        Some((free?, size))
+    }
+
+    fn own_disk_name(&self) -> &'static str {
+        "This Mac's own disk"
+    }
+
+    fn no_other_disk(&self) -> Option<String> {
+        Some("On a Mac an app's files stay in Daedalus's own room on the Mac's disk. Another disk cannot be used for them yet.".into())
     }
 
     fn root(&self) -> String {

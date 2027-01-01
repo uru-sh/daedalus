@@ -207,13 +207,13 @@ mod tests {
 
     #[test]
     fn what_goes_is_told_by_the_names_of_what_stays() {
-        let keep = ["/d/apps/a/photos".to_string(), "/d/apps/a/x [1]/b".into()];
-        let args = all_but("/d/apps/a", &keep).join(" ");
+        let keep = ["/d/a/photos".to_string(), "/d/a/x [1]/b".into()];
+        let args = all_but("/d/a", &keep).join(" ");
         assert_eq!(
             args,
-            "unshare find /d/apps/a -xdev -mindepth 1 \
-             ( -path /d/apps/a/photos -o -path /d/apps/a/x \\[1\\]/b ) -prune -o \
-             ( -path /d/apps/a/x \\[1\\] ) -o \
+            "unshare find /d/a -xdev -mindepth 1 \
+             ( -path /d/a/photos -o -path /d/a/x \\[1\\]/b ) -prune -o \
+             ( -path /d/a/x \\[1\\] ) -o \
              -prune -exec rm -rf --one-file-system -- {} +"
         );
     }

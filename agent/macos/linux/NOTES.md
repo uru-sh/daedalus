@@ -58,6 +58,22 @@ An update that may change what an app keeps copies that first
 
 Before another one is tried: the same power cut first, then the speed.
 
+## A disk that grows, and what holds apps back
+
+2026-12-30, on Linux (kernel 6.18, a sparse file, mounted as in `image.sh`), one run. What the file
+really took:
+
+| | |
+|---|---|
+| ext4 made at 16 GB | 133 MB |
+| grown to 64 GB, 256 GB, 1 TB, 4 TB | 133, 135, 144, 183 MB; 1 to 3 s each |
+| 3500 GB held back with `fallocate` | 110 MB more |
+| less held back, and more again | nothing more |
+| 2 GB written and deleted | all of it given back |
+
+ext4 keeps 5% for itself, so apps get at most 95% of the disk. `vmtest-library` does it again, with
+the power cut in the middle.
+
 ## The whole of it (`e2e.sh`)
 
 | | |

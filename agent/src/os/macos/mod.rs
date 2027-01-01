@@ -32,6 +32,7 @@ pub mod lemonade;
 mod linux;
 mod net;
 mod power;
+mod room;
 pub mod runner;
 mod telemetry;
 pub mod way_in;
@@ -43,7 +44,7 @@ pub use super::unix::{
     unseal, LocalSocket, Tree, CLAUDE_CLI_NAMES, CONFIG_ACCESS,
 };
 pub use facts::{cpu_name, hostname, memory_bytes, os_name, os_version};
-pub use here::{free_at, here};
+pub use here::{here, space_at};
 pub use launchd as svc;
 pub use net::primary_adapter;
 pub use power::{converge_plan, os_uptime_secs, requests_report, Hold};

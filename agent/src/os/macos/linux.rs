@@ -12,7 +12,8 @@
 //! - `machine.json`, `job.plist`: what is wanted of the machine, and its job.
 //! - `size.json`: the MB it last came up with for its apps; without it, the least.
 //! - `own/`: the operator's, who the machine runs as. `data.img` is the disk
-//!   with all the apps have, which nothing here replaces.
+//!   with all the apps have, which nothing here replaces or makes smaller
+//!   (node/containers/ballast.rs).
 //!
 //! **One image, by its fingerprint**: `mac-linux` of the tested list (node/tested.rs),
 //! or of the one the agent was built with where that has none for it. It moves on by
@@ -35,11 +36,11 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::here::free_at;
 use crate::core::paths::data_dir;
 use crate::exec::{self, Text};
 use crate::node::{
-    checks::{self, GB},
+    checks,
+    containers::ballast::size_gb,
     containers::calls::{Call, Hello, LONGEST, PROTOCOL},
     containers::{AppsMemory, Ready},
     tested,
@@ -48,7 +49,7 @@ use crate::util::{write_atomic, Access};
 
 /// helper.swift has the same number: a change of the program that a running
 /// one must not outlive raises both.
-const REVISION: u32 = 3;
+const REVISION: u32 = 4;
 /// helper.swift's `folderPlaces`: how many folders may be shared.
 const PLACES: usize = 16;
 /// How long a Linux has to answer once it is started.
@@ -513,10 +514,9 @@ impl Linux {
             cpus: cpus.min(4),
             memory_mb: size.ok_or("this Mac did not say how much memory it has")?,
             image: self.dir.join("images").join(sha).display().to_string(),
-            // Room it may take, not room it takes: half of what is free, once.
-            data_gb: was.as_ref().map_or_else(
-                || (free_at(&self.dir).unwrap_or(0) / GB / 2).clamp(16, 512),
-                |w| w.data_gb,
+            data_gb: size_gb(
+                was.as_ref().map(|w| w.data_gb),
+                super::space_at(&self.dir).map(|(_, size)| size),
             ),
             caching: "cached".into(),
             sync: "full".into(),

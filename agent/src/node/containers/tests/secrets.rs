@@ -104,7 +104,7 @@ fn a_secret_and_its_note_stay_when_the_app_goes() {
     // Out of the plan, then everything off: the folder stays, and so do they.
     run(&f, &plan(&[("b", app("b", 'b'))])).unwrap();
     f.runner().off().unwrap();
-    assert!(f.0.borrow().folders.contains_key("/d/apps/a/data"));
+    assert!(f.0.borrow().folders.contains_key(&kept_at("a", "data")));
     assert_eq!(f.0.borrow().notes.len(), 1);
     run(&f, &p).unwrap();
     assert_eq!(f.0.borrow().secrets, was);

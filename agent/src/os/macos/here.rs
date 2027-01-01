@@ -10,6 +10,7 @@ use crate::core::paths::data_dir;
 use crate::exec::{self, Text};
 use crate::node::checks::read::{mac_chip, mac_system, MacChip};
 use crate::node::checks::{Here, Kind, System, MB};
+use crate::os::free_at;
 
 /// None of it changes before a restart.
 fn mac() -> (MacChip, Option<System>) {
@@ -58,16 +59,19 @@ pub fn here() -> Here {
     }
 }
 
-/// Free where `path` is, or will be.
-pub fn free_at(path: &Path) -> Option<u64> {
+/// Bytes free where `path` is, or will be, and the size of that disk.
+pub fn space_at(path: &Path) -> Option<(u64, u64)> {
     use std::os::unix::ffi::OsStrExt;
     let there = path.ancestors().find(|p| p.exists())?;
     let c = std::ffi::CString::new(there.as_os_str().as_bytes()).ok()?;
     // SAFETY: `c` ends in a zero and `fs` is a plain struct the call fills.
     unsafe {
         let mut fs: libc::statfs = std::mem::zeroed();
-        (libc::statfs(c.as_ptr(), &mut fs) == 0)
-            .then(|| fs.f_bavail.saturating_mul(u64::from(fs.f_bsize)))
+        if libc::statfs(c.as_ptr(), &mut fs) != 0 {
+            return None;
+        }
+        let bytes = |blocks: u64| blocks.saturating_mul(u64::from(fs.f_bsize));
+        Some((bytes(fs.f_bavail), bytes(fs.f_blocks)))
     }
 }
 

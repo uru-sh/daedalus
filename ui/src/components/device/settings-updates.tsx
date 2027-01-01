@@ -127,7 +127,9 @@ export function Updates({ v: { d, here }, ed }: { v: View; ed: PolicyEditor | nu
         rows={[
           { k: 'Last looked', v: <Ago at={s.last_update_check} /> },
           { k: 'Build', v: release(s.version) },
-          ...(s.old_name === undefined ? [] : [{ k: 'Its name', v: 'Still the old one', sub: s.old_name }]),
+          ...(s.old_name === undefined
+            ? []
+            : [{ k: 'Its name', v: 'Still the old one', sub: s.old_name }]),
           ...(s.updated_from === null
             ? []
             : [

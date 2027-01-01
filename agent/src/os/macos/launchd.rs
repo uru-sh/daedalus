@@ -32,7 +32,7 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
 use super::bundle;
-use crate::called::{mine, Called, NEW, OLD};
+use crate::called::{both, mine, Called, NEW, OLD};
 use crate::core::config::{self, Config};
 use crate::core::paths;
 
@@ -354,7 +354,9 @@ pub(super) fn ensure_home(home: &Path) -> Result<()> {
     }
     // Where a move went back, the old folder is a link of ours to the new one.
     let new = super::data_of(&NEW);
-    let ours = home == super::data_of(&OLD) && crate::core::moving::our_link(home, &new, 0);
+    let ours = both()
+        && home == super::data_of(&OLD)
+        && crate::core::moving::our_link(home, &new, 0);
     match std::fs::symlink_metadata(home) {
         Ok(_) if ours => {}
         Ok(m) if m.is_dir() && m.uid() == 0 => {}

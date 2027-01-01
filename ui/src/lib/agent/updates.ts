@@ -70,8 +70,13 @@ export function waitsForPress(s: StatusDocument): boolean {
   return s.manual_updates
 }
 
-/** The bridge, for a computer from before it: its own list may no longer have that one. */
-const over = (running: string, bridge: string | null) => (newer(bridge, running) ? bridge : null)
+/**
+ * The bridge, for a computer from before it that goes by the old name: its own list may no longer
+ * have that one.
+ */
+function over(s: StatusDocument | null, bridge: string | null): string | null {
+  return s !== null && s.agent !== 'uru' && newer(bridge, s.version) ? bridge : null
+}
 
 /** The release that waits on a computer to be asked for; null when there is none to press. */
 export function waiting(
@@ -80,7 +85,7 @@ export function waiting(
   bridge = BRIDGE,
 ): string | null {
   if (s === null || s.restart_pending) return null
-  const ready = s.update_ready ?? over(s.version, bridge)
+  const ready = s.update_ready ?? over(s, bridge)
   return newer(ready, s.version) && ready !== asked && hearsAsk(s.version) ? ready : null
 }
 
@@ -96,7 +101,7 @@ export function updateAllOf(
 ): { version: string; targets: Target[] } | null {
   let version: string | null = null
   for (const m of machines) {
-    const r = m.status?.update_ready ?? over(m.status?.version ?? '', bridge)
+    const r = m.status?.update_ready ?? over(m.status, bridge)
     if (r !== null && versionOf(r) !== null && (version === null || newer(r, version))) version = r
   }
   if (version === null) return null

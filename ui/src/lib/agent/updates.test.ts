@@ -56,6 +56,13 @@ describe("one computer's update", () => {
     expect(updateAllOf(all, null)).toBeNull()
   })
 
+  it('offers the second bridge to whoever the first did not move, and to nobody who moved', () => {
+    const s = (agent: string) =>
+      ({ version: '0.53.0', agent, update_ready: null, restart_pending: false }) as never
+    expect(waiting(s('daedalus-agent'), null, '0.55.0')).toBe('0.55.0')
+    expect(waiting(s('uru'), null, '0.55.0')).toBeNull()
+  })
+
   it('says which wait for a press: the ones from before each decided for itself, and those told to', () => {
     const s = (version: string, manual_updates = false) => ({ version, manual_updates }) as never
     expect(waitsForPress(s('0.41.0'))).toBe(true)

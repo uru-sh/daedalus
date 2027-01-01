@@ -182,9 +182,10 @@ fn constants() -> String {
             format!("'{}'", env!("CARGO_PKG_VERSION")),
         ),
         (
-            "The release that moves a computer to its new name; null until there is one. One from before it is asked for no other (controller/roster/bridge.rs).",
+            "The last release in the old words that moves a computer to its new name; null until there is one. A computer under the old name is asked for nothing after it (controller/roster/bridge.rs).",
             "BRIDGE: string | null",
-            crate::controller::roster::bridge::BRIDGE.map_or("null".into(), |b| format!("'{b}'")),
+            crate::controller::roster::bridge::BRIDGE
+                .map_or("null".into(), |b| format!("'{}'", b.last)),
         ),
         (
             "The port a lemonade answers on unless its policy names another (providers/lemonade.rs).",

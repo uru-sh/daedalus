@@ -1,7 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { LookBuild } from '../components/apps/look/build'
 import { BuildDetail, buildAt } from '../components/build/detail'
 import { ThingHead } from '../components/place-head'
 import { isAppName } from '../lib/hostname'
+import { MissingPage } from '../look/failed'
+import { either, LOOK } from '../look/on'
 import { fetchBuild, fetchBuildApp } from '../server/builds'
 
 // One build on the box: what was built, how it went phase by phase, what
@@ -11,6 +14,8 @@ import { fetchBuild, fetchBuildApp } from '../server/builds'
 //
 // Trailing `_` on `apps`: apps.$name.tsx renders no <Outlet/>, so this path
 // must not nest under it.
+
+const Build = either(BuildDetail, LookBuild)
 
 export const Route = createFileRoute('/apps_/$name/builds/$id')({
   loader: async ({ params }) => {
@@ -30,8 +35,9 @@ export const Route = createFileRoute('/apps_/$name/builds/$id')({
 function BuildPage() {
   const { app, build } = Route.useLoaderData()
   const { name } = Route.useParams()
-  if (build === null) return <NoSuchBuild name={name} known={app !== null} />
-  return <BuildDetail key={build.id} name={name} app={app} initial={build} />
+  if (build === null)
+    return LOOK ? <MissingPage /> : <NoSuchBuild name={name} known={app !== null} />
+  return <Build key={build.id} name={name} app={app} initial={build} />
 }
 
 function NoSuchBuild({ name, known }: { name: string; known: boolean }) {

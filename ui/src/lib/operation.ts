@@ -26,6 +26,7 @@ import {
 } from './client/link.ts'
 import type { Answer, Question, Trouble } from './client/types.ts'
 import { keepFolders } from './folders.ts'
+import { keepPictures } from './own-pictures.ts'
 
 export { ControllerError } from './client/error.ts'
 
@@ -90,6 +91,7 @@ function toSession(info: unknown): Session {
   const begun = field(info, 'begins')
   const begins = typeof begun === 'boolean' ? begun : null
   keepFolders(field(info, 'apps'))
+  keepPictures(field(info, 'pictures'))
   const said = JSON.stringify([
     revision,
     [...allowed],
@@ -97,6 +99,7 @@ function toSession(info: unknown): Session {
     field(info, 'as'),
     begins,
     field(info, 'apps'),
+    field(info, 'pictures'),
   ])
   return { revision, allowed, offers, ownHome: field(info, 'ownHome') === true, begins, said }
 }

@@ -1,11 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { Check, Copy, EyeOff, ListFilter, Search } from 'lucide-react'
+import { ListFilter, Search } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { copyText } from '../../lib/copy-text'
 import { num } from '../../lib/format'
 import { ownerTo } from '../../lib/home'
-import { fieldsOf, LEVELS } from '../../lib/log-format'
+import { fieldsOf, LEVELS, type Line } from '../../lib/log-format'
 import {
   type LevelPick,
   type Pick1,
@@ -21,6 +21,7 @@ import { Face } from '../home/rows'
 import { PANEL_TITLE, SidePanel } from '../parts'
 import { useModules } from '../tab-status'
 import { Button } from '../ui/button'
+import { Check, Copy, EyeOff } from '../ui/signs'
 import { Facts } from '../viz'
 import { useLines } from './read'
 import { RecordText } from './record'
@@ -28,10 +29,10 @@ import { clockAt, momentAt, secondAt } from './times'
 import type { LogOwner } from './who'
 
 /** Values that differ from line to line: nothing to choose the others by. */
-const OWN =
+export const OWN =
   /^(ts|time|timestamp|date|msg|message|err|error|ms|took|duration|path|RequestPath|id|caller)$/i
 
-type Narrow = {
+export type Narrow = {
   onLevels: (levels: LevelPick[]) => void
   onPicks: (picks: Pick1[]) => void
   picks: readonly Pick1[]
@@ -176,7 +177,7 @@ export function LinePanel({
 }
 
 /** Words that are in the line as it was written: a composed one shares only parts with it. */
-function findable(row: Told): string {
+export function findable(row: Told): string {
   const part = partOf(row.say)
   if (row.line.includes(part)) return part
   return part
@@ -184,8 +185,8 @@ function findable(row: Told): string {
     .reduce((a, b) => (row.line.includes(b) && b.length > a.length ? b : a), '')
 }
 
-/** The few lines before and after, from the same log, whatever the page is narrowed to. */
-function Around({ row, source, name }: { row: Told; source: LogSource; name: string }) {
+/** The few lines before and after, from the same log, whatever the page is narrowed to; null is none. */
+export function useAround(row: Told, source: LogSource): Line[] | 'reading' | null {
   const at = secondsOf(row.atNs)
   const ask = useMemo(
     () => ({
@@ -198,11 +199,17 @@ function Around({ row, source, name }: { row: Told; source: LogSource; name: str
   )
   const { lines, state } = useLines(ask, false)
   const mine = lines.findIndex((l) => l.atNs === row.atNs)
-  if (state === 'reading' && lines.length === 0)
-    return <div aria-hidden="true" className="h-40 rounded-[10px] bg-raised opacity-50" />
+  if (state === 'reading' && lines.length === 0) return 'reading'
   if (mine < 0) return null
   const near = lines.slice(Math.max(0, mine - 3), mine + 4).reverse()
-  if (near.length < 2) return null
+  return near.length < 2 ? null : near
+}
+
+function Around({ row, source, name }: { row: Told; source: LogSource; name: string }) {
+  const near = useAround(row, source)
+  if (near === 'reading')
+    return <div aria-hidden="true" className="h-40 rounded-[10px] bg-raised opacity-50" />
+  if (near === null) return null
   return (
     <section>
       <h3 className={cn(PANEL_TITLE, 'mb-1.5')}>{`Around it, in ${name}`}</h3>
@@ -310,7 +317,7 @@ const Tools = ({ onOnly, onHide }: { onOnly: () => void; onHide: () => void }) =
   </>
 )
 
-function useCopied(text: string): [boolean, () => void] {
+export function useCopied(text: string): [boolean, () => void] {
   const [done, set] = useState<string | null>(null)
   return [
     done === text,

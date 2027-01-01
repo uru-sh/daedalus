@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { SITE } from '../../../host/controller/generated/constants'
 import { post } from '../../../lib/browser-sign-in'
+import { cn } from '../../../lib/cn'
 import { until } from '../../../lib/format'
 import {
   type Meeting,
@@ -11,6 +12,10 @@ import {
 } from '../../../lib/meeting'
 import { osName } from '../../../lib/os-name'
 import { LEVEL_OPTIONS, type Level } from '../../../lib/phones'
+import { BETWEEN } from '../../../look/computers/bits'
+import { kindFor } from '../../../look/computers/facts'
+import { ComputerPicture } from '../../../look/dots'
+import { either, LOOK } from '../../../look/on'
 import { FIELD } from '../../access/frame'
 import { proven, useProof } from '../../access/proof'
 import { HAS_SESSION } from '../../in-browser'
@@ -56,7 +61,16 @@ export function useMeeting(owner: boolean): Meets {
   return { m: active ? m : null, set }
 }
 
-export function Meet({ now, set }: { now: MeetingNow | null; set: Meets['set'] }) {
+export function Meet({
+  now,
+  set,
+  quiet = false,
+}: {
+  now: MeetingNow | null
+  set: Meets['set']
+  /** Something else on the page comes first. */
+  quiet?: boolean
+}) {
   // How one came out is told to whoever saw it begin, and until they are done with it.
   const [saw, setSaw] = useState<string | null>(null)
   const moving = now !== null && MOVING.includes(now.stage)
@@ -70,7 +84,9 @@ export function Meet({ now, set }: { now: MeetingNow | null; set: Meets['set'] }
       {shown === null ? (
         <Plain title="Add a computer or a phone">
           <p className={LINE}>You get a code to type or scan there. It works once.</p>
-          <Show set={set}>Show a code</Show>
+          <Show set={set} quiet={quiet}>
+            Show a code
+          </Show>
         </Plain>
       ) : (
         <Stage now={shown} set={set} onDone={() => setSaw(null)} />
@@ -81,7 +97,7 @@ export function Meet({ now, set }: { now: MeetingNow | null; set: Meets['set'] }
 
 export const Panel = ({ children }: { children: ReactNode }) => (
   <section
-    className="mb-11 rounded-2xl bg-raised p-6 max-rail:p-5"
+    className={cn('mb-11', either('rounded-2xl bg-raised p-6 max-rail:p-5', BETWEEN))}
     data-place="computers/manage#Add a computer or a phone"
   >
     {children}
@@ -134,11 +150,20 @@ export const Plain = ({ title, children }: { title: string; children: ReactNode 
   </div>
 )
 
-function Show({ set, children }: { set: Meets['set']; children: string }) {
+function Show({
+  set,
+  quiet = false,
+  children,
+}: {
+  set: Meets['set']
+  quiet?: boolean
+  children: string
+}) {
   const { run, busy, error } = useAction()
   return (
     <>
       <Button
+        variant={quiet ? 'outline' : 'default'}
         disabled={busy}
         onClick={() => run(() => post('meeting/show'), { invalidate: false, onDone: set })}
       >
@@ -206,7 +231,11 @@ function Whose({ id, them, set }: { id: string; them: Newcomer; set: Meets['set'
     })
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <DevicePhoto os={them.system} name={them.name} className="size-24 max-rail:size-16" />
+      {LOOK ? (
+        <ComputerPicture kind={kindFor({ os: them.system, name: them.name })} size={2} />
+      ) : (
+        <DevicePhoto os={them.system} name={them.name} className="size-24 max-rail:size-16" />
+      )}
       <form
         className="flex min-w-56 flex-1 flex-col items-start gap-4"
         onSubmit={(e) => {

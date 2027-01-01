@@ -1,6 +1,6 @@
-import { ArrowRightIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ChangeLine } from '../lib/apply-words'
+import { ArrowRight as ArrowRightIcon } from './ui/signs'
 
 const SHOW = 'daedalus:show-changes'
 

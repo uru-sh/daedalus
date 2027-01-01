@@ -1,11 +1,14 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { cn } from '../../lib/cn'
 import type { EndingList } from '../../lib/operation-types'
+import { either, LOOK } from '../../look/on'
+import { ALL } from '../../look/part'
 import { LocalTime, Until } from '../ago'
 import { SidePanel } from '../parts/panel'
 import { useNow } from '../poll'
 import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW, TableMore } from '../table'
+import { EMPTY } from '../tokens'
 import { Button } from '../ui/button'
 import { Dot, Section } from '../viz'
 import { More } from './parts'
@@ -47,6 +50,21 @@ const ACCOUNT: Record<string, string> = {
   'GitHub App key': 'github',
 }
 
+const isSoon = (x: Ending, now: number | null) =>
+  x.byItself !== true && x.endsAt !== null && now !== null && x.endsAt * 1000 - now < SOON * 1000
+
+/** "Ends in 19 days", while the key of an account has less than a month left. */
+export function endOf(list: EndingList | null, account: string): ReactNode {
+  const d = list?.dates.find((x) => ACCOUNT[x.name] === account && isSoon(x, Date.now()))
+  if (d === undefined || d.endsAt === null) return null
+  if (d.endsAt * 1000 <= Date.now()) return 'Ended'
+  return (
+    <>
+      Ends in <Until at={d.endsAt * 1000} />
+    </>
+  )
+}
+
 function End({ d }: { d: Ending }) {
   if (d.ends === 'never') return 'Never'
   if (d.endsAt === null) return 'Not known'
@@ -68,11 +86,27 @@ export function Ends({
   const shown = all ? dates : dates.filter((d) => d.ends !== 'never')
   const at = shown.findIndex((d) => d.name === open)
   const d = shown[at]
-  const soon = (x: Ending) =>
-    x.byItself !== true && x.endsAt !== null && now !== null && x.endsAt * 1000 - now < SOON * 1000
+  const soon = (x: Ending) => isSoon(x, now)
   return (
-    <Section title="What ends" place="settings/accounts#Dates">
-      <ul className={TABLE}>
+    <Section
+      title="What ends"
+      place="settings/accounts#Dates"
+      aside={
+        LOOK && never > 0 ? (
+          <button type="button" className={ALL} onClick={() => setAll(!all)}>
+            {all
+              ? 'Show only what ends'
+              : `Show ${String(never)} that never ${never === 1 ? 'ends' : 'end'}`}
+          </button>
+        ) : undefined
+      }
+    >
+      {LOOK && list !== null && shown.length === 0 && (
+        <p className={EMPTY}>
+          {never > 0 ? 'Nothing here ends.' : 'No key or name with an end is known yet.'}
+        </p>
+      )}
+      <ul className={TABLE} hidden={LOOK && list !== null && shown.length === 0}>
         <li className={cn(GRID, TABLE_HEAD)}>
           <span>Name</span>
           <span className={WIDE}>Renewed</span>
@@ -91,8 +125,11 @@ export function Ends({
             className={cn(
               GRID,
               TABLE_ROW,
-              'before:-z-10 before:-inset-x-3 before:-inset-y-px before:absolute before:rounded-lg hover:before:bg-raised',
-              open === x.name && 'before:bg-selected hover:before:bg-selected',
+              either(
+                'before:-z-10 before:-inset-x-3 before:-inset-y-px before:absolute before:rounded-lg hover:before:bg-raised',
+                '',
+              ),
+              open === x.name && either('before:bg-selected hover:before:bg-selected', ''),
             )}
           >
             <span className="flex min-w-0 items-baseline gap-2.5">
@@ -111,14 +148,21 @@ export function Ends({
             </span>
             <span className={cn(CELL_QUIET, WIDE)}>{renewed(x)}</span>
             <span className={cn(CELL_QUIET, 'text-right whitespace-nowrap')}>
-              {soon(x) && <Dot state="warn" label="Soon" />} <End d={x} />
+              {!LOOK && soon(x) && <Dot state="warn" label="Soon" />} <End d={x} />
             </span>
-            <span className={cn(CELL_QUIET, WIDE, 'text-right')}>
+            <span
+              className={cn(
+                CELL_QUIET,
+                WIDE,
+                'text-right',
+                LOOK && soon(x) && 'font-medium text-foreground',
+              )}
+            >
               {x.endsAt !== null && <Until at={x.endsAt * 1000} />}
             </span>
           </li>
         ))}
-        {never > 0 && (
+        {!LOOK && never > 0 && (
           <TableMore
             open={all}
             onToggle={() => setAll(!all)}
@@ -128,7 +172,7 @@ export function Ends({
         )}
       </ul>
       {list !== null && list.unknown.length > 0 && (
-        <div className="-mt-4">
+        <div className={either('-mt-4', 'mt-2')}>
           <More
             title={`${String(list.unknown.length)} more keep keys, and nothing here sees when those end`}
           >

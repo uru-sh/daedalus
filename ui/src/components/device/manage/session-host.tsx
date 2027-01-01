@@ -3,8 +3,9 @@ import { useState } from 'react'
 
 import type { SessionHostLine } from '../../../host/session-host'
 import { cn } from '../../../lib/cn'
+import { armedFor, Confirm } from '../../../look/computers/confirm'
+import { LOOK } from '../../../look/on'
 import { fetchSessionHostFn, restartSessionHostFn } from '../../../server/nodes'
-import { ArmedConfirm } from '../../armed-confirm'
 import { useRootAction } from '../../root-action'
 import { ASIDE, ERROR_NOTE, INSET, NOTE_SHOWN } from '../../settings/shared'
 import { plain } from '../../this-computer/words'
@@ -43,7 +44,7 @@ export const sessionHostRow = (line: SessionHostLine): LineRow => ({
  */
 export function SessionHostRestart({ line }: { line: SessionHostLine }) {
   const router = useRouter()
-  const [armed, arm, disarm] = useArmed(ARM_MS)
+  const [armed, arm, disarm] = useArmed(armedFor(ARM_MS))
   // The confirm's own reading, taken as it arms; the loaded line until it lands.
   const [fresh, setFresh] = useState<SessionHostLine | null>(null)
   const { running, answer, start } = useRootAction({
@@ -54,25 +55,26 @@ export function SessionHostRestart({ line }: { line: SessionHostLine }) {
 
   const button = useOpener(armed || running)
 
-  if (armed) {
-    return (
-      <ArmedConfirm
-        ms={ARM_MS}
-        className={cn(INSET, 'basis-full')}
-        costClassName={NOTE_SHOWN}
-        noteClassName={ASIDE}
-        cost={(fresh ?? line).confirm}
-        confirm="Restart now"
-        onConfirm={() => {
-          disarm()
-          start(() => restartSessionHostFn())
-        }}
-        onCancel={disarm}
-      />
-    )
-  }
+  const ask = armed && (
+    <Confirm
+      ms={ARM_MS}
+      className={cn(INSET, 'basis-full')}
+      costClassName={NOTE_SHOWN}
+      noteClassName={ASIDE}
+      title="Restart the terminals?"
+      cost={(fresh ?? line).confirm}
+      confirm="Restart now"
+      onConfirm={() => {
+        disarm()
+        start(() => restartSessionHostFn())
+      }}
+      onCancel={disarm}
+    />
+  )
+  if (ask !== false && !LOOK) return ask
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
+      {ask}
       <Button
         ref={button}
         size="sm"

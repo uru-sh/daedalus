@@ -6,6 +6,7 @@ import { num } from '../../lib/format'
 import { type ModuleSwitch, structuralWhy } from '../../lib/module-switch'
 import { providerOf, type SwitchPreview, switchPreview } from '../../lib/modules/infrastructure'
 import type { Catalog, Need, Offers } from '../../lib/operation-types'
+import { either, LOOK } from '../../look/on'
 import { setModuleEnabledFn } from '../../server/modules'
 import { AllLink, Face, Row, Rows } from '../home/rows'
 import { PageState, SidePanel } from '../parts'
@@ -18,7 +19,7 @@ import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 import { startHere, useArmedKey, useOpener } from '../use-armed'
 import { Dot, Facts, Section } from '../viz'
-import { CannotStop, nameOf, Others, otherModules } from './other-modules'
+import { CannotStop, ModuleFace, nameOf, Others, otherModules } from './other-modules'
 
 // Server › System › Who does what: each offer of the server's programs and the one that makes it. One
 // that something cannot do without has no switch. Any other says first what stops with it and what would
@@ -71,13 +72,13 @@ export function Infrastructure({
     <>
       <PageState>
         <span className="inline-flex items-center gap-2">
-          <Dot state={undone > 0 ? 'off' : 'ok'} />
+          {!LOOK && <Dot state={undone > 0 ? 'off' : 'ok'} />}
           {undone > 0
             ? `${num(undone)} of ${num(all.length)} have nobody`
             : `All ${num(all.length)} have a program`}
         </span>
       </PageState>
-      <div className="flex flex-col gap-11">
+      <div className={either('flex flex-col gap-11', 'flex flex-col gap-10')}>
         <Section title="One program for each">
           <Rows label="What your programs do for each other">
             {all.map((j) => (
@@ -321,7 +322,13 @@ function Needs({ list }: { list: Need[] }) {
             key={`${d.module}/${d.need}`}
             className="flex items-start gap-3 border-border border-b py-2.5 text-ui last:border-b-0"
           >
-            <Face size={24} owner={w.owner} icon={Blocks} />
+            <ModuleFace
+              size={24}
+              owner={w.owner}
+              id={d.module}
+              name={nameOf(d.module, w.owner)}
+              icon={Blocks}
+            />
             <span className="min-w-0">
               <span className="font-semibold">{nameOf(d.module, w.owner)}</span>
               <span className="text-muted-foreground">

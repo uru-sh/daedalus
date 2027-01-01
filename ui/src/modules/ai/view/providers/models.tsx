@@ -4,6 +4,7 @@ import { CAPTION, FOOT, MONO } from '../../../../components/tokens'
 import { cn } from '../../../../lib/cn'
 import { compact, DASH, num } from '../../../../lib/format'
 import { MODE_WORD } from '../../../../lib/providers/policy'
+import { either, LOOK } from '../../../../look/on'
 import type { CatalogEntry, ProviderMachine } from '../../data/providers'
 import { TABLE, TABLE_EMPTY, TABLE_HEAD, TABLE_ROW, TableGroup, TableSection } from '../shared'
 import { MODEL_GRID, ModelRow, NARROW, NARROWEST } from './model-row'
@@ -11,8 +12,14 @@ import { MODEL_GRID, ModelRow, NARROW, NARROWEST } from './model-row'
 /* ── the model table ──────────────────────────────────────────────────── */
 
 /* Only present mid-download, so it stands above the table — tinted, not coloured. */
-const DOWNLOADS = 'm-0 mb-3 flex list-none flex-col gap-1 p-0'
-const DOWNLOAD = 'flex gap-2.5 rounded-lg bg-raised px-3 py-1.5 text-note text-subdued'
+const DOWNLOADS = either(
+  'm-0 mb-3 flex list-none flex-col gap-1 p-0',
+  'm-0 mt-3 mb-4 list-none border-line border-b p-0',
+)
+const DOWNLOAD = either(
+  'flex gap-2.5 rounded-lg bg-raised px-3 py-1.5 text-note text-subdued',
+  'flex min-h-10 items-center gap-2.5 border-line border-t py-1.5 text-subdued text-ui',
+)
 
 /* Build numbers for the runtimes named on the models. One line: that is all
    they are worth once the runtime itself is stated per model. */
@@ -86,7 +93,10 @@ function ModelKind({ group, m }: { group: Group; m: ProviderMachine }) {
               a provider your home cannot load into has no empty slot, just
               nothing resident. */}
           <span
-            className={cn(SLOT_EMPTY, m.manageable ? 'text-warning-ink' : 'text-muted-foreground')}
+            className={cn(
+              SLOT_EMPTY,
+              m.manageable && !LOOK ? 'text-warning-ink' : 'text-muted-foreground',
+            )}
           >
             {m.manageable
               ? 'None is ready. The next request loads one first.'

@@ -9,7 +9,7 @@ const twMerge = extendTailwindMerge({
       'font-size': [
         { text: ['axis', 'note', 'ui', 'body', 'state', 'detail', 'section', 'sub', 'title'] },
       ],
-      shadow: [{ shadow: ['float'] }],
+      shadow: [{ shadow: ['float', 'edge', 'line', 'bad', 'pen'] }],
     },
   },
 })

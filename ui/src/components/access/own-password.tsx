@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { post } from '../../lib/browser-sign-in'
 import { waysIn } from '../../lib/passkey'
+import { Small } from '../../look/face'
+import { either } from '../../look/on'
 import { SettingRow, TextField } from '../settings/parts'
 import { ERROR_NOTE } from '../settings/shared'
 import { AskDialog, DialogCancel, DialogFoot } from '../settings/side-panel'
@@ -33,8 +35,13 @@ export function OwnPassword({ ownHome = false }: { ownHome?: boolean }) {
   }
   return (
     <>
-      <SettingRow name="Password" place="settings#Password" note={says()}>
-        <Button variant="outline" onClick={() => setOpen(true)}>
+      <SettingRow
+        face={<Small name="lock" />}
+        name="Password"
+        place="settings#Password"
+        note={says()}
+      >
+        <Button size={either('default', 'sm')} variant="outline" onClick={() => setOpen(true)}>
           {has ? 'Change it' : 'Set one'}
         </Button>
       </SettingRow>

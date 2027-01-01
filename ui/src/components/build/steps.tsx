@@ -1,9 +1,11 @@
-import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
 import { type BuildView, buildTimeline, type TimelineStep } from '../../lib/build-display'
 import { cn } from '../../lib/cn'
 import { ms } from '../../lib/format'
-import { DETAIL_ROW } from '../service/detail'
+import { either } from '../../look/on'
+import { DETAIL_ROW, Ticked } from '../../look/shapes'
 import { CAPTION } from '../tokens'
+import { Check as CheckIcon, X as XIcon } from '../ui/signs'
 import { Dot } from '../viz'
 
 const NAMES: Record<string, string> = {
@@ -62,7 +64,11 @@ function StepList({
           </li>
         ))}
       </ol>
-      {open && build.phase !== '' && <p className={CAPTION}>Now: {build.phase}</p>}
+      {open && build.phase !== '' && (
+        <p className={either(CAPTION, 'm-0 mt-2 text-muted-foreground text-note')}>
+          Now: {build.phase}
+        </p>
+      )}
     </>
   )
 }
@@ -80,7 +86,15 @@ function says(s: TimelineStep, open: boolean): string {
 const MARK =
   'grid size-5 flex-none place-items-center rounded-full [&_svg]:size-3 [&_svg]:stroke-[3]'
 
-function Mark({ status }: { status: TimelineStep['status'] }) {
+const Mark = either(OldMark, ({ status }: { status: TimelineStep['status'] }) => (
+  <Ticked
+    state={
+      status === 'done' ? 'ok' : status === 'failed' ? 'bad' : status === 'running' ? 'run' : 'off'
+    }
+  />
+))
+
+function OldMark({ status }: { status: TimelineStep['status'] }) {
   if (status === 'running')
     return (
       <span className={MARK}>

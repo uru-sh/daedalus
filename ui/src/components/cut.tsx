@@ -2,6 +2,8 @@ import { Search } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { cn } from '../lib/cn'
 import { num } from '../lib/format'
+import { Icon } from '../look/dots'
+import { either, LOOK } from '../look/on'
 import { useEsc } from './esc'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -20,17 +22,27 @@ export function Find({
 }) {
   return (
     <div className={cn('relative block w-[208px] max-rail:w-full', className)}>
-      <Search
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-      />
+      {LOOK ? (
+        <Icon
+          name="search"
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+        />
+      ) : (
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+      )}
       <Input
         type="search"
         aria-label={label}
         placeholder={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 rounded-[16px] bg-raised pl-9 shadow-none max-rail:h-11 max-rail:rounded-[22px]"
+        className={either(
+          'h-8 rounded-[16px] bg-raised pl-9 shadow-none max-rail:h-11 max-rail:rounded-[22px]',
+          'h-9 pl-10',
+        )}
       />
     </div>
   )

@@ -1,6 +1,7 @@
 import { type BuildSummary, isOpenBuild } from '../../lib/build-display'
 import type { BuildState } from '../../lib/builds'
 import { fetchBuilds } from '../../server/builds'
+import { retryAppSetupFn } from '../../server/registry'
 import { type Live, live } from '../live'
 import type { DotState } from '../viz'
 
@@ -50,3 +51,13 @@ export function useBuilds(app: string): Live<BuildSummary[]> {
   }
   return use()
 }
+
+/** The page of one build. */
+export const buildTo = (name: string, id: string) =>
+  ({ to: '/apps/$name/builds/$id', params: { name, id } }) as const
+
+/** The page of a site that runs elsewhere. */
+export const siteTo = (id: string) => ({ to: '/apps/offbox/$id', params: { id } }) as const
+
+/** The step of a new app that stopped, once more. */
+export const retrySetup = (name: string) => retryAppSetupFn({ data: { name } })

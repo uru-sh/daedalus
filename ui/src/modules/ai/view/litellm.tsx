@@ -1,10 +1,11 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import { TWO } from '../../../components/figure'
 import { LogBoard } from '../../../components/logs'
 import { Changelog } from '../../../components/release-notes'
 import { freshnessRow, LinkRow, ServiceHead, verdictOf } from '../../../components/service-head'
 import { Button } from '../../../components/ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from '../../../components/ui/signs'
 import { cn } from '../../../lib/cn'
+import { LOOK } from '../../../look/on'
 import type { LitellmData } from '../data/litellm'
 import { WhoAsks } from './callers'
 import { NeighbourPair, RequestDays, RightNow, TokenDays } from './litellm-boards'
@@ -38,7 +39,7 @@ export function LitellmView({ data }: { data: LitellmData }) {
         actions={
           <Button asChild size="sm" variant="outline">
             <a href={`${data.url}/ui`} target="_blank" rel="noreferrer">
-              Open LiteLLM <ArrowUpRightIcon />
+              Open LiteLLM {!LOOK && <ArrowUpRightIcon />}
             </a>
           </Button>
         }

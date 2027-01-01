@@ -1,20 +1,11 @@
 import { ListFilter } from 'lucide-react'
-import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { compact, num } from '../../lib/format'
-import { canReadLogs, sum, whyNoLogs } from '../../lib/log-counts'
-import { groupLogs } from '../../lib/log-format'
-import {
-  barsOf,
-  folded,
-  LEVEL_PICKS,
-  type LevelPick,
-  levelsOf,
-  type Pick1,
-  passes,
-  repeats,
-  told,
-} from '../../lib/log-lines'
-import { LOG_RANGES, type LogRange, type LogSource, type Stream } from '../../lib/log-source'
+import { canReadLogs, whyNoLogs } from '../../lib/log-counts'
+import { LEVEL_PICKS } from '../../lib/log-lines'
+import { LOG_RANGES, type Stream } from '../../lib/log-source'
+import { LookLog, type Tally } from '../../look/log/view'
+import { either, LOOK } from '../../look/on'
 import { Segmented } from '../controls'
 import { Find } from '../cut'
 import { HAS_SESSION, InBrowser } from '../in-browser'
@@ -24,29 +15,18 @@ import { Chosen, Key, Nothing, Waiting } from './bits'
 import { Facets } from './facets'
 import { LinePanel, RepeatPanel } from './line-panel'
 import { Listed } from './lines'
-import { useMarks } from './marks'
-import { useCounts, useLines } from './read'
+import { type Look, type Reading, useReader } from './reader'
 import { clockAt } from './times'
 import { Volume } from './volume'
 import { useWho } from './who'
 
-/** What is looked at: how far back, for what, and how it is narrowed. */
-export type Look = {
-  range: LogRange
-  find: string
-  levels: readonly LevelPick[]
-  between: readonly [number, number] | null
-}
-const NOTICE = 'm-0 rounded-2xl bg-raised px-4.5 py-3.5 text-muted-foreground text-ui'
-/** Repeats are counted over at least this many lines, when there are as many. */
-const ENOUGH = 1000
+export type { Look }
 
-export type LogViewProps = {
-  source: LogSource
-  look: Look
-  onLook: (look: Partial<Look>) => void
-  live: boolean
-  onLive: (live: boolean) => void
+const NOTICE = either(
+  'm-0 rounded-2xl bg-raised px-4.5 py-3.5 text-muted-foreground text-ui',
+  'm-0 text-muted-foreground text-ui',
+)
+export type LogViewProps = Reading & {
   /** To one of the logs in it; absent where the page is about this one. */
   onSource?: (source: Stream) => void
   /** Before the search field. */
@@ -55,6 +35,8 @@ export type LogViewProps = {
   tools?: ReactNode
   /** The count of lines and errors, for the head of the page. */
   onSay?: (said: string) => void
+  /** The same as figures, for the new look. */
+  onTally?: (tally: Tally) => void
 }
 
 /** The log of the whole home or of one thing: how much over the time, and the lines themselves. */
@@ -66,7 +48,7 @@ export function LogView(props: LogViewProps) {
       </InBrowser>
     )
   if (!canReadLogs()) return <p className={NOTICE}>{whyNoLogs()}</p>
-  return <Reader {...props} />
+  return LOOK ? <LookLog {...props} /> : <Reader {...props} />
 }
 
 function Reader({
@@ -81,59 +63,38 @@ function Reader({
   onSay,
 }: LogViewProps) {
   const who = useWho()
-  const [text, setText] = useState(look.find)
-  const [picks, setPicks] = useState<Pick1[]>([])
-  const [view, setView] = useState<'lines' | 'repeats'>('lines')
-  const [open, setOpen] = useState<number | string | null>(null)
   const [choose, setChoose] = useState(false)
-
-  // What is typed is looked for when the typing rests.
-  useEffect(() => setText(look.find), [look.find])
-  const find = useRef(onLook)
-  find.current = onLook
-  useEffect(() => {
-    if (text === look.find) return
-    const t = setTimeout(() => find.current({ find: text }), 350)
-    return () => clearTimeout(t)
-  }, [text, look.find])
-
-  const at = JSON.stringify([source, look])
-  const ask = useMemo(() => {
-    const [s, l] = JSON.parse(at) as [LogSource, Look]
-    return {
-      source: s,
-      window: l.range,
-      filter: l.find,
-      between: l.between as [number, number] | null,
-      levels: levelsOf(l.levels),
-    }
-  }, [at])
-  // The bars stay whole while a part of them is looked at, and so do the levels.
-  const wide = useMemo(() => ({ ...ask, between: null, levels: [] }), [ask])
-  const read = useLines(ask, live)
-  const counts = useCounts(wide, live)
-  const near = useCounts(ask.between === null ? wide : { ...ask, levels: [] }, false)
-
-  const lines = useDeferredValue(read.lines)
-  const rows = useMemo(() => groupLogs(lines).map(told).reverse(), [lines])
-  const shown = useMemo(() => rows.filter((r) => passes(r, picks)), [rows, picks])
-  const runs = useMemo(() => folded(shown), [shown])
-  const kinds = useMemo(() => repeats(shown), [shown])
-  const flat = view === 'lines' ? runs.map((r) => r.row.id) : kinds.map((k) => k.like)
-
+  const {
+    text,
+    setText,
+    picks,
+    setPicks,
+    view,
+    setView,
+    open,
+    setOpen,
+    read,
+    counts,
+    near,
+    known,
+    lines,
+    rows,
+    shown,
+    runs,
+    kinds,
+    total,
+    errors,
+    bars,
+    marks,
+    step,
+    narrowed,
+    clear,
+    go,
+    row,
+    kind,
+    longer,
+  } = useReader({ source, look, onLook, live, onLive })
   const { before, older } = read
-  useEffect(() => {
-    if (view === 'repeats' && before === 'some' && lines.length < ENOUGH) older()
-  }, [view, before, older, lines.length])
-
-  const known = near === null || near === 'failed' ? null : near
-  const total =
-    known === null
-      ? null
-      : look.levels.length === 0
-        ? Object.values(known.levels).reduce((a, l) => a + sum(l), 0)
-        : look.levels.reduce((a, l) => a + sum(known.levels[l]), 0)
-  const errors = known === null ? null : sum(known.levels.error)
   const said =
     total === null
       ? null
@@ -145,34 +106,6 @@ function Reader({
     [said, near],
   )
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'l' || e.metaKey || e.ctrlKey || e.altKey || !(e.target instanceof Element))
-        return
-      if (e.target.closest('input,textarea,select,[role=dialog],[role=listbox]') !== null) return
-      onLive(!live)
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [live, onLive])
-
-  const bars = useMemo(
-    () => (counts === null || counts === 'failed' ? [] : barsOf(counts)),
-    [counts],
-  )
-  const marks = useMarks(bars, source)
-
-  const step = (by: 1 | -1) => {
-    const next = flat[flat.indexOf(open as never) + by]
-    if (next !== undefined) setOpen(next)
-  }
-  const narrowed =
-    picks.length > 0 || look.levels.length > 0 || look.find !== '' || look.between !== null
-  const clear = () => {
-    setPicks([])
-    setText('')
-    onLook({ levels: [], find: '', between: null })
-  }
   const facets = (
     <Facets
       counts={known}
@@ -185,33 +118,6 @@ function Reader({
       onPicks={setPicks}
     />
   )
-  const go = {
-    picks,
-    onPicks: (p: Pick1[]) => {
-      setPicks(p)
-      setOpen(null)
-    },
-    onLevels: (levels: LevelPick[]) => {
-      onLook({ levels })
-      setOpen(null)
-    },
-    onFind: (words: string) => {
-      onLook({ find: words })
-      setView('lines')
-      setOpen(null)
-    },
-    onAround: (between: [number, number]) => {
-      setPicks([])
-      setText('')
-      onLive(false)
-      onLook({ find: '', levels: [], between })
-      setView('lines')
-      setOpen(null)
-    },
-  }
-  const row = typeof open === 'number' ? shown.find((r) => r.id === open) : undefined
-  const kind = typeof open === 'string' ? kinds.find((k) => k.like === open) : undefined
-  const longer = LOG_RANGES[LOG_RANGES.findIndex((r) => r.value === look.range) + 1]
   if (read.state === 'unlisted')
     return <p className={NOTICE}>The lines of this one are private and not shown here.</p>
   return (

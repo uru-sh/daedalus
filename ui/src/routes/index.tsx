@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { GuardedAwait } from '../components/error'
+import { fetchList } from '../components/every-app'
 import { Computers } from '../components/home/computers'
 import { LatelyRows } from '../components/home/lately'
 import { Maze, mazeOf } from '../components/home/maze'
@@ -17,15 +18,15 @@ import { EMPTY } from '../components/tokens'
 import { Section } from '../components/viz'
 import { useLink } from '../lib/client/link'
 import { told, whenOf } from '../lib/home'
-import { fetchModuleSwitches } from '../server/modules'
-import { fetchApps } from '../server/registry'
+import { LookHome } from '../look/home'
+import { either } from '../look/on'
 
 // Home: whether everything is fine, what is on, the way into each app, what waits for the owner and
 // what happened.
 
 export const Route = createFileRoute('/')({
-  loader: () => ({ apps: Promise.all([fetchApps(), fetchModuleSwitches()]) }),
-  component: Home,
+  loader: () => ({ apps: fetchList() }),
+  component: either(Home, LookHome),
 })
 
 const FEW_ROWS = 5

@@ -68,7 +68,12 @@ export function pct(v: number | null | undefined, digits = 0): string {
  */
 export function since(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return DASH
-  return seconds < 45 ? 'just now' : `${span(Math.max(60, seconds))} ago`
+  if (seconds < 45) return 'just now'
+  // From an hour on in hours, and from a day on in days: "67 min ago" is a sum to do.
+  if (seconds < 3570) return `${String(Math.max(1, Math.round(seconds / 60)))} min ago`
+  if (seconds < 84_600) return `${String(Math.max(1, Math.round(seconds / 3600)))} h ago`
+  if (seconds < 129_600) return '1 day ago'
+  return `${span(Math.max(172_800, seconds))} ago`
 }
 
 /** How far back a chart starts: `24 hours ago`, and under two hours in minutes. */

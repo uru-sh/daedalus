@@ -17,6 +17,7 @@ import {
   runWhen,
   STATE,
 } from '../../lib/runs'
+import { either } from '../../look/on'
 import { Segmented } from '../controls'
 import { Find, useCut } from '../cut'
 import { Face, NoRows } from '../home/rows'
@@ -88,7 +89,7 @@ export function Running() {
         <Find value={q} onChange={setQ} />
       </div>
       {value === null ? (
-        <NoRows failed={failed} n={8} />
+        <NoRows failed={failed} n={8} again={() => void useRuns.again()} />
       ) : (
         <>
           <ul className={TABLE} aria-label="Everything that runs">
@@ -107,7 +108,8 @@ export function Running() {
                   TABLE_ROW,
                   TABLE_ROW_LINK,
                   GRID,
-                  'items-center data-on:before:bg-raised',
+                  'items-center',
+                  either('data-on:before:bg-raised', 'data-on:bg-pick'),
                 )}
               >
                 <button
@@ -202,7 +204,7 @@ function RunPanel({
   return (
     <SidePanel
       title={runName(r)}
-      face={<Face owner={r.owner} icon={Settings2} size={40} />}
+      face={<Face owner={r.owner} icon={Settings2} size={either(40, 32)} />}
       state={<Now r={r} />}
       onClose={onClose}
       onStep={onStep}

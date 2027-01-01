@@ -4,6 +4,7 @@
 import { cn } from '../../lib/cn'
 import type { VercelDetail } from '../../lib/external-apps'
 import { DASH } from '../../lib/format'
+import { either, LOOK } from '../../look/on'
 import { Ago } from '../ago'
 import { OutIcon } from '../out-icon'
 import { CELL_MONO, CELL_QUIET, TABLE, TABLE_EMPTY, TABLE_HEAD, TABLE_ROW } from '../table'
@@ -18,6 +19,11 @@ const VDEP_GRID = cn(
 )
 const VDEP_WIDE = '@max-[40rem]/table:hidden'
 
+const SAYS: Record<string, string> = either<Record<string, string>>(
+  {},
+  { ERROR: 'Failed', CANCELED: 'Stopped' },
+)
+
 const DEPLOY_TONE: Record<string, 'ok' | 'bad' | 'muted'> = {
   READY: 'ok',
   ERROR: 'bad',
@@ -28,7 +34,7 @@ const sha = (s: string | null) => (s === null ? DASH : <code>{s.slice(0, 7)}</co
 
 export function VercelDeploys({ d }: { d: VercelDetail }) {
   return (
-    <TabSection title="Deployments">
+    <TabSection first={LOOK} title="Deployments">
       <ul className={TABLE} aria-label="Deployments">
         {d.deploys.length === 0 ? (
           <li className={TABLE_EMPTY}>None yet.</li>
@@ -47,26 +53,34 @@ export function VercelDeploys({ d }: { d: VercelDetail }) {
                 <span>
                   {/* Ready is the norm and reads quiet; an error or a build in flight keeps its chip. */}
                   {x.state === 'READY' ? (
-                    <span className="text-note text-muted-foreground">ready</span>
+                    <span className="text-note text-muted-foreground">
+                      {LOOK ? 'Ready' : 'ready'}
+                    </span>
                   ) : (
-                    <Chip tone={DEPLOY_TONE[x.state] ?? 'info'}>{x.state.toLowerCase()}</Chip>
+                    <Chip tone={DEPLOY_TONE[x.state] ?? 'info'}>
+                      {SAYS[x.state] ?? x.state.toLowerCase()}
+                    </Chip>
                   )}
                 </span>
                 <span className={cn('text-note', VDEP_WIDE)}>
                   {x.target === 'production' ? (
-                    <Chip tone="accent">prod</Chip>
+                    <Chip tone="accent">{LOOK ? 'Live' : 'prod'}</Chip>
                   ) : (
-                    <span className="text-muted-foreground">{x.target ?? DASH}</span>
+                    <span className="text-muted-foreground">
+                      {LOOK && x.target === 'preview' ? 'Preview' : (x.target ?? DASH)}
+                    </span>
                   )}
                 </span>
                 <span className="min-w-0 text-ui text-foreground [overflow-wrap:anywhere]">
                   {x.message ?? DASH}
                   {/* The columns that step away on a phone live here. */}
                   <span className="mt-0.5 hidden text-note text-muted-foreground @max-[40rem]/table:block">
-                    {x.target ?? DASH} · {sha(x.sha)}
+                    {x.target ?? DASH}
+                    {LOOK ? ', ' : ' · '}
+                    {sha(x.sha)}
                     {x.inspectorUrl !== null && (
                       <>
-                        {' · '}
+                        {LOOK ? ', ' : ' · '}
                         <a
                           href={x.inspectorUrl}
                           target="_blank"

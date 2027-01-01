@@ -71,6 +71,7 @@ export const Parts = ({ id, os, part }: { id: string | null; os: string; part: D
     <TabBar
       tabs={deviceParts(os)}
       active={part}
+      under
       linkTo={(p) => ({ ...deviceTo(id, 'machine', p), replace: true })}
     />
   )

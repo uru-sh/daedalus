@@ -168,6 +168,7 @@ describe('who can come by a watch', () => {
       'components/device/manage/index.tsx',
       'components/shell/open.ts',
       'components/shell/search-items.ts',
+      'look/computers/below.tsx',
       'routes/computers.$id.tsx',
     ])
   })

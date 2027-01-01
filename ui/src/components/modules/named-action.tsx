@@ -3,6 +3,8 @@ import type { RootAnswer } from '../../host/root'
 import { cn } from '../../lib/cn'
 import type { ActionPreview } from '../../lib/operation-types'
 import { errorText } from '../../lib/redact'
+import { Ask } from '../../look/ask'
+import { either, LOOK } from '../../look/on'
 import { previewModuleAction, runModuleAction } from '../../server/modules'
 import { ArmedConfirm, RESTART, RESTART_ARMED } from '../armed-confirm'
 import { useRootAction } from '../root-action'
@@ -41,7 +43,7 @@ export function useNamedAction(
   action: string,
   onSettle?: (a: RootAnswer) => void,
 ): NamedAction {
-  const [armed, arm, disarm] = useArmed(ARM_MS)
+  const [armed, arm, disarm] = useArmed(either(ARM_MS, 2 ** 31 - 1))
   const [preview, setPreview] = useState<ActionPreview | null>(null)
   const [asking, setAsking] = useState(false)
   const [refusal, setRefusal] = useState<RootAnswer | null>(null)
@@ -107,7 +109,18 @@ export function NamedActionControl({
       >
         {a.running ? `${label}…` : label}
       </Button>
-      {a.armed && a.preview !== null ? (
+      {LOOK && a.preview !== null && (
+        <Ask
+          open={a.armed}
+          title={`${a.preview.label}?`}
+          act={a.preview.label}
+          onAct={a.confirm}
+          onClose={a.cancel}
+        >
+          {a.preview.confirm}
+        </Ask>
+      )}
+      {!LOOK && a.armed && a.preview !== null ? (
         <ArmedConfirm
           ms={ARM_MS}
           className={cn(RESTART, RESTART_ARMED)}

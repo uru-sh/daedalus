@@ -4,6 +4,7 @@ import { compareOf, Open, ServiceHead, verdictOf } from '@daedalus/ui/components
 import { CAPTION, FOOT } from '@daedalus/ui/components/tokens'
 import { Board, BoardGrid, Facts, Measures } from '@daedalus/ui/components/viz'
 import { bytes, DASH, num, pct } from '@daedalus/ui/lib/format'
+import { PLAIN } from '@daedalus/ui/look/catalog/quiet'
 import type { Data } from './home.files.data'
 
 // Home › Files: Nextcloud — sharing (and the links with no password), contents,
@@ -40,7 +41,7 @@ export default function FilesView({ data: d }: { data: Files }) {
               {
                 k: 'Without a password',
                 v: num(d.shares.linkNoPassword),
-                tone: openLinks > 0 ? 'warn' : undefined,
+                tone: openLinks > 0 ? PLAIN : undefined,
               },
               { k: 'To a person', v: num(d.shares.user) },
               { k: 'To a group', v: num(d.shares.group) },

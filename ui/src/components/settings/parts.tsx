@@ -1,6 +1,9 @@
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useId } from 'react'
 import { cn } from '../../lib/cn'
+import { MarkAt } from '../../look/mark'
+import { either, LOOK } from '../../look/on'
+import { CONTROL, OPENS, OPTION, OVER, ROW } from '../../look/settings/parts'
 import { IconTile } from '../icon-tile'
 import { Input } from '../ui/input'
 import { Dot, type DotState } from '../viz'
@@ -10,12 +13,15 @@ import { Dot, type DotState } from '../viz'
 
 /** One setting: its name and a quiet line at the left, the control at the right. */
 export function SettingRow({
+  face,
   name,
   note,
   wide = false,
   place,
   children,
 }: {
+  /** In the new look, its picture, 32 px wide. */
+  face?: ReactNode
   name: ReactNode
   note?: ReactNode
   /** The control is a field: on a phone it goes under its name and takes the width. */
@@ -27,23 +33,46 @@ export function SettingRow({
     <div
       data-place={place}
       className={cn(
-        'flex min-h-16 items-center gap-x-6 gap-y-2.5 border-border border-t py-3 first:border-t-0',
-        wide && 'max-rail:flex-col max-rail:items-stretch max-rail:py-4',
+        either(
+          'flex min-h-16 items-center gap-x-6 gap-y-2.5 border-border border-t py-3 first:border-t-0',
+          OPTION,
+        ),
+        LOOK && face !== undefined && 'relative max-rail:pl-[46px]',
+        wide &&
+          either(
+            'max-rail:flex-col max-rail:items-stretch max-rail:py-4',
+            'max-rail:flex-col max-rail:items-stretch',
+          ),
       )}
     >
+      {LOOK && face !== undefined && (
+        <span className="-mr-3.5 max-[77.5rem]:-mr-1.5 max-rail:absolute max-rail:top-4 max-rail:left-0 max-rail:mr-0">
+          {face}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
-        <div className="text-body font-semibold">{name}</div>
+        <div className={either('text-body font-semibold', 'font-medium text-ui')}>{name}</div>
         {note !== undefined && (
-          <div className="mt-0.5 max-w-[34rem] text-pretty text-ui text-muted-foreground [overflow-wrap:anywhere]">
+          <div
+            className={cn(
+              'text-pretty text-muted-foreground [overflow-wrap:anywhere]',
+              either('mt-0.5 max-w-[34rem] text-ui', 'mt-[3px] max-w-[470px] text-note'),
+            )}
+          >
             {note}
           </div>
         )}
       </div>
       <div
         className={cn(
-          'flex min-w-0 flex-none items-center justify-end gap-2 text-body',
+          'flex min-w-0 flex-none items-center justify-end gap-2',
+          either('text-body', 'text-ui'),
+          LOOK && (face !== undefined || wide) && 'max-rail:justify-start',
           wide &&
-            'max-rail:justify-start [&_[data-slot=field]]:items-end max-rail:[&_*]:max-w-full max-rail:[&_[data-slot=field]]:items-stretch',
+            either(
+              'max-rail:justify-start [&_[data-slot=field]]:items-end max-rail:[&_*]:max-w-full max-rail:[&_[data-slot=field]]:items-stretch',
+              CONTROL,
+            ),
         )}
       >
         {children}
@@ -54,6 +83,21 @@ export function SettingRow({
 
 /** A state in a word, beside its dot. */
 export function StateWord({ state, children }: { state: DotState; children: string }) {
+  if (LOOK)
+    return (
+      <span
+        className={cn(
+          'text-ui',
+          state === 'ok' || state === 'off'
+            ? 'text-muted-foreground'
+            : state === 'bad'
+              ? 'text-danger-ink'
+              : 'text-foreground',
+        )}
+      >
+        {children}
+      </span>
+    )
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap text-ui text-foreground">
       <Dot state={state} />
@@ -63,26 +107,56 @@ export function StateWord({ state, children }: { state: DotState; children: stri
 }
 
 /** A row that opens its panel: a picture, a name, one line, and how it is. */
-export function OpenRow({
-  icon,
-  face,
-  name,
-  detail,
-  state,
-  open,
-  place,
-  onOpen,
-}: {
+export const OpenRow = either(TileRow, DotsRow)
+
+type OpenRowProps = {
   icon?: string
-  /** In place of an icon: a person's letter, a symbol. */
+  /** In place of an icon: a person’s letter, a symbol. */
   face?: ReactNode
   name: ReactNode
   detail?: ReactNode
   state?: ReactNode
+  /** In the new look, what to do about it, at the end of the row. */
+  act?: ReactNode
   open: boolean
   place?: string
   onOpen: () => void
-}) {
+}
+
+function DotsRow({ icon, face, name, detail, state, act, open, place, onOpen }: OpenRowProps) {
+  return (
+    <div
+      data-place={place}
+      className={cn(ROW, 'max-rail:flex-wrap max-rail:gap-y-0 max-rail:py-3.5')}
+    >
+      {icon === undefined ? face : <MarkAt src={icon} size={32} />}
+      <span className="min-w-0 flex-1">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onOpen}
+          className={cn(OPENS, 'block max-w-full [overflow-wrap:anywhere]')}
+        >
+          {name}
+        </button>
+        {detail !== undefined && (
+          <span className="block text-pretty text-muted-foreground [overflow-wrap:anywhere]">
+            {detail}
+          </span>
+        )}
+      </span>
+      {(state !== undefined || act !== undefined) && (
+        <span className="flex flex-none items-center gap-3.5 text-right text-muted-foreground max-rail:order-last max-rail:w-full max-rail:pt-3 max-rail:pb-0.5 max-rail:pl-[46px]">
+          {state}
+          {act !== undefined && <span className={OVER}>{act}</span>}
+        </span>
+      )}
+      <ChevronRightIcon aria-hidden="true" className="size-4 flex-none text-faint" />
+    </div>
+  )
+}
+
+function TileRow({ icon, face, name, detail, state, open, place, onOpen }: OpenRowProps) {
   return (
     <button
       type="button"
@@ -115,8 +189,11 @@ export function Letter({ name, size = 32 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="grid flex-none place-items-center rounded-full bg-foreground/10 font-semibold text-foreground"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
+      className={cn(
+        'grid flex-none place-items-center text-foreground',
+        either('rounded-full bg-foreground/10 font-semibold', 'font-light'),
+      )}
+      style={{ width: size, height: size, fontSize: Math.round(size * either(0.42, 0.88)) }}
     >
       {name.slice(0, 1).toUpperCase()}
     </span>
@@ -139,7 +216,7 @@ export function TextField({
 }) {
   const id = useId()
   return (
-    <div className="flex flex-col gap-1.5 text-left">
+    <div className={cn('flex flex-col text-left', either('gap-1.5', 'gap-[7px]'))}>
       <label htmlFor={id} className="text-ui font-semibold">
         {label}
       </label>

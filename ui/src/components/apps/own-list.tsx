@@ -17,6 +17,7 @@ import {
 } from '../table'
 import { Dot, Spark } from '../viz'
 import { CloneButton } from '../workspace'
+import { siteTo } from './build-words'
 import { State } from './tiles'
 
 type Site = AppListData['external'][number]
@@ -127,7 +128,7 @@ export function OwnList({
           <Name
             face={<AppIcon name={e.id} hasIcon={e.hasIcon} size={32} />}
             link={
-              <Link to="/apps/offbox/$id" params={{ id: e.id }} className={TABLE_LINK}>
+              <Link {...siteTo(e.id)} className={TABLE_LINK}>
                 {e.name}
               </Link>
             }

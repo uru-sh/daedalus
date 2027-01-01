@@ -16,7 +16,8 @@ import { MONO } from '../../../components/tokens'
 import { BarList, Dot, Facts, Parts, Progress, Section } from '../../../components/viz'
 import { called } from '../../../lib/called'
 import { cn } from '../../../lib/cn'
-import { bytes, DASH, num, pct } from '../../../lib/format'
+import { bytes, num, pct } from '../../../lib/format'
+import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
 import { HOST_READERS } from './shared'
 
@@ -96,7 +97,7 @@ export function MemoryView({ d }: { d: Memory }) {
                     k: 'Now',
                     v:
                       d.zram.used === null
-                        ? DASH
+                        ? UNKNOWN
                         : d.zram.used === 0
                           ? 'Nothing'
                           : bytes(d.zram.used),
@@ -215,19 +216,19 @@ function Sticks({ d }: { d: Memory }) {
           ...(kit === null ? [] : [{ k: 'Kit', v: kit.name }]),
           {
             k: 'Installed',
-            v: m.totalGb === null ? DASH : `${num(m.totalGb)} GB ${first?.type ?? ''}`.trim(),
+            v: m.totalGb === null ? UNKNOWN : `${num(m.totalGb)} GB ${first?.type ?? ''}`.trim(),
           },
-          { k: 'Speed', v: first?.speedMts == null ? DASH : `${num(first.speedMts)} MT/s` },
-          { k: 'Part number', v: <span className={MONO}>{first?.partNumber ?? DASH}</span> },
+          { k: 'Speed', v: first?.speedMts == null ? UNKNOWN : `${num(first.speedMts)} MT/s` },
+          { k: 'Part number', v: <span className={MONO}>{first?.partNumber ?? UNKNOWN}</span> },
           {
             k: 'Slots',
-            v: m.slots === null ? DASH : `${num(m.populated)} of ${num(m.slots)} used`,
+            v: m.slots === null ? UNKNOWN : `${num(m.populated)} of ${num(m.slots)} used`,
           },
           {
             k: 'Room for',
             v:
               m.maxCapacityGb === null || m.totalGb === null
-                ? DASH
+                ? UNKNOWN
                 : `${num(m.maxCapacityGb - m.totalGb)} GB more`,
           },
         ]}

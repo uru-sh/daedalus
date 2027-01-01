@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
 import type { AccessWindow } from '../../lib/access-window'
 import type { AppTabData } from '../../lib/operation-types'
+import { LookOverviewSoon, TabSoon } from '../../look/app-soon'
+import { either, LOOK } from '../../look/on'
 import { GuardedAwait } from '../error'
 import { ServiceLogs } from '../logs'
 import { BlockSkeleton, BoardsSkeleton, StripSkeleton } from '../skeleton'
 import { Access } from './access'
 import { Database } from './database'
 import { Deployments } from './deployments'
+import { LookOverview } from './look/overview'
 import { Overview } from './overview'
 import { Secrets } from './secrets'
 import { Settings } from './settings'
@@ -23,6 +26,8 @@ import { Vpn } from './vpn'
 // A streamed tab renders behind its skeleton once the loader's `tabData`
 // settles; an inline one (settings, logs) reads nothing from it and renders
 // at once.
+
+const First = either(Overview, LookOverview)
 
 type Kind = AppTabData['kind']
 type TabData<K extends Kind> = Extract<AppTabData, { kind: K }>
@@ -44,46 +49,75 @@ type Inlined = 'settings' | 'logs'
 
 export const APP_TAB_VIEWS: { [K in Kind]: K extends Inlined ? Inline : Streamed<K> } = {
   overview: {
-    fallback: (
+    fallback: LOOK ? (
+      <LookOverviewSoon />
+    ) : (
       <>
         <BlockSkeleton h={86} />
         <BoardsSkeleton spans={[4, 4, 4]} />
       </>
     ),
-    render: (d, { frame }) => <Overview frame={frame} d={d} />,
+    render: (d, { frame }) => <First frame={frame} d={d} />,
   },
   deployments: {
-    fallback: <BlockSkeleton h={420} />,
+    fallback: either(
+      <BlockSkeleton h={420} />,
+      <TabSoon lines={6} parts={[{ title: 'Put live', rows: 3 }]} />,
+    ),
     render: (td, { frame }) => <Deployments frame={frame} td={td} />,
   },
   database: {
-    fallback: (
+    fallback: either(
       <>
         <StripSkeleton count={6} />
         <BoardsSkeleton spans={[4, 4, 4]} />
-      </>
+      </>,
+      <TabSoon
+        numbers={6}
+        parts={[
+          { title: 'Connection', rows: 5 },
+          { title: 'Beside the others', h: 100 },
+        ]}
+      />,
     ),
     render: (td, { frame }) => <Database app={frame.app} data={td.database} />,
   },
   vpn: {
-    fallback: (
+    fallback: either(
       <>
         <StripSkeleton count={4} />
         <BoardsSkeleton spans={[6, 6]} />
-      </>
+      </>,
+      <TabSoon
+        numbers={4}
+        parts={[
+          { title: 'How it is set up', rows: 3 },
+          { title: 'What this protects', rows: 3 },
+        ]}
+      />,
     ),
     render: (td, { frame }) => <Vpn app={frame.app} data={td.vpn} />,
   },
   tasks: {
-    fallback: <BlockSkeleton h={300} />,
+    fallback: either(
+      <BlockSkeleton h={300} />,
+      <TabSoon parts={[{ title: 'On a schedule', rows: 4 }]} />,
+    ),
     render: (td, { frame }) => <Tasks app={frame.app} td={td} />,
   },
   access: {
-    fallback: (
+    fallback: either(
       <>
         <StripSkeleton count={4} />
         <BoardsSkeleton spans={[12, 6, 6]} />
-      </>
+      </>,
+      <TabSoon
+        numbers={4}
+        parts={[
+          { title: 'Where from', h: 360 },
+          { title: 'Countries', rows: 3 },
+        ]}
+      />,
     ),
     render: (td, { frame, range }) => (
       <Access
@@ -107,7 +141,10 @@ export const APP_TAB_VIEWS: { [K in Kind]: K extends Inlined ? Inline : Streamed
     ),
   },
   variables: {
-    fallback: <BlockSkeleton h={300} />,
+    fallback: either(
+      <BlockSkeleton h={300} />,
+      <TabSoon parts={[{ title: 'Plain values', rows: 3 }]} />,
+    ),
     render: (td, { frame }) => (
       <Variables
         app={frame.app}
@@ -118,7 +155,7 @@ export const APP_TAB_VIEWS: { [K in Kind]: K extends Inlined ? Inline : Streamed
     ),
   },
   secrets: {
-    fallback: <BlockSkeleton h={400} />,
+    fallback: either(<BlockSkeleton h={400} />, <TabSoon lines={8} />),
     render: (td, { frame }) => (
       <Secrets
         app={frame.app.name}
@@ -163,9 +200,17 @@ export function TabBody({
   const view = APP_TAB_VIEWS[tab]
   if (view.fallback === null) return (view as Inline).render(ctx)
   const render = view.render as (d: AppTabData, c: AppTabContext) => ReactNode
-  return (
+  const body = (
     <GuardedAwait resetKey={resetKey} promise={tabData} fallback={view.fallback}>
       {(td) => (td.kind !== tab ? null : render(td, ctx))}
     </GuardedAwait>
+  )
+  // The row of tabs has a line of its own: what could not be read needs no second one under it.
+  return LOOK ? (
+    <div className="[&_[data-broke]>div]:mt-0 [&_[data-broke]>div]:border-t-0 [&_[data-broke]>div]:pt-0">
+      {body}
+    </div>
+  ) : (
+    body
   )
 }

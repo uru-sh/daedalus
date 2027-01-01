@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppPlaces } from '../../host/controller/generated'
+import { cn } from '../../lib/cn'
+import { LOOK } from '../../look/on'
+import { LeadDot } from '../../look/shapes'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
 import { usePoll } from '../poll'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { Dot } from '../viz'
 import { answersOf, isMissing, othersWait, type Said } from './asks'
 import { Choices } from './choices'
 import { Entered } from './entered'
@@ -120,11 +122,9 @@ function Now({ at, placed }: { at: AppPlaces; placed: NonNullable<AppPlaces['pla
   const { dot, words, sub } = says(placed)
   return (
     <div className="mb-3 flex items-start gap-3">
-      <span className="mt-2 flex">
-        <Dot state={dot} />
-      </span>
+      <LeadDot state={dot} />
       <div className="min-w-0 flex-1">
-        <p className="m-0">{words}</p>
+        <p className={cn('m-0', LOOK && dot === 'bad' && 'text-bad')}>{words}</p>
         {sub !== null && <p className={`${QUIET} [overflow-wrap:anywhere]`}>{sub}</p>}
         {placed.is === 'runs' && placed.why !== null && (
           <p className="m-0 text-danger-ink text-ui [overflow-wrap:anywhere]">

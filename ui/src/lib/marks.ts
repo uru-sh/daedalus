@@ -7,8 +7,9 @@ import { MODULE_SERVICES } from './services'
 declare const __MARKS__: readonly string[]
 
 /** Modules whose id is not the name of what they run. */
-const RUNS: Record<string, string> = {
+export const RUNS: Record<string, string> = {
   'app-db': 'postgres',
+  pg: 'postgres',
   'claude-code': 'claude',
   cloudflared: 'cloudflare',
   intercept: 'mitmproxy',
@@ -31,6 +32,9 @@ const RUNS: Record<string, string> = {
 const FILES = new Map(
   __MARKS__.map((f) => [f.slice('icon-'.length).replace(/\.\w+$/, ''), `/${f}`]),
 )
+
+/** What a module runs: `tv` is Jellyfin. */
+export const runs = (module: string): string => RUNS[module] ?? module
 
 /** The mark of a module, null when it has none; `logo` is what its own page wears. */
 export function markOf(module: string, logo?: string): string | null {

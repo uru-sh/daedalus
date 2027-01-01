@@ -3,49 +3,23 @@ import { TWO } from '../../../components/figure'
 import { Face, Row, Rows } from '../../../components/home/rows'
 import { PageState } from '../../../components/parts'
 import { useNow } from '../../../components/poll'
-import { page } from '../../../components/server/overview'
 import { useBackups, useDatabases, useDisks, useFiles } from '../../../components/server/reads'
+import { page } from '../../../components/server/to'
 import { Dot, Parts, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import type { ZpoolFacts } from '../../../lib/dashboard/host-facts'
 import { bytes, num } from '../../../lib/format'
 import { dayOf, whenOf } from '../../../lib/home'
 import { FULL, poolName } from '../../../lib/pools'
+import { LOOK } from '../../../look/on'
 import type { SystemData } from '../data'
+import { holds } from './holds'
 
 // Server › Storage, its first page: where everything is, where the copy goes, and what fills the disks.
 
 export type Pools = Extract<SystemData, { tab: 'pools' }>
 /** Older than this and the hourly copy is late. */
 export const LATE = 2 * 3600
-
-/** What a dataset holds, by the last part of its name. */
-const HOLDS: Record<string, string> = {
-  backup: 'Copy of the system disk',
-  books: 'Books',
-  'daedalus-builds': 'Builds',
-  home: 'Your folders',
-  immich: 'Photos',
-  media: 'Films and shows',
-  movies: 'Films',
-  nix: 'Programs',
-  photos: 'Photos',
-  root: 'The system',
-  selfhost: 'Apps and databases',
-  shared: 'Shared files',
-  tv: 'Films and shows',
-}
-export const holds = (dataset: string): string => {
-  const last = dataset.split('/').pop() ?? dataset
-  return HOLDS[last] ?? `${last.charAt(0).toUpperCase()}${last.slice(1).replace(/[-_]/g, ' ')}`
-}
-
-/** "Copy of your folders", but "Copy of Minecraft": a name keeps its capital. */
-export const copyOf = (dataset: string): string => {
-  const what = holds(dataset)
-  const known = HOLDS[dataset.split('/').pop() ?? dataset] !== undefined
-  return `Copy of ${known ? what.charAt(0).toLowerCase() + what.slice(1) : what}`
-}
 
 /** When every pair was last copied: the oldest of them. */
 export function useCopied(): { at: number | null; late: boolean; any: boolean } {
@@ -102,7 +76,7 @@ export function Fills({ d }: { d: Pools }) {
           .filter((x) => x.name.startsWith(`${p.name}/`) && x.name.split('/').length === 2)
           .map((x) => ({ name: holds(x.name), bytes: x.usedBytes }))
           .sort((a, b) => b.bytes - a.bytes)
-        const shown = own.slice(0, 5)
+        const shown = own.slice(0, LOOK ? 4 : 5)
         const other = Math.max(0, p.allocBytes - shown.reduce((n, x) => n + x.bytes, 0))
         const parts =
           other > p.sizeBytes / 500 ? [...shown, { name: 'Other', bytes: other }] : shown

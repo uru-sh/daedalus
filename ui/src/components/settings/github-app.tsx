@@ -1,4 +1,3 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type {
   GithubAppState,
@@ -11,6 +10,7 @@ import { Ago, Until } from '../ago'
 import { SidePanel } from '../parts/panel'
 import { useNow } from '../poll'
 import { Button } from '../ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from '../ui/signs'
 import type { DotState } from '../viz'
 import { AccountFace } from './account-bits'
 import { CreateApp, PendingApply } from './github-app-steps'

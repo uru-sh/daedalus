@@ -18,8 +18,8 @@ import type { Roster, SessionAction } from '../../../host/controller/generated'
 import type { ClaudeSession } from '../../../lib/agent/roster'
 import { countByState, type RosterEntry, sessionRows } from '../../../lib/claude-roster'
 import { num } from '../../../lib/format'
+import { armedFor } from '../../../look/computers/confirm'
 import { claudeSessionFn, fetchClaudeActionFn } from '../../../server/claude'
-import { ARM_MS } from '../../armed-confirm'
 import { useEsc } from '../../esc'
 import { TABLE, TableGroup, TableMore } from '../../table'
 import { TableSection } from '../../table-section'
@@ -78,7 +78,7 @@ export function RosterBoard({
   // ONE poller and ONE armed row for the whole board: the poller follows one
   // request id at a time, so two rows acting at once would lose one's outcome,
   // and arming a second row must disarm the first.
-  const [armed, arm, disarm] = useArmedKey<string>(ARM_MS)
+  const [armed, arm, disarm] = useArmedKey<string>(armedFor())
   const [acted, setActed] = useState<string | null>(null)
   const {
     busy: running,

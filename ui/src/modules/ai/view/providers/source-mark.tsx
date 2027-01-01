@@ -2,6 +2,8 @@ import { Globe } from 'lucide-react'
 import { PLATFORM_ICONS } from '../../../../components/apps/platform-icons'
 import { cn } from '../../../../lib/cn'
 import type { SourceKind } from '../../../../lib/providers/sources'
+import { AccountMark } from '../../../../look/mark'
+import { either } from '../../../../look/on'
 
 // The mark of each source outside the house, in the ink around it (OpenAI, Anthropic and OpenRouter
 // from simple-icons, CC0). An address of one's own has none: it is the world.
@@ -14,16 +16,16 @@ const PATHS: Partial<Record<SourceKind, string>> = {
     'M16.778 1.844v1.919q-.569-.026-1.138-.032-.708-.008-1.415.037c-1.93.126-4.023.728-6.149 2.237-2.911 2.066-2.731 1.95-4.14 2.75-.396.223-1.342.574-2.185.798-.841.225-1.753.333-1.751.333v4.229s.768.108 1.61.333c.842.224 1.789.575 2.185.799 1.41.798 1.228.683 4.14 2.75 2.126 1.509 4.22 2.11 6.148 2.236.88.058 1.716.041 2.555.005v1.918l7.222-4.168-7.222-4.17v2.176c-.86.038-1.611.065-2.278.021-1.364-.09-2.417-.357-3.979-1.465-2.244-1.593-2.866-2.027-3.68-2.508.889-.518 1.449-.906 3.822-2.59 1.56-1.109 2.614-1.377 3.978-1.466.667-.044 1.418-.017 2.278.02v2.176L24 6.014Z',
 }
 
+type SourceProps = { kind: SourceKind | null; className?: string; tile?: boolean }
+
 /** As large as `className` says; `tile` stands it on a ground, for a row or a panel's title. */
-export function SourceMark({
-  kind,
-  className,
-  tile = false,
-}: {
-  kind: SourceKind | null
-  className?: string
-  tile?: boolean
-}) {
+export const SourceMark = either(Marked, ({ kind, className }: SourceProps) => (
+  <span aria-hidden="true" className={cn('grid flex-none place-items-center', className)}>
+    <AccountMark id={kind ?? 'compatible'} size={32} />
+  </span>
+))
+
+function Marked({ kind, className, tile = false }: SourceProps) {
   const path = kind === null ? undefined : PATHS[kind]
   return (
     <span

@@ -1,12 +1,14 @@
-import { ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Out, TextField } from '../../../../components/settings/parts'
 import { ERROR_NOTE } from '../../../../components/settings/shared'
 import { AskDialog, DialogCancel, DialogFoot } from '../../../../components/settings/side-panel'
 import { Button } from '../../../../components/ui/button'
+import { Plus as PlusIcon } from '../../../../components/ui/signs'
 import { useAction } from '../../../../components/use-action'
 import { num } from '../../../../lib/format'
 import type { Source, SourceFound, SourceKind } from '../../../../lib/providers/sources'
+import { either } from '../../../../look/on'
 import { addSourceFn, checkSourceFn } from '../../../../server/sources'
 import { type Choice, ModelChoice } from './model-choice'
 import { SourceMark } from './source-mark'
@@ -69,7 +71,7 @@ function AddDialog({
       detail="Models from outside the house, for the apps here to ask."
       onClose={onClose}
     >
-      <ul className="-mx-3 -mb-2 m-0 list-none p-0">
+      <ul className={either('-mx-3 -mb-2 m-0 list-none p-0', 'm-0 list-none p-0')}>
         {KINDS.map((k) => {
           const here = sources.some((s) => s.id === k.id)
           return (
@@ -78,11 +80,21 @@ function AddDialog({
                 type="button"
                 disabled={here}
                 onClick={() => setKind(k.kind)}
-                className="flex min-h-[60px] w-full cursor-pointer items-center gap-3.5 rounded-xl border-0 bg-transparent px-3 py-2 text-left transition-colors duration-[120ms] hover:not-disabled:bg-raised active:not-disabled:bg-press disabled:cursor-default disabled:opacity-50"
+                className={either(
+                  'flex min-h-[60px] w-full cursor-pointer items-center gap-3.5 rounded-xl border-0 bg-transparent px-3 py-2 text-left transition-colors duration-[120ms] hover:not-disabled:bg-raised active:not-disabled:bg-press disabled:cursor-default disabled:opacity-50',
+                  'group/kind flex min-h-[60px] w-full cursor-pointer items-center gap-3.5 border-0 border-line border-t bg-transparent px-0 py-2 text-left disabled:cursor-default disabled:opacity-50',
+                )}
               >
                 <SourceMark kind={k.kind} tile className="size-9" />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-body text-foreground">{k.name}</span>
+                  <span
+                    className={either(
+                      'block font-semibold text-body text-foreground',
+                      'block font-medium text-body text-foreground decoration-2 decoration-gold underline-offset-4 group-enabled/kind:group-hover/kind:underline',
+                    )}
+                  >
+                    {k.name}
+                  </span>
                   <span className="block text-muted-foreground text-ui">
                     {here ? 'Already here' : k.what}
                   </span>

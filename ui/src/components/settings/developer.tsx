@@ -2,6 +2,8 @@ import type { BoxSettings } from '../../core/settings/types'
 import type { SiteEdit } from '../../core/site'
 import { called } from '../../lib/agent/updates'
 import type { McpTokenRow } from '../../lib/mcp'
+import { LOOK } from '../../look/on'
+import { Values } from '../../look/settings/parts'
 import { Facts, Section } from '../viz'
 import { McpTokens } from './mcp-tokens'
 import { More, SettingRow } from './parts'
@@ -28,8 +30,19 @@ export function Developer({
       <SiteUnwritten edit={edit} />
 
       <Section title="This Daedalus" place="settings/developer#This instance">
-        <SettingRow name="Version">{d.version === '' ? 'Not known' : called(build)}</SettingRow>
-        {d.version !== '' && <SettingRow name="Build">{build}</SettingRow>}
+        {LOOK ? (
+          <Values
+            rows={[
+              { k: 'Version', v: d.version === '' ? 'Not known' : called(build) },
+              ...(d.version === '' ? [] : [{ k: 'Build', v: build }]),
+            ]}
+          />
+        ) : (
+          <>
+            <SettingRow name="Version">{d.version === '' ? 'Not known' : called(build)}</SettingRow>
+            {d.version !== '' && <SettingRow name="Build">{build}</SettingRow>}
+          </>
+        )}
       </Section>
 
       <Section title="Try your own copy" place="settings/developer#Test engine">

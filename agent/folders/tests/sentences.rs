@@ -180,6 +180,8 @@ fn cases() -> Vec<(&'static Sentence, Vec<String>, &'static str)> {
             "notes/icon.svg: this is not the picture its name says"),
         (says::NOT_A_PICTURE, own(file("icon.dots.txt", b"##.#\n....\n")),
             "notes/icon.dots.txt: this is not the picture its name says"),
+        (says::NOT_A_PICTURE, own(file("icon.small.dots.txt", format!("{}\n", "#".repeat(32)).repeat(32).as_bytes())),
+            "notes/icon.small.dots.txt: this is not the picture its name says"),
         (says::GROUP_IN_GROUP, {
             let mut tree = group();
             for (name, bytes) in group() {

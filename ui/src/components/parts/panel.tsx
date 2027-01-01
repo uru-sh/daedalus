@@ -1,8 +1,9 @@
-import { ChevronDownIcon, ChevronUpIcon, XIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { cn } from '../../lib/cn'
 import { Button } from '../ui/button'
+import { X as XIcon } from '../ui/signs'
 import { useBackTo } from '../use-armed'
 
 /** On its way out for this long, however it was closed. */

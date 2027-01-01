@@ -9,6 +9,8 @@ import { PlaceHead } from '../components/place-head'
 import { known } from '../lib/known'
 import { isDrawn, moduleById, resolveModuleTab } from '../lib/modules/registry'
 import { placeOf, servicesOf } from '../lib/places'
+import { LOOK } from '../look/on'
+import { SettingsFrame } from '../look/settings/frame'
 import { fetchModuleBoards, fetchModulePage } from '../server/modules'
 
 // One page per module, and a tab per subject inside it.
@@ -115,6 +117,12 @@ function CategoryPage() {
 /** The page and its head; outside Settings it ends in its Parts and logs. */
 function Framed({ page, children }: { page: string; children: ReactNode }) {
   if (placeOf(page)[0].id !== 'settings') return <PlacePage page={page}>{children}</PlacePage>
+  if (LOOK)
+    return (
+      <SettingsFrame open="people" page={page}>
+        {children}
+      </SettingsFrame>
+    )
   return (
     <>
       <PlaceHead page={page} />

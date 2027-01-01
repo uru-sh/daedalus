@@ -77,6 +77,32 @@ checks). What a component looks like:
    (`BOARD`, `STAT_STRIP`, `TABLE`…) rather than approximating it,
    so nothing reflows when data lands.
 
+## The new look, behind its switch
+
+`?look=new` turns it on in one browser, `?look=old` off (`src/look/on.ts`). It is off for everybody until
+card 16.10, and **off, every picture stays the same**.
+
+- What changes goes through `either(old, next)` or `LOOK`, never through a colour mode or a class on `html`.
+  On 16.10 `either(old, next)` becomes `next` and the old half goes.
+- Colours, type and the dots are in `look/` (its `AGENTS.md`); `src/look/look.css` gives every name of
+  `theme.css` its new value. A component that uses the names needs nothing.
+- A page is made of `Part` with `LINES` (`src/look/part.tsx`); a list is lines, not boxes. A question that
+  cannot be undone is `Ask`, never a second press in the same place.
+- Pictures: `Icon` (20 px, the menu's), `Mark` (from 20 px the small drawing, from 32 the large one, never
+  scaled), `AccountMark` (the same for an outside account), `AppPicture` (32 or 64), `ComputerPicture`. An app of
+  the home's own is asked for with `whose="own"`: it never wears one of ours. What nobody drew has
+  its first letter. **No maker's mark**, not of an app, an account or a system.
+- Gold is one button on a page. Two is a mistake of the page.
+- **Red is a fault, nothing else.** `--warning` is red there, so what was amber without being wrong (a newer version,
+  something that waits, a switch that is on) takes `BEHIND` (`src/lib/tone.ts`), or `PLAIN` and `NOTED` (`src/look/catalog/quiet.ts`).
+- One of each, so the pages stay one thing: the head of an app or a computer is `ThingTitle` (`src/look/thing-title.tsx`), of a
+  place `PlaceHead`; how many apps run is `tally(everyApp())` (`src/look/running.ts`) and nothing counts them again; a small sign
+  (arrow, cross, pencil, lock) comes from `src/components/ui/signs.tsx`, never from lucide; a second row of tabs is `TabBar`
+  with `under`; a wrong address is `MissingPage`, a page that broke `FailedPage` (`src/look/failed.tsx`).
+- `src/look/pictures.ts` holds every picture in dots. `src/look/start.ts` loads it, only with the switch on: never import it
+  from a page, or everybody pays for it. A test that needs a picture imports it.
+- `ExplainToggle` in the new look covers the word it stands beside: put it inside a `relative` box, or it covers the page.
+
 ## The look
 
 The design system is
@@ -137,7 +163,7 @@ import { type Tone, toneStyle } from '../lib/tone'
 Never write `text-success` / `bg-warning` directly in a primitive that
 takes a `tone` prop. A per-tone class would have to be one of six
 literal strings for Tailwind's scanner to emit it, which is the
-forty-two-rule table `lib/tone.ts` exists to delete. Fixed-meaning
+forty-two-rule table `src/lib/tone.ts` exists to delete. Fixed-meaning
 colour on a component that does NOT take a tone is fine as a utility.
 
 ## Colour rules

@@ -3,6 +3,8 @@ import type { Broke } from '../../host/controller/generated'
 import { badly, howLong, monthOf, nameOf } from '../../lib/broke'
 import { num, pct } from '../../lib/format'
 import { dayOf, ownerTo, timeOf } from '../../lib/home'
+import { LOOK } from '../../look/on'
+import { Open } from '../../look/part'
 import { ProblemBox } from '../home/problems'
 import { useVerdict } from '../home/reads'
 import { AllLink, Face, NoRows, Row, Rows } from '../home/rows'
@@ -46,10 +48,14 @@ export function HealthNow() {
 
 const DAY = 86_400
 
+/** Where a figure stands that is not here: still coming, or not to be had. */
+const soon = (never: boolean) =>
+  !LOOK ? '–' : never ? 'Not known' : <Open w={72} h={24} className="my-1.5" />
+
 function Vitals() {
-  const host = useHost().value
-  const memory = useMemory().value
-  const { value } = useBroke()
+  const { value: host, failed } = useHost()
+  const { value: memory, failed: noMemory } = useMemory()
+  const { value, failed: noLines } = useBroke()
   const day = value?.machine ?? null
   const lines = <K extends keyof NonNullable<Broke['machine']>>(k: K) =>
     value === null ? null : (day?.[k] ?? [])
@@ -66,28 +72,28 @@ function Vitals() {
         <Level
           {...common}
           title="Heat"
-          now={hot === null || hot === 0 ? '–' : `${hot.toFixed(0)}°`}
+          now={hot === null || hot === 0 ? soon(failed || hot === 0) : `${hot.toFixed(0)}°`}
           values={lines('heat')}
           say={(v) => `${v.toFixed(0)}°`}
         />
         <Level
           {...common}
           title="Processor"
-          now={host === null ? '–' : pct(host.cpuPct)}
+          now={host === null ? soon(failed) : pct(host.cpuPct)}
           values={lines('cpu')}
           say={(v) => `${v.toFixed(0)}%`}
         />
         <Level
           {...common}
           title="Memory"
-          now={memory === null ? '–' : amount(memory.used, memory.total)}
+          now={memory === null ? soon(noMemory) : amount(memory.used, memory.total)}
           values={lines('memory')}
           say={(v) => `${num(v / 2 ** 30)} GB`}
         />
         <Level
           {...common}
           title="Network"
-          now={line == null ? '–' : mbit(line)}
+          now={line == null ? soon(noLines || value !== null) : mbit(line)}
           values={lines('network')}
           say={mbit}
         />
@@ -102,7 +108,7 @@ export function Month() {
   const { value, failed } = useBroke()
   const now = useNow(true) ?? Date.now()
   if (value === null || value.times === null)
-    return <NoRows failed={failed || value !== null} n={1} />
+    return <NoRows failed={failed || value !== null} n={1} again={() => void useBroke.again()} />
   const month = monthOf(value.times, now)
   const off = month.filter((d) => d.times.length > 0).length
   return (
@@ -140,7 +146,7 @@ export function HealthHistory() {
         </Section>
         <Section title="What went wrong" place="computers/home/health/history#What went wrong">
           {times === null ? (
-            <NoRows failed={failed || value !== null} n={4} />
+            <NoRows failed={failed || value !== null} n={4} again={() => void useBroke.again()} />
           ) : times.length === 0 ? (
             <p className={EMPTY}>Every address answered all the time.</p>
           ) : (

@@ -16,6 +16,8 @@ import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import type { CommitGap, VersionGap } from '../lib/dashboard/github'
 import { dated } from '../lib/home'
+import { BEHIND } from '../lib/tone'
+import { either } from '../look/on'
 import { OutIcon } from './out-icon'
 import { ChangesPart, useFolds } from './parts'
 import { In } from './service/parts'
@@ -28,7 +30,10 @@ import { Board, Chip } from './viz'
    level apart. */
 // Hairline-separated rows, not a bordered box per release: these sit inside
 // a card, and a box in a card is one frame too many.
-const REL = 'group border-hairline border-t first:border-t-0'
+const REL = either(
+  'group border-hairline border-t first:border-t-0',
+  'group border-line border-t last:border-b',
+)
 const REL_SUMMARY = cn(
   'flex min-w-0 cursor-pointer list-none flex-wrap items-baseline gap-x-2.5 gap-y-1 py-2.5 before:mr-0',
   'relative isolate before:self-center hover:after:bg-raised after:absolute after:-inset-x-3 after:inset-y-0 after:-z-10 after:rounded-lg max-rail:min-h-11',
@@ -53,7 +58,7 @@ export function VersionAside({ version, behind }: { version: string | null; behi
       {behind === undefined ? null : behind === 0 ? (
         <span>Up to date</span>
       ) : (
-        <Chip tone="warn">{behind} behind</Chip>
+        <Chip tone={BEHIND}>{behind} behind</Chip>
       )}
     </span>
   )
@@ -91,7 +96,12 @@ export function ReleaseNotes({
       {releases.map((rel) => (
         <details key={rel.version} className={REL}>
           <summary className={REL_SUMMARY}>
-            <span className={cn(MONO_FACE, 'whitespace-nowrap text-ui text-foreground')}>
+            <span
+              className={cn(
+                either(MONO_FACE, 'font-medium tabular-nums'),
+                'whitespace-nowrap text-ui text-foreground',
+              )}
+            >
               {rel.version}
             </span>
             {/* Which of these you are actually on. Without it a list that runs from the

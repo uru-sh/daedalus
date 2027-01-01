@@ -3,9 +3,10 @@ import { useState } from 'react'
 import type { RotationInfo } from '../../../host/controller/generated'
 import { ROTATION_GRACE, ROTATION_GRACES, type RotationGrace } from '../../../lib/agent/policy'
 import { cn } from '../../../lib/cn'
+import { armedFor, Confirm } from '../../../look/computers/confirm'
+import { LOOK } from '../../../look/on'
 import { rotateControllerKeyFn } from '../../../server/nodes'
 import { Until } from '../../ago'
-import { ArmedConfirm } from '../../armed-confirm'
 import { useNow } from '../../poll'
 import { ASIDE, CONTROL_H, ERROR_NOTE, INSET, Line, Mono, NOTE_SHOWN } from '../../settings/shared'
 import { Button } from '../../ui/button'
@@ -55,7 +56,7 @@ export function RotationState({ r }: { r: RotationInfo }) {
 
 /** The button, and the step that says what happens before anything does. */
 export function RotateKey({ rotating }: { rotating: boolean }) {
-  const [armed, arm, disarm] = useArmed(ARM_MS)
+  const [armed, arm, disarm] = useArmed(armedFor(ARM_MS))
   const [grace, setGrace] = useState<RotationGrace>('7d')
   const { run, busy, error } = useAction()
   const button = useOpener(armed || busy)
@@ -68,25 +69,13 @@ export function RotateKey({ rotating }: { rotating: boolean }) {
     )
   }
 
-  if (!armed) {
-    return (
-      <div className="flex flex-col gap-2">
-        <div>
-          <Button ref={button} size="sm" variant="outline" disabled={busy} onClick={arm}>
-            {busy ? 'Changing it' : 'Change its key…'}
-          </Button>
-        </div>
-        {error !== null && <p className={ERROR_NOTE}>{error}</p>}
-      </div>
-    )
-  }
-
-  return (
-    <ArmedConfirm
+  const ask = armed && (
+    <Confirm
       ms={ARM_MS}
       className={cn(INSET, 'basis-full')}
       costClassName={NOTE_SHOWN}
       noteClassName={ASIDE}
+      title="Change your home’s key?"
       cost="Your home makes a new key and answers to both for a while. Each computer takes the new one by itself, also one that comes back later. One without the newest Daedalus has to come back in that time, or join again."
       confirm="Change it now"
       disabled={busy}
@@ -105,6 +94,19 @@ export function RotateKey({ rotating }: { rotating: boolean }) {
           className={cn(CONTROL_H, 'w-32')}
         />
       </Line>
-    </ArmedConfirm>
+    </Confirm>
+  )
+
+  if (ask !== false && !LOOK) return ask
+  return (
+    <div className="flex flex-col gap-2">
+      <div>
+        {ask}
+        <Button ref={button} size="sm" variant="outline" disabled={busy} onClick={arm}>
+          {busy ? 'Changing it' : 'Change its key…'}
+        </Button>
+      </div>
+      {error !== null && <p className={ERROR_NOTE}>{error}</p>}
+    </div>
   )
 }

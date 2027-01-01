@@ -1,6 +1,10 @@
 import { Dialog } from 'radix-ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
+import { DIALOG_FOOT } from '../../look/ask'
+import { either, LOOK } from '../../look/on'
+import { Values } from '../../look/settings/parts'
+import { DIALOG_OVERLAY, DIALOG_PANEL } from '../tokens'
 import { Button } from '../ui/button'
 import { useBackTo } from '../use-armed'
 import { FACT } from '../viz'
@@ -35,8 +39,12 @@ export function PanelPart({
   children: ReactNode
 }) {
   return (
-    <section data-place={place} className="mt-6 first:mt-0">
-      {title !== undefined && <h3 className="m-0 mb-1.5 text-body font-semibold">{title}</h3>}
+    <section data-place={place} className={either('mt-6 first:mt-0', 'mt-3')}>
+      {title !== undefined && (
+        <h3 className={either('m-0 mb-1.5 text-body font-semibold', 'm-0 mb-3 text-section')}>
+          {title}
+        </h3>
+      )}
       <div>{children}</div>
     </section>
   )
@@ -44,6 +52,7 @@ export function PanelPart({
 
 /** Name left, value right. A long value goes under its name. */
 export function PanelFacts({ rows }: { rows: { k: string; v: ReactNode }[] }) {
+  if (LOOK) return <Values rows={rows} />
   return (
     <dl className="m-0">
       {rows.map((r) => (
@@ -78,25 +87,46 @@ export function AskDialog({
     <Dialog.Root {...leaving}>
       <Dialog.Portal>
         <Dialog.Overlay
-          className={cn('fade-in fixed inset-0 z-[74] animate-in bg-veil duration-150', LEAVES)}
+          className={cn(
+            either('fade-in fixed inset-0 z-[74] animate-in bg-veil duration-150', DIALOG_OVERLAY),
+            'z-[74]',
+            LEAVES,
+          )}
         />
         <Dialog.Content
           onCloseAutoFocus={backTo}
           {...(detail === undefined ? { 'aria-describedby': undefined } : {})}
           {...(hold === undefined ? {} : { onEscapeKeyDown: hold, onInteractOutside: hold })}
           className={cn(
-            'fade-in zoom-in-[0.98] ease-(--glide) max-rail:zoom-in-100 max-rail:slide-in-from-bottom-6 fixed top-1/2 left-1/2 z-[75] max-h-[88dvh] w-[min(92vw,27rem)] -translate-x-1/2 -translate-y-1/2 animate-in overflow-y-auto rounded-2xl bg-popover p-6 text-foreground shadow-float outline-none duration-150',
+            either(
+              'fade-in zoom-in-[0.98] ease-(--glide) max-rail:zoom-in-100 max-rail:slide-in-from-bottom-6 fixed top-1/2 left-1/2 z-[75] max-h-[88dvh] w-[min(92vw,27rem)] -translate-x-1/2 -translate-y-1/2 animate-in overflow-y-auto rounded-2xl bg-popover p-6 text-foreground shadow-float outline-none duration-150',
+              cn(DIALOG_PANEL, 'z-[75]'),
+            ),
             LEAVES,
-            'max-rail:top-auto max-rail:bottom-0 max-rail:w-full max-rail:translate-y-0 max-rail:rounded-b-none max-rail:pb-[calc(24px+env(safe-area-inset-bottom))]',
+            either(
+              'max-rail:top-auto max-rail:bottom-0 max-rail:w-full max-rail:translate-y-0 max-rail:rounded-b-none max-rail:pb-[calc(24px+env(safe-area-inset-bottom))]',
+              '',
+            ),
           )}
         >
-          <Dialog.Title className="m-0 text-section">{title}</Dialog.Title>
+          <Dialog.Title
+            className={either(
+              'm-0 text-section',
+              'm-0 font-medium text-[20px] leading-[26px] tracking-[-0.015em]',
+            )}
+          >
+            {title}
+          </Dialog.Title>
           {detail !== undefined && (
             <Dialog.Description asChild>
-              <div className="mt-1.5 text-body text-muted-foreground">{detail}</div>
+              <div className={cn('text-body text-muted-foreground', either('mt-1.5', 'mt-2'))}>
+                {detail}
+              </div>
             </Dialog.Description>
           )}
-          <div className="mt-5 flex flex-col gap-4">{children}</div>
+          <div className={cn('mt-5 flex flex-col', either('gap-4', 'gap-5 [&_form]:gap-5'))}>
+            {children}
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -114,5 +144,14 @@ export const DialogCancel = () => (
 
 /** The end of a dialog: the way out, then what it does. */
 export function DialogFoot({ children }: { children: ReactNode }) {
-  return <div className="mt-1 flex justify-end gap-2 max-rail:[&>*]:flex-1">{children}</div>
+  return (
+    <div
+      className={either(
+        'mt-1 flex justify-end gap-2 max-rail:[&>*]:flex-1',
+        cn(DIALOG_FOOT, 'mt-1.5'),
+      )}
+    >
+      {children}
+    </div>
+  )
 }

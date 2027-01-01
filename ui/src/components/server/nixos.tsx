@@ -1,8 +1,9 @@
 import type { Happened } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
-import { DASH, duration, num } from '../../lib/format'
+import { duration, num } from '../../lib/format'
 import { dayOf, lineOf, timeOf } from '../../lib/home'
 import type { ModuleManifest } from '../../lib/modules/manifest'
+import { UNKNOWN } from '../../look/server/none'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { RestartControl } from '../../modules/system/view/restart'
 import { useCut } from '../cut'
@@ -38,13 +39,13 @@ export function Nixos() {
               rows={[
                 {
                   k: 'NixOS',
-                  v: nixos === undefined ? DASH : `${nixos.release} ${nixos.codeName}`.trim(),
+                  v: nixos === undefined ? UNKNOWN : `${nixos.release} ${nixos.codeName}`.trim(),
                 },
-                { k: 'Kernel', v: host?.kernel ?? DASH },
+                { k: 'Kernel', v: host?.kernel ?? UNKNOWN },
                 ...(nixos === undefined || host === null || nixos.kernel === host.kernel
                   ? []
                   : [{ k: 'Next kernel', v: `${nixos.kernel}, at the restart` }]),
-                { k: 'On for', v: duration(host?.uptimeSeconds) },
+                { k: 'On for', v: host === null ? UNKNOWN : duration(host.uptimeSeconds) },
                 {
                   k: 'Next restart',
                   v:
@@ -72,7 +73,7 @@ export function Nixos() {
           place="computers/home/system/nixos#Go back to"
         >
           {host === null ? (
-            <NoRows failed={failed} n={6} />
+            <NoRows failed={failed} n={6} again={() => void useHost.again()} />
           ) : (
             <States all={[...host.generations].reverse()} now={now} />
           )}

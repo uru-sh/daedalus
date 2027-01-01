@@ -1,5 +1,6 @@
 import type { BoxSettings } from '../../core/settings/types'
 import type { SiteEdit } from '../../core/site'
+import { cn } from '../../lib/cn'
 import { duration } from '../../lib/format'
 import {
   dailyResetError,
@@ -9,6 +10,7 @@ import {
   leaseTimeError,
   upstreamsError,
 } from '../../lib/site-fields'
+import { either, LOOK } from '../../look/on'
 import { PageState } from '../parts'
 import { Dot } from '../viz'
 import { NOTE, NOTE_SHOWN, SECTIONS, Section, SourceNote, Unset, Value } from './shared'
@@ -26,7 +28,7 @@ export function Network({ settings, edit }: { settings: BoxSettings; edit: SiteE
     <div className={SECTIONS}>
       <PageState>
         <span className="inline-flex items-center gap-2">
-          <Dot state="ok" />
+          {!LOOK && <Dot state="ok" />}
           {`${n.lanIp} at home`}
         </span>
       </PageState>
@@ -126,7 +128,12 @@ export function Network({ settings, edit }: { settings: BoxSettings; edit: SiteE
             k: 'From and to',
             wide: true,
             v: (
-              <span className="grid w-80 max-w-full grid-cols-[1fr_auto_1fr] items-start gap-2 max-rail:w-full">
+              <span
+                className={cn(
+                  'grid max-w-full grid-cols-[1fr_auto_1fr] items-start gap-2 max-rail:w-full',
+                  either('w-80', 'w-full'),
+                )}
+              >
                 <SiteText
                   edit={edit}
                   field="network.dhcp.start"

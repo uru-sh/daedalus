@@ -11,7 +11,8 @@ import { type FactIcon, factGroups, promptLine } from '../../../lib/claude-meta'
 import { type RosterEntry, type RowControl, rowControl } from '../../../lib/claude-roster'
 import { cn } from '../../../lib/cn'
 import { DASH } from '../../../lib/format'
-import { ArmedConfirm } from '../../armed-confirm'
+import { Confirm } from '../../../look/computers/confirm'
+import { LOOK } from '../../../look/on'
 import { useEsc } from '../../esc'
 import { MONO, ROW, ROW_MAIN, ROW_SIDE } from '../../tokens'
 import { Button } from '../../ui/button'
@@ -66,6 +67,7 @@ const FACT_ICONS: Record<FactIcon, typeof ClockIcon> = {
 
 function FactIconFor({ name }: { name: FactIcon }) {
   const Icon = FACT_ICONS[name]
+  if (LOOK) return null
   return <Icon className={META_ICON} size={12} aria-hidden="true" />
 }
 
@@ -192,7 +194,7 @@ export function RosterRow({
           below — two buttons for one row at once is the ambiguity the
           two-step exists to avoid. */}
       <div className="flex justify-end max-[26.25rem]:justify-start">
-        {control.kind !== 'none' && !busy && !armed && (
+        {control.kind !== 'none' && !busy && (LOOK || !armed) && (
           <Button type="button" variant="outline" size="sm" className={cn(ROW_BTN)} onClick={onArm}>
             {control.kind === 'resume'
               ? 'Resume'
@@ -213,7 +215,8 @@ export function RosterRow({
       )}
 
       {control.kind !== 'none' && !busy && armed && (
-        <ArmedConfirm
+        <Confirm
+          title={`${control.kind === 'resume' ? 'Resume' : control.kind === 'remove-agent' ? 'Remove' : 'Stop'} ${preview(row) ?? row.label}?`}
           className={cn(CTRL, 'col-span-full')}
           costClassName={CTRL_COST}
           noteClassName={CTRL_NOTE}

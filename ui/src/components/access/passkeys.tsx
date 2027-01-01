@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { post } from '../../lib/browser-sign-in'
+import { cn } from '../../lib/cn'
 import { makePasskey, TAKES_PASSKEYS, type WaysIn, waysIn } from '../../lib/passkey'
+import { Small } from '../../look/face'
+import { either } from '../../look/on'
 import { Ago } from '../ago'
 import { SettingRow } from '../settings/parts'
 import { ERROR_NOTE } from '../settings/shared'
@@ -21,6 +24,7 @@ export function Passkeys({ username }: { username: string }) {
     <>
       <SettingRow
         name="Passkeys"
+        face={<Small name="key" />}
         place="settings#Passkeys"
         note={
           <>
@@ -32,7 +36,7 @@ export function Passkeys({ username }: { username: string }) {
         }
       >
         {TAKES_PASSKEYS && !adding && (
-          <Button variant="outline" onClick={() => setAdding(true)}>
+          <Button variant="outline" size={either('default', 'sm')} onClick={() => setAdding(true)}>
             Add one
           </Button>
         )}
@@ -50,15 +54,17 @@ export function Passkeys({ username }: { username: string }) {
       {passkeys.map((p) => (
         <SettingRow
           key={p.id}
+          face={<Small name="key" />}
           name={
-            <span className="font-normal">
-              Made <Ago at={p.createdAt * 1000} />
+            <span className={either('font-normal', '')}>
+              {either('Made', 'Passkey made')} <Ago at={p.createdAt * 1000} />
             </span>
           }
           note={p.usedAt === null ? 'Not used since' : <Used at={p.usedAt} />}
         >
           <Button
-            variant="ghost"
+            variant={either('ghost', 'outline')}
+            size={either('default', 'sm')}
             disabled={busy || (passkeys.length === 1 && !ways.password)}
             onClick={() =>
               run(() => post('passkey/remove', { id: p.id }), {
@@ -95,7 +101,7 @@ function AddPasskey({
   const { run, busy, error } = useAction()
   return (
     <form
-      className="flex flex-col items-start gap-3 pb-4"
+      className={cn('flex flex-col items-start gap-3 pb-4', either('', 'pl-[50px] max-rail:pl-0'))}
       onSubmit={(e) => {
         e.preventDefault()
         run(

@@ -7,6 +7,10 @@ import type { DevicePart, DeviceTab } from '../../lib/devices'
 import { bytes, duration, num, pct, rate } from '../../lib/format'
 import { markOf } from '../../lib/marks'
 import { PROVIDER_NAME } from '../../lib/providers/kinds'
+import { Quietly, ROWS } from '../../look/computers/bits'
+import { howIs } from '../../look/computers/facts'
+import { either, LOOK } from '../../look/on'
+import { All, Part } from '../../look/part'
 import { Ago } from '../ago'
 import { Level as OverTime } from '../figure'
 import { deviceTo } from '../shell/open'
@@ -40,16 +44,16 @@ export function Overview({ v }: { v: View }) {
   )
 }
 
-type To = (tab: DeviceTab, part?: DevicePart) => ReturnType<typeof deviceTo>
+export type To = (tab: DeviceTab, part?: DevicePart) => ReturnType<typeof deviceTo>
 
 /** Two sessions side by side; the rest are a line away. */
-const TILES = 2
+const TILES = either(2, 4)
 
 /** "nixos", from what the session is called or where it runs. */
 const sessionName = (s: Session): string =>
   s.name ?? s.cwd?.split(/[\\/]/).filter(Boolean).at(-1) ?? 'A session'
 
-function WorkingNow({ v, to }: { v: View; to: To }) {
+export function WorkingNow({ v, to }: { v: View; to: To }) {
   const { d, here, claude } = v
   const s = d.status
   const titles = new Map(claude?.roster?.transcripts.map((t) => [t.id, t.title]))
@@ -68,7 +72,7 @@ function WorkingNow({ v, to }: { v: View; to: To }) {
         side={`${num(count)} ${count === 1 ? 'session' : 'sessions'}`}
       />,
     )
-  for (const p of d.providers ?? [])
+  for (const p of LOOK ? [] : (d.providers ?? []))
     for (const m of p.loaded)
       rows.push(
         <OpenRow
@@ -102,7 +106,47 @@ function WorkingNow({ v, to }: { v: View; to: To }) {
           side={gameWords(g)[1]}
         />,
       )
+  if (LOOK)
+    for (const x of sessions.slice(0, TILES).reverse())
+      rows.unshift(
+        <OpenRow
+          key={x.pid}
+          to={to('work')}
+          face={<Face src="/icon-claude.svg" />}
+          name={titles.get(x.transcript_id ?? '') ?? sessionName(x)}
+          sub={x.status === 'busy' ? 'Claude is working' : 'Waiting for you'}
+          side={
+            x.status !== 'busy' && x.last_activity_at !== null ? (
+              <Ago at={x.last_activity_at} />
+            ) : undefined
+          }
+        />,
+      )
+  const more = sessions.length > TILES && (
+    <p className="m-0 text-ui text-muted-foreground">
+      And {num(sessions.length - TILES)} more in{' '}
+      <Link {...to('work')} className="font-medium">
+        Work
+      </Link>
+      .
+    </p>
+  )
   if (s === null) return null
+  if (LOOK)
+    return (
+      <Part
+        title="Working now"
+        place="device/overview#Working now"
+        aside={<All to={to('work')}>All of its work</All>}
+      >
+        {rows.length === 0 ? (
+          <Quietly>Nothing right now.</Quietly>
+        ) : (
+          <ul className={ROWS}>{rows}</ul>
+        )}
+        {more}
+      </Part>
+    )
   return (
     <Section
       title="Working now"
@@ -142,15 +186,7 @@ function WorkingNow({ v, to }: { v: View; to: To }) {
           ))}
         </ul>
       )}
-      {sessions.length > TILES && (
-        <p className="m-0 text-ui text-muted-foreground">
-          And {num(sessions.length - TILES)} more in{' '}
-          <Link {...to('work')} className="font-medium">
-            Work
-          </Link>
-          .
-        </p>
-      )}
+      {more}
       {rows.length > 0 && <ul className="m-0 list-none p-0">{rows}</ul>}
     </Section>
   )
@@ -228,7 +264,7 @@ function RightNow({ v, to }: { v: View; to: To }) {
 
 const DOT: Record<string, DotState> = { ok: 'ok', warn: 'warn', bad: 'bad', muted: 'off' }
 
-export function Connection({ v }: { v: View }) {
+export function connectionRows(v: View): LineRow[] {
   const { d, here } = v
   const { node: n, status: s } = d
   const l = s?.controller ?? null
@@ -242,14 +278,17 @@ export function Connection({ v }: { v: View }) {
       <State dot="off">Not known now</State>
     ) : n.connected ? (
       <State dot="ok">Connected</State>
+    ) : LOOK ? (
+      <State dot={n.away === 'no-answer' ? 'bad' : 'off'}>{howIs(n, null, Date.now()).word}</State>
     ) : (
       <State dot="off">
         Away, last seen <Ago at={n.lastSeenAt} />
       </State>
     )
-  const rows: LineRow[] = [
+  return [
     { k: 'State', v: state },
     ...(l?.since == null || n.connected !== true ? [] : [{ k: 'Since', v: <Ago at={l.since} /> }]),
+    ...(LOOK && n.connected === false ? [{ k: 'Last seen', v: <Ago at={n.lastSeenAt} /> }] : []),
     ...(n.lanIp === null ? [] : [{ k: 'On the network', v: <Code>{n.lanIp}</Code> }]),
     { k: 'Daedalus', v: called(s?.version ?? n.agentVersion, s) },
     ...(tunnel === null
@@ -260,18 +299,27 @@ export function Connection({ v }: { v: View }) {
             v: <State dot={DOT[tunnelWords(tunnel)[0]] ?? 'off'}>{tunnelWords(tunnel)[1]}</State>,
           },
         ]),
-    ...(s?.os_uptime_secs == null || (here === null && n.connected !== true)
+    ...(LOOK || s?.os_uptime_secs == null || (here === null && n.connected !== true)
       ? []
       : [{ k: 'Running for', v: duration(s.os_uptime_secs) }]),
   ]
+}
+
+function Connection({ v }: { v: View }) {
   return (
     <Section title="Connection" place="device/overview#Connection">
-      <Lines rows={rows} />
+      <Lines rows={connectionRows(v)} />
     </Section>
   )
 }
 
 export function State({ dot, children }: { dot: DotState; children: ReactNode }) {
+  if (LOOK)
+    return (
+      <span className={cn((dot === 'bad' || dot === 'warn') && 'font-medium text-bad')}>
+        {children}
+      </span>
+    )
   return (
     <span className="inline-flex items-center gap-2">
       <Dot state={dot} />
@@ -281,7 +329,7 @@ export function State({ dot, children }: { dot: DotState; children: ReactNode })
 }
 
 /** What this computer and the server say to each other: counted on this computer alone. */
-function Traffic({ v }: { v: View }) {
+export function Traffic({ v }: { v: View }) {
   const t = v.here?.c.dashboard?.traffic ?? null
   if (v.here === null || t === null) return null
   // The last one is still filling.

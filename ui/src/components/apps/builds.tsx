@@ -11,6 +11,8 @@ import {
 import type { BuildState } from '../../lib/builds'
 import { cn } from '../../lib/cn'
 import { ms } from '../../lib/format'
+import { either } from '../../look/on'
+import { Is } from '../../look/shapes'
 import { buildNowFn } from '../../server/builds'
 import { Ago } from '../ago'
 import { Segmented } from '../controls'
@@ -30,14 +32,17 @@ import {
 } from '../table'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { Chip, Dot } from '../viz'
-import { askedBy, buildDot, buildSays } from './build-words'
+import { Chip } from '../viz'
+import { askedBy, buildDot, buildSays, buildTo } from './build-words'
 import { CommitTitle } from './commit-title'
 
 /** What changed · how it went · commit · who asked · took · when. */
 const GRID = cn(
   'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,1fr)_5.5rem_5rem_7rem_4rem_6rem]',
+  either(
+    'grid-cols-[minmax(0,1fr)_5.5rem_5rem_7rem_4rem_6rem]',
+    'grid-cols-[minmax(0,1fr)_5.5rem_5rem_7rem_6rem_6rem]',
+  ),
   '@max-[56rem]/table:grid-cols-[minmax(0,1fr)_5.5rem_6rem]',
   '@max-[34rem]/table:grid-cols-[minmax(0,1fr)_5.5rem]',
 )
@@ -75,7 +80,7 @@ export function BuildsTable({
     <>
       {failed.length > 0 && (
         <Segmented
-          className="mb-3 first:-mt-5"
+          className={either('mb-3 first:-mt-5', 'mb-3')}
           value={only}
           onChange={setOnly}
           label="Which builds"
@@ -101,11 +106,7 @@ export function BuildsTable({
           return (
             <li key={b.id} className={cn(GRID, TABLE_ROW, TABLE_ROW_LINK)}>
               <span className="min-w-0">
-                <Link
-                  to="/apps/$name/builds/$id"
-                  params={{ name: app, id: b.id }}
-                  className={cn(TABLE_LINK, CELL_NAME, TWO_LINES)}
-                >
+                <Link {...buildTo(app, b.id)} className={cn(TABLE_LINK, CELL_NAME, TWO_LINES)}>
                   <CommitTitle app={app} sha={b.sha} />
                 </Link>
                 {news !== null && news !== '' && (
@@ -117,17 +118,13 @@ export function BuildsTable({
               </span>
               <span className="inline-flex items-center gap-2 text-ui">
                 {b === live ? (
-                  <>
-                    <Dot state="ok" /> Live
-                  </>
+                  <Is state="ok">Live</Is>
                 ) : b.state === 'succeeded' ? (
                   <span className="text-muted-foreground">
                     {b.publish === 'candidate' ? 'Tried' : 'Built'}
                   </span>
                 ) : (
-                  <>
-                    <Dot state={buildDot(b.state)} /> {buildSays(b.state)}
-                  </>
+                  <Is state={buildDot(b.state)}>{buildSays(b.state)}</Is>
                 )}
               </span>
               <span className={cn(CELL_MONO, WIDE)}>{sha7(b.sha)}</span>
@@ -171,8 +168,7 @@ export function BuildNowButton({
   const run = () => {
     act(() => buildNowFn({ data: { app } }), {
       invalidate: false,
-      onDone: (r) =>
-        router.navigate({ to: '/apps/$name/builds/$id', params: { name: app, id: r.value.id } }),
+      onDone: (r) => router.navigate(buildTo(app, r.value.id)),
     })
   }
   return (
@@ -218,7 +214,7 @@ export function DetectionLine({ app, build }: { app: string; build: OverviewBuil
       ))}
       {build.warningCount > 0 && (
         <li>
-          <Link to="/apps/$name/builds/$id" params={{ name: app, id: build.summary.id }}>
+          <Link {...buildTo(app, build.summary.id)}>
             <Chip tone="warn">
               {build.warningCount} {build.warningCount === 1 ? 'warning' : 'warnings'}
             </Chip>
@@ -232,7 +228,7 @@ export function DetectionLine({ app, build }: { app: string; build: OverviewBuil
 /* For the pages of what builds them all (Server, Builds). */
 export const BuildStateChip = ({ state }: { state: BuildState }) => (
   <span className="inline-flex items-center gap-2 text-ui">
-    <Dot state={buildDot(state)} /> {buildSays(state)}
+    <Is state={buildDot(state)}>{buildSays(state)}</Is>
   </span>
 )
 export const requesterLabel = askedBy

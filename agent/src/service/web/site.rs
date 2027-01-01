@@ -35,7 +35,7 @@ use serde_json::{json, value::RawValue, Map, Value};
 pub(super) use shell::{
     active_modules_entry, palette_entry, rail_badges_entry, shell_entry, tab_status_entry,
 };
-use std::{future::Future, pin::Pin};
+use std::{future::Future, path::Path, pin::Pin};
 pub(super) use switches::{
     module_switch_entry, module_switches_entry, set_module_enabled_entry, set_module_web_entry,
     wanted,
@@ -212,18 +212,32 @@ fn site_dir() -> Option<std::path::PathBuf> {
 pub(super) fn engine_override_entry(_: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         super::operations::ignored(input);
-        let on = match site_dir() {
-            Some(dir) => read_bounded(&dir.join("site.json"), 1 << 20)
-                .await
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                .is_some_and(|doc| {
-                    daedalus_controller_core::render::decodes(&doc)
-                        && doc["developer"]["engineOverride"] == true
-                }),
-            None => false,
-        };
+        let on = committed()
+            .await
+            .is_some_and(|doc| doc["developer"]["engineOverride"] == true);
         output(&on)
     })
+}
+
+/// The site.json this home committed, None for one that is missing or does not decode.
+async fn committed() -> Option<Value> {
+    committed_in(&site_dir()?).await
+}
+
+async fn committed_in(dir: &Path) -> Option<Value> {
+    let doc = read_bounded(&dir.join("site.json"), 1 << 20).await?;
+    let doc = serde_json::from_slice(&doc).ok()?;
+    daedalus_controller_core::render::decodes(&doc).then_some(doc)
+}
+
+/// The home's time zone as Settings has it: the picture on Home takes its hour from it.
+pub(super) async fn timezone() -> String {
+    zone_in(committed().await.as_ref())
+}
+
+fn zone_in(site: Option<&Value>) -> String {
+    let zone = site.and_then(|d| d["identity"]["timezone"].as_str());
+    zone.unwrap_or("UTC").to_owned()
 }
 
 /// A document, decoded: only the keys its shape names, in its

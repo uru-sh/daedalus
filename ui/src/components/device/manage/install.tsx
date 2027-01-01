@@ -1,12 +1,13 @@
-import { CheckIcon, CopyIcon } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type InstallOs, installLines, pairLines } from '../../../lib/agent/install'
 import { cn } from '../../../lib/cn'
 import { copyText } from '../../../lib/copy-text'
 import type { ControllerView } from '../../../lib/dashboard/machines'
+import { either } from '../../../look/on'
 import { MONO } from '../../settings/shared'
 import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from '../../tokens'
 import { Button } from '../../ui/button'
+import { Check as CheckIcon, Copy as CopyIcon } from '../../ui/signs'
 import { Fold, Wrong } from '../kit'
 
 // How a computer joins: one line per system, carrying the server's address and the fingerprint of its
@@ -43,7 +44,8 @@ function CopyLine({ command, label }: { command: string; label: string }) {
         ref={line}
         className={cn(
           MONO,
-          'm-0 min-w-0 flex-1 select-all whitespace-pre-wrap rounded-lg bg-raised px-3 py-1.5 [overflow-wrap:anywhere]',
+          'm-0 min-w-0 flex-1 select-all whitespace-pre-wrap py-1.5 [overflow-wrap:anywhere]',
+          either('rounded-lg bg-raised px-3', 'border-line border-l pl-4'),
         )}
       >
         {command}
@@ -82,18 +84,24 @@ export function Install({ controller }: { controller: ControllerView }) {
   const pairLine = pair.find((l) => l.os === os)
   return (
     <div className="flex flex-col gap-5">
-      <fieldset className={cn(SEGMENT_TRACK, 'm-0 mt-3 min-w-0 self-start')} aria-label="System">
-        {lines.map((l) => (
-          <button
-            key={l.os}
-            type="button"
-            aria-pressed={l.os === os}
-            onClick={() => setOs(l.os)}
-            className={cn(SEGMENT_ITEM, 'min-w-20 justify-center', l.os === os && SEGMENT_ITEM_ON)}
-          >
-            {l.label}
-          </button>
-        ))}
+      <fieldset className="m-0 mt-3 min-w-0 self-start border-0 p-0" aria-label="System">
+        <div className={SEGMENT_TRACK}>
+          {lines.map((l) => (
+            <button
+              key={l.os}
+              type="button"
+              aria-pressed={l.os === os}
+              onClick={() => setOs(l.os)}
+              className={cn(
+                SEGMENT_ITEM,
+                'min-w-20 justify-center',
+                l.os === os && SEGMENT_ITEM_ON,
+              )}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
       </fieldset>
       {pinned === null && (
         <Wrong>

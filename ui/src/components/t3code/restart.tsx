@@ -2,8 +2,9 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { RootAnswer } from '../../host/root'
 import { cn } from '../../lib/cn'
+import { Confirm } from '../../look/computers/confirm'
 import { fetchT3RestartConfirmFn } from '../../server/t3code'
-import { ArmedConfirm, RESTART, RESTART_ARMED } from '../armed-confirm'
+import { RESTART, RESTART_ARMED } from '../armed-confirm'
 import { useNamedAction } from '../modules/named-action'
 import { NOTE } from '../tokens'
 import { Button } from '../ui/button'
@@ -64,7 +65,8 @@ export function RestartButton({ r, pending }: { r: T3Restart; pending: boolean }
 export function RestartStep({ r }: { r: T3Restart }) {
   if (r.armed) {
     return (
-      <ArmedConfirm
+      <Confirm
+        title="Restart it?"
         ms={ARM_MS}
         className={cn(RESTART, RESTART_ARMED, 'mb-6')}
         cost={r.cost}

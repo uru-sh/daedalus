@@ -4,12 +4,14 @@ import { Children, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { type Tone, toneStyle } from '../../lib/tone'
+import { either, LOOK } from '../../look/on'
+import { FIGURES, figureSize } from '../../look/viz'
 import { useIn } from '../service/parts'
 import { across } from './across'
 import { Spark } from './charts'
 
 /** `StatStrip`'s row. Cells wrap, and share one base line in a row. */
-export const STAT_STRIP = '@container/strip mb-11 grid gap-x-6 gap-y-6'
+export const STAT_STRIP = either('@container/strip mb-11 grid gap-x-6 gap-y-6', `mb-10 ${FIGURES}`)
 
 /** One figure. A row of them is as high as its highest, so no line is kept for a caption that is not there. */
 export const STAT =
@@ -46,7 +48,8 @@ export function Stat({
     <div className={STAT} title={title} style={tone === undefined ? undefined : toneStyle(tone)}>
       <span
         className={cn(
-          'text-section tabular-nums [overflow-wrap:anywhere]',
+          either('text-section', figureSize(value)),
+          'tabular-nums [overflow-wrap:anywhere]',
           tone !== undefined && 'text-(--tone-ink)',
         )}
       >
@@ -55,11 +58,20 @@ export function Stat({
           <em className="ml-1 text-ui font-normal text-muted-foreground not-italic">{unit}</em>
         )}
       </span>
-      <span className="text-ui text-muted-foreground">{label}</span>
+      <span className={either('text-ui text-muted-foreground', 'text-muted-foreground text-note')}>
+        {label}
+      </span>
       {spark !== undefined && spark.length > 1 ? (
         <Spark values={spark} tone={tone} />
       ) : sub !== undefined ? (
-        <span className="text-note text-muted-foreground [text-wrap:pretty]">{sub}</span>
+        <span
+          className={cn(
+            'text-note text-muted-foreground [text-wrap:pretty]',
+            either('', 'max-w-52'),
+          )}
+        >
+          {sub}
+        </span>
       ) : null}
     </div>
   )
@@ -82,6 +94,8 @@ export function Dot({
   title?: string
   className?: string
 }) {
+  // Words stand beside it and say it: what is wrong is written in red (look.css), the rest is plain.
+  if (LOOK && label === undefined && state !== 'run') return <span data-dot={state} hidden />
   return (
     <span
       className={cn(
@@ -130,10 +144,15 @@ export function Chip({
   return (
     <span
       className={cn(
-        'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm px-1.5 text-axis leading-[1.125rem] font-semibold',
+        'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap',
+        // A word is enough: no box round it.
+        either('rounded-sm px-1.5 text-axis leading-[1.125rem] font-semibold', 'text-note'),
         loud
-          ? 'bg-[color-mix(in_srgb,var(--tone)_16%,transparent)] text-(--tone-ink)'
-          : 'bg-lifted text-muted-foreground',
+          ? either(
+              'bg-[color-mix(in_srgb,var(--tone)_16%,transparent)] text-(--tone-ink)',
+              'text-(--tone-ink)',
+            )
+          : either('bg-lifted text-muted-foreground', 'text-muted-foreground'),
         className,
       )}
       title={title}

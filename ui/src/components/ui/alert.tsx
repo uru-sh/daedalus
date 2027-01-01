@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps } from 'react'
 import { cn } from '../../lib/cn'
+import { either } from '../../look/on'
 
 /**
  * A sentence the page has to say: on the plain fill, with a dot when it is a
@@ -8,7 +9,11 @@ import { cn } from '../../lib/cn'
  * mark's column.
  */
 const alertVariants = cva(
-  "relative grid w-full grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-0.5 rounded-2xl bg-raised px-4.5 py-3.5 text-ui text-foreground [&>svg]:mt-0.5 [&>svg]:size-4 not-has-[>svg]:before:mt-1.5 not-has-[>svg]:before:size-2 not-has-[>svg]:before:rounded-full not-has-[>svg]:before:content-['']",
+  either(
+    "relative grid w-full grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-0.5 rounded-2xl bg-raised px-4.5 py-3.5 text-ui text-foreground [&>svg]:mt-0.5 [&>svg]:size-4 not-has-[>svg]:before:mt-1.5 not-has-[>svg]:before:size-2 not-has-[>svg]:before:rounded-full not-has-[>svg]:before:content-['']",
+    // A sentence between two thin lines.
+    'relative grid w-full grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-0.5 border-line border-y py-3.5 not-has-[>svg]:gap-x-0 text-ui text-foreground [&>svg]:mt-0.5 [&>svg]:size-4 before:hidden',
+  ),
   {
     variants: {
       variant: {

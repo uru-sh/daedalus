@@ -1,6 +1,7 @@
 import { ArrowDownIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../lib/cn'
+import { either, LOOK } from '../look/on'
 
 /**
  * The title block: what this page is, how it is in one line, and what can be
@@ -34,8 +35,11 @@ export function PageHead({
   return (
     <header
       className={cn(
-        'mb-11 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 [&:has(+[data-tabs])]:mb-5 max-rail:[&:has(+[data-tabs])]:mb-3.5',
-        place && 'max-rail:pr-[100px]',
+        either(
+          'mb-11 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 [&:has(+[data-tabs])]:mb-5 max-rail:[&:has(+[data-tabs])]:mb-3.5',
+          'mb-[30px] grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-6',
+        ),
+        place && either('max-rail:pr-[100px]', ''),
       )}
     >
       <h1
@@ -51,9 +55,15 @@ export function PageHead({
       {aside !== undefined && (
         <div
           className={cn(
-            'flex flex-none items-center gap-2',
-            sub ? 'pt-0.5' : 'pt-2 max-rail:pt-0.5',
-            long && 'max-rail:order-last max-rail:col-span-full max-rail:pt-4',
+            either(
+              cn(
+                'flex flex-none items-center gap-2',
+                sub ? 'pt-0.5' : 'pt-2 max-rail:pt-0.5',
+                long && 'max-rail:order-last max-rail:col-span-full max-rail:pt-4',
+              ),
+              // At the foot of the head, beside its line; under it on a phone.
+              'row-span-2 flex flex-none items-center gap-2.5 self-end max-rail:order-last max-rail:col-span-full max-rail:row-span-1 max-rail:pt-[18px] empty:hidden',
+            ),
           )}
         >
           {aside}
@@ -63,17 +73,20 @@ export function PageHead({
       {(children !== undefined || everything) && (
         <div
           className={cn(
-            mark === undefined ? 'col-span-full' : 'col-start-1 max-rail:col-span-full',
-            place && 'max-rail:-mr-[100px]',
+            mark === undefined
+              ? either('col-span-full', 'col-start-1 max-rail:col-span-full')
+              : 'col-start-1 max-rail:col-span-full',
+            place && either('max-rail:-mr-[100px]', ''),
             // Its line is there before its words are.
             everything && 'min-h-[1lh]',
             'mt-2 flex min-w-0 max-w-[44rem] flex-wrap items-center gap-x-2 text-pretty text-state text-muted-foreground',
             // A state in two lines has its dot at the first.
+            either('empty:hidden', ''),
             '[&_span>span:empty:first-child]:mt-[calc((1lh-0.5rem)/2)] [&_span>span:empty:first-child]:self-start',
           )}
         >
           {children}
-          {everything && (
+          {everything && !LOOK && (
             <a
               href="#everything"
               className="relative inline-flex items-center gap-1 font-medium before:absolute before:-inset-x-2 before:-inset-y-2.5 text-muted-foreground hover:text-foreground hover:no-underline [:root:not(:has(#everything_li))_&]:hidden max-rail:hidden"
@@ -104,7 +117,10 @@ export function Crumbs({ children }: { children: ReactNode }) {
   return (
     <nav
       aria-label="Above this page"
-      className="absolute -top-[38px] -left-2.5 flex items-center gap-0.5 text-ui text-muted-foreground max-rail:hidden [&>a]:flex [&>a]:h-[26px] [&>a]:items-center [&>a]:gap-1 [&>a]:rounded-md [&>a]:px-1.5 [&_svg]:size-4 [&_svg]:flex-none [&>a]:text-muted-foreground [&>a]:no-underline [&>a:hover]:bg-raised [&>a:hover]:text-foreground"
+      className={either(
+        'absolute -top-[38px] -left-2.5 flex items-center gap-0.5 text-ui text-muted-foreground max-rail:hidden [&>a]:flex [&>a]:h-[26px] [&>a]:items-center [&>a]:gap-1 [&>a]:rounded-md [&>a]:px-1.5 [&_svg]:size-4 [&_svg]:flex-none [&>a]:text-muted-foreground [&>a]:no-underline [&>a:hover]:bg-raised [&>a:hover]:text-foreground',
+        '-mt-[18px] mb-[22px] flex h-[18px] items-center gap-1 text-muted-foreground text-note max-rail:hidden [&>a:hover]:text-foreground [&>a]:relative [&>a]:flex [&>a]:items-center [&>a]:gap-1 [&>a]:text-muted-foreground [&>a]:no-underline [&>a]:after:absolute [&>a]:after:-inset-x-1 [&>a]:after:-inset-y-3 [&_svg]:size-3.5 [&_svg]:flex-none',
+      )}
     >
       {children}
     </nav>

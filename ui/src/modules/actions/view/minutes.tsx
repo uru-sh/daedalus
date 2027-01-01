@@ -13,7 +13,9 @@ import {
 } from '../../../components/table'
 import { BarList, Dot, Facts, Parts, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
-import { DASH, num } from '../../../lib/format'
+import { num } from '../../../lib/format'
+import { either } from '../../../look/on'
+import { NONE, ZERO } from '../../../look/server/none'
 import type { ActionsData } from '../data'
 import { daily, osWord } from './shared'
 
@@ -114,7 +116,7 @@ const WIDE = '@max-[46rem]/table:hidden'
 function Cell({ children }: { children: ReactNode }) {
   return <span className={cn(CELL_QUIET, 'text-right', WIDE)}>{children}</span>
 }
-const some = (n: number): string => (n === 0 ? DASH : num(n))
+const some = (n: number): string => (n === 0 ? ZERO : num(n))
 
 function ByProject({ d }: { d: Minutes }) {
   return (
@@ -158,7 +160,7 @@ function ByProject({ d }: { d: Minutes }) {
               <Cell>{some(r.raw.windows)}</Cell>
               <Cell>{some(r.raw.macos)}</Cell>
               <Cell>{some(r.selfHosted)}</Cell>
-              <Cell>{r.unread === 0 ? DASH : `${num(r.unread)} runs`}</Cell>
+              <Cell>{r.unread === 0 ? NONE : `${num(r.unread)} runs`}</Cell>
             </li>
           ))}
         </ul>
@@ -176,7 +178,10 @@ function Costly({ d }: { d: Minutes }) {
   return (
     <Section title="What costs most">
       <div>
-        <ul className={TABLE} aria-label="Minutes by workflow">
+        <ul
+          className={cn(TABLE, either('', 'border-line border-t'))}
+          aria-label="Minutes by workflow"
+        >
           {d.byWorkflow.length === 0 && <li className={TABLE_EMPTY}>Nothing ran at GitHub.</li>}
           {shown.map((w) => {
             const [repo = '', ...name] = w.label.split(' · ')

@@ -17,11 +17,13 @@ import {
 import { Dot, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import type { ReplicationPair } from '../../../lib/dashboard/host-facts'
-import { bytes, DASH, num } from '../../../lib/format'
+import { bytes, num } from '../../../lib/format'
 import { whenOf } from '../../../lib/home'
+import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
+import { copyOf, holds } from './holds'
 import { SYSTEM_SNAPSHOT } from './shared'
-import { agoOf, copyOf, holds, LATE } from './storage'
+import { agoOf, LATE } from './storage'
 
 // Server › Storage › Backups: what is copied and when, what is not, and how far back each place goes.
 
@@ -117,7 +119,7 @@ export function BackupsView({ d }: { d: Backups }) {
                 )}
               >
                 {late.includes(p) && <Dot state="warn" />}
-                {p.targetAt === null || now === null ? DASH : whenOf(p.targetAt, now)}
+                {p.targetAt === null || now === null ? UNKNOWN : whenOf(p.targetAt, now)}
               </span>
             </li>
           ))}

@@ -1,7 +1,7 @@
-import { Check, Copy as CopyIcon, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../lib/copy-text'
 import { Button } from './ui/button'
+import { Check, Copy as CopyIcon, X } from './ui/signs'
 
 const SAYS = { no: 'Could not copy. Select it instead.', yes: 'Copied' } as const
 

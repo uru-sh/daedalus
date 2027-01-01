@@ -9,8 +9,8 @@
 # tries and not three. The app ends when it is asked: one that takes its half minute
 # was tried too, and makes this twice as long.
 #
-# Then three more: the disk full at the hand-over and after it, and Uru taken off
-# with its data kept and the old program installed again.
+# Then four more: the disk full at the hand-over and after it, Uru taken off with its
+# data kept and the old program installed again, and a folder that is its own disk.
 #
 # Not a flake check (no VM builds in CI):
 # `nix build --no-link .#vmtest-move-debian -L`, `-ubuntu` and `-ubuntu-26`.

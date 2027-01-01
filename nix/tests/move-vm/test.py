@@ -208,6 +208,37 @@ def full(name, step, broken):
     os.remove(m.at)
 
 
+def own_disk(name):
+    """The data is a disk of its own, which keeps its name; and the person's session
+    cannot be changed, which holds up nothing."""
+    m = computer(name, installed)
+    up(m)
+    data = f"/var/lib/{OLD}"
+    # Without the service no app starts, and nothing in there is in use.
+    m.succeed(f"systemctl disable {OLD}; sync")
+    m.shutdown()
+    up(m)
+    m.succeed(
+        "truncate -s 3G /own.img && mkfs.ext4 -q /own.img && mount -o loop /own.img /mnt",
+        f"cp -a {data}/. /mnt/ && umount /mnt && rm -rf {data}/*",
+        f"echo '/own.img {data} ext4 loop 0 0' >>/etc/fstab && systemctl daemon-reload && mount {data}",
+        "chattr +i /home/ana/.config/systemd/user/default.target.wants",
+        f"systemctl enable --now {OLD}",
+    )
+    m.wait_until_succeeds(f"{OLD} containers status | grep -E '\"running\": *true'", timeout=180)
+    m.succeed("touch /var/test/go; sync")
+    judged(m)
+    off(m, 150)
+    up(m)
+    m.succeed("test -e /var/test/rests", f"mountpoint -q {data}")
+    assert m.execute("test -e /var/test/bad")[0] != 0, m.succeed("cat /var/test/bad")
+    m.fail("test -e /var/lib/uru", "test -e /etc/systemd/user/daedalus-agent-session.service")
+    m.wait_until_succeeds("uru containers status | grep -E '\"running\": *true'", timeout=180)
+    assert m.succeed(FACTS.format(data=data)) == facts
+    m.crash()
+    os.remove(m.at)
+
+
 def kept(name):
     """Uru is taken off and the data stays; the old program is installed again, and
     moves again."""
@@ -245,6 +276,7 @@ try:
             three.submit(one, "fullhanding", full, "handing", False),
             three.submit(one, "fullhanded", full, "handed", True),
             three.submit(one, "kept", kept),
+            three.submit(one, "owndisk", own_disk),
         ]:
             w.result()
     with subtest("the move, whole and with the power gone at every step"), ThreadPoolExecutor(3) as three:

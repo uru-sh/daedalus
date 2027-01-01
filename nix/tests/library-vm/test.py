@@ -8,6 +8,7 @@ WHO = "uru-apps"
 AT = "/mnt/films/daedalus/shelf/films"
 APPS = "apps"
 OWN = f"/var/lib/uru-apps/{APPS}/shelf"
+machines = []
 
 
 def image(name, size, how="qcow2"):
@@ -19,16 +20,20 @@ def image(name, size, how="qcow2"):
 def computer(name, more=""):
     at = f"{os.getcwd()}/{name}.qcow2"
     subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", DISK, "-f", "qcow2", at], check=True)
-    return create_machine(
+    # Its own disk first, by hand: one given as `if=virtio` comes after those of
+    # `more`, and the system would be looked for on them.
+    m = create_machine(
         f"{QEMU}/qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -smp 2 -no-reboot"
         f" -kernel {KERNEL} -initrd {INITRD}"
         " -append 'root=/dev/vda rw console=ttyS0 net.ifnames=0 quiet'"
-        f" -drive file={at},if=virtio,format=qcow2,cache=writethrough"
+        f" -drive file={at},if=none,id=own,format=qcow2,cache=writethrough -device virtio-blk-pci,drive=own"
         " -netdev user,id=n -device virtio-net-pci,netdev=n"
         " -virtfs local,path=/nix/store,security_model=none,mount_tag=nix-store,readonly=on"
         f" {more} $QEMU_OPTS",
         name=name,
     )
+    machines.append(m)
+    return m
 
 
 def store(m):
@@ -290,5 +295,11 @@ def a_macs_disk():
     m.crash()
 
 
-a_macs_disk()
-another_disk()
+try:
+    a_macs_disk()
+    another_disk()
+finally:
+    # The driver waits for ever for a computer it did not start by itself.
+    for m in machines:
+        if m.booted:
+            m.crash()

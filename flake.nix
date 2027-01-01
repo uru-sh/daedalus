@@ -156,6 +156,11 @@
           inherit pkgs;
           agent = self.packages.${system}.daedalus-agent-with-pages;
         };
+        # What people bring to an app, on a disk that is pulled; and a Mac's disk that grows.
+        vmtest-library = import ./nix/tests/library-vm {
+          inherit pkgs;
+          agent = self.packages.${system}.daedalus-agent-with-pages;
+        };
         # The way in from the internet on a Debian, and the wall around it.
         vmtest-way-in-internet = import ./nix/tests/way-in-vm {
           inherit pkgs;

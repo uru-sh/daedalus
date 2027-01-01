@@ -17,7 +17,8 @@
 //!
 //! **In which words** (daedalus_core::who) is settled when the home is made, by the
 //! program that makes it, and never again: a list that is lost begins in the same
-//! ones (`Heard::new`), or its computers would take it for a stranger's.
+//! ones (`Heard::new`), or its computers would take it for a stranger's. A server that
+//! goes back a release goes on in them too: its computers hold no other.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -281,10 +282,11 @@ impl Home {
     /// ours now: who belongs is asked for again. The mark is of the list it
     /// holds once it has the answer.
     pub fn hear(&self, key: &[u8; 32], ask: &Ask) -> Result<(Told, [u8; 32], bool)> {
-        let theirs = ask.who.as_deref().map(who::read).transpose()?;
         let mut locked = self.now.lock_ok();
         let now = &mut *locked;
         let ours = now.who.as_ref().context("no list yet")?;
+        let read = |text| who::read(text, ours.is_new());
+        let theirs = ask.who.as_deref().map(read).transpose()?;
         let mut taken = false;
         if let Some(theirs) = &theirs {
             let back = self.signer(theirs).filter(|_| theirs.restores(ours));

@@ -11,12 +11,11 @@
 use anyhow::{ensure, Result};
 use std::{collections::BTreeSet, path::Path};
 
-/// The first line, by the name of the program that began the file. It keeps that one:
-/// a server that goes back a generation reads it still.
+/// The first line, by the name of the program that began the file. It keeps that one, and
+/// either is read by every release: a server that goes back a generation has it still.
 const HEADERS: [&str; 2] = ["daedalus-mcp-revoked-v1\n", "uru-mcp-revoked-v1\n"];
 fn header_of(text: &str) -> Option<&'static str> {
-    let known = &HEADERS[..daedalus_names::called::here().len()];
-    known.iter().copied().find(|h| text.starts_with(h))
+    HEADERS.into_iter().find(|h| text.starts_with(h))
 }
 // One controller process writes the witness; this keeps two revocations
 // from racing on the read-modify-write.
@@ -135,13 +134,15 @@ mod tests {
         seal(&w, [])?;
         pretend(&OLD);
         assert_eq!(read(&w)?, BTreeSet::from([A.to_owned(), B.to_owned()]));
-        // One that Uru began has its words, and is nobody's before.
+        // One that Uru began has its words, and a server that went back keeps them.
         let w = d.join("begun-new");
         pretend(&NEW);
         seal(&w, [A.to_owned()])?;
         assert!(fs::read_to_string(&w)?.starts_with(HEADERS[1]));
         pretend(&OLD);
-        assert!(read(&w).is_err());
+        add(&w, B)?;
+        assert_eq!(read(&w)?, BTreeSet::from([A.to_owned(), B.to_owned()]));
+        assert!(fs::read_to_string(&w)?.starts_with(HEADERS[1]));
         let _ = fs::remove_dir_all(d);
         Ok(())
     }

@@ -104,8 +104,8 @@ impl NodeWho {
     /// Takes what `text` says if this computer, which trusts the key of
     /// digest `pin`, is to believe it. True when it is kept now.
     pub fn take(&self, pin: &[u8; 32], text: &str) -> Result<bool> {
-        let new = who::read(text)?;
         let mut now = self.now.lock_ok();
+        let new = who::read(text, now.held.as_ref().is_some_and(Who::is_new))?;
         match &now.held {
             Some(held) if *held == new => return Ok(false),
             Some(held) => {

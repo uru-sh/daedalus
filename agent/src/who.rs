@@ -34,10 +34,10 @@ pub struct Told {
 }
 
 /// None where there is no file. A damaged one is an error: what it said is
-/// not known, and that is not the same as nothing.
+/// not known, and that is not the same as nothing. In either words: it is our own.
 pub fn load(dir: &Path) -> Result<Option<Who>> {
     match std::fs::read_to_string(dir.join(FILE)) {
-        Ok(text) => read(&text)
+        Ok(text) => Who::read(&text)
             .map(Some)
             .with_context(|| format!("{FILE} is damaged")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -45,12 +45,12 @@ pub fn load(dir: &Path) -> Result<Option<Who>> {
     }
 }
 
-/// Every list that comes from a file or a line. One in the new words is nobody's
-/// before the release that knows them.
-pub fn read(text: &str) -> Result<Who> {
+/// A list somebody else says. Before the release that knows the new words, one in them
+/// is nobody's, but for who holds such a list already (`held`): a server that went back.
+pub fn read(text: &str, held: bool) -> Result<Who> {
     let who = Who::read(text)?;
     ensure!(
-        !who.is_new() || crate::called::both(),
+        !who.is_new() || held || crate::called::both(),
         "a list in words of a later release"
     );
     Ok(who)
@@ -64,7 +64,7 @@ pub fn keep(dir: &Path, who: &Who) -> Result<()> {
 /// What a home that begins its list signs it with. `new`: its computers hold one in
 /// the new words, or nobody holds any.
 pub fn labels(new: bool) -> &'static Labels {
-    match new && crate::called::both() {
+    match new {
         true => &NEW,
         false => &OLD,
     }

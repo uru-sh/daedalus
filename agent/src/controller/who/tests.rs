@@ -366,8 +366,6 @@ fn new_words_are_nobodys_while_it_is_off() {
     let (own, who) = computer(&dir, "a");
     let new = Who::begin_under(&NEW_WORDS, &id, vec![], who::now()).unwrap();
     assert!(who.take(&pin, &new.text()).is_err() && !own.join(who::FILE).exists());
-    std::fs::write(dir.join(who::FILE), new.text()).unwrap();
-    std::fs::write(dir.join(HEARD_FILE), "{\"new\":true}").unwrap();
     let one = home(&dir, &id);
     one.refresh(|| Ok(set(&[&a]))).unwrap();
     assert!(!held(&dir).is_new());
@@ -379,4 +377,57 @@ fn new_words_are_nobodys_while_it_is_off() {
     let heard = std::fs::read_to_string(dir.join(HEARD_FILE)).unwrap();
     assert!(!heard.contains("new"), "{heard}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A server of a home that `uru` made goes back to a release that is not the bridge:
+/// nobody is cut off, a removal is signed, another joins, and forward again all is the same.
+#[test]
+fn a_home_made_by_uru_goes_on_when_its_server_goes_back() {
+    use crate::called::{pretend, NEW, OLD};
+    for lost in [false, true] {
+        let dir = scratch("went-back");
+        let [id, fresh, a, b, c] = [(); 5].map(|()| Identity::generate());
+        let pin = crate::identity::digest(&key(&id));
+        let ((own, at_a), (_, at_b)) = (computer(&dir, "a"), computer(&dir, "b"));
+        pretend(&NEW);
+        let one = home(&dir, &id);
+        one.refresh(|| Ok(set(&[]))).unwrap();
+        one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+        talk(&one, &a, &pin, &at_a);
+        talk(&one, &b, &pin, &at_b);
+        one.new_key(&fresh, None).unwrap();
+        talk(&one, &a, &pin, &at_a);
+        talk(&one, &b, &pin, &at_b);
+        drop(one);
+        if lost {
+            std::fs::remove_file(dir.join(who::FILE)).unwrap();
+        }
+
+        for went in [&OLD, &NEW] {
+            pretend(went);
+            // The start asks this file whether the host's record is this home's.
+            if !lost {
+                assert!(held(&dir).leads(&key(&id), &key(&fresh)));
+            }
+            let one = home(&dir, &fresh);
+            // The computer starts with the older program too, or not.
+            at_a.open(&own);
+            one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+            assert!(held(&dir).is_new() && one.has_computer(&key(&a)));
+            talk(&one, &a, &pin, &at_a);
+            talk(&one, &b, &pin, &at_b);
+            assert!(held(&dir).leads(&key(&id), &key(&fresh)), "lost: {lost}");
+            let view = one.view();
+            assert!(!view.overruled && view.without.is_empty(), "{view:?}");
+            assert!(one.page(|_| true).without.is_empty());
+
+            one.refresh(|| Ok(set(&[&a, &c]))).unwrap();
+            assert!(one.has_computer(&key(&c)) && !one.has_computer(&key(&b)));
+            talk(&one, &a, &pin, &at_a);
+            assert!(!held(&own).has(&key(&b)), "a removed computer is let in");
+            one.refresh(|| Ok(set(&[&a, &b]))).unwrap();
+            talk(&one, &a, &pin, &at_a);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

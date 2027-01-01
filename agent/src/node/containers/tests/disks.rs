@@ -227,6 +227,19 @@ fn what_people_brought_is_never_moved() {
 }
 
 #[test]
+fn an_app_that_runs_keeps_its_folder_though_nothing_is_in_it() {
+    let f = with_disk();
+    let mut c = put('1', "films-1");
+    c.disks.clear();
+    carry(&f, &c).unwrap();
+    f.0.borrow_mut().data.by.remove(&own());
+    let why = carry(&f, &put('1', "films-1")).unwrap_err();
+    assert!(why.contains("cannot move it to another disk yet"), "{why}");
+    assert!(f.0.borrow().folders.contains_key(&own()));
+    assert_eq!(f.running().len(), 2);
+}
+
+#[test]
 fn the_home_hears_of_every_disk_and_of_what_people_brought() {
     let f = with_disk();
     carry(&f, &put('1', "films-1")).unwrap();

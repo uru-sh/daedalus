@@ -71,7 +71,8 @@ really took:
 | less held back, and more again | nothing more |
 | 2 GB written and deleted | all of it given back |
 
-ext4 keeps 5% for itself, so apps get at most 95% of the disk. `vmtest-library` does it again, with
+The file system keeps nothing for the
+system itself (`systemd-makefs`): apps get all of it. `vmtest-library` does it again, with
 the power cut in the middle.
 
 ## The whole of it (`e2e.sh`)

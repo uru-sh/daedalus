@@ -74,7 +74,11 @@ def until(m, what, seconds=180):
     last = []
 
     def well(_):
-        last[:] = [says(m)]
+        # An agent that just started does not answer yet.
+        code, said = m.execute("daedalus-agent containers status 2>/dev/null")
+        if code != 0:
+            return False
+        last[:] = [json.loads(said)]
         try:
             return what(last[0])
         except (LookupError, TypeError):

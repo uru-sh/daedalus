@@ -71,17 +71,16 @@ How it behaves is [README.md](README.md); each module's header holds its protoco
 - **Keep a home on NixOS off 0.51** once it ran 0.52: 0.51 cannot read its `placed.json`. It then puts and
   takes off nothing. The released 0.51.0 also lets an app of another computer be turned on at the first
   one; the engine after it (8752adbd4) turns on none. What runs goes on, and 0.52 finds all of it again.
-- **For who wires the way in** (`src/node/way_in/`): "no address leads here" is a word of its own in the
-  home's message, because a field that is missing reads as `None` too, and `agree(None)` deletes a key that
-  only a new sign-in at Cloudflare brings back. The home writes its row before it sends the key. `gone` and
-  `agree` wait for the program to end, minutes at worst: never on the thread that reads the home's line.
-  After each new line to Cloudflare an address is opened from outside again, or "lead to this computer" is
-  never said.
+- **An address on the internet** (`src/controller/address.rs`, `src/node/way_in/`): the home writes its row before a
+  computer or Cloudflare hears of it. Its look at each computer closes what has no row, and opens nothing: so
+  `way-in start` by hand, in a home, is undone within minutes. "No address leads here" is a word of its own in the
+  message, because a missing field reads as `None` too, and `agree(None)` deletes a key that only a new sign-in
+  brings back. `gone` and `agree` can wait minutes for the program to end: never on the thread that reads the line.
 - iroh is async and stays inside `core/src/net/line.rs` and `core/src/net/line/`; the agent itself is threads.
 
 ## Waiting
 
-- Give the sign-in with Cloudflare its client (`Client` in `src/controller/cloudflare/sign_in.rs`: the ID, and what the rights are called), or take a pasted key in its place. Waits for: the operator. Since: 2026-12-30.
+- Give the sign-in with Cloudflare its client (`[controller.cloudflare]`, `client` and `rights`), and make it the default. Without it no page offers an address. Waits for: the operator. Since: 2026-12-30.
   What only a try at the real Cloudflare can tell is in the header of that file.
 - Let people depend on the way in from the internet, with the signed list published (`LIST_PUBLIC_KEYS`, `src/node/tested.rs`). Waits for: the operator. Since: 2026-12-30.
   Until then **nobody may depend on it**: the list has no key, so a mended `cloudflared` reaches a computer only with a new release of the agent.

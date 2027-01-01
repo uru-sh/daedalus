@@ -55,6 +55,7 @@ impl Addresses {
     }
 
     pub fn start(self: &Arc<Self>, reach: Arc<dyn Reach>, stop: Shutdown) {
+        let _ = self.stop.set(stop.clone());
         let this = self.clone();
         let run = move || {
             while !stop.wait(TURN) {

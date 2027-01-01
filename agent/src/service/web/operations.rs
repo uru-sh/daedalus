@@ -118,16 +118,6 @@ fn absolute(name: &str) -> Option<PathBuf> {
 
 /// Every handler, by operation id (a test holds the catalog to it).
 const HANDLERS: &[(&str, Handler)] = &[
-    // The addresses on the internet (card 10.8).
-    ("address.page", super::address::page_entry),
-    ("address.sign_in", super::address::sign_in_entry),
-    ("address.paste", super::address::paste_entry),
-    ("address.sign_out", super::address::sign_out_entry),
-    ("address.read", super::address::read_entry),
-    ("address.copy", super::address::copy_entry),
-    ("address.close", super::address::close_entry),
-    ("address.remove", super::address::remove_entry),
-    ("address.key", super::address::key_entry),
     // The first page of a home without NixOS (card 10.5).
     ("home.own", super::own_home::own_entry),
     ("home.add_app", super::own_home::add_app_entry),
@@ -522,6 +512,7 @@ const HANDLERS: &[(&str, Handler)] = &[
 pub(crate) fn handler(id: &str) -> Option<Handler> {
     HANDLERS
         .iter()
+        .chain(super::address::HANDLERS)
         .find(|(key, _)| *key == id)
         .map(|(_, h)| *h)
         .or_else(|| super::integrations::operation(id))
@@ -688,7 +679,7 @@ mod tests {
             .filter(|id| handler(id).is_none())
             .collect();
         assert!(without.is_empty(), "{without:?}");
-        for (id, _) in HANDLERS {
+        for (id, _) in HANDLERS.iter().chain(super::super::address::HANDLERS) {
             assert!(find(id).is_some_and(|a| a.browser.is_some()), "{id}");
         }
     }

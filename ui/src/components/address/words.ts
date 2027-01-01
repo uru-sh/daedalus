@@ -34,6 +34,9 @@ const ANY: Internet = {
   phone: [],
 }
 
+/** The apps that say something of themselves here. */
+export const SAYING = [...OWN.keys()]
+
 export const internetOf = (app: string): Internet => OWN.get(app) ?? ANY
 
 /** What is said before the yes, in its order. */

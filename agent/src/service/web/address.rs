@@ -20,7 +20,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::operations::{ignored, input, output, Context, OpError, Reply};
+use super::operations::{ignored, input, output, Context, Handler, OpError, Reply};
 use crate::address::Ask;
 use crate::controller::address::{self as kept, Addresses, NoAnswer, Reach, Seen, Show, SignedIn};
 use crate::controller::cloudflare::sign_in::Client;
@@ -371,7 +371,20 @@ async fn done(
     })
 }
 
-pub(super) fn page_entry(_: &Context, value: Value) -> Boxed<'_> {
+/// By operation id (operations.rs).
+pub(super) const HANDLERS: &[(&str, Handler)] = &[
+    ("address.page", page_entry),
+    ("address.sign_in", sign_in_entry),
+    ("address.paste", paste_entry),
+    ("address.sign_out", sign_out_entry),
+    ("address.read", read_entry),
+    ("address.copy", copy_entry),
+    ("address.close", close_entry),
+    ("address.remove", remove_entry),
+    ("address.key", key_entry),
+];
+
+fn page_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         ignored(value);
         let read = tokio::task::spawn_blocking(|| {
@@ -386,14 +399,14 @@ pub(super) fn page_entry(_: &Context, value: Value) -> Boxed<'_> {
     })
 }
 
-pub(super) fn sign_in_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn sign_in_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         ignored(value);
         done(|_, all| {
             let client = all.client.get();
             let client = client.ok_or("This home cannot sign in with Cloudflare yet.")?;
             all.job_was_read();
-            all.sign.begin(&Client {
+            all.sign_in(&Client {
                 id: &client.client,
                 rights: &client.rights,
             })?;
@@ -409,7 +422,7 @@ struct Pasted {
     address: String,
 }
 
-pub(super) fn paste_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn paste_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         let Pasted { address } = input(value)?;
         done(move |_, all| {
@@ -420,7 +433,7 @@ pub(super) fn paste_entry(_: &Context, value: Value) -> Boxed<'_> {
     })
 }
 
-pub(super) fn sign_out_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn sign_out_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         ignored(value);
         done(|_, all| {
@@ -432,7 +445,7 @@ pub(super) fn sign_out_entry(_: &Context, value: Value) -> Boxed<'_> {
 }
 
 /// How the last change ended, and that a sign-in may be open, were read.
-pub(super) fn read_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn read_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         ignored(value);
         done(|_, all| {
@@ -450,7 +463,7 @@ struct Copy {
     lives: bool,
 }
 
-pub(super) fn copy_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn copy_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         let Copy { lives } = input(value)?;
         done(move |_, all| all.copy_is(lives).map(|()| None)).await
@@ -463,7 +476,7 @@ struct One {
     app: String,
 }
 
-pub(super) fn close_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn close_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         let One { app } = input(value)?;
         done(move |reach, all| all.close(&**reach, &app)).await
@@ -476,7 +489,7 @@ struct On {
     computer: String,
 }
 
-pub(super) fn remove_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn remove_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         let On { computer } = input(value)?;
         done(move |reach, all| {
@@ -489,7 +502,7 @@ pub(super) fn remove_entry(_: &Context, value: Value) -> Boxed<'_> {
 }
 
 /// The key an app has, for the next phone.
-pub(super) fn key_entry(_: &Context, value: Value) -> Boxed<'_> {
+fn key_entry(_: &Context, value: Value) -> Boxed<'_> {
     Box::pin(async move {
         let One { app } = input(value)?;
         let read = tokio::task::spawn_blocking(move || key(&app, |app| Ask::Key { app }));

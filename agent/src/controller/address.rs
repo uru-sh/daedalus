@@ -30,6 +30,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::time::Duration;
 
 use daedalus_plan::document::Who;
 use daedalus_plan::rows;
@@ -37,8 +38,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::address::{Ask, Said};
 use crate::controller::cloudflare::plan::{Want, Whose};
+use crate::controller::cloudflare::sign_in::Client;
 use crate::core::config::CloudflareClient;
-use crate::util::{write_atomic, Access, LockExt};
+use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
 mod make;
 mod sign;
@@ -235,6 +237,8 @@ pub struct Addresses {
     /// The computers that are spoken to now: one change at a time for each.
     turns: Mutex<BTreeSet<String>>,
     seen: Mutex<BTreeMap<String, Seen>>,
+    /// This home stops: nothing waits any longer.
+    stop: OnceLock<Shutdown>,
 }
 
 /// One computer's turn, until it is dropped.
@@ -283,6 +287,7 @@ impl Addresses {
             job: Mutex::default(),
             turns: Mutex::default(),
             seen: Mutex::default(),
+            stop: OnceLock::new(),
             file,
         };
         let moved = this.change(|kept| kept.moved_to(here));
@@ -348,6 +353,16 @@ impl Addresses {
         let was = || Some(self.kept().ok()?.computers.get(computer)?.name.clone());
         let name = reach.name(computer).or_else(was);
         name.unwrap_or_else(|| "Its computer".into())
+    }
+
+    /// True: this home stops meanwhile.
+    fn pauses(&self, long: Duration) -> bool {
+        self.stop.get_or_init(Shutdown::new).wait(long)
+    }
+
+    /// Opens a sign-in with Cloudflare.
+    pub fn sign_in(&self, client: &Client) -> Result<(), String> {
+        self.sign.begin(client, |long| self.pauses(long))
     }
 
     fn turn(&self, computer: &str) -> Option<Turn<'_>> {

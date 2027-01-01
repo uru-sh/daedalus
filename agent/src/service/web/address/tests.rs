@@ -56,17 +56,7 @@ fn photos() -> BTreeMap<String, App> {
 }
 
 fn open() -> Value {
-    json!({
-        "version": 1, "at": "here",
-        "computers": { MINI: {
-            "whose": "0123456789abcdef", "tunnel": "t", "name": "Mac mini",
-            "account": { "id": "a", "name": "Ana" },
-            "left": { "old.example.com": { "app": "photos", "domain": "example.com" } },
-        } },
-        "apps": { "photos": {
-            "computer": MINI, "name": "photos.example.com", "domain": "example.com", "is": "open",
-        } },
-    })
+    serde_json::from_str(include_str!("fixtures/rows.json")).unwrap()
 }
 
 fn said(state: State) -> Said {

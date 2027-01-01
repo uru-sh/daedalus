@@ -167,20 +167,29 @@ fn an_address_stays_at_its_computer() {
     let all = [studio(), computer(2, "attic", Some(report(&[])))];
     let name = "notes.example.com";
     let who = |computer: &str| {
+        let was = on("c1", "studio", Is::Stuck);
+        let to = PutIn {
+            computer: computer.into(),
+            ..ask(&was.app, &[])
+        };
         let had = Placed {
             opened: Some(Opened {
                 name: name.into(),
                 domain: "example.com".into(),
             }),
-            ..on("c1", "studio", Is::Stuck)
-        };
-        let to = PutIn {
-            computer: computer.into(),
-            ..ask("memos", &[])
+            ..was
         };
         let put = decide(to, &catalog(), &all, Some(had), Some(1), false);
         let put = put.unwrap_or_else(|why| panic!("{why}"));
-        let route = put.plan.apps["memos"].route.clone().unwrap();
+        let route = put
+            .plan
+            .apps
+            .values()
+            .next()
+            .unwrap()
+            .route
+            .clone()
+            .unwrap();
         (route.who, route.name)
     };
     assert_eq!(who("c1"), (Who::Keyed, name.into()));

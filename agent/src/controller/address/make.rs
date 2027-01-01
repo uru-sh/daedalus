@@ -23,6 +23,7 @@ const OUTSIDE: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 4 * 60 
 /// hour.
 const FIRST: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 5 });
 const AGAIN: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 2_000 });
+const TURN: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Step {
@@ -120,13 +121,20 @@ impl Addresses {
         }
     }
 
+    fn waits(&self, long: Duration) -> Result<(), Stop> {
+        match self.pauses(long) {
+            true => Err(Stop::Said("Your home stopped meanwhile.".into())),
+            false => Ok(()),
+        }
+    }
+
     /// Its turn with this computer. A look there can wait for a program to end.
-    fn waits_for_turn(&self, computer: &str) -> super::Turn<'_> {
+    fn waits_for_turn(&self, computer: &str) -> Result<super::Turn<'_>, Stop> {
         loop {
-            match self.turn(computer) {
-                Some(turn) => return turn,
-                None => std::thread::sleep(Duration::from_millis(100)),
+            if let Some(turn) = self.turn(computer) {
+                return Ok(turn);
             }
+            self.waits(TURN)?;
         }
     }
 
@@ -145,7 +153,10 @@ impl Addresses {
             return Err(why.into());
         };
         Ok(move |this: &Self, reach: &dyn Reach| {
-            let _turn = this.waits_for_turn(&computer);
+            let _turn = match this.waits_for_turn(&computer) {
+                Ok(turn) => turn,
+                Err(stop) => return this.ends(Err(stop)),
+            };
             let row = Row {
                 computer,
                 name,
@@ -282,7 +293,7 @@ impl Addresses {
                     "{called} did not make it ready in time. Look at the app there, then go on."
                 )));
             }
-            std::thread::sleep(AGAIN);
+            self.waits(AGAIN)?;
         }
     }
 
@@ -347,7 +358,7 @@ impl Addresses {
             return Err(Stop::Said(sentence(&why)));
         }
         let end = Instant::now() + OUTSIDE;
-        std::thread::sleep(FIRST);
+        self.waits(FIRST)?;
         loop {
             let well = reach.outside(&row.name);
             if well || Instant::now() > end {
@@ -359,7 +370,7 @@ impl Addresses {
             if Instant::now() > end {
                 return Err(Stop::Said(format!("{} is open, and it did not answer from outside yet. A new name can take some minutes. Daedalus goes on trying.", row.name)));
             }
-            std::thread::sleep(AGAIN);
+            self.waits(AGAIN)?;
         }
     }
 
@@ -410,7 +421,10 @@ impl Addresses {
         };
         let computer = computer.to_owned();
         Ok(move |this: &Self, reach: &dyn Reach| {
-            let _turn = this.waits_for_turn(&computer);
+            let _turn = match this.waits_for_turn(&computer) {
+                Ok(turn) => turn,
+                Err(stop) => return this.ends(Err(stop)),
+            };
             if let Err(stop) = this.before_sweep(&at, &allowed, &computer) {
                 this.sign.give_back(at, allowed);
                 return this.ends(Err(stop));

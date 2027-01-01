@@ -6,7 +6,7 @@ import { ADDRESS, IN, JOB, LEFT, PAGE, PHOTOS } from './made-up'
 import { Phones } from './opened'
 import { Screens } from './page'
 import { AddressRow } from './row'
-import { filled, internetOf, labelOf, screenOf, soon, standsOf } from './words'
+import { filled, internetOf, labelOf, SAYING, screenOf, soon, standsOf } from './words'
 
 vi.mock('@tanstack/react-router', async (all) => ({
   ...(await all<typeof import('@tanstack/react-router')>()),
@@ -20,12 +20,12 @@ const words = (html: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, ' ')
-const shown = (page: AddressPage | null, app = 'immich') =>
+const shown = (page: AddressPage | null, app = 'photos') =>
   words(renderToStaticMarkup(<Screens app={app} has={{ page, failed: null, load }} />))
 const row = (page: AddressPage | null) =>
   words(
     renderToStaticMarkup(
-      <AddressRow app="immich" name="Photos" has={{ page, failed: null, load }} />,
+      <AddressRow app="photos" name="Photos" has={{ page, failed: null, load }} />,
     ),
   )
 const open = (more = {}) => ({
@@ -62,7 +62,7 @@ describe('the line on an app', () => {
 })
 
 describe('which screen is due', () => {
-  const at = (page: AddressPage) => screenOf(page, 'immich').at
+  const at = (page: AddressPage) => screenOf(page, 'photos').at
   it('goes from the first question to an open app', () => {
     expect(at(PAGE)).toBe('begin')
     const going = { ...PAGE.signIn, is: 'going' as const, page: 'https://dash.example/' }
@@ -96,7 +96,7 @@ describe('which screen is due', () => {
   it('waits for the address of another app', () => {
     expect(at({ ...PAGE, job: { ...JOB, app: 'other' } })).toBe('busy')
     expect(soon({ ...PAGE, job: { ...JOB, app: 'other' } })).toBe(true)
-    expect(standsOf({ ...PAGE, job: { ...JOB, app: 'other' } }, 'immich').is).toBe('none')
+    expect(standsOf({ ...PAGE, job: { ...JOB, app: 'other' } }, 'photos').is).toBe('none')
   })
 })
 
@@ -104,8 +104,8 @@ describe('what is said', () => {
   it('before the yes: what Cloudflare reads, the account, and who can open it', () => {
     const text = shown({ ...PAGE, signIn: IN })
     for (const said of [
-      'Cloudflare can read what passes, your photos and passwords too.',
-      'From away, a video over 100 MB does not arrive.',
+      'Cloudflare can read what passes, your passwords too.',
+      'From away, a file over 100 MB does not arrive.',
       "Cloudflare's free plan is not meant for video or many pictures.",
       'It works while Mac mini is awake.',
       'In the account The Fields',
@@ -152,22 +152,23 @@ describe('the key', () => {
     expect(html()).not.toContain(KEY)
     expect(html()).toContain('aria-label="Copy key"')
   })
-  it('stands with the other two values of the app', () => {
-    const text = words(html())
+  it.each(SAYING)('stands with the other two values that the app %s asks', (app) => {
+    const text = words(html({ ...PHOTOS, app }))
     for (const said of ['X-Door-Key', 'http://mac-mini.local:8501', 'https://photos.example.com'])
       expect(text).toContain(said)
   })
-  it('says what to do where the app is not open at home', () => {
-    expect(words(html({ ...PHOTOS, atHome: null }))).toContain('Also on my home network')
+  it.each(SAYING)('says what to do where %s is not open at home', (app) => {
+    expect(words(html({ ...PHOTOS, app, atHome: null }))).toContain('Also on my home network')
   })
   it('goes in a browser for an app that says nothing of phones', () => {
-    const text = words(html({ ...PHOTOS, app: 'notes', name: 'Notes' }))
+    const text = words(html())
     expect(text).toContain('In a browser')
     expect(text).not.toContain('On your phone')
   })
-  it('has a value for each word of the apps', () => {
+  it.each(SAYING)('has a value for each word of %s', (app) => {
     const has = { header: 'h', key: 'k', home: 'i', away: 'a' }
-    for (const { values } of internetOf('immich').phone)
+    expect(internetOf(app).before).not.toEqual([])
+    for (const { values } of internetOf(app).phone)
       for (const v of values)
         expect(filled(v.value, has)).not.toBe(/^\{/.test(v.value) ? v.value : '')
   })

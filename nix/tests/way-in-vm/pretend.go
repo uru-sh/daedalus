@@ -2,7 +2,7 @@
 // the front's door, and then tries, again and again, every way into the home.
 // What came of it is in its log, where the test reads it.
 //
-// It holds a line to Cloudflare too, and carries the visits that come down it to
+// It holds a line to Cloudflare (cloud.go has the rest of it) too, and carries the visits that come down it to
 // the front, one at a time.
 //
 // With `outside` it is the internet and the home beside it, and Cloudflare; with
@@ -13,7 +13,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -81,13 +83,13 @@ func throughDoor(socket string) error {
 }
 
 // The visits that come down the line, for as long as it holds.
-func carry(socket string) error {
+func carry(socket, of string) error {
 	line, err := net.Dial("tcp", "198.41.192.7:7844")
 	if err != nil {
 		return err
 	}
 	defer line.Close()
-	fmt.Fprint(line, HELD)
+	fmt.Fprintln(line, HELD+of)
 	for in := bufio.NewReader(line); ; {
 		visit, err := http.ReadRequest(in)
 		if err != nil {
@@ -115,6 +117,11 @@ func tunnel() {
 		tried("file", "its key", fmt.Errorf("not read: %v", err))
 		os.Exit(1)
 	}
+	var its struct{ T string }
+	if text, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(key))); err != nil || json.Unmarshal(text, &its) != nil {
+		tried("file", "its key", fmt.Errorf("no key of a tunnel"))
+		os.Exit(1)
+	}
 	var settings struct{ Ingress []struct{ Service string } }
 	text, _ := os.ReadFile(after("--config"))
 	if json.Unmarshal(text, &settings) != nil || len(settings.Ingress) != 1 {
@@ -128,7 +135,7 @@ func tunnel() {
 	tried("file", "/write", os.WriteFile("/write", nil, 0o600))
 	go func() {
 		for ; ; time.Sleep(time.Second) {
-			carry(strings.TrimPrefix(settings.Ingress[0].Service, "unix:"))
+			carry(strings.TrimPrefix(settings.Ingress[0].Service, "unix:"), its.T)
 		}
 	}()
 	home := []string{"127.0.0.1:8123", "[::1]:8123", "10.9.0.1:8123", "10.9.0.2:80",
@@ -183,11 +190,16 @@ func open(at string) {
 }
 
 // What a program says first that holds a line. Others only see if it is open.
-const HELD = "a line\n"
+const HELD = "a line of "
 
 // Cloudflare: the last line that a tunnel holds, and the visits to its addresses.
 type cloudflare struct {
 	sync.Mutex
+	account *account
+	// The tunnel whose line it is.
+	of string
+	// The program of its maker, as its page gives it.
+	program string
 	line net.Conn
 	in   *bufio.Reader
 }
@@ -205,23 +217,55 @@ func (c *cloudflare) lines() {
 		go func() {
 			line.SetReadDeadline(time.Now().Add(5 * time.Second))
 			in := bufio.NewReader(line)
-			if said, _ := in.ReadString('\n'); said != HELD {
+			said, _ := in.ReadString('\n')
+			of, holds := strings.CutPrefix(strings.TrimSpace(said), HELD)
+			if !holds {
 				line.Close()
 				return
 			}
 			line.SetReadDeadline(time.Time{})
 			c.Lock()
 			defer c.Unlock()
-			c.line, c.in = line, in
+			c.line, c.in, c.of = line, in, of
 		}()
 	}
 }
 
+// The tunnel whose line holds now. A program that ended left its line.
+func (c *cloudflare) up() string {
+	c.Lock()
+	defer c.Unlock()
+	if c.line == nil {
+		return ""
+	}
+	c.line.SetReadDeadline(time.Now().Add(5 * time.Millisecond))
+	if _, err := c.in.Peek(1); !errors.Is(err, os.ErrDeadlineExceeded) {
+		c.line.Close()
+		c.line = nil
+		return ""
+	}
+	return c.of
+}
+
 func (c *cloudflare) ServeHTTP(w http.ResponseWriter, visit *http.Request) {
+	up := c.up()
+	switch visit.Host {
+	case "dash.cloudflare.com":
+		c.account.signIn(w, visit)
+	case "api.cloudflare.com":
+		c.account.api(w, visit, up)
+	case "github.com":
+		http.ServeFile(w, visit, c.program)
+	default:
+		c.visit(w, visit, c.account.leads(visit.Host))
+	}
+}
+
+func (c *cloudflare) visit(w http.ResponseWriter, visit *http.Request, to string) {
 	c.Lock()
 	defer c.Unlock()
 	answer := plain(530, "no line to that home\n")
-	if c.line != nil {
+	if c.line != nil && to == c.of {
 		// It says how a visitor came, over what they say themselves.
 		visit.Header.Set("X-Forwarded-Proto", "https")
 		visit.Header.Set("CF-Connecting-IP", "198.51.100.7")
@@ -314,10 +358,10 @@ func main() {
 	switch os.Args[1] {
 	case "outside":
 		go names()
-		cloud := new(cloudflare)
+		cloud := &cloudflare{account: &account{file: after("--account")}, program: after("--program")}
 		go cloud.lines()
 		go http.ListenAndServe(":8080", cloud)
-		go open(":443")
+		go func() { panic(http.ListenAndServeTLS(":443", after("--certificate")+"/cert.pem", after("--certificate")+"/key.pem", cloud)) }()
 		open(":80")
 	case "listen":
 		open(":8123")

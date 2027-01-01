@@ -90,16 +90,20 @@ impl Sign {
         }
     }
 
-    /// Opens a sign-in. Its page is in `stands`.
-    pub fn begin(&self, client: &Client) -> Result<(), String> {
+    /// Opens a sign-in. Its page is in `stands`. `pauses`: whether to give up.
+    pub(super) fn begin(
+        &self,
+        client: &Client,
+        pauses: impl Fn(Duration) -> bool,
+    ) -> Result<(), String> {
         self.end();
         // Of the one before this its port is free only when its thread is over.
         let end = Instant::now() + Duration::from_secs(3);
         loop {
             match SignIn::begin(client, &self.notes) {
                 Ok(new) => return self.follow(new, Cloudflare::with),
-                Err(why) if Instant::now() > end => return Err(why),
-                Err(_) => std::thread::sleep(LOOK),
+                Err(why) if Instant::now() > end || pauses(LOOK) => return Err(why),
+                Err(_) => {}
             }
         }
     }

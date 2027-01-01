@@ -214,6 +214,7 @@ def own_disk(name):
     m = computer(name, installed)
     up(m)
     data = f"/var/lib/{OLD}"
+    wants = "/home/ana/.config/systemd/user/default.target.wants"
     # Without the service no app starts, and nothing in there is in use.
     m.succeed(f"systemctl disable {OLD}; sync")
     m.shutdown()
@@ -222,7 +223,7 @@ def own_disk(name):
         "truncate -s 3G /own.img && mkfs.ext4 -q /own.img && mount -o loop /own.img /mnt",
         f"cp -a {data}/. /mnt/ && umount /mnt && rm -rf {data}/*",
         f"echo '/own.img {data} ext4 loop 0 0' >>/etc/fstab && systemctl daemon-reload && mount {data}",
-        "chattr +i /home/ana/.config/systemd/user/default.target.wants",
+        f"chattr +i {wants}",
         f"systemctl enable --now {OLD}",
     )
     m.wait_until_succeeds(f"{OLD} containers status | grep -E '\"running\": *true'", timeout=180)
@@ -232,6 +233,9 @@ def own_disk(name):
     up(m)
     m.succeed("test -e /var/test/rests", f"mountpoint -q {data}")
     assert m.execute("test -e /var/test/bad")[0] != 0, m.succeed("cat /var/test/bad")
+    # It was asked to change, and could not.
+    m.fail(f"test -L {wants}/uru-session.service")
+    m.succeed(f"test -L {wants}/{OLD}-session.service")
     m.fail("test -e /var/lib/uru", "test -e /etc/systemd/user/daedalus-agent-session.service")
     m.wait_until_succeeds("uru containers status | grep -E '\"running\": *true'", timeout=180)
     assert m.succeed(FACTS.format(data=data)) == facts

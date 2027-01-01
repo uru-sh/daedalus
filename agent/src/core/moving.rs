@@ -36,6 +36,26 @@ pub fn the_folder(old: PathBuf, new: PathBuf) -> PathBuf {
     }
 }
 
+/// What is at `new` before the folder gets that name: an empty folder goes, anything
+/// else is somebody's, and gets a name beside it. Ours never comes here (`the_folder`).
+pub fn aside(new: &Path) -> io::Result<()> {
+    let _ = std::fs::remove_dir(new);
+    if std::fs::symlink_metadata(new).is_err() {
+        return Ok(());
+    }
+    let mut to = new.as_os_str().to_owned();
+    let now = daedalus_core::time::unix().as_millis();
+    to.push(format!(".aside-{now}"));
+    std::fs::rename(new, &to)?;
+    eprintln!(
+        "moving: {} was there and is {} now",
+        new.display(),
+        Path::new(&to).display()
+    );
+    crate::util::power_cut();
+    Ok(())
+}
+
 /// Whether `at` is the link a move leaves in the place of the old folder: made by
 /// `owner`, to `to` and nowhere else, and that a folder of theirs which nobody else
 /// may write. Anybody else's, or one to another place, is not.

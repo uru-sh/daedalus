@@ -75,8 +75,7 @@ pub fn data_of(c: &Called) -> PathBuf {
 /// The folder under its new name. The link in its place is made after: Windows has
 /// no way to do both at once.
 pub fn rename_and_link(old: &Path, new: &Path) -> std::io::Result<()> {
-    // One with nothing in it hides nothing.
-    let _ = std::fs::remove_dir(new);
+    crate::core::moving::aside(new)?;
     std::fs::rename(old, new)?;
     crate::util::power_cut();
     std::os::windows::fs::symlink_dir(new, old).or(Ok(()))

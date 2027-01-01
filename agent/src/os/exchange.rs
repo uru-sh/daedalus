@@ -10,11 +10,7 @@ pub fn rename_and_link(old: &Path, new: &Path) -> std::io::Result<()> {
     if std::fs::symlink_metadata(new).is_ok_and(|m| m.is_symlink()) {
         std::fs::remove_file(new)?;
     }
-    // One with nothing in it hides nothing.
-    let _ = std::fs::remove_dir(new);
-    if std::fs::symlink_metadata(new).is_ok() {
-        return Err(std::io::ErrorKind::AlreadyExists.into());
-    }
+    crate::core::moving::aside(new)?;
     std::os::unix::fs::symlink(new, new)?;
     crate::util::power_cut();
     exchange(old, new).or_else(|_| {

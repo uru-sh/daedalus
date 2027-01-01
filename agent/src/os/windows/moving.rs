@@ -113,7 +113,7 @@ pub fn put() -> Result<()> {
             std::fs::rename(&new, &is).with_context(|| format!("placing {}", is.display()))?;
         }
     }
-    let service = register(&NEW)?;
+    let service = register(&NEW, &dir.join(Called::file(NEW.service)))?;
     service
         .start::<&str>(&[])
         .context("starting the new service")

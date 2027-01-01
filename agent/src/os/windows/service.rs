@@ -9,6 +9,7 @@
 
 use crate::util::Shutdown;
 use std::ffi::OsString;
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -139,7 +140,7 @@ pub fn install(cfg: &Config) -> Result<()> {
     let c = mine();
     let exe = installed_exe()?;
     crate::service::may_install()?;
-    let service = register(c)?;
+    let service = register(c, &exe)?;
 
     let path = config::write_for_install(cfg)?;
     println!("config at {}", path.display());
@@ -185,9 +186,8 @@ pub fn install(cfg: &Config) -> Result<()> {
     Ok(())
 }
 
-/// The service registered at its place, with its recovery, and not started.
-pub(super) fn register(c: &Called) -> Result<windows_service::service::Service> {
-    let exe = install_dir(c).join(Called::file(c.service));
+/// The service registered to run `exe`, with its recovery, and not started.
+pub(super) fn register(c: &Called, exe: &Path) -> Result<windows_service::service::Service> {
     let name = c.service;
     let manager = ServiceManager::local_computer(
         None::<&str>,
@@ -201,7 +201,7 @@ pub(super) fn register(c: &Called) -> Result<windows_service::service::Service> 
         service_type: ServiceType::OWN_PROCESS,
         start_type: ServiceStartType::AutoStart,
         error_control: ServiceErrorControl::Normal,
-        executable_path: exe.clone(),
+        executable_path: exe.into(),
         launch_arguments: vec![OsString::from("run")],
         dependencies: vec![],
         account_name: None, // LocalSystem

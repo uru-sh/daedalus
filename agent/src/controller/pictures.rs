@@ -140,6 +140,7 @@ mod tests {
         write("wrong.small.dots.txt", square("#", BIG));
         write("huge.dots.txt", square("#", 200));
         write("No Name.dots.txt", square("#", BIG));
+        #[cfg(unix)]
         std::os::unix::fs::symlink(dir.join("ledger.dots.txt"), dir.join("link.dots.txt")).unwrap();
 
         let own = [("icon.dots.txt", square(".", BIG))];
@@ -147,7 +148,7 @@ mod tests {
         assert_eq!(all.keys().collect::<Vec<_>>(), ["ledger", "notes"]);
         assert_eq!(all["ledger"].small, Some(square("#", SMALL)));
         assert_eq!(all["notes"].big, Some(square(".", BIG)), "the folder's");
-        assert_eq!(read(&dir).1.len(), 5);
+        assert_eq!(read(&dir).1.len(), if cfg!(unix) { 5 } else { 4 });
         fs::remove_dir_all(&site).unwrap();
     }
 }

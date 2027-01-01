@@ -22,6 +22,9 @@ use crate::node::checks::{GB, LEAVE, MB};
 const LEAST_GB: u64 = 16;
 /// Less than this is not followed: it must not be another at every look.
 pub const STEP: u64 = 256 * MB;
+/// Never held back: the file system writes down in it which room the file has,
+/// and takes no file of every last byte (`vmtest-library`: "No space left").
+const SPARE: u64 = 64 * MB;
 /// In the folder of the apps' user, which goes when nothing is to run.
 const HELD: &str = "held-back";
 
@@ -39,7 +42,7 @@ pub fn for_apps(free: u64) -> u64 {
 /// How much is held back from now on; None: as much as it is. `now` is held, and
 /// `inside` is what the apps see as free.
 fn hold(now: u64, inside: u64, mac: u64) -> Option<u64> {
-    let want = (now + inside).saturating_sub(for_apps(mac));
+    let want = (now + inside).saturating_sub(for_apps(mac).max(SPARE));
     (want.abs_diff(now) >= STEP).then_some(want)
 }
 
@@ -116,7 +119,8 @@ mod tests {
                     let to: u64 = bytes.parse().unwrap();
                     let now = self.held.unwrap_or(0);
                     assert_eq!(*how == "truncate", to < now, "{args:?}");
-                    assert!(to <= now + self.inside(), "more than there is");
+                    let most = now + self.inside() - 16 * MB;
+                    assert!(to <= most, "the file system needs some itself");
                     self.held = Some(to);
                     self.did.push(how.to_string());
                     Ok(String::new())
@@ -177,7 +181,7 @@ mod tests {
             assert_eq!(d.inside(), (free - 15) * GB, "{mac}");
             // The person fills the Mac: apps find a full disk before the Mac does.
             turn(&mut d, 4 * GB);
-            assert_eq!(d.inside(), 0, "{mac}");
+            assert_eq!(d.inside(), SPARE, "{mac}");
             // They make room, and apps have it.
             turn(&mut d, 20 * GB);
             assert_eq!(d.inside(), 15 * GB, "{mac}");

@@ -4,6 +4,7 @@ import subprocess
 import time
 
 GB = 1 << 30
+SPARE = 64 << 20
 WHO = "uru-apps"
 AT = "/mnt/films/daedalus/shelf/films"
 APPS = "apps"
@@ -269,7 +270,7 @@ def a_macs_disk():
         # The commands of node/containers/ballast.rs, for 200 GB, 40 GB and none.
         for gb in [200, 40, 0, 200]:
             now = int(m.succeed(f"find {where}/home -maxdepth 1 -name held-back -printf %b").strip() or 0) * 512
-            want = now + size(free) - gb * GB
+            want = now + size(free) - max(gb * GB, SPARE)
             how = f"truncate -s {want} {held}" if want < now else f"fallocate -l {want} {held}"
             for moment in [0.02, 0.2]:
                 m.succeed(f"systemd-run --collect sh -c '{how}'")
@@ -281,9 +282,10 @@ def a_macs_disk():
             m.succeed(how, "sync")
             left = size(free)
             print(f"{gb} GB for apps: {left / GB:.2f} GB,", os.stat(data).st_blocks * 512 // 1000000, "MB really taken")
-            assert abs(left - gb * GB) < GB // 4, left
+            assert SPARE // 4 < left and abs(left - gb * GB) < GB // 4, left
 
     with subtest("what apps delete, the Mac has again"):
+        print(m.succeed("PATH=$PATH:/sbin dumpe2fs -h /dev/disk/by-id/virtio-data 2>/dev/null | grep -E '^(Reserved )?[Bb]lock count'"))
         before = os.stat(data).st_blocks * 512
         m.succeed(f"head -c 2000000000 /dev/urandom > {where}/home/film && sync")
         written = os.stat(data).st_blocks * 512

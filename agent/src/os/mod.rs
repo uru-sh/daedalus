@@ -97,7 +97,7 @@ pub use imp::{cpu_name, hostname, memory_bytes, os_name, os_version};
 pub use imp::{free_at, here};
 /// What this computer has, ours or not (node/inventory/).
 pub mod inventory {
-    pub use super::imp::inventory::{dns, firewall, ports, sharing, ssh, starts, OURS};
+    pub use super::imp::inventory::{dns, firewall, ours, ports, sharing, ssh, starts};
 }
 // network
 pub use imp::{primary_adapter, srv_lookup};

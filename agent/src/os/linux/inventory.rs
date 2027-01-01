@@ -8,9 +8,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::super::unix;
-use daedalus_names as names;
-
 use super::{operator_uid, read};
+use crate::called::{here, Called};
 use crate::exec::{self, locate, Text};
 use crate::node::inventory::dns::{self, Server};
 use crate::node::inventory::firewall::{self, Firewall, Rule, State};
@@ -22,14 +21,16 @@ use crate::node::inventory::starts::{self, Start, When};
 use crate::node::inventory::Found;
 
 /// The services `install` registers, and the app it starts at a sign-in.
-pub const OURS: &[&str] = &[
-    concat!(names::service!(), ".service"),
-    concat!(names::service!(), "-session.service"),
-    concat!(names::tray!(), ".desktop"),
-    concat!(names::new_service!(), ".service"),
-    concat!(names::new_service!(), "-session.service"),
-    concat!(names::new_window!(), ".desktop"),
-];
+pub fn ours() -> Vec<String> {
+    let of = |c: &&Called| {
+        [
+            format!("{}.service", c.service),
+            format!("{}-session.service", c.service),
+            format!("{}.desktop", c.window),
+        ]
+    };
+    here().iter().flat_map(of).collect()
+}
 
 const WITHIN: Duration = Duration::from_secs(4);
 
@@ -323,11 +324,12 @@ pub fn starts() -> Found<Start> {
         desktops.retain(|d| !own.iter().any(|o| name(o) == name(d)));
         desktops.extend(own);
     }
+    let ours = ours();
     for path in desktops {
         let file = name(&path);
         let start = read(&path).and_then(|t| starts::desktop(&file, &t));
         found.all.extend(start.map(|mut s| {
-            s.by.service = OURS.contains(&file.as_str()).then_some(file);
+            s.by.service = ours.contains(&file).then_some(file);
             s
         }));
     }

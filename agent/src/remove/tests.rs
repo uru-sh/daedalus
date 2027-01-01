@@ -315,6 +315,7 @@ fn everything_leaves_what_was_there_before_and_nothing_else() {
 #[test]
 fn a_computer_that_moved_is_as_empty_after() {
     for which in SYSTEMS {
+        crate::called::pretend_bridge(&NEW);
         let d = disk_of(which, &NEW);
         let out = d.go(Choice::Everything, &mut Fake::default()).unwrap();
         assert_eq!(out, Outcome::default(), "{which}");
@@ -735,4 +736,64 @@ fn room_is_said_as_a_person_reads_it() {
     assert_eq!(super::room(4096), "5 KB");
     assert_eq!(super::room(2_400_000), "2.4 MB");
     assert_eq!(super::room(87_000_000_000), "87 GB");
+}
+
+/// Before the release that is the bridge, what goes by the new name is somebody else's.
+#[test]
+fn a_strangers_uru_stays_while_it_is_off() {
+    crate::called::pretend(&OLD);
+    let all: [(&str, &[&str]); 3] = [
+        (
+            "linux",
+            &[
+                "etc/systemd/system/uru.service",
+                "etc/systemd/system/multi-user.target.wants/uru.service",
+                "etc/systemd/user/uru-session.service",
+                "etc/xdg/autostart/uru-window.desktop",
+                "opt/uru/bin/uru",
+                "opt/uru/move.json",
+                "home/ada/.config/systemd/user/default.target.wants/uru-session.service",
+                "home/ada/.local/state/uru/kept/hers",
+            ],
+        ),
+        (
+            "macos",
+            &[
+                "Library/LaunchDaemons/sh.uru.service.plist",
+                "Library/LaunchAgents/sh.uru.window.plist",
+                "Library/Application Support/Uru/Uru.app/hers",
+                "Library/Application Support/Uru/.update/hers",
+                "Library/Application Support/Uru/answer.json",
+                "Users/ada/Library/Application Support/Uru/jobs/hers",
+                "Users/ada/Library/Caches/sh.uru.window/hers",
+                "Users/ada/Library/Preferences/sh.uru.window.plist",
+            ],
+        ),
+        (
+            "windows",
+            &[
+                "Program Files/Uru/uru.exe",
+                "Program Files/Uru/uru-window.exe",
+                "Program Files/Uru/move.json",
+                "ProgramData/Microsoft/Windows/Start Menu/Programs/Uru.lnk",
+                "Users/ada/AppData/Local/Uru/kept/hers",
+            ],
+        ),
+    ];
+    for (which, theirs) in all {
+        let d = disk(which);
+        for p in theirs {
+            write(&d.w.root.join(p), "a stranger's");
+        }
+        let command = d.w.root.join("usr/local/bin/uru");
+        let to = d.w.root.join("opt/uru/bin/uru");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(to, &command).unwrap();
+        d.go(Choice::Everything, &mut Fake::default()).unwrap();
+        for p in theirs {
+            assert!(d.w.root.join(p).exists(), "{which}: {p} is gone");
+        }
+        #[cfg(unix)]
+        assert!(std::fs::symlink_metadata(&command).is_ok(), "{which}");
+    }
 }

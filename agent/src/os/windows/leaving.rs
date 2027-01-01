@@ -8,7 +8,7 @@ use windows_service::service::{Service, ServiceAccess, ServiceState};
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 
 use super::service::{kill_trays, system_command, RUN_KEY};
-use crate::called::{Called, BOTH, NEW, OLD};
+use crate::called::{here, Called};
 use crate::remove::wipe::Why;
 use crate::remove::{list, System};
 
@@ -18,14 +18,15 @@ impl System for Leaving {
     fn gone(&mut self, id: &str, _keep: bool) -> Result<(), Why> {
         match id {
             // The new one first: while the old one hands over, it would take the turn.
-            list::JOBS => [&NEW, &OLD]
-                .into_iter()
-                .try_for_each(service_gone)
+            list::JOBS => here()
+                .iter()
+                .rev()
+                .try_for_each(|c| service_gone(c))
                 .map_err(|e| format!("{e:#}")),
-            "registry" => BOTH.into_iter().try_for_each(unlisted),
+            "registry" => here().iter().try_for_each(|c| unlisted(c)),
             // The window, then the Claude it started: it would start it again.
             list::WINDOW_OPEN => {
-                BOTH.into_iter().for_each(kill_trays);
+                here().iter().for_each(|c| kill_trays(c));
                 super::jobs::stop_every_users_jobs();
                 Ok(())
             }

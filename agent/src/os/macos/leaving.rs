@@ -2,7 +2,7 @@
 
 use super::bundle;
 use super::launchd::{account_of_uid, daemon_target, is_root, launchctl_timeout};
-use crate::called::{Called, BOTH, NEW, OLD};
+use crate::called::{here, Called};
 use crate::jobs::{launchd_label_of, loaded_jobs};
 use crate::remove::wipe::{self, Why};
 use crate::remove::{list, System};
@@ -63,10 +63,11 @@ fn jobs() -> Result<(), String> {
         libc::setsid();
     }
     // The new one first: while the old one hands over, it would take the turn.
-    for c in [&NEW, &OLD] {
+    for c in here().iter().rev() {
         bootout(&daemon_target(c))?;
     }
-    BOTH.iter()
+    here()
+        .iter()
         .try_for_each(|c| everybodys(&launchd_label_of(c, "runner-")))
 }
 
@@ -98,7 +99,7 @@ fn people() -> Vec<u32> {
 /// The window and its menu, then the Claude it started: it would start it
 /// again.
 fn window() -> Result<(), String> {
-    BOTH.iter().try_for_each(|c| windows_and_claude(c))
+    here().iter().try_for_each(|c| windows_and_claude(c))
 }
 
 pub(super) fn windows_and_claude(c: &Called) -> Result<(), String> {
@@ -133,7 +134,7 @@ fn names() -> Result<(), String> {
 
 /// The copies a person dragged to Applications, if they are this app.
 fn dragged() -> Result<(), Why> {
-    for c in BOTH {
+    for c in here() {
         let copy = bundle::applications_copy(c);
         let ours = bundle::info(&copy).is_ok_and(|i| i.id == c.mac_app);
         if ours && !wipe::is_link(&copy) {

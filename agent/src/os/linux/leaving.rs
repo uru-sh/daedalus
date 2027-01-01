@@ -8,7 +8,7 @@ use super::systemd::{
     install_dir, manager_socket, require_root_and_systemd, service_unit_of, session_unit_of,
     session_user, systemctl, user_systemctl,
 };
-use crate::called::{Called, BOTH};
+use crate::called::{here, Called};
 use crate::remove::wipe::Why;
 use crate::remove::{list, Goes, System};
 
@@ -28,7 +28,7 @@ impl System for Leaving {
             "lemonade" => super::lemonade::leave(),
             "packages" => return super::packages::gone(),
             "apps-account" => return super::containers::account_gone(),
-            list::WINDOW_OPEN => BOTH.into_iter().try_for_each(|c| end(c, c.window)),
+            list::WINDOW_OPEN => here().iter().try_for_each(|c| end(c, c.window)),
             _ => Err(format!("nothing here removes {id}")),
         }
         .map_err(Why::Failed)
@@ -39,7 +39,7 @@ impl System for Leaving {
 /// not started again.
 fn jobs() -> Result<(), String> {
     require_root_and_systemd("uninstall").map_err(|e| format!("{e:#}"))?;
-    for unit in BOTH.map(service_unit_of) {
+    for unit in here().iter().map(|c| service_unit_of(c)) {
         let _ = systemctl(&["disable", "--now", &unit]);
         let state = systemctl(&["show", "--property=ActiveState", "--value", &unit])
             .map_err(|e| format!("{e:#}"))?;
@@ -49,26 +49,26 @@ fn jobs() -> Result<(), String> {
     }
     let claude = format!("{}.service", crate::core::paths::claude_unit_name());
     for (user, uid) in managers() {
-        for session in BOTH.map(session_unit_of) {
+        for session in here().iter().map(|c| session_unit_of(c)) {
             let _ = user_systemctl(&user, uid, &["disable", "--now", &session]);
         }
         for verb in ["stop", "reset-failed"] {
             let _ = user_systemctl(&user, uid, &[verb, &claude, "claude-session-*.service"]);
         }
     }
-    BOTH.into_iter().try_for_each(|c| end(c, c.service))
+    here().iter().try_for_each(|c| end(c, c.service))
 }
 
 /// The files are gone: whoever read them reads again.
 fn units() -> Result<(), String> {
     for (user, uid) in managers() {
         let _ = user_systemctl(&user, uid, &["daemon-reload"]);
-        for session in BOTH.map(session_unit_of) {
+        for session in here().iter().map(|c| session_unit_of(c)) {
             let _ = user_systemctl(&user, uid, &["reset-failed", &session]);
         }
     }
     systemctl(&["daemon-reload"]).map_err(|e| format!("{e:#}"))?;
-    for unit in BOTH.map(service_unit_of) {
+    for unit in here().iter().map(|c| service_unit_of(c)) {
         let _ = systemctl(&["reset-failed", &unit]);
     }
     Ok(())

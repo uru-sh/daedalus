@@ -2,7 +2,7 @@
 //! first is gone before anything starts, wherever the power goes.
 
 use super::*;
-use crate::called::{pretend, NEW, OLD};
+use crate::called::{pretend, pretend_bridge, NEW, OLD};
 
 /// The folders two containers that run both have.
 fn shared(f: &Fake) -> Vec<String> {
@@ -26,7 +26,7 @@ fn an_app_runs_once_after_the_name_changes() {
         for at in (1..).flat_map(|n| [(n, false), (n, true)]) {
             let f = Fake::new();
             let p = plan(&[("a", app("a", 'a')), ("b", app("b", 'b'))]);
-            pretend(first);
+            pretend_bridge(first);
             run(&f, &p).unwrap();
             let folders = f.0.borrow().folders.clone();
             // Another machine's of the same podman is nobody's here.
@@ -34,7 +34,7 @@ fn an_app_runs_once_after_the_name_changes() {
             let own = BTreeMap::from([(word.to_string(), "other".to_string())]);
             f.0.borrow_mut().networks.insert("theirs".into(), own);
 
-            pretend(then);
+            pretend_bridge(then);
             {
                 let mut w = f.0.borrow_mut();
                 (w.step, w.cut) = (0, Some(at));
@@ -68,4 +68,27 @@ fn an_app_runs_once_after_the_name_changes() {
         }
         assert!(cuts > 10, "only {cuts} cuts were met");
     }
+}
+
+/// Before the release that is the bridge, what somebody else has under that name is
+/// theirs.
+#[test]
+fn what_somebody_calls_uru_stays_while_it_is_off() {
+    let f = Fake::new();
+    let p = plan(&[("a", app("a", 'a'))]);
+    pretend_bridge(&NEW);
+    run(&f, &p).unwrap();
+    let theirs = |f: &Fake| {
+        let w = f.0.borrow();
+        let names = |all: Vec<&String>| all.iter().filter(|n| n.starts_with("uru")).count();
+        (
+            names(w.boxes.keys().collect()),
+            names(w.networks.keys().collect()),
+        )
+    };
+    let before = theirs(&f);
+    assert!(before.0 > 0 && before.1 > 0);
+    pretend(&OLD);
+    start(&f);
+    assert_eq!(theirs(&f), before);
 }

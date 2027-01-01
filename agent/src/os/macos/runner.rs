@@ -149,7 +149,7 @@ fn job_name(name: &str) -> String {
 fn label(name: &str) -> String {
     let mine = crate::called::mine();
     let [ours, theirs] = [mine, mine.other()].map(|c| jobs::launchd_label_of(c, &job_name(name)));
-    match !plist_of(&ours).exists() && plist_of(&theirs).exists() {
+    match crate::called::both() && !plist_of(&ours).exists() && plist_of(&theirs).exists() {
         true => theirs,
         false => ours,
     }

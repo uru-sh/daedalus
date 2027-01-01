@@ -430,6 +430,9 @@ impl<M: Machine> Containers<M> {
     /// The containers the program made here under its other name, gone; their
     /// networks go in `networks`. The folders are the plan's, and stay.
     fn renamed(&mut self, machine: &str, all: &mut Vec<Listed>) -> Result<(), String> {
+        if !crate::called::both() {
+            return Ok(());
+        }
         let other = render::other_words();
         let ours = |labels: &Option<BTreeMap<String, String>>| {
             (labels.as_ref()).is_some_and(|l| l.get(other.machine).is_some_and(|m| m == machine))
@@ -501,7 +504,7 @@ impl<M: Machine> Containers<M> {
         for n in self.listed_networks()? {
             let on = n.labels.unwrap_or_default();
             let has = |word| on.get(word).is_some_and(|m| m == machine);
-            if has(render::other_words().machine) {
+            if crate::called::both() && has(render::other_words().machine) {
                 self.podman(&["network", "rm", &n.name])?;
                 continue;
             }

@@ -7,6 +7,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::system_tool;
+use crate::called::{here, Called};
 use crate::exec::{self, Text};
 use crate::node::inventory::dns::{self, Server};
 use crate::node::inventory::firewall::{self, Firewall};
@@ -18,12 +19,10 @@ use crate::node::inventory::starts::{self, Start};
 use crate::node::inventory::Found;
 
 /// The service `install` registers, and the app it starts at a sign-in.
-pub const OURS: &[&str] = &[
-    daedalus_names::SERVICE,
-    daedalus_names::TRAY,
-    daedalus_names::NEW_SERVICE,
-    daedalus_names::NEW_WINDOW,
-];
+pub fn ours() -> Vec<String> {
+    let of = |c: &&Called| [c.service.to_string(), c.window.to_string()];
+    here().iter().flat_map(of).collect()
+}
 
 const WITHIN: Duration = Duration::from_secs(4);
 const SERVICES: &str = r"HKLM\SYSTEM\CurrentControlSet\Services";
@@ -160,7 +159,7 @@ pub fn starts() -> Found<Start> {
         ));
         all.retain(|s| !off.contains(&s.name));
         for s in &mut all {
-            s.by.service = OURS.contains(&s.name.as_str()).then(|| s.name.clone());
+            s.by.service = ours().contains(&s.name).then(|| s.name.clone());
         }
         found.all.extend(all);
     }

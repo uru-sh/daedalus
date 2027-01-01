@@ -35,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::here::free_at;
-use crate::called::{mine, Called, BOTH};
+use crate::called::{here, mine, Called};
 use crate::core::paths::data_dir;
 use crate::exec::{self, Text};
 use crate::node::{
@@ -575,7 +575,7 @@ impl Linux {
         if self.stop().is_ok() && !self.dir.join("machine.json").exists() {
             return Ok(());
         }
-        for c in BOTH {
+        for c in here() {
             super::leaving::bootout_everywhere(&label(c))?;
         }
         match std::fs::remove_file(self.dir.join("job.plist")) {

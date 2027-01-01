@@ -4,13 +4,14 @@
 
 use std::cell::Cell;
 use std::collections::BTreeSet;
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 
 use super::list::{linux, macos, windows, Is, Thing, Where, MADE, MARKER, WINDOW_OPEN};
 use super::wipe::{self, Why};
 use super::{go, look, marker, note_made_at, Choice, Goes, Outcome, System};
 use crate::called::{Called, NEW, OLD};
+
+mod power;
 
 thread_local! {
     /// The line of the list before which the power goes.
@@ -512,62 +513,6 @@ fn a_damaged_record_keeps_the_data_and_does_not_stop_the_rest() {
     write(&d.w.data.join("containers/state.json"), "not json");
     d.go(Choice::Everything, &mut Fake::default()).unwrap();
     assert_eq!(d.left(), Vec::<String>::new());
-}
-
-#[test]
-fn a_power_cut_on_linux_is_finished_when_asked_again() {
-    a_power_cut("linux");
-}
-
-#[test]
-fn a_power_cut_on_a_mac_is_finished_when_asked_again() {
-    a_power_cut("macos");
-}
-
-#[test]
-fn a_power_cut_on_windows_is_finished_when_asked_again() {
-    a_power_cut("windows");
-}
-
-/// Before every line of the list, with either answer.
-fn a_power_cut(which: &str) {
-    {
-        for choice in [Choice::KeepData, Choice::Everything] {
-            let whole = disk(which);
-            whole.go(choice, &mut Fake::default()).unwrap();
-            let whole = whole.left();
-            let mut told = 0;
-            for at in 0.. {
-                let d = disk(which);
-                CUT.set(Some(at));
-                let mut tell = || {
-                    told += 1;
-                    "told".to_string()
-                };
-                let cut = catch_unwind(AssertUnwindSafe(|| {
-                    go(&d.w, &d.things(), choice, &mut Fake::default(), &mut tell).unwrap()
-                }));
-                CUT.set(None);
-                if cut.is_ok() {
-                    break;
-                }
-                // Until its own word goes, it is known what was chosen.
-                if d.w.config.join(MARKER).exists() {
-                    assert_eq!(
-                        look(&d.w, &d.things(), &Fake::default(), None).began,
-                        Some(choice)
-                    );
-                }
-                let mut never = || "told twice".to_string();
-                let marked = marker(&d.w.config).is_some();
-                let again = go(&d.w, &d.things(), choice, &mut Fake::default(), &mut never);
-                assert_eq!(again.unwrap(), Outcome::default(), "{which} {at}");
-                assert_eq!(d.left(), whole, "{which} cut before line {at}");
-                assert!(marked || at > 10);
-            }
-            assert!(told > 20);
-        }
-    }
 }
 
 /// The first word cannot be written: nothing is touched, nobody is told.

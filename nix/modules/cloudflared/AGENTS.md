@@ -58,3 +58,18 @@ The agent's own `cloudflared`:
   takes one for a job and does not hold it.
 - **"Lead to this computer" is said only once an address was opened from outside** (`way_in::opened`). A line
   to Cloudflare is "connected": it stands with other rules, a silent front or a deleted name too.
+- **For who wires the way in** (`agent/src/node/way_in/`): "no address leads here" is a word of its own in the
+  home's message, because a field that is missing reads as `None` too, and `agree(None)` deletes a key that
+  only a new sign-in at Cloudflare brings back. The home writes its row before it sends the key. `gone` and
+  `agree` wait for the program to end, minutes at worst: never on the thread that reads the home's line.
+  After each new line to Cloudflare an address is opened from outside again, or "lead to this computer" is
+  never said.
+
+## Waiting
+
+- Give the sign-in with Cloudflare its client (`Client` in `agent/src/controller/cloudflare/sign_in.rs`: the ID, and what the rights are called), or take a pasted key in its place. Waits for: the operator. Since: 2026-12-30.
+  What only a try at the real Cloudflare can tell is in the header of that file.
+- Let people depend on the way in from the internet, with the signed list published (`LIST_PUBLIC_KEYS`, `agent/src/node/tested.rs`). Waits for: the operator. Since: 2026-12-30.
+  Until then **nobody may depend on it**: the list has no key, so a mended `cloudflared` reaches a computer only with a new release of the agent.
+- Let an app on a Mac have an address: `TRIED` in `agent/src/os/macos/way_in.rs` becomes true, and until then `keep` refuses. Waits for: the operator. Since: 2026-12-30.
+  The port wall has to be seen to hold on a real Mac first (`way-in start ID --untried`).

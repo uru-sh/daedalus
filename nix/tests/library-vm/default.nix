@@ -10,7 +10,7 @@
 let
   inherit (pkgs) lib;
   images = import ../parts-vm-image.nix { inherit pkgs; };
-  debian = import ../remove-vm/debian.nix { inherit pkgs; };
+  inherit (import ../remove-vm/disk.nix { inherit pkgs; }) debian;
   said = lib.mapAttrsToList (k: v: "${k} = ${builtins.toJSON "${v}"}\n");
   line =
     lib.findFirst (lib.hasInfix "virtio-data") (throw "image.sh has no line for the apps' disk")

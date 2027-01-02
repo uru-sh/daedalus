@@ -9,7 +9,8 @@ def table():
 
 def lives_there():
     """The home says it on its page, and in its settings, committed."""
-    assert list(table().values()) == [HERE], table()
+    its = [row for thing, row in table().items() if thing.startswith(f"app/{APP}#")]
+    assert its == [HERE], table()
     clean = f"su - {USER} -c 'git -C /etc/nixos status --porcelain -- site/homes.json'"
     assert home.succeed(clean).strip() == ""
     on = {c["id"]: [a["app"] for a in c["apps"]] for c in value("homes.list")["computers"]}
@@ -32,7 +33,8 @@ with subtest("an app it cannot hold back from the internet is not put there, and
     assert there() == NAMES, there()
     did = value("apps.take_off", {"app": "memos", "delete": True})
     assert did["ok"], did
-    retry(lambda _: list(table().values()) == [HERE], timeout_seconds=60)
+    # Its row in the table stays, for the number in it (homes.rs); nothing else of it does.
+    retry(lambda _: [r["app"] for r in value("apps.placed")] == [APP], timeout_seconds=60)
     lives_there()
 
 with subtest("it is updated: the app goes on, with what it kept"):

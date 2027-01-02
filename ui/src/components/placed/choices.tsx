@@ -44,6 +44,7 @@ export function Choices({
     brings: again ? (at?.brings ?? []) : [],
     disks: its?.disks ?? null,
     libraries: brought,
+    on,
     picked: disk === undefined ? pickedOf(its?.disks ?? null, p.disks) : disk,
   }
   const answers = answersOf(asks, said)

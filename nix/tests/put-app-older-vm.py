@@ -13,12 +13,17 @@ def lives_there():
     clean = f"su - {USER} -c 'git -C /etc/nixos status --porcelain -- site/homes.json'"
     assert home.succeed(clean).strip() == ""
     on = {c["id"]: [a["app"] for a in c["apps"]] for c in value("homes.list")["computers"]}
-    assert "memos" in on[ID] and "memos" not in on[None], on
-
+    assert APP in on[ID] and APP not in on[None], on
 
 
 with subtest("the older computer has it, and the home wrote that down"):
     assert studio.succeed("daedalus-agent version").strip() == "daedalus-agent 0.51.0"
+    lives_there()
+
+with subtest("an app it cannot hold back from the internet is not put there, and it says why"):
+    did = value("apps.put", {"app": "memos", "computer": ID, "values": {}})
+    assert not did["ok"] and "needs no internet" in did["reason"], did
+    assert "Update Daedalus there" in did["reason"], did
     lives_there()
 
 with subtest("it is updated: the app goes on, with what it kept"):
@@ -40,7 +45,7 @@ with subtest("a table nobody can read stops nothing that runs, and starts nothin
     home.succeed(f"cp -p {TABLE} /tmp/table; echo '{{' > {TABLE}")
     assert value("homes.list")["problem"]
     opens()
-    said = value("apps.put", {"app": "memos", "computer": ID, "values": {}})
+    said = value("apps.put", {"app": APP, "computer": ID, "values": {}})
     assert not said["ok"] and "cannot be read" in said["reason"], said
     home.succeed(f"cp -p /tmp/table {TABLE}")
     lives_there()

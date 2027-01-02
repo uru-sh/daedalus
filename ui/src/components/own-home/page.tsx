@@ -40,11 +40,12 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const here = home.server ? home.computer : home.mac ? 'this Mac' : 'this computer'
   const Page = home.server ? 'div' : 'main'
   const runs = home.apps.some((a) => a.is === 'runs')
+  const begun = home.apps.some((a) => a.is !== 'off')
   const all = [...home.apps.flatMap((a) => a.libraries), ...home.left]
   const stops = home.stops ?? sharedProblem(home.apps)
   const parts = (
     <>
-      <Part wide title={runs ? 'Your apps' : 'Pick your first app'}>
+      <Part wide title={begun ? 'Your apps' : 'Pick your first app'}>
         {stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{stops}</p>}
         <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
           {home.apps.map((app) => (
@@ -105,7 +106,13 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   )
   if (LOOK)
     return (
-      <FirstPage home={home} here={here} runs={runs} acts={home.server ? null : you}>
+      <FirstPage
+        home={home}
+        here={here}
+        runs={runs}
+        stops={stops !== null}
+        acts={home.server ? null : you}
+      >
         {parts}
       </FirstPage>
     )
@@ -168,9 +175,13 @@ function AppRow({
   const { run, busy, error } = useAction()
   const [said, setSaid] = useState<Said>({})
   const { is, questions } = app
-  const problem = app.problem === above ? null : app.problem
+  // A disk that is away is said with its files.
+  const waiting = is === 'coming' && app.libraries.some((l) => l.away)
+  const problem = app.problem === above || waiting ? null : app.problem
   const open = home.stops === null && (is === 'stuck' || problem === null)
   const asks = open ? asksWith(is, questions) : []
+  /** Where its files go is asked once somebody wants it. */
+  const [asking, setAsking] = useState(false)
   const [disk, setDisk] = useState<Picked | undefined>(undefined)
   const where = {
     brings: open && (is === 'off' || is === 'stuck') ? app.brings : [],
@@ -184,9 +195,11 @@ function AppRow({
       invalidate: false,
       onDone: (h) => {
         setSaid({})
+        setAsking(false)
         onTold(h)
       },
     })
+  const picks = asksWhere(where.brings, where.disks, where.libraries)
   const whole = takes(app, questions, said)
   const away = (now: Said) => othersWait(app.othersStay, app.memory, questions, now)
   const address = opensAt(app.address, home.server, globalThis.location)
@@ -224,7 +237,7 @@ function AppRow({
             It runs. Open it from Daedalus on your phone, or on a computer you added.
           </p>
         )}
-        {is === 'coming' && (problem === null || waits) && (
+        {is === 'coming' && !waiting && (problem === null || waits) && (
           <p className="m-0 mt-1 text-note" role="status">
             {home.doing ?? (above === null ? 'Starting' : 'It waits')}
           </p>
@@ -260,12 +273,13 @@ function AppRow({
         <Button
           variant="outline"
           disabled={busy || problem !== null || home.stops !== null}
-          onClick={add}
+          aria-expanded={picks ? asking : undefined}
+          onClick={picks ? () => setAsking(!asking) : add}
         >
-          {busy ? 'One moment' : 'Get'}
+          {picks && asking ? 'Not now' : busy ? 'One moment' : 'Get'}
         </Button>
       )}
-      {(asksWhere(where.brings, where.disks, where.libraries) ||
+      {((picks && (asking || is === 'stuck')) ||
         (LOOK ? asks.length > 0 || (works && questions.length > 0) : questions.length > 0)) && (
         <div
           className={either(
@@ -273,8 +287,15 @@ function AppRow({
             '-mt-5 basis-full pb-1 pl-[84px] max-rail:-mt-4 max-rail:pl-0',
           )}
         >
-          <WhereFilesGo {...where} onPick={setDisk} disabled={busy} />
+          {(asking || is === 'stuck') && (
+            <WhereFilesGo {...where} onPick={setDisk} disabled={busy} />
+          )}
           <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
+          {picks && asking && is === 'off' && (
+            <Button className="mt-2 mb-3 max-rail:w-full" disabled={busy} onClick={add}>
+              {busy ? 'One moment' : `Get ${app.name}`}
+            </Button>
+          )}
           {works && (
             <AnswerAnew
               all={questions}

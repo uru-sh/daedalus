@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { AppLibrary, AppsDisk } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { bytes } from '../../lib/format'
-import { asksWhere, type Picked } from './words'
+import { asksWhere, diskName, type Picked } from './words'
 
 const ROUND =
   'mt-[3px] size-4 flex-none rounded-full shadow-[inset_0_0_0_1px_var(--input)] transition-shadow duration-100'
@@ -13,6 +13,7 @@ export function WhereFilesGo({
   brings,
   disks,
   libraries,
+  on: computer,
   picked,
   onPick,
   disabled = false,
@@ -21,6 +22,8 @@ export function WhereFilesGo({
   disks: readonly AppsDisk[] | null
   /** What people brought to this app there before. */
   libraries: readonly AppLibrary[]
+  /** The computer's name, where it is not this one. */
+  on?: string
   picked: Picked
   onPick: (disk: Picked) => void
   disabled?: boolean
@@ -63,7 +66,7 @@ export function WhereFilesGo({
               />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-4">
-                  <span className="min-w-0 wrap-anywhere">{d.name}</span>
+                  <span className="min-w-0 wrap-anywhere">{diskName(d, computer)}</span>
                   <span className="flex-none text-muted-foreground tabular-nums">
                     {bytes(d.free)} free
                   </span>

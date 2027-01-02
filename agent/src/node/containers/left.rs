@@ -180,7 +180,7 @@ impl<M: Machine> Containers<M> {
                 Ok(format!("What people brought to {name} is deleted."))
             }
             Err(why) => {
-                let why = format!("Not all of it was deleted. {why}");
+                let why = format!("Not all of it was deleted. {why}").trim_end().to_owned();
                 self.marked(&own.path, false, Some(why.clone()))?;
                 Err(why)
             }
@@ -224,7 +224,8 @@ impl<M: Machine> Containers<M> {
         }
         match self.m.look(path) {
             Look::Nothing => Ok(()),
-            _ => Err(format!("{path} is still there.")),
+            // The list says where it is.
+            _ => Err(String::new()),
         }
     }
 

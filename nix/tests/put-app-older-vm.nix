@@ -10,6 +10,8 @@ import ./put-app-vm.nix (
   // {
     name = "put-app-older";
     asks = ./put-app-older-vm.py;
+    app = ./myspeed-on-studio.py;
+    images = { myspeed, ... }: [ myspeed ];
     more.studio = import ./older-agent.nix {
       inherit (args) pkgs agent;
       version = "0.51.0";

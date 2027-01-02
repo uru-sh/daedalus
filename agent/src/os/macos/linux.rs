@@ -478,13 +478,12 @@ impl Linux {
         // Nor is it the moment for a download: every app is away.
         let mut kept = self.image(leaving || tried.is_some(), stopping)?;
         loop {
-            let up = self.start(&kept, folders, tried, leaving, stopping);
-            let why = match up {
+            let why = match self.start(&kept, folders, tried, leaving, stopping) {
                 Ok(at) => return Ok(at),
                 Err(why) => why,
             };
             // A damaged disk is no fault of the image's.
-            let damaged = matches!(&up, Err(why) if *why == self.damaged());
+            let damaged = why == self.damaged();
             if stopping() || tried.is_some() || damaged || !kept.back() {
                 return Err(why);
             }

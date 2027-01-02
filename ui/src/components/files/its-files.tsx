@@ -1,7 +1,7 @@
 import type { AppLibrary } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import type { LineRow } from '../device/kit'
-import { asSentence, placeOf, roomOf, waitsFor } from './words'
+import { asSentence, placeOf, roomOf, SHORT, waitsFor } from './words'
 
 // Where the files of one app are, and how much more goes there: a line in the app's own words, or
 // a row among the facts of its computer.
@@ -44,10 +44,11 @@ export const filesRows = (libraries: readonly AppLibrary[], on?: string): LineRo
   libraries.map((l) => {
     const { words, tone } = roomOf(l)
     const where = asSentence(placeOf(l, on))
+    const more = l.away ? waitsFor(l) : SHORT[l.room]
     return {
       id: `files-${l.folder}`,
       k: several(libraries, l),
       v: <span className={TONE[tone]}>{words}</span>,
-      sub: l.away ? `${where} ${waitsFor(l)}` : l.says === null ? where : `${where} ${l.says}`,
+      sub: more === null ? where : `${where} ${more}`,
     }
   })

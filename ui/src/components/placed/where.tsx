@@ -85,7 +85,7 @@ export function Body({
   const away = (said: Said) => othersWait(its?.othersStay, at.memory, questions, said)
   return (
     <>
-      <Now at={at} placed={placed} />
+      <Now at={at} placed={placed} waits={its?.libraries.some((l) => l.away) === true} />
       {!placed.gone && (its?.libraries ?? []).length > 0 && (
         <div className="-mt-2 mb-3">
           <ItsFiles libraries={its?.libraries ?? []} on={placed.computerName} />
@@ -126,14 +126,25 @@ export function Body({
   )
 }
 
-function Now({ at, placed }: { at: AppPlaces; placed: NonNullable<AppPlaces['placed']> }) {
+function Now({
+  at,
+  placed,
+  waits = false,
+}: {
+  at: AppPlaces
+  placed: NonNullable<AppPlaces['placed']>
+  /** For a disk that is away, which is said with its files. */
+  waits?: boolean
+}) {
   const { dot, words, sub } = says(placed)
   return (
     <div className="mb-3 flex items-start gap-3">
       <LeadDot state={dot} />
       <div className="min-w-0 flex-1">
         <p className={cn('m-0', LOOK && dot === 'bad' && 'text-bad')}>{words}</p>
-        {sub !== null && <p className={`${QUIET} [overflow-wrap:anywhere]`}>{sub}</p>}
+        {sub !== null && !(waits && placed.is === 'coming') && (
+          <p className={`${QUIET} [overflow-wrap:anywhere]`}>{sub}</p>
+        )}
         {placed.is === 'runs' && placed.why !== null && (
           <p className="m-0 text-danger-ink text-ui [overflow-wrap:anywhere]">
             {`The last change was not made. ${placed.why.says}`}
@@ -221,6 +232,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                   brings={at.brings}
                   disks={c.disks}
                   libraries={c.libraries}
+                  on={c.name}
                   picked={disk(c)}
                   onPick={(to) => setPicked({ ...picked, [c.id]: to })}
                   disabled={busy}

@@ -5,7 +5,8 @@
 # podman has a store, a state and a network of its own under one folder, so
 # nothing that runs on this computer is seen or touched.
 #
-# Needs podman, ip (iproute2), nix, jq, curl and the network. Prints E2E_OK.
+# Needs podman, ip (iproute2), nix, jq, curl and the network. Where there is no
+# cargo, the tests are built in the container of ./dev (dev.d/lib.sh). Prints E2E_OK.
 #
 # Usage: agent/e2e-networks.sh
 #   E2E_BIN      the agent's tests, already built (cargo test --no-run)
@@ -18,10 +19,20 @@ export E2E_IMAGE="${E2E_IMAGE:-docker.io/library/python:3-slim@sha256:f184ac0582
 export E2E_OUTSIDE="${E2E_OUTSIDE:-1.1.1.1:443}"
 
 bin="${E2E_BIN:-}"
-if [ -z "$bin" ]; then
-  bin="$(cd "$root/agent" && cargo test --locked --no-run --message-format=json -p daedalus-agent --lib |
-    jq -r 'select(.executable != null and .profile.test) | .executable' | tail -1)"
+tests=(cargo test --locked --no-run --message-format=json -p daedalus-agent --lib)
+built() { jq -r 'select(.executable != null and .profile.test) | .executable' | tail -1; }
+if [ -z "$bin" ] && command -v cargo >/dev/null; then
+  bin="$(cd "$root/agent" && "${tests[@]}" | built)"
+elif [ -z "$bin" ]; then
+  # Static, so that it runs on any Linux. In the folder ./dev builds in, if it asked.
+  bin="$(
+    cd "$root" && mine="${DEV_BUILD:-}" && . dev.d/lib.sh
+    build="${mine:-$build}"
+    make_image rust >&2
+    contained rust agent "cd agent && ${tests[*]} --target x86_64-unknown-linux-musl" | built | sed "s|^/build|$build/agent|"
+  )"
 fi
+[ -x "$bin" ] || { echo "the agent's tests were not built" >&2; exit 1; }
 
 work="$(mktemp -d /tmp/e2e-networks.XXXXXX)"
 cat >"$work/podman" <<P

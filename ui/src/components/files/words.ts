@@ -41,6 +41,10 @@ export const disksSent = (
     ? { disks: Object.fromEntries(anew(brings, libraries).map((f) => [f, picked])) }
     : {}
 
+/** A computer calls its first disk "This computer's own disk": elsewhere that is another one. */
+export const diskName = ({ id, name }: Pick<AppsDisk, 'id' | 'name'>, on?: string): string =>
+  id === null && on !== undefined ? 'Its own disk' : name
+
 /** Where it is, to end a sentence. A Mac says "on this Mac" of itself: elsewhere it has a name. */
 export const placeOf = ({ place }: Pick<AppLibrary, 'place'>, on?: string): string =>
   on === undefined ? place : place.replace(/^on this Mac\b/, () => `on ${on}`)
@@ -57,6 +61,9 @@ export const roomOf = (l: AppLibrary): { words: string; tone: 'ok' | 'low' | 'ba
         words: l.free === null ? 'Room not known' : `${bytes(l.free)} left`,
         tone: l.room === 'enough' ? 'ok' : l.room === 'last' ? 'bad' : 'low',
       }
+
+/** Said after a number that needs a look. */
+export const SHORT = { enough: null, low: 'Running low.', last: 'Nearly full.' } as const
 
 /** What a disk that is away means for its app. */
 export const waitsFor = (l: AppLibrary): string =>

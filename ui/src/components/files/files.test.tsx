@@ -113,7 +113,11 @@ describe('the room of each disk', () => {
   it('names whose files are there, and a disk that is away', () => {
     expect(room(of('a Mac'))).toContain('The files of Photos are here.')
     expect(room(two)).toContain('formatted as exfat')
-    expect(room(of('its last room'))).toContain('Apps have 1 GB left on this disk.')
+    expect(
+      plain(renderToStaticMarkup(<AppsRoom disks={two.disks ?? []} libraries={[]} on="Den" />)),
+    ).toContain('Its own disk')
+    expect(room(two)).not.toContain('Its own disk')
+    expect(room(of('its last room'))).toContain('Nearly full. The files')
     expect(room(of('its disk is away'))).toContain('Not connected')
   })
   it('is left out where nothing is to say', () => {

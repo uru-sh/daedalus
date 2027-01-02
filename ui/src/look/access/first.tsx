@@ -22,6 +22,7 @@ export function FirstPage({
   home,
   here,
   runs,
+  stops,
   acts,
   children,
 }: {
@@ -29,6 +30,8 @@ export function FirstPage({
   /** "Attic", "this Mac". */
   here: string
   runs: boolean
+  /** None of them starts. */
+  stops: boolean
   acts: ReactNode
   children: ReactNode
 }) {
@@ -72,7 +75,7 @@ export function FirstPage({
           <p className="mt-3 mb-0 text-[16px] leading-6 [overflow-wrap:anywhere]">
             {runs
               ? `Your apps run on ${home.computer}.`
-              : home.stops !== null
+              : stops
                 ? `This is ${home.computer}.`
                 : `${home.computer} is ready.`}
           </p>

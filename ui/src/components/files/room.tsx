@@ -2,7 +2,7 @@ import type { AppLibrary, AppsDisk } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { bytes } from '../../lib/format'
 import { type LineRow, Lines } from '../device/kit'
-import { placeOf } from './words'
+import { diskName, placeOf, SHORT } from './words'
 
 /** Worth a place of its own: there is a choice of disks, files on one, or one is nearly full. */
 export const hasRoom = (
@@ -31,13 +31,13 @@ export function AppsRoom({
     ...disks.map((d): LineRow => {
       const its = libraries.filter((l) => l.disk === d.id && !l.away)
       const said = [
-        d.says,
-        d.why,
+        // The number stands beside it.
+        d.why ?? SHORT[d.room],
         its.length === 0 ? null : `The files of ${names(its)} are here.`,
       ].filter((x): x is string => x !== null)
       return {
         id: d.id ?? 'own',
-        k: d.name,
+        k: diskName(d, on),
         v: (
           <span
             className={cn(

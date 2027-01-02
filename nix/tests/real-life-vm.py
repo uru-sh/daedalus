@@ -1,4 +1,4 @@
-# What real-life-vm.nix asks, after memos-on-studio.py.
+# What real-life-vm.nix asks, after app-on-studio.py.
 import time
 
 uid = studio.succeed(f"id -u {WHO}").strip()

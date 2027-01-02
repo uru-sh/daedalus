@@ -1,4 +1,4 @@
-# What put-app-vm.nix asks, after memos-on-studio.py.
+# What put-app-vm.nix asks, after app-on-studio.py.
 
 with subtest("its secret is on that computer, and nowhere else"):
     # The value goes from file to file and is never printed.

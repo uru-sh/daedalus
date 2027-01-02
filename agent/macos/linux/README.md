@@ -31,6 +31,9 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
   the image. What the apps have is on a second disk, `own/data.img`, made once.
 - **That disk is as large as the Mac's own, and takes only what is written to it.** One that an older
   version made smaller grows at its next start, and never gets smaller. What apps delete, the Mac has back.
+- **It is checked before each mount, and a damaged one is said.** What `e2fsck -p` cannot repair is not
+  mounted: no app starts, nothing is written or deleted, and the pages say what to do (`calls.rs`, `damaged`).
+  It is no fault of the image's, so the one before is not tried. `mac-linux-v3` does not know it yet.
 - **Apps never take the Mac's last 5 GB.** A file in their disk, `held-back`, takes the room the Mac has
   not got, so an app meets a full disk, which it knows, and not one that fails its writes. It follows
   the Mac's free room every second (`src/node/containers/ballast.rs`).

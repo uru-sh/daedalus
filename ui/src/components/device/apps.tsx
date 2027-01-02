@@ -36,7 +36,7 @@ export function Apps({ v }: { v: View }) {
   return (
     <>
       {waiting.map((p) => (
-        <PlacedHere key={p.app} p={p} onChanged={load} />
+        <PlacedHere key={p.app} p={p} has={has} onChanged={load} />
       ))}
       {own
         .filter((a) => waiting.every((p) => p.app !== a.id))

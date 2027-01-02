@@ -39,6 +39,7 @@ describe('the line on an app', () => {
     expect(row(null)).toBe('')
     expect(row({ ...PAGE, offered: false })).toBe('')
     expect(row({ ...PAGE, apps: [] })).toBe('')
+    expect(row({ ...PAGE, apps: [{ ...PHOTOS, runs: false }] })).toBe('')
   })
   it('says that it is open, to whom, and who came last', () => {
     const text = row(open())
@@ -48,6 +49,9 @@ describe('the line on an app', () => {
   })
   it('can be closed also where this home offers none', () => {
     expect(row({ ...open(), offered: false })).toContain('Close it now')
+    // Nor does it close because its app does not run.
+    const stuck = [{ ...open().apps[0], runs: false }] as typeof PAGE.apps
+    expect(row({ ...PAGE, apps: stuck })).toContain('Close it now')
   })
   it('never calls one open that was cut off', () => {
     const text = row(open({ open: false, again: true }))

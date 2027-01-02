@@ -476,7 +476,7 @@ try:
         signed_out()
 
     with subtest("cut off at each step, it is closed, and goes on where it was"):
-        for cut in ["POST cfd_tunnel", "GET token", "POST dns_records"]:
+        for cut in ["POST cfd_tunnel", "POST dns_records", "GET token"]:
             sign_in()
             account(Cut=cut, Off=False)
             number, _, said = press("board", "board")

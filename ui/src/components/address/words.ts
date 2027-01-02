@@ -114,7 +114,7 @@ export function standsOf(page: AddressPage | null, app: string): Stands {
     return { is: address.open ? 'open' : 'cut', its, address }
   const names = leftOf(page, app)
   if (names.length > 0) return { is: 'left', names }
-  return its !== undefined && page.offered ? { is: 'none' } : { is: 'nothing' }
+  return its?.runs === true && page.offered ? { is: 'none' } : { is: 'nothing' }
 }
 
 /** The screen that is due on the page of an app's address. */

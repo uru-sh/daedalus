@@ -151,13 +151,7 @@ export function PlaceHead({
           aside={acts}
         />
       ) : (
-        <PageHead
-          title={open.title}
-          sub={!first}
-          mark={mark}
-          everything={everything}
-          aside={acts}
-        >
+        <PageHead title={open.title} sub={!first} mark={mark} everything={everything} aside={acts}>
           {children ?? LINES[page]}
         </PageHead>
       )}

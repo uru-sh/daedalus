@@ -154,17 +154,17 @@
     "mac-linux": {
       "builds": {
         "mac-arm64": {
-          "digest": "sha256:a39ca94155d95f0418a82495f8fcdbdd4e4b417bf78d4df3d170de8fb7cfcd6b",
-          "size": 98205460,
-          "unpacked": 634662591
+          "digest": "sha256:242eea10391f98ae944a8dfa75144f5a23f3f331d9900a507ac31b23dd07e08c",
+          "size": 100387620,
+          "unpacked": 646196927
         }
       },
       "data": "same",
-      "from": "https://github.com/uru-sh/daedalus/releases/download/mac-linux-v3/linux-arm64.tar.xz",
+      "from": "https://github.com/uru-sh/daedalus/releases/download/mac-linux-v4/linux-arm64.tar.xz",
       "needs": [
-        "linux-2"
+        "linux-3"
       ],
-      "version": "3"
+      "version": "4"
     },
     "memos": {
       "builds": {

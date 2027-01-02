@@ -9,6 +9,7 @@ use super::runner::{Containers, Machine};
 use super::{copies, disks, ends, full, needs_mb, notes, tested};
 use super::{AppLibrary, AppsDisk, AppsMemory, ContainersLast};
 use crate::node::checks;
+use crate::os::brought::Beside;
 
 /// Apps on this machine, as its page and `containers status` show them.
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -55,6 +56,9 @@ pub struct ContainersReport {
     /// What people brought to apps here, also to those that are gone.
     #[serde(default)]
     pub libraries: Vec<AppLibrary>,
+    /// A Mac alone: a second folder of an app, which Daedalus keeps and does not use.
+    #[serde(default)]
+    pub beside: Vec<Beside>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -187,6 +191,7 @@ pub(super) fn report<M: Machine>(
         memory_free: memory_free(r),
         ..Default::default()
     };
+    out.beside = r.m.beside();
     out.disks = disks::disks(r);
     let own = out.disks.as_ref().and_then(|all| all.first());
     out.libraries = disks::libraries(r, own);

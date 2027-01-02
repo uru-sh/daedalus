@@ -36,7 +36,7 @@ use crate::link::{
     PENDING_TTL, POLICY_REQUESTS_PER_MINUTE, PREAUTH_BUDGET, PREAUTH_PER_IP, UNKNOWN_ADDRESSES,
     UNKNOWN_PER_MINUTE,
 };
-#[cfg(all(test, not(windows)))]
+#[cfg(test)]
 use crate::node::containers::ContainersReport;
 use crate::node::providers::{ProviderKind, ProviderReport};
 use crate::telemetry::Telemetry;
@@ -2324,7 +2324,7 @@ impl Registry {
     }
 
     /// What a computer says of its apps, without its connection.
-    #[cfg(all(test, not(windows)))]
+    #[cfg(test)]
     pub(crate) fn says_apps(&self, key: [u8; 32], apps: ContainersReport) {
         let status = StatusDocument {
             containers: Some(apps),

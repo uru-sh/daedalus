@@ -44,6 +44,30 @@ fn a_new_image_that_does_not_come_up_goes_back_and_is_not_tried_again() {
     assert_eq!(i.previous.as_deref(), Some("four"));
 }
 
+/// What apps wrote under one of those was lost at its next start, or is not found
+/// again: it is no way back, and another comes before anything starts.
+#[test]
+fn a_linux_that_loses_what_apps_keep_is_never_started_again() {
+    let v3 = "a39ca94155d95f0418a82495f8fcdbdd4e4b417bf78d4df3d170de8fb7cfcd6b";
+    let mut i = Images::default();
+    assert!(i.take(v3));
+    i.works = true;
+    assert!(i.take("four") && !i.back());
+    assert_eq!(i.current.as_deref(), Some("four"));
+
+    let dir = std::env::temp_dir().join(format!("daedalus-loses-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("images").join(v3)).unwrap();
+    let linux = Linux { dir: dir.clone() };
+    let mut here = Images::default();
+    here.take(v3);
+    linux.write("image.json", &here).unwrap();
+    // Not to remove the apps either: what they keep is brought over first.
+    for stays in [true, false] {
+        assert_ne!(linux.image(stays, &|| true), Ok(here.clone()));
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// The list an agent is built with has a Linux it can talk to; a word it does
 /// not know, and an image for another processor, are left alone.
 #[test]

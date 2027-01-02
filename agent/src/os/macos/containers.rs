@@ -27,7 +27,7 @@ use crate::node::containers::{
     secret_path, switched_on, with_secrets, AppsMemory, Look, Machine, Ready, Resized, State, BASE,
     FILES, PRIVATE,
 };
-use crate::os::unix::look_at;
+use crate::os::{brought::Beside, unix::look_at};
 use crate::util::{LockExt, Shutdown};
 
 pub const SUPPORTED: bool = true;
@@ -192,7 +192,7 @@ impl Podman {
         if !self.linux.there() {
             return Ok(());
         }
-        if load(&dir())?.folders.is_empty() {
+        if load(&dir())?.folders.is_empty() && !self.linux.holds() {
             return self.linux.remove();
         }
         if self.linux.brought() {
@@ -331,6 +331,15 @@ impl Machine for Podman {
 
     fn own_disk_name(&self) -> &'static str {
         "This Mac's own disk"
+    }
+
+    fn beside(&mut self) -> Vec<Beside> {
+        self.linux.beside()
+    }
+
+    fn other(&mut self, app: &str) -> Result<(), String> {
+        let stopping = || self.stop.is_stopped();
+        self.linux.other(app, &stopping)
     }
 
     fn no_other_disk(&self) -> Option<String> {

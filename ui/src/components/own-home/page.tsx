@@ -8,6 +8,7 @@ import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
 import { AddressRow } from '../address/row'
 import { type Has, useAddresses } from '../address/use-addresses'
 import { LINE, Meet, useMeeting } from '../device/manage/meet'
+import { SecondFolders } from '../files/beside'
 import { ItsFiles } from '../files/its-files'
 import { FIRST, LeftBehind } from '../files/left'
 import { WhereFilesGo } from '../files/pick'
@@ -49,7 +50,9 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const parts = (
     <>
       <Part wide title={begun ? 'Your apps' : 'Pick your first app'}>
-        {stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{stops}</p>}
+        {stops !== null && (
+          <p className={cn(ERROR_NOTE, 'wrap-anywhere', either('', 'mb-3'))}>{stops}</p>
+        )}
         <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
           {home.apps.map((app) => (
             <AppRow key={app.id} app={app} home={home} above={stops} has={has} onTold={setTold} />
@@ -60,6 +63,12 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
       {home.disks !== null && hasRoom(home.disks, all) && (
         <Part title="Room for your apps">
           <AppsRoom disks={home.disks} libraries={all} />
+        </Part>
+      )}
+
+      {home.beside.length > 0 && (
+        <Part title="A second folder">
+          <SecondFolders beside={home.beside} names={home.apps} />
         </Part>
       )}
 
@@ -254,7 +263,13 @@ function AppRow({
           </p>
         ))}
         {problem !== null && !waits && (
-          <p className={cn(ERROR_NOTE, 'mt-2', LOOK && is === 'off' && 'text-foreground')}>
+          <p
+            className={cn(
+              ERROR_NOTE,
+              'mt-2 wrap-anywhere',
+              LOOK && is === 'off' && 'text-foreground',
+            )}
+          >
             {problem}
             {is === 'coming' && ' It is tried again by itself.'}
           </p>

@@ -12,7 +12,7 @@ import { type Asked, AskFirst } from '../settings/ask-first'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
 import { WhatsNew } from '../whats-new'
-import { AppsLeft } from './files'
+import { AppsBeside, AppsLeft } from './files'
 import { Code, Details, type LineRow, Lines, Nothing, Setting } from './kit'
 import { PlacedHere } from './placed'
 import { KeptData, RemoveApp } from './remove'
@@ -78,6 +78,7 @@ export function Apps({ v }: { v: View }) {
       {(containers?.apps ?? []).length > 0 &&
         containers?.notes.map((n) => <Nothing key={n}>{n}</Nothing>)}
       {here !== null && <KeptData here={here} kept={containers?.kept ?? []} />}
+      <AppsBeside v={v} />
       <AppsLeft v={v} />
     </>
   )

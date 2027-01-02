@@ -5,7 +5,7 @@ use super::state::{nothing, Copied, Made, Stage};
 use super::*;
 use crate::list::step;
 use crate::node::checks::Layer;
-use crate::os::Disk;
+use crate::os::{brought::Beside, Disk};
 use daedalus_plan::places::Places;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -98,6 +98,9 @@ struct World {
     disk: State,
     /// `State` keeps them in a file of their own.
     libraries: Libraries,
+    /// Apps with a second folder, and those that were given it.
+    beside: Vec<Beside>,
+    others: Vec<String>,
     /// Every command, for "nothing was pulled".
     did: Vec<String>,
     starts: usize,
@@ -727,6 +730,20 @@ impl Machine for Fake {
             w.secrets.retain(|k, _| !of(k));
             w.notes.retain(|k, _| !of(k));
         });
+        Ok(())
+    }
+    fn beside(&mut self) -> Vec<Beside> {
+        self.0.borrow().beside.clone()
+    }
+    fn other(&mut self, app: &str) -> Result<(), String> {
+        let w = self.0.borrow();
+        let runs = w
+            .boxes
+            .keys()
+            .any(|name| name.contains(&format!("-{app}.")));
+        assert!(!runs, "{app} runs: {:?}", w.boxes.keys());
+        drop(w);
+        self.step(|w| w.others.push(app.into()));
         Ok(())
     }
     fn mounted_in(&mut self, path: &str) -> Option<String> {

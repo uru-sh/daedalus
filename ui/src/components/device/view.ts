@@ -108,11 +108,17 @@ export function stopped(services: readonly { name: string; display: string | nul
   )
 }
 
-/** What keeps its apps from running: all of them, or one whose files are on a disk that is away. */
+/** What its apps need: all of them, or one whose files are on a disk that is away. */
 function appsStanding({ containers: c }: StatusDocument): Standing | null {
   if (c?.on !== true) return null
   const at = { tab: 'work' } as const
-  if (c.problem !== null) return { dot: 'bad', words: 'Its apps do not run', sub: c.problem, at }
+  if (c.problem !== null) {
+    // Too little room, or an update that waits: those that run go on.
+    const some = c.apps.some((a) => a.runs.some((r) => r.running))
+    return some
+      ? { dot: 'warn', words: 'Its apps need a look', sub: c.problem, at }
+      : { dot: 'bad', words: 'Its apps do not run', sub: c.problem, at }
+  }
   const away = c.libraries.find((l) => l.away && l.runs)
   return away === undefined
     ? null

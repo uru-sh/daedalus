@@ -50,6 +50,9 @@ let
         (crate + "/build.rs")
         (crate + "/found.rs")
         (crate + "/src")
+        # A test ties where it mounts the apps' disk to where the agent keeps the apps.
+        (crate + "/macos/linux/image.sh")
+        (crate + "/macos/linux/helper.swift")
         (crate + "/core/src")
         (crate + "/plan/src")
         (crate + "/folders/src")

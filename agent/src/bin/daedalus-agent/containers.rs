@@ -91,13 +91,14 @@ pub fn run(args: &[String]) -> Result<()> {
             }
             call(&LocalRequest::ContainersUpdate(AppParams { app: app.into() }))?
         }
+        ["other", app] => call(&LocalRequest::ContainersOther(AppParams { app: app.into() }))?,
         ["place", app, folder] | ["place", app, folder, _] => {
             let at = words.get(3).map(|at| at.to_string());
             let (app, folder) = (app.to_string(), folder.to_string());
             call(&LocalRequest::ContainersPlace(PlaceAsk { app, folder, at }))?
         }
         _ => bail!(
-            "usage: {} containers on|off|status|check FILE|apply FILE|undo APP [with-copy]|update APP|remove APP [keep-data|everything]|remove-all --sure|place APP FOLDER [PATH]|network APP on|off",
+            "usage: {} containers on|off|status|check FILE|apply FILE|undo APP [with-copy]|update APP|remove APP [keep-data|everything]|remove-all --sure|place APP FOLDER [PATH]|other APP|network APP on|off",
             super::me()
         ),
     };

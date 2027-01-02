@@ -24,6 +24,7 @@ fn report(apps: &[&str]) -> ContainersReport {
         addresses: vec![],
     };
     ContainersReport {
+        beside: Vec::new(),
         on: true,
         takes_orders: true,
         problem: None,

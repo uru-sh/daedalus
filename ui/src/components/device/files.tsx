@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
+import { SecondFolders } from '../files/beside'
 import { FIRST, LeftBehind } from '../files/left'
 import { AppsRoom, hasRoom } from '../files/room'
 import { keepsHome } from '../this-computer/words'
@@ -45,6 +46,17 @@ export function AppsLeft({ v }: { v: View }) {
         {...nameOf(v)}
         onAsked={() => router.invalidate()}
       />
+    </Details>
+  )
+}
+
+/** Beside it: an app that has a second folder, which it does not use. */
+export function AppsBeside({ v }: { v: View }) {
+  const c = v.d.status?.containers
+  if (c === undefined || c === null || c.beside.length === 0) return null
+  return (
+    <Details title="A second folder" place="device/work#Beside" note="Kept, and not used.">
+      <SecondFolders beside={c.beside} names={c.apps} {...nameOf(v)} />
     </Details>
   )
 }

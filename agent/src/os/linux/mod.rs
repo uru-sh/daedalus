@@ -14,12 +14,14 @@
 //! - `containers`: podman for the apps' user;
 //! - `cloudflared`: the way in from the internet, and the wall around it;
 //! - `inside`: the agent in the small Linux of a Mac;
+//! - `brought`: there, what apps wrote to the disk of an older one;
 //! - `jobs`: Claude's server and resumed sessions as transient user units;
 //! - `telemetry`: the collector and its tiers.
 //!
 //! The rest is here: paths, facts, the release's assets and Claude Code's
 //! command; unix.rs has what macOS shares.
 
+mod brought;
 pub mod containers;
 mod disks;
 mod here;

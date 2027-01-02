@@ -25,7 +25,8 @@ uuid=0d5b3c1e-6f5e-4a53-9d11-1f0c2a7be102
 
 name() { sed -n "s/^ *\"$1\": \"\(.*\)\",\{0,1\}$/\1/p" "$here/../../names/names.json"; }
 service="$(name service)"
-user="${service%-agent}-apps"
+# As the agent in it calls them: the last of its `BASE`, where the apps' disk must be.
+user=uru-apps
 
 apt-get install -y -q --no-install-recommends mmdebstrap debian-archive-keyring e2fsprogs xz-utils jq >/dev/null
 

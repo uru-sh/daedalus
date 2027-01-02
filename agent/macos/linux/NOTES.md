@@ -86,6 +86,14 @@ the power cut in the middle.
 Cut within 3.5 s, nothing was in the journal yet, and neither stumbled (12 each, to 600 GB).
 `mac-linux-v3` does not check; the image after it does.
 
+## Where the disk is mounted
+
+`mac-linux-v3` mounts it at `/var/lib/daedalus-apps`, and the agent in it keeps the apps in
+`/var/lib/uru-apps`: on the other disk, a fresh copy at each start, so all they had was gone then
+(2027-01-02, the published image started twice on one disk, on an emulated arm64). A test in
+`calls.rs` holds the two together now. An image is started twice, with a file written between, before
+it is published: one start shows nothing.
+
 ## The whole of it (`e2e.sh`)
 
 | | |

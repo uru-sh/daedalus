@@ -273,4 +273,25 @@ impl<M: Machine> Containers<M> {
         }
         Ok(())
     }
+
+    /// The app works with its other folder; the one it had is kept beside it.
+    pub(super) fn other(&mut self, app: &str) -> Result<(), String> {
+        let name = self.called(app).to_string();
+        if !self.m.beside().iter().any(|b| b.app == app) {
+            return Err(format!("There is no other folder of {name} here."));
+        }
+        let plan = self.state.current.as_ref();
+        let runs = plan.and_then(|p| p.apps.get(app)).map(|a| a.runs.keys());
+        let all: Vec<_> = (runs.into_iter().flatten())
+            .map(|run| render::container(app, run))
+            .collect();
+        for one in all {
+            if self.ours()?.contains(&one) {
+                self.remove(&one)?;
+            }
+        }
+        // It starts again either way.
+        let did = self.m.other(app);
+        self.keep().and(did)
+    }
 }

@@ -76,12 +76,31 @@ pub enum Call {
     Folders(BTreeMap<String, String>),
     /// Podman's own store gone, as when apps are switched off.
     Rest,
+    /// What apps wrote to the disks of an older Linux comes to the one that lasts
+    /// (os/brought.rs). `room`: the bytes the Mac can still give. `Brought`.
+    Bring {
+        disks: Vec<String>,
+        room: u64,
+    },
+    /// This app, which does not run, has the other folder that is here of it.
+    Other(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hello {
     pub protocol: u32,
     pub version: String,
+}
+
+/// The image mounts the apps' disk where the agent in it keeps the apps. Anywhere else,
+/// all they have is on the other disk, which is a fresh copy at each start.
+#[cfg(test)]
+#[test]
+fn the_apps_disk_is_where_the_apps_are() {
+    let image = include_str!("../../../macos/linux/image.sh");
+    let user = super::BASE.strip_prefix("/var/lib/").unwrap();
+    assert!(image.contains(&format!("\nuser={user}\n")));
+    assert!(image.contains("\n/dev/disk/by-id/virtio-data /var/lib/$user ext4 "));
 }
 
 #[cfg(test)]

@@ -23,14 +23,12 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 | `mac-linux` in `nix/tested/list.json` | the image a Mac runs, by its fingerprint (`agent/pins/README.md`) |
 | `e2e.sh`, `e2e/` | everything on a real Mac, from nothing to nothing |
 | `by-hand.sh` | before and after a test by hand of the installed Daedalus: refuses where apps hold data |
-| `restarts.sh` | an image started twice, on Linux: what an app kept is there; and what older ones left comes to a new one |
 | `NOTES.md` | what was measured, and how |
 
 ## What holds
 
 - **The system is replaced, the data never.** Each start is from a fresh copy of
-  the image. What the apps have is on a second disk, `own/data.img`, made once.
-  The disk of an older Linux that kept it elsewhere is in `own/left/` until all of it was brought over (`AGENTS.md`).
+  the image. What the apps have is on a second disk, `own/data.img`, made once (`blank.img` until Linux has mounted it).
 - **That disk is as large as the Mac's own, and takes only what is written to it.** One that an older
   version made smaller grows at its next start, and never gets smaller. What apps delete, the Mac has back.
 - **It is checked before each mount, and a damaged one is said.** What `e2fsck -p` cannot repair is not
@@ -70,12 +68,6 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 anything. `containers remove-all --sure` (root) removes that too, with the secrets and the
 places. `uninstall` does what `off` does.
 
-## An app with two folders
-
-`containers status` and the computer's page name the second one. To change them, in Terminal:
-`sudo daedalus-agent containers other APP`. The app closes for a moment and opens with the other one; the
-same again changes back. Neither is deleted.
-
 ## A new image
 
 When Debian has security updates move `snapshot` and `SOURCE_DATE_EPOCH` in
@@ -84,11 +76,8 @@ that is not in it, a new image is needed as well.
 
 1. Merge, then push a tag `mac-linux-v<n>`: `.github/workflows/mac-linux.yml`
    builds it twice, compares, and publishes a release that is not the latest.
-   Before that it starts it twice: what an app wrote must still be there (`restarts.sh keeps`).
-2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`, its `needs` too: an agent that
-   lacks one of those words leaves the image alone, so the list may go out before the agent does. What
-   older agents can run stays under `before`: `mac-linux-v3` for 0.5.4 and 0.5.5. Move `made` too: of
-   two lists the later counts.
+2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`. While older
+   agents talk the way before (`needs`), its version stays under `before`. Move `made` too: of two lists the later counts.
 3. The next list that is signed brings it, and so does the next agent. A Mac moves to
    it when Daedalus starts there next.
 

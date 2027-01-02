@@ -13,9 +13,7 @@
 //! - `size.json`: the MB it last came up with for its apps; without it, the least.
 //! - `own/`: the operator's, who the machine runs as. `data.img` is the disk
 //!   with all the apps have, which nothing here replaces or makes smaller
-//!   (node/containers/ballast.rs). `left/`: disks of an older Linux that kept its
-//!   apps on them; what is on one is brought before any app starts (os/brought.rs).
-//! - `beside.json`: the apps that have a second folder since, for their pages.
+//!   (node/containers/ballast.rs). Until Linux has mounted it the first time it is `blank.img`.
 //!
 //! **One image, by its fingerprint**: `mac-linux` of the tested list (node/tested.rs),
 //! or of the one the agent was built with where that has none for it. It moves on by
@@ -43,13 +41,11 @@ use crate::core::paths::data_dir;
 use crate::exec::{self, Text};
 use crate::node::{
     checks,
-    containers::ballast::{self, size_gb},
+    containers::ballast::size_gb,
     containers::calls::{self, Call, Hello, LONGEST, PROTOCOL},
     containers::{AppsMemory, Ready},
     tested,
 };
-use crate::os::brought::{not_any_more, Beside, Brought, Left, STOPS};
-use crate::os::mac_linux;
 use crate::util::{write_atomic, Access};
 
 /// helper.swift has the same number: a change of the program that a running
@@ -65,9 +61,6 @@ const QUICK: Duration = Duration::from_secs(20);
 /// Its apps' user up and its podman asked.
 const SETUP: Duration = Duration::from_secs(60);
 const SIZE: &str = "size.json";
-const BESIDE: &str = "beside.json";
-/// A few hundred MB copied, and read twice.
-const BRINGS: Duration = Duration::from_secs(40 * 60);
 
 /// The MB the apps of a Mac with `mac` bytes can have together.
 pub fn for_apps(mac: u64) -> u64 {
@@ -76,9 +69,16 @@ pub fn for_apps(mac: u64) -> u64 {
 
 // ── the image ─────────────────────────────────────────────────────────────
 
+/// `linux-2`: how the agent and an image talk. A version of it says the word in
+/// `needs`, and one that talks another way is not for this agent.
+fn talk() -> String {
+    format!("linux-{PROTOCOL}")
+}
+
 /// The image this agent takes of `lists` when `runs` is here; None: that one stays.
 fn listed(lists: &[&List], runs: Option<&Release>) -> Option<Release> {
-    mac_linux::listed(lists, runs, daedalus_pins::here()?)
+    let things = lists.iter().filter_map(|l| l.things.get("mac-linux"));
+    daedalus_pins::by_itself(things, runs, daedalus_pins::here()?, &[&talk()]).cloned()
 }
 
 /// The tested lists as they were when this program started, so that one that
@@ -111,7 +111,7 @@ fn parts(pin: &Release) -> Result<(&str, &Build), String> {
     pin.from
         .as_deref()
         .zip(build)
-        .filter(|_| mac_linux::can(pin))
+        .filter(|_| pin.needs == [talk()])
         .ok_or_else(|| NONE.into())
 }
 
@@ -146,8 +146,7 @@ impl Images {
 
     /// The current one did not come up: true when there is one to go back to.
     fn back(&mut self) -> bool {
-        let old = self.previous.as_deref().is_none_or(not_any_more);
-        if self.works || old {
+        if self.works || self.previous.is_none() {
             return false;
         }
         self.refused = std::mem::replace(&mut self.current, self.previous.take());
@@ -424,7 +423,7 @@ impl Linux {
     /// (`stays`): another is not downloaded for that.
     fn image(&self, stays: bool, stopping: &dyn Fn() -> bool) -> Result<Images, String> {
         let mut kept = self.images()?;
-        let here = |sha: &String| !not_any_more(sha) && self.dir.join("images").join(sha).exists();
+        let here = |sha: &String| self.dir.join("images").join(sha).exists();
         if stays && kept.current.as_ref().is_some_and(here) {
             return Ok(kept);
         }
@@ -434,12 +433,12 @@ impl Linux {
         let next = named()?.or_else(|| listed(&lists, runs.as_ref()));
         let Some(pin) = next else {
             // One this agent cannot talk to is not kept: nothing would come up.
-            let good = runs.as_ref().is_none_or(mac_linux::can);
+            let good = runs.as_ref().is_none_or(|r| r.known(&[&talk()]));
             if let Some((sha, r)) = current.zip(runs.as_ref()) {
                 let kept = format!("images/{sha}/release.json");
                 // A list that comes later may not know this one any more.
                 if !self.dir.join(&kept).exists() {
-                    self.write(&kept, &mac_linux::beside_it(r))?;
+                    self.write(&kept, r)?;
                 }
             }
             return (current.is_some() && good)
@@ -459,10 +458,7 @@ impl Linux {
                 }
                 fetch(url, build, &self.dir.join("images"), stopping)?;
             }
-            self.write(
-                &format!("images/{}/release.json", build.hex()),
-                &mac_linux::beside_it(&pin),
-            )?;
+            self.write(&format!("images/{}/release.json", build.hex()), &pin)?;
             self.write("image.json", &kept)?;
         }
         Ok(kept)
@@ -486,9 +482,9 @@ impl Linux {
                 Ok(at) => return Ok(at),
                 Err(why) => why,
             };
-            // A damaged disk is no fault of the image's, nor what is not brought yet.
-            let its = why == self.damaged() || why.starts_with(STOPS);
-            if stopping() || tried.is_some() || its || !kept.back() {
+            // A damaged disk is no fault of the image's.
+            let damaged = why == self.damaged();
+            if stopping() || tried.is_some() || damaged || !kept.back() {
                 return Err(why);
             }
             tracing::error!(error = %why, "containers: the new Linux did not come up; the one before it is started");
@@ -541,35 +537,12 @@ impl Linux {
                 seen.running && seen.revision != REVISION
             };
             if other {
-                let (free, _) = super::space_at(&self.dir).unwrap_or((u64::MAX, 0));
-                match self.left().no_room_yet(ballast::for_apps(free)) {
-                    Some(why) => return Err(why),
-                    None => self.stop()?,
-                }
+                self.stop()?;
             }
         }
         if was.as_ref() != Some(&wanted) {
             self.write("machine.json", &wanted)?;
         }
-        self.comes(leaving, stopping)?;
-        if !kept.works {
-            // An image proves itself by its podman, not by answering.
-            self.call::<Ready>(&Call::Ready, SETUP, stopping)?;
-            self.works()?;
-        }
-        if self.brings(stopping)? {
-            // What was copied is looked at once more, read from the disk.
-            self.stop()?;
-            self.comes(leaving, stopping)?;
-            if self.brings(stopping)? {
-                return Err(self.left().not_brought("it did not start again"));
-            }
-        }
-        Ok(folders)
-    }
-
-    /// The machine started, and its Linux ready for podman.
-    fn comes(&self, leaving: bool, stopping: &dyn Fn() -> bool) -> Result<(), String> {
         self.helper("start", &[], QUICK).map_err(|e| {
             if e.contains("signed in") {
                 "Apps start once you sign in to this Mac.".into()
@@ -594,51 +567,27 @@ impl Linux {
                 Err(_) => std::thread::sleep(Duration::from_millis(100)),
             }
         }
-        self.call::<()>(&Call::Setup, SETUP, stopping)
-            .map_err(String::from)
-    }
-
-    fn left(&self) -> Left {
-        Left::new(&self.dir.join("own"))
-    }
-
-    /// What an older Linux left comes to the apps' disk, before the first app
-    /// starts. True when this Linux has to start once more to look at it.
-    fn brings(&self, stopping: &dyn Fn() -> bool) -> Result<bool, String> {
-        let left = self.left();
-        let disks = left.disks();
-        if disks.is_empty() && self.dir.join(BESIDE).exists() {
-            return Ok(false);
+        self.takes_disk()?;
+        self.call::<()>(&Call::Setup, SETUP, stopping)?;
+        if !kept.works {
+            // An image proves itself by its podman, not by answering.
+            self.call::<Ready>(&Call::Ready, SETUP, stopping)?;
+            self.works()?;
         }
-        let (free, _) = super::space_at(&self.dir).unwrap_or((u64::MAX, 0));
-        let room = ballast::for_apps(free);
-        let said = self.call::<Brought>(&Call::Bring { disks, room }, BRINGS, stopping);
-        let said = said.map_err(|e| match stopping() {
-            true => "stopping".into(),
-            false => left.not_brought(&String::from(e)),
-        })?;
-        self.write(BESIDE, &said.beside)?;
-        left.said(&said)
+        Ok(folders)
     }
 
-    /// The apps that have a second folder here.
-    pub fn beside(&self) -> Vec<Beside> {
-        let text = std::fs::read(self.dir.join(BESIDE)).ok();
-        text.and_then(|t| serde_json::from_slice(&t).ok())
-            .unwrap_or_default()
-    }
-
-    /// The app, which does not run, has its other folder from now on.
-    pub fn other(&self, app: &str, stopping: &dyn Fn() -> bool) -> Result<(), String> {
-        // Said anew, whatever comes of it.
-        let _ = std::fs::remove_file(self.dir.join(BESIDE));
-        self.call::<()>(&Call::Other(app.into()), SETUP, stopping)?;
-        self.brings(stopping).map(drop)
-    }
-
-    /// What no app's record knows of is here: nothing takes it for gone.
-    pub fn holds(&self) -> bool {
-        self.left().any() || !self.beside().is_empty()
+    /// Linux has given a new disk its file system and mounted it. From here on it is the
+    /// one with all that apps keep, and nothing makes it anew. Before the first app.
+    fn takes_disk(&self) -> Result<(), String> {
+        let own = self.dir.join("own");
+        let (blank, data) = (own.join("blank.img"), own.join("data.img"));
+        if data.exists() || !blank.exists() {
+            return Ok(());
+        }
+        std::fs::rename(blank, data)
+            .and_then(|()| std::fs::File::open(&own)?.sync_all())
+            .map_err(|e| format!("the apps' disk was not kept: {e}"))
     }
 
     fn damaged(&self) -> String {
@@ -696,7 +645,7 @@ impl Linux {
             .map_err(e)?
             .flatten()
         {
-            if f.file_name() != "data.img" && !Left::is(&f.file_name()) {
+            if f.file_name() != "data.img" {
                 std::fs::remove_file(f.path()).map_err(e)?;
             }
         }

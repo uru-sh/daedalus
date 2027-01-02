@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-pub use crate::os::mac_linux::PROTOCOL;
+pub const PROTOCOL: u32 = 3;
 /// The vsock ports the Linux answers on, to the Mac alone: helper.swift has
 /// the same two.
 pub const CALLS: u32 = 1024;
@@ -76,14 +76,6 @@ pub enum Call {
     Folders(BTreeMap<String, String>),
     /// Podman's own store gone, as when apps are switched off.
     Rest,
-    /// What apps wrote to the disks of an older Linux comes to the one that lasts
-    /// (os/brought.rs). `room`: the bytes the Mac can still give. `Brought`.
-    Bring {
-        disks: Vec<String>,
-        room: u64,
-    },
-    /// This app, which does not run, has the other folder that is here of it.
-    Other(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -100,7 +92,14 @@ fn the_apps_disk_is_where_the_apps_are() {
     let image = include_str!("../../../macos/linux/image.sh");
     let user = super::BASE.strip_prefix("/var/lib/").unwrap();
     assert!(image.contains(&format!("\nuser={user}\n")));
-    assert!(image.contains("\n/dev/disk/by-id/virtio-data /var/lib/$user ext4 "));
+    let line = image
+        .lines()
+        .find(|l| l.starts_with("/dev/disk/by-id/virtio-data /var/lib/$user ext4 "));
+    let line = line.expect("the apps' disk");
+    // Nothing formats it but the agent, and only when the Mac says it is new.
+    assert!(line.contains("x-systemd.requires=apps-disk.service") && !line.contains("makefs"));
+    let helper = include_str!("../../../macos/linux/helper.swift");
+    assert!(helper.contains("\" apps-disk=new\""));
 }
 
 #[cfg(test)]

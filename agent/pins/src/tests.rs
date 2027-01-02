@@ -55,11 +55,9 @@ fn the_examples_say_what_the_page_says() {
     is(needs.next("17.7", "linux-x64", &["convert"]), "to", "18.1");
     is(needs.first("linux-x64", &[]), "to", "17.7");
 
-    let both = ["linux-2", "linux-3"];
-    is(mac.first("mac-arm64", &both), "to", "4");
-    is(mac.first("mac-arm64", &both[..1]), "to", "3");
-    is(mac.first("mac-arm64", &both[1..]), "newer reader", "4");
-    is(mac.first("mac-x64", &both), "no build", "4");
+    is(mac.first("mac-arm64", &["linux-3"]), "to", "4");
+    is(mac.first("mac-arm64", &["linux-2"]), "newer reader", "4");
+    is(mac.first("mac-x64", &["linux-3"]), "no build", "4");
 }
 
 #[test]

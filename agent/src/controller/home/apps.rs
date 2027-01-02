@@ -40,7 +40,6 @@ use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
 use crate::node::containers::tested::{no_build, system, Tested};
 use crate::node::containers::{AppLibrary, AppsDisk, ContainerApp, ContainersReport, OthersStay};
 use crate::node::tested;
-use crate::os::brought::Beside;
 use crate::util::LockExt;
 
 mod asking;
@@ -97,8 +96,6 @@ pub struct OwnHome {
     pub disks: Option<Vec<AppsDisk>>,
     /// What people brought to apps here that are gone.
     pub left: Vec<AppLibrary>,
-    /// A Mac alone: a second folder of an app, which is kept and not used.
-    pub beside: Vec<Beside>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -678,9 +675,7 @@ fn page(of: Stand<'_>) -> OwnHome {
                 // It runs as before that, and before its folder asked for more.
                 Is::Runs => why
                     .map(|why| format!("The last change was not made. {why}"))
-                    .or_else(stuck)
-                    // What all of them wait for, while they go on.
-                    .or_else(|| of.problem.clone().filter(|_| !of.server)),
+                    .or_else(stuck),
                 _ => why.or_else(stuck).or_else(|| of.problem.clone()),
             },
             id: s.id.clone(),
@@ -709,7 +704,6 @@ fn page(of: Stand<'_>) -> OwnHome {
         apps: apps.collect(),
         disks: of.disks,
         left: gone.cloned().collect(),
-        beside: of.report.beside.clone(),
         doing: of.doing,
         models: super::models::page().filter(|_| !of.server),
         computer: hostname(),

@@ -142,14 +142,6 @@ fn a_link_in_its_place_is_left_as_it_is() {
 }
 
 #[test]
-fn another_disk_connected_inside_it_is_not_emptied() {
-    let f = here();
-    let inside = format!("{}/2019", photos_at());
-    (f.0.borrow_mut().disks).insert(inside, "other".into());
-    stays(&f, &photos_at(), "Another disk is connected at");
-}
-
-#[test]
 fn what_could_not_be_deleted_says_so_and_can_be_asked_again() {
     let f = on_a_disk();
     f.0.borrow_mut().shut.insert(AT.into());
@@ -160,26 +152,4 @@ fn what_could_not_be_deleted_says_so_and_can_be_asked_again() {
     f.0.borrow_mut().shut.clear();
     delete(&f).unwrap();
     gone(&f, "again");
-}
-
-/// A Mac whose older Linux kept the apps elsewhere (os/brought.rs).
-#[test]
-fn the_other_folder_is_given_to_an_app_that_does_not_run() {
-    let f = Fake::new();
-    run(&f, &plan(&[("a", app("a", '1')), ("b", app("b", '1'))])).unwrap();
-    let why = f.runner().other("a").unwrap_err();
-    assert!(why.contains("no other folder of a here"), "{why}");
-    let beside = crate::os::brought::Beside {
-        app: "a".into(),
-        at: 1,
-        size: 2,
-    };
-    f.0.borrow_mut().beside = vec![beside.clone()];
-    assert_eq!(report(&f).beside, [beside]);
-    // It starts again with what it finds there; the other app noticed nothing.
-    let was = f.0.borrow().starts;
-    f.runner().other("a").unwrap();
-    assert_eq!(f.0.borrow().others, ["a"]);
-    assert_eq!(f.0.borrow().starts, was + 1);
-    assert_eq!(f.running().len(), 2);
 }

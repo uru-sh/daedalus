@@ -42,7 +42,26 @@ put() { mkdir -p "$over/$(dirname "$1")"; cat >"$over/$1"; }
 # it grew, the kernel stumbles over its own journal when it grows on (NOTES.md).
 put etc/fstab <<X
 LABEL=linux-system / ext4 noatime 0 0
-/dev/disk/by-id/virtio-data /var/lib/$user ext4 noatime,discard,noinit_itable,x-systemd.makefs,x-systemd.growfs 0 2
+/dev/disk/by-id/virtio-data /var/lib/$user ext4 noatime,discard,noinit_itable,x-systemd.requires=apps-disk.service,x-systemd.growfs 0 2
+X
+# A new disk gets its file system from the agent (src/os/linux/apps_disk.rs), never by
+# `x-systemd.makefs`: that one formats whatever it does not know, a damaged disk too.
+disk='dev-disk-by\x2did-virtio\x2ddata'
+put etc/systemd/system/apps-disk.service <<X
+[Unit]
+Description=The apps' disk, looked at before it is mounted
+DefaultDependencies=no
+Requires=$disk.device
+After=$disk.device
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/$service inside --disk
+X
+put "etc/systemd/system/systemd-fsck@$disk.service.d/apps-disk.conf" <<'X'
+[Unit]
+Requires=apps-disk.service
+After=apps-disk.service
 X
 # Where it cannot be repaired it is not mounted. Then the agent still starts, to
 # say so to the Mac (src/os/linux/inside.rs), in place of a shell nobody sees:
@@ -139,7 +158,7 @@ sha="$(sha256sum "$out/linux-arm64.tar.xz" | cut -d' ' -f1)"
 jq -n --arg version "$snapshot" --arg digest "sha256:$sha" \
   --argjson size "$(stat -c %s "$out/linux-arm64.tar.xz")" \
   --argjson unpacked "$(du -s --apparent-size --block-size=1 "$work/image" | cut -f1)" \
-  --arg needs "$("$agent" inside --needs)" \
-  '{$version, builds: {"mac-arm64": {$digest, $size, $unpacked}}, data: "same", needs: ($needs | split(" "))}' \
+  --arg talk "linux-$("$agent" inside --protocol)" \
+  '{$version, builds: {"mac-arm64": {$digest, $size, $unpacked}}, data: "same", needs: [$talk]}' \
   >"$out/pin.json"
 cat "$out/pin.json"

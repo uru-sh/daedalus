@@ -11,7 +11,6 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown as Close, TcpStream};
 use std::os::fd::FromRawFd;
 use std::os::unix::net::UnixStream;
-use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,14 +18,13 @@ use anyhow::{bail, Context, Result};
 use daedalus_plan::document::MODELS;
 use serde_json::Value;
 
-use super::brought;
-use super::containers::{tool, Door, Podman, HOME};
+use super::apps_disk;
+use super::containers::{tool, Door, Podman};
 use crate::net::Sock;
 use crate::node::containers::calls::{
     Call, Hello, CALLS, COMES, DAMAGED, DOOR, LONGEST, NOT, PROTOCOL, WAITS,
 };
 use crate::node::containers::{Machine, BASE, PORTS};
-use crate::os::mac_linux;
 use crate::telemetry::parse::linux_sys::mountinfo;
 use crate::util::{LockExt, Shutdown};
 
@@ -37,9 +35,13 @@ pub fn run(args: &[String]) -> Result<()> {
     match args {
         [] => {}
         // For the script that makes the image.
-        [a] if a == "--needs" => {
-            println!("{}", mac_linux::needs().join(" "));
+        [a] if a == "--protocol" => {
+            println!("{PROTOCOL}");
             return Ok(());
+        }
+        // Before the apps' disk is mounted.
+        [a] if a == "--disk" => {
+            return apps_disk::ready().map_err(|why| anyhow::anyhow!("the apps' disk: {why}"))
         }
         _ => bail!("usage: daedalus-agent inside (the small Linux of a Mac runs it)"),
     }
@@ -223,10 +225,7 @@ fn done(call: Call, gone: Shutdown) -> Result<Value, String> {
         }),
         Call::Time { ms } => set_time(ms),
         Call::Stop => stop(&mut p),
-        Call::Setup => {
-            brought::store_of_another_name(Path::new(HOME))?;
-            value(p.setup()?)
-        }
+        Call::Setup => value(p.setup()?),
         Call::Ready => value(p.ready()?),
         Call::Podman { args, env, limit } => value(p.podman(&args, env.as_deref(), limit)?),
         Call::HostId(inside) => value(p.host_id(inside)?),
@@ -240,8 +239,6 @@ fn done(call: Call, gone: Shutdown) -> Result<Value, String> {
         Call::Written => value(p.written()?),
         Call::Folders(wanted) => folders(&wanted),
         Call::Rest => value(p.rest()?),
-        Call::Bring { disks, room } => value(brought::bring(&disks, room, BASE)?),
-        Call::Other(app) => value(brought::other(Path::new(BASE), &app)?),
     }
 }
 

@@ -44,7 +44,6 @@
 //! | `containers.switch` | `{on}`       | null; `allow.set` of `apps`                  |
 //! | `containers.plan` | `{plan, apply}` | its ID in the report's `last`; the plan checked, or run (root) |
 //! | `containers.undo` | an app          | its ID; it runs as it did before (root)        |
-//! | `containers.other` | an app         | its ID; it has its other folder (a Mac, root)  |
 //! | `containers.update` | `{app}`       | its ID; an app on its newer tested version (the operator) |
 //! | `containers.remove` | —             | null; apps off and all they kept gone (root) |
 //! | `containers.app` | `{app, data}`  | its ID; an app gone, `data` whether what it kept too; null only says what would go |
@@ -133,7 +132,6 @@ methods! {
         "containers.switch" => ContainersSwitch(SwitchParams),
         "containers.plan" => ContainersPlan(Box<PlanParams>),
         "containers.undo" => ContainersUndo(UndoParams),
-        "containers.other" => ContainersOther(AppParams),
         "containers.update" => ContainersUpdate(AppParams),
         "containers.remove" => ContainersRemove,
         "containers.app" => ContainersApp(crate::node::containers::RemoveAsk),

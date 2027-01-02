@@ -34,7 +34,6 @@ use super::state::{nothing, State};
 use super::tested::{self, Tested};
 use super::{AppsMemory, Carry, Resized};
 use crate::node::checks::{self, Layer};
-use crate::os::brought::Beside;
 use crate::os::Disk;
 use daedalus_pins::List;
 use daedalus_plan::document::{
@@ -91,14 +90,6 @@ pub trait Machine {
     /// The same where a folder is that a person picked, or Daedalus's own.
     fn free_at(&mut self, path: &str) -> Option<u64> {
         self.space_at(path).map(|(free, _)| free)
-    }
-    /// The apps that have a second folder here (os/brought.rs): a Mac's alone.
-    fn beside(&mut self) -> Vec<Beside> {
-        Vec::new()
-    }
-    /// This app, which does not run, has the other one from now on.
-    fn other(&mut self, _app: &str) -> Result<(), String> {
-        Err("There is no other folder of it here.".into())
     }
     /// What there is to download of an image.
     fn layers(&mut self, image: &str, architecture: &str) -> Result<Vec<Layer>, String> {

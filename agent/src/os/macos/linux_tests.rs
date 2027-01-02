@@ -44,41 +44,23 @@ fn a_new_image_that_does_not_come_up_goes_back_and_is_not_tried_again() {
     assert_eq!(i.previous.as_deref(), Some("four"));
 }
 
-/// What apps wrote under one of those was lost at its next start, or is not found
-/// again: it is no way back, and another comes before anything starts.
+/// The list an agent is built with has a Linux it can talk to; a word it does
+/// not know, and an image for another processor, are left alone.
 #[test]
-fn a_linux_that_loses_what_apps_keep_is_never_started_again() {
-    let v3 = "a39ca94155d95f0418a82495f8fcdbdd4e4b417bf78d4df3d170de8fb7cfcd6b";
-    let mut i = Images::default();
-    assert!(i.take(v3));
-    i.works = true;
-    assert!(i.take("four") && !i.back());
-    assert_eq!(i.current.as_deref(), Some("four"));
-
-    let dir = std::env::temp_dir().join(format!("daedalus-loses-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("images").join(v3)).unwrap();
-    let linux = Linux { dir: dir.clone() };
-    let mut here = Images::default();
-    here.take(v3);
-    linux.write("image.json", &here).unwrap();
-    // Not to remove the apps either: what they keep is brought over first.
-    for stays in [true, false] {
-        assert_ne!(linux.image(stays, &|| true), Ok(here.clone()));
-    }
-    std::fs::remove_dir_all(&dir).unwrap();
-}
-
-/// What the list says of it is enough to bring it. That it is one this agent starts
-/// is tried before a release, on the image itself (macos/linux/restarts.sh).
-#[test]
-fn the_list_says_all_of_the_linux() {
-    let mut ours = tested::built_in().things["mac-linux"].now.clone();
+fn the_list_has_a_linux_for_this_agent() {
+    let text = include_bytes!("../../../../nix/tested/list.json");
+    let mut list = List::read(text).unwrap();
+    let ours = listed(&[&list], None).expect("make a new image and put it on the list");
     let (url, build) = parts(&ours).unwrap();
     assert!(url.starts_with("https://") && build.unpacked.is_some());
-    ours.needs = vec!["linux-99".into()];
-    assert_eq!(parts(&ours), Err(NONE.into()));
-    ours.builds.clear();
-    assert!(parts(&ours).is_err());
+    // A later one that talks another way: the one before it still serves.
+    let linux = list.things.get_mut("mac-linux").unwrap();
+    linux.before = vec![linux.now.clone()];
+    linux.now.needs = vec!["linux-99".into()];
+    linux.now.version = "99".into();
+    assert_eq!(listed(&[&list], None), Some(ours));
+    list.things.get_mut("mac-linux").unwrap().before.clear();
+    assert_eq!(listed(&[&list], None), None);
 }
 
 /// Newer than any list, or not known to one: it goes on running.
@@ -91,7 +73,7 @@ fn the_linux_that_is_here_stays_when_no_list_has_a_newer_one() {
     let mut here = Images::default();
     here.take(&sha);
     linux.write("image.json", &here).unwrap();
-    let mut release = tested::built_in().things["mac-linux"].now.clone();
+    let mut release = listed(&lists(), None).unwrap();
     release.version = "99".into();
     let file = format!("images/{sha}/release.json");
     linux.write(&file, &release).unwrap();

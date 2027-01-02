@@ -127,9 +127,6 @@ pub(super) fn handle(
             changes(peer)?;
             containers_say(shared, crate::node::containers::Ask::Update(p.app))
         }
-        R::ContainersOther(p) => {
-            containers_ask(shared, peer, crate::node::containers::Ask::Other(p.app))
-        }
         R::ContainersRemove => containers_remove(shared, peer),
         R::ContainersApp(p) => {
             containers_here(shared)?;

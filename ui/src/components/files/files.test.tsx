@@ -44,6 +44,7 @@ const question = (s: Sample, brings = PHOTOS) =>
 describe('where the files go', () => {
   it('is asked only where there is something to choose', () => {
     expect(question(of('a Mac'))).toBe('')
+    expect(question({ ...of('a Mac'), libraries: [] })).toBe('')
     expect(question(of('an older one, which does not say its disks'))).toBe('')
     expect(question(two, [])).toBe('')
     expect(question(two)).toContain('Where the files go')
@@ -183,7 +184,7 @@ describe('a second folder of an app', () => {
   })
   it('says which one comes where there are several', () => {
     const html = said([wiki, { ...wiki, at: wiki.at + 86_400, size: 5 * 1024 ** 2 }])
-    expect(html.indexOf('5 MB')).toBeLessThan(html.indexOf('180 MB'))
+    expect(html).toMatch(/5\.0 MB.*180 MB/s)
     expect(html).toContain('with the newest of these')
   })
 })

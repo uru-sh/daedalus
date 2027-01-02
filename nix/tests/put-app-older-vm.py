@@ -21,9 +21,18 @@ with subtest("the older computer has it, and the home wrote that down"):
     lives_there()
 
 with subtest("an app it cannot hold back from the internet is not put there, and it says why"):
-    did = value("apps.put", {"app": "memos", "computer": ID, "values": {}})
-    assert not did["ok"] and "needs no internet" in did["reason"], did
-    assert "Update Daedalus there" in did["reason"], did
+    assert value("apps.put", {"app": "memos", "computer": ID, "values": {}})["ok"]
+
+    def refused(_):
+        its = [r for r in value("apps.placed") if r["app"] == "memos"]
+        return bool(its) and its[0]["is"] == "stuck" and its[0]
+    retry(refused, timeout_seconds=60)
+    why = json.dumps(refused(None))
+    assert "needs no internet" in why and "Update Daedalus there" in why, why
+    assert there() == NAMES, there()
+    did = value("apps.take_off", {"app": "memos", "delete": True})
+    assert did["ok"], did
+    retry(lambda _: list(table().values()) == [HERE], timeout_seconds=60)
     lives_there()
 
 with subtest("it is updated: the app goes on, with what it kept"):

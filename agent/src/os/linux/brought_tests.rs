@@ -114,6 +114,7 @@ fn cut_anywhere_it_goes_on() {
     let half = h.p.base.join("brought/left-1.new/notes/data");
     std::fs::create_dir_all(&half).unwrap();
     std::fs::write(half.join("one"), "fi").unwrap();
+    std::fs::write(half.join("stray"), "of another try").unwrap();
     assert_eq!(h.step("left-1", "a"), Ok(Step::Copied));
     assert_eq!(h.text_of("notes/data/one"), "first");
 

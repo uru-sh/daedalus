@@ -2,8 +2,10 @@ import type { StatusDocument, Telemetry } from '../../host/controller/generated'
 import { called } from '../../lib/agent/updates'
 import type { NodeClaudeData } from '../../lib/dashboard/node-claude'
 import type { NodeSystemData } from '../../lib/dashboard/node-system'
+import type { DevicePart, DeviceTab } from '../../lib/devices'
 import { bytes, cpuName, since } from '../../lib/format'
 import type { NodeRow } from '../../lib/repo/nodes'
+import { either } from '../../look/on'
 import type { Here } from '../this-computer/use-computer'
 import type { DotState } from '../viz'
 
@@ -82,10 +84,29 @@ export const disksOf = (t: Telemetry) => t.disks.filter((x) => (x.total_bytes ??
 /** With less than this left nothing can be written: the agent's own line (node/checks). */
 const FULL = 100e6
 
-export type Standing = { dot: DotState; words: string; sub?: string }
+export type Standing = {
+  dot: DotState
+  words: string
+  sub?: string
+  /** Where its page shows what the words name. */
+  at?: { tab: DeviceTab; part?: DevicePart }
+}
 
 /** Turned away: how it was last seen says nothing of how it is. */
 export const ENDED: Standing = { dot: 'off', words: 'Its access has ended' }
+
+const STORAGE = { tab: 'machine', part: 'storage' } as const
+
+/** "Print Spooler and one more have stopped". */
+export function stopped(services: readonly { name: string; display: string | null }[]): string {
+  const first = services[0]?.display ?? services[0]?.name ?? 'A program'
+  const more = services.length - 1
+  if (more <= 0) return `${first} has stopped`
+  return either(
+    `${String(services.length)} programs have stopped`,
+    `${first} and ${more === 1 ? 'one' : String(more)} more have stopped`,
+  )
+}
 
 /** How the computer is, in one sentence: the thing to act on first. */
 export function standing({ d, here }: Pick<View, 'd' | 'here'>): Standing {
@@ -108,30 +129,41 @@ export function standing({ d, here }: Pick<View, 'd' | 'here'>): Standing {
       dot: 'bad',
       words: `${none.name ?? none.mount} is full`,
       sub: 'Make room on it, and everything goes on by itself.',
+      at: STORAGE,
     }
   if (s.hold_error !== null)
-    return { dot: 'bad', words: `${it} cannot be kept awake`, sub: s.hold_error }
+    return {
+      dot: 'bad',
+      words: `${it} cannot be kept awake`,
+      sub: s.hold_error,
+      at: { tab: 'settings' },
+    }
   if (s.rolled_back !== null && s.update_ready === s.rolled_back.version)
     return {
       dot: 'warn',
       words: `The update to ${called(s.rolled_back.version, s)} did not start well`,
+      at: { tab: 'settings' },
     }
   if (t !== null && t.services.length > 0)
-    return {
-      dot: 'bad',
-      words:
-        t.services.length === 1
-          ? `${t.services[0]?.display ?? t.services[0]?.name ?? 'A program'} has stopped`
-          : `${String(t.services.length)} programs have stopped`,
-    }
+    return { dot: 'bad', words: stopped(t.services), at: { tab: 'machine', part: 'health' } }
   if (full !== undefined)
-    return { dot: 'warn', words: `${full.name ?? full.mount} has ${bytes(full.free_bytes)} left` }
-  if (s.restart_pending) return { dot: 'run', words: 'Daedalus is updating here' }
+    return {
+      dot: 'warn',
+      words: `${full.name ?? full.mount} has ${bytes(full.free_bytes)} left`,
+      at: STORAGE,
+    }
+  if (s.restart_pending)
+    return { dot: 'run', words: 'Daedalus is updating here', at: { tab: 'settings' } }
   if (t?.updates?.reboot_pending === true)
-    return { dot: 'warn', words: 'A restart is needed to finish its updates' }
+    return {
+      dot: 'warn',
+      words: 'A restart is needed to finish its updates',
+      at: { tab: 'machine', part: 'software' },
+    }
   if (here === null && s.allow?.switches?.some((x) => x.entry === 'state' && !x.on))
     return { dot: 'ok', words: 'It is connected', sub: 'It does not show how it is doing.' }
-  return { dot: 'ok', words: `${it} is fine` }
+  const sub = s.old_name === undefined ? {} : { sub: s.old_name }
+  return { dot: 'ok', words: `${it} is fine`, ...sub }
 }
 
 /** "Apple M3 Pro, 18 GB, macOS 26.2": what it is, in one line. */

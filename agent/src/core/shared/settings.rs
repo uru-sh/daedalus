@@ -204,8 +204,9 @@ fn refused_error(entry: Offer, what: &str) -> ApiError {
         ErrorCode::Refused,
         format!(
             "{what}: not allowed on this computer. Its owner can switch on \"{}\" there: in the \
-             Daedalus app under This computer, or with `daedalus-agent allow on {entry}`",
-            entry.label()
+             Daedalus app under This computer, or with `{} allow on {entry}`",
+            entry.label(),
+            crate::called::mine().service
         ),
     )
 }

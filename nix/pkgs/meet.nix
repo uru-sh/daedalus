@@ -15,6 +15,7 @@ rustPlatform.buildRustPackage {
       (agent + "/core/src")
       (agent + "/meet/Cargo.toml")
       (agent + "/meet/src")
+      (agent + "/names")
     ];
   };
   sourceRoot = "source/meet";

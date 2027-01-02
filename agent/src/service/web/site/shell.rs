@@ -17,13 +17,16 @@ use super::super::machines::call;
 use super::super::nodes::{machine_nodes_entry, rows};
 use super::super::operations::{ignored, output, Context, OpError, Reply};
 use super::super::reports::stringify;
-use super::{engine_override_entry, site_entry, theme_entry, Boxed};
+use super::{engine_override_entry, site_entry, theme_entry, timezone, Boxed};
 use crate::api::wire::{ApiRequest, NodeGet, NodeId};
 use daedalus_deploy::ojson::OJson as J;
 use serde_json::{value::RawValue, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
+
+mod text;
+use text::shell_text;
 
 const MANIFESTS: &str = include_str!("modules-manifest.json");
 /// `STALE_MS` (host/providers/read.ts): a providers document older is not current.
@@ -138,23 +141,23 @@ pub(in crate::service::web) fn active_modules_entry(ctx: &Context, input: Value)
 }
 
 /// `shell.shell` (`fetchShell`): `{ theme, modules, site, engineOverride,
-/// computer }`, the last this computer's own name.
+/// computer, timezone }`: this computer's own name, and the zone of its home.
 pub(in crate::service::web) fn shell_entry(ctx: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         ignored(input);
-        let (theme, modules, site, engine) = tokio::join!(
+        let (theme, modules, site, engine, timezone) = tokio::join!(
             theme_entry(ctx, Value::Null),
             active_modules(ctx),
             site_entry(ctx, Value::Null),
             engine_override_entry(ctx, Value::Null),
+            timezone(),
         );
-        raw(format!(
-            "{{\"theme\":{},\"modules\":{},\"site\":{},\"engineOverride\":{},\"computer\":{}}}",
+        raw(shell_text(
             theme?.get(),
-            J::Array(modules).compact(),
+            modules,
             site?.get(),
             engine?.get(),
-            Value::String(crate::core::facts::hostname())
+            timezone,
         ))
     })
 }

@@ -41,8 +41,8 @@ mod systemd;
 mod windows;
 
 pub use launchd::{
-    launchctl_says_gone, launchd_label, launchd_plist, launchd_plist_as, loaded_jobs,
-    macos_session_line, parse_launchctl_list, parse_launchctl_print,
+    launchctl_says_gone, launchd_label, launchd_label_of, launchd_plist, launchd_plist_as,
+    loaded_jobs, macos_session_line, parse_launchctl_list, parse_launchctl_print,
 };
 pub use line_filter::LineFilter;
 pub use proc::{

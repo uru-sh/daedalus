@@ -94,10 +94,7 @@ impl Known {
     pub fn here() -> Self {
         Self {
             pid: Some(std::process::id()),
-            services: crate::os::inventory::OURS
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            services: crate::os::inventory::ours().into_iter().collect(),
             site: None,
         }
     }

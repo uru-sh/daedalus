@@ -1,5 +1,6 @@
 import { CAPTION, FOOT } from '@daedalus/ui/components/tokens'
 import { Board } from '@daedalus/ui/components/viz'
+import { either } from '@daedalus/ui/look/on'
 import { useEffect, useRef } from 'react'
 import type { PlayerLine } from './analysis'
 import type { AoeGame } from './read'
@@ -90,9 +91,15 @@ export function EconomyBoard({ game }: { game: AoeGame }) {
       title="Economy"
       span={6}
       aside={
-        <span className="flex gap-3">
+        <span className={either('flex gap-3', 'flex min-w-0 flex-wrap gap-x-3')}>
           {a.players.map((p) => (
-            <span key={p.number} className="inline-flex items-center gap-1.5">
+            <span
+              key={p.number}
+              className={either(
+                'inline-flex items-center gap-1.5',
+                'inline-flex min-w-0 items-center gap-1.5 wrap-anywhere',
+              )}
+            >
               <Dot p={p} />
               {p.name}
             </span>
@@ -159,7 +166,13 @@ export function MapBoard({ game }: { game: AoeGame }) {
       span={6}
       aside={`${String(width)} × ${String(height)}, ${String(sites.length)} buildings placed`}
     >
-      <canvas ref={ref} className="block h-auto w-full rounded-lg bg-black ring-1 ring-hairline" />
+      <canvas
+        ref={ref}
+        className={either(
+          'block h-auto w-full rounded-lg bg-black ring-1 ring-hairline',
+          'block h-auto w-full',
+        )}
+      />
       <p className={FOOT}>
         The terrain the game generated, and a square wherever a player placed a building, in their
         colour. Both players' placements are in the recording, so this shows where the opponent

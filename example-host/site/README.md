@@ -12,6 +12,7 @@ next write and no longer.
 | `apps.json` | The app registry — one entry per self-hosted app, exported from daedalus's database by an Apply. |
 | `daedalus.json` | Provenance: which engine wrote this directory, when, and on whose say-so. |
 | `README.md` | This file. |
+| `pictures/` | Pictures in dots of the apps that have no folder of their own: `<app>.dots.txt`, 32 lines of 32, and `<app>.small.dots.txt`, 20 of 20. Hand-written. |
 | `vault/` | The box's own secrets, sops-encrypted: `cloudflare-api-token.sops` and `github-app.sops`. |
 | `.sops.yaml` | Who can decrypt `vault/`. Hand-written, once; daedalus reads it to encrypt and never writes it. |
 

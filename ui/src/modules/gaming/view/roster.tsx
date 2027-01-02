@@ -12,6 +12,8 @@ import { Chip } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import { DASH } from '../../../lib/format'
 import { useShown } from '../../../lib/shown'
+import { NOTED } from '../../../look/catalog/quiet'
+import { either } from '../../../look/on'
 import { addPlayerFn, removePlayerFn, setPlayerOpFn } from '../../../server/players'
 import type { GamingData } from '../data'
 
@@ -33,10 +35,16 @@ const GRID = cn(
   '@max-[44rem]/table:grid-cols-[minmax(0,1fr)_2.5rem_5.5rem] @max-[44rem]/table:gap-x-3',
 )
 const HIDE_NARROW = '@max-[44rem]/table:hidden'
-const HEAD = 'size-8 flex-none rounded-md [image-rendering:pixelated]'
+const HEAD = either(
+  'size-8 flex-none rounded-md [image-rendering:pixelated]',
+  'size-8 flex-none [image-rendering:pixelated]',
+)
 const HEAD_BLANK = cn(
   HEAD,
-  'grid place-items-center bg-lifted text-ui font-semibold text-muted-foreground',
+  either(
+    'grid place-items-center bg-lifted text-ui font-semibold text-muted-foreground',
+    'grid place-items-center font-light text-[28px] text-foreground leading-8',
+  ),
 )
 const INPUT = 'w-[13rem] min-w-0 max-rail:flex-1'
 
@@ -105,7 +113,7 @@ function PlayerRow({ r, historyUnavailable }: { r: Row; historyUnavailable: bool
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn(CELL_NAME, removing && 'line-through')}>{r.name}</span>
             {r.state === 'adding' && <Chip tone="info">Joins after Apply</Chip>}
-            {removing && <Chip tone="warn">Leaves after Apply</Chip>}
+            {removing && <Chip tone={NOTED}>Leaves after Apply</Chip>}
             {r.opPending && !removing && (
               <Chip tone="info">
                 {r.op ? 'Runs it after Apply' : 'No longer runs it after Apply'}

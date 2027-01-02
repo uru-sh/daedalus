@@ -32,22 +32,39 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
 use super::bundle;
+use crate::called::{both, mine, Called, NEW, OLD};
 use crate::core::config::{self, Config};
 use crate::core::paths;
 
-pub const DAEMON_LABEL: &str = daedalus_names::MAC_SERVICE;
-pub const TRAY_LABEL: &str = daedalus_names::MAC_APP;
+/// The window's job, and Apple's name for the app.
+pub fn tray_label() -> &'static str {
+    mine().mac_app
+}
 
 pub fn daemon_plist() -> PathBuf {
-    PathBuf::from(format!("/Library/LaunchDaemons/{DAEMON_LABEL}.plist"))
+    daemon_plist_of(mine())
+}
+
+pub(super) fn daemon_plist_of(c: &Called) -> PathBuf {
+    PathBuf::from(format!("/Library/LaunchDaemons/{}.plist", c.mac_service))
+}
+
+pub(super) fn daemon_target(c: &Called) -> String {
+    format!("system/{}", c.mac_service)
 }
 
 pub fn tray_plist() -> PathBuf {
-    PathBuf::from(format!("/Library/LaunchAgents/{TRAY_LABEL}.plist"))
+    tray_plist_of(mine())
 }
 
-/// The terminal's `daedalus-agent`.
-const CLI_LINK: &str = "/usr/local/bin/daedalus-agent";
+pub(super) fn tray_plist_of(c: &Called) -> PathBuf {
+    PathBuf::from(format!("/Library/LaunchAgents/{}.plist", c.mac_app))
+}
+
+/// The terminal's command.
+pub(super) fn cli_link(c: &Called) -> PathBuf {
+    Path::new("/usr/local/bin").join(c.service)
+}
 
 /// The oldest macOS the app runs on (Info.plist's LSMinimumSystemVersion):
 /// Ventura, whose Login Items lists legacy jobs by their app.
@@ -63,6 +80,9 @@ pub fn run_service() -> Result<()> {
     let stop = Shutdown::new();
     let relay = stop.clone();
     super::on_interrupt(move || relay.stop());
+    if !crate::service::my_turn(&stop) {
+        return Ok(());
+    }
     if is_root() {
         converge_permissions();
         // A moment later, once agent_main has opened the log, so the
@@ -89,7 +109,8 @@ fn launchctl(args: &[&str]) -> Result<()> {
 /// A job's plist. `log` takes its stdout and stderr; the menu bar app has
 /// none: it logs into its user's own directory (session.rs), and a fixed
 /// path here would be one file every user's menu bar app shares.
-fn plist(label: &str, program: &Path, args: &[&str], log: Option<&Path>, agent: bool) -> String {
+fn plist(c: &Called, program: &Path, args: &[&str], log: Option<&Path>, agent: bool) -> String {
+    let label = if agent { c.mac_app } else { c.mac_service };
     let mut argv = format!("      <string>{}</string>\n", program.display());
     for a in args {
         argv.push_str(&format!("      <string>{a}</string>\n"));
@@ -133,7 +154,7 @@ fn plist(label: &str, program: &Path, args: &[&str], log: Option<&Path>, agent: 
 {session}{log}  </dict>
 </plist>
 "#,
-        app = bundle::BUNDLE_ID,
+        app = c.mac_app,
     )
 }
 
@@ -170,12 +191,13 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
     if !is_root() {
         bail!("install needs root: open Daedalus Agent.app, or run it with sudo");
     }
-    crate::remove::begin_install(None)?;
     require_macos()?;
     let source = bundle::running_app().context(
-        "install runs from Daedalus Agent.app (open the app, or use install.sh): \
+        "install runs from inside the app (open it, or use install.sh): \
          this binary is not inside one",
     )?;
+    crate::service::may_install()?;
+    crate::remove::begin_install(None)?;
     let sudo = sudo_user()?;
     let app = opts.installer_uid.map(|uid| (uid, account_of_uid(uid)));
     let operator = operator_for(
@@ -185,7 +207,7 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
         installer_uid(),
         opts.replace_operator,
     )?;
-    ensure_home()?;
+    ensure_home(&bundle::home())?;
 
     let slot = bundle::slot();
     let fresh = std::fs::canonicalize(bundle::canonical()).ok() != Some(source.clone());
@@ -200,9 +222,9 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
     // Everything that runs stops before the bundle moves, the menu bar app
     // first; both start again below.
     if let Some(uid) = console_uid().filter(|u| *u != 0) {
-        let _ = launchctl(&["bootout", &format!("gui/{uid}/{TRAY_LABEL}")]);
+        let _ = launchctl(&["bootout", &format!("gui/{uid}/{}", tray_label())]);
     }
-    let _ = launchctl(&["bootout", &format!("system/{DAEMON_LABEL}")]);
+    let _ = launchctl(&["bootout", &daemon_target(mine())]);
     if fresh {
         if let Err(e) = slot.swap_in() {
             // Nothing moved: what was installed starts again as it was.
@@ -229,7 +251,7 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
     if state.probation.take().is_some() {
         state.save();
     }
-    link_cli();
+    link_cli(mine());
 
     std::fs::create_dir_all(paths::log_dir()).context("creating the log directory")?;
     let path = config::write_for_install(cfg)?;
@@ -246,29 +268,15 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
         None => println!("no user named: the operator recorded before stays, or root alone"),
     }
 
-    let canonical = bundle::canonical();
-    crate::util::write_atomic(
-        &daemon_plist(),
-        plist(
-            DAEMON_LABEL,
-            &bundle::service_exe(&canonical),
-            &["run"],
-            Some(&paths::log_dir().join("launchd.log")),
-            false,
-        )
-        .as_bytes(),
-        crate::util::Access::Mode(0o644),
-    )
-    .context("writing the daemon's plist")?;
-    crate::util::write_atomic(
-        &tray_plist(),
-        plist(TRAY_LABEL, &bundle::tray_exe(&canonical), &[], None, true).as_bytes(),
-        crate::util::Access::Mode(0o644),
-    )
-    .context("writing the tray's plist")?;
+    let logs = match mine().is_new() {
+        true => bundle::home(),
+        false => paths::log_dir(),
+    };
+    write_service_job(mine(), &logs)?;
+    write_window_job(mine())?;
     converge_permissions();
     launchctl(&["bootstrap", "system", &daemon_plist().to_string_lossy()])?;
-    println!("service {DAEMON_LABEL} registered and started");
+    println!("service {} registered and started", mine().mac_service);
     match console_uid().filter(|u| *u != 0) {
         Some(uid) => match launchctl(&[
             "bootstrap",
@@ -283,8 +291,33 @@ pub fn install_with(cfg: &Config, opts: &Options) -> Result<()> {
     Ok(())
 }
 
+/// The service's job, not started. What it says before its own log is open goes
+/// to `launchd.log` in `logs`: the new one's is beside its app, because it starts
+/// before the data has its new place.
+pub(super) fn write_service_job(c: &Called, logs: &Path) -> Result<()> {
+    let exe = bundle::service_exe(&bundle::canonical_of(c));
+    let log = logs.join("launchd.log");
+    let text = plist(c, &exe, &["run"], Some(&log), false);
+    crate::util::write_atomic(
+        &daemon_plist_of(c),
+        text.as_bytes(),
+        crate::util::Access::Mode(0o644),
+    )
+    .context("writing the daemon's plist")
+}
+
+pub(super) fn write_window_job(c: &Called) -> Result<()> {
+    let exe = bundle::tray_exe(&bundle::canonical_of(c));
+    crate::util::write_atomic(
+        &tray_plist_of(c),
+        plist(c, &exe, &[], None, true).as_bytes(),
+        crate::util::Access::Mode(0o644),
+    )
+    .context("writing the tray's plist")
+}
+
 /// This build's version, as releases are compared (no build metadata).
-fn crate_version() -> semver::Version {
+pub(super) fn crate_version() -> semver::Version {
     let v = semver::Version::parse(crate::VERSION).expect("the version is semver");
     semver::Version {
         build: semver::BuildMetadata::EMPTY,
@@ -309,8 +342,7 @@ fn require_macos() -> Result<()> {
 /// The canonical bundle's folder: root's own, closed to writers, in a
 /// parent root owns and no one else can write (bundle.rs). Made when
 /// absent; its mode set when root owns it; refused otherwise.
-fn ensure_home() -> Result<()> {
-    let home = bundle::home();
+pub(super) fn ensure_home(home: &Path) -> Result<()> {
     for dir in home.ancestors().skip(1).filter(|p| p != &Path::new("/")) {
         let m = std::fs::metadata(dir).with_context(|| format!("reading {}", dir.display()))?;
         if m.uid() != 0 || m.mode() & 0o022 != 0 {
@@ -320,31 +352,37 @@ fn ensure_home() -> Result<()> {
             );
         }
     }
-    match std::fs::symlink_metadata(&home) {
+    // Where a move went back, the old folder is a link of ours to the new one.
+    let new = super::data_of(&NEW);
+    let ours =
+        both() && home == super::data_of(&OLD) && crate::core::moving::our_link(home, &new, 0);
+    match std::fs::symlink_metadata(home) {
+        Ok(_) if ours => {}
         Ok(m) if m.is_dir() && m.uid() == 0 => {}
         Ok(_) => bail!("{} is not a directory of root's", home.display()),
         Err(_) => {
-            std::fs::create_dir(&home).with_context(|| format!("creating {}", home.display()))?
+            std::fs::create_dir(home).with_context(|| format!("creating {}", home.display()))?
         }
     }
-    std::fs::set_permissions(&home, std::fs::Permissions::from_mode(0o755))
+    std::fs::set_permissions(home, std::fs::Permissions::from_mode(0o755))
         .with_context(|| format!("setting {}'s mode", home.display()))
 }
 
-/// `daedalus-agent` in /usr/local/bin, a link to the canonical service.
-fn link_cli() {
+/// The command in /usr/local/bin, a link to the canonical service.
+pub(super) fn link_cli(c: &Called) {
     let target = bundle::service_exe(&bundle::canonical());
-    let link = Path::new(CLI_LINK);
+    let link = cli_link(c);
     let placed = (|| -> std::io::Result<()> {
         std::fs::create_dir_all(link.parent().expect("a directory"))?;
         let tmp = link.with_extension("new");
         let _ = std::fs::remove_file(&tmp);
         std::os::unix::fs::symlink(&target, &tmp)?;
-        std::fs::rename(&tmp, link)
+        std::fs::rename(&tmp, &link)
     })();
     if let Err(e) = placed {
         println!(
-            "{CLI_LINK} not linked ({e}); the command is {}",
+            "{} not linked ({e}); the command is {}",
+            link.display(),
             target.display()
         );
     }
@@ -412,7 +450,7 @@ pub fn restart_desktop_side() {
     let Some(uid) = console_uid().filter(|u| *u != 0) else {
         return;
     };
-    let target = format!("gui/{uid}/{TRAY_LABEL}");
+    let target = format!("gui/{uid}/{}", tray_label());
     match launchctl_timeout(&["kickstart", "-k", &target], 10) {
         Ok(_) => tracing::info!(uid, "menu bar app restarted on the new version"),
         Err(e) => tracing::warn!(uid, error = %e, "menu bar app not restarted"),
@@ -445,7 +483,8 @@ pub fn start_tray(uid: u32) -> Result<bool> {
         bail!("{} is not installed", tray_plist().display());
     }
     let domain = format!("gui/{uid}");
-    let target = format!("{domain}/{TRAY_LABEL}");
+    let target = format!("{domain}/{}", tray_label());
+
     let running = launchctl_timeout(&["print", &target], 5)
         .map(|text| text.lines().any(|l| l.trim().starts_with("pid = ")))
         .unwrap_or(false);
@@ -606,6 +645,7 @@ fn installer_uid_at(path: &Path) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::called::{NEW, OLD};
 
     #[test]
     fn the_installer_is_read_from_its_record() {
@@ -669,9 +709,9 @@ mod tests {
 
     #[test]
     fn both_jobs_run_from_the_bundle_and_name_the_app() {
-        let app = bundle::canonical();
+        let app = bundle::canonical_of(&OLD);
         let daemon = plist(
-            DAEMON_LABEL,
+            &OLD,
             &bundle::service_exe(&app),
             &["run"],
             Some(Path::new("/l")),
@@ -683,12 +723,17 @@ mod tests {
         assert!(daemon.contains(
             "<key>AssociatedBundleIdentifiers</key>\n    <array>\n      <string>me.toscanini.daedalus-agent-tray</string>"
         ));
-        let tray = plist(TRAY_LABEL, &bundle::tray_exe(&app), &[], None, true);
+        let tray = plist(&OLD, &bundle::tray_exe(&app), &[], None, true);
         assert!(daemon.contains("<key>StandardErrorPath</key>\n    <string>/l</string>"));
         // No log shared by every user's menu bar app.
         assert!(!tray.contains("StandardOutPath") && !tray.contains("/tmp/"));
         assert!(tray.contains("Daedalus Agent.app/Contents/MacOS/daedalus-agent-tray</string>"));
         assert!(tray.contains("<string>Aqua</string>"));
         assert!(!tray.contains("/Applications/"));
+        let new = bundle::service_exe(&bundle::canonical_of(&NEW));
+        let new = plist(&NEW, &new, &["run"], None, false);
+        for said in [NEW.mac_service, NEW.mac_app, "Uru.app/Contents/MacOS/uru"] {
+            assert!(new.contains(&format!("{said}</string>")), "{said}");
+        }
     }
 }

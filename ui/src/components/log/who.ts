@@ -4,10 +4,19 @@ import type { Owner } from '../../host/controller/generated'
 import { called } from '../../lib/called'
 import { type LogSource, logName } from '../../lib/log-source'
 import { runName } from '../../lib/runs'
+import { hasPicture } from '../../look/dots'
+import { pictureOf } from '../../look/mark'
 import { useRuns } from '../server/reads'
 
 /** Whose log it is, as a person calls it. */
 export type LogOwner = { name: string; owner: Owner | null; icon: LucideIcon }
+
+/** Whose picture stands before it: what is in no list of what runs can still be one we drew. */
+export function pictured({ name, owner }: LogOwner, s: LogSource): Owner | null {
+  if (owner !== null || 'home' in s) return owner
+  const id = logName(s).replace(/^podman-|\.service$/g, '')
+  return hasPicture(pictureOf(id)) ? { kind: 'module', id, name } : null
+}
 
 const iconOf = (s: LogSource): LucideIcon =>
   'home' in s

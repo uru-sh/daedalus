@@ -4,17 +4,25 @@ import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/aler
 import type { VersionUpdateStatus } from '../../../host/update-status'
 import { cn } from '../../../lib/cn'
 import { REBOOT_REQUIRED } from '../../../lib/reboot-required'
+import { either } from '../../../look/on'
 
 // What the version boards share: the option rows, the confirm box, and the
 // run as drawn under the button. The version update is one
 // (`version-update`, host/update-status.ts), so a run of another target is not this tab's to
 // report. Apps › AI › T3 Code draws its run with this too.
 
-export const OPTION = cn(
-  'flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors',
-  'bg-raised hover:bg-lifted',
+export const OPTION = either(
+  'flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors bg-raised hover:bg-lifted',
+  'flex min-h-10 w-full min-w-0 cursor-pointer items-center gap-2.5 border-line border-t py-1.5 text-left max-rail:min-h-[46px] before:mr-0.5 before:size-4 before:flex-none before:rounded-full before:shadow-[inset_0_0_0_1px_var(--input)] hover:before:shadow-[inset_0_0_0_1px_var(--ink)]',
 )
-export const OPTION_ON = 'bg-lifted hover:bg-lifted'
+export const OPTION_ON = either(
+  'bg-lifted hover:bg-lifted',
+  'before:shadow-[inset_0_0_0_5px_var(--ink)] hover:before:shadow-[inset_0_0_0_5px_var(--ink)]',
+)
+export const OPTIONS = either(
+  'm-0 flex min-w-0 flex-col gap-1.5 border-0 p-0',
+  'm-0 flex min-w-0 flex-col border-0 border-line border-b p-0',
+)
 export const CONFIRM = 'rounded-2xl bg-raised px-4.5 py-3.5'
 
 /** Longer than this is a checksum, not a version. */

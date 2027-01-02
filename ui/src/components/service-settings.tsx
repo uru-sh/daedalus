@@ -1,14 +1,17 @@
-import { SettingsIcon, XIcon } from 'lucide-react'
+import { SettingsIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { called } from '../lib/called'
 import { cn } from '../lib/cn'
 import type { ModuleSwitch } from '../lib/module-switch'
 import { errorText } from '../lib/redact'
+import { Icon } from '../look/dots'
+import { LOOK } from '../look/on'
 import { fetchModuleSwitchFn } from '../server/modules'
 import { ServiceForm } from './service/settings'
 import { DIALOG_OVERLAY, DIALOG_PANEL, FOOT, NOTE } from './tokens'
 import { Button } from './ui/button'
+import { X as XIcon } from './ui/signs'
 
 // The cog on a service: one dialog that holds everything the operator may
 // move about the stack a page fronts — on or off, where each of its
@@ -52,7 +55,11 @@ export function ServiceSettingsButton({
             aria-label={`Settings of ${ids.map(called).join(', ')}`}
             title={`Settings of ${ids.map(called).join(', ')}`}
           >
-            <SettingsIcon className={size === 'xs' ? 'size-[0.95rem]' : 'size-[1.05rem]'} />
+            {LOOK ? (
+              <Icon name="settings" />
+            ) : (
+              <SettingsIcon className={size === 'xs' ? 'size-[0.95rem]' : 'size-[1.05rem]'} />
+            )}
           </Button>
         )}
       </Dialog.Trigger>

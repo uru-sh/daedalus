@@ -6,7 +6,7 @@ import time
 GB = 1 << 30
 SPARE = 64 << 20
 WHO = "uru-apps"
-AT = "/mnt/films/daedalus/shelf/films"
+AT = "/mnt/films/uru-apps/shelf/films"
 APPS = "apps"
 OWN = f"/var/lib/uru-apps/{APPS}/shelf"
 machines = []

@@ -48,7 +48,7 @@ pub fn download_and_verify(rel: &Release) -> Result<Staged> {
 /// What the service binary now in place says it is (`version_of`): the
 /// check after a swap.
 pub fn installed_version() -> Result<semver::Version> {
-    let (_, _, service) = ASSETS.first().context("no assets")?;
+    let (_, _, service) = words().assets.first().context("no assets")?;
     version_of(&install_dir()?.join(service))
 }
 
@@ -171,7 +171,7 @@ pub(super) fn retire_in(dir: &Path) {
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    for (_, _, local) in ASSETS.iter().chain(OPTIONAL_ASSETS) {
+    for (_, _, local) in words().assets.iter().chain(words().optional) {
         for name in names.iter().filter(|n| is_retired(local, n)) {
             match std::fs::remove_file(dir.join(name)) {
                 Ok(()) => tracing::info!(file = name, "retired a previous binary"),
@@ -194,8 +194,12 @@ pub fn roll_back() -> Result<()> {
 /// The service last, as in `swap_in`: cut before that, the next start of the
 /// version that did not last does the rest.
 pub(super) fn roll_back_in(dir: &Path) -> Result<()> {
-    let mut assets = OPTIONAL_ASSETS.iter().chain(ASSETS.iter().rev());
-    let service = ASSETS.first().map(|(_, _, l)| *l).context("no assets")?;
+    let mut assets = words().optional.iter().chain(words().assets.iter().rev());
+    let service = words()
+        .assets
+        .first()
+        .map(|(_, _, l)| *l)
+        .context("no assets")?;
     if !dir.join(format!("{service}.old")).exists() {
         anyhow::bail!("there is no {service}.old to go back to");
     }

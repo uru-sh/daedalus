@@ -29,7 +29,7 @@
 //! not the one there, its app waits, stopped, and the other apps run.
 
 use super::ends::{Crashes, TOO_MUCH};
-use super::render::{self, Here, Rendered, MACHINE, REVISION};
+use super::render::{self, Here, Rendered};
 use super::state::{nothing, State};
 use super::tested::{self, Tested};
 use super::{AppsMemory, Carry, Resized};
@@ -463,24 +463,46 @@ impl<M: Machine> Containers<M> {
             .map(|p| p.machine.as_str())
     }
 
+    /// The containers the program made here under its other name, gone; their
+    /// networks go in `networks`. The folders are the plan's, and stay.
+    fn renamed(&mut self, machine: &str, all: &mut Vec<Listed>) -> Result<(), String> {
+        if !crate::called::both() {
+            return Ok(());
+        }
+        let other = render::other_words();
+        let (gone, stay): (Vec<_>, _) = std::mem::take(all).into_iter().partition(|c| {
+            let name = c.names.first().map_or("", String::as_str);
+            let of = c.labels.as_ref().and_then(|l| l.get(other.machine));
+            of.is_some_and(|m| m == machine)
+                || (c.state == "storage" && name.starts_with(other.first))
+        });
+        *all = stay;
+        for name in gone.iter().filter_map(|c| c.names.first()) {
+            self.remove(name)?;
+        }
+        Ok(())
+    }
+
     fn containers(&mut self, machine: &str) -> Result<BTreeMap<String, Have>, String> {
         // `--external`: one that podman was still making when the power went.
         // It holds its name, and nothing else lists it.
         let text = self.podman(&["ps", "--all", "--external", "--format=json"])?;
         let all: Option<Vec<Listed>> =
             serde_json::from_str(&text).map_err(|e| format!("podman ps answered: {e}"))?;
+        let mut all = all.unwrap_or_default();
+        self.renamed(machine, &mut all)?;
+        let words = render::words();
         let (m, pids, crashes) = (&mut self.m, &mut self.pids, &mut self.crashes);
         let now = m.now();
         pids.clear();
         let mut new = Vec::new();
         let all = all
-            .unwrap_or_default()
             .into_iter()
             .filter_map(|c| {
                 let labels = c.labels.unwrap_or_default();
                 let name = c.names.into_iter().next()?;
-                let half_made = c.state == "storage" && name.starts_with("daedalus-");
-                let ours = half_made || labels.get(MACHINE).is_some_and(|m| m == machine);
+                let half_made = c.state == "storage" && name.starts_with(words.first);
+                let ours = half_made || labels.get(words.machine).is_some_and(|m| m == machine);
                 // Without its helper beside it nobody tells podman of its end.
                 let said = c.state == "running";
                 let running = said && m.alive(c.pid);
@@ -499,7 +521,7 @@ impl<M: Machine> Containers<M> {
                 }
                 let have = Have {
                     ours,
-                    revision: labels.get(REVISION).cloned().unwrap_or_default(),
+                    revision: labels.get(words.revision).cloned().unwrap_or_default(),
                     running,
                     lost: said && !running,
                 };
@@ -519,18 +541,19 @@ impl<M: Machine> Containers<M> {
         Ok(all.filter(|(_, c)| c.ours).map(|(name, _)| name).collect())
     }
 
-    /// Every network by name, and whether it is ours.
+    /// Every network by name, and whether it is ours. One of the other name goes.
     fn networks(&mut self, machine: &str) -> Result<BTreeMap<String, bool>, String> {
-        let all = self.listed_networks()?;
-        Ok(all
-            .into_iter()
-            .map(|n| {
-                let ours = n
-                    .labels
-                    .is_some_and(|l| l.get(MACHINE).is_some_and(|m| m == machine));
-                (n.name, ours)
-            })
-            .collect())
+        let mut all = BTreeMap::new();
+        for n in self.listed_networks()? {
+            let on = n.labels.unwrap_or_default();
+            let has = |word| on.get(word).is_some_and(|m| m == machine);
+            if crate::called::both() && has(render::other_words().machine) {
+                self.podman(&["network", "rm", &n.name])?;
+                continue;
+            }
+            all.insert(n.name, has(render::words().machine));
+        }
+        Ok(all)
     }
 
     fn rendered(
@@ -834,7 +857,7 @@ impl<M: Machine> Containers<M> {
                     Some(true) => {}
                     Some(false) => return Err(format!("the network {net} was not made here")),
                     None => {
-                        let label = format!("--label={MACHINE}={}", plan.machine);
+                        let label = format!("--label={}={}", render::words().machine, plan.machine);
                         // No way from one app's network to another's, or none at all.
                         let way = if closed {
                             "--internal"

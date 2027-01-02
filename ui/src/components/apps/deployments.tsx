@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { rollUp } from '../../lib/activity-lines'
+import { cn } from '../../lib/cn'
 import type { AppTabData } from '../../lib/operation-types'
+import { either } from '../../look/on'
 import { EMPTY } from '../tokens'
 import { BoardGrid, Section } from '../viz'
 import { liveBuild, useBuilds } from './build-words'
@@ -66,6 +68,14 @@ const short = (line: string) =>
     h.slice(0, 12),
   )
 
+const LOG = cn(
+  'max-h-80 overflow-auto overscroll-contain font-mono',
+  either(
+    'rounded-xl bg-raised py-1.5 text-note',
+    'border-line border-y py-2 text-[12.5px] leading-[18px]',
+  ),
+)
+
 /** What the server wrote while it looked for a new version and put it live. */
 function Activity({ td }: { td: Data }) {
   if (td.logState === 'unavailable' || td.logState === 'disabled')
@@ -83,11 +93,14 @@ function Activity({ td }: { td: Data }) {
       {lines.length === 0 ? (
         <p className={EMPTY}>Nothing.</p>
       ) : (
-        <div className="max-h-80 overflow-auto overscroll-contain rounded-xl bg-raised py-1.5 font-mono text-note">
+        <div className={LOG}>
           {lines.map((l) => (
             <div
               key={l.key}
-              className="grid grid-cols-[7.25rem_minmax(0,1fr)_auto] items-baseline gap-3 px-3.5 py-1"
+              className={cn(
+                'grid grid-cols-[7.25rem_minmax(0,1fr)_auto] items-baseline gap-3',
+                either('px-3.5 py-1', 'py-1'),
+              )}
             >
               <time className="whitespace-nowrap text-muted-foreground" dateTime={l.ts}>
                 {l.at.replace(/\.\d+$/, '')}

@@ -5,6 +5,8 @@ import { useLink } from '../lib/client/link'
 import { cn } from '../lib/cn'
 import { bytes } from '../lib/format'
 import type { Tone } from '../lib/tone'
+import { Mark } from '../look/mark'
+import { either } from '../look/on'
 import { useEdges } from './edges'
 import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from './tokens'
 import { Button } from './ui/button'
@@ -42,15 +44,13 @@ const ICON_AGAIN = [12_000, 30_000]
  * `hasIcon` says so where it is known; elsewhere the picture is asked for, and the monogram stands in
  * for one that does not come.
  */
-export function AppIcon({
-  name,
-  hasIcon,
-  size = 22,
-}: {
-  name: string
-  hasIcon: boolean
-  size?: number
-}) {
+export const AppIcon = either(OwnIcon, ({ name, size = 22 }: IconProps) => (
+  <Mark id={name} size={size} whose="own" />
+))
+
+type IconProps = { name: string; hasIcon: boolean; size?: number }
+
+function OwnIcon({ name, hasIcon, size = 22 }: IconProps) {
   // Asked for again when the server is back, and twice more after a miss:
   // just after a restart the server cannot read the apps' icons yet.
   const { returns } = useLink()

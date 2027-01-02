@@ -52,6 +52,13 @@ export function says(p: PlacedApp): { dot: DotState; words: string; sub: string 
   }
 }
 
+/** The same words where its computer is named beside them: "It did not start". */
+export const saysThere = (p: PlacedApp): string => {
+  const { words } = says(p)
+  const on = [` on ${p.computerName}`, ` from ${p.computerName}`].find((w) => words.endsWith(w))
+  return on === undefined ? words : words.slice(0, -on.length)
+}
+
 /** It can still change by itself. */
 export const moving = (p: PlacedApp): boolean =>
   !p.gone && (p.is === 'coming' || p.is === 'leaving')

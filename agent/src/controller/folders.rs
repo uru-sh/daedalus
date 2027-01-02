@@ -67,6 +67,7 @@ pub fn folders() -> &'static Folders {
         for p in &all.index.problems {
             tracing::warn!(folder = p.folder, "{}", p.says);
         }
+        super::pictures::warn(site.as_ref());
         all
     })
 }

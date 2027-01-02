@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { cn } from '../lib/cn'
+import { LOOK } from '../look/on'
 import { Switch } from './ui/switch'
 
 /**
@@ -105,6 +106,7 @@ export function Toggle({
   hint,
   describedBy,
   disabled,
+  under = false,
 }: {
   checked: boolean
   onChange: (v: boolean) => void
@@ -113,27 +115,35 @@ export function Toggle({
   /** The id of what says more about it, beside the row. */
   describedBy?: string
   disabled?: boolean
+  /** It stands under the name of what it is about: in the new look, lighter than that. */
+  under?: boolean
 }) {
   const id = useId()
+  const light = LOOK && under
   return (
     <label
       htmlFor={id}
       className={cn(
         'flex min-h-14 cursor-pointer items-center gap-5 border-border border-b py-2.5 last:border-b-0',
-        disabled === true && 'cursor-not-allowed opacity-50',
+        disabled === true && (light ? 'cursor-not-allowed' : 'cursor-not-allowed opacity-50'),
       )}
     >
-      <span className="min-w-0 flex-1 text-body font-semibold">
+      <span className={cn('min-w-0 flex-1', light ? 'text-ui' : 'text-body font-semibold')}>
         {label}
         {hint && (
-          <small className="block text-balance text-ui font-normal text-muted-foreground">
+          <small
+            className={cn(
+              'block font-normal text-muted-foreground',
+              light ? 'text-pretty text-note' : 'text-balance text-ui',
+            )}
+          >
             {hint}
           </small>
         )}
       </span>
       <Switch
         id={id}
-        className="disabled:opacity-100"
+        className={light ? '' : 'disabled:opacity-100'}
         aria-label={label}
         aria-describedby={describedBy}
         checked={checked}

@@ -8,7 +8,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::super::unix;
-use super::{operator_uid, read, systemd};
+use super::{operator_uid, read};
+use crate::called::{here, Called};
 use crate::exec::{self, locate, Text};
 use crate::node::inventory::dns::{self, Server};
 use crate::node::inventory::firewall::{self, Firewall, Rule, State};
@@ -20,13 +21,17 @@ use crate::node::inventory::starts::{self, Start, When};
 use crate::node::inventory::Found;
 
 /// The services `install` registers, and the app it starts at a sign-in.
-pub const OURS: &[&str] = &[
-    systemd::SERVICE_UNIT,
-    systemd::SESSION_UNIT,
-    super::way_in::UNIT,
-    TRAY,
-];
-const TRAY: &str = concat!(daedalus_names::tray!(), ".desktop");
+pub fn ours() -> Vec<String> {
+    let of = |c: &&Called| {
+        [
+            format!("{}.service", c.service),
+            format!("{}-session.service", c.service),
+            format!("{}.desktop", c.window),
+        ]
+    };
+    let tunnel = super::way_in::UNIT.to_string();
+    here().iter().flat_map(of).chain([tunnel]).collect()
+}
 
 const WITHIN: Duration = Duration::from_secs(4);
 
@@ -320,11 +325,12 @@ pub fn starts() -> Found<Start> {
         desktops.retain(|d| !own.iter().any(|o| name(o) == name(d)));
         desktops.extend(own);
     }
+    let ours = ours();
     for path in desktops {
         let file = name(&path);
         let start = read(&path).and_then(|t| starts::desktop(&file, &t));
         found.all.extend(start.map(|mut s| {
-            s.by.service = OURS.contains(&file.as_str()).then_some(file);
+            s.by.service = ours.contains(&file).then_some(file);
             s
         }));
     }

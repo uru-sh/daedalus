@@ -1,10 +1,11 @@
 import { LogBoard } from '@daedalus/ui/components/logs'
 import { OutIcon } from '@daedalus/ui/components/out-icon'
 import { Changelog } from '@daedalus/ui/components/release-notes'
-import { LinkRow, ServiceHead, verdictOf } from '@daedalus/ui/components/service-head'
+import { LinkRow, Open, ServiceHead, verdictOf } from '@daedalus/ui/components/service-head'
 import { Button } from '@daedalus/ui/components/ui/button'
 import { Board, BoardGrid, Columns, Measures, Pulse, RankRow } from '@daedalus/ui/components/viz'
 import { DASH, ms, num, pct, until } from '@daedalus/ui/lib/format'
+import { LOOK } from '@daedalus/ui/look/on'
 import {
   AXIS,
   CAPTION,
@@ -70,11 +71,15 @@ export function N8nView({ data }: { data: Data['n8n'] }) {
           </>
         }
         actions={
-          <Button asChild size="sm" variant="outline">
-            <a href={data.url} target="_blank" rel="noreferrer">
-              Open n8n <OutIcon />
-            </a>
-          </Button>
+          LOOK ? (
+            <Open name="n8n" href={data.url} />
+          ) : (
+            <Button asChild size="sm" variant="outline">
+              <a href={data.url} target="_blank" rel="noreferrer">
+                Open n8n <OutIcon />
+              </a>
+            </Button>
+          )
         }
       />
       <LinkRow

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { ARM_MS, ArmedConfirm } from '../armed-confirm'
+import { armedFor, Confirm } from '../../look/computers/confirm'
 import { Button } from '../ui/button'
 import { useArmed, useOpener } from '../use-armed'
 import { Setting } from './kit'
@@ -7,6 +7,7 @@ import { Setting } from './kit'
 /** A setting whose button says what it costs before it does it. */
 export function Costly({
   name,
+  title,
   what,
   wrong,
   label,
@@ -17,6 +18,8 @@ export function Costly({
   onConfirm,
 }: {
   name: string
+  /** Its question, where the button's word does not say what it is about. */
+  title?: string
   what?: ReactNode
   /** Why it was not done, said in its place. */
   wrong?: string | null
@@ -28,7 +31,7 @@ export function Costly({
   danger?: boolean
   onConfirm: () => void
 }) {
-  const [armed, arm, disarm] = useArmed(ARM_MS)
+  const [armed, arm, disarm] = useArmed(armedFor())
   // `busy` may be of another setting beside this one.
   const [asked, setAsked] = useState(false)
   useEffect(() => {
@@ -43,7 +46,8 @@ export function Costly({
       wrong={wrong ?? undefined}
       below={
         armed && (
-          <ArmedConfirm
+          <Confirm
+            title={`${title ?? label}?`}
             cost={cost}
             confirm={label}
             disabled={busy}

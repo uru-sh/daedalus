@@ -13,7 +13,8 @@ import {
 } from '../../../components/table'
 import { Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
-import { DASH, num } from '../../../lib/format'
+import { num } from '../../../lib/format'
+import { UNKNOWN, ZERO } from '../../../look/server/none'
 import { placesOf } from '../data/parse'
 import type { RunRow } from '../data/runs'
 import { type Runs, startedBy } from './runs'
@@ -105,7 +106,7 @@ function Run({ r }: { r: RunRow }) {
         <Ended status={r.status} conclusion={r.conclusion} />
       </span>
       <span className={cn(CELL_QUIET, WIDE)} title={r.ranOn.join(', ')}>
-        {placesOf(r.ranOn).join(', ') || DASH}
+        {placesOf(r.ranOn).join(', ') || UNKNOWN}
       </span>
       <span className={cn(CELL_QUIET, 'text-right', WIDE)}>{took(r.seconds)}</span>
       <span className={cn(CELL_QUIET, 'text-right @max-[46rem]/table:order-4')}>
@@ -178,7 +179,7 @@ export function Tally({
               </span>
               <span className={cn(CELL_QUIET, 'text-right', thin)}>{num(r.runs)}</span>
               <span className={cn(CELL_QUIET, 'text-right', thin)}>
-                {r.failed === 0 ? DASH : num(r.failed)}
+                {r.failed === 0 ? ZERO : num(r.failed)}
               </span>
               <span className={cn(CELL_QUIET, 'text-right', thin)}>{took(r.p50)}</span>
             </li>

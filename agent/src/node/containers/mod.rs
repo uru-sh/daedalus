@@ -282,10 +282,10 @@ impl ContainersHub {
     pub fn ask(&self, ask: Ask) -> Result<u32, String> {
         let mut h = self.0.lock_ok();
         let Some(r) = h.report.as_ref().filter(|r| r.on) else {
-            return Err(
-                "running apps here is off: turn it on with sudo daedalus-agent containers on"
-                    .into(),
-            );
+            return Err(format!(
+                "running apps here is off: turn it on with sudo {} containers on",
+                crate::called::mine().service
+            ));
         };
         if let Some(why) = r.problem.clone().filter(|_| h.lost) {
             return Err(why);
@@ -666,6 +666,19 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
     show(shared, r, Some(&now));
     hub.publish(now);
     settled
+}
+
+/// Every app stopped, and none starts before a service starts it: this
+/// computer goes to its new name (node/moving/). They are asked first.
+pub fn pause() -> Result<(), String> {
+    let mut m = os::Podman::new(Shutdown::new());
+    if m.answers() {
+        let all = ["stop", "--all"].map(String::from);
+        if let Err(e) = m.podman(&all, None, 2 * KEEP) {
+            eprintln!("moving: the apps are ended without podman: {e}");
+        }
+    }
+    m.end()
 }
 
 /// Daedalus leaves this machine (remove/), its service stopped. The apps are

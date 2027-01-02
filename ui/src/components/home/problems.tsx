@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import type { Concern, Verdict } from '../../host/controller/generated'
 import { concernTo } from '../../lib/home'
+import { Concerns } from '../../look/happened/concerns'
+import { either } from '../../look/on'
 import { useModules } from '../tab-status'
 import { BOX } from '../tokens'
 import { Button } from '../ui/button'
@@ -28,7 +30,9 @@ const ICON: Record<Concern['kind'], LucideIcon> = {
 }
 
 /** What needs someone: each with why, and the one page to go to. */
-export function ProblemBox({ verdict }: { verdict: Verdict }) {
+export const ProblemBox = either(Box, Concerns)
+
+function Box({ verdict }: { verdict: Verdict }) {
   const modules = useModules()
   return (
     <ul className={`${BOX} m-0 list-none px-4.5 py-0.5`}>

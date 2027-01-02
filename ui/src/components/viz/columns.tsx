@@ -2,6 +2,8 @@
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import type { Tone } from '../../lib/tone'
+import { LOOK } from '../../look/on'
+import { DotColumns } from '../../look/viz'
 import { EMPTY } from '../tokens'
 
 export type Column = {
@@ -33,6 +35,14 @@ export function Columns({
   empty?: string
 }) {
   if (points.length === 0) return <p className={EMPTY}>{empty}</p>
+  if (LOOK)
+    return (
+      <DotColumns
+        points={points}
+        height={height}
+        says={points.map((p) => `${p.label}: ${columnText(p, Math.max(p.failed ?? 0, 0))}`)}
+      />
+    )
   const max = Math.max(...points.map((p) => p.value), 0.0001)
   const fill = (tone !== undefined && FILL[tone]) || 'var(--chart-1)'
   return (

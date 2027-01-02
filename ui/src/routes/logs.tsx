@@ -10,6 +10,8 @@ import { Picker, type PickerGroup } from '../components/ui/picker'
 import { known } from '../lib/known'
 import { LEVEL_PICKS } from '../lib/log-lines'
 import { type LogSource, logSearch, readLogSearch, type Stream, sourceOf } from '../lib/log-source'
+import { LookLogs } from '../look/log/page'
+import { either, LOOK } from '../look/on'
 import { fetchPaletteFn } from '../server/shell'
 
 // Every line the server keeps: of the whole home, or of one of its logs. What is looked at is in the
@@ -46,6 +48,27 @@ function Logs() {
   }
   const go = (s: LogSource, more: Partial<Look>, replace: boolean) =>
     void navigate({ search: searchOf(s, { ...look, ...more }), replace, resetScroll: false })
+  const pick = (
+    <Whose
+      value={one}
+      onChange={(v) => {
+        const s = JSON.parse(v) as LogSource
+        if ('home' in s) void navigate({ search: logSearch(s) })
+        else go(s, {}, false)
+      }}
+    />
+  )
+  if (LOOK)
+    return (
+      <LookLogs
+        key={one}
+        source={source}
+        look={look}
+        onLook={(more) => go(source, more, true)}
+        onSource={(s) => go(s, {}, false)}
+        pick={pick}
+      />
+    )
   return (
     <PlacePage
       page="/logs"
@@ -68,16 +91,7 @@ function Logs() {
         onLive={setLive}
         onSource={(s: Stream) => go(s, {}, false)}
         onSay={setSaid}
-        pick={
-          <Whose
-            value={one}
-            onChange={(v) => {
-              const s = JSON.parse(v) as LogSource
-              if ('home' in s) void navigate({ search: logSearch(s) })
-              else go(s, {}, false)
-            }}
-          />
-        }
+        pick={pick}
       />
     </PlacePage>
   )
@@ -100,6 +114,8 @@ function Whose({ value, onChange }: { value: string; onChange: (v: string) => vo
     const all = new Map<string, LogSource>()
     for (const s of [...logs, ...(runs ?? []).flatMap((r) => (r.logs === null ? [] : [r.logs]))])
       all.set(JSON.stringify(s), s)
+    // One that writes nothing now and was asked for by its address still has its name.
+    if (value !== HOME) all.set(value, all.get(value) ?? (JSON.parse(value) as LogSource))
     const groups = new Map<string, { value: string; label: string }[]>([
       ['Everything', [{ value: HOME, label: 'Whole home' }]],
     ])
@@ -114,7 +130,7 @@ function Whose({ value, onChange }: { value: string; onChange: (v: string) => vo
       label,
       options: o.sort((a, b) => a.label.localeCompare(b.label)),
     }))
-  }, [logs, runs, who])
+  }, [logs, runs, who, value])
   return (
     <Picker
       aria-label="Whose log"
@@ -122,7 +138,7 @@ function Whose({ value, onChange }: { value: string; onChange: (v: string) => vo
       onChange={onChange}
       options={options}
       look="chip"
-      className="w-[196px] max-rail:w-full"
+      className={either('w-[196px] max-rail:w-full', 'max-w-[196px] max-rail:max-w-[118px]')}
     />
   )
 }

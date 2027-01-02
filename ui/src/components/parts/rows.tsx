@@ -3,6 +3,8 @@ import { type ReactNode, useState } from 'react'
 import type { VersionGap } from '../../lib/dashboard/github'
 import { dated } from '../../lib/home'
 import { type LogSource, logSearch } from '../../lib/log-source'
+import { Small } from '../../look/face'
+import { either } from '../../look/on'
 import { Face, Row } from '../home/rows'
 import { IconTile } from '../icon-tile'
 import { OutIcon } from '../out-icon'
@@ -29,7 +31,7 @@ export function LogPart({
     <PartRows of={main === true ? 'logs' : 'beside'}>
       <Row
         to={{ to: '/logs', search: logSearch(source) }}
-        face={<Face icon={ScrollText} />}
+        face={either(<Face icon={ScrollText} />, <Small name="logs" />)}
         name={name}
         what={what}
       />
@@ -145,7 +147,7 @@ export function ChangesPart({
   return (
     <PanelPart
       of="changed"
-      face={<Face icon={FilePenLine} />}
+      face={either(<Face icon={FilePenLine} />, <Small name="updates" />)}
       name={title ?? 'What changed'}
       what={what}
       value={newest === undefined ? undefined : dated(newest.date)}
@@ -161,7 +163,7 @@ export function LinksPart({ links }: { links: { label: string; href: string }[] 
   return (
     <PanelPart
       of="more"
-      face={<Face icon={LinkIcon} />}
+      face={either(<Face icon={LinkIcon} />, <Small name="net" />)}
       name="Its own pages"
       what={links.map((l) => l.label).join(', ')}
     >

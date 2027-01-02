@@ -8,9 +8,12 @@ import { Button } from '../../../components/ui/button'
 import { Board, Chip, type Tone } from '../../../components/viz'
 import type { VersionUpdateStatus } from '../../../host/update-status'
 import { cn } from '../../../lib/cn'
+import { MoveButton } from '../../../look/catalog/move'
+import { NOTED } from '../../../look/catalog/quiet'
+import { either, LOOK } from '../../../look/on'
 import { fetchVersionUpdateStatus, requestVersionUpdateFn } from '../../../server/versions'
 import type { MinecraftUpdate, VersionOption } from '../data/minecraft-update'
-import { CONFIRM, OPTION, OPTION_ON, VersionProgress } from './version-progress'
+import { CONFIRM, OPTION, OPTION_ON, OPTIONS, VersionProgress } from './version-progress'
 
 // Moving the server's game version, from its own tab.
 //
@@ -21,11 +24,37 @@ import { CONFIRM, OPTION, OPTION_ON, VersionProgress } from './version-progress'
 // itself warns about. Either asks for the version typed before it arms —
 // the same "make the interruption deliberate" idiom as a ceremony image.
 
+const GAME = 'Minecraft'
+
 const CHANNEL_TONE: Record<string, Tone> = {
   RECOMMENDED: 'ok',
   STABLE: 'ok',
-  BETA: 'warn',
+  BETA: NOTED,
   ALPHA: 'bad',
+}
+
+/** What cannot be undone, and what Paper itself warns about. */
+function Costs({ chosen, version }: { chosen: VersionOption; version: string | null }) {
+  return (
+    <>
+      {chosen.newGame && (
+        <p className="m-0 text-ui">
+          <strong>One way.</strong> {chosen.version} converts the world the first time it starts,
+          and {version} cannot open it afterwards. The world is copied first: if the server does not
+          come back on {chosen.version}, the world and the settings go back by themselves. After
+          that, the copy is the only way back.
+        </p>
+      )}
+      {chosen.preRelease && (
+        <p className={either('m-0 mt-1.5 text-ui', 'm-0 text-ui')}>
+          <strong>
+            Paper marks build {chosen.build} {chosen.channel.toLowerCase()}.
+          </strong>{' '}
+          Paper's own warning is that builds short of stable can corrupt worlds and break plugins.
+        </p>
+      )}
+    </>
+  )
 }
 
 export function VersionBoard({
@@ -56,14 +85,25 @@ export function VersionBoard({
   const needsConfirm = chosen !== null && (chosen.preRelease || chosen.newGame)
   const armed = chosen !== null && (!needsConfirm || typed.trim() === chosen.version)
   const pf = update.paperForLatest
+  const label = chosen === null ? '' : `Update to ${chosen.version} build ${chosen.build}`
+  const online =
+    players !== null && players > 0
+      ? `${String(players)} online now. The restart disconnects them.`
+      : 'Nobody is online.'
+  const go = (to: VersionOption) =>
+    start(async () => {
+      const r = await requestVersionUpdateFn({
+        data: { target: 'minecraft', values: { version: to.version, build: to.build } },
+      })
+      return r.ok ? { ok: true, value: r.id } : { ok: false, reason: r.reason }
+    })
 
   return (
     <Board title="Game version" span={12}>
       {update.mojangAhead && latest !== null && (
         <Alert variant="warning">
           <AlertTitle>
-            Minecraft {latest} is out, and this server runs {version}. Players on {latest} cannot
-            join.
+            {GAME} {latest} is out, and this server runs {version}. Players on {latest} cannot join.
           </AlertTitle>
           <AlertDescription>
             <p className="m-0">
@@ -87,7 +127,7 @@ export function VersionBoard({
       ) : (
         // One choice out of several: real radios, each option a label that
         // carries chips and a date a segmented control has no room for.
-        <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+        <fieldset className={OPTIONS}>
           <legend className="sr-only">Version to move to</legend>
           {update.options.map((o, i) => (
             <label
@@ -130,25 +170,9 @@ export function VersionBoard({
 
       {chosen !== null && (
         <div className="flex flex-col gap-2">
-          {needsConfirm && (
+          {needsConfirm && !LOOK && (
             <div className={CONFIRM}>
-              {chosen.newGame && (
-                <p className="m-0 text-ui">
-                  <strong>One way.</strong> {chosen.version} converts the world the first time it
-                  starts, and {version} cannot open it afterwards. The world is copied first: if the
-                  server does not come back on {chosen.version}, the world and the settings go back
-                  by themselves. After that, the copy is the only way back.
-                </p>
-              )}
-              {chosen.preRelease && (
-                <p className="m-0 mt-1.5 text-ui">
-                  <strong>
-                    Paper marks build {chosen.build} {chosen.channel.toLowerCase()}.
-                  </strong>{' '}
-                  Paper's own warning is that builds short of stable can corrupt worlds and break
-                  plugins.
-                </p>
-              )}
+              <Costs chosen={chosen} version={version} />
               <TypedConfirm
                 name={chosen.version}
                 value={typed}
@@ -159,29 +183,28 @@ export function VersionBoard({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              type="button"
-              size="sm"
-              disabled={running || !armed}
-              onClick={() =>
-                start(async () => {
-                  const r = await requestVersionUpdateFn({
-                    data: {
-                      target: 'minecraft',
-                      values: { version: chosen.version, build: chosen.build },
-                    },
-                  })
-                  return r.ok ? { ok: true, value: r.id } : { ok: false, reason: r.reason }
-                })
-              }
-            >
-              {running ? 'Updating' : `Update to ${chosen.version} build ${chosen.build}`}
-            </Button>
-            <span className={NOTE}>
-              {players !== null && players > 0
-                ? `${String(players)} online now. The restart disconnects them.`
-                : 'Nobody is online.'}
-            </span>
+            {LOOK ? (
+              <MoveButton
+                game={GAME}
+                to={`${chosen.version} build ${chosen.build}`}
+                label={label}
+                running={running}
+                onGo={() => go(chosen)}
+              >
+                <p className="m-0">{online}</p>
+                <Costs chosen={chosen} version={version} />
+              </MoveButton>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                disabled={running || !armed}
+                onClick={() => go(chosen)}
+              >
+                {running ? 'Updating' : label}
+              </Button>
+            )}
+            <span className={NOTE}>{online}</span>
           </div>
         </div>
       )}

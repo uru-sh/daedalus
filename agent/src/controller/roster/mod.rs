@@ -1,6 +1,7 @@
 //! Owner-only compatibility read of enrolled machines. Durable decisions
 //! define membership. The ephemeral registry can enrich a matching row,
 //! never enroll, approve, or restore one. No cleanup or credential fields.
+pub mod bridge;
 pub mod desired;
 use crate::{
     api::wire::{NodeKind, NodeSummary},

@@ -727,6 +727,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "daedalus-names"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "dashmap"
 version = "6.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2094,6 +2101,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "daedalus-core",
+ "daedalus-names",
  "hex",
  "http-body-util",
  "hyper",

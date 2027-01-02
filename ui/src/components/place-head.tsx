@@ -2,6 +2,10 @@ import { Link } from '@tanstack/react-router'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { Fragment, type ReactNode, useMemo } from 'react'
 import { type Page, pagesOf, placeOf } from '../lib/places'
+import { pictureOf } from '../look/mark'
+import { LOOK } from '../look/on'
+import { HowItIs } from '../look/server/how'
+import { ThingTitle } from '../look/thing-title'
 import { Crumbs, PageHead } from './page'
 import { ServiceSettingsButton } from './service-settings'
 import { ItemRows } from './shell/item-rows'
@@ -28,10 +32,17 @@ const useOpenAt = (at: At) => {
   return useMemo(() => openOf(at, modules, alone), [key, modules, alone])
 }
 
+/** The line of a page that has no words of its own. */
+const LINES: Record<string, string> = {
+  '/computers/roles': 'What each one does for the others.',
+  '/computers/tools': 'Programs for the command line, and which computer has them.',
+  '/computers/manage': 'Who may come in, and how a new one does.',
+}
+
 /** The way up, from the map: `‹ Server`. */
 export function WayUp({ at }: { at: At }) {
-  const { up } = useOpenAt(at)
-  if (up.length === 0) return null
+  const { up, place } = useOpenAt(at)
+  if (up.length === 0 || (LOOK && place.id === 'home')) return null
   return (
     <Crumbs>
       {up.map((u, i) => (
@@ -47,9 +58,23 @@ export function WayUp({ at }: { at: At }) {
   )
 }
 
-/** What is inside the open thing, on its first page of a phone. */
+/**
+ * What is inside the open thing: on its first page of a phone, and in the new look a row of tabs on
+ * each of its pages. Home's own pages are in the menu.
+ */
 export function Inside({ at }: { at: At }) {
   const open = useOpenAt(at)
+  if (LOOK) {
+    const rows = open.thing?.rows ?? []
+    if (rows.length < 2 || open.place.id === 'home') return null
+    return (
+      <TabBar
+        tabs={rows.map(({ id, label }) => ({ id, label }))}
+        active={rows.find((r) => r.on)?.id ?? ''}
+        linkTo={(id) => rows.find((r) => r.id === id)?.to ?? { to: '/' }}
+      />
+    )
+  }
   if (!open.root || open.thing === null) return null
   return <ItemRows rows={open.thing.rows} />
 }
@@ -60,6 +85,19 @@ export function Inside({ at }: { at: At }) {
  */
 export function ThingHead({ at, title, aside, children }: Rest & { at: At; title?: ReactNode }) {
   const open = useOpenAt(at)
+  if (LOOK && title === undefined && (at.kind === 'app' || at.kind === 'service'))
+    return (
+      <>
+        <WayUp at={at} />
+        <ThingTitle
+          face={at.kind === 'app' ? { app: at.name, whose: 'own' } : { app: pictureOf(at.id) }}
+          name={open.title}
+          line={children}
+          aside={aside}
+        />
+        <Inside at={at} />
+      </>
+    )
   return (
     <>
       <WayUp at={at} />
@@ -92,26 +130,45 @@ export function PlaceHead({
   const fronts = sub === undefined ? (pages.find((p) => p.key === page)?.fronts ?? []) : []
   const byKey = new Map(pages.map((p): [string, Page] => [p.key, p]))
   const first = open.up.length === 0
+  const acts =
+    aside === undefined && fronts.length === 0 ? undefined : (
+      <>
+        {aside}
+        <ServiceSettingsButton ids={fronts} />
+      </>
+    )
+  const home = LOOK && open.thing?.place === false
   return (
     <>
       <WayUp at={at} />
-      <PageHead
-        title={open.title}
-        sub={!first}
-        place={first}
-        mark={mark}
-        everything={everything}
-        aside={
-          aside === undefined && fronts.length === 0 ? undefined : (
+      {home ? (
+        <ThingTitle
+          face={{ computer: 'server' }}
+          name={open.title}
+          line={
             <>
-              {aside}
-              <ServiceSettingsButton ids={fronts} />
+              {children}
+              {/* Where the page has nothing to say of itself, how the computer is. */}
+              <span className="[span:not(:empty)~&]:hidden">
+                <HowItIs />
+              </span>
             </>
-          )
-        }
-      >
-        {children}
-      </PageHead>
+          }
+          aside={acts}
+        />
+      ) : (
+        <PageHead
+          title={open.title}
+          sub={!first}
+          place={first}
+          mark={mark}
+          everything={everything}
+          aside={acts}
+        >
+          {children ?? (LOOK && LINES[page])}
+        </PageHead>
+      )}
+      {LOOK && <Inside at={at} />}
       {sub === undefined && pages.length > 1 && (
         <TabBar
           tabs={pages.map((p) => ({
@@ -123,10 +180,11 @@ export function PlaceHead({
             ) : undefined,
           }))}
           active={page}
+          under={open.thing !== null}
           linkTo={(key) => byKey.get(key)?.to ?? { to: '/' }}
         />
       )}
-      <Inside at={at} />
+      {!LOOK && <Inside at={at} />}
     </>
   )
 }

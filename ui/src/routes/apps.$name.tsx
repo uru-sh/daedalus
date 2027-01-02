@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { AppHero } from '../components/apps/app-hero'
 import { BuildNowButton } from '../components/apps/builds'
 import { AppHealth } from '../components/apps/health'
+import { LookAppHero } from '../components/apps/look/app'
 import { SetupLine } from '../components/apps/setup-line'
 import { later } from '../components/later'
 import { Inside, PlaceHead, ThingHead } from '../components/place-head'
@@ -15,7 +16,12 @@ import { type AccessWindow, DEFAULT_WINDOW, isAccessWindow } from '../lib/access
 import { type AppTab, isAppTab } from '../lib/app-items'
 import { isAppName } from '../lib/hostname'
 import { known } from '../lib/known'
+import { LookOverviewSoon } from '../look/app-soon'
+import { MissingPage } from '../look/failed'
+import { either, LOOK } from '../look/on'
 import { fetchApp, fetchAppTab } from '../server/registry'
+
+const Head = either(AppHero, LookAppHero)
 
 const TabBody = later(() => import('../components/apps/tab-views'), 'TabBody')
 
@@ -82,10 +88,13 @@ export const Route = createFileRoute('/apps/$name')({
     }
   },
   component: AppDetail,
-  notFoundComponent: () => (
-    <PlaceHead page="apps:apps" sub="Not found">
-      There is no app by that name.
-    </PlaceHead>
+  notFoundComponent: either(
+    () => (
+      <PlaceHead page="apps:apps" sub="Not found">
+        There is no app by that name.
+      </PlaceHead>
+    ),
+    MissingPage,
   ),
 })
 
@@ -140,16 +149,22 @@ function AppDetail() {
 
   if (tab === 'overview')
     return (
-      <AppHero at={at} frame={loaded}>
+      <Head at={at} frame={loaded}>
         <Inside at={at} />
         {notices}
-        <Together key={`${app.name}:${sectionKey}`}>{body}</Together>
-      </AppHero>
+        <Together
+          key={`${app.name}:${sectionKey}`}
+          {...(LOOK ? { fallback: <LookOverviewSoon /> } : {})}
+        >
+          {body}
+        </Together>
+      </Head>
     )
   return (
     <>
       <ThingHead
         at={at}
+        {...(LOOK ? { children: app.description } : {})}
         {...(tab === 'deployments' && app.sourceMode !== 'local'
           ? {
               aside: (

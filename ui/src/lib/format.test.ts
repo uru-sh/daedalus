@@ -109,7 +109,11 @@ describe('since', () => {
   it('one unit, and "just now" under the minute', () => {
     expect(since(30)).toBe('just now')
     expect(since(45)).toBe('1 min ago')
-    expect(since(5399)).toBe('90 min ago')
+    expect(since(3569)).toBe('59 min ago')
+    expect(since(67 * 60)).toBe('1 h ago')
+    expect(since(23 * 3600)).toBe('23 h ago')
+    expect(since(25 * 3600)).toBe('1 day ago')
+    expect(since(40 * 3600)).toBe('2 days ago')
     expect(since(2 * 3600)).toBe('2 h ago')
     expect(since(3 * 86400)).toBe('3 days ago')
     expect(since(2 * 31536000)).toBe('2 years ago')

@@ -7,6 +7,8 @@ import { Together } from '../components/together'
 import { Button } from '../components/ui/button'
 import { client } from '../lib/client'
 import { known } from '../lib/known'
+import { LOOK } from '../look/on'
+import { SettingsFrame } from '../look/settings/frame'
 import { fetchOperator, fetchProfile } from '../server/profile'
 
 const ProfilePage = later(() => import('../components/profile'), 'ProfilePage')
@@ -24,29 +26,34 @@ export const Route = createFileRoute('/profile')({
 
 function Page() {
   const { operator, profile } = Route.useLoaderData()
+  const out =
+    client.signOut === null ? undefined : (
+      // A full page load: this is the server's own address, not a page.
+      <Button asChild variant="outline">
+        <a href={client.signOut}>Sign out</a>
+      </Button>
+    )
+  const body = (
+    <GuardedAwait
+      resetKey="profile"
+      promise={profile}
+      fallback={<ProfilePage operator={operator} profile={null} />}
+    >
+      {(p) => <ProfilePage operator={operator} profile={p} />}
+    </GuardedAwait>
+  )
+  if (LOOK)
+    return (
+      <SettingsFrame open="you">
+        {body}
+        {out !== undefined && <div className="-mt-3 flex">{out}</div>}
+      </SettingsFrame>
+    )
   return (
     <>
-      <PlaceHead
-        page="/profile"
-        aside={
-          client.signOut === null ? undefined : (
-            // A full page load: this is the server's own address, not a page.
-            <Button asChild variant="outline">
-              <a href={client.signOut}>Sign out</a>
-            </Button>
-          )
-        }
-      />
+      <PlaceHead page="/profile" aside={out} />
       <Together>
-        <Measure>
-          <GuardedAwait
-            resetKey="profile"
-            promise={profile}
-            fallback={<ProfilePage operator={operator} profile={null} />}
-          >
-            {(p) => <ProfilePage operator={operator} profile={p} />}
-          </GuardedAwait>
-        </Measure>
+        <Measure>{body}</Measure>
       </Together>
     </>
   )

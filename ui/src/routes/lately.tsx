@@ -12,6 +12,8 @@ import { useAction } from '../components/use-action'
 import { Section } from '../components/viz'
 import type { Activity } from '../host/controller/generated'
 import { dayOf, isTold, TOLD, type Told, timeOf, told } from '../lib/home'
+import { LookActivity } from '../look/happened/activity'
+import { LOOK } from '../look/on'
 import { fetchActivity } from '../server/runs'
 
 // What happened, by day: updates, new versions of your apps, settings, restarts, computers.
@@ -25,6 +27,10 @@ export const Route = createFileRoute('/lately')({
 
 function Lately() {
   const { first } = Route.useLoaderData()
+  return LOOK ? <LookActivity first={first} many={MANY} /> : <Old first={first} />
+}
+
+function Old({ first }: { first: Promise<Activity> }) {
   return (
     <>
       <PlaceHead page="/lately">

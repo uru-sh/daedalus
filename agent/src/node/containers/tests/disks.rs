@@ -3,7 +3,7 @@
 use super::goes::order;
 use super::*;
 
-const AT: &str = "/mnt/films/daedalus/a/photos";
+const AT: &str = "/mnt/films/uru-apps/a/photos";
 /// What the machine of maps does with its disks.
 pub(super) fn all(f: &Fake) -> Vec<Disk> {
     let w = f.0.borrow();
@@ -56,7 +56,7 @@ fn photos(image: char) -> Value {
 }
 
 /// A computer with a second disk, and `b` on it.
-fn with_disk() -> Fake {
+pub(super) fn with_disk() -> Fake {
     let f = Fake::new();
     (f.0.borrow_mut().disks).insert("/mnt/films".into(), "films-1".into());
     run(&f, &plan(&[("b", app("b", '1'))])).unwrap();
@@ -64,7 +64,7 @@ fn with_disk() -> Fake {
 }
 
 /// `a` put here by the home, which never was, its photos on `disk`.
-fn put(image: char, disk: &str) -> Carry {
+pub(super) fn put(image: char, disk: &str) -> Carry {
     let mut c = order(plan(&[("a", photos(image))]), &[], &[]);
     c.fresh = ["a".to_string()].into();
     let photos = BTreeMap::from([("photos".to_string(), disk.to_string())]);
@@ -72,7 +72,7 @@ fn put(image: char, disk: &str) -> Carry {
     c
 }
 
-fn carry(f: &Fake, c: &Carry) -> Result<(), String> {
+pub(super) fn carry(f: &Fake, c: &Carry) -> Result<(), String> {
     f.runner().carry(c)
 }
 
@@ -178,7 +178,7 @@ fn what_cannot_be_is_refused_with_its_reason_and_leaves_nothing() {
             w.folders.insert(AT.into(), "0:0".into());
             w.data.by.insert(AT.into(), "x".into());
         },
-        "there are files in /mnt/films/daedalus/a/photos already",
+        "there are files in /mnt/films/uru-apps/a/photos already",
     );
     no(
         &|f, _| f.0.borrow_mut().one_disk = true,

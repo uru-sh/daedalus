@@ -5,7 +5,10 @@ import { LogBoard } from '../../../components/logs'
 import { PageState } from '../../../components/parts'
 import { MONO } from '../../../components/tokens'
 import { Chip, Dot, Facts, Section } from '../../../components/viz'
-import { bytes, DASH, num, pct } from '../../../lib/format'
+import { bytes, num, pct } from '../../../lib/format'
+import { PiecePicture } from '../../../look/dots'
+import { either, LOOK } from '../../../look/on'
+import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
 import { DISK_MODEL, decodeSeagate, diskName, ModelDecode, shortStatus } from './disk-model'
 import { SYSTEM_SNAPSHOT } from './shared'
@@ -70,7 +73,7 @@ export function DisksView({ d }: { d: Disks }) {
 
 /** Hours in words: "3.5 years", "22 days", "5 hours". */
 function spelled(h: number | null): string {
-  if (h === null) return DASH
+  if (h === null) return UNKNOWN
   const [n, unit] =
     h >= 8760
       ? [Math.round(h / 876) / 10, 'year']
@@ -88,7 +91,7 @@ function DiskPart({ disk, io }: { disk: Disk; io: Io | undefined }) {
   const parts = useParts()
   const part = parts.matching('disk', disk.model)
   const decoded = decodeSeagate(disk.model)
-  const rate = (n: number | null | undefined) => (n == null ? DASH : `${bytes(n)}/s`)
+  const rate = (n: number | null | undefined) => (n == null ? UNKNOWN : `${bytes(n)}/s`)
   const worn = solid ? (disk.percentageUsed ?? 0) >= 80 : (disk.reallocated ?? 0) > 0
   const warn = (on: boolean, v: string) =>
     on ? (
@@ -116,18 +119,25 @@ function DiskPart({ disk, io }: { disk: Disk; io: Io | undefined }) {
       }
     >
       <div className="mb-5 flex items-center gap-5">
-        <PartPicture
-          p={{
-            id: disk.device,
-            kind: 'disk',
-            title: 'Disk',
-            part,
-            said: disk.model,
-            name: part?.name ?? diskName(disk.model),
-            turns: !solid,
-          }}
-          className="flex h-[104px] w-[150px] flex-none items-center justify-center rounded-xl bg-raised p-3 max-rail:w-28"
-        />
+        {LOOK && !(part !== null && parts.own(part.id).picture) ? (
+          <PiecePicture kind={solid ? 'stick' : 'disk'} size={2} />
+        ) : (
+          <PartPicture
+            p={{
+              id: disk.device,
+              kind: 'disk',
+              title: 'Disk',
+              part,
+              said: disk.model,
+              name: part?.name ?? diskName(disk.model),
+              turns: !solid,
+            }}
+            className={either(
+              'flex h-[104px] w-[150px] flex-none items-center justify-center rounded-xl bg-raised p-3 max-rail:w-28',
+              'flex size-16 flex-none items-center justify-center',
+            )}
+          />
+        )}
         <div className="flex min-w-0 flex-col items-start gap-1 text-muted-foreground text-ui">
           {decoded === null ? (
             <strong className={DISK_MODEL}>{disk.model ?? 'Not known'}</strong>
@@ -152,13 +162,13 @@ function DiskPart({ disk, io }: { disk: Disk; io: Io | undefined }) {
         <Facts
           list
           rows={[
-            { k: 'Warmth', v: disk.temperature === null ? DASH : `${num(disk.temperature)}°` },
+            { k: 'Warmth', v: disk.temperature === null ? UNKNOWN : `${num(disk.temperature)}°` },
             { k: 'On for', v: spelled(disk.powerOnHours) },
             { k: 'Started', v: `${num(disk.powerCycles)} times` },
             { k: 'Reads now', v: rate(io?.readBytes) },
             { k: 'Writes now', v: rate(io?.writtenBytes) },
             { k: 'Busy', v: pct(io?.utilPct ?? null, 1) },
-            { k: 'Its own software', v: disk.firmware ?? DASH },
+            { k: 'Its own software', v: disk.firmware ?? UNKNOWN },
           ]}
         />
         <Facts
@@ -174,7 +184,7 @@ function DiskPart({ disk, io }: { disk: Disk; io: Io | undefined }) {
                     k: 'Its own warning',
                     v:
                       disk.criticalWarning === null
-                        ? DASH
+                        ? UNKNOWN
                         : disk.criticalWarning === 0
                           ? 'None'
                           : warn(true, `Code ${num(disk.criticalWarning)}`),

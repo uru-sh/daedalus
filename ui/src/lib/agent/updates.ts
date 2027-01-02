@@ -2,7 +2,7 @@
 // off there; the server can only ask one to move to a version now (its policy's `agentPin`).
 
 import type { Notes, StatusDocument } from '../../host/controller/generated'
-import { AGENT_VERSION, RELEASE } from '../../host/controller/generated/constants'
+import { AGENT_VERSION, BRIDGE, RELEASE } from '../../host/controller/generated/constants'
 import type { Machine } from '../dashboard/machines'
 import { release } from '../format'
 import type { NodeRow } from '../repo/nodes'
@@ -70,10 +70,22 @@ export function waitsForPress(s: StatusDocument): boolean {
   return s.manual_updates
 }
 
+/**
+ * The bridge, for a computer from before it that goes by the old name: its own list may no longer
+ * have that one.
+ */
+function over(s: StatusDocument | null, bridge: string | null): string | null {
+  return s !== null && s.agent !== 'uru' && newer(bridge, s.version) ? bridge : null
+}
+
 /** The release that waits on a computer to be asked for; null when there is none to press. */
-export function waiting(s: StatusDocument | null, asked: string | null): string | null {
+export function waiting(
+  s: StatusDocument | null,
+  asked: string | null,
+  bridge = BRIDGE,
+): string | null {
   if (s === null || s.restart_pending) return null
-  const ready = s.update_ready
+  const ready = s.update_ready ?? over(s, bridge)
   return newer(ready, s.version) && ready !== asked && hearsAsk(s.version) ? ready : null
 }
 
@@ -85,10 +97,11 @@ type Target = { id: string; name: string; running: string }
  */
 export function updateAllOf(
   machines: readonly { node: NodeRow | null; status: Machine['status'] }[],
+  bridge = BRIDGE,
 ): { version: string; targets: Target[] } | null {
   let version: string | null = null
   for (const m of machines) {
-    const r = m.status?.update_ready ?? null
+    const r = m.status?.update_ready ?? over(m.status, bridge)
     if (r !== null && versionOf(r) !== null && (version === null || newer(r, version))) version = r
   }
   if (version === null) return null

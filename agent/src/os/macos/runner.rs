@@ -144,15 +144,30 @@ fn job_name(name: &str) -> String {
     format!("runner-{name}")
 }
 
-fn target(a: &Account, name: &str) -> String {
-    format!("gui/{}/{}", a.uid, jobs::launchd_label(&job_name(name)))
+/// The run's label: under our name, or the one it was started with before this Mac
+/// went to it (node/moving/).
+fn label(name: &str) -> String {
+    let mine = crate::called::mine();
+    let [ours, theirs] = [mine, mine.other()].map(|c| jobs::launchd_label_of(c, &job_name(name)));
+    match crate::called::both() && !plist_of(&ours).exists() && plist_of(&theirs).exists() {
+        true => theirs,
+        false => ours,
+    }
 }
 
-fn plist_path(name: &str) -> PathBuf {
+fn target(a: &Account, name: &str) -> String {
+    format!("gui/{}/{}", a.uid, label(name))
+}
+
+fn plist_of(label: &str) -> PathBuf {
     crate::core::paths::data_dir()
         .join("runners")
         .join("jobs")
-        .join(format!("{}.plist", jobs::launchd_label(&job_name(name))))
+        .join(format!("{label}.plist"))
+}
+
+fn plist_path(name: &str) -> PathBuf {
+    plist_of(&label(name))
 }
 
 /// A command run as the account, with nothing of the service's environment.
@@ -300,7 +315,7 @@ pub fn launch(a: &Account, name: &str, archive: &Path, jitconfig: &str) -> Resul
         .iter()
         .map(|s| s.to_string())
         .collect();
-    let label = jobs::launchd_label(&job_name(name));
+    let label = label(name);
     let text = jobs::launchd_plist(
         &label,
         &program,

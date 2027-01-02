@@ -12,10 +12,11 @@ import { bytes, DASH, ms } from '../../lib/format'
 import { appRepo } from '../../lib/site'
 import { useSite } from '../../lib/site-context'
 import type { Tone } from '../../lib/tone'
+import { either } from '../../look/on'
+import { DetailRow } from '../../look/shapes'
 import { DAY_TIME, LocalTime } from '../ago'
 import { askedBy } from '../apps/build-words'
 import { OutIcon } from '../out-icon'
-import { DetailRow } from '../service/detail'
 import { CAPTION, EMPTY } from '../tokens'
 import { Chip, Section } from '../viz'
 import { FollowLog } from './follow-log'
@@ -174,7 +175,10 @@ export const docsUrl = (path: string): string =>
 /** Everything the build wrote. */
 export function BuildLog({ build, open }: { build: BuildView; open: boolean }) {
   return (
-    <Section title="What it wrote" aside={open ? <Chip tone="info">following</Chip> : undefined}>
+    <Section
+      title="What it wrote"
+      aside={open ? <Chip tone="info">{either('following', 'Following')}</Chip> : undefined}
+    >
       {build.log.available ? (
         <FollowLog text={build.log.text} />
       ) : (

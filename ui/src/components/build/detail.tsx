@@ -1,8 +1,10 @@
 import { type BuildView, isOpenBuild, reportFailureText, sha7 } from '../../lib/build-display'
 import { isActiveBuildState } from '../../lib/builds'
+import { cn } from '../../lib/cn'
 import type { BuildPageApp } from '../../lib/operation-types'
 import { appRepo } from '../../lib/site'
 import { useSite } from '../../lib/site-context'
+import { either } from '../../look/on'
 import { Ago } from '../ago'
 import { askedBy, buildDot, buildSays } from '../apps/build-words'
 import { BuildNowButton } from '../apps/builds'
@@ -88,29 +90,30 @@ export function BuildDetail({
   )
 }
 
+export function saysOf({ deploy, state }: BuildView): string {
+  return state === 'failed'
+    ? 'Failed, nothing changed for visitors'
+    : deploy.kind === 'deployed' && deploy.result === 'ok'
+      ? 'Built and put live'
+      : deploy.kind === 'waiting'
+        ? 'Built, going live'
+        : isOpenBuild(state) || state !== 'succeeded'
+          ? buildSays(state)
+          : 'Built, not put live'
+}
+
 function State({ build }: { build: BuildView }) {
-  const { deploy, state } = build
-  const says =
-    state === 'failed'
-      ? 'Failed, nothing changed for visitors'
-      : deploy.kind === 'deployed' && deploy.result === 'ok'
-        ? 'Built and put live'
-        : deploy.kind === 'waiting'
-          ? 'Built, going live'
-          : isOpenBuild(state) || state !== 'succeeded'
-            ? buildSays(state)
-            : 'Built, not put live'
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Dot state={buildDot(state)} />
-      {says}
+      <Dot state={buildDot(build.state)} />
+      {saysOf(build)}
       <span aria-hidden="true">·</span>
       {askedBy(build)}, <Ago at={build.createdAt} />
     </span>
   )
 }
 
-function Actions({
+export function Actions({
   name,
   app,
   build,
@@ -146,16 +149,20 @@ function Actions({
   )
 }
 
+const ERROR = cn(
+  'm-0 overflow-auto whitespace-pre-wrap font-mono text-danger-ink [overflow-wrap:anywhere]',
+  either(
+    'max-h-80 rounded-xl bg-raised p-4 text-ui',
+    'max-h-80 border-line border-y py-3 text-note',
+  ),
+)
+
 /** Why it did not work, and whether GitHub has heard. */
-function Problems({ name, build, open }: { name: string; build: BuildView; open: boolean }) {
+export function Problems({ name, build, open }: { name: string; build: BuildView; open: boolean }) {
   if (build.error === null && build.reportFailure === null) return null
   return (
     <div className="flex flex-col gap-3">
-      {build.error !== null && (
-        <pre className="m-0 max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-raised p-4 font-mono text-danger-ink text-ui [overflow-wrap:anywhere]">
-          {build.error}
-        </pre>
-      )}
+      {build.error !== null && <pre className={ERROR}>{build.error}</pre>}
       {build.reportFailure !== null && (
         <Alert variant="warning">
           <AlertTitle>

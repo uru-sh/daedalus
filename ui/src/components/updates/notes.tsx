@@ -3,6 +3,7 @@ import { cn } from '../../lib/cn'
 import type { CommitGap, ReleaseNote } from '../../lib/dashboard/github'
 import type { UpdateNotes } from '../../lib/dashboard/update-rows'
 import { breaksOf, dateOf, plain, readGap } from '../../lib/updates'
+import { either, LOOK } from '../../look/on'
 import { OutIcon } from '../out-icon'
 import { MONO } from '../tokens'
 import { Button } from '../ui/button'
@@ -11,6 +12,13 @@ import { Dot } from '../viz'
 // What an update brings, written out: what can break, each version with its notes, and the one you run.
 
 const FEW = 8
+
+/** What is to be read before the button. */
+export const NOTE = either('rounded-[14px] bg-raised px-[18px] py-4', 'border-line border-t pt-4')
+export const NOTE_TITLE = either(
+  'm-0 flex items-center gap-2.5 font-bold text-body',
+  'm-0 text-section',
+)
 
 function Items({ items }: { items: readonly string[] }) {
   const [all, setAll] = useState(false)
@@ -22,7 +30,7 @@ function Items({ items }: { items: readonly string[] }) {
           <li
             // biome-ignore lint/suspicious/noArrayIndexKey: notes never change order.
             key={i}
-            className="relative pl-4 [overflow-wrap:anywhere] before:absolute before:top-[9px] before:left-[3px] before:size-1 before:rounded-full before:bg-faint"
+            className="relative pl-4 [overflow-wrap:anywhere] before:absolute before:top-[9px] before:left-[3px] before:size-1 before:bg-faint before:rounded-full"
           >
             {it}
           </li>
@@ -47,7 +55,9 @@ export function Version({ r, mine = false }: { r: ReleaseNote; mine?: boolean })
   return (
     <article className={cn('flex flex-col gap-3 text-body', mine && 'text-muted-foreground')}>
       <header className="flex flex-wrap items-baseline gap-x-2.5">
-        <h3 className="m-0 font-bold text-[18px] leading-6">{plain(r.version)}</h3>
+        <h3 className={either('m-0 font-bold text-[18px] leading-6', 'm-0 text-section')}>
+          {plain(r.version)}
+        </h3>
         <time dateTime={r.date} className="text-muted-foreground text-ui">
           {dateOf(r.date)}
         </time>
@@ -78,12 +88,17 @@ export function Breaks({ ahead }: { ahead: readonly ReleaseNote[] }) {
   const list = breaksOf(ahead)
   if (list.length === 0) return null
   return (
-    <section className="rounded-[14px] bg-raised px-[18px] py-4">
-      <h3 className="m-0 flex items-center gap-2.5 font-bold text-body">
-        <Dot state="warn" />
+    <section className={NOTE}>
+      <h3 className={NOTE_TITLE}>
+        {!LOOK && <Dot state="warn" />}
         Read before you update
       </h3>
-      <ul className="m-0 mt-1.5 flex list-none flex-col gap-1.5 p-0 pl-[17px] text-body">
+      <ul
+        className={cn(
+          'm-0 mt-1.5 flex list-none flex-col gap-1.5 p-0 text-body',
+          either('pl-[17px]', ''),
+        )}
+      >
         {list.map((b, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: notes never change order.
           <li key={i} className="flex items-baseline gap-4">

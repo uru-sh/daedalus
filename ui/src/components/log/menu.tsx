@@ -1,5 +1,5 @@
-import { ArrowUpRight, Check, Ellipsis, Link2, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { Link2 } from 'lucide-react'
+import { type ComponentType, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { copyText } from '../../lib/copy-text'
 import { grafanaLogs } from '../../lib/grafana-logs'
@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
+import { ArrowUpRight, Check, Ellipsis } from '../ui/signs'
 import type { Look } from './view'
 
 /** The look as the address of the Logs page. */
@@ -47,9 +48,9 @@ export function LogMenu({ source, look }: { source: LogSource; look: Look }) {
     )
     return `${window.location.origin}/logs?${q.toString()}`
   }
-  const Say = ({ icon: Icon, children }: { icon: LucideIcon; children: string }) => (
+  const Say = ({ icon: Icon, children }: { icon: ComponentType; children: string }) => (
     <>
-      <Icon aria-hidden="true" />
+      <Icon />
       {children}
     </>
   )

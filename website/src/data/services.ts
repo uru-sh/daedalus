@@ -37,6 +37,8 @@ export interface Service {
   module?: string;
   /** passes through the middle of the frame first */
   focus?: true;
+  /** on the front page, see drawn.ts */
+  front?: true;
   hidden?: true;
 }
 
@@ -53,8 +55,8 @@ export const SERVICES: Service[] = [
   cat("postgres", "PostgreSQL", "app", { module: "app-db", focus: true }),
   cat("pocket-id", "Pocket ID", "app", { module: "pocket-id", focus: true }),
   cat("prometheus", "Prometheus", "app", { module: "monitoring" }),
-  cat("grafana", "Grafana", "app", { module: "monitoring", focus: true }),
-  cat("pihole", "Pi-hole", "app", { module: "pihole" }),
+  cat("grafana", "Grafana", "app", { module: "monitoring", focus: true, front: true }),
+  cat("pihole", "Pi-hole", "app", { module: "pihole", front: true }),
   cat("zot", "zot", "app", { module: "registry" }),
   cat("garage", "Garage", "app", { module: "garage" }),
   cat("loki", "Loki", "app", { module: "logging" }),
@@ -63,7 +65,7 @@ export const SERVICES: Service[] = [
   cat("gatus", "Gatus", "app", { module: "gatus" }),
   cat("healthchecks", "Healthchecks", "app", { module: "healthchecks" }),
   cat("wg-easy", "wg-easy", "sso", { module: "wg-easy" }),
-  cat("factorio", "Factorio", "app", { module: "factorio" }),
+  cat("factorio", "Factorio", "app", { module: "factorio", front: true }),
   cat("metube", "MeTube", "app", { hidden: true }),
   cat("intel-gpu", "Intel GPU exporter", "si", { module: "intel-gpu-exporter" }),
   cat("age-of-empires", "Age of Empires II", "app", { module: "aoe", hidden: true }),
@@ -83,15 +85,15 @@ export const SERVICES: Service[] = [
   cat("t3code", "T3 Code", "app", { module: "t3code", hidden: true }),
 
   // — run on the reference box beside the engine or from its catalog (`module`), most read by a page —
-  bes("nextcloud", "Nextcloud", "app", { module: "nextcloud", focus: true }),
-  bes("immich", "Immich", "app", { module: "immich" }),
-  bes("jellyfin", "Jellyfin", "app", { module: "tv", focus: true }),
-  bes("home-assistant", "Home Assistant", "app", { module: "home-assistant" }),
-  bes("minecraft", "Minecraft", "app", { module: "minecraft" }),
-  bes("calibre-web", "Calibre-Web", "app", { module: "calibre-web" }),
-  bes("ryot", "Ryot", "app", { module: "ryot" }),
-  bes("n8n", "n8n", "app", { module: "n8n" }),
-  bes("open-webui", "Open WebUI", "app", { module: "open-webui" }),
+  bes("nextcloud", "Nextcloud", "app", { module: "nextcloud", focus: true, front: true }),
+  bes("immich", "Immich", "app", { module: "immich", front: true }),
+  bes("jellyfin", "Jellyfin", "app", { module: "tv", focus: true, front: true }),
+  bes("home-assistant", "Home Assistant", "app", { module: "home-assistant", front: true }),
+  bes("minecraft", "Minecraft", "app", { module: "minecraft", front: true }),
+  bes("calibre-web", "Calibre-Web", "app", { module: "calibre-web", front: true }),
+  bes("ryot", "Ryot", "app", { module: "ryot", front: true }),
+  bes("n8n", "n8n", "app", { module: "n8n", front: true }),
+  bes("open-webui", "Open WebUI", "app", { module: "open-webui", front: true }),
   bes("litellm", "LiteLLM", "app", { module: "litellm" }),
   bes("searxng", "SearXNG", "di"),
   bes("lemonade", "Lemonade", "app"),

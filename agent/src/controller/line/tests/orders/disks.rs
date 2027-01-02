@@ -22,7 +22,7 @@ pub(super) fn with_films(plan: &mut Plan, app: &str) {
     web.mounts.push(serde_json::from_value(mount).unwrap());
 }
 
-const FILMS: &str = "/mnt/films/daedalus/notes/films";
+const FILMS: &str = "/mnt/films/uru-apps/notes/films";
 
 /// And none was made on the computer's own disk.
 fn only_there(node: &Side) -> bool {

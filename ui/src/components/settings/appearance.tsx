@@ -1,5 +1,7 @@
 import { cn } from '../../lib/cn'
 import { PRESETS, type Scheme, type ThemeChoice, type ThemePreset } from '../../lib/theme'
+import { either } from '../../look/on'
+import { SchemeRow } from '../../look/settings/scheme'
 import { Section } from '../viz'
 import { NOTE_SHOWN, SECTIONS } from './shared'
 
@@ -12,7 +14,9 @@ const LOOKS: { id: Scheme; label: string }[] = [
   { id: 'system', label: 'System' },
 ]
 
-export function Appearance({
+export const Appearance = either(Looks, SchemeRow)
+
+function Looks({
   value,
   saving,
   onChange,

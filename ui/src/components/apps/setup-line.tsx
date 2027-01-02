@@ -6,11 +6,13 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { cn } from '../../lib/cn'
 import { SETUP_STEPS, type SetupProgress } from '../../lib/setup-progress'
-import { retryAppSetupFn } from '../../server/registry'
+import { either } from '../../look/on'
 import { usePoll } from '../poll'
 import { Alert, AlertDescription } from '../ui/alert'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
+import { buildTo, retrySetup } from './build-words'
+import { LookSetup } from './look/setup'
 
 const FAILED: Record<NonNullable<SetupProgress['failed']>['what'], string> = {
   register: 'setup failed',
@@ -21,7 +23,9 @@ const FAILED: Record<NonNullable<SetupProgress['failed']>['what'], string> = {
 /** How often the page asks again while the app is on its way. */
 const POLL_MS = 5_000
 
-export function SetupLine({ name, setup }: { name: string; setup: SetupProgress }) {
+export const SetupLine = either(OldSetup, LookSetup)
+
+function OldSetup({ name, setup }: { name: string; setup: SetupProgress }) {
   const router = useRouter()
   const retry = useAction()
   usePoll(() => router.invalidate(), POLL_MS, setup.failed === null)
@@ -66,18 +70,14 @@ export function SetupLine({ name, setup }: { name: string; setup: SetupProgress 
                 size="sm"
                 disabled={retry.busy}
                 onClick={() => {
-                  retry.run(() => retryAppSetupFn({ data: { name } }))
+                  retry.run(() => retrySetup(name))
                 }}
               >
                 {retry.busy ? 'Trying again' : 'Try again'}
               </Button>
             )}
             {setup.buildId !== null && (
-              <Link
-                to="/apps/$name/builds/$id"
-                params={{ name, id: setup.buildId }}
-                className="text-ui"
-              >
+              <Link {...buildTo(name, setup.buildId)} className="text-ui">
                 Build log →
               </Link>
             )}

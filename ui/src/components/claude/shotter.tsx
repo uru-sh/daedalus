@@ -4,6 +4,7 @@ import { cn } from '../../lib/cn'
 import type { ShotCounts, ShotRun, ShotterTab } from '../../lib/dashboard/shotter'
 import { bytes, DASH, ms, num } from '../../lib/format'
 import { whenOf } from '../../lib/home'
+import { either } from '../../look/on'
 import { Segmented } from '../controls'
 import { Find, useCut } from '../cut'
 import { LogBoard } from '../logs'
@@ -138,7 +139,10 @@ function Latest({ latest }: { latest: ShotterTab['shotter']['latest'] }) {
                 className="flex-none"
               >
                 <img
-                  className="block h-[180px] w-auto rounded-[10px] bg-raised"
+                  className={cn(
+                    'block h-[180px] w-auto',
+                    either('rounded-[10px] bg-raised', 'border border-line'),
+                  )}
                   src={shotUrl(latest.id, f)}
                   alt={`${nameOf(latest.id)}, ${f}`}
                   loading="lazy"
@@ -148,7 +152,12 @@ function Latest({ latest }: { latest: ShotterTab['shotter']['latest'] }) {
           </div>
         )}
         {latest.log.length > 0 && (
-          <pre className="m-0 max-h-44 overflow-auto rounded-[10px] bg-raised px-3.5 py-2.5 font-mono text-note text-muted-foreground whitespace-pre-wrap">
+          <pre
+            className={cn(
+              'm-0 max-h-44 overflow-auto font-mono text-note text-muted-foreground whitespace-pre-wrap',
+              either('rounded-[10px] bg-raised px-3.5 py-2.5', 'border-line border-l pl-4'),
+            )}
+          >
             {latest.log.map((l) => l.replace(/^\[\d{4}-\d\d-\d\dT[\d:.]+Z\] /, '')).join('\n')}
           </pre>
         )}

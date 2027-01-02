@@ -1,11 +1,14 @@
 import { ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { ImageUpdateStatus } from '../host/update-status'
+import { called } from '../lib/called'
 import { cn } from '../lib/cn'
 import type { UpdateRow, UpdateVerdict } from '../lib/dashboard/update-rows'
 import { DASH } from '../lib/format'
 import { errorText } from '../lib/redact'
+import { BEHIND } from '../lib/tone'
 import { plain } from '../lib/updates'
+import { either } from '../look/on'
 import { fetchUpdateNotes } from '../server/updates'
 import { ManualFacts, type Notes, NotesPanel } from './image-row-parts'
 import { UpdateControl } from './image-update'
@@ -33,8 +36,8 @@ import { Chip, type Tone } from './viz'
 // once — the budget spend that keeps notes out of the rows' own loader.
 
 const VERDICT: Record<UpdateVerdict, { label: string; tone: Tone }> = {
-  'tag-moved': { label: 'New build', tone: 'warn' },
-  'newer-tag': { label: 'Newer version', tone: 'warn' },
+  'tag-moved': { label: 'New build', tone: BEHIND },
+  'newer-tag': { label: 'Newer version', tone: BEHIND },
   current: { label: 'Up to date', tone: 'ok' },
   unknown: { label: 'Not known', tone: 'muted' },
 }
@@ -117,7 +120,8 @@ function MidTrunc({
 /* The disclosure's summary: the grid, a row's height, the house hover. */
 const SUMMARY = cn(
   'min-h-[3.25rem] cursor-pointer list-none py-2 text-ui transition-colors duration-100',
-  'hover:bg-raised [&::-webkit-details-marker]:hidden',
+  either('hover:bg-raised', 'hover:[&_b]:underline'),
+  '[&::-webkit-details-marker]:hidden',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
 )
 
@@ -232,7 +236,9 @@ export function ImageRow({
             <span className="flex min-w-0 items-center">
               <Chevron />
               {lead !== undefined && <span className="mr-2.5 flex flex-none">{lead}</span>}
-              <span className={cn(CELL_NAME, 'pr-1')}>{name ?? r.container}</span>
+              <span className={cn(CELL_NAME, 'pr-1')}>
+                {name ?? either(r.container, called(r.container))}
+              </span>
               {badge !== undefined && (
                 <Chip tone="muted" className="ml-2 flex-none">
                   {badge}
@@ -270,7 +276,8 @@ export function ImageRow({
               identifying part of a pin. */}
           <span
             className={cn(
-              'min-w-0 font-mono text-note text-muted-foreground [overflow-wrap:anywhere]',
+              'min-w-0 text-muted-foreground [overflow-wrap:anywhere]',
+              either('font-mono text-note', 'text-ui tabular-nums'),
               NARROW,
               table === undefined && CARD_NARROW,
             )}
@@ -284,7 +291,12 @@ export function ImageRow({
               column of settled rows. */}
           <span className={cn('min-w-0', NARROW, table === undefined && CARD_NARROW)}>
             {available !== null ? (
-              <span className={cn(MONO_FACE, 'flex min-w-0 text-note text-foreground')}>
+              <span
+                className={cn(
+                  'flex min-w-0 text-foreground',
+                  either(cn(MONO_FACE, 'text-note'), 'text-ui tabular-nums'),
+                )}
+              >
                 <span className="mr-1.5 flex-none text-muted-foreground">→</span>
                 <MidTrunc text={available} />
               </span>

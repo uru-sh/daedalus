@@ -1,10 +1,14 @@
-import { ImagePlus, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
+import { ImagePlus } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
+import type { PartKind } from '../../lib/hardware/catalog'
 import { namedBy, type Parts } from '../../lib/hardware/parts'
 import { canBeTold, type Piece } from '../../lib/hardware/piece'
 import { shrink } from '../../lib/hardware/shrink'
+import { kindFor } from '../../look/computers/facts'
+import { ComputerPicture, type PieceKind, PiecePicture } from '../../look/dots'
+import { either, LOOK } from '../../look/on'
 import { removePartFn, removePartPictureFn, savePartFn, setPartPictureFn } from '../../server/parts'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { ERROR_NOTE } from '../settings/shared'
@@ -19,6 +23,7 @@ import {
   DropdownMenuTrigger,
   MENU_OPENS,
 } from '../ui/dropdown-menu'
+import { Pencil, Plus, Trash2, Undo2 } from '../ui/signs'
 import { useAction } from '../use-action'
 import { PartDrawing } from './drawing'
 import { NameForm } from './name-form'
@@ -27,9 +32,35 @@ import { readPartsAgain, useParts } from './use-parts'
 // A part's picture, or the drawing of its kind. Pressed, it takes a picture and a name, and what is
 // said here shows wherever that part does.
 
+/** Which of our pictures it has. */
+function pieceOf(kind: Exclude<PartKind, 'machine'>, { turns, soldered }: Piece): PieceKind {
+  if (soldered === true && (kind === 'memory' || kind === 'disk')) return `${kind}-chip`
+  return kind === 'disk' && turns !== true ? 'stick' : kind
+}
+
 /** The picture alone. */
-export function PartImage({ p, className }: { p: Piece; className?: string }) {
-  const photo = p.part?.photo ?? null
+export function PartImage({
+  p,
+  size = 3,
+  className,
+}: {
+  p: Piece
+  size?: 2 | 3
+  className?: string
+}) {
+  const parts = useParts()
+  // A maker's photo may show the maker's name; one the person put there is theirs.
+  const own = p.part !== null && parts.own(p.part.id).picture
+  const photo = LOOK && !own ? null : (p.part?.photo ?? null)
+  if (LOOK && !own && p.kind !== 'machine')
+    return <PiecePicture kind={pieceOf(p.kind, p)} size={size} />
+  if (LOOK && !own && p.kind === 'machine' && p.os !== undefined)
+    return (
+      <ComputerPicture
+        kind={kindFor({ os: p.os, form: p.folds === false ? 'desktop' : null, name: p.name })}
+        size={size}
+      />
+    )
   return photo === null ? (
     <PartDrawing
       kind={p.kind}
@@ -53,8 +84,9 @@ export function PartImage({ p, className }: { p: Piece; className?: string }) {
 /** What there is to do with it, said by what is there already. */
 function asks(p: Piece, parts: Parts) {
   const own = p.part === null ? { said: false, picture: false } : parts.own(p.part.id)
+  const shown = LOOK ? own.picture : (p.part?.photo ?? null) !== null
   return {
-    picture: (p.part?.photo ?? null) === null ? 'Add a picture' : 'Change the picture',
+    picture: !shown ? 'Add a picture' : 'Change the picture',
     name: p.part === null ? 'Name it' : 'Change its name',
     unpicture: own.picture ? 'Remove your picture' : null,
     unname: !own.said
@@ -81,7 +113,16 @@ async function keptAs(p: Piece): Promise<string> {
   return id
 }
 
-export function PartPicture({ p, className }: { p: Piece; className?: string }) {
+export function PartPicture({
+  p,
+  size = 3,
+  className,
+}: {
+  p: Piece
+  /** Of our own drawing, in the new look. */
+  size?: 2 | 3
+  className?: string
+}) {
   const parts = useParts()
   const file = useRef<HTMLInputElement>(null)
   const { run, busy, error, clear } = useAction()
@@ -106,7 +147,7 @@ export function PartPicture({ p, className }: { p: Piece; className?: string }) 
   if (!told && choose === undefined)
     return (
       <span className={className}>
-        <PartImage p={p} />
+        <PartImage p={p} size={size} />
       </span>
     )
   const can = asks(p, parts)
@@ -154,11 +195,14 @@ export function PartPicture({ p, className }: { p: Piece; className?: string }) 
               aria-label={`${p.title}: ${p.name}`}
               className={cn(
                 'group/part relative cursor-pointer border-0 bg-transparent p-0 text-inherit transition-colors duration-[120ms]',
-                'hover:bg-lifted aria-expanded:bg-lifted disabled:cursor-default',
+                either(
+                  'hover:bg-lifted aria-expanded:bg-lifted disabled:cursor-default',
+                  'hover:border-foreground aria-expanded:border-foreground disabled:cursor-default',
+                ),
                 className,
               )}
             >
-              <PartImage p={p} {...(busy ? { className: 'opacity-50' } : {})} />
+              <PartImage p={p} size={size} {...(busy ? { className: 'opacity-50' } : {})} />
               {busy && (
                 <span className="absolute inset-0 grid place-items-center">
                   <span className="rounded-full bg-popover px-2.5 py-1 text-foreground text-note shadow-float">

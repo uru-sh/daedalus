@@ -62,6 +62,8 @@
 //!   elsewhere (`TRAY_OWNS_SESSION`); the rest of it is app/src/os/.
 
 #[cfg(unix)]
+mod exchange;
+#[cfg(unix)]
 mod tunnel;
 #[cfg(unix)]
 mod unix;
@@ -85,7 +87,15 @@ use self::linux as imp;
 compile_error!("daedalus-agent builds for Windows, macOS and Linux");
 
 // paths
-pub use imp::{default_data_dir, user_log_dir, user_state_dir, TRAY_EXE};
+pub use imp::{default_data_dir, user_log_dir, user_state_dir};
+// going to the new name (node/moving/)
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+pub use self::exchange::exchange;
+#[cfg(unix)]
+pub use self::exchange::rename_and_link;
+#[cfg(windows)]
+pub use imp::rename_and_link;
+pub use imp::{moving, person_folders};
 // facts
 pub use imp::{cpu_name, hostname, memory_bytes, os_name, os_version};
 // this computer, for the checks (node/checks/)
@@ -111,7 +121,7 @@ pub struct Disk {
 }
 /// What this computer has, ours or not (node/inventory/).
 pub mod inventory {
-    pub use super::imp::inventory::{dns, firewall, ports, sharing, ssh, starts, OURS};
+    pub use super::imp::inventory::{dns, firewall, ours, ports, sharing, ssh, starts};
 }
 // network
 pub use imp::{primary_adapter, srv_lookup};
@@ -124,7 +134,8 @@ pub use imp::port_holder;
 // identity
 pub use imp::{create_private, ensure_private, file_owner, own_uid, seal, unseal, CONFIG_ACCESS};
 // update
-pub use imp::{mark_executable, ASSETS, OPTIONAL_ASSETS};
+pub use imp::{mark_executable, ASSETS, NEW_ASSETS, NEW_OPTIONAL_ASSETS, OPTIONAL_ASSETS};
+
 // processes, a single-instance lock, the monotonic clock
 pub use imp::{
     contain, hide_console, isolate, kill_tree, lock_exclusive, monotonic_usec, on_interrupt,
@@ -213,6 +224,6 @@ pub mod svc {
 pub mod mac {
     pub use super::imp::bundle;
     pub use super::imp::launchd::{
-        account_of_uid, daemon_plist, install_with, start_tray, Options, TRAY_LABEL,
+        account_of_uid, daemon_plist, install_with, start_tray, tray_label, Options,
     };
 }

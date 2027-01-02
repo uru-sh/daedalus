@@ -8,6 +8,7 @@ import { DASH } from '../../lib/format'
 import { pageLogs } from '../../lib/modules/page-logs'
 import type { ModulePage } from '../../lib/operation-types'
 import { errorText } from '../../lib/redact'
+import { LOOK } from '../../look/on'
 import { fetchProbeHealth } from '../../server/modules'
 import { fetchUpdateNotes } from '../../server/updates'
 import { TWO } from '../figure'
@@ -55,10 +56,7 @@ export function GenericModulePage({ page }: { page: GenericPage }) {
     return (
       <>
         <PageState>
-          <span className="inline-flex items-center gap-2">
-            <Dot state="off" />
-            Turned off
-          </span>
+          <span className="inline-flex items-center gap-2">Turned off</span>
         </PageState>
         <p className="m-0 text-muted-foreground">
           {`${s.name} is turned off. Nothing of it runs or answers; what it kept is still here.`}
@@ -77,11 +75,17 @@ export function GenericModulePage({ page }: { page: GenericPage }) {
     <>
       <PageState>
         <span className="inline-flex items-center gap-2">
-          <Dot
-            state={
-              down > 0 ? 'bad' : states.length > 0 && states.every((x) => x === true) ? 'ok' : 'off'
-            }
-          />
+          {!LOOK && (
+            <Dot
+              state={
+                down > 0
+                  ? 'bad'
+                  : states.length > 0 && states.every((x) => x === true)
+                    ? 'ok'
+                    : 'off'
+              }
+            />
+          )}
           {states.length === 0
             ? 'Turned on'
             : down > 0
@@ -215,8 +219,7 @@ function shown(v: unknown): string {
 
 function Probe({ state }: { state: boolean | null | undefined }) {
   return (
-    <span className="inline-flex items-center gap-2">
-      <Dot state={state === true ? 'ok' : state === false ? 'bad' : 'off'} />
+    <span className={cn('inline-flex items-center gap-2', LOOK && state === false && 'text-bad')}>
       {state === true ? 'Answers' : state === false ? 'Does not answer' : 'Not asked yet'}
     </span>
   )

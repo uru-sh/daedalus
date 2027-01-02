@@ -27,6 +27,7 @@ mod kept;
 pub(crate) mod keyed;
 mod library;
 mod memory;
+mod named;
 #[cfg(target_os = "linux")]
 mod networks;
 mod room;

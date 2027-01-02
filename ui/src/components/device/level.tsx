@@ -2,6 +2,9 @@ import { Link, type NavigateOptions } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { Level as Dots } from '../../look/graph'
+import { either, LOOK } from '../../look/on'
+import { LEADS } from '../../look/part'
 import { Progress } from '../viz'
 
 // How full a few things are, one a row. The rows share their columns, so every bar is as long as the next.
@@ -34,15 +37,33 @@ export function Level({
 }) {
   const inside = (
     <>
-      <b className="min-w-0 truncate text-body font-semibold rail:max-w-[11rem]">{name}</b>
-      <Progress
-        pct={share}
-        tone={low ? 'warn' : undefined}
-        className="max-rail:order-4 max-rail:col-span-full"
-      />
-      <span className="flex items-center justify-end gap-3 text-body text-muted-foreground tabular-nums">
+      <b
+        className={cn(
+          'min-w-0 truncate text-body font-semibold rail:max-w-[11rem]',
+          LOOK && 'font-normal text-muted-foreground',
+        )}
+      >
+        {name}
+      </b>
+      {LOOK ? (
+        <span className="min-w-0 max-rail:order-4 max-rail:col-span-full">
+          {share !== null && <Dots full={share / 100} />}
+        </span>
+      ) : (
+        <Progress
+          pct={share}
+          tone={low ? 'warn' : undefined}
+          className="max-rail:order-4 max-rail:col-span-full"
+        />
+      )}
+      <span
+        className={cn(
+          'flex items-center justify-end gap-3 text-body tabular-nums',
+          LOOK ? (low ? 'text-bad' : 'text-foreground') : 'text-muted-foreground',
+        )}
+      >
         {value}
-        {to !== undefined && <ChevronRight className="size-4 flex-none text-faint" />}
+        {to !== undefined && !LOOK && <ChevronRight className="size-4 flex-none text-faint" />}
       </span>
     </>
   )
@@ -55,7 +76,10 @@ export function Level({
           {...to}
           className={cn(
             ROW,
-            '-mx-3 rounded-lg px-3 text-foreground no-underline hover:bg-raised hover:no-underline',
+            either(
+              '-mx-3 rounded-lg px-3 text-foreground no-underline hover:bg-raised hover:no-underline',
+              `${LEADS} hover:[&>b]:underline`,
+            ),
           )}
         >
           {inside}

@@ -36,7 +36,7 @@
       { "id": null, "name": "This computer's own disk", "at": null, "free": 64424509440, "size": 256060514304, "room": "enough", "says": null, "why": null }
     ],
     "libraries": [
-      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /mnt/pictures/daedalus/photos/library", "disk": "0b1c2d3e-0000-4000-8000-000000000001", "away": true, "runs": true, "left": false, "free": null, "room": "enough", "says": null }
+      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /mnt/pictures/uru-apps/photos/library", "disk": "0b1c2d3e-0000-4000-8000-000000000001", "away": true, "runs": true, "left": false, "free": null, "room": "enough", "says": null }
     ]
   },
   "deleted, and its library stayed": {

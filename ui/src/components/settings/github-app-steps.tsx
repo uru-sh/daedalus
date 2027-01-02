@@ -4,6 +4,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import type { GithubAppStatus } from '../../core/settings/types'
+import { either } from '../../look/on'
 import {
   discardGithubPendingApplyFn,
   retryGithubApplyFn,
@@ -166,7 +167,7 @@ export function PendingApply({
   }
 
   return (
-    <Alert variant="warning" className="mb-5">
+    <Alert variant="warning" className={either('mb-5', 'mb-0 border-b-0')}>
       <AlertTitle>{pending.slug} is on GitHub, but not applied here</AlertTitle>
       <AlertDescription>
         <p className="m-0">{pending.reason}</p>

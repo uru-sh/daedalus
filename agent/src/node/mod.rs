@@ -27,6 +27,9 @@ pub mod list;
 pub mod models;
 /// The files of an older agent, put into today's words once.
 pub mod moved;
+/// From the old name to the new one, by itself.
+pub mod moving;
+
 pub mod pair;
 /// What this machine allows, switched at the machine.
 pub mod permit;

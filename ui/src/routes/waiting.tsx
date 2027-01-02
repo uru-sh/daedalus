@@ -9,9 +9,11 @@ import { useNow } from '../components/poll'
 import { useModules } from '../components/tab-status'
 import { EMPTY } from '../components/tokens'
 import { Section } from '../components/viz'
-import type { Ending } from '../host/controller/generated'
+import type { Ending, EndingList } from '../host/controller/generated'
 import { dayOf, ownerTo, plainNames, WAITS } from '../lib/home'
 import { allPages } from '../lib/places'
+import { LookWaiting } from '../look/happened/waiting'
+import { LOOK } from '../look/on'
 import { fetchDates } from '../server/runs'
 
 // Everything that waits for the owner, by how soon, and what renews without them.
@@ -23,6 +25,10 @@ export const Route = createFileRoute('/waiting')({
 
 function WaitingPage() {
   const { dates } = Route.useLoaderData()
+  return LOOK ? <LookWaiting dates={dates} /> : <Old dates={dates} />
+}
+
+function Old({ dates }: { dates: Promise<EndingList> }) {
   const { value, failed } = useWaiting()
   const things = value?.things ?? []
   return (

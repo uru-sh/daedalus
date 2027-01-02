@@ -3,7 +3,7 @@
 //!
 //! - **A `library` alone** goes on another disk. What an app keeps for itself
 //!   stays in the Daedalus folder, where a copy is made before an update.
-//! - **Daedalus makes the folder**, `<disk>/daedalus/<app>/<folder>`, empty and
+//! - **Daedalus makes the folder**, `<disk>/uru-apps/<app>/<folder>`, empty and
 //!   once. It is written down first (`places.json`, with the disk's ID); from
 //!   its first start on it is never made again: with the disk away, or the
 //!   folder gone from it, the app waits (keeps.rs). A folder that has files
@@ -96,7 +96,7 @@ fn steps(bytes: u64) -> u64 {
 
 /// What is under a disk for an app's library.
 fn parts<'a>(app: &'a str, folder: &'a str) -> [&'a str; 3] {
-    ["daedalus", app, folder]
+    ["uru-apps", app, folder]
 }
 
 /// The disk's own place, when `at` is a folder Daedalus makes on one.

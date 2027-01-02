@@ -20,6 +20,8 @@ import {
   unmanagedInstall,
 } from '../../../../lib/providers/lifecycle-text'
 import { toneStyle } from '../../../../lib/tone'
+import { AccountMark } from '../../../../look/mark'
+import { either, LOOK } from '../../../../look/on'
 import type { ProviderMachine } from '../../data/providers'
 import { LifecycleControls, underWay } from './lifecycle-controls'
 
@@ -74,7 +76,11 @@ export function LifecycleBoard({ m }: { m: ProviderMachine }) {
     <Section
       title={
         <span className="inline-flex items-center gap-2.5">
-          <img src="/icon-lemonade.webp" alt="" width={22} height={22} className="size-[22px]" />
+          {LOOK ? (
+            <AccountMark id="lemonade" size={32} />
+          ) : (
+            <img src="/icon-lemonade.webp" alt="" width={22} height={22} className="size-[22px]" />
+          )}
           {m.kindName}
         </span>
       }
@@ -180,8 +186,10 @@ function Notices({ m }: { m: ProviderMachine }) {
 /* The installer's log: a disclosure, like a release entry. */
 const LOG_SUMMARY =
   'cursor-pointer list-none text-note text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden'
-const LOG =
-  'mt-2 max-h-[18rem] overflow-auto rounded-lg bg-raised p-3 text-note text-subdued whitespace-pre-wrap'
+const LOG = either(
+  'mt-2 max-h-[18rem] overflow-auto rounded-lg bg-raised p-3 text-note text-subdued whitespace-pre-wrap',
+  'm-0 mt-2 max-h-[18rem] overflow-auto border-line border-y py-3 text-note text-subdued whitespace-pre-wrap',
+)
 
 /** The last install or update, as the agent's journal holds it. */
 function LastInstall({ m }: { m: ProviderMachine }) {

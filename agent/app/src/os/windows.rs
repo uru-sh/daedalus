@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use anyhow::Result;
+use daedalus_agent::node::moving;
 use tauri::menu::Menu;
 use tauri::{AppHandle, Wry};
 
@@ -64,7 +65,7 @@ pub fn open(target: &str) {
 /// starts it until the next logon.
 pub fn relaunch() {
     if let Ok(exe) = std::env::current_exe() {
-        let _ = std::process::Command::new(exe).spawn();
+        let _ = std::process::Command::new(moving::again(exe)).spawn();
     }
 }
 
@@ -83,8 +84,9 @@ pub fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 /// The agent's `uninstall` as an administrator, whose words cannot be read
 /// from here.
 pub fn uninstall(exe: &std::path::Path, args: &[String]) -> Result<Option<String>, String> {
-    let by_hand = "In an administrator PowerShell:\n  daedalus-agent uninstall";
-    run_elevated(exe, args, by_hand).map(|()| None)
+    let me = daedalus_agent::called::mine().service;
+    let by_hand = format!("In an administrator PowerShell:\n  {me} uninstall");
+    run_elevated(exe, args, &by_hand).map(|()| None)
 }
 
 /// Run `pair` as an administrator behind UAC: `ShellExecuteExW` with the

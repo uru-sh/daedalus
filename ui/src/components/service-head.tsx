@@ -1,16 +1,17 @@
-import { ArrowUpRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import type { VersionGap } from '../lib/dashboard/github'
 import type { ImageFreshness, RunningVersion } from '../lib/dashboard/images'
 import { DASH } from '../lib/format'
 import { useSite } from '../lib/site-context'
-import type { Tone } from '../lib/tone'
+import { BEHIND, type Tone } from '../lib/tone'
 import { sameVersion } from '../lib/updates'
+import { either, LOOK } from '../look/on'
 import { IconTile } from './icon-tile'
 import { LinksPart, ServicePart, useFolds } from './parts'
 import { In, InHero, useOpens, usePart } from './service/parts'
 import { Button } from './ui/button'
+import { ArrowUpRight as ArrowUpRightIcon } from './ui/signs'
 import { CompareFacts, VersionCompare } from './version-compare'
 import { Chip, Facts, Section } from './viz'
 
@@ -83,11 +84,28 @@ export function ServiceHead({
     )
   if (part === 'changed')
     return (
-      <p className="m-0 -mt-7 mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-ui">
-        <span className="tabular-nums [overflow-wrap:anywhere]">
-          {version ?? 'No number'}
-          {versionNote !== undefined && `, ${versionNote}`}
-        </span>
+      <p
+        className={cn(
+          'm-0 mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-ui',
+          either('-mt-7', '-mt-6'),
+        )}
+      >
+        {LOOK ? (
+          <>
+            {/* The list above it has the number already: here is only where it comes from. */}
+            <span className="tabular-nums [overflow-wrap:anywhere] group-has-[[data-version]]/changed:hidden">
+              {version ?? 'No number'}
+            </span>
+            {versionNote !== undefined && (
+              <span className="inline-block first-letter:uppercase">{versionNote}</span>
+            )}
+          </>
+        ) : (
+          <span className="tabular-nums [overflow-wrap:anywhere]">
+            {version ?? 'No number'}
+            {versionNote !== undefined && `, ${versionNote}`}
+          </span>
+        )}
         {verdict !== undefined && <VersionCompare verdict={verdict} rows={compare ?? []} />}
       </p>
     )
@@ -177,7 +195,7 @@ export function verdictOf(
 ): { label: string; tone: Tone } {
   const probe = freshness !== undefined && freshness !== null && freshness.error === null
   if (probe && freshness.moved && gap.behind.length === 0) {
-    return { label: 'New build', tone: 'warn' }
+    return { label: 'New build', tone: BEHIND }
   }
   if (gap.installed === null || gap.latest === null) {
     if (probe && !freshness.moved) return { label: 'Up to date', tone: 'ok' }
@@ -186,7 +204,7 @@ export function verdictOf(
   if (gap.behind.length === 0) return { label: 'Up to date', tone: 'ok' }
   return {
     label: `${String(gap.behind.length)} behind`,
-    tone: 'warn',
+    tone: BEHIND,
   }
 }
 
@@ -303,7 +321,7 @@ export function Open({ name, host, href }: { name: string; host?: string; href?:
     return (
       <Button asChild>
         <a href={to} target="_blank" rel="noreferrer">
-          Open <ArrowUpRightIcon />
+          {LOOK ? `Open ${name}` : 'Open'} {!LOOK && <ArrowUpRightIcon />}
         </a>
       </Button>
     )
@@ -313,7 +331,7 @@ export function Open({ name, host, href }: { name: string; host?: string; href?:
     <Button asChild size="sm" variant="outline">
       <a href={to} target="_blank" rel="noreferrer">
         Open {name}
-        <ArrowUpRightIcon />
+        {!LOOK && <ArrowUpRightIcon />}
       </a>
     </Button>
   )

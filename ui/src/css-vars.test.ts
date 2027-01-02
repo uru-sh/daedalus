@@ -61,6 +61,7 @@ describe('CSS variables', () => {
     const css: string[] = []
     const sources = new Map<string, string>()
     readTree(SRC, css, sources)
+    css.push(readFileSync(join(SRC, '../../look/tokens.css'), 'utf8'))
     expect(sources.size).toBeGreaterThan(50)
     expect(undefinedVars(css, sources)).toEqual([])
   })

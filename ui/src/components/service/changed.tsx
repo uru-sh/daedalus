@@ -1,7 +1,11 @@
 import { ArrowDownToLine, RotateCw } from 'lucide-react'
 import type { Happened, Owner } from '../../host/controller/generated'
+import { cn } from '../../lib/cn'
 import type { UpdateRow } from '../../lib/dashboard/update-rows'
 import { whatOf, whenOf, whoSaid } from '../../lib/home'
+import { numberOf, shortOf } from '../../lib/updates'
+import { either, LOOK } from '../../look/on'
+import { LookPast } from '../../look/service/past'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { fetchActivity } from '../../server/runs'
 import { NoRows, Row, Rows } from '../home/rows'
@@ -21,13 +25,29 @@ export function Versions({ d, containers }: { d: UpdatesData; containers: readon
   if (mine.length === 0) return null
   return (
     <Section title={mine.length === 1 ? 'Version' : 'Versions'}>
-      <ul className={TABLE}>
+      <ul data-version className={cn(TABLE, LOOK && 'border-line border-y')}>
         {mine.map((r) => (
           <ImageRow key={r.container} r={r} status={d.status} table="row" />
         ))}
       </ul>
     </Section>
   )
+}
+
+/** What one of them runs, and what is newer, as words. */
+export function versionWords(r: UpdateRow, containers: readonly string[]) {
+  const next = r.verdict === 'newer-tag' ? r.freshness?.newerTag : r.freshness?.remoteVersion
+  // What the server builds itself has the number of what it is built on.
+  const base = r.image?.split('/').at(-1)?.split(':')[0] ?? ''
+  const onBase = r.running.version === null && base !== '' && !containers.includes(base)
+  return {
+    /** What it is built on, where the number is that one's. */
+    base: onBase ? base : null,
+    runs: onBase ? numberOf(r.tag ?? '') : shortOf(r.running.version ?? r.tag ?? 'No number'),
+    newer: r.verdict === 'newer-tag' || r.verdict === 'tag-moved',
+    next: next == null ? null : shortOf(next),
+    newest: r.verdict === 'current',
+  }
 }
 
 export function versionsOf(d: UpdatesData, containers: readonly string[]): UpdateRow[] {
@@ -71,7 +91,9 @@ export function ownPart(
 }
 
 /** What happened to it: updates, restarts, settings. */
-export function Past({
+export const Past = either(PastRows, LookPast)
+
+function PastRows({
   owner,
   containers,
 }: {

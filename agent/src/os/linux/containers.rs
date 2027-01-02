@@ -273,9 +273,10 @@ impl Podman {
     pub fn setup(&mut self) -> Result<(), String> {
         self.leaving = false;
         if super::own_uid() != Some(0) {
-            return Err(
-                "running apps needs the installed service (sudo daedalus-agent install)".into(),
-            );
+            return Err(format!(
+                "running apps needs the installed service (sudo {} install)",
+                crate::called::mine().service
+            ));
         }
         if account().is_none() {
             let shell = locate("nologin").unwrap_or_else(|| "/bin/false".into());

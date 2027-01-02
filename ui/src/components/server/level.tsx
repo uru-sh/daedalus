@@ -1,4 +1,7 @@
 import { type PointerEvent, type ReactNode, useState } from 'react'
+import { cn } from '../../lib/cn'
+import { either } from '../../look/on'
+import { BIG } from '../../look/server/bits'
 import { AXIS } from '../tokens'
 import { Trend } from '../viz'
 
@@ -43,8 +46,17 @@ export function Level({
         })
   return (
     <div className="min-w-0">
-      <h3 className="m-0 font-semibold text-body text-foreground">{title}</h3>
-      <p className="m-0 truncate font-bold text-section tabular-nums">{now}</p>
+      <h3
+        className={either(
+          'm-0 font-semibold text-body text-foreground',
+          'm-0 text-muted-foreground text-ui',
+        )}
+      >
+        {title}
+      </h3>
+      <p className={cn('m-0 truncate tabular-nums', either('font-bold text-section', BIG))}>
+        {now}
+      </p>
       <p className="m-0 mb-1 text-right text-axis text-muted-foreground tabular-nums">
         {read !== undefined ? `${when}: ${say(read)}` : most !== null ? `Peak ${say(most)}` : ' '}
       </p>

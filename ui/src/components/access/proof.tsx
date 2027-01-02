@@ -1,7 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import type { Refused } from '../../lib/browser-sign-in'
+import { cn } from '../../lib/cn'
 import { passkeyWord, TAKES_PASSKEYS, waysIn } from '../../lib/passkey'
+import { either } from '../../look/on'
+
 import { HAS_SESSION } from '../in-browser'
+
 import { FIELD_LABEL } from '../settings/shared'
 import { Input } from '../ui/input'
 import { FIELD } from './frame'
@@ -53,7 +57,10 @@ export function useProof({
       field: both ? (
         <button
           type="button"
-          className="cursor-pointer border-0 bg-transparent p-0 text-ui text-muted-foreground underline decoration-faint underline-offset-[3px] hover:text-foreground"
+          className={cn(
+            'cursor-pointer border-0 bg-transparent p-0 text-ui text-muted-foreground underline decoration-faint underline-offset-[3px] hover:text-foreground',
+            either('', 'self-start'),
+          )}
           onClick={() => setPasskey(false)}
         >
           Use my password instead

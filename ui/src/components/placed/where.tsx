@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppPlaces } from '../../host/controller/generated'
+import { cn } from '../../lib/cn'
+import { either, LOOK } from '../../look/on'
+import { LeadDot } from '../../look/shapes'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
 import { usePoll } from '../poll'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { Dot } from '../viz'
 import { answersOf, isMissing, othersWait, type Said } from './asks'
 import { Choices } from './choices'
 import { Entered } from './entered'
@@ -120,11 +122,9 @@ function Now({ at, placed }: { at: AppPlaces; placed: NonNullable<AppPlaces['pla
   const { dot, words, sub } = says(placed)
   return (
     <div className="mb-3 flex items-start gap-3">
-      <span className="mt-2 flex">
-        <Dot state={dot} />
-      </span>
+      <LeadDot state={dot} />
       <div className="min-w-0 flex-1">
-        <p className="m-0">{words}</p>
+        <p className={cn('m-0', LOOK && dot === 'bad' && 'text-bad')}>{words}</p>
         {sub !== null && <p className={`${QUIET} [overflow-wrap:anywhere]`}>{sub}</p>}
         {placed.is === 'runs' && placed.why !== null && (
           <p className="m-0 text-danger-ink text-ui [overflow-wrap:anywhere]">
@@ -160,7 +160,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
             className="flex flex-wrap items-center gap-3 border-border border-b py-2 last:border-b-0"
           >
             <span className="min-w-0 flex-1">
-              <span className="block">{c.name}</span>
+              <span className={either('block', 'block font-medium text-ui')}>{c.name}</span>
               {(c.why !== null || !c.reached) && (
                 <span className="block text-muted-foreground text-ui">
                   {c.why ?? 'Asleep or off. It starts there when it is back.'}
@@ -204,7 +204,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
               </Button>
             )}
             {c.why === null && c.questions.length > 0 && (
-              <div className="w-full pl-4">
+              <div className={either('w-full pl-4', 'w-full')}>
                 <Questions
                   all={c.questions}
                   said={said[c.id] ?? {}}

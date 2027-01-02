@@ -1,5 +1,5 @@
 //! The disks of this Linux that an app's library can be on, and the folder
-//! Daedalus makes there for one: `<disk>/daedalus/<app>/<folder>`. Two folders
+//! Daedalus makes there for one: `<disk>/uru-apps/<app>/<folder>`. Two folders
 //! deep: with the disk away its mount point is empty, so no program finds a
 //! folder there to write into.
 
@@ -361,8 +361,8 @@ mod tests {
         let dir = std::env::temp_dir().join(crate::util::mint_id());
         std::fs::create_dir_all(&dir).unwrap();
         let at = dir.to_str().unwrap();
-        let parts = ["daedalus", "photos", "library"];
-        let leaf = dir.join("daedalus/photos/library");
+        let parts = ["uru-apps", "photos", "library"];
+        let leaf = dir.join("uru-apps/photos/library");
         // SAFETY: they only answer.
         let ids = unsafe { (libc::geteuid(), libc::getegid()) };
         make_folder(at, parts, ids).unwrap();
@@ -378,7 +378,7 @@ mod tests {
         assert!(leaf.join("one.jpg").exists());
         std::fs::remove_file(leaf.join("one.jpg")).unwrap();
         unmake_folder(at, parts);
-        assert!(!dir.join("daedalus").exists());
+        assert!(!dir.join("uru-apps").exists());
         // A link leads nowhere.
         for n in [1, 3] {
             let link = dir.join(parts[..n].join("/"));

@@ -1,6 +1,6 @@
-import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '../ui/button'
+import { X } from '../ui/signs'
 
 // The small parts of the log: a key's cap, a chosen filter, and the place of lines not read yet.
 

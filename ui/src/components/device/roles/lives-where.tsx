@@ -1,5 +1,7 @@
 import type { Duty } from '../../../host/controller/generated'
 import type { LivesWhere as Where } from '../../../lib/operation-types'
+import { Mark } from '../../../look/mark'
+import { either, LOOK } from '../../../look/on'
 import { Group, Nothing, Setting, Wrong } from '../kit'
 import { besides, noteOf } from './lives'
 
@@ -25,11 +27,21 @@ export function LivesWhere({ where, duties }: { where: Where | null; duties: rea
                 {c.apps.map((a) => {
                   const note = noteOf(a)
                   return (
-                    <li key={a.app} className="min-w-0">
-                      <span className="block truncate text-body">{a.name}</span>
-                      {note !== null && (
-                        <span className="block text-note text-muted-foreground">{note}</span>
-                      )}
+                    <li
+                      key={a.app}
+                      className={either('min-w-0', 'flex min-w-0 items-start gap-2.5')}
+                    >
+                      {LOOK && <Mark id={a.app} name={a.name} size={20} />}
+                      <span className="block min-w-0">
+                        <span
+                          className={either('block truncate text-body', 'block truncate text-ui')}
+                        >
+                          {a.name}
+                        </span>
+                        {note !== null && (
+                          <span className="block text-note text-muted-foreground">{note}</span>
+                        )}
+                      </span>
                     </li>
                   )
                 })}

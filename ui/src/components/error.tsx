@@ -35,6 +35,8 @@ import { isAway } from '../lib/client/error'
 import { useLink } from '../lib/client/link'
 import { eraNow } from '../lib/known'
 import { noteProblem } from '../lib/problems'
+import { FailedPage, FailedPart, MissingPage } from '../look/failed'
+import { LOOK } from '../look/on'
 import { PageHead } from './page'
 import { REPORT_IS, SaveReport } from './save-report'
 import { Alert } from './ui/alert'
@@ -80,6 +82,7 @@ export function ErrorPanel({ error, reset }: ErrorComponentProps) {
         This page opens by itself when the connection is back.
       </PageHead>
     )
+  if (LOOK) return <FailedPage error={error} again={retry} />
   return (
     <>
       <PageHead sub title="Something broke">
@@ -134,6 +137,7 @@ export function NotFoundPanel() {
         Your home has this page, and this app is too old to show it.
       </PageHead>
     )
+  if (LOOK) return <MissingPage />
   return (
     <>
       <PageHead sub title="Nothing here">
@@ -166,6 +170,7 @@ function Failure({ error, reset }: ErrorComponentProps) {
         This part is not kept on this phone or computer. It shows when the connection is back.
       </p>
     )
+  if (LOOK) return <FailedPart why={message(error)} again={retry} />
   return (
     <Alert
       data-broke=""

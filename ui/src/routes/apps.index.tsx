@@ -1,16 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AppsHead, AppsPage } from '../components/apps/apps-page'
+import { LookApps, LookAppsSoon } from '../components/apps/look/list'
 import { GuardedAwait } from '../components/error'
+import { fetchList } from '../components/every-app'
 import { type GroupId, isGroup } from '../lib/app-groups'
-import { fetchModuleSwitches } from '../server/modules'
-import { fetchApps } from '../server/registry'
+import { either } from '../look/on'
+
+const Page = either(AppsPage, LookApps)
 
 // Every app, by what it is for.
 export const Route = createFileRoute('/apps/')({
   validateSearch: (search: Record<string, unknown>): { tab?: GroupId } =>
     isGroup(search.tab) ? { tab: search.tab } : {},
   // One group or another is one read.
-  loader: () => ({ list: Promise.all([fetchApps(), fetchModuleSwitches()]) }),
+  loader: () => ({ list: fetchList() }),
   component: AppsRoute,
 })
 
@@ -21,8 +24,8 @@ function AppsRoute() {
   const group = isGroup(tab) ? tab : null
 
   return (
-    <GuardedAwait resetKey="apps" slot="list" promise={list} fallback={<Before />}>
-      {([data, switches]) => <AppsPage group={group} list={data} switches={switches} />}
+    <GuardedAwait resetKey="apps" slot="list" promise={list} fallback={<Soon />}>
+      {([data, switches]) => <Page group={group} list={data} switches={switches} />}
     </GuardedAwait>
   )
 }
@@ -44,3 +47,5 @@ function Before() {
     </>
   )
 }
+
+const Soon = either(Before, LookAppsSoon)

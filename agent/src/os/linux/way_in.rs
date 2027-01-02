@@ -33,7 +33,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use super::containers::accounts;
-use super::systemd::{systemctl, systemd_quote, INSTALL_DIR};
+use super::systemd::{install_dir, systemctl, systemd_quote};
+use crate::called::mine;
 use crate::os::way_in::{arguments, ids, needed, settings, wall, Files, Wall};
 use crate::remove::list;
 use crate::util::{write_atomic, Access};
@@ -247,7 +248,7 @@ pub fn start(files: &Files) -> Result<(), String> {
     for (file, mode) in its_own(files) {
         super::super::tunnel::for_one_account(&file, mode, (uid, gid))?;
     }
-    let agent = Path::new(INSTALL_DIR).join(crate::SERVICE_NAME);
+    let agent = install_dir(mine()).join(mine().service);
     let text = unit(files, &agent);
     write_atomic(
         &Path::new(UNITS).join(UNIT),

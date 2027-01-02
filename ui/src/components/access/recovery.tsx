@@ -1,5 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { type OneKey, post, type Recovery, recovery } from '../../lib/browser-sign-in'
+import { Small } from '../../look/face'
+import { either } from '../../look/on'
 import { DAY, LocalTime, Until } from '../ago'
 import { SettingRow } from '../settings/parts'
 import { Button } from '../ui/button'
@@ -40,6 +42,7 @@ export function RecoveryRows() {
   return (
     <>
       <SettingRow
+        face={<Small name="key" />}
         name="Recovery key"
         wide
         place="settings#Recovery key"
@@ -61,16 +64,21 @@ export function RecoveryRows() {
         }
       >
         {has && (
-          <Button variant="destructive" onClick={() => setAsk('revoke')}>
+          <Button
+            size={either('default', 'sm')}
+            variant="destructive"
+            onClick={() => setAsk('revoke')}
+          >
             Revoke
           </Button>
         )}
         {unknown && (
-          <Button variant="outline" onClick={() => setAsk('use')}>
+          <Button size={either('default', 'sm')} variant="outline" onClick={() => setAsk('use')}>
             Tell them
           </Button>
         )}
         <Button
+          size={either('default', 'sm')}
           variant="outline"
           disabled={known === null}
           onClick={() => setAsk(has ? 'replace' : 'make')}
@@ -80,6 +88,7 @@ export function RecoveryRows() {
       </SettingRow>
       {known !== null && known.consoleUntil !== null && (
         <SettingRow
+          face={<Small name="lock" />}
           name="A code is out"
           note={
             <>
@@ -90,6 +99,7 @@ export function RecoveryRows() {
           }
         >
           <Button
+            size={either('default', 'sm')}
             variant="destructive"
             disabled={busy}
             onClick={() =>

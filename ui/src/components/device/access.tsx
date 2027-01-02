@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { type Person, people, post, session } from '../../lib/browser-sign-in'
 import { client } from '../../lib/client'
+import { cn } from '../../lib/cn'
 import { isRecord } from '../../lib/is-record'
 import {
   LEVEL_OPTIONS,
@@ -9,6 +10,7 @@ import {
   type Phones as PhoneList,
   phones,
 } from '../../lib/phones'
+import { either } from '../../look/on'
 import { escOut, useEsc } from '../esc'
 import { HAS_SESSION, InBrowser } from '../in-browser'
 import { usePoll } from '../poll'
@@ -164,7 +166,10 @@ export function AccessRows({
         below={
           raising && (
             <form
-              className="mt-3 flex flex-col items-start gap-2 rounded-xl bg-raised p-4"
+              className={cn(
+                'mt-3 flex flex-col items-start gap-2',
+                either('rounded-xl bg-raised p-4', 'border-line border-t pt-3.5'),
+              )}
               onKeyDown={escOut(drop)}
               onSubmit={(e) => {
                 e.preventDefault()
@@ -218,6 +223,7 @@ export function AccessRows({
         what={notice ?? 'It stops working here at once.'}
         wrong={what === 'end' ? error : null}
         label="End access"
+        title={`End the access of ${name}`}
         doing="Ending it"
         cost={`${name} stops working at once, and any link of its own is removed. To use it again, add it with a new code.`}
         busy={busy}

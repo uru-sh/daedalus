@@ -17,6 +17,8 @@ import { bytes, duration, num, pct, since } from '../../lib/format'
 import { timeOf } from '../../lib/home'
 import { sum } from '../../lib/log-counts'
 import { FULL, poolName } from '../../lib/pools'
+import { either } from '../../look/on'
+import { LookOverview } from '../../look/server/overview'
 import { useVerdict, useWaiting } from '../home/reads'
 import { Rows } from '../home/rows'
 import { PlacePage } from '../parts'
@@ -39,11 +41,16 @@ import {
   usePools,
   useRuns,
 } from './reads'
+import { page } from './to'
 import { VerdictLine } from './verdict-line'
+
+export { page }
 
 // The computer that keeps the home: its four figures, a line for each of its pages, and its jobs.
 
-export function Overview() {
+export const Overview = either(OldOverview, LookOverview)
+
+function OldOverview() {
   return (
     <PlacePage page="/computers/home" state={<VerdictLine />}>
       <Machine />
@@ -58,12 +65,6 @@ export function Overview() {
 }
 
 /* ── the machine ──────────────────────────────────────────────────────── */
-
-export const page = (category: string, tab: string): NavigateOptions => ({
-  to: '/c/$category',
-  params: { category },
-  search: { tab },
-})
 
 /** The four lines from the figures to the place in the picture they are about. */
 const WIRES = [

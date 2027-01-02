@@ -14,11 +14,11 @@ import {
   TABLE_HEAD,
   TABLE_ROW,
 } from '@daedalus/ui/components/table'
+import { Lock } from '@daedalus/ui/components/ui/signs'
 import { Dot, Facts, Section } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { compact, DASH, num, since } from '@daedalus/ui/lib/format'
 import type { NetworkData } from '@daedalus/ui/modules/network/data'
-import { Lock } from 'lucide-react'
 import { useState } from 'react'
 
 // Server › Network › At home: every device that was ever on the network, and the addresses that the

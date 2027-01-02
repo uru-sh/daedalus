@@ -1,16 +1,23 @@
 // The browser's build, in a temporary copy of the tree.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from 'node:fs'
+import { cpSync, globSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const app = resolve(import.meta.dirname, '../ui')
-const stage = mkdtempSync(join(app, '.controller-'))
+const root = resolve(app, '..')
+// The tree as it is: ui/ beside look/ and the pictures of nix/.
+const tree = mkdtempSync(join(app, '.controller-'))
+const stage = join(tree, 'ui')
 const src = join(stage, 'src')
 const output = join(app, 'dist/controller')
 const run = (cmd, ...args) =>
   execFileSync(join(app, 'node_modules/.bin', cmd), args, { cwd: stage, stdio: 'inherit' })
 
 try {
+  mkdirSync(stage)
+  cpSync(join(root, 'look'), join(tree, 'look'), { recursive: true })
+  for (const picture of globSync('nix/{modules,providers}/**/*.dots.txt', { cwd: root }))
+    cpSync(join(root, picture), join(tree, picture))
   for (const file of ['package.json', 'tsconfig.json', 'tsr.config.json', 'src']) {
     cpSync(join(app, file), join(stage, file), {
       recursive: true,
@@ -34,5 +41,5 @@ try {
   renameSync(join(stage, 'dist'), output)
   console.log('Controller build done')
 } finally {
-  rmSync(stage, { recursive: true, force: true })
+  rmSync(tree, { recursive: true, force: true })
 }

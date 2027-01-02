@@ -10,6 +10,8 @@ import { Board, BoardGrid, Chip, Facts, Pulse, Stat, StatStrip } from '../../../
 import type { AppResources } from '../../../lib/apps/metrics'
 import { num } from '../../../lib/format'
 import type { Tone } from '../../../lib/tone'
+import { NOTED } from '../../../look/catalog/quiet'
+import { either } from '../../../look/on'
 import { fetchMatrixReportFn } from '../../../server/communications'
 import type { BridgeLogin, BridgeStatus, LoginState, MatrixReport } from '../data/matrix'
 import type { Matrix } from './shared'
@@ -33,7 +35,7 @@ const STATE: Record<string, { label: string; tone: Tone }> = {
   CONNECTED: { label: 'Connected', tone: 'ok' },
   CONNECTING: { label: 'Connecting', tone: 'info' },
   BACKFILLING: { label: 'Reading old chats', tone: 'info' },
-  TRANSIENT_DISCONNECT: { label: 'Connecting again', tone: 'warn' },
+  TRANSIENT_DISCONNECT: { label: 'Connecting again', tone: NOTED },
   BAD_CREDENTIALS: { label: 'Unlinked', tone: 'bad' },
   LOGGED_OUT: { label: 'Logged out', tone: 'bad' },
   UNKNOWN_ERROR: { label: 'Error', tone: 'bad' },
@@ -264,7 +266,7 @@ function loginRows(l: BridgeLogin): Row[] {
       k: 'Account',
       v: (
         <>
-          {l.name !== '' && l.name}
+          {l.name !== '' && either<ReactNode>(l.name, <span className="mr-2">{l.name}</span>)}
           {st.tone === 'ok' ? l.name === '' && st.label : <Chip tone={st.tone}>{st.label}</Chip>}
         </>
       ),

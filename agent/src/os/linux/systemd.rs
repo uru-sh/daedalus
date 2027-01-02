@@ -38,43 +38,46 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::called::{mine, Called};
 use crate::core::config::{self, Config};
 use crate::core::paths;
 use crate::exec;
-use crate::TRAY_EXE;
 
 pub use super::leaving::Leaving;
 
 /// Where `install` keeps the binaries it registers: root's, 0755, made by
 /// install (or checked to be as safe), never a directory someone else can
 /// write — the service runs what is there as root.
-pub const INSTALL_DIR: &str = concat!("/opt/", daedalus_names::service!(), "/bin");
+pub fn install_dir(c: &Called) -> PathBuf {
+    Path::new("/opt").join(c.service).join("bin")
+}
 /// The oldest systemd this supports: `StandardOutput=append:` (the Claude
 /// unit's log) arrived in 240.
 pub const MIN_SYSTEMD: u32 = 240;
-pub const SERVICE_UNIT: &str = concat!(daedalus_names::service!(), ".service");
-pub const SESSION_UNIT: &str = concat!(daedalus_names::service!(), "-session.service");
-const SERVICE_PATH: &str = concat!(
-    "/etc/systemd/system/",
-    daedalus_names::service!(),
-    ".service"
-);
-const SESSION_PATH: &str = concat!(
-    "/etc/systemd/user/",
-    daedalus_names::service!(),
-    "-session.service"
-);
-const AUTOSTART_PATH: &str = concat!("/etc/xdg/autostart/", daedalus_names::tray!(), ".desktop");
-const LAUNCHER_PATH: &str = concat!(
-    "/usr/local/share/applications/",
-    daedalus_names::tray!(),
-    ".desktop"
-);
-const DOCS: &str = concat!(
-    "https://github.com/",
-    daedalus_names::repo!(),
-    "/tree/main/agent"
-);
+pub fn service_unit_of(c: &Called) -> String {
+    format!("{}.service", c.service)
+}
+pub fn session_unit_of(c: &Called) -> String {
+    format!("{}-session.service", c.service)
+}
+pub fn service_path(c: &Called) -> PathBuf {
+    Path::new("/etc/systemd/system").join(service_unit_of(c))
+}
+fn session_path(c: &Called) -> PathBuf {
+    Path::new("/etc/systemd/user").join(session_unit_of(c))
+}
+/// What starts the app at a login, and what lists it among the applications.
+fn entries(c: &Called) -> [PathBuf; 2] {
+    ["/etc/xdg/autostart", "/usr/local/share/applications"]
+        .map(|dir| Path::new(dir).join(format!("{}.desktop", c.window)))
+}
+fn docs(c: &Called) -> String {
+    let repo = match c.is_new() {
+        true => daedalus_names::NEW_REPO,
+        false => daedalus_names::REPO,
+    };
+    format!("https://github.com/{repo}/tree/main/agent")
+}
 
 /// systemd restarts the session unit and XDG autostart starts the tray;
 /// the service watches neither.
@@ -89,11 +92,11 @@ pub const WATCHES_TRAY: bool = false;
 /// with a score of its own (node/containers/render.rs).
 /// `LimitCORE=0`: a crash writes no picture of its memory, which may hold a
 /// key. On a Mac that is so without a word: launchd starts with that limit.
-pub fn service_unit(exe: &Path) -> String {
+pub fn service_unit(c: &Called, exe: &Path) -> String {
     format!(
         "[Unit]\n\
-         Description=Daedalus Agent: keeps this machine awake for the box, reports on it, updates itself\n\
-         Documentation={DOCS}\n\
+         Description={app}: keeps this machine awake for the box, reports on it, updates itself\n\
+         Documentation={docs}\n\
          Wants=network-online.target\n\
          After=network-online.target\n\
          \n\
@@ -119,17 +122,19 @@ pub fn service_unit(exe: &Path) -> String {
          \n\
          [Install]\n\
          WantedBy=multi-user.target\n",
+        app = c.app,
+        docs = docs(c),
         exe = systemd_quote(&exe.display().to_string())
     )
 }
 
 /// The user unit. The Claude server is a unit of its own, so stopping or
 /// restarting this one ends no Claude session.
-pub fn session_unit(exe: &Path) -> String {
+pub fn session_unit(c: &Called, exe: &Path) -> String {
     format!(
         "[Unit]\n\
-         Description=Daedalus Agent session: Claude Code remote control for this user\n\
-         Documentation={DOCS}\n\
+         Description={app} session: Claude Code remote control for this user\n\
+         Documentation={docs}\n\
          \n\
          [Service]\n\
          Type=simple\n\
@@ -139,33 +144,37 @@ pub fn session_unit(exe: &Path) -> String {
          \n\
          [Install]\n\
          WantedBy=default.target\n",
+        app = c.app,
+        docs = docs(c),
         exe = systemd_quote(&exe.display().to_string())
     )
 }
 
 /// The app's desktop entry, up to what tells the two apart.
-fn desktop_entry(app: &Path, rest: &str) -> String {
+fn desktop_entry(c: &Called, app: &Path, rest: &str) -> String {
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
-         Name=Daedalus Agent\n\
+         Name={name}\n\
          Comment=The box, and this computer as it sees it\n\
          Exec={app}{rest}",
+        name = c.app,
         app = desktop_quote(&app.display().to_string())
     )
 }
 
 /// The app's XDG autostart entry: every graphical login starts it.
-pub fn autostart_entry(app: &Path) -> String {
+pub fn autostart_entry(c: &Called, app: &Path) -> String {
     desktop_entry(
+        c,
         app,
         "\nTerminal=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n",
     )
 }
 
 /// The app in the list of applications, which opens its window.
-pub fn launcher_entry(app: &Path) -> String {
-    desktop_entry(app, " --window\nTerminal=false\nCategories=Utility;\n")
+pub fn launcher_entry(c: &Called, app: &Path) -> String {
+    desktop_entry(c, app, " --window\nTerminal=false\nCategories=Utility;\n")
 }
 
 /// A path as one word of a systemd command line (systemd.service(5),
@@ -225,13 +234,16 @@ pub fn run_service() -> Result<()> {
     let stop = Shutdown::new();
     let relay = stop.clone();
     super::on_interrupt(move || relay.stop());
+    if !crate::service::my_turn(&stop) {
+        return Ok(());
+    }
     crate::service::agent_main(stop, false)
 }
 
 /// The session, the tray and the watchdog are systemd's and autostart's;
 /// never called here (`WATCHES_TRAY` is false).
 pub fn launch_tray_or_session() -> Result<()> {
-    bail!("the session is the systemd user unit {SESSION_UNIT}; systemd restarts it")
+    bail!("the session is a systemd user unit; systemd restarts it")
 }
 
 fn is_root() -> bool {
@@ -241,7 +253,7 @@ fn is_root() -> bool {
 
 pub(super) fn require_root_and_systemd(verb: &str) -> Result<()> {
     if !is_root() {
-        bail!("{verb} needs root: sudo daedalus-agent {verb}");
+        bail!("{verb} needs root: sudo {} {verb}", mine().service);
     }
     if !Path::new("/run/systemd/system").is_dir() {
         bail!("{verb} needs systemd as the init system; this machine does not run it");
@@ -336,13 +348,13 @@ pub fn restart_desktop_side() {
     }
 }
 
-/// The session unit's name: `SESSION_UNIT`, or under
+/// The session unit's name: the installed one's, or under
 /// `DAEDALUS_AGENT_DATA_DIR` one of its own, as the Claude unit gets.
 fn session_unit_name() -> String {
     let claude = paths::claude_unit_name();
     match claude.strip_prefix("daedalus-claude-rc-") {
         Some(hash) => format!("daedalus-agent-session-{hash}.service"),
-        None => SESSION_UNIT.to_string(),
+        None => session_unit_of(mine()),
     }
 }
 
@@ -372,7 +384,7 @@ fn home_of(passwd: &str, user: &str) -> Option<PathBuf> {
     line.split(':').nth(5).map(PathBuf::from)
 }
 
-fn uid_of(user: &str) -> Result<u32> {
+pub(super) fn uid_of(user: &str) -> Result<u32> {
     let mut cmd = Command::new(tool("id")?);
     cmd.args(["-u", user]);
     run(cmd)?
@@ -477,12 +489,12 @@ fn dir_is_safe(uid: u32, mode: u32) -> std::result::Result<(), &'static str> {
     Ok(())
 }
 
-/// `/opt`, `/opt/daedalus-agent` and `INSTALL_DIR`: made 0755 by root when
+/// `/opt`, its folder of ours and the programs': made 0755 by root when
 /// absent; when present, only checked — `install` never changes the mode or
 /// owner of a directory it did not make.
-fn ensure_install_dir() -> Result<()> {
+pub(super) fn ensure_install_dir(c: &Called) -> Result<()> {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    let dir = Path::new(INSTALL_DIR);
+    let dir = install_dir(c);
     let mut chain: Vec<&Path> = dir.ancestors().filter(|p| p != &Path::new("/")).collect();
     chain.reverse();
     for d in chain {
@@ -505,33 +517,35 @@ fn ensure_install_dir() -> Result<()> {
 }
 
 /// This binary — and the tray beside it, when there is one — in
-/// `INSTALL_DIR`, copied there when it runs from anywhere else (moved into
+/// `install_dir`, copied there when it runs from anywhere else (moved into
 /// place through a `.new`, so a running copy is never written over).
 /// Returns the installed binary's path.
 fn place_binaries(exe: &Path) -> Result<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
-    let dir = Path::new(INSTALL_DIR);
-    let target = dir.join(crate::SERVICE_NAME);
+    let c = mine();
+    let target = install_dir(c).join(c.service);
     let same = std::fs::canonicalize(exe).ok() == std::fs::canonicalize(&target).ok();
-    if same {
-        return Ok(target);
+    if !same {
+        place(exe, &exe.with_file_name(c.window), c)?;
     }
-    let src_dir = exe.parent().context("the binary has no directory")?;
-    for (src, name) in [
-        (exe.to_path_buf(), crate::SERVICE_NAME),
-        (src_dir.join(TRAY_EXE), TRAY_EXE),
-    ] {
+    Ok(target)
+}
+
+/// A service's program, and its window's if it is there, as those of `c`.
+pub(super) fn place(service: &Path, window: &Path, c: &Called) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = install_dir(c);
+    for (src, name) in [(service, c.service), (window, c.window)] {
         if !src.is_file() {
             continue;
         }
         let dest = dir.join(name);
         let new = dir.join(format!("{name}.new"));
-        std::fs::copy(&src, &new).with_context(|| format!("copying {}", src.display()))?;
+        std::fs::copy(src, &new).with_context(|| format!("copying {}", src.display()))?;
         std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
         std::fs::rename(&new, &dest).with_context(|| format!("placing {}", dest.display()))?;
         println!("{} copied to {}", src.display(), dest.display());
     }
-    Ok(target)
+    Ok(())
 }
 
 /// What the session and the tray, running as the user, must reach: the
@@ -559,7 +573,7 @@ fn readable_by_the_session() {
     }
 }
 
-/// `daedalus-agent install`: the binaries in `INSTALL_DIR`, the units, the
+/// `daedalus-agent install`: the binaries in `install_dir`, the units, the
 /// config, a start of both. A second run finishes what the first did not and
 /// changes nothing else: what runs is restarted only where its program, its
 /// unit or its settings are others now.
@@ -568,10 +582,12 @@ pub fn install(cfg: &Config) -> Result<()> {
     let sudo = sudo_user();
     let home =
         (sudo.as_deref()).and_then(|u| home_of(&std::fs::read_to_string("/etc/passwd").ok()?, u));
+    let c = mine();
+    crate::service::may_install()?;
     crate::remove::begin_install(home.as_deref())?;
-    ensure_install_dir()?;
+    ensure_install_dir(c)?;
     let exe = place_binaries(&std::env::current_exe().context("locating this binary")?)?;
-    let bin = Path::new(INSTALL_DIR);
+
     std::fs::create_dir_all(paths::log_dir()).context("creating the log directory")?;
     let settings = std::fs::read(paths::config_path()).ok();
     let path = config::write_for_install(cfg)?;
@@ -579,34 +595,31 @@ pub fn install(cfg: &Config) -> Result<()> {
     readable_by_the_session();
     println!("config at {}", path.display());
 
-    let unit =
-        write_public(SERVICE_PATH, &service_unit(&exe)).context("writing the service's unit")?;
-    systemctl(&["daemon-reload"])?;
-    systemctl(&["enable", SERVICE_UNIT])?;
-    let [a, b, c] = MAIN_PID;
-    if !unit && !settings && runs_now(&systemctl(&[a, b, c, SERVICE_UNIT])?, &exe) {
-        println!("service {SERVICE_UNIT} runs already");
+    let service = service_unit_of(c);
+    let unit = register(c)?;
+    if !unit && !settings && runs_now(&systemctl(&[&MAIN_PID[..], &[&service]].concat())?, &exe) {
+        println!("service {service} runs already");
     } else {
-        systemctl(&["restart", SERVICE_UNIT])?;
-        println!("service {SERVICE_UNIT} registered and started");
+        systemctl(&["restart", &service])?;
+        println!("service {service} registered and started");
     }
 
     // The session, for the user whose Claude it runs.
-    std::fs::create_dir_all("/etc/systemd/user").context("creating /etc/systemd/user")?;
-    let unit =
-        write_public(SESSION_PATH, &session_unit(&exe)).context("writing the session's unit")?;
+    let unit = session_file(c)?;
     match sudo {
         Some(user) => {
             let uid = uid_of(&user)?;
             let enabled_linger = linger(&user, uid)?;
+            let session = session_unit_of(c);
             user_systemctl(&user, uid, &["daemon-reload"])?;
-            user_systemctl(&user, uid, &["enable", SESSION_UNIT])?;
-            if !unit && runs_now(&user_systemctl(&user, uid, &[a, b, c, SESSION_UNIT])?, &exe) {
-                println!("session {SESSION_UNIT} runs already for {user}");
+            user_systemctl(&user, uid, &["enable", &session])?;
+            let show = [&MAIN_PID[..], &[&session]].concat();
+            if !unit && runs_now(&user_systemctl(&user, uid, &show)?, &exe) {
+                println!("session {session} runs already for {user}");
             } else {
-                user_systemctl(&user, uid, &["restart", SESSION_UNIT])?;
+                user_systemctl(&user, uid, &["restart", &session])?;
                 println!(
-                    "session {SESSION_UNIT} enabled and started for {user}{}",
+                    "session {session} enabled and started for {user}{}",
                     if enabled_linger {
                         " (lingering turned on: it runs from boot, with nobody logged in)"
                     } else {
@@ -620,175 +633,61 @@ pub fn install(cfg: &Config) -> Result<()> {
         ),
     }
 
-    // The app, where the release carried one.
-    let tray = bin.join(TRAY_EXE);
-    if tray.exists() {
-        std::fs::create_dir_all("/etc/xdg/autostart").context("creating /etc/xdg/autostart")?;
-        write_public(AUTOSTART_PATH, &autostart_entry(&tray))
-            .context("writing the app's autostart entry")?;
-        std::fs::create_dir_all("/usr/local/share/applications")
-            .context("creating /usr/local/share/applications")?;
-        write_public(LAUNCHER_PATH, &launcher_entry(&tray))
-            .context("writing the app's launcher entry")?;
-        println!("app registered for every graphical login ({AUTOSTART_PATH})");
+    if app_entries(c)? {
+        println!("app registered for every graphical login");
     } else {
-        let _ = std::fs::remove_file(AUTOSTART_PATH);
-        let _ = std::fs::remove_file(LAUNCHER_PATH);
-        println!("no {TRAY_EXE} beside the service; this machine runs without the app");
+        let window = c.window;
+        println!("no {window} beside the service; this machine runs without the app");
     }
-
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const EXE: &str = "/opt/daedalus-agent/bin/daedalus-agent";
-
-    #[test]
-    fn a_home_is_the_one_of_that_name_alone() {
-        let passwd =
-            "root:x:0:0:root:/root:/bin/bash\nana:x:1000:1000:Ana,,,:/srv/ana:/bin/sh\nbroken\n";
-        assert_eq!(home_of(passwd, "ana"), Some("/srv/ana".into()));
-        assert_eq!(home_of(passwd, "an"), None);
-        assert_eq!(home_of(passwd, "broken"), None);
-    }
-
-    #[test]
-    fn the_service_unit_is_this_text() {
-        assert_eq!(
-            service_unit(Path::new(EXE)),
-            r#"[Unit]
-Description=Daedalus Agent: keeps this machine awake for the box, reports on it, updates itself
-Documentation=https://github.com/uru-sh/daedalus/tree/main/agent
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=simple
-ExecStart="/opt/daedalus-agent/bin/daedalus-agent" run
-Restart=always
-RestartSec=3
-TimeoutStopSec=20
-OOMScoreAdjust=-900
-UMask=0022
-NoNewPrivileges=yes
-ProtectSystem=full
-ProtectHome=read-only
-PrivateTmp=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectControlGroups=yes
-RestrictSUIDSGID=yes
-RestrictRealtime=yes
-LockPersonality=yes
-LimitCORE=0
-
-[Install]
-WantedBy=multi-user.target
-"#
-        );
-    }
-
-    #[test]
-    fn the_session_unit_is_this_text() {
-        assert_eq!(
-            session_unit(Path::new(EXE)),
-            r#"[Unit]
-Description=Daedalus Agent session: Claude Code remote control for this user
-Documentation=https://github.com/uru-sh/daedalus/tree/main/agent
-
-[Service]
-Type=simple
-ExecStart="/opt/daedalus-agent/bin/daedalus-agent" session
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=default.target
-"#
-        );
-    }
-
-    #[test]
-    fn the_autostart_entry_is_this_text() {
-        assert_eq!(
-            autostart_entry(Path::new("/opt/daedalus-agent/bin/daedalus-agent-tray")),
-            r#"[Desktop Entry]
-Type=Application
-Name=Daedalus Agent
-Comment=The box, and this computer as it sees it
-Exec="/opt/daedalus-agent/bin/daedalus-agent-tray"
-Terminal=false
-NoDisplay=true
-X-GNOME-Autostart-enabled=true
-"#
-        );
-        assert_eq!(
-            launcher_entry(Path::new("/opt/daedalus-agent/bin/daedalus-agent-tray")),
-            r#"[Desktop Entry]
-Type=Application
-Name=Daedalus Agent
-Comment=The box, and this computer as it sees it
-Exec="/opt/daedalus-agent/bin/daedalus-agent-tray" --window
-Terminal=false
-Categories=Utility;
-"#
-        );
-        // The entry parses as the desktop entry the inventory reads.
-        let e =
-            crate::telemetry::parse::linux_sys::desktop_entry(&autostart_entry(Path::new("/x")))
-                .unwrap();
-        assert!(e.application && e.hidden);
-    }
-
-    #[test]
-    fn paths_with_spaces_and_specials_are_quoted_per_each_format() {
-        let odd = Path::new("/opt/My Agent/50% \"x\" $HOME\\bin/daedalus-agent");
-        let unit = session_unit(odd);
-        assert!(
-            unit.contains(
-                "ExecStart=\"/opt/My Agent/50%% \\\"x\\\" $$HOME\\\\bin/daedalus-agent\" session\n"
-            ),
-            "{unit}"
-        );
-        let entry = autostart_entry(Path::new("/opt/My Tray/a`b$c\\d%e"));
-        assert!(
-            entry.contains("Exec=\"/opt/My Tray/a\\\\`b\\\\$c\\\\\\\\d%%e\"\n"),
-            "{entry}"
-        );
-        assert_eq!(systemd_quote("/a b"), "\"/a b\"");
-        assert_eq!(desktop_quote("/a b"), "\"/a b\"");
-    }
-
-    #[test]
-    fn the_systemd_version_and_its_floor() {
-        assert_eq!(
-            systemd_version("systemd 252 (252.22-1~deb12u1)\n+PAM +AUDIT"),
-            Some(252)
-        );
-        assert_eq!(systemd_version("systemd 239\n"), Some(239));
-        assert_eq!(systemd_version("nonsense"), None);
-    }
-
-    #[test]
-    fn the_install_directory_must_be_roots_and_closed_to_writers() {
-        assert_eq!(dir_is_safe(0, 0o40755), Ok(()));
-        assert!(dir_is_safe(1000, 0o40755).is_err());
-        assert!(dir_is_safe(0, 0o40775).is_err());
-        assert!(dir_is_safe(0, 0o40757).is_err());
-        assert!(dir_is_safe(0, 0o40700).is_err());
-    }
-
-    #[test]
-    fn the_session_record_round_trips() {
-        let r = SessionUser {
-            user: "ana".into(),
-            uid: 1000,
-            enabled_linger: true,
-        };
-        let text = serde_json::to_string(&r).unwrap();
-        assert_eq!(serde_json::from_str::<SessionUser>(&text).unwrap(), r);
-    }
+/// The service's unit written and enabled, not started. Whether it is another
+/// one now.
+pub(super) fn register(c: &Called) -> Result<bool> {
+    let exe = install_dir(c).join(c.service);
+    let new = write_public(service_path(c), &service_unit(c, &exe))
+        .context("writing the service's unit")?;
+    systemctl(&["daemon-reload"])?;
+    systemctl(&["enable", &service_unit_of(c)])?;
+    Ok(new)
 }
+
+/// The session's unit written. Whether it is another one now.
+pub(super) fn session_file(c: &Called) -> Result<bool> {
+    let path = session_path(c);
+    let dir = path.parent().context("a unit has a folder")?;
+    std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    let exe = install_dir(c).join(c.service);
+    write_public(path, &session_unit(c, &exe)).context("writing the session's unit")
+}
+
+/// What starts the app and what lists it, where the release carried one: false
+/// where there is none, and then neither is there.
+pub(super) fn app_entries(c: &Called) -> Result<bool> {
+    let app = install_dir(c).join(c.window);
+    let [starts, lists] = entries(c);
+    if !app.exists() {
+        let _ = std::fs::remove_file(starts);
+        let _ = std::fs::remove_file(lists);
+        return Ok(false);
+    }
+    for (path, text) in [
+        (starts, autostart_entry(c, &app)),
+        (lists, launcher_entry(c, &app)),
+    ] {
+        let dir = path.parent().context("an entry has a folder")?;
+        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        write_public(&path, &text).with_context(|| format!("writing {}", path.display()))?;
+    }
+    Ok(true)
+}
+
+/// Every file `install` made that is not a program's, and is no more.
+pub(super) fn files(c: &Called) -> [PathBuf; 4] {
+    let [starts, lists] = entries(c);
+    [service_path(c), session_path(c), starts, lists]
+}
+
+#[cfg(test)]
+mod tests;

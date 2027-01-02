@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlacedApp } from '../../host/controller/generated'
-import { moving, nowhere, says } from './says'
+import { moving, nowhere, says, saysThere } from './says'
 
 const at = (more: Partial<PlacedApp>): PlacedApp => ({
   app: 'memos',
@@ -71,4 +71,10 @@ describe('how an app on another computer stands', () => {
     expect(says(gone).words).toBe('studio is no longer one of your computers')
     expect(moving(gone)).toBe(false)
   })
+})
+
+it('leaves out the computer where it is named beside the words', () => {
+  expect(saysThere(at({ is: 'stuck' }))).toBe('It did not start')
+  expect(saysThere(at({ is: 'leaving', deleting: true }))).toBe('Being deleted')
+  expect(saysThere(at({ is: 'off' }))).toBe('Off')
 })

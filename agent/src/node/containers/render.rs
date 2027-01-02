@@ -10,27 +10,49 @@ use daedalus_plan::places::{self, Places};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
-/// On everything the runner makes, and what it asks podman for its own by.
-pub const MACHINE: &str = "daedalus.machine";
-pub const REVISION: &str = "daedalus.revision";
+/// On everything the runner makes, and what it asks podman for its own by: the
+/// program's name. An app under the other one's words is not seen by these, and
+/// would be started a second time; `Containers::containers` takes it away first.
+pub struct Words {
+    pub machine: &'static str,
+    pub revision: &'static str,
+    /// What the names of containers and networks begin with.
+    pub first: &'static str,
+}
+const OLD: Words = Words {
+    machine: "daedalus.machine",
+    revision: "daedalus.revision",
+    first: "daedalus-",
+};
+const NEW: Words = Words {
+    machine: "uru.machine",
+    revision: "uru.revision",
+    first: "uru-",
+};
+pub fn words() -> &'static Words {
+    [&OLD, &NEW][usize::from(crate::called::mine().is_new())]
+}
+pub fn other_words() -> &'static Words {
+    [&NEW, &OLD][usize::from(crate::called::mine().is_new())]
+}
 
 /// The ports given out inside a Mac's small Linux (`Machine::publishes`).
 pub const PORTS: std::ops::Range<u16> = 20000..30000;
 
 /// A `.` is in no ID, so no two runs share a name.
 pub fn container(app: &str, run: &str) -> String {
-    format!("daedalus-{app}.{run}")
+    format!("{}{app}.{run}", words().first)
 }
 
 /// The network with a way out.
 pub fn network(app: &str) -> String {
-    format!("daedalus-{app}")
+    format!("{}{app}", words().first)
 }
 
 /// The one without, for an app with a run that says it needs none. A `.` is in
 /// no ID.
 pub fn closed(app: &str) -> String {
-    format!("daedalus-{app}.closed")
+    format!("{}{app}.closed", words().first)
 }
 
 /// The networks of an app, and whether each is closed. An app that says
@@ -224,7 +246,8 @@ pub fn refusals(plan: &Plan, root: &str, places: &Places) -> Vec<String> {
                 Err(why) => {
                     let own = places::own_name(name);
                     no.push(format!(
-                        "{at}: {why}. Run: sudo daedalus-agent containers place {app} {own} PATH"
+                        "{at}: {why}. Run: sudo {} containers place {app} {own} PATH",
+                        crate::called::mine().service
                     ));
                     continue;
                 }
@@ -499,17 +522,18 @@ pub fn run(app: &str, a: &App, name: &str, r: &Run, here: &Here) -> Result<Rende
         env.push('\n');
     }
     let image = image(&r.image).ok_or_else(|| format!("{at}.image: no digest"))?;
-    let words = serde_json::to_string(&r.arguments).unwrap_or_default();
+    let arguments = serde_json::to_string(&r.arguments).unwrap_or_default();
     let mut parts: Vec<&str> = args.iter().map(String::as_str).collect();
     parts.push(&image);
-    parts.push(&words);
+    parts.push(&arguments);
     parts.extend(r.secrets.iter().map(String::as_str));
     parts.extend(watched);
     parts.extend(named.iter().map(String::as_str));
     parts.extend(files.iter().map(|(_, text)| text.as_str()));
     let revision = digest(&parts);
-    args.push(format!("--label={MACHINE}={}", here.machine));
-    args.push(format!("--label={REVISION}={revision}"));
+    let labels = words();
+    args.push(format!("--label={}={}", labels.machine, here.machine));
+    args.push(format!("--label={}={revision}", labels.revision));
     Ok(Rendered {
         name: own,
         revision,

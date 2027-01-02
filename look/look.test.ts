@@ -2,25 +2,43 @@ import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { barSvg, dots, NAME } from './dots.ts'
-import { hourOf, words } from './scene/hour.ts'
 import { drawHouse, type Place } from './scene/house.ts'
 import places from './scene/places.json' with { type: 'json' }
+import { type City, hourIn, outside, sunOf, words } from './scene/hour.ts'
+import zones from './scene/zones.json' with { type: 'json' }
 
 const root = new URL('..', import.meta.url).pathname
+/** Every picture of an app or an account, large and small. */
+const DRAWN = '{nix/{modules,providers}/**,look/icons/accounts}/*.dots.txt'
 const PLACES = places as unknown as Record<string, Place>
 
-test('an icon is a square of dots, 32 for apps and computers, 20 for the menu', () => {
-  const apps = globSync('nix/modules/**/*.dots.txt', { cwd: root })
+test('an icon is a square of dots, 32 for apps, accounts, computers, their parts and what is made, 20 for the menu', () => {
+  const pictures = globSync(DRAWN, { cwd: root })
   const ours = globSync('look/icons/*.txt', { cwd: root })
-  assert.ok(apps.length > 0 && ours.length > 0)
-  for (const file of [...apps, ...ours]) {
-    const rows = readFileSync(root + file, 'utf8')
-      .trimEnd()
-      .split('\n')
-    const size = file.startsWith('look/') && !/icons\/computer-.*\.txt$/.test(file) ? 20 : 32
+  for (const some of [pictures, ours]) assert.ok(some.length > 0)
+  const seen = new Map<string, string>()
+  for (const file of [...pictures, ...ours]) {
+    const text = readFileSync(root + file, 'utf8').trimEnd()
+    const rows = text.split('\n')
+    const big = file.endsWith('.dots.txt') || /\/(computer|part|made)-/.test(file)
+    const size = big && !file.endsWith('.small.dots.txt') ? 32 : 20
     assert.equal(rows.length, size, file)
     for (const row of rows) assert.match(row, new RegExp(`^[#.]{${size}}$`), file)
+    assert.equal(seen.get(text), undefined, `${file} is drawn already`)
+    seen.set(text, file)
   }
+})
+
+test('a picture has one home, and a small one beside it', () => {
+  const all = globSync(DRAWN, { cwd: root })
+  const small = all.filter((file) => file.endsWith('.small.dots.txt'))
+  const big = all.filter((file) => !small.includes(file))
+  const names = big.map((file) => {
+    const [folder, name] = file.replace('.dots.txt', '').split('/').slice(-2)
+    return name === 'icon' ? folder : name
+  })
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [])
+  assert.deepEqual(small.sort(), big.map((file) => file.replace('.dots.txt', '.small.dots.txt')).sort())
 })
 
 test('dots become one path, a run of them one piece', () => {
@@ -49,17 +67,6 @@ test('each computer has one window, inside the picture', () => {
     }
 })
 
-test('the hour follows the sun, and a dark page is always night', () => {
-  const at = (time: string) => new Date(`2026-03-20T${time}:00Z`)
-  const sun = { rise: at('06:00'), set: at('18:00') }
-  const hours = ['03:00', '05:30', '07:59', '08:00', '16:59', '17:00', '23:00'].map((t) =>
-    hourOf(at(t), sun, false),
-  )
-  assert.deepEqual(hours, ['dusk', 'dawn', 'dawn', 'day', 'day', 'dusk', 'dusk'])
-  assert.equal(hourOf(at('12:00'), sun, true), 'night')
-  assert.equal(hourOf(at('12:00'), sun, false, true), 'storm')
-})
-
 test('the picture has words', () => {
   assert.match(
     words([
@@ -68,4 +75,44 @@ test('the picture has words', () => {
     ]),
     /Attic is on, Den is off\.$/,
   )
+})
+
+const at = (zone: string, utc: string, dark = false, wrong = false) =>
+  hourIn(new Date(utc), zone, (zones as unknown as Record<string, City>)[zone], dark, wrong)
+const clockOf = (m: number) => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')}`
+
+test('the sun of a city, within some minutes of the almanac', () => {
+  const sun = (city: City, ahead: number, day: number) => {
+    const s = sunOf(city, ahead, day)
+    return typeof s === 'string' ? s : `${clockOf(s.rise)} ${clockOf(s.set)}`
+  }
+  assert.equal(sun([51.5, -0.1], 60, 172), '4:43 21:21') // London, 21 June
+  assert.equal(sun([59.9, 10.8], 60, 355), '9:18 15:12') // Oslo, 21 December
+  assert.equal(sun([78.2, 15.6], 60, 355), 'never')
+  assert.equal(sun([78.2, 15.6], 120, 172), 'always')
+})
+
+test('the hour of the picture follows the zone, the theme and the weather', () => {
+  assert.equal(at('Europe/London', '2026-06-21T12:00Z'), 'day')
+  assert.equal(at('Europe/London', '2026-06-21T04:00Z'), 'dawn')
+  assert.equal(at('Europe/London', '2026-06-21T20:00Z'), 'dusk')
+  // On light paper the night is dusk; a dark page is always night.
+  assert.equal(at('Europe/London', '2026-06-21T00:00Z'), 'dusk')
+  assert.equal(at('Europe/London', '2026-06-21T12:00Z', true), 'night')
+  assert.equal(at('Europe/London', '2026-06-21T12:00Z', false, true), 'storm')
+  assert.equal(at('Europe/London', '2026-06-21T12:00Z', true, true), 'stormnight')
+  // The other side of the world at one moment, and a zone without a city.
+  assert.equal(at('Pacific/Auckland', '2026-06-21T12:00Z'), 'dusk')
+  assert.equal(at('America/Montevideo', '2026-12-30T15:00Z'), 'day')
+  assert.equal(at('UTC', '2026-06-21T07:00Z'), 'dawn')
+  assert.equal(at('UTC', '2026-06-21T12:00Z'), 'day')
+  // Dawn and dusk never cross on a short day, and midnight is no edge.
+  assert.equal(outside(719, { rise: 660, set: 780 }), 'dawn')
+  assert.equal(outside(721, { rise: 660, set: 780 }), 'dusk')
+  assert.equal(outside(10, { rise: 600, set: 1430 }), 'dusk')
+})
+
+test('a zone knows its city, also by an older name', () => {
+  for (const zone of ['Asia/Calcutta', 'Asia/Kolkata', 'America/Buenos_Aires', 'Europe/Oslo'])
+    assert.equal((zones as unknown as Record<string, City>)[zone]?.length, 2, zone)
 })

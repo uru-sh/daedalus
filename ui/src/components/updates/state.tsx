@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { num } from '../../lib/format'
 import { dayOf, timeOf } from '../../lib/home'
+import { LOOK } from '../../look/on'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { checkUpdatesFn } from '../../server/updates'
 import { useWaiting } from '../home/reads'
@@ -20,7 +21,9 @@ export function UpdatesLine({ d }: { d: UpdatesData | null }) {
     ? 'What is new could not be read now'
     : n === 0
       ? 'Everything is up to date'
-      : `${num(n)} ready`
+      : LOOK
+        ? `${num(n)} ${n === 1 ? 'is' : 'are'} ready`
+        : `${num(n)} ready`
   const day = Number.isNaN(at) ? null : dayOf(at, now)
   const looked =
     d === null

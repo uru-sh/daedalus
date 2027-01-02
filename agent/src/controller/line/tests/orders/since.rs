@@ -170,7 +170,10 @@ fn a_lost_table_goes_on_from_the_number_the_computer_has() {
     home.wait("placed", RUNS, 30);
     lives(&world, &a, 7);
     let older = std::fs::read_to_string(file(&world, homes::FILE)).unwrap();
-    let older = older.replace('7', "3");
+    // The number alone: the computer's own id may have a 7 too.
+    let mut older: serde_json::Value = serde_json::from_str(&older).unwrap();
+    older["rows"]["app/notes#web"]["number"] = json!(3);
+    let older = older.to_string();
     // It says so with the next word on how it is.
     std::thread::sleep(Duration::from_secs(4));
     for back in [None, Some(older)] {

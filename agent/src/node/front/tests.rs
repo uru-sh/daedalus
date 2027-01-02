@@ -262,8 +262,8 @@ pub struct Got {
 }
 
 pub fn read(sock: TcpStream) -> Got {
-    sock.set_read_timeout(Some(Duration::from_secs(20)))
-        .unwrap();
+    // macOS refuses this once the other side has ended; what it said can still be read.
+    let _ = sock.set_read_timeout(Some(Duration::from_secs(20)));
     let mut from = BufReader::new(sock);
     let mut head = String::new();
     while !head.ends_with("\r\n\r\n") {

@@ -17,6 +17,12 @@
     "authIsolated": false,
     "envVars": [{ "key": "EXAMPLE_FLAG", "value": "on", "note": "a documented variable" }],
     "tasks": [],
-    "notes": []
+    "notes": [],
+    "build": {
+      "buildOnBox": false,
+      "buildStrategy": "auto",
+      "buildPublish": "live",
+      "railpackEnv": {}
+    }
   }
 ]

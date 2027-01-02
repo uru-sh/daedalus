@@ -1,6 +1,8 @@
 # What put-app-older-vm.nix asks of the app that is on studio by then.
 TABLE = "/etc/nixos/site/homes.json"
 HERE = {"computer": ID, "number": 2}
+# One that needs no internet, which this computer cannot see to.
+SHUT = "memos"
 
 
 def table():
@@ -22,16 +24,16 @@ with subtest("the older computer has it, and the home wrote that down"):
     lives_there()
 
 with subtest("an app it cannot hold back from the internet is not put there, and it says why"):
-    assert value("apps.put", {"app": "memos", "computer": ID, "values": {}})["ok"]
+    assert value("apps.put", {"app": SHUT, "computer": ID, "values": {}})["ok"]
 
     def refused(_):
-        its = [r for r in value("apps.placed") if r["app"] == "memos"]
+        its = [r for r in value("apps.placed") if r["app"] == SHUT]
         return bool(its) and its[0]["is"] == "stuck" and its[0]
     retry(refused, timeout_seconds=60)
     why = json.dumps(refused(None))
     assert "needs no internet" in why and "Update Daedalus there" in why, why
     assert there() == NAMES, there()
-    did = value("apps.take_off", {"app": "memos", "delete": True})
+    did = value("apps.take_off", {"app": SHUT, "delete": True})
     assert did["ok"], did
     # Its row in the table stays, for the number in it (homes.rs); nothing else of it does.
     retry(lambda _: [r["app"] for r in value("apps.placed")] == [APP], timeout_seconds=60)

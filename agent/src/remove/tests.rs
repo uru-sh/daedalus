@@ -449,6 +449,13 @@ fn nothing_of_a_mac_s_small_linux_stays() {
     for file in ["job.plist", "machine.json", "size.json", "image.json"] {
         write(&d.w.data.join("linux").join(file), "ours");
     }
+    // The disk of an older one: what apps keep is on it.
+    let left = d.w.data.join("linux/own/left/1798500000.img");
+    write(&left, "ours");
+    let out = d.go(Choice::KeepData, &mut Fake::default()).unwrap();
+    assert_eq!(out, Outcome::default());
+    assert!(left.exists());
+    d.install();
     d.go(Choice::Everything, &mut Fake::default()).unwrap();
     assert!(!wipe::there(&d.w.data.join("linux")));
 }

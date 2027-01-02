@@ -509,6 +509,9 @@ pub fn macos(w: &Where) -> Vec<Thing> {
     l.put("apps-made-again", APPS, Is::Folder(linux.join("images")));
     l.put("apps-data", DATA, Is::File(own.join("data.img")))
         .data = true;
+    // The disks an older one left (os/brought.rs): what apps keep is on them.
+    let left = own.join("left");
+    l.put("apps-data", DATA, Is::Files(left, &["*.img"])).data = true;
     let files: &[&str] = &["*.sock", "*.img", "*.log*", "*.json", "mac", "lock", HALF];
     l.put("apps-data", DATA, Is::Files(own, files)).data = true;
     let files: &[&str] = &[

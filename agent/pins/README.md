@@ -105,13 +105,18 @@ stays on the version before, and says it needs a newer Daedalus:
   ] }
 ```
 
-The Linux of the Mac, a file and not an image. `linux-2` is how the agent and the
-image talk; one that talks another way takes the version it can talk to:
+The Linux of the Mac, a file and not an image. `linux-2` is how the agent and the image talk.
+`linux-3` is for an agent that brings over what apps kept under an older one (`src/os/mac_linux.rs`);
+0.5.4 and 0.5.5 do not know that word, and take the version before:
 
 ```json
-{ "version": "3", "from": "https://example.org/mac-linux-v3/linux-arm64.tar.xz",
-  "data": "same", "needs": ["linux-2"],
-  "builds": { "mac-arm64": { "digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777", "size": 98205460, "unpacked": 634662591 } } }
+{ "version": "4", "from": "https://example.org/mac-linux-v4/linux-arm64.tar.xz",
+  "data": "same", "needs": ["linux-2", "linux-3"],
+  "builds": { "mac-arm64": { "digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777", "size": 100375224, "unpacked": 646196927 } },
+  "before": [
+    { "version": "3", "from": "https://example.org/mac-linux-v3/linux-arm64.tar.xz", "data": "same", "needs": ["linux-2"],
+      "builds": { "mac-arm64": { "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 98205460, "unpacked": 634662591 } } }
+  ] }
 ```
 
 A tool on a home's list. Its address is in the tool's own file, and `computers` says

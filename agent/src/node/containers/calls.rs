@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL: u32 = 2;
+pub use crate::os::mac_linux::PROTOCOL;
 /// The vsock ports the Linux answers on, to the Mac alone: helper.swift has
 /// the same two.
 pub const CALLS: u32 = 1024;

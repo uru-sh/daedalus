@@ -26,6 +26,7 @@ use crate::node::containers::calls::{
     Call, Hello, CALLS, COMES, DAMAGED, DOOR, LONGEST, NOT, PROTOCOL, WAITS,
 };
 use crate::node::containers::{Machine, BASE, PORTS};
+use crate::os::mac_linux;
 use crate::telemetry::parse::linux_sys::mountinfo;
 use crate::util::{LockExt, Shutdown};
 
@@ -36,8 +37,8 @@ pub fn run(args: &[String]) -> Result<()> {
     match args {
         [] => {}
         // For the script that makes the image.
-        [a] if a == "--protocol" => {
-            println!("{PROTOCOL}");
+        [a] if a == "--needs" => {
+            println!("{}", mac_linux::needs().join(" "));
             return Ok(());
         }
         _ => bail!("usage: daedalus-agent inside (the small Linux of a Mac runs it)"),

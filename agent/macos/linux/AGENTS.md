@@ -12,6 +12,10 @@ What it is and how it is made: `README.md`. What was measured: `NOTES.md`.
 - **One start shows nothing of it.** `restarts.sh keeps IMAGE` starts an image twice with a file
   written between. Both workflows run it: before an image is published, and before an agent that
   names one is. It fails on `mac-linux-v3`, as it should.
+- **An older agent starts any image whose `needs` it knows**, and only brings nothing over: 0.5.4 and 0.5.5 on
+  the next image would begin every app empty. So a new image says `linux-3`, which they do not know
+  (`src/os/mac_linux.rs`), and beside an image that is here that word is left out, so that one put back to
+  0.5.5 goes on with it and not with v3.
 - **An agent released with an older Linux on its list runs no apps.** It does not start v1, v2 or v3
   (`NOT_ANY_MORE`, `src/os/brought.rs`), so the new image is on the list first.
 - **The disks of an older Linux have the same label as the system's**, so its root is found by the

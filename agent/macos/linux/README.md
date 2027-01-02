@@ -85,8 +85,10 @@ that is not in it, a new image is needed as well.
 1. Merge, then push a tag `mac-linux-v<n>`: `.github/workflows/mac-linux.yml`
    builds it twice, compares, and publishes a release that is not the latest.
    Before that it starts it twice: what an app wrote must still be there (`restarts.sh keeps`).
-2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`. While older
-   agents talk the way before (`needs`), its version stays under `before`. Move `made` too: of two lists the later counts.
+2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`, its `needs` too: an agent that
+   lacks one of those words leaves the image alone, so the list may go out before the agent does. What
+   older agents can run stays under `before`: `mac-linux-v3` for 0.5.4 and 0.5.5. Move `made` too: of
+   two lists the later counts.
 3. The next list that is signed brings it, and so does the next agent. A Mac moves to
    it when Daedalus starts there next.
 

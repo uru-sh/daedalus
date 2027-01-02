@@ -139,7 +139,7 @@ sha="$(sha256sum "$out/linux-arm64.tar.xz" | cut -d' ' -f1)"
 jq -n --arg version "$snapshot" --arg digest "sha256:$sha" \
   --argjson size "$(stat -c %s "$out/linux-arm64.tar.xz")" \
   --argjson unpacked "$(du -s --apparent-size --block-size=1 "$work/image" | cut -f1)" \
-  --arg talk "linux-$("$agent" inside --protocol)" \
-  '{$version, builds: {"mac-arm64": {$digest, $size, $unpacked}}, data: "same", needs: [$talk]}' \
+  --arg needs "$("$agent" inside --needs)" \
+  '{$version, builds: {"mac-arm64": {$digest, $size, $unpacked}}, data: "same", needs: ($needs | split(" "))}' \
   >"$out/pin.json"
 cat "$out/pin.json"

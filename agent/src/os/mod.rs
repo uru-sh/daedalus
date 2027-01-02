@@ -64,6 +64,7 @@
 pub mod brought;
 #[cfg(unix)]
 mod exchange;
+pub mod mac_linux;
 #[cfg(unix)]
 mod tunnel;
 #[cfg(unix)]

@@ -68,23 +68,17 @@ fn a_linux_that_loses_what_apps_keep_is_never_started_again() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// The list an agent is built with has a Linux it can talk to; a word it does
-/// not know, and an image for another processor, are left alone.
+/// What the list says of it is enough to bring it. That it is one this agent starts
+/// is tried before a release, on the image itself (macos/linux/restarts.sh).
 #[test]
-fn the_list_has_a_linux_for_this_agent() {
-    let text = include_bytes!("../../../../nix/tested/list.json");
-    let mut list = List::read(text).unwrap();
-    let ours = listed(&[&list], None).expect("make a new image and put it on the list");
+fn the_list_says_all_of_the_linux() {
+    let mut ours = tested::built_in().things["mac-linux"].now.clone();
     let (url, build) = parts(&ours).unwrap();
     assert!(url.starts_with("https://") && build.unpacked.is_some());
-    // A later one that talks another way: the one before it still serves.
-    let linux = list.things.get_mut("mac-linux").unwrap();
-    linux.before = vec![linux.now.clone()];
-    linux.now.needs = vec!["linux-99".into()];
-    linux.now.version = "99".into();
-    assert_eq!(listed(&[&list], None), Some(ours));
-    list.things.get_mut("mac-linux").unwrap().before.clear();
-    assert_eq!(listed(&[&list], None), None);
+    ours.needs = vec!["linux-99".into()];
+    assert_eq!(parts(&ours), Err(NONE.into()));
+    ours.builds.clear();
+    assert!(parts(&ours).is_err());
 }
 
 /// Newer than any list, or not known to one: it goes on running.
@@ -97,7 +91,7 @@ fn the_linux_that_is_here_stays_when_no_list_has_a_newer_one() {
     let mut here = Images::default();
     here.take(&sha);
     linux.write("image.json", &here).unwrap();
-    let mut release = listed(&lists(), None).unwrap();
+    let mut release = tested::built_in().things["mac-linux"].now.clone();
     release.version = "99".into();
     let file = format!("images/{sha}/release.json");
     linux.write(&file, &release).unwrap();

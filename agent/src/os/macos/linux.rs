@@ -49,6 +49,7 @@ use crate::node::{
     tested,
 };
 use crate::os::brought::{not_any_more, Beside, Brought, Left, STOPS};
+use crate::os::mac_linux;
 use crate::util::{write_atomic, Access};
 
 /// helper.swift has the same number: a change of the program that a running
@@ -75,16 +76,9 @@ pub fn for_apps(mac: u64) -> u64 {
 
 // ── the image ─────────────────────────────────────────────────────────────
 
-/// `linux-2`: how the agent and an image talk. A version of it says the word in
-/// `needs`, and one that talks another way is not for this agent.
-fn talk() -> String {
-    format!("linux-{PROTOCOL}")
-}
-
 /// The image this agent takes of `lists` when `runs` is here; None: that one stays.
 fn listed(lists: &[&List], runs: Option<&Release>) -> Option<Release> {
-    let things = lists.iter().filter_map(|l| l.things.get("mac-linux"));
-    daedalus_pins::by_itself(things, runs, daedalus_pins::here()?, &[&talk()]).cloned()
+    mac_linux::listed(lists, runs, daedalus_pins::here()?)
 }
 
 /// The tested lists as they were when this program started, so that one that
@@ -117,7 +111,7 @@ fn parts(pin: &Release) -> Result<(&str, &Build), String> {
     pin.from
         .as_deref()
         .zip(build)
-        .filter(|_| pin.needs == [talk()])
+        .filter(|_| mac_linux::can(pin))
         .ok_or_else(|| NONE.into())
 }
 
@@ -440,12 +434,12 @@ impl Linux {
         let next = named()?.or_else(|| listed(&lists, runs.as_ref()));
         let Some(pin) = next else {
             // One this agent cannot talk to is not kept: nothing would come up.
-            let good = runs.as_ref().is_none_or(|r| r.known(&[&talk()]));
+            let good = runs.as_ref().is_none_or(mac_linux::can);
             if let Some((sha, r)) = current.zip(runs.as_ref()) {
                 let kept = format!("images/{sha}/release.json");
                 // A list that comes later may not know this one any more.
                 if !self.dir.join(&kept).exists() {
-                    self.write(&kept, r)?;
+                    self.write(&kept, &mac_linux::beside_it(r))?;
                 }
             }
             return (current.is_some() && good)
@@ -465,7 +459,10 @@ impl Linux {
                 }
                 fetch(url, build, &self.dir.join("images"), stopping)?;
             }
-            self.write(&format!("images/{}/release.json", build.hex()), &pin)?;
+            self.write(
+                &format!("images/{}/release.json", build.hex()),
+                &mac_linux::beside_it(&pin),
+            )?;
             self.write("image.json", &kept)?;
         }
         Ok(kept)

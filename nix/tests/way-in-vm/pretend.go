@@ -5,7 +5,8 @@
 // It holds a line to Cloudflare (cloud.go has the rest of it) too, and carries the visits that come down it to
 // the front, one at a time.
 //
-// With `outside` it is the internet and the home beside it, and Cloudflare; with
+// With `outside` it is the internet and the home beside it, and Cloudflare: with an
+// account, or else every name leads to the one tunnel that holds a line. With
 // `door` the front; with `visit` somebody out there who opens an address.
 package main
 
@@ -257,6 +258,10 @@ func (c *cloudflare) ServeHTTP(w http.ResponseWriter, visit *http.Request) {
 	case "github.com":
 		http.ServeFile(w, visit, c.program)
 	default:
+		if c.account.file == "" {
+			c.visit(w, visit, up)
+			return
+		}
 		c.visit(w, visit, c.account.leads(visit.Host))
 	}
 }
@@ -361,7 +366,9 @@ func main() {
 		cloud := &cloudflare{account: &account{file: after("--account")}, program: after("--program")}
 		go cloud.lines()
 		go http.ListenAndServe(":8080", cloud)
-		go func() { panic(http.ListenAndServeTLS(":443", after("--certificate")+"/cert.pem", after("--certificate")+"/key.pem", cloud)) }()
+		if at := after("--certificate"); at != "" {
+			go func() { panic(http.ListenAndServeTLS(":443", at+"/cert.pem", at+"/key.pem", cloud)) }()
+		}
 		open(":80")
 	case "listen":
 		open(":8123")

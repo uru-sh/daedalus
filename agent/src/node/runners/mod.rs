@@ -137,6 +137,13 @@ impl RunnersHub {
         self.0.lock_ok().report.clone()
     }
 
+    /// A run has a job, or is being made. One that waits for a job is none: it may
+    /// wait for days.
+    pub fn works(&self) -> bool {
+        let active = &self.0.lock_ok().active;
+        works(active) || active.iter().any(|a| a.run.phase == RunPhase::Preparing)
+    }
+
     /// Take a slot for `name`: the release must be ready, the name free and
     /// a slot open. Answers with the archive to unpack.
     fn claim(

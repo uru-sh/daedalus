@@ -17,6 +17,7 @@ use crate::core::shared::Shared;
 use crate::core::state::State;
 use crate::link::wire::Policy;
 use crate::link::LinkStatus;
+use crate::node::settings::View as SettingsView;
 
 /// santree's door on the status page: how many connections pipe now, of
 /// how many it serves at once, and the last refusal.
@@ -59,6 +60,11 @@ pub struct Tray {
 pub struct StatusDocument {
     pub agent: String,
     pub version: String,
+    /// It stays under its old name, and why (node/moving/). Only the release that moves
+    /// computers says it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub old_name: Option<String>,
     pub hostname: String,
     #[serde(flatten)]
     pub facts: Facts,
@@ -84,7 +90,7 @@ pub struct StatusDocument {
     pub claude_restart_requested: bool,
     /// The settings this machine may ask the box for, and what became of
     /// the last requests (settings.rs).
-    pub settings: crate::node::settings::View,
+    pub settings: SettingsView,
     /// santree's door (santree.rs); null where there is none (Windows,
     /// the controller).
     pub santree: Option<SantreeDoor>,
@@ -119,8 +125,9 @@ pub fn document(shared: &Shared) -> StatusDocument {
     let claude = shared.claude.view();
     let settings = settings_view(shared, None);
     StatusDocument {
-        agent: crate::SERVICE_NAME.into(),
+        agent: crate::called::mine().service.into(),
         version: crate::VERSION.into(),
+        old_name: crate::node::moving::stays(),
         hostname: crate::core::facts::hostname(),
         facts: shared.facts.clone(),
         uptime_secs: shared.started.elapsed().as_secs(),
@@ -178,6 +185,7 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
     StatusDocument {
         agent: all.agent,
         version: all.version,
+        old_name: all.old_name,
         hostname: all.hostname,
         facts: Facts {
             cpu: String::new(),
@@ -199,7 +207,7 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
         }),
         tray: Tray::default(),
         claude_restart_requested: false,
-        settings: crate::node::settings::View {
+        settings: SettingsView {
             operator_uid: None,
             operator: None,
             ..all.settings
@@ -217,7 +225,7 @@ pub fn for_box(shared: &Shared, allow: &Allow) -> StatusDocument {
 
 /// The settings as the pages show them (settings.rs `View`), with
 /// `may_change` for the peer asking where there is one.
-pub fn settings_view(shared: &Shared, may_change: Option<bool>) -> crate::node::settings::View {
+pub fn settings_view(shared: &Shared, may_change: Option<bool>) -> SettingsView {
     let linked = shared.link.linked();
     let (kept, pending, failed) = shared.settings.standing();
     #[cfg(unix)]
@@ -232,7 +240,7 @@ pub fn settings_view(shared: &Shared, may_change: Option<bool>) -> crate::node::
         Some(n) => (Some(n.id.clone()), Some(n.fingerprint.clone())),
         None => (None, None),
     };
-    crate::node::settings::View {
+    SettingsView {
         fingerprint_short: fingerprint.as_deref().map(crate::util::short_fingerprint),
         node,
         fingerprint,

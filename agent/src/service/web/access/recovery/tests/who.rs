@@ -39,7 +39,7 @@ fn key(id: &Identity) -> [u8; 32] {
     *id.public_key().as_bytes()
 }
 fn signer(typed: &str) -> [u8; 32] {
-    key(&TypedKey::read(typed).unwrap().signer())
+    key(&TypedKey::made(typed).unwrap().signer())
 }
 
 impl House {
@@ -193,7 +193,7 @@ async fn only_the_recovery_key_brings_the_settings_back() {
     let (_, typed) = first_owner(&h.f).await;
     let [a, thief] = [(); 2].map(|()| Identity::generate());
     h.joined(&[("desk", &a)]);
-    let recovery = TypedKey::read(&typed).unwrap().signer();
+    let recovery = TypedKey::made(&typed).unwrap().signer();
     let away = h
         .who()
         .with_word(By::Recovery, &recovery, &thief, Some(key(&recovery)), 0)

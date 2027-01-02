@@ -10,6 +10,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use daedalus_agent::called::mine;
+
 use daedalus_agent::core::paths;
 use daedalus_agent::os::mac::{self, bundle};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -17,7 +19,6 @@ use tauri::{ActivationPolicy, AppHandle, Manager, Wry};
 
 use crate::doorbell;
 
-const NAME: &str = daedalus_agent::DISPLAY_NAME;
 const TITLE: &str = "Daedalus";
 
 /// Whether to go on; the window is asked for through the doorbell.
@@ -111,7 +112,7 @@ pub fn quitting() {
     // SAFETY: no arguments.
     let uid = unsafe { libc::getuid() };
     let _ = std::process::Command::new("/bin/launchctl")
-        .args(["bootout", &format!("gui/{uid}/{}", mac::TRAY_LABEL)])
+        .args(["bootout", &format!("gui/{uid}/{}", mac::tray_label())])
         .spawn();
 }
 
@@ -119,10 +120,16 @@ pub fn quitting() {
 /// Quit is ours, because the system's own would only have launchd restart it.
 pub fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     use PredefinedMenuItem as P;
-    let quit = MenuItem::with_id(app, "quit", format!("Quit {NAME}"), true, Some("Cmd+Q"))?;
+    let quit = MenuItem::with_id(
+        app,
+        "quit",
+        format!("Quit {}", mine().app),
+        true,
+        Some("Cmd+Q"),
+    )?;
     let own = Submenu::with_items(
         app,
-        NAME,
+        mine().app,
         true,
         &[
             &P::hide(app, None)?,
@@ -175,7 +182,7 @@ fn refresh_dragged_copy() {
         return;
     }
     std::thread::spawn(move || match bundle::refresh_dragged(&running) {
-        Ok(true) => tracing::info!(app = bundle::APPLICATIONS_COPY, "copy brought up to date"),
+        Ok(true) => tracing::info!("the copy in /Applications is brought up to date"),
         Ok(false) => {}
         Err(e) => tracing::warn!(error = %format!("{e:#}"), "the copy in /Applications stays old"),
     });
@@ -185,7 +192,7 @@ fn refresh_dragged_copy() {
 /// launchd job; None for the job, and for a development build outside any
 /// bundle.
 fn opened_by_hand() -> Option<std::path::PathBuf> {
-    let job = std::env::var("XPC_SERVICE_NAME").is_ok_and(|v| v == mac::TRAY_LABEL);
+    let job = std::env::var("XPC_SERVICE_NAME").is_ok_and(|v| v == mac::tray_label());
     if job {
         return None;
     }

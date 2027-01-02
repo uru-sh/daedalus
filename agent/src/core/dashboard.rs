@@ -101,7 +101,7 @@ pub fn sample() -> Dashboard {
     use crate::telemetry::{Battery, Disk, Drive, Gpu, Network, Process, Telemetry, Temperature};
     let at = crate::core::state::now_rfc3339();
     let mut status = StatusDocument {
-        agent: crate::SERVICE_NAME.into(),
+        agent: crate::called::mine().service.into(),
         version: crate::VERSION.into(),
         hostname: "sample".into(),
         uptime_secs: 60,

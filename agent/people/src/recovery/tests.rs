@@ -15,6 +15,40 @@ fn first_owner(p: &People) -> (Token, Principal) {
     p.setup(&code, "ana", PW, 1).unwrap().unwrap()
 }
 
+fn key_digest(typed: &str) -> Option<[u8; 32]> {
+    TypedKey::made(typed).map(|k| k.digest())
+}
+
+/// The program has its new name: the key on the owner's paper lets them in as
+/// before, and the one shown in its place is made under the new one.
+#[test]
+fn a_key_from_before_the_new_name_works_until_the_next() {
+    use daedalus_names::called;
+    let (p, dir) = people("renamed");
+    let (_, ana) = first_owner(&p);
+    called::pretend(&called::OLD);
+    let old = p.rotate_recovery_key(&ana, PW, 2).unwrap().unwrap();
+    // While it is off, in the old words alone.
+    assert_eq!(TypedKey::readings(&old).len(), 1);
+    let signs = TypedKey::made(&old).unwrap().signer();
+    called::pretend(&called::NEW);
+    assert_ne!(
+        Some(key_digest(&old).unwrap()),
+        p.recovery_key_of(ana.person.id).unwrap()
+    );
+    // For the computers it is the same key too.
+    let own = p.own_recovery_key(&ana, PW, &old, 3).unwrap().ok().unwrap();
+    assert_eq!(own.signer().public_key(), signs.public_key());
+    let next = p.recover_with_key(&old, NEW, 5).unwrap().unwrap().next_key;
+    assert_eq!(key_digest(&next), p.recovery_key_of(ana.person.id).unwrap());
+    assert_eq!(
+        p.recover_with_key(&old, NEW, 6).unwrap().unwrap_err(),
+        RecoveryRefusal::Key
+    );
+    p.recover_with_key(&next, NEW, 7).unwrap().unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn keys_and_codes_have_one_shape() {
     let key = recovery_key();
@@ -150,9 +184,9 @@ fn the_key_an_owner_has_signs_for_the_computers_too() {
         p.recovery_key_of(ana.person.id).unwrap(),
         Some(typed.digest())
     );
-    let same = TypedKey::read(&key).unwrap().signer();
+    let same = TypedKey::made(&key).unwrap().signer();
     assert_eq!(typed.signer().public_key(), same.public_key());
-    let other = TypedKey::read(&old).unwrap().signer();
+    let other = TypedKey::made(&old).unwrap().signer();
     assert_ne!(typed.signer().public_key(), other.public_key());
     assert_ne!(*typed.signer().seed(), typed.digest());
     for (pw, key, no) in [

@@ -22,7 +22,12 @@ import type { ToolsReport } from "./ToolsReport";
  * link are released apart, and a field one side does not write reads as
  * its default on the other.
  */
-export type StatusDocument = { agent: string, version: string, hostname: string, uptime_secs: number, 
+export type StatusDocument = { agent: string, version: string, 
+/**
+ * It stays under its old name, and why (node/moving/). Only the release that moves
+ * computers says it.
+ */
+old_name?: string, hostname: string, uptime_secs: number, 
 /**
  * The machine's, not the agent's: a small number here after a night is a reboot.
  */

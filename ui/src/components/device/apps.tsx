@@ -56,7 +56,7 @@ export function Apps({ v }: { v: View }) {
         .filter((a) => waiting.every((p) => p.app !== a.id))
         .map((a) => (
           <Details key={a.id} title={a.name} place="device/work#App" note="App without a page">
-            <Lines rows={versionOf(a)} />
+            <Lines rows={versionOf(a, v)} />
             <Newer of={a} v={v} />
             {here !== null && <RemoveApp here={here} app={a} runs />}
           </Details>
@@ -92,7 +92,7 @@ function Address({ of: { address } }: { of: Opens }) {
 }
 
 /** Its version, and what it kept before an update while that is still here. */
-const versionOf = (r: ContainerApp | undefined): LineRow[] => [
+const versionOf = (r: ContainerApp | undefined, v: View): LineRow[] => [
   ...(r?.version == null ? [] : [{ k: 'Version', v: r.version }]),
   ...(r?.copy == null
     ? []
@@ -106,8 +106,10 @@ const versionOf = (r: ContainerApp | undefined): LineRow[] => [
           sub: (
             <>
               To go back to it, in a terminal on that computer:{' '}
-              <Code copy>{`sudo daedalus-agent containers undo ${r.id} with-copy`}</Code> The
-              version it is of comes back too, and what was saved since then is lost.
+              <Code
+                copy
+              >{`sudo ${v.d.status?.agent ?? 'daedalus-agent'} containers undo ${r.id} with-copy`}</Code>{' '}
+              The version it is of comes back too, and what was saved since then is lost.
             </>
           ),
         },
@@ -234,7 +236,7 @@ function App({
                 },
               ]
             : []),
-          ...versionOf(runs),
+          ...versionOf(runs, v),
         ]}
       />
       <AddressRow has={has} app={a.id} name={a.name} />

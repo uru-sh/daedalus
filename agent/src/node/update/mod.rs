@@ -125,9 +125,45 @@ pub const RELEASE_PUBLIC_KEYS: &[&str] = &[
 /// tray, or the reverse, is a half-installed version. The optional ones (the Linux tray, x86_64 only)
 /// are updated where installed and never hold an update back. The tables
 /// are per OS (`os::ASSETS`, `os::OPTIONAL_ASSETS`).
-pub use crate::os::{ASSETS, OPTIONAL_ASSETS};
+type Assets = &'static [(&'static str, &'static str, &'static str)];
 
-pub(super) const TAG_PREFIX: &str = "agent-v";
+/// How the releases for one name of this program call themselves.
+pub struct Words {
+    pub assets: Assets,
+    pub optional: Assets,
+    /// What the manifest says it is for.
+    pub product: &'static str,
+    pub tag: &'static str,
+    /// What a manifest signature covers besides the manifest: a context of its
+    /// own, so a signature made with the release key over anything else — a
+    /// binary, under the per-asset scheme the manifest replaced — is never one
+    /// over a manifest.
+    pub context: &'static [u8],
+}
+
+const OLD_WORDS: Words = Words {
+    assets: crate::os::ASSETS,
+    optional: crate::os::OPTIONAL_ASSETS,
+    product: "daedalus-agent",
+    tag: "agent-v",
+    context: b"daedalus-agent release manifest v1\0",
+};
+
+const NEW_WORDS: Words = Words {
+    assets: crate::os::NEW_ASSETS,
+    optional: crate::os::NEW_OPTIONAL_ASSETS,
+    product: "uru",
+    tag: "uru-v",
+    context: b"uru release manifest v1\0",
+};
+
+/// Those of the name this program goes by.
+pub fn words() -> &'static Words {
+    match crate::called::mine().is_new() {
+        true => &NEW_WORDS,
+        false => &OLD_WORDS,
+    }
+}
 
 /// The oldest release the box may name: the first that reads `agent_pin`.
 /// One before it ignores the key and installs the newest again, so asking
@@ -252,11 +288,22 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         if sleep_until_stop(&stop, &shared, wait) {
             return;
         }
+        let moves = match crate::node::moving::go(&cfg, &shared) {
+            Ok(()) => {
+                shared.update.set_restart_pending();
+                tracing::info!("exiting: the next start hands over to the new name");
+                // A moment for the log.
+                stop.wait(Duration::from_secs(2));
+                std::process::exit(3);
+            }
+            Err(again) => again,
+        };
 
         let now = now_rfc3339();
         let running = running_version();
         let refused = shared.state.get().rolled_back.map(|r| r.version);
         let probation = shared.state.get().probation;
+        let moving = crate::node::moving::holds_updates();
         let off = cfg.self_update_off();
         let asked = shared.update.take_apply();
 
@@ -285,7 +332,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         shared
             .update
             .set_available(newest.as_ref().map(|r| r.version.to_string()));
-        let may_fetch = off.is_none() && probation.is_none();
+        let may_fetch = off.is_none() && probation.is_none() && !moving;
         if checked {
             match keeping(
                 kept.as_ref().map(|k| &k.version),
@@ -342,7 +389,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
         if !notes.is_empty() && line == "up to date" {
             line = notes.remove(0);
         }
-        if newest.is_some() && probation.is_some() {
+        if newest.is_some() && (probation.is_some() || moving) {
             looked = Looked::Waits;
         }
         if let Ok(Some(v)) = &apply {
@@ -356,6 +403,9 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
                     "{label} asked; waiting for {} to prove itself first",
                     state.called(&p.version)
                 );
+                looked = Looked::Waits;
+            } else if moving {
+                line = format!("{label} waits until this computer has its new name");
                 looked = Looked::Waits;
             } else {
                 // The kept release when it is the one asked for; else exactly
@@ -399,7 +449,7 @@ pub fn run_loop(cfg: Config, shared: Arc<Shared>, stop: Shutdown) {
             ));
         }
         notes.insert(0, line);
-        wait = next_look(looked);
+        wait = next_look(looked).min(moves);
         shared.state.edit(|s| {
             if checked {
                 s.last_update_check = Some(now.clone());
@@ -421,6 +471,7 @@ fn install_kept(
         store,
         now,
         Binaries {
+            moving: crate::node::moving::holds_updates(),
             swap_in: || swap_in(&staged),
             installed_version,
             roll_back,
@@ -439,6 +490,7 @@ pub fn install(rel: &Release, store: &StateStore, now: &str) -> anyhow::Result<(
         store,
         now,
         Binaries {
+            moving: crate::node::moving::holds_updates(),
             swap_in: || swap_in(&staged),
             installed_version,
             roll_back,
@@ -449,6 +501,9 @@ pub fn install(rel: &Release, store: &StateStore, now: &str) -> anyhow::Result<(
 /// What `install_staged` does to the binaries: put the staged ones in
 /// place, ask the one now in place its version, put the previous ones back.
 pub struct Binaries<S, V, R> {
+    /// The computer goes to its new name (node/moving/): the two programs there
+    /// know each other's steps, and another version of one may not.
+    pub moving: bool,
     pub swap_in: S,
     pub installed_version: V,
     pub roll_back: R,
@@ -474,6 +529,10 @@ where
 {
     use anyhow::Context;
     let label = version.to_string();
+    anyhow::ensure!(
+        !bin.moving,
+        "this computer goes to its new name first; try again in a few minutes"
+    );
     store
         .edit_saved(|s| {
             s.last_update_check = Some(now.to_string());

@@ -20,7 +20,7 @@
 { pkgs, agent }:
 let
   inherit (pkgs) lib;
-  disk = import ../remove-vm/debian.nix { inherit pkgs; };
+  disk = (import ../remove-vm/disk.nix { inherit pkgs; }).debian;
   images = import ../parts-vm-image.nix { inherit pkgs; };
   said = lib.mapAttrsToList (k: v: "${k} = ${builtins.toJSON "${v}"}\n");
   # Two apps that each answer with a page, in folders as a person puts them.
@@ -90,34 +90,7 @@ let
     openssl x509 -req -in request.pem -CA $out/ca.pem -CAkey ca.key -days 3650 \
       -extfile extra -out $out/cert.pem
   '';
-  release = (lib.importJSON ../../tested/list.json).things.way-in;
-  real = pkgs.fetchurl {
-    # Its maker's file has the name of the folder it is in (node/way_in/bring.rs).
-    url = "${release.from}${builtins.elemAt (lib.splitString "/" release.from) 4}-linux-amd64";
-    hash = release.builds.linux-x64.digest;
-  };
-  pretend =
-    pkgs.runCommand "pretend-way-in"
-      {
-        nativeBuildInputs = [ pkgs.go ];
-        CGO_ENABLED = 0;
-      }
-      ''
-        export HOME=$TMPDIR
-        cp ${./pretend.go} main.go
-        cp ${./cloud.go} cloud.go
-        go vet main.go cloud.go
-        go build -o $out main.go cloud.go
-      '';
-  # Beside the program lies which one it is (node/way_in/bring.rs): with
-  # this the agent takes the one that is there, and asks nobody for it.
-  note =
-    program:
-    pkgs.runCommand "program.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
-      jq -n --slurpfile r ${pkgs.writeText "release.json" (builtins.toJSON release)} \
-        --arg sha256 "$(sha256sum < ${program} | cut -d' ' -f1)" \
-        '{release: $r[0], sha256: $sha256}' > $out
-    '';
+  inherit (import ./pretend.nix { inherit pkgs; }) real pretend note;
 in
 pkgs.testers.runNixOSTest {
   name = "way-in-internet";
@@ -142,5 +115,6 @@ pkgs.testers.runNixOSTest {
       }
       ++ said images.beside
     )
+    + builtins.readFile ./internet.py
     + builtins.readFile ./test.py;
 }

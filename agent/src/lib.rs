@@ -31,6 +31,15 @@
 //! that differs by OS is behind `os` (os/mod.rs lists the surface); nothing
 //! else in the crate tests the target.
 
+/// std's ends the program where the line cannot be written: on a Mac the log is a
+/// file, and a full disk would end the service. (The tests keep std's, which they catch.)
+#[cfg(not(test))]
+macro_rules! eprintln {
+    ($($said:tt)*) => {
+        $crate::util::say(&mut std::io::stderr(), format_args!($($said)*))
+    };
+}
+
 // The roles: the service and the Claude session.
 pub mod service;
 pub mod session;
@@ -79,9 +88,11 @@ pub mod who;
 #[cfg(all(test, feature = "controller"))]
 mod ts;
 
+/// Which of its two names this program goes by.
+pub use daedalus_names::called;
+/// What the home knows the program as, whatever its file is called.
 pub const SERVICE_NAME: &str = daedalus_names::SERVICE;
-pub const DISPLAY_NAME: &str = daedalus_names::APP;
-pub use os::TRAY_EXE;
+
 /// This build's version: the crate's, with `+<build id>` on a build that is
 /// not a release (build.rs).
 pub const VERSION: &str = env!("DAEDALUS_VERSION");

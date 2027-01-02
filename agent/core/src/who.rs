@@ -17,6 +17,11 @@
 //! key settles that.
 //!
 //! Only public keys are in here: no names, no addresses, no secret.
+//!
+//! **Two sets of words** (`Labels`): a home that began as Daedalus signs in the
+//! old ones for its whole life, one that began as Uru in the new ones. A chain is
+//! in one set from its first word to its last, so one in the other set follows
+//! from nothing that is held. The old ones go once no home is left in them (16.14).
 
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -25,8 +30,28 @@ use sha2::{Digest, Sha256};
 use crate::identity::{digest, Identity};
 use crate::meeting::signed::{self, Bytes32};
 
-const WORD: &[u8] = b"daedalus who word/1";
-const LIST: &[u8] = b"daedalus who list/1";
+/// What each signature here covers besides its text.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Labels {
+    word: &'static [u8],
+    list: &'static [u8],
+    mark: &'static [u8],
+}
+pub static OLD: Labels = Labels {
+    word: b"daedalus who word/1",
+    list: b"daedalus who list/1",
+    mark: b"daedalus who/1\0",
+};
+pub static NEW: Labels = Labels {
+    word: b"uru who word/1",
+    list: b"uru who list/1",
+    mark: b"uru who/1\0",
+};
+/// A text says only by its signatures which it is under.
+fn under_either<T>(read: impl Fn(&'static Labels) -> Result<T>) -> Result<T> {
+    read(&OLD).or_else(|e| read(&NEW).map_err(|_| e))
+}
+
 const VERSION: u8 = 1;
 const MAX_WORD: usize = 1024;
 const MAX_LIST: usize = 96 * 1024;
@@ -102,6 +127,7 @@ struct Only {
 /// What stands after a word.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Head {
+    labels: &'static Labels,
     by: By,
     number: u64,
     holder: [u8; 32],
@@ -111,13 +137,14 @@ struct Head {
 }
 
 impl Head {
-    fn first(origin: [u8; 32]) -> Self {
+    fn first(labels: &'static Labels, origin: [u8; 32]) -> Self {
         Self {
+            labels,
             by: By::Holder,
             number: 0,
             holder: origin,
             recovery: None,
-            mark: mark(b"origin", &origin),
+            mark: mark(labels, b"origin", &origin),
         }
     }
 
@@ -127,22 +154,24 @@ impl Head {
             By::Holder => self.holder,
             By::Recovery => self.recovery.context("no recovery key to sign it")?,
         };
-        let word: Word = signed::open(text, MAX_WORD, WORD, &self.mark, |_| signer)?;
+        let labels = self.labels;
+        let word: Word = signed::open(text, MAX_WORD, labels.word, &self.mark, |_| signer)?;
         ensure!(word.v == VERSION, "a word of another version");
         ensure!(word.number > self.number, "a word with an older number");
         Ok(Self {
+            labels,
             by: word.by,
             number: word.number,
             holder: word.holder.0,
             recovery: word.recovery.map(|r| r.0),
-            mark: mark(b"word", text.as_bytes()),
+            mark: mark(labels, b"word", text.as_bytes()),
         })
     }
 }
 
-fn mark(what: &[u8], of: &[u8]) -> [u8; 32] {
+fn mark(labels: &Labels, what: &[u8], of: &[u8]) -> [u8; 32] {
     let mut all = Sha256::new();
-    all.update(b"daedalus who/1\0");
+    all.update(labels.mark);
     all.update(what);
     all.update(b"\0");
     all.update(of);
@@ -150,9 +179,9 @@ fn mark(what: &[u8], of: &[u8]) -> [u8; 32] {
 }
 
 /// The first key and every word after it, checked.
-fn heads(origin: [u8; 32], words: &[String]) -> Result<Vec<Head>> {
+fn heads(labels: &'static Labels, origin: [u8; 32], words: &[String]) -> Result<Vec<Head>> {
     ensure!(words.len() <= MAX_WORDS, "too many words");
-    let mut heads = vec![Head::first(origin)];
+    let mut heads = vec![Head::first(labels, origin)];
     for word in words {
         let next = heads[heads.len() - 1].after(word)?;
         heads.push(next);
@@ -205,7 +234,7 @@ impl Words {
             any |= known(&signed::peek::<Word>(word, MAX_WORD)?.holder.0);
         }
         ensure!(any, "not a home known here");
-        let mut heads = heads(only.origin.0, &only.words)?;
+        let mut heads = under_either(|l| heads(l, only.origin.0, &only.words))?;
         let from = proved(&heads, known).context("the key known here did not sign it")?;
         // No list is here, so a chain that ends at that key proves nothing.
         ensure!(from + 1 < heads.len(), "nothing new");
@@ -219,6 +248,10 @@ impl Words {
     /// The key that holds the settings today.
     pub fn holder(&self) -> [u8; 32] {
         self.heads[self.heads.len() - 1].holder
+    }
+    /// As `Who::is_new`.
+    pub fn is_new(&self) -> bool {
+        *self.heads[0].labels == NEW
     }
     /// As `Who::beats`.
     pub fn beats(&self, ours: &Self) -> bool {
@@ -238,6 +271,15 @@ pub struct Who {
 impl Who {
     /// A home that has none yet: `home` holds its settings.
     pub fn begin(home: &Identity, members: Vec<Member>, now: u64) -> Result<Self> {
+        Self::begin_under(&OLD, home, members, now)
+    }
+
+    pub fn begin_under(
+        labels: &'static Labels,
+        home: &Identity,
+        members: Vec<Member>,
+        now: u64,
+    ) -> Result<Self> {
         let origin = home.public_key().to_bytes();
         let whole = Whole {
             origin: Bytes32(origin),
@@ -246,7 +288,7 @@ impl Who {
         };
         let mut who = Self {
             whole,
-            heads: vec![Head::first(origin)],
+            heads: vec![Head::first(labels, origin)],
             list: List {
                 v: VERSION,
                 number: 0,
@@ -260,9 +302,14 @@ impl Who {
     pub fn read(text: &str) -> Result<Self> {
         ensure!(text.len() <= MAX, "too long");
         let whole: Whole = serde_json::from_str(text)?;
-        let heads = heads(whole.origin.0, &whole.words)?;
-        let head = &heads[heads.len() - 1];
-        let list: List = signed::open(&whole.list, MAX_LIST, LIST, &head.mark, |_| head.holder)?;
+        let (heads, list) = under_either(|labels| {
+            let heads = heads(labels, whole.origin.0, &whole.words)?;
+            let head = &heads[heads.len() - 1];
+            let list: List = signed::open(&whole.list, MAX_LIST, labels.list, &head.mark, |_| {
+                head.holder
+            })?;
+            Ok((heads, list))
+        })?;
         ensure!(list.v == VERSION, "a list of another version");
         ensure!(list.members.len() <= MAX_MEMBERS, "too many members");
         ensure!(
@@ -367,7 +414,7 @@ impl Who {
             holder: Bytes32(home.public_key().to_bytes()),
             recovery: recovery.map(Bytes32),
         };
-        let word = signed::sign(signer, WORD, &head.mark, &word)?;
+        let word = signed::sign(signer, head.labels.word, &head.mark, &word)?;
         let mut next = self.clone();
         next.heads.push(head.after(&word)?);
         next.whole.words.push(word);
@@ -388,7 +435,7 @@ impl Who {
             number: after(self.list.number, now)?,
             members,
         };
-        self.whole.list = signed::sign(home, LIST, &head.mark, &list)?;
+        self.whole.list = signed::sign(home, head.labels.list, &head.mark, &list)?;
         self.list = list;
         Ok(())
     }
@@ -404,12 +451,20 @@ impl Who {
     /// `ours` has no word yet and the same holder signs both. Its key could
     /// have signed any word here itself, so nobody gains by it.
     pub fn restores(&self, ours: &Self) -> bool {
-        self.whole.origin != ours.whole.origin && ours.is_first() && self.holder() == ours.holder()
+        self.whole.origin != ours.whole.origin
+            && self.is_new() == ours.is_new()
+            && ours.is_first()
+            && self.holder() == ours.holder()
+    }
+
+    /// Whether it is under the new labels.
+    pub fn is_new(&self) -> bool {
+        *self.head().labels == NEW
     }
 
     /// The digest of the whole, to say which one a computer holds.
     pub fn mark(&self) -> [u8; 32] {
-        mark(b"whole", self.text().as_bytes())
+        mark(self.head().labels, b"whole", self.text().as_bytes())
     }
 }
 

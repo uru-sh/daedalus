@@ -83,14 +83,14 @@ impl Belonging {
     /// again.
     pub(super) fn replaced(&self, people: &People, me: &Principal, used: Option<&str>, next: &str) {
         let done = (|| {
-            let next = TypedKey::read(next).context("a made key parses")?;
+            let next = TypedKey::made(next).context("a made key parses")?;
             // Nothing takes the settings back by itself (`hold`).
             if self.home.view().overruled {
                 return Ok(());
             }
-            let used = used.and_then(TypedKey::read).map(|k| k.signer());
-            match used.filter(|k| self.home.recovers(k.public_key().as_bytes())) {
+            match used.and_then(|typed| self.known(typed)) {
                 Some(used) => {
+                    let used = used.signer();
                     self.home
                         .name_recovery(Some(&used), Some(named(me, &next)))?;
                     self.registry.refresh_who()?;
@@ -105,6 +105,15 @@ impl Belonging {
         }
     }
 
+    /// What somebody typed, if it is the key the words name.
+    fn known(&self, typed: &str) -> Option<TypedKey> {
+        let mut read = TypedKey::readings(typed).into_iter();
+        read.find(|k| {
+            let signer = k.signer();
+            self.home.recovers(signer.public_key().as_bytes())
+        })
+    }
+
     /// The recovery key gave the settings to another computer, and is typed
     /// here: this home holds them again.
     pub(super) fn hold(
@@ -112,11 +121,7 @@ impl Belonging {
         me: &Principal,
         typed: &str,
     ) -> Result<std::result::Result<(), RecoveryRefusal>> {
-        let key = TypedKey::read(typed);
-        let Some(key) = key.filter(|k| {
-            let signer = k.signer();
-            self.home.recovers(signer.public_key().as_bytes())
-        }) else {
+        let Some(key) = self.known(typed) else {
             return Ok(Err(RecoveryRefusal::Key));
         };
         if self.home.view().overruled {

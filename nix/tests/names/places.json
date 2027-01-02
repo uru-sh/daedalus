@@ -91,7 +91,7 @@
       "agent/install.sh",
       "agent/README.md",
       "AGENTS.md",
-      "agent/src/os/linux/systemd.rs",
+      "agent/src/os/linux/systemd/tests.rs",
       "example-host/README.md",
       "example-host/site/README.md",
       "flake.nix",

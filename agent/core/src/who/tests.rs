@@ -161,7 +161,7 @@ fn a_word_or_a_list_signed_by_another_key_is_no_word() {
         recovery: None,
     };
     let after = |w: &Word, signer: u8, mark: &[u8; 32]| {
-        head.after(&signed::sign(&key(signer), WORD, mark, w).unwrap())
+        head.after(&signed::sign(&key(signer), OLD.word, mark, w).unwrap())
     };
     assert!(after(&word(By::Holder, 2), 1, &head.mark).is_ok());
     assert!(after(&word(By::Recovery, 2), 100, &head.mark).is_ok());
@@ -263,7 +263,7 @@ fn a_chain_that_only_names_the_trusted_key_is_not_believed() {
             holder: Bytes32(public(&key(holder))),
             recovery: Some(Bytes32(public(&key(4)))),
         };
-        let word = signed::sign(&key(signer), WORD, &head.mark, &word).unwrap();
+        let word = signed::sign(&key(signer), OLD.word, &head.mark, &word).unwrap();
         who.heads.push(who.head().after(&word).unwrap());
         who.whole.words.push(word);
         // Not a word of the trusted key either way.
@@ -279,4 +279,46 @@ fn a_chain_that_only_names_the_trusted_key_is_not_believed() {
     assert_eq!(words.known(), public(&key(1)));
     assert_eq!(words.holder(), public(&key(2)));
     assert!(home().words().is_some());
+}
+
+/// The same home, key, members and number in the other set of words: it reads, and it
+/// follows from nothing that is held, whichever of the two that is.
+#[test]
+fn a_chain_is_in_one_set_of_words_and_follows_from_none_in_the_other() {
+    let begin = |labels, now| Who::begin_under(labels, &key(1), members(&[11]), now).unwrap();
+    let on = |who: &Who, now| {
+        let who = named(who, 1, 101, now);
+        who.with_members(&key(1), members(&[12]), now + 1).unwrap()
+    };
+    let lists = [
+        (begin(&OLD, NOW), begin(&NEW, NOW + 99)),
+        (begin(&NEW, NOW), begin(&OLD, NOW + 99)),
+    ];
+    for (held, other) in lists {
+        for held in [held.clone(), on(&held, NOW + 1)] {
+            for other in [other.clone(), on(&other, NOW + 200)] {
+                assert_eq!(Who::read(&other.text()).unwrap(), other);
+                assert_ne!(other.is_new(), held.is_new());
+                assert!(!other.beats(&held) && !other.restores(&held));
+                // Nor does the list of one stand under a word of the other's.
+                let mut whole = held.whole.clone();
+                whole.list = other.whole.list.clone();
+                let mixed = Who::read(&serde_json::to_string(&whole).unwrap());
+                assert!(held.is_first() || mixed.is_err());
+            }
+            let goes_on = on(&held, NOW + 300);
+            assert!(goes_on.is_new() == held.is_new() && goes_on.beats(&held));
+        }
+    }
+    // A home that lost its list and has a new key since: back in the same words alone.
+    for (labels, other) in [(&OLD, &NEW), (&NEW, &OLD)] {
+        let moved = begin(labels, NOW).with_word(By::Holder, &key(1), &key(2), None, NOW + 1);
+        let again = |l| Who::begin_under(l, &key(2), vec![], NOW).unwrap();
+        let moved = moved.unwrap();
+        assert!(moved.restores(&again(labels)) && !moved.restores(&again(other)));
+    }
+    // A meeting server sees which it is.
+    let new = on(&begin(&NEW, NOW), NOW + 1);
+    let words = Words::read(new.words().unwrap().as_bytes(), |k| *k == public(&key(1)));
+    assert!(words.unwrap().is_new());
 }

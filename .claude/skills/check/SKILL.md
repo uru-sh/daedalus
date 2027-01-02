@@ -19,6 +19,6 @@ Never skip a test to get past it.
 **To add a check**, add one row to `dev.d/steps.json`: `name`, `set`, `when` (`fast`:
 seconds; `all`; `asked`: only by name), `needs` (`rust`, `node`: their container;
 `nix`, `podman`, `jq`…), `on` for other systems than Linux, `after` if it uses what a
-step of a set above makes, `run`, and `fix` if it can repair itself. GitHub runs it as
+step of a set above makes, `alone` if it builds with nix, `run`, and `fix` if it can repair itself. GitHub runs it as
 well, with no workflow to edit; a new `set` has to be named in one, and
 `./dev check steps` says so until it is.

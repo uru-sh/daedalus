@@ -79,7 +79,8 @@ one() { # name
   if [ -n "$run" ]; then
     git worktree remove --force "$tree" 2>/dev/null || true
     git worktree add --quiet --detach "$tree" "$commit"
-    if (cd "$tree" && bash "$run") >"$log" 2>&1 </dev/null; then ok=1; fi
+    # shellcheck disable=SC2086 # a script, and its word
+    if (cd "$tree" && bash $run) >"$log" 2>&1 </dev/null; then ok=1; fi
     git worktree remove --force "$tree"
   elif nix build --no-link -L "$test" >"$log" 2>&1 </dev/null; then
     ok=1

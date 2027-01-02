@@ -31,10 +31,11 @@ pub const NOT: u8 = b'!';
 /// folder that is there instead.
 pub const DAMAGED: &str = "the disk with all the apps have cannot be read";
 
-/// The same for a person, and what they do. `file` is that disk, on the Mac.
+/// The same for a person, and what they do. `file` is that disk, on the Mac, which
+/// helper.swift keeps out of its backups.
 pub fn damaged(file: &std::path::Path) -> String {
     format!(
-        "The disk file with everything your apps keep is damaged, and could not be repaired. No app starts, and nothing was deleted. Restart this Mac first. If it still says this, bring the file back from a backup of this Mac: {}",
+        "The disk file with everything your apps keep is damaged, and could not be repaired. No app starts, and nothing was deleted. Restart this Mac first. If it still says this, keep the file: some of what is in it may still be read, and a copy you made yourself can be put back in its place. Time Machine has none. It is {}",
         file.display()
     )
 }
@@ -91,8 +92,9 @@ fn a_damaged_disk_is_said_with_what_to_do() {
         "No app starts",
         "nothing was deleted",
         "Restart this Mac first",
+        "Time Machine has none",
     ] {
         assert!(said.contains(part), "{part}");
     }
-    assert!(said.ends_with(": /Users/ana/linux/own/data.img"));
+    assert!(said.ends_with(" /Users/ana/linux/own/data.img"));
 }

@@ -11,7 +11,7 @@ import ./put-app-vm.nix (
     name = "put-app-older";
     asks = ./put-app-older-vm.py;
     app = ./older-app-on-studio.py;
-    images = image: [ (image "myspeed" "sha256-zIjRnB0g9kGwFuwwpDJ5L3yg4psmbbtTUZPkkFV/ccI=") ];
+    images = image: [ (image "metube" "sha256-s7Cy5Ub4BwdhLwgMnJ0qVbfUY167j+VE6RVKzuTWCe0=") ];
     more.studio = import ./older-agent.nix {
       inherit (args) pkgs agent;
       version = "0.51.0";

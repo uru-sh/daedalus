@@ -7,7 +7,7 @@
 # is taken off, first with its data kept, then with nothing left.
 #
 # The images are the real ones, from a registry on `studio` that stands for
-# docker.io.
+# docker.io and ghcr.io.
 #
 # Not a flake check (no VM builds in CI). Run it by hand:
 # `nix build --no-link .#vmtest-put-app -L`.
@@ -38,7 +38,8 @@ let
     let
       reference = tested.${pin};
       at = lib.splitString "@" reference;
-      tag = lib.removePrefix "docker.io/" (lib.head at);
+      host = lib.head (lib.splitString "/" reference);
+      tag = lib.removePrefix "${host}/" (lib.head at);
       name = lib.head (lib.splitString ":" tag);
       dir =
         pkgs.runCommand "image-${baseNameOf name}"
@@ -49,7 +50,7 @@ let
             outputHashAlgo = "sha256";
             outputHash = hash;
           }
-          "skopeo copy --insecure-policy --preserve-digests --tmpdir $TMPDIR docker://docker.io/${name}@${lib.last at} dir:$out";
+          "skopeo copy --insecure-policy --preserve-digests --tmpdir $TMPDIR docker://${host}/${name}@${lib.last at} dir:$out";
     in
     {
       inherit reference dir;
@@ -85,13 +86,17 @@ in
       ];
       services.dockerRegistry.enable = true;
       environment.systemPackages = [ pkgs.skopeo ];
-      virtualisation.containers.registries.settings.registry = [
-        {
-          prefix = "docker.io";
-          location = "localhost:5000";
-          insecure = true;
-        }
-      ];
+      virtualisation.containers.registries.settings.registry =
+        map
+          (prefix: {
+            inherit prefix;
+            location = "localhost:5000";
+            insecure = true;
+          })
+          [
+            "docker.io"
+            "ghcr.io"
+          ];
       systemd.services.images-are-here = {
         wantedBy = [ "multi-user.target" ];
         after = [ "docker-registry.service" ];

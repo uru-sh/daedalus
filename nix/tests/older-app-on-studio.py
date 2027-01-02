@@ -4,13 +4,12 @@ APP = "metube"
 NAME = "MeTube"
 NAMES = [f"daedalus-{APP}.{APP}"]
 HEALTH = "/favicon.ico"
-MARK = "/downloads/the_test"
 
 
 def mark():
-    studio.succeed(podman(f"exec {NAMES[0]} touch {MARK}"))
+    studio.succeed(podman(f"exec -w /downloads {NAMES[0]} touch the_test"))
 
 
 def kept():
     """What this test wrote in its folder, which no other has."""
-    return studio.execute(podman(f"exec {NAMES[0]} test -e {MARK}"))[0] == 0
+    return studio.execute(podman(f"exec -w /downloads {NAMES[0]} test -e the_test"))[0] == 0

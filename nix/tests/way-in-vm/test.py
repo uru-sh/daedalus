@@ -545,9 +545,13 @@ try:
                   "systemctl start daedalus-agent")
         home_is_up()
         until("closed", lambda p: not any(a.address and a.address.open for a in p.apps), 30)
+        # Its first look at the computer comes some seconds after the start.
+        end = time.monotonic() + 60
+        while any(a["open"] for a in front().values()):
+            assert time.monotonic() < end, front()
+            time.sleep(1)
         for app, name in [("board", "board"), ("shelf", "books")]:
             gets(name, key[app], "!=", timeout=60)
-        assert not any(a["open"] for a in front().values())
         before = account()["Writes"]
         sign_in()
         press("board", "board")
@@ -565,11 +569,21 @@ try:
         for app in ["board", "shelf"]:
             value("address.close", {"app": app})
         m.wait_until_fails("pgrep -x way-in", timeout=60)
-        sign_in()
         computer = of("board").computer
-        said = value("address.remove", {"computer": computer})
-        assert said["ok"], said
-        job = over()
+
+        def remove():
+            sign_in()
+            said = value("address.remove", {"computer": computer})
+            assert said["ok"], said
+            return over()
+
+        # Somebody's own record still leads to the tunnel: it stays, and that is said.
+        job = remove()
+        assert "nobody.example.org" in job.error, job
+        assert stands() == ([], [tunnel]), stands()
+        FOREIGN["Records"].remove(nobodys)
+        account(Records=[r for r in account()["Records"] if r["id"] != nobodys["id"]])
+        job = remove()
         assert not job.error, job
         assert stands() == ([], []), stands()
         signed_out()

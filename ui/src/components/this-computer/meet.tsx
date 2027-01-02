@@ -52,7 +52,7 @@ export function Meet({ here, meet }: { here: Here; meet: MeetView }) {
       <div className="flex flex-col items-start gap-4" role="status">
         <div>
           <h2 className="m-0 text-section">Now say yes at home</h2>
-          <p className={LINE}>Where the code is shown, Daedalus asks if this computer is yours.</p>
+          <p className={LINE}>Where the code is shown, Uru asks if this computer is yours.</p>
         </div>
         {stop}
       </div>

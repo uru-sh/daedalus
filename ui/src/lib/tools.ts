@@ -35,7 +35,7 @@ export const installerOf = (how: string): string => FROM[how] ?? 'its installer'
 export function copySays(c: ToolCopy): string {
   if (c.how === 'app') return 'Comes with an app, which updates it.'
   const from = FROM[c.how]
-  if (from === undefined) return 'Installed outside Daedalus, so it cannot be updated from here.'
+  if (from === undefined) return 'Installed outside Uru, so it cannot be updated from here.'
   return c.update || c.how === 'nix'
     ? `Installed with ${from}.`
     : `Installed with ${from}, which cannot be asked from here.`
@@ -55,7 +55,7 @@ export function standOf(t: HomeTool, c: ToolComputer): Stand {
   ): Stand => ({ dot, version, says, wrong: dot === 'bad', acts, copies })
   const quit: ToolAct[] = listed ? ['remove'] : []
 
-  if (c.state === 'old') return stand('off', 'Its Daedalus is older than this list.')
+  if (c.state === 'old') return stand('off', 'Its Uru is older than this list.')
   if (c.state === 'off')
     return stand('off', 'Not allowed there. It is switched on at that computer.', quit)
   if (c.report === null || s === undefined)
@@ -73,7 +73,7 @@ export function standOf(t: HomeTool, c: ToolComputer): Stand {
       return {
         ...(there === undefined
           ? stand('warn', `${t.version ?? ''} comes with the next update of this computer.`, quit)
-          : stand('ok', 'Kept by Daedalus.', quit, there.version)),
+          : stand('ok', 'Kept by Uru.', quit, there.version)),
         copies: copies.filter((x) => x.how !== 'nix'),
       }
     if (c.id !== 'home')
@@ -82,7 +82,7 @@ export function standOf(t: HomeTool, c: ToolComputer): Stand {
     if (s.problem !== null) return stand('bad', `${said(s.problem)}. It tries again.`, quit)
     if (s.ours !== null)
       return s.ours.version === t.version
-        ? stand('ok', `Kept by Daedalus.${later}`, quit)
+        ? stand('ok', `Kept by Uru.${later}`, quit)
         : stand('warn', later === '' ? `${t.version ?? ''} is on its way.` : later.trim(), quit)
     // A copy that was there is left alone until a person hands it over.
     if (copies.length === 0 || t.computers[c.id] === true)

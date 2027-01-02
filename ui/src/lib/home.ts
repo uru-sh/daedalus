@@ -216,7 +216,7 @@ export function waitingAbout(
       }
     case 'computer':
       return {
-        is: 'It runs Daedalus and wants to join. Let it in only if it is yours.',
+        is: 'It runs Uru and wants to join. Let it in only if it is yours.',
         act: 'Look at it',
         to: at('/computers/manage'),
       }

@@ -109,7 +109,7 @@ export function LetAppIn({
     <Card title={`Sign in the app on ${app}`}>
       <p className="m-0 max-w-[34rem] text-pretty text-body text-muted-foreground">
         {waiting
-          ? 'If the browser asks, let it open Daedalus.'
+          ? 'If the browser asks, let it open Uru.'
           : 'Your whole home opens in that app, and it stays signed in.'}
       </p>
       {waiting ? (

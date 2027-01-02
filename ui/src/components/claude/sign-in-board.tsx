@@ -32,7 +32,7 @@ export function SignInBoard({
     <Board title="Sign-in" span={12}>
       {!reporting ? (
         <p className={EMPTY}>
-          Nothing reported. The login's plan and dates come with Daedalus's Remote Control report.
+          Nothing reported. The login's plan and dates come with Uru's Remote Control report.
         </p>
       ) : !credentials.present ? (
         <p className={EMPTY}>

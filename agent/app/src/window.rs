@@ -60,7 +60,7 @@ fn open(app: &AppHandle, page: Option<&str>) -> tauri::Result<()> {
         WebviewUrl::App(p.trim_start_matches('/').into())
     });
     let window = WebviewWindowBuilder::new(app, LABEL, at)
-        .title("Daedalus")
+        .title("Uru")
         .inner_size(1180.0, 780.0)
         .min_inner_size(420.0, 520.0)
         .theme(theme(prefs.theme))

@@ -206,7 +206,7 @@ function Computers({ here, name, os, server, claude, ...shown }: OwnProps & { he
           </div>
         ) : (
           <Nothing>
-            This page waits for Daedalus on this computer. The log and the settings still work.
+            This page waits for Uru on this computer. The log and the settings still work.
           </Nothing>
         )}
       </Frame>

@@ -192,7 +192,7 @@ function T3Stats({ f }: { f: T3Facts }) {
               ? `${num(connected)} connected, ${num(full)} with full access`
               : `${num(connected)} connected`
         }
-        title="Sessions held by people’s browsers. Daedalus’s own helper sessions are listed below and not counted."
+        title="Sessions held by people’s browsers. Uru’s own helper sessions are listed below and not counted."
       />
       <Stat
         label="Pairing links"

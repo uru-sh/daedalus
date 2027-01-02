@@ -17,7 +17,7 @@ import type { View } from './view'
 function versionWords(s: StatusDocument, asked: string | null): { what: string; wrong?: string } {
   const back = s.rolled_back
   const name = (build: string) => called(build, s)
-  if (s.restart_pending) return { what: 'The new version is here. Daedalus restarts to use it.' }
+  if (s.restart_pending) return { what: 'The new version is here. Uru restarts to use it.' }
   if (back !== null && s.update_ready === back.version)
     return {
       what: '',
@@ -47,7 +47,7 @@ export function Updates({ v: { d, here }, ed }: { v: View; ed: PolicyEditor | nu
     return (
       <Group title="Updates" place={PLACE('Updates')}>
         <Setting
-          name={`Daedalus ${called(d.node.agentVersion)}`}
+          name={`Uru ${called(d.node.agentVersion)}`}
           what="It updates by itself, unless that is off on the computer."
         />
       </Group>
@@ -66,7 +66,7 @@ export function Updates({ v: { d, here }, ed }: { v: View; ed: PolicyEditor | nu
   return (
     <Group title="Updates" place={PLACE('Updates')}>
       <Setting
-        name={`Daedalus ${name(s.version)}`}
+        name={`Uru ${name(s.version)}`}
         {...said}
         wrong={ed?.wrong('agentPin') ?? wrong}
         below={

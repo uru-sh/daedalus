@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-  What there is on this PC, before Daedalus and after it went. It only reads.
+  What there is on this PC, before Uru and after it went. It only reads.
 
 .DESCRIPTION
   In an administrator PowerShell:
 
-    agent\before-after.ps1 look before      on the PC without Daedalus
+    agent\before-after.ps1 look before      on the PC without Uru
       install, open the window, join a home, start Claude once
     daedalus-agent uninstall everything --sure
       wait five seconds: Windows removes the running program after it ended

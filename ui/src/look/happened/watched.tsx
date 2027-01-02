@@ -88,7 +88,6 @@ export function Watched() {
           </li>
         )}
         {shown.map((w, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: two rules may share a name.
           <li key={`${w.name} ${String(i)}`} className={WATCH}>
             <span className="min-w-0 [overflow-wrap:anywhere]">{w.name}</span>
             <span

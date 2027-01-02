@@ -85,7 +85,7 @@ export function AskDialog({
               <div className="text-body text-muted-foreground mt-2">{detail}</div>
             </Dialog.Description>
           )}
-          <div className={'mt-5 flex flex-col gap-5 [&_form]:gap-5'}>{children}</div>
+          <div className="mt-5 flex flex-col gap-5 [&_form]:gap-5">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

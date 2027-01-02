@@ -64,7 +64,7 @@ export function NotRead({
       ? null
       : Math.max(0, Math.round((budget.resetAt - now) / 60_000))
   return (
-    <Section title="What Daedalus may not see" aside={num(unreadable.length + publicRepos)}>
+    <Section title="What Uru may not see" aside={num(unreadable.length + publicRepos)}>
       <ul className="m-0 list-none border-line border-t p-0">
         {unreadable.map((u) => (
           <li
@@ -85,7 +85,7 @@ export function NotRead({
       )}
       <p className="m-0 max-w-[68ch] text-muted-foreground text-ui">
         To let it in: on <Out href="https://github.com/settings/apps">GitHub, your Apps</Out>, open
-        Daedalus, then Permissions, Repository permissions, set Actions to Read-only and save. Then
+        Uru, then Permissions, Repository permissions, set Actions to Read-only and save. Then
         accept it on <Out href="https://github.com/settings/installations">Installed Apps</Out>.
       </p>
     </Section>

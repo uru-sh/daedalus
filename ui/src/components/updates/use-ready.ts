@@ -56,7 +56,7 @@ export function useReady(d: UpdatesData) {
   const ready = pins.filter((p) => p.behind && !p.held && !withOther.has(p.row.container))
   const held = pins.filter((p) => p.behind && p.held)
   const engine = d.engine.verdict !== 'current' && d.engine.verdict !== 'unknown'
-  const elsewhere = useElsewhere(new Set([...ready.map((p) => p.name), 'Daedalus']), modules)
+  const elsewhere = useElsewhere(new Set([...ready.map((p) => p.name), 'Uru']), modules)
 
   const nameOf = (container: string) =>
     pins.find((x) => x.row.container === container)?.name ?? container

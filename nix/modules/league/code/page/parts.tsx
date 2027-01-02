@@ -47,7 +47,8 @@ export function ChampIcon({
 }
 
 /** How far a champion is, on the corner of its picture. */
-export const LEVEL = 'absolute -right-1 -bottom-1 bg-background px-1 text-axis tabular-nums leading-[14px]'
+export const LEVEL =
+  'absolute -right-1 -bottom-1 bg-background px-1 text-axis tabular-nums leading-[14px]'
 
 /** The summoner's profile icon, round. */
 export function ProfileIcon({ id, size = 44 }: { id: number | null; size?: number }) {

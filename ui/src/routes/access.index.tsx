@@ -39,7 +39,7 @@ function AccountPage() {
   return (
     <GatePage title={me.username} lede={MAY[me.role]} wide>
       <Button asChild size="lg" className="self-start">
-        <a href="/">Open Daedalus</a>
+        <a href="/">Open Uru</a>
       </Button>
       <div className="mt-6 text-left">
         <Passkeys username={me.username} />

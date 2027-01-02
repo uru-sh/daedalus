@@ -161,7 +161,7 @@ function Newer({ of, v: { d, here } }: { of: ContainerApp; v: View }) {
               ? `Updating. ${newer.changes_data ? 'A copy of what it has kept is made first. ' : ''}It is closed until the new version answers.`
               : ended?.waits === true
                 ? 'Waits for the internet. It tries again by itself.'
-                : `${newer.version === version ? 'The same version, built again. ' : ''}It ran well in another home first.${here === null ? ' Updated in Daedalus on that computer.' : ''}`)
+                : `${newer.version === version ? 'The same version, built again. ' : ''}It ran well in another home first.${here === null ? ' Updated in Uru on that computer.' : ''}`)
           }
           {...(ended === null || ended.waits ? {} : { wrong: ended.said })}
           below={newer.notes != null && <WhatsNew notes={newer.notes} className="mt-3" />}
@@ -232,7 +232,7 @@ function App({
             sub:
               problem ??
               runs?.stopped ??
-              'In the browser of any computer with Daedalus, at home and away. On a phone, in the Daedalus app.',
+              'In the browser of any computer with Uru, at home and away. On a phone, in the Uru app.',
           },
           ...(open
             ? [
@@ -255,8 +255,8 @@ function App({
         name="Also on my home network"
         what={
           here === null
-            ? 'Changed in Daedalus on that computer.'
-            : 'For a television, or anything else without Daedalus.'
+            ? 'Changed in Uru on that computer.'
+            : 'For a television, or anything else without Uru.'
         }
       >
         {here === null ? (
@@ -271,7 +271,7 @@ function App({
                 ? setAsking({
                     title: `Let anyone on your home network open ${a.name}?`,
                     detail:
-                      'Everyone on your Wi-Fi can open it, guests too, without signing in to Daedalus.',
+                      'Everyone on your Wi-Fi can open it, guests too, without signing in to Uru.',
                     yes: 'Let them',
                     go: () => change(true),
                   })

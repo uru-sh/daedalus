@@ -110,7 +110,7 @@ export function OwnPhone({
             rows={[
               { k: 'Model', v: appleModel(p.model) },
               { k: systemOf(os), v: p.os.replace(/^iPadOS |^iOS /, '') },
-              { k: 'Daedalus', v: p.app },
+              { k: 'Uru', v: p.app },
               ...(p.battery?.lowPower === true ? [{ k: 'Low Power Mode', v: 'On' }] : []),
             ]}
           />

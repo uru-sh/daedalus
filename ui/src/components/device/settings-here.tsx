@@ -282,9 +282,9 @@ function Messages({ here }: { here: Here }) {
       <Lines
         rows={[
           {
-            k: 'Daedalus uses',
+            k: 'Uru uses',
             v: `${pct(here.cpu, 1)} of a core, ${bytes(memory)}`,
-            sub: `Daedalus and this window. It has run for ${duration(d.status.uptime_secs)}.`,
+            sub: `Uru and this window. It has run for ${duration(d.status.uptime_secs)}.`,
           },
           ...(d.traffic?.kinds ?? []).map((k) => ({
             id: k.kind + k.dir,
@@ -304,7 +304,7 @@ export function WhenWrong({ here }: { here: Here }) {
       <Setting name="Report" what={REPORT_IS}>
         <SaveReport end />
       </Setting>
-      <Setting name="Log files" what="What Daedalus wrote, on this computer.">
+      <Setting name="Log files" what="What Uru wrote, on this computer.">
         <Button size="sm" variant="outline" onClick={() => here.ask({ do: 'open_logs' })}>
           Open
         </Button>
@@ -327,7 +327,7 @@ export function Leave({ here }: { here: Here }) {
         what="This window closes. Claude and the rest keep running."
         label="Quit"
         doing="Quitting"
-        cost="Daedalus and Claude keep running. Open the app again to bring this window back."
+        cost="Uru and Claude keep running. Open the app again to bring this window back."
         busy={busy}
         onConfirm={() => ask({ do: 'quit' })}
       />

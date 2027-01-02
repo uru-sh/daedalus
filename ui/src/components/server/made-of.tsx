@@ -14,7 +14,7 @@ import { useUpdates } from './reads'
 type Part = { id: string; name: string; what: string; page: string; container?: string }
 const DAEDALUS: Part = {
   id: 'daedalus',
-  name: 'Daedalus',
+  name: 'Uru',
   what: 'This interface and what runs behind it',
   page: '/computers/home/versions',
 }

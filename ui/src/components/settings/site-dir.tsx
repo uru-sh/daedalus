@@ -44,7 +44,7 @@ const HOLDS: Record<SiteFileView['name'], string> = {
   'apps.json': 'Your apps',
   'nodes.json': 'Your computers',
   'README.md': 'What these files are',
-  'daedalus.json': 'Which Daedalus wrote them',
+  'daedalus.json': 'Which Uru wrote them',
 }
 
 const GIT: Record<SiteFileView['status'], readonly [DotState | null, string]> = {
@@ -64,7 +64,7 @@ export function SiteFiles({ dir, site }: { dir: SiteDir; site: SiteState | null 
   const says = [
     ...(site?.files.some((f) => f.status === 'untracked')
       ? [
-          'Git does not know one of these, so a rebuild cannot see it. Daedalus always adds what it writes: something else put it there, or took it out again.',
+          'Git does not know one of these, so a rebuild cannot see it. Uru always adds what it writes: something else put it there, or took it out again.',
         ]
       : []),
     ...(differ.length > 0
@@ -143,7 +143,7 @@ function Told({ state, children }: { state: DotState | null; children: string })
 /** Where the folder stands: only inside the repository can each change be saved to Git. */
 function standing(dir: SiteDir): ReactNode {
   if (dir.toplevel === null)
-    return 'This folder is not in Git. Daedalus writes the files and stops, so this disk has the only copy.'
+    return 'This folder is not in Git. Uru writes the files and stops, so this disk has the only copy.'
   return (
     <>
       This folder is in another repository, <Mono className="text-note">{dir.toplevel}</Mono>. A
@@ -199,7 +199,7 @@ export function Saving({
           </SettingRow>
           <SettingRow
             name="In the name of"
-            note="Every commit Daedalus makes has this name. Who pressed the button is written inside it."
+            note="Every commit Uru makes has this name. Who pressed the button is written inside it."
             wide
           >
             <SiteSelect

@@ -61,7 +61,7 @@ export function People({
           </li>
         ) : (
           list.map((p) => (
-            <li key={p.username} className={cn(GRID, TABLE_ROW, open === p.username && '')}>
+            <li key={p.username} className={cn(GRID, TABLE_ROW)}>
               <span className="flex min-w-0 items-center gap-3">
                 <button
                   type="button"

@@ -47,8 +47,8 @@ export function ProjectsBoard({ f }: { f: T3Facts }) {
         </ul>
       )}
       <p className={FOOT}>
-        Every project Daedalus keeps a copy of is added to T3 Code by itself, unless its switch is
-        off. A switch counts from the next Apply (it is kept in{' '}
+        Every project Uru keeps a copy of is added to T3 Code by itself, unless its switch is off. A
+        switch counts from the next Apply (it is kept in{' '}
         <span className={MONO}>modules.hiddenProjects.t3code</span>): a hidden project then leaves
         T3 Code, but only while it holds no thread, archived ones included. A project made by hand
         is left alone. The number is the threads each one holds.

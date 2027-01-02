@@ -67,9 +67,7 @@ export function N8nView({ data }: { data: Data['n8n'] }) {
             being awake, so a failed run is worth seeing on a dashboard.
           </>
         }
-        actions={
-          <Open name="n8n" href={data.url} />
-        }
+        actions={<Open name="n8n" href={data.url} />}
       />
       <LinkRow
         links={[

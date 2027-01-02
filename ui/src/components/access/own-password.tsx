@@ -30,7 +30,7 @@ export function OwnPassword({ ownHome = false }: { ownHome?: boolean }) {
     if (done) return 'Changed. Everywhere else you were signed in, you are signed out.'
     if (!has) return 'You have none. One lets you in where a passkey does not work.'
     if (ownHome) return 'Lets you in where a passkey does not work.'
-    return 'Opens Daedalus without Pocket ID.'
+    return 'Opens Uru without Pocket ID.'
   }
   return (
     <>

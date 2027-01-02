@@ -24,17 +24,17 @@ function troubleWords(trouble: Trouble | null): Words {
     case 'offline':
       return {
         title: `${thisDevice()} is offline`,
-        doing: 'Daedalus connects by itself when there is a network.',
+        doing: 'Uru connects by itself when there is a network.',
       }
     case 'tunnel':
       return {
         title: 'Your home cannot be reached from here',
-        doing: 'Daedalus keeps trying the way home.',
+        doing: 'Uru keeps trying the way home.',
       }
     case 'wifi':
       return {
         title: 'Your home cannot be reached from here',
-        doing: 'It answers on its own Wi-Fi, while its computer is awake. Daedalus keeps trying.',
+        doing: 'It answers on its own Wi-Fi, while its computer is awake. Uru keeps trying.',
       }
     case 'removed':
       return {
@@ -44,14 +44,14 @@ function troubleWords(trouble: Trouble | null): Words {
     default:
       return {
         title: 'Your home does not answer',
-        doing: 'It may be off or restarting. Daedalus keeps trying.',
+        doing: 'It may be off or restarting. Uru keeps trying.',
       }
   }
 }
 
 const UPDATED: Words =
   client.computer === null && client.phone === null
-    ? { title: 'Daedalus was updated', doing: 'Reload to go on with the new version.' }
+    ? { title: 'Uru was updated', doing: 'Reload to go on with the new version.' }
     : { title: 'Update the app', doing: 'Your home is newer than this app.' }
 
 /** "11:20", with the day once it is not today's. */
@@ -140,7 +140,7 @@ export function NothingYet({ failure }: { failure: string | null }) {
   const removed = link.trouble === 'removed'
   const words: Words =
     failure !== null
-      ? { title: 'Daedalus could not start', doing: failure }
+      ? { title: 'Uru could not start', doing: failure }
       : link.at === 'updated'
         ? UPDATED
         : link.at === 'away'

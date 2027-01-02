@@ -13,7 +13,7 @@ const page = (title, doing) => `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="refresh" content="5">
-<title>Daedalus</title>
+<title>Uru</title>
 <style>
 :root{background:light-dark(#fbfaf6,#191a1f);color:light-dark(#1b1916,#f1eee6)}
 body{margin:0;font:16px/24px Geist,system-ui,sans-serif}

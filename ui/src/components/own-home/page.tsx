@@ -214,7 +214,7 @@ function AppRow({
         )}
         {is === 'runs' && address === null && (
           <p className="m-0 mt-1 text-note">
-            It runs. Open it from Daedalus on your phone, or on a computer you added.
+            It runs. Open it from Uru on your phone, or on a computer you added.
           </p>
         )}
         {is === 'coming' && !waiting && (problem === null || waits) && (

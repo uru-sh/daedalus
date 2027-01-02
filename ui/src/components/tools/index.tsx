@@ -201,7 +201,7 @@ function Tool({
 
 const LABEL: Record<Exclude<ToolAct, 'remove'>, string> = {
   install: 'Install',
-  'take-over': 'Let Daedalus keep it',
+  'take-over': 'Let Uru keep it',
 }
 
 function Computer({

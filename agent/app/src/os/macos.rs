@@ -10,7 +10,6 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use daedalus_agent::called::mine;
 
 use daedalus_agent::core::paths;
 use daedalus_agent::os::mac::{self, bundle};
@@ -19,7 +18,7 @@ use tauri::{ActivationPolicy, AppHandle, Manager, Wry};
 
 use crate::doorbell;
 
-const TITLE: &str = "Daedalus";
+const TITLE: &str = "Uru";
 
 /// The icon beside the clock: lit, wants a look, not connected.
 /// The Mac colours it itself (a template): the menu bar is light or dark.
@@ -128,16 +127,10 @@ pub fn quitting() {
 /// Quit is ours, because the system's own would only have launchd restart it.
 pub fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     use PredefinedMenuItem as P;
-    let quit = MenuItem::with_id(
-        app,
-        "quit",
-        format!("Quit {}", mine().app),
-        true,
-        Some("Cmd+Q"),
-    )?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Uru", true, Some("Cmd+Q"))?;
     let own = Submenu::with_items(
         app,
-        mine().app,
+        "Uru",
         true,
         &[
             &P::hide(app, None)?,
@@ -212,12 +205,7 @@ fn opened_by_hand() -> Option<std::path::PathBuf> {
 fn first_open(app: &Path) {
     let mine = match bundle::info(app) {
         Ok(i) => i.version,
-        Err(e) => {
-            return tell(
-                &format!("This copy of Daedalus Agent is damaged: {e:#}"),
-                false,
-            )
-        }
+        Err(e) => return tell(&format!("This copy of Uru is damaged: {e:#}"), false),
     };
     // SAFETY: no arguments.
     let uid = unsafe { libc::getuid() };
@@ -229,7 +217,7 @@ fn first_open(app: &Path) {
         }
         if let Err(e) = mac::start_tray(uid) {
             tell(
-                &format!("Daedalus Agent is installed, but its menu bar item did not start: {e:#}"),
+                &format!("Uru is installed, but its menu bar item did not start: {e:#}"),
                 false,
             );
         } else {
@@ -247,7 +235,7 @@ fn first_open(app: &Path) {
     ];
     match elevated(&bundle::service_exe(app), &args, &install_prompt(&user)) {
         Elevated::Done(_) | Elevated::Cancelled => {}
-        Elevated::Failed(e) => tell(&format!("Daedalus Agent was not installed: {e}"), false),
+        Elevated::Failed(e) => tell(&format!("Uru was not installed: {e}"), false),
     }
 }
 
@@ -266,7 +254,7 @@ fn ring_when_up() {
 /// why, and the one account it serves (review S3).
 fn install_prompt(user: &str) -> String {
     format!(
-        "Daedalus asks for your password once, so that it can keep running while nobody is \
+        "Uru asks for your password once, so that it can keep running while nobody is \
          signed in. Only {user} can change its settings."
     )
 }
@@ -304,7 +292,7 @@ fn elevated(exe: &Path, args: &[String], prompt: &str) -> Elevated {
 /// The agent's `uninstall` behind the administrator prompt. None: nobody
 /// allowed it.
 pub fn uninstall(exe: &Path, args: &[String]) -> Result<Option<String>, String> {
-    match elevated(exe, args, "Daedalus is being removed from this Mac.") {
+    match elevated(exe, args, "Uru is being removed from this Mac.") {
         Elevated::Done(said) => Ok(Some(said)),
         Elevated::Cancelled => Ok(None),
         Elevated::Failed(e) => Err(e),
@@ -337,11 +325,7 @@ pub fn pair_elevated(
     args: &[String],
     p: &daedalus_agent::node::pair::Pairing,
 ) -> Result<String, String> {
-    match elevated(
-        exe,
-        args,
-        "Daedalus Agent is pairing this Mac with your home.",
-    ) {
+    match elevated(exe, args, "Uru is pairing this Mac with your home.") {
         Elevated::Done(said) => Ok(said),
         Elevated::Cancelled => Err("the administrator prompt was dismissed.".into()),
         Elevated::Failed(e) => Err(format!(

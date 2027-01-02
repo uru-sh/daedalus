@@ -173,7 +173,7 @@ export function standing({ d, here }: Pick<View, 'd' | 'here'>): Standing {
       at: STORAGE,
     }
   if (s.restart_pending)
-    return { dot: 'run', words: 'Daedalus is updating here', at: { tab: 'settings' } }
+    return { dot: 'run', words: 'Uru is updating here', at: { tab: 'settings' } }
   if (t?.updates?.reboot_pending === true)
     return {
       dot: 'warn',

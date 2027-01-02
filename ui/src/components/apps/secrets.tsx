@@ -80,7 +80,7 @@ export function Secrets({
     <>
       <TabSection
         first
-        title="Given by Daedalus"
+        title="Given by Uru"
         note="Set when the app starts. A change takes effect at the next deploy or Apply."
         aside={
           env.takenAt ? (
@@ -96,7 +96,7 @@ export function Secrets({
           goes with it. Secret values are withheld until revealed; they are never in this
           page&apos;s source.
         </p>
-        <ul className={ENV_TABLE} aria-label="Given by Daedalus">
+        <ul className={ENV_TABLE} aria-label="Given by Uru">
           <EnvHead />
           {groups.map(({ g, vars }) => (
             <EnvGroupRows

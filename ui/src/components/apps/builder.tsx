@@ -102,7 +102,7 @@ function Tools({ d }: { d: Builder }) {
           ? 'Their versions are not published'
           : rows.map((r) => called(r.container)).join(', ')
       }
-      state="They move with Daedalus itself"
+      state="They move with Uru itself"
     >
       {rows.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">

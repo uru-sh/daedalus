@@ -121,7 +121,7 @@ export function Install({ controller }: { controller: ControllerView }) {
         </ol>
       )}
       {pinned !== null && (
-        <Fold title="Daedalus is installed there already" className="text-muted-foreground">
+        <Fold title="Uru is installed there already" className="text-muted-foreground">
           <div className="mt-2 flex flex-col gap-3">
             <p className="m-0">Open it and paste your home’s key:</p>
             <CopyLine command={pinned.fingerprint} label="home’s key" />

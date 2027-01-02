@@ -70,7 +70,7 @@ export function PartsBlock() {
   )
 }
 function Group({ of }: { of: PartGroup }) {
-  return <ul ref={useSlot(of)} className={'m-0 list-none p-0 [&>li]:border-t!'} aria-label={of} />
+  return <ul ref={useSlot(of)} className="m-0 list-none p-0 [&>li]:border-t!" aria-label={of} />
 }
 
 function Into({ slot, children }: { slot: Slot; children: ReactNode }) {

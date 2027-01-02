@@ -68,30 +68,28 @@ export function DeclaredSection({ d }: { d: IdpData }) {
           compared.
         </p>
       ) : (
-        <>
-          <ul className={TABLE}>
-            <Compared
-              name="Agree"
-              note={`${num(declared)} set up on the home computer, ${num(d.clients.length)} known to Pocket ID`}
-            >
-              <StateWord state="ok">{num(declared - unsynced.length)}</StateWord>
-            </Compared>
-            <Compared
-              name="Left over"
-              note="Pocket ID lets people in to these, but your home does not set them up: an app that is gone, or one you added by hand. Only you can remove them, in Pocket ID"
-              rows={orphans}
-            >
-              <Count n={orphans.length} />
-            </Compared>
-            <Compared
-              name="Missing"
-              note="Set up, but Pocket ID does not know it yet. If it stays, the log below says why"
-              rows={unsynced}
-            >
-              <Count n={unsynced.length} />
-            </Compared>
-          </ul>
-        </>
+        <ul className={TABLE}>
+          <Compared
+            name="Agree"
+            note={`${num(declared)} set up on the home computer, ${num(d.clients.length)} known to Pocket ID`}
+          >
+            <StateWord state="ok">{num(declared - unsynced.length)}</StateWord>
+          </Compared>
+          <Compared
+            name="Left over"
+            note="Pocket ID lets people in to these, but your home does not set them up: an app that is gone, or one you added by hand. Only you can remove them, in Pocket ID"
+            rows={orphans}
+          >
+            <Count n={orphans.length} />
+          </Compared>
+          <Compared
+            name="Missing"
+            note="Set up, but Pocket ID does not know it yet. If it stays, the log below says why"
+            rows={unsynced}
+          >
+            <Count n={unsynced.length} />
+          </Compared>
+        </ul>
       )}
     </Section>
   )

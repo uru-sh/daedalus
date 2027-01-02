@@ -82,7 +82,7 @@ describe('how a tool stands on a computer', () => {
     expect(standOf(tool({ aa: false }), found).acts).toEqual(['take-over', 'remove'])
     expect(copySays(copy('homebrew', { update: true }))).toBe('Installed with Homebrew.')
     expect(copySays(copy('unknown'))).toBe(
-      'Installed outside Daedalus, so it cannot be updated from here.',
+      'Installed outside Uru, so it cannot be updated from here.',
     )
   })
 

@@ -91,11 +91,9 @@ export function OperatorSecrets({ app, keys }: { app: string; keys: AppSecretKey
       }
     >
       <p className={SECTION_EXPLAIN}>
-        <>
-          They are kept locked in {file}. A secret can be added, replaced or removed, but never
-          shown. To make one a plain variable, remove it here and add it on <b>Variables</b>. The
-          app has the new value after the next Apply, which starts it again.
-        </>
+        They are kept locked in {file}. A secret can be added, replaced or removed, but never shown.
+        To make one a plain variable, remove it here and add it on <b>Variables</b>. The app has the
+        new value after the next Apply, which starts it again.
       </p>
 
       {now !== null && now.outcome === 'done' && now.detail !== '' && (

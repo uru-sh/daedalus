@@ -9,7 +9,7 @@ import type { ProviderInstall } from '../../host/controller/generated'
 const METHOD: Record<ProviderInstall['method'], string> = {
   msi: 'MSI',
   pkg: 'macOS package',
-  archive: 'By Daedalus',
+  archive: 'By Uru',
   deb: '.deb package',
   rpm: '.rpm package',
 }
@@ -35,10 +35,10 @@ export type Worded = { text: string; tone: 'warn' | null }
 export function installText(f: LifecycleFacts): Worded {
   if (!f.reported) return { text: 'Not known: it has not connected yet', tone: null }
   if (!f.present) return { text: 'No', tone: null }
-  if (f.speaks === false) return { text: 'Not known: Daedalus on it is too old', tone: 'warn' }
+  if (f.speaks === false) return { text: 'Not known: Uru on it is too old', tone: 'warn' }
   if (f.speaks === null) return { text: 'Not known: it has not connected yet', tone: null }
   const i = f.install
-  if (i == null) return { text: 'Not in a way Daedalus can manage', tone: 'warn' }
+  if (i == null) return { text: 'Not in a way Uru can manage', tone: 'warn' }
   const scope = i.scope === 'machine' ? 'for everyone on it' : `for ${i.user ?? 'one person'}`
   return { text: `${METHOD[i.method]}, ${scope}`, tone: null }
 }

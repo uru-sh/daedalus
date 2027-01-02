@@ -73,7 +73,10 @@ export function FormBoard({
           <span
             key={g.gameId}
             title={`${champOf(g.summary, names)}, ${g.summary.result === 'win' ? 'won' : 'lost'}`}
-            className={cn('aspect-square min-w-0 max-w-3.5 flex-1', g.summary.result === 'win' ? 'bg-foreground' : 'bg-input')}
+            className={cn(
+              'aspect-square min-w-0 max-w-3.5 flex-1',
+              g.summary.result === 'win' ? 'bg-foreground' : 'bg-input',
+            )}
           />
         ))}
       </div>

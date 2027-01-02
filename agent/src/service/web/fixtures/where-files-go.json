@@ -4,7 +4,7 @@
       { "id": null, "name": "This Mac's own disk", "at": null, "free": 322122547200, "size": 494384795648, "room": "enough", "says": null, "why": null }
     ],
     "libraries": [
-      { "app": "photos", "name": "Photos", "folder": "library", "place": "on this Mac, in Daedalus's own room", "disk": null, "away": false, "runs": true, "left": false, "yours": false, "going": false, "stays": null, "size": null, "free": 322122547200, "room": "enough", "says": null }
+      { "app": "photos", "name": "Photos", "folder": "library", "place": "on this Mac, in Uru's own room", "disk": null, "away": false, "runs": true, "left": false, "yours": false, "going": false, "stays": null, "size": null, "free": 322122547200, "room": "enough", "says": null }
     ]
   },
   "two disks beside its own, one of them no use": {

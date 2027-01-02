@@ -63,7 +63,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 # The same words as the "Run apps" switch (agent/src/node/checks/needs.rs).
-Write-Host "Daedalus does not run apps on Windows yet. It can run models."
+Write-Host "Uru does not run apps on Windows yet. It can run models."
 
 # Release asset name -> file name beside the service. Both are required.
 $assets = @{

@@ -130,10 +130,9 @@ export function LifecycleBoard({ m }: { m: ProviderMachine }) {
         </div>
       </div>
       <p className="explain">
-        Daedalus on that computer does the work: it takes the version from GitHub, checks that it
-        arrived whole, installs it and waits until it answers. When it does not, the last good one
-        comes back. Start and Stop last: it is started again if it stops, unless someone there
-        closed it.
+        Uru on that computer does the work: it takes the version from GitHub, checks that it arrived
+        whole, installs it and waits until it answers. When it does not, the last good one comes
+        back. Start and Stop last: it is started again if it stops, unless someone there closed it.
       </p>
     </Section>
   )
@@ -155,12 +154,12 @@ function Notices({ m }: { m: ProviderMachine }) {
   }
   if (m.speaksLifecycle === false) {
     notes.push(
-      'Daedalus on this computer is too old to install, update, start or stop it. Update it there; the rest then shows here.',
+      'Uru on this computer is too old to install, update, start or stop it. Update it there; the rest then shows here.',
     )
   }
   if (unmanagedInstall(factsOf(m))) {
     notes.push(
-      'It was installed in a way Daedalus cannot manage. Remove it there once and press Install here; its models and settings stay.',
+      'It was installed in a way Uru cannot manage. Remove it there once and press Install here; its models and settings stay.',
     )
   }
   if (notes.length === 0) return null

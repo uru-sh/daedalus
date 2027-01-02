@@ -147,7 +147,10 @@ function PostgresView({ d }: { d: Postgres }) {
   )
 }
 
-const GRID = cn('grid items-center gap-x-4 grid-cols-[minmax(0,1fr)_6rem_6.5rem_6rem_4.5rem]', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto]')
+const GRID = cn(
+  'grid items-center gap-x-4 grid-cols-[minmax(0,1fr)_6rem_6.5rem_6rem_4.5rem]',
+  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto]',
+)
 const MID = '@max-[40rem]/table:hidden'
 /** Under this a database is read from the disk too often. */
 const CACHE_FLOOR = 95

@@ -159,11 +159,7 @@ function Waiting({ m, d }: { m: Machine; d: MachinesData }) {
         <div>
           <h2 className="m-0 text-section">{p.hostname ?? 'A computer'} wants to join</h2>
           <p className="m-0 text-ui text-muted-foreground">
-            {[
-              osName(p.os),
-              p.lan_ip,
-              p.agent_version === null ? null : `Daedalus ${p.agent_version}`,
-            ]
+            {[osName(p.os), p.lan_ip, p.agent_version === null ? null : `Uru ${p.agent_version}`]
               .filter((x) => x !== null && x !== '')
               .join(', ')}
             {p.since !== null && (

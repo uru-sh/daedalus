@@ -197,7 +197,7 @@ export function Code({
           {code}
         </p>
         <p className={LINE}>
-          Daedalus has to be there first, from{' '}
+          Uru has to be there first, from{' '}
           <a href={`https://${SITE}`} target="_blank" rel="noreferrer" className="text-foreground">
             {SITE}
           </a>

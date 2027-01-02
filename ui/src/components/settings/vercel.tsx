@@ -40,7 +40,7 @@ export function VercelPanel({
           label="Token"
           shapeError={vercelTokenShapeError}
           apply={(token) => replaceVercelTokenFn({ data: { token } })}
-          said={(v) => `It works, as ${v.user}. Daedalus starts again with it.`}
+          said={(v) => `It works, as ${v.user}. Uru starts again with it.`}
         >
           Make one at <Out href="https://vercel.com/account/settings/tokens">vercel.com</Out>, for
           the team that has the sites, with a last day. It is tried there first, then sealed in the

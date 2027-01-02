@@ -47,8 +47,8 @@ export default function LeagueView({ data }: { data: Data }) {
       <>
         <Head m={null} patch={null} />
         <p className={CAPTION}>
-          Nothing has been played yet. Open League of Legends on a computer that has Daedalus, and
-          this page fills within seconds.
+          Nothing has been played yet. Open League of Legends on a computer that has Uru, and this
+          page fills within seconds.
         </p>
       </>
     )

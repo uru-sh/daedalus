@@ -90,7 +90,6 @@ export function ExplainToggle({
             // its panel is hovered, so focus, an open bubble and a touch screen
             // (no hover to reveal it) all bring it back.
             'focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100',
-            open && '',
             className,
           )}
         ></button>

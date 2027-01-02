@@ -41,7 +41,7 @@ export function ownerOf(name: string, owner: Owner | null): Owner | null {
     if (own !== 'daedalus' && markOf(own) !== null) return { kind: 'module', id: own, name: own }
   }
   return id === 'daedalus' || owner?.kind === 'daedalus'
-    ? { kind: 'app', id: 'daedalus', name: 'Daedalus' }
+    ? { kind: 'app', id: 'daedalus', name: 'Uru' }
     : owner
 }
 
@@ -62,7 +62,7 @@ export function useAddress(): (name: string) => Who {
         name: label,
         owner:
           id === 'daedalus'
-            ? { kind: 'app', id, name: 'Daedalus' }
+            ? { kind: 'app', id, name: 'Uru' }
             : (owners.get(id) ??
               (mark === undefined ? null : { kind: 'module', id: mark, name: mark })),
       }

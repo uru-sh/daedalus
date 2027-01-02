@@ -20,24 +20,24 @@ const part = (over: Partial<Part>): Part => ({
 })
 const many = (n: number, over: Partial<Thing>) => Array.from({ length: n }, () => thing(over))
 
-it('says whether Daedalus made it, and who did if not', () => {
-  expect(whoseWords({ by: 'daedalus', name: 'Photos' })).toBe('Made by Daedalus, for Photos')
-  expect(whoseWords({ by: 'other', name: 'sshd' })).toBe('sshd, not made by Daedalus')
+it('says whether Uru made it, and who did if not', () => {
+  expect(whoseWords({ by: 'daedalus', name: 'Photos' })).toBe('Made by Uru, for Photos')
+  expect(whoseWords({ by: 'other', name: 'sshd' })).toBe('sshd, not made by Uru')
   expect(whoseWords({ by: 'unknown', name: null })).toBe('Not known who made it')
   const bare = thing({
     what: 'backup',
     whose: { by: 'other', name: 'backup' },
     notes: ['root may'],
   })
-  expect(underWords(bare)).toBe('Not made by Daedalus. Root may')
-  expect(underWords(thing({}))).toBe('sshd, not made by Daedalus. TCP')
+  expect(underWords(bare)).toBe('Not made by Uru. Root may')
+  expect(underWords(thing({}))).toBe('sshd, not made by Uru. TCP')
   expect(reachWords('unknown')).toBe('Not known who can reach it')
   expect(reachWords(null)).toBeUndefined()
 })
 
-it('counts what is Daedalus’s, and never of a list that was cut', () => {
+it('counts what is Uru’s, and never of a list that was cut', () => {
   const mine = thing({ whose: { by: 'daedalus', name: null } })
-  expect(countWords(part({ things: [mine, thing({})] }))).toBe('1 of 2 made by Daedalus')
+  expect(countWords(part({ things: [mine, thing({})] }))).toBe('1 of 2 made by Uru')
   expect(countWords(part({ things: [thing({})], more: 4000 }))).toBe('4001 in all')
   expect(countWords(part({ things: [mine] }))).toBeUndefined()
 })

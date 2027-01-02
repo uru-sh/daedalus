@@ -121,7 +121,7 @@ const LABELS: &[(&str, &str)] = &[
     ("tv", "TV & *arrs"),
     ("app-db", "Postgres"),
     ("calibre-web", "Calibre-Web"),
-    ("daedalus", "Daedalus"),
+    ("daedalus", "Uru"),
     ("daedalus-enrollment", "Enrollment helpers"),
     ("garage", "Garage"),
     ("downloads", "VPN & downloads"),

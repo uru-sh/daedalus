@@ -121,7 +121,7 @@ export function HostView({ d }: { d: Host }) {
             />
             <p className="explain">Amber from 75°, red from 85°.</p>
           </Section>
-          <Daedalus c={d.controller} />
+          <Uru c={d.controller} />
         </div>
         <Section
           title="The system"
@@ -204,15 +204,15 @@ function Failed({ d, names }: { d: Host; names: Host['failedUnitsList'] }) {
 }
 
 /** The program behind this page, as it answers for itself. */
-function Daedalus({ c }: { c: Host['controller'] }) {
+function Uru({ c }: { c: Host['controller'] }) {
   if (!c.reachable)
     return (
-      <Section title="Daedalus" aside={<Chip tone="bad">Does not answer</Chip>}>
+      <Section title="Uru" aside={<Chip tone="bad">Does not answer</Chip>}>
         <p className="m-0 text-ui">{c.error}</p>
       </Section>
     )
   return (
-    <Section title="Daedalus">
+    <Section title="Uru">
       <Facts
         list
         rows={[

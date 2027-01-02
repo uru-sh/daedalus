@@ -28,7 +28,7 @@ export function Developer({
     <div className={SECTIONS}>
       <SiteUnwritten edit={edit} />
 
-      <Section title="This Daedalus" place="settings/developer#This instance">
+      <Section title="This Uru" place="settings/developer#This instance">
         <Values
           rows={[
             { k: 'Version', v: d.version === '' ? 'Not known' : called(build) },
@@ -41,7 +41,7 @@ export function Developer({
         <div>
           <SettingRow
             name="Build from the copy on the home computer"
-            note="Every Apply uses the code of Daedalus as it lies there, saved or not."
+            note="Every Apply uses the code of Uru as it lies there, saved or not."
           >
             <SiteSwitch
               edit={edit}
@@ -60,8 +60,8 @@ export function Developer({
               is.
             </p>
             <p className={NOTE_SHOWN}>
-              Updates of images and of Daedalus wait while it is on. Turn it off and Apply to go
-              back to the pinned version.
+              Updates of images and of Uru wait while it is on. Turn it off and Apply to go back to
+              the pinned version.
             </p>
           </More>
         </div>
@@ -74,7 +74,7 @@ export function Developer({
           <Facts
             list
             rows={[
-              { k: 'What your home tells Daedalus', v: path(d.exportDir) },
+              { k: 'What your home tells Uru', v: path(d.exportDir) },
               { k: 'How its work went', v: path(d.verbsDir) },
               { k: 'What the apps keep', v: path(d.stateRoot) },
             ]}

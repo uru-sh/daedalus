@@ -180,7 +180,7 @@ function ClaudeStats({ data, live }: { data: ClaudeData; live: number }) {
             ? undefined
             : `For ${duration((now - facts.server.startedAt) / 1000)}`
         }
-        title="Daedalus's report on its daedalus-claude-rc unit."
+        title="Uru's report on its daedalus-claude-rc unit."
       />
       <Stat
         label="Sessions"

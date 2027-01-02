@@ -343,7 +343,7 @@ impl Machine for Podman {
     }
 
     fn no_other_disk(&self) -> Option<String> {
-        Some("On a Mac an app's files stay in Daedalus's own room on the Mac's disk. Another disk cannot be used for them yet.".into())
+        Some("On a Mac an app's files stay in Uru's own room on the Mac's disk. Another disk cannot be used for them yet.".into())
     }
 
     fn root(&self) -> String {
@@ -376,7 +376,7 @@ impl Machine for Podman {
 
     fn where_is(&self, path: &str) -> String {
         match PathBuf::from(path).starts_with(BASE) {
-            true => "on this Mac, in Daedalus's own room".into(),
+            true => "on this Mac, in Uru's own room".into(),
             false => format!("in {path}"),
         }
     }

@@ -208,7 +208,7 @@ check_asset() {
 install_macos() {
   asset="daedalus-agent-universal-apple-darwin.app.zip"
   macos="$(sw_vers -productVersion)"
-  [ "${macos%%.*}" -ge 13 ] || die "Daedalus Agent needs macOS 13 or newer; this Mac runs $macos"
+  [ "${macos%%.*}" -ge 13 ] || die "Uru needs macOS 13 or newer; this Mac runs $macos"
 
   echo "looking up releases of $REPO"
   if [ -n "$VERSION" ]; then
@@ -290,26 +290,26 @@ supported() {
   if [ -e /.dockerenv ] || [ -e /run/.containerenv ]; then within="${within:-a container}"; fi
   case "$within" in
     "" | none) ;;
-    wsl) unsupported "This is the Linux inside Windows (WSL), where Daedalus does not run apps yet. For models, install Daedalus for Windows." ;;
-    *) unsupported "This is a container ($within), not a computer of its own. Install Daedalus on the computer it runs on." ;;
+    wsl) unsupported "This is the Linux inside Windows (WSL), where Uru does not run apps yet. For models, install Uru for Windows." ;;
+    *) unsupported "This is a container ($within), not a computer of its own. Install Uru on the computer it runs on." ;;
   esac
-  [ "$ID" != nixos ] || unsupported "This is NixOS: Daedalus is part of its configuration there, not installed by this script."
+  [ "$ID" != nixos ] || unsupported "This is NixOS: Uru is part of its configuration there, not installed by this script."
   # A Debian without a number is its newest (testing).
   case "$ID" in
     ubuntu) oldest=24.04 ;;
     debian) oldest=13 ;;
-    *) unsupported "Daedalus installs on Ubuntu 24.04 or newer and Debian 13 or newer. This computer has $system." ;;
+    *) unsupported "Uru installs on Ubuntu 24.04 or newer and Debian 13 or newer. This computer has $system." ;;
   esac
   if [ -n "$VERSION_ID" ] &&
     [ "$(printf '%s\n%s\n' "$oldest" "$VERSION_ID" | sort -t. -k1,1n -k2,2n | head -n 1)" != "$oldest" ]; then
-    unsupported "Daedalus needs $([ "$ID" = ubuntu ] && echo Ubuntu || echo Debian) $oldest or newer. This computer has $system."
+    unsupported "Uru needs $([ "$ID" = ubuntu ] && echo Ubuntu || echo Debian) $oldest or newer. This computer has $system."
   fi
-  [ -d /run/systemd/system ] || unsupported "Daedalus needs systemd to start with the computer, and this computer does not run it."
-  [ -e /sys/fs/cgroup/cgroup.controllers ] || unsupported "Daedalus needs cgroups v2 to run apps, and this computer started without them."
+  [ -d /run/systemd/system ] || unsupported "Uru needs systemd to start with the computer, and this computer does not run it."
+  [ -e /sys/fs/cgroup/cgroup.controllers ] || unsupported "Uru needs cgroups v2 to run apps, and this computer started without them."
   case "$(uname -m)" in
     x86_64 | amd64) arch=x86_64 ;;
     aarch64 | arm64) arch=aarch64 ;;
-    *) unsupported "Daedalus needs a 64-bit Intel, AMD or ARM processor. This computer has $(uname -m)." ;;
+    *) unsupported "Uru needs a 64-bit Intel, AMD or ARM processor. This computer has $(uname -m)." ;;
   esac
   # Root runs what is there, so nobody else may change it.
   for d in /opt "$ROOT" "$BIN"; do
@@ -320,7 +320,7 @@ supported() {
   done
   for d in /usr /var; do
     free="$(df -Pk "$d" | awk 'NR == 2 { print $4 }')"
-    [ "$free" -ge 1572864 ] || unsupported "Daedalus needs 1.5 GB of free disk to install. This computer has $((free / 1024)) MB free. Make room, and try again."
+    [ "$free" -ge 1572864 ] || unsupported "Uru needs 1.5 GB of free disk to install. This computer has $((free / 1024)) MB free. Make room, and try again."
   done
 }
 
@@ -392,7 +392,7 @@ plan_packages() {
   echo "asking $system for what apps and models need; if it is updating itself, this waits for it"
   mkdir -p "$tmp/lists" "$tmp/archives" "$tmp/$NEEDS/DEBIAN"
   if [ -n "$cut" ]; then
-    echo "finishing what Daedalus left half done"
+    echo "finishing what Uru left half done"
     fix=--fix-broken
     apt check >/dev/null 2>&1 || true
     DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confold --configure -a </dev/null >&2 || true
@@ -401,7 +401,7 @@ plan_packages() {
     # shellcheck disable=SC2086 # names
     [ -z "$half" ] || dpkg --remove $half </dev/null >&2 || true
   elif ! apt check >&2 || ! dpkg --audit >&2 || [ -n "$(dpkg --audit)" ]; then
-    unsupported "This computer cannot add programs now; the reason is above. Daedalus does not repair your programs: put that right, and run this again."
+    unsupported "This computer cannot add programs now; the reason is above. Uru does not repair your programs: put that right, and run this again."
   fi
   apt update >&2 || true
   version="$(dpkg-query -W -f='${Version}' "$NEEDS" 2>/dev/null)" || true
@@ -411,7 +411,7 @@ Version: $((${version:-0} + 1))
 Architecture: all
 Maintainer: $REPO
 Depends: $want
-Description: What Daedalus needs of this system
+Description: What Uru needs of this system
  Made by its installer. "daedalus-agent uninstall" takes it away again.
 END
   dpkg-deb --root-owner-group --build "$tmp/$NEEDS" "$tmp/$NEEDS.deb" >/dev/null
@@ -468,8 +468,8 @@ names() { tr '\n' ' ' | fold -s -w 76 | sed 's/^/                      /'; echo;
 say_what() {
   who="${SUDO_USER:-}"
   echo
-  echo "Daedalus puts this on the computer:"
-  echo "  Daedalus itself     $ROOT, and the command daedalus-agent"
+  echo "Uru puts this on the computer:"
+  echo "  Uru itself          $ROOT, and the command daedalus-agent"
   echo "  its service         starts with the computer, as root: it updates itself, reads how the disks"
   echo "                      are and, when you allow apps or models, sets them up"
   if [ -n "$who" ] && [ "$who" != root ]; then
@@ -485,7 +485,7 @@ say_what() {
     echo "$newer" | names
   fi
   case "$want" in
-    *"$ZRAM"*) echo "This computer has no swap, so Daedalus lets it compress what lies unused in its memory." ;;
+    *"$ZRAM"*) echo "This computer has no swap, so Uru lets it compress what lies unused in its memory." ;;
   esac
   echo "When you allow apps, it also makes an account for them that is not root and that nobody"
   echo "can sign in to, uru-apps, and keeps them in /var/lib/uru-apps. When you allow"
@@ -537,7 +537,7 @@ install_linux() {
   [ ! -e "$tmp/$NEEDS.deb" ] || add_packages
   compress
   # Whatever stops it from here on, the packages are there and nothing says so.
-  trap 'rm -rf "$tmp"; [ -e "$BIN/daedalus-agent" ] || echo "Daedalus is not installed, but the packages it needs are. Run this again, or take them away with: sudo apt-get --purge autoremove $NEEDS" >&2' EXIT
+  trap 'rm -rf "$tmp"; [ -e "$BIN/daedalus-agent" ] || echo "Uru is not installed, but the packages it needs are. Run this again, or take them away with: sudo apt-get --purge autoremove $NEEDS" >&2' EXIT
   fetch_manifest "$tag" "$tmp"
   # Folders others use too, for `uninstall` to take away if nobody does.
   folders=""

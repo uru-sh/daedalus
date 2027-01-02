@@ -273,9 +273,9 @@ case_cut() {
     whole
     add >/dev/null
   else
-    said '^GONE Err\(Failed.*install Daedalus again'
+    said '^GONE Err\(Failed.*install Uru again'
     add | tee /tmp/said
-    said 'finishing what Daedalus left half done'
+    said 'finishing what Uru left half done'
   fi
   there podman "$NEEDS"
   [ -z "$(dpkg --audit)" ] && [ ! -e "$CUT" ] || no "it is not whole"
@@ -310,7 +310,7 @@ case_since() {
     cut $when
     echo "── it is installed again, after unzip's $when"
     add | tee /tmp/said
-    said 'finishing what Daedalus left half done'
+    said 'finishing what Uru left half done'
     there podman unzip passt "$NEEDS"
     rm "$TAKING" # as `install` does
     take_off

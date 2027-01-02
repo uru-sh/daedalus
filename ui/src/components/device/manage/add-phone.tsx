@@ -196,8 +196,8 @@ function Code({
             it, a phone or a Mac works from anywhere.
           </p>
           <p className={NOTE_SHOWN}>
-            Scan it with Daedalus on the phone, or paste it as a link in Daedalus on a computer. It
-            works once, and nothing joins until you approve it here.
+            Scan it with Uru on the phone, or paste it as a link in Uru on a computer. It works
+            once, and nothing joins until you approve it here.
           </p>
           <p className={`${ASIDE} m-0 tabular-nums`}>
             Ends in <Until at={joining.expiresAt * 1000} />

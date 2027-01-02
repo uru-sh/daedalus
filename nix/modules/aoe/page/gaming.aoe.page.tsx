@@ -56,8 +56,8 @@ export default function AoeView({ data }: { data: Data }) {
       <Head m={m} game={live.game} />
       {m === null && (
         <p className={CAPTION}>
-          Nothing has been played yet. A computer that has Daedalus looks for the game's recordings
-          by itself, and this page fills when it finds them.
+          Nothing has been played yet. A computer that has Uru looks for the game's recordings by
+          itself, and this page fills when it finds them.
         </p>
       )}
       <BoardGrid>

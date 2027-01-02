@@ -41,7 +41,7 @@ function row(t: ToolState): LineRow {
     (t.picked_gone !== null
       ? `The file picked is gone: ${t.picked_gone}`
       : t.ours !== null
-        ? 'Kept by Daedalus.'
+        ? 'Kept by Uru.'
         : first === undefined
           ? undefined
           : copySays(first))

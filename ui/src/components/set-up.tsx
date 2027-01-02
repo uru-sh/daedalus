@@ -42,7 +42,7 @@ export function SetUp({ look, off }: { look: () => Promise<Look>; off: ReactNode
     )
   if (said.state === 'off') return <Nothing>{off}</Nothing>
   if (said.state === 'older')
-    return <Nothing>Its Daedalus is too old to say this. It can once it is updated.</Nothing>
+    return <Nothing>Its Uru is too old to say this. It can once it is updated.</Nothing>
   if (said.state === 'away')
     return (
       <Alone again={again}>

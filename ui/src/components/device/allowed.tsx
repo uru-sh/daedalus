@@ -11,7 +11,7 @@ import type { View } from './view'
 
 const TITLE = 'What your home may use here'
 const WHERE =
-  'Only its owner can switch these, on the computer itself: in its Daedalus app, under Settings.'
+  'Only its owner can switch these, on the computer itself: in its Uru app, under Settings.'
 
 /** The switch that stands in the way of `entry`, by its name; null where nothing does. */
 export const denied = (s: StatusDocument | null, entry: string): string | null =>

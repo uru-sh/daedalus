@@ -153,7 +153,10 @@ function GarageView({ d }: { d: Garage }) {
   )
 }
 
-const GRID = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1.6fr)_7rem_9rem_5rem_8rem]', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto]')
+const GRID = cn(
+  'grid items-center gap-x-6 grid-cols-[minmax(0,1.6fr)_7rem_9rem_5rem_8rem]',
+  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto]',
+)
 const MID = '@max-[40rem]/table:hidden'
 
 function Buckets({ rows }: { rows: Garage['buckets'] }) {

@@ -54,7 +54,7 @@ export function Repository({
             <RunsState repository={r} />
           </SettingRow>
           {!same && (
-            <SettingRow name="Last change Daedalus made" note={head(f.lastApply, '')}>
+            <SettingRow name="Last change Uru made" note={head(f.lastApply, '')}>
               <StateWord state="ok">Saved</StateWord>
             </SettingRow>
           )}

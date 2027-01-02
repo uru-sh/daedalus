@@ -29,8 +29,8 @@ export function JoinForm({ here }: { here: Here }) {
           <>
             <p className="m-0 text-title tabular-nums">{c.joining.digits}</p>
             <p className="m-0 text-body text-muted-foreground">
-              Daedalus shows the same six digits in Computers › Add and manage. If they match,
-              approve it there, and choose whether this app can look, or look and act.
+              Uru shows the same six digits in Computers › Add and manage. If they match, approve it
+              there, and choose whether this app can look, or look and act.
             </p>
           </>
         ) : (

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use daedalus_agent::core::status::StatusDocument;
 use daedalus_agent::node::settings::{Key, View};
 use daedalus_agent::util::LockExt;
-use daedalus_agent::{called::mine, RELEASE};
+use daedalus_agent::X;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, IconMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
@@ -50,8 +50,8 @@ impl Bar {
             |id: &str, text: &str, on: bool| MenuItem::with_id(app, id, text, on, None::<&str>);
         let sep = || PredefinedMenuItem::separator(app);
         let header = IconMenuItem::with_id(app, "header", "…", true, None, None::<&str>)?;
-        let about = line("about", &format!("{} {RELEASE}", mine().app), false)?;
-        let window = line("window", "Open Daedalus", true)?;
+        let about = line("about", &format!("Uru {RELEASE}"), false)?;
+        let window = line("window", "Open Uru", true)?;
         let switches = SWITCHES
             .iter()
             .map(|k| {
@@ -62,7 +62,7 @@ impl Bar {
             .collect::<tauri::Result<Vec<_>>>()?;
         let note = line("note", "", false)?;
         let updates = line("updates", "Check for updates", true)?;
-        let quit = line("quit", &format!("Quit {}", mine().app), true)?;
+        let quit = line("quit", "Quit Uru", true)?;
         let (a, b, c) = (sep()?, sep()?, sep()?);
         let mut rows: Vec<&dyn IsMenuItem<Wry>> = vec![&header, &about, &a, &window, &b];
         rows.extend(switches.iter().map(|(_, i)| i as &dyn IsMenuItem<Wry>));
@@ -71,7 +71,7 @@ impl Bar {
         let menu = Menu::with_items(app, &rows)?;
         let icon = TrayIconBuilder::with_id("agent")
             .menu(&menu)
-            .tooltip(format!("{} {RELEASE}", mine().app));
+            .tooltip(format!("Uru {RELEASE}"));
         let off = Image::from_bytes(OFF)?;
         let icon = icon.icon_templated(off).build(app)?;
         icon.set_visible(visible)?;
@@ -141,7 +141,7 @@ impl Bar {
             let icon = Some(Image::from_bytes(icon)?);
             self.icon.set_icon_templated(icon)?;
             self.icon
-                .set_tooltip(Some(format!("{} {RELEASE}\n{}", mine().app, head.text)))?;
+                .set_tooltip(Some(format!("Uru {RELEASE}\n{}", head.text)))?;
             drawn.header = Some(head);
         }
         Ok(())

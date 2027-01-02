@@ -27,9 +27,7 @@ const NARROW = '@min-[40rem]/game:hidden'
 export function GameView({ g }: { g: GameDetail }) {
   const board = g.board
   return (
-    <div
-      className="@container/game flex flex-col gap-3 pt-1 pb-6"
-    >
+    <div className="@container/game flex flex-col gap-3 pt-1 pb-6">
       {board === null ? (
         <p className={CAPTION}>The client has not sent this game&apos;s record yet.</p>
       ) : (

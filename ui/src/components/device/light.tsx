@@ -106,7 +106,7 @@ export function LightPage({ d, tab }: { d: NodeSystemData; tab: DeviceTab }) {
             rows={[
               { k: 'Model', v: f.model === null ? DASH : appleModel(f.model) },
               { k: systemOf(n.os), v: f.osVersion ?? DASH },
-              { k: 'Daedalus', v: release(f.appVersion ?? n.agentVersion) },
+              { k: 'Uru', v: release(f.appVersion ?? n.agentVersion) },
               { k: 'Last read', v: <Ago at={f.at} /> },
             ]}
           />
@@ -233,9 +233,7 @@ export function WatchPage({ d }: { d: AccessorySystemData }) {
   return (
     <div className="flex flex-col gap-11">
       {watchSilent(a) && (
-        <Nothing>
-          It has sent nothing for a while. Open Daedalus on the watch to hear from it.
-        </Nothing>
+        <Nothing>It has sent nothing for a while. Open Uru on the watch to hear from it.</Nothing>
       )}
       <Columns>
         <Levels battery={a.battery} storage={a.storage} />

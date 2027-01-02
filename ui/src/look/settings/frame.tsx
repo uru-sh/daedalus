@@ -67,7 +67,7 @@ export function SettingsFrame({
   return (
     // What a part says of itself (how many can be reached) stands in the head's line.
     <PartsPage key={open}>
-      <PageHead title={SETTINGS_LINE.label} place>
+      <PageHead title={SETTINGS_LINE.label}>
         <span className={STATE}>{here.line}</span>
         <StateSlot />
       </PageHead>

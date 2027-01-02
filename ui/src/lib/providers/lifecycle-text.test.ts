@@ -50,12 +50,12 @@ describe('the install line', () => {
     expect(installText(mac)).toEqual({ text: 'macOS package, for everyone on it', tone: null })
   })
   it('says an agent too old to report, never "cannot manage"', () => {
-    expect(installText(old)).toEqual({ text: 'Not known: Daedalus on it is too old', tone: 'warn' })
+    expect(installText(old)).toEqual({ text: 'Not known: Uru on it is too old', tone: 'warn' })
     expect(unmanagedInstall(old)).toBe(false)
   })
   it('calls it unmanaged only when an agent that speaks it found no record', () => {
     const none = { ...pc, install: null }
-    expect(installText(none)).toEqual({ text: 'Not in a way Daedalus can manage', tone: 'warn' })
+    expect(installText(none)).toEqual({ text: 'Not in a way Uru can manage', tone: 'warn' })
     expect(unmanagedInstall(none)).toBe(true)
     expect(unmanagedInstall({ ...none, speaks: null })).toBe(false)
     expect(installText({ ...none, speaks: null }).text).toMatch(/^Not known/)

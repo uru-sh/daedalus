@@ -31,7 +31,7 @@ export function PeoplePage({
       <div className="flex flex-col items-start gap-4">
         <p className={NOTE_SHOWN}>
           {me.state === 'off'
-            ? (me.reason ?? 'Signing in with a password is not switched on for this Daedalus.')
+            ? (me.reason ?? 'Signing in with a password is not switched on for this Uru.')
             : 'This browser is not signed in.'}
         </p>
         {me.state === 'signed-out' && <SignIn />}

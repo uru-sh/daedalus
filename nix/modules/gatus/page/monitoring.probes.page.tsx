@@ -179,7 +179,10 @@ function Failing({ name, bad }: { name: string; bad: boolean }) {
   )
 }
 
-const GRID = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_170px_6rem_7rem]', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3')
+const GRID = cn(
+  'grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_170px_6rem_7rem]',
+  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3',
+)
 const MID = '@max-[40rem]/table:hidden'
 
 const known = (days: AddressDays['days']) => days.filter((x) => x !== null)

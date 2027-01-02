@@ -447,7 +447,7 @@ fn home_with(others: &[crate::who::Kind]) -> String {
 }
 
 /// Daedalus keeps no sign-in to that account, so it cannot do it on the way out.
-const AT_CLOUDFLARE: &str = "The tunnel to this computer and its names stay at Cloudflare, and lead nowhere once Daedalus is gone. Close the addresses in Daedalus first, or delete them on Cloudflare's page.";
+const AT_CLOUDFLARE: &str = "The tunnel to this computer and its names stay at Cloudflare, and lead nowhere once Uru is gone. Close the addresses in Uru first, or delete them on Cloudflare's page.";
 
 /// What Daedalus used and did not make.
 fn stays(w: &Where) -> Vec<String> {
@@ -510,7 +510,7 @@ fn remove(things: &[Thing], keep: bool, system: &mut dyn System) -> Result<Outco
             match system.gone(t.id, apps) {
                 Err(e) if t.id == list::JOBS => {
                     bail!(
-                        "Daedalus could not be stopped, so nothing of it was removed: {}",
+                        "Uru could not be stopped, so nothing of it was removed: {}",
                         e.words()
                     )
                 }
@@ -619,7 +619,7 @@ fn tools(root: &Path, bin: &Path, windows: bool, home: Option<&Path>) -> Result<
 }
 
 fn strange(names: &[String]) -> String {
-    format!("Daedalus did not make what is in it: {}", names.join(", "))
+    format!("Uru did not make what is in it: {}", names.join(", "))
 }
 
 /// Whether a line of the list is about `path`, or about something in it.
@@ -765,7 +765,7 @@ pub fn ended(choice: Choice, p: &Preview, out: &Outcome) -> Result<String> {
             .map(|(at, why)| format!("  {at}: {why}"))
             .collect();
         bail!(
-            "Not all of Daedalus is gone. What is left:\n{}\nPut that right and run this again, or remove it by hand.",
+            "Not all of Uru is gone. What is left:\n{}\nPut that right and run this again, or remove it by hand.",
             all.join("\n")
         );
     }
@@ -778,7 +778,7 @@ pub fn ended(choice: Choice, p: &Preview, out: &Outcome) -> Result<String> {
     }
     if choice == Choice::Everything || p.data.is_empty() {
         return Ok(format!(
-            "Daedalus is gone from this computer, with all it made.{stays}"
+            "Uru is gone from this computer, with all it made.{stays}"
         ));
     }
     let mut at: BTreeMap<&str, ()> = BTreeMap::new();
@@ -786,7 +786,7 @@ pub fn ended(choice: Choice, p: &Preview, out: &Outcome) -> Result<String> {
         at.extend(l.at.iter().map(|a| (a.as_str(), ())));
     }
     Ok(format!(
-        "Daedalus is gone from this computer. Your data is still here, and installing Daedalus again finds it:\n  {}{stays}",
+        "Uru is gone from this computer. Your data is still here, and installing Uru again finds it:\n  {}{stays}",
         at.into_keys().collect::<Vec<_>>().join("\n  ")
     ))
 }
@@ -830,9 +830,9 @@ pub fn ask(said: Option<Choice>) -> Result<Option<Choice>> {
     };
     // The one that cannot be undone is typed, not nodded at.
     let (question, word) = match choice {
-        Choice::KeepData => ("Remove Daedalus and keep your data? Type yes:", "yes"),
+        Choice::KeepData => ("Remove Uru and keep your data? Type yes:", "yes"),
         Choice::Everything => (
-            "Remove Daedalus and your data for good? Type \"remove everything\":",
+            "Remove Uru and your data for good? Type \"remove everything\":",
             "remove everything",
         ),
     };

@@ -57,7 +57,7 @@ export function Body({
   page?: boolean
 }) {
   const { name, there, placed, server } = at
-  const stays = 'Daedalus cannot move an app and its data yet, so it stays there.'
+  const stays = 'Uru cannot move an app and its data yet, so it stays there.'
   if (there !== null)
     return (
       <p className={QUIET}>
@@ -98,7 +98,7 @@ export function Body({
       <Choices p={placed} at={at} link={page} onChanged={load} />
       {!page && placed.is === 'runs' && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
-          {`Open it in Daedalus on your phone, or in the browser of ${placed.computerName}, at http://${placed.app}.localhost`}
+          {`Open it in Uru on your phone, or in the browser of ${placed.computerName}, at http://${placed.app}.localhost`}
         </p>
       )}
       <AddressRow has={has} app={at.app} name={name} className="my-3" />
@@ -124,7 +124,7 @@ export function Body({
       )}
       {placed.data && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
-          {`It is on ${placed.computerName} alone. Daedalus does not copy it yet.`}
+          {`It is on ${placed.computerName} alone. Uru does not copy it yet.`}
         </p>
       )}
     </>
@@ -264,7 +264,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
       ))}
       <p className={`mt-3 ${QUIET}`}>
         {at.private && 'It is private: only your own computers can have it. '}
-        It keeps its data on the computer you choose and stays there. Daedalus does not copy it yet.
+        It keeps its data on the computer you choose and stays there. Uru does not copy it yet.
       </p>
     </>
   )

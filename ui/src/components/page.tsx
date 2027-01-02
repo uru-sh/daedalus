@@ -11,7 +11,6 @@ export function PageHead({
   aside,
   mark,
   sub = false,
-  place = false,
   everything = false,
   children,
 }: {
@@ -21,8 +20,6 @@ export function PageHead({
   /** A picture at the right of the whole head, beside the line too. */
   mark?: ReactNode
   sub?: boolean
-  /** A place's first page: on a phone Search and the person stand beside its title. */
-  place?: boolean
   /** The page ends in its Parts and logs (`id="everything"`): a way down to it, but on a phone. */
   everything?: boolean
   /** The line under the title. */
@@ -31,9 +28,7 @@ export function PageHead({
   // A long title takes a phone's whole width: its actions stand under the line.
   const long = typeof title === 'string' && title.length > 22
   return (
-    <header
-      className={cn('mb-[30px] grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-6', place && '')}
-    >
+    <header className="mb-[30px] grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-6">
       <h1
         data-page-title
         className={cn(
@@ -53,10 +48,7 @@ export function PageHead({
       {(children !== undefined || everything) && (
         <div
           className={cn(
-            mark === undefined
-              ? 'col-start-1 max-rail:col-span-full'
-              : 'col-start-1 max-rail:col-span-full',
-            place && '',
+            'col-start-1 max-rail:col-span-full',
             everything && 'min-h-[1lh]',
             'mt-2 flex min-w-0 max-w-[44rem] flex-wrap items-center gap-x-2 text-pretty text-state text-muted-foreground',
             '[&_span>span:empty:first-child]:mt-[calc((1lh-0.5rem)/2)] [&_span>span:empty:first-child]:self-start',

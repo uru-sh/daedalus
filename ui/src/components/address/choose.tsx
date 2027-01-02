@@ -46,7 +46,7 @@ export function Choose({
       <>
         <Before page={page} load={load} />
         <Say>
-          This account has no domain that Daedalus may use. Sign in again with the one that has it.
+          This account has no domain that Uru may use. Sign in again with the one that has it.
         </Say>
         <div className={ACTS}>
           <Forget load={load}>Sign out of this account</Forget>

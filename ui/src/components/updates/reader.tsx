@@ -98,7 +98,7 @@ function heldSays(p: Pin): string {
   if (r.kind === 'container')
     return 'This one is moved by hand: the new version needs more than a new number.'
   if (r.pinnedIn.repo === 'engine')
-    return 'Daedalus brings this one itself. It moves with a new version of Daedalus.'
+    return 'Uru brings this one itself. It moves with a new version of Uru.'
   return 'This one is moved by hand, in the file that names it.'
 }
 

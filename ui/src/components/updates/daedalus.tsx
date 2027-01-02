@@ -119,7 +119,7 @@ export function DaedalusUpdate({ e }: { e: EngineFacts }) {
   const none = e.verdict === 'current'
   const shown =
     running && status.state !== 'running' ? { ...status, state: 'running', phase: '' } : status
-  const told = running || (here && refusal === null) ? ranSays(shown, 'Daedalus', false) : null
+  const told = running || (here && refusal === null) ? ranSays(shown, 'Uru', false) : null
   return (
     <div className="flex flex-col gap-5">
       {told !== null && (
@@ -173,7 +173,7 @@ export function DaedalusUpdate({ e }: { e: EngineFacts }) {
             : none
               ? 'Look for a newer one'
               : e.release === null
-                ? 'Update Daedalus'
+                ? 'Update Uru'
                 : `Update to ${nameOf(e.release)}`}
         </Button>
         {e.release?.notes == null && (

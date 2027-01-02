@@ -81,8 +81,8 @@ export function Off({ reason }: { reason?: string }) {
   if (reason !== undefined) return <GateError>{reason}</GateError>
   return (
     <p className="m-0 text-body text-muted-foreground">
-      Signing in is not switched on for this Daedalus, and there is no other way in. Turn it on from
-      your home, over SSH.
+      Signing in is not switched on for this Uru, and there is no other way in. Turn it on from your
+      home, over SSH.
     </p>
   )
 }

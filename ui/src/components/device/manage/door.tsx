@@ -63,7 +63,7 @@ export function Door({ d }: { d: MachinesData }) {
     ...(c.rotation === null
       ? []
       : [{ k: 'Its key is changing', v: <RotationState r={c.rotation} /> }]),
-    { k: 'Daedalus', v: called(c.version) },
+    { k: 'Uru', v: called(c.version) },
     ...(sessionHost === null ? [] : [sessionHostRow(sessionHost)]),
     {
       k: 'Computers it lets in',

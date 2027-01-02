@@ -93,7 +93,7 @@ try {
   for (const [mode, message] of [
     ['offline-shell', 'The server did not answer this'],
     ['down', 'The server does not answer'],
-    ['stale', 'Daedalus was updated'],
+    ['stale', 'Uru was updated'],
   ]) {
     state = mode
     await page.reload()

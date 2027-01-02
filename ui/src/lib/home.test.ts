@@ -149,7 +149,7 @@ describe('your apps', () => {
     )
     expect(t).toEqual([{ owner: own('a'), href: null, down: false }])
   })
-  it('has the apps that Daedalus itself opens, found from this page or not', () => {
+  it('has the apps that Uru itself opens, found from this page or not', () => {
     const its = [on('immich', { web: [], opens: 'http://immich.localhost' })]
     const hrefs = [tilesOf([], its, null, MODULES), tilesOf([], its, null, MODULES, () => null)]
     expect(hrefs.map((t) => t.map((x) => x.href))).toEqual([['http://immich.localhost'], [null]])

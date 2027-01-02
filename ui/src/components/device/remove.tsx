@@ -47,8 +47,8 @@ export function RemoveDaedalus({ here }: { here: Here }) {
   if (!c.removable)
     return (
       <Setting
-        name="Remove Daedalus"
-        what="This computer’s own configuration installs Daedalus and its apps, so they are removed there. What the apps keep stays on the disk."
+        name="Remove Uru"
+        what="This computer’s own configuration installs Uru and its apps, so they are removed there. What the apps keep stays on the disk."
       />
     )
   const look = () => {
@@ -66,7 +66,7 @@ export function RemoveDaedalus({ here }: { here: Here }) {
     below = (
       <>
         <p className="m-0">
-          Daedalus does not say what is here: {found}. It can be removed without it. {by.where}:
+          Uru does not say what is here: {found}. It can be removed without it. {by.where}:
         </p>
         <Code copy>{line}</Code>
       </>
@@ -103,8 +103,8 @@ export function RemoveDaedalus({ here }: { here: Here }) {
               disabled={busy}
               onClick={() =>
                 setAsking({
-                  title: 'Remove Daedalus and keep your data?',
-                  detail: `Your data stays where it is, and installing Daedalus again finds it. ${prompt}`,
+                  title: 'Remove Uru and keep your data?',
+                  detail: `Your data stays where it is, and installing Uru again finds it. ${prompt}`,
                   yes: 'Remove it, keep my data',
                   go: () => go('keep-data'),
                 })
@@ -123,7 +123,7 @@ export function RemoveDaedalus({ here }: { here: Here }) {
                 title: 'Remove everything?',
                 detail:
                   data.length === 0
-                    ? `Daedalus keeps no data of yours here. ${prompt}`
+                    ? `Uru keeps no data of yours here. ${prompt}`
                     : `${together(data)} of your data goes for good, with every app here. Nothing brings it back. ${prompt}`,
                 yes: 'Remove everything',
                 go: () => go('everything'),
@@ -141,7 +141,7 @@ export function RemoveDaedalus({ here }: { here: Here }) {
   }
   return (
     <Setting
-      name="Remove Daedalus"
+      name="Remove Uru"
       what="Shows what goes, how big it is and what stays, before anything is removed."
       below={open && <div className={BOX}>{below}</div>}
     >

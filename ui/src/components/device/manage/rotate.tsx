@@ -73,7 +73,7 @@ export function RotateKey({ rotating }: { rotating: boolean }) {
       costClassName={NOTE_SHOWN}
       noteClassName={ASIDE}
       title="Change your home’s key?"
-      cost="Your home makes a new key and answers to both for a while. Each computer takes the new one by itself, also one that comes back later. One without the newest Daedalus has to come back in that time, or join again."
+      cost="Your home makes a new key and answers to both for a while. Each computer takes the new one by itself, also one that comes back later. One without the newest Uru has to come back in that time, or join again."
       confirm="Change it now"
       disabled={busy}
       onConfirm={() => {

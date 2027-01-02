@@ -85,7 +85,7 @@ fn daedalus() -> Owner {
     Owner {
         kind: OwnerKind::Daedalus,
         id: "daedalus".into(),
-        name: "Daedalus".into(),
+        name: "Uru".into(),
     }
 }
 /// `a`, `a and b`, `a, b and c`.
@@ -198,7 +198,7 @@ fn accounts(
     own: Option<&Ownership>,
 ) -> Vec<Ending> {
     let named = |id: &String| match id.as_str() {
-        "daedalus" => "Daedalus".into(),
+        "daedalus" => "Uru".into(),
         _ => own
             .and_then(|o| o.named(&format!("module:{id}")))
             .map_or_else(|| id.clone(), |o| o.name),
@@ -272,7 +272,7 @@ fn tokens(labels: Vec<String>) -> impl Iterator<Item = Ending> {
         stops: "What signs in with it, once revoked.".into(),
         ..Ending::new(
             EndingKind::Key,
-            format!("Daedalus token \u{201c}{label}\u{201d}"),
+            format!("Uru token \u{201c}{label}\u{201d}"),
             None,
         )
     })

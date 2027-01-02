@@ -49,7 +49,7 @@ export const diskName = ({ id, name }: Pick<AppsDisk, 'id' | 'name'>, on?: strin
 export const placeOf = ({ place }: Pick<AppLibrary, 'place'>, on?: string): string =>
   on === undefined ? place : place.replace(/^on this Mac\b/, () => `on ${on}`)
 
-/** "On Ana's Mac, in Daedalus's own room." */
+/** "On Ana's Mac, in Uru's own room." */
 export const asSentence = (words: string): string =>
   `${words.charAt(0).toUpperCase()}${words.slice(1).replace(/\.$/, '')}.`
 

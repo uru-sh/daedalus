@@ -19,7 +19,7 @@ export function Find({
       />
       <Input
         type="search"
-        className={'h-9 pr-9 pl-10 [&::-webkit-search-cancel-button]:hidden'}
+        className="h-9 pr-9 pl-10 [&::-webkit-search-cancel-button]:hidden"
         placeholder={label}
         aria-label={label}
         value={value}

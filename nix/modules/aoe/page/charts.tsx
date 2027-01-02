@@ -92,10 +92,7 @@ export function EconomyBoard({ game }: { game: AoeGame }) {
       aside={
         <span className="flex min-w-0 flex-wrap gap-x-3">
           {a.players.map((p) => (
-            <span
-              key={p.number}
-              className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere"
-            >
+            <span key={p.number} className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">
               <Dot p={p} />
               {p.name}
             </span>
@@ -162,10 +159,7 @@ export function MapBoard({ game }: { game: AoeGame }) {
       span={6}
       aside={`${String(width)} × ${String(height)}, ${String(sites.length)} buildings placed`}
     >
-      <canvas
-        ref={ref}
-        className="block h-auto w-full"
-      />
+      <canvas ref={ref} className="block h-auto w-full" />
       <p className={FOOT}>
         The terrain the game generated, and a square wherever a player placed a building, in their
         colour. Both players' placements are in the recording, so this shows where the opponent

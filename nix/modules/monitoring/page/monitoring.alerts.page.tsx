@@ -1,5 +1,4 @@
 import { useCut } from '@daedalus/ui/components/cut'
-import { Concerns } from '@daedalus/ui/look/happened/concerns'
 import { useVerdict } from '@daedalus/ui/components/home/reads'
 import { Face, Row, Rows } from '@daedalus/ui/components/home/rows'
 import { LogBoard } from '@daedalus/ui/components/logs'
@@ -18,6 +17,7 @@ import {
 import { Dot, Section } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { num, since } from '@daedalus/ui/lib/format'
+import { Concerns } from '@daedalus/ui/look/happened/concerns'
 import type { MonitoringData } from '@daedalus/ui/modules/monitoring/data'
 import { BellOff, Mail } from 'lucide-react'
 
@@ -173,7 +173,6 @@ function Watches({ d }: { d: Alerts }) {
           </li>
         )}
         {shown.map((r, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: two rules may share a name.
           <li key={`${r.name} ${String(i)}`} className={cn(GRID, TABLE_ROW)}>
             <span className={CELL_NAME}>{r.name}</span>
             <span className={cn(CELL_QUIET, 'inline-flex items-center gap-2')}>
@@ -192,8 +191,8 @@ function Watches({ d }: { d: Alerts }) {
       </ul>
       {more}
       <p className="explain">
-        They come with Daedalus and with your setup. A change made in Grafana itself is gone at its
-        next start.
+        They come with Uru and with your setup. A change made in Grafana itself is gone at its next
+        start.
       </p>
     </Section>
   )

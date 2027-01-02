@@ -28,7 +28,7 @@ fn main() {
         std::fs::create_dir_all(&out).expect("the build directory is writable");
         std::fs::write(
             out.join("index.html"),
-            "<!doctype html><title>Daedalus</title><p>Built without its pages.</p>",
+            "<!doctype html><title>Uru</title><p>Built without its pages.</p>",
         )
         .expect("the build directory is writable");
         config["build"] = serde_json::json!({"frontendDist": out});

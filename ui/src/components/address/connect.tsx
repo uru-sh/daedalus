@@ -88,8 +88,8 @@ export function Waiting({ to, page, load }: { to: string; page: AddressPage; loa
   return (
     <>
       <Say>
-        Cloudflare asks whether Daedalus may make tunnels and names in your account. Say yes there,
-        and come back here.
+        Cloudflare asks whether Uru may make tunnels and names in your account. Say yes there, and
+        come back here.
       </Say>
       <div className={ACTS}>
         <Button asChild>

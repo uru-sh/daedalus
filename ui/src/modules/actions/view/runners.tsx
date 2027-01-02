@@ -89,7 +89,7 @@ function Computers({ d }: { d: Runners }) {
     >
       {!here.configured && (
         <p className="m-0 text-muted-foreground text-ui">
-          Daedalus is not connected to GitHub yet. Connect it in{' '}
+          Uru is not connected to GitHub yet. Connect it in{' '}
           <Link to="/settings" search={{ tab: 'accounts' }} className="text-foreground">
             Settings, Accounts
           </Link>
@@ -135,13 +135,13 @@ function Computers({ d }: { d: Runners }) {
         </p>
       ))}
       <p className="explain">
-        GitHub tells Daedalus when a job waits for one of your computers. The computer gets a runner
-        for that one job, and it is gone after it. It runs as the person signed in there, so it sees
+        GitHub tells Uru when a job waits for one of your computers. The computer gets a runner for
+        that one job, and it is gone after it. It runs as the person signed in there, so it sees
         what they installed. A pull request and code from a copy of the project never get one.
         {here.pass.at !== null && (
           <>
             {' '}
-            Daedalus looked for jobs that wait <Ago at={here.pass.at} />.
+            Uru looked for jobs that wait <Ago at={here.pass.at} />.
           </>
         )}
       </p>
@@ -218,7 +218,7 @@ function HowToAsk({ d }: { d: Runners }) {
             <>
               <span className={cn(MONO, 'block')}>{m.labels.join(', ')}</span>
               <span className="block text-muted-foreground text-note">
-                {`${archWord(m)}${m.agentVersion === null ? '' : `, Daedalus ${called(m.agentVersion)}`}`}
+                {`${archWord(m)}${m.agentVersion === null ? '' : `, Uru ${called(m.agentVersion)}`}`}
               </span>
             </>
           ),
@@ -250,7 +250,7 @@ function Known({ d }: { d: Runners }) {
         <p className="m-0 text-muted-foreground text-ui">
           {d.canListRunners
             ? 'None now. One is there only while it does its job.'
-            : 'GitHub does not let Daedalus see this list. Each runner takes itself off it after its job.'}
+            : 'GitHub does not let Uru see this list. Each runner takes itself off it after its job.'}
         </p>
       )}
       <details className="mt-2 text-ui">

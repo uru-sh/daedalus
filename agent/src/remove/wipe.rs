@@ -30,7 +30,7 @@ fn failed(e: std::io::Error) -> Why {
 }
 
 fn a_link() -> Why {
-    Why::Theirs("it is a link to somewhere else, which Daedalus did not make".into())
+    Why::Theirs("it is a link to somewhere else, which Uru did not make".into())
 }
 
 /// Whether `path` has a name of `names`, where `*` is anything.
@@ -150,7 +150,7 @@ pub fn all(path: &Path) -> Result<(), Why> {
 pub fn file(path: &Path) -> Result<(), Why> {
     match std::fs::symlink_metadata(path) {
         Ok(m) if m.is_dir() => Err(Why::Theirs(
-            "it is a folder, which Daedalus did not make".into(),
+            "it is a folder, which Uru did not make".into(),
         )),
         // A link to a folder is a folder's to remove there.
         #[cfg(windows)]

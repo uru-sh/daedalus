@@ -65,7 +65,7 @@ function All({ d }: { d: UpdatesData }) {
       <Table pins={pins} status={d.status} open={open} setOpen={setOpen} />
       {open === 'daedalus' && (
         <SidePanel
-          title="Daedalus"
+          title="Uru"
           face={<IconTile src="/icon.svg" size={32} full />}
           state={engineSays[d.engine.verdict]}
           onClose={close}
@@ -97,8 +97,8 @@ function System({
   const toggle = (k: string) => () => setOpen(open === k ? null : k)
   return (
     <div className="grid grid-cols-2 gap-x-12 gap-y-11 @max-[52rem]/page:grid-cols-1">
-      <Section title="Daedalus" place="computers/home/updates/all#Daedalus">
-        <Rows label="Daedalus">
+      <Section title="Uru" place="computers/home/updates/all#Uru">
+        <Rows label="Uru">
           <Row
             onClick={toggle('daedalus')}
             face={<IconTile src="/icon.svg" size={32} full />}

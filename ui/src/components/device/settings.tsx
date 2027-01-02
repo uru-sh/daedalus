@@ -184,7 +184,7 @@ function Names({ ed, n }: { ed: PolicyEditor; n: NodeRow }) {
 
 const AWAKE = {
   name: 'Stay awake',
-  what: 'It does not go to sleep by itself while Daedalus runs.',
+  what: 'It does not go to sleep by itself while Uru runs.',
 }
 const CLAUDE = {
   name: 'Claude from anywhere',

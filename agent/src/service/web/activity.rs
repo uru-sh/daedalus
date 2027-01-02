@@ -129,7 +129,7 @@ pub struct About {
 fn itself() -> Who {
     Who {
         kind: WhoKind::Daedalus,
-        name: "Daedalus".into(),
+        name: "Uru".into(),
         through: None,
     }
 }
@@ -272,7 +272,7 @@ fn moved(kind: &str, request: &Value, status: &Value, own: Option<&Ownership>) -
         owner: Some(Owner {
             kind: OwnerKind::Daedalus,
             id: "daedalus".into(),
-            name: "Daedalus".into(),
+            name: "Uru".into(),
         }),
         from: text(&status["from"]),
         to: text(&status["to"]),
@@ -285,7 +285,7 @@ fn moved(kind: &str, request: &Value, status: &Value, own: Option<&Ownership>) -
     };
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
     match kind {
-        "engine" => vec![daedalus("Daedalus")],
+        "engine" => vec![daedalus("Uru")],
         // What the run says it changes ("Codex 0.180.0 on every computer").
         "tools" => vec![About {
             owner: None,
@@ -657,7 +657,7 @@ mod tests {
             of("node:ana's phone"),
             (WhoKind::Device, "ana's phone".into())
         );
-        assert_eq!(of("app"), (WhoKind::Daedalus, "Daedalus".into()));
+        assert_eq!(of("app"), (WhoKind::Daedalus, "Uru".into()));
         // And an assistant with the group of tools it used.
         let through = |actor| who(actor).through;
         assert_eq!(through("mcp:helper").as_deref(), Some("server"));

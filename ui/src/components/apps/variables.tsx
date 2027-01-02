@@ -103,28 +103,24 @@ export function Variables({
       title="Plain values"
       note="Anyone who can read the configuration can read these. A change waits for Apply."
       aside={
-        <>
-          {!readOnly && (
-            <Button
-              type="button"
-              size="sm"
-              className="h-8"
-              ref={at === '' ? opener : undefined}
-              disabled={saving || form === ''}
-              onClick={() => open('')}
-            >
-              Add a variable
-            </Button>
-          )}
-        </>
+        !readOnly && (
+          <Button
+            type="button"
+            size="sm"
+            className="h-8"
+            ref={at === '' ? opener : undefined}
+            disabled={saving || form === ''}
+            onClick={() => open('')}
+          >
+            Add a variable
+          </Button>
+        )
       }
     >
       <p className={SECTION_EXPLAIN}>
-        <>
-          Anyone who can read the setup can read these: what should stay hidden belongs in{' '}
-          <b>Secrets</b>. A note says why a value is what it is. A change is saved at once, and the
-          app has it after the next <b>Apply</b>, which starts it again.
-        </>
+        Anyone who can read the setup can read these: what should stay hidden belongs in{' '}
+        <b>Secrets</b>. A note says why a value is what it is. A change is saved at once, and the
+        app has it after the next <b>Apply</b>, which starts it again.
       </p>
 
       {readOnly && (

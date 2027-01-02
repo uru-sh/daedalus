@@ -126,7 +126,7 @@ export function NotHeard({ who }: { who: WhoPage | null }) {
           ...without.map((w) => ({
             id: `without ${w.name}`,
             k: w.name,
-            v: w.connected ? 'Needs the newest Daedalus' : 'Away',
+            v: w.connected ? 'Needs the newest Uru' : 'Away',
             sub: 'It has no list of your computers yet, so it does not hear when one is removed.',
           })),
         ]}

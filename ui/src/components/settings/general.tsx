@@ -66,7 +66,7 @@ export function General({
           </SettingRow>
           <SettingRow
             wide
-            name="Daedalus"
+            name="Uru"
             note={
               <>
                 Where this page is. After a move the old address keeps working until you confirm
@@ -78,7 +78,7 @@ export function General({
             <SiteText
               edit={edit}
               field="identity.controlPlane"
-              label="Address of Daedalus"
+              label="Address of Uru"
               validate={(v) => controlPlaneLabelError(v, g.reservedLabels as ReservedLabels)}
               suffix={`.${edit.desired.identity.baseDomain}`}
             />

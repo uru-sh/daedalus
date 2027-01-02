@@ -158,7 +158,7 @@ impl Ownership {
             _ => return None,
         };
         let name = match kind {
-            OwnerKind::Daedalus => "Daedalus".into(),
+            OwnerKind::Daedalus => "Uru".into(),
             OwnerKind::Os => "The operating system".into(),
             OwnerKind::App => id.into(),
             OwnerKind::Module => self.names.get(id).cloned().unwrap_or_else(|| id.into()),

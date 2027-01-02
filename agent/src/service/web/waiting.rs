@@ -115,7 +115,7 @@ fn behind(pending: &Value, games: &Value, own: Option<&Ownership>) -> Vec<String
         Some("behind-origin" | "unpinned" | "released")
     );
     if ahead {
-        names.push("Daedalus".into());
+        names.push("Uru".into());
     }
     names.extend(
         list(&pending["tools"])
@@ -295,7 +295,7 @@ mod tests {
             ["Claude Code", "game", "unheard-of"]
         );
         let ahead = json!({"engine": {"verdict": "unpinned"}, "tools": null});
-        assert_eq!(behind(&ahead, &Value::Null, None), ["Daedalus"]);
+        assert_eq!(behind(&ahead, &Value::Null, None), ["Uru"]);
     }
 
     #[test]

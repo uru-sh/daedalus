@@ -91,7 +91,7 @@ export function Accounts({
   const other = open !== null && others.includes(open) ? open : null
   return (
     <div className={SECTIONS}>
-      <div className={'[&>[data-place]:nth-last-child(1_of_[data-place])]:border-b'}>
+      <div className="[&>[data-place]:nth-last-child(1_of_[data-place])]:border-b">
         <SiteUnwritten edit={edit} />
         <DotsRow
           {...row('github')}

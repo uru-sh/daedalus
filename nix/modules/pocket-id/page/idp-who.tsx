@@ -39,11 +39,10 @@ export function AccountsSection({ d }: { d: IdpData }) {
         </li>
         {d.users.map((u) => {
           const name = u.displayName === '' ? u.username : u.displayName
-          const what = u.service ? 'Daedalus, to read this page' : u.admin ? 'Runs Pocket ID' : ''
+          const what = u.service ? 'Uru, to read this page' : u.admin ? 'Runs Pocket ID' : ''
           return (
             <li key={u.username} className={cn(ACCOUNT, TABLE_ROW)}>
               <span className="flex min-w-0 items-center gap-3">
-                
                 <span className="min-w-0">
                   <span className={cn(CELL_NAME, 'block')}>{name}</span>
                   {what !== '' && <span className={cn(CELL_SUB, 'block')}>{what}</span>}

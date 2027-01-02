@@ -53,7 +53,7 @@ export async function reportFiles(error: unknown, now: Date): Promise<TextFile[]
     part('server', async () => [await serverLog()].filter((f) => f !== null)),
   ])
   const about = [
-    `Daedalus ${AGENT_VERSION}, in ${where()}`,
+    `Uru ${AGENT_VERSION}, in ${where()}`,
     `Saved ${now.toISOString()}`,
     `Page ${window.location.pathname}${window.location.search}`,
     `Home ${client.host() || 'none'}`,
@@ -81,7 +81,7 @@ export async function saveReport(error?: unknown): Promise<string | null> {
   const bytes = zip(await reportFiles(error, now), now)
   if (client.computer !== null)
     return client.computer.ask({ do: 'save_report', data: base64(bytes) })
-  const name = `Daedalus report ${now.toISOString().slice(0, 16).replace(/[T:]/g, '-')}.zip`
+  const name = `Uru report ${now.toISOString().slice(0, 16).replace(/[T:]/g, '-')}.zip`
   const file = new File([bytes], name, { type: 'application/zip' })
   if (client.phone !== null) {
     try {

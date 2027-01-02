@@ -259,7 +259,6 @@ export function LookLinePanel({
         )}
         {row.fields.map(([k, v], i) => (
           <Part
-            // biome-ignore lint/suspicious/noArrayIndexKey: a line can hold the same part twice.
             key={`${k} ${String(i)}`}
             k={k}
             v={v}

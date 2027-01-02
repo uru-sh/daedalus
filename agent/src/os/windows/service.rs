@@ -510,7 +510,7 @@ pub(super) fn start_menu_ensure(c: &Called, tray: &std::path::Path) {
         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DAEDALUS_LNK); \
          $s.TargetPath = $env:DAEDALUS_TRAY; $s.Arguments = '--window'; \
          $s.IconLocation = $env:DAEDALUS_TRAY + ',0'; \
-         $s.Description = 'What this machine is doing for Daedalus'; $s.Save()",
+         $s.Description = 'What this machine is doing for Uru'; $s.Save()",
     ])
     .env("DAEDALUS_LNK", &lnk)
     .env("DAEDALUS_TRAY", tray);

@@ -88,8 +88,8 @@ describe('where its files are', () => {
       ),
     )
   it('says the place and the room', () => {
-    expect(said('a Mac')).toContain("on this Mac, in Daedalus's own room, with 300 GB left.")
-    expect(said('a Mac', 'Ana’s Mac')).toContain("are on Ana’s Mac, in Daedalus's own room")
+    expect(said('a Mac')).toContain("on this Mac, in Uru's own room, with 300 GB left.")
+    expect(said('a Mac', 'Ana’s Mac')).toContain("are on Ana’s Mac, in Uru's own room")
   })
   it('says what the computer says once it is nearly full', () => {
     expect(said('nearly full')).toContain('Photos has 14 GB left on this disk.')
@@ -103,7 +103,7 @@ describe('where its files are', () => {
   })
   it('says what stays before an app is deleted', () => {
     expect(staysWhere('Photos', of('a Mac').libraries, 'Attic')).toBe(
-      "What you brought to Photos stays, on Attic, in Daedalus's own room.",
+      "What you brought to Photos stays, on Attic, in Uru's own room.",
     )
     expect(staysWhere('Notes', [])).toBe(null)
   })

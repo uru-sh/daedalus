@@ -119,4 +119,4 @@ export function Forget({ load, children }: { load: Has['load']; children: string
 }
 
 export const CONNECTED =
-  'Connected. Daedalus may make tunnels and names in this account. It forgets this sign-in when you are done.'
+  'Connected. Uru may make tunnels and names in this account. It forgets this sign-in when you are done.'

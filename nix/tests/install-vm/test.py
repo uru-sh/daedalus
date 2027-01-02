@@ -267,7 +267,7 @@ def case_whole(system, image, key):
     print(system, "one line installs it, and it asks to join")
     said = install(m, f"--key {key} --at {HOME_AT}:{PORT}")
     print(said)
-    assert "Daedalus puts this on the computer" in said and "podman" in said
+    assert "Uru puts this on the computer" in said and "podman" in said
     well(m)
     # It had no swap: its memory is compressed, where its kernel can. Ubuntu 24.04's
     # for virtual machines cannot (linux-modules-extra has it).
@@ -281,7 +281,7 @@ def case_whole(system, image, key):
     said = install(m)
     look(m, "twice")
     assert differ(m, "once", "twice") == "" and pid(m) == was, differ(m, "once", "twice")
-    assert "Daedalus puts this" not in said and "is here already" in said, said
+    assert "Uru puts this" not in said and "is here already" in said, said
 
     print(system, "an app of two parts, with its data")
     m.succeed("daedalus-agent allow on apps 2>&1", "daedalus-agent allow on models 2>&1")

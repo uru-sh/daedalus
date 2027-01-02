@@ -85,7 +85,7 @@ function Left({
   const more = goes
     ? 'It is being deleted.'
     : l.yours
-      ? 'Somebody chose this folder at the computer, so Daedalus does not delete it.'
+      ? 'Somebody chose this folder at the computer, so Uru does not delete it.'
       : l.away
         ? 'Its disk is not connected. Connect it to delete this.'
         : null
@@ -149,7 +149,7 @@ function Ask({
   return (
     <AskDialog
       title={`Delete what you brought to ${l.name}?`}
-      detail={`${l.size === null ? 'All of it' : `All ${bytes(l.size)} of it`}, ${where}, goes for good. Daedalus has no copy of it, and nothing brings it back.`}
+      detail={`${l.size === null ? 'All of it' : `All ${bytes(l.size)} of it`}, ${where}, goes for good. Uru has no copy of it, and nothing brings it back.`}
       onClose={onClose}
     >
       <form

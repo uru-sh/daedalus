@@ -20,8 +20,10 @@ import type { Data } from './home.house.data'
 /* One person, as a pill. The border is supplied by the caller either way —
    "home" tints it, and a second border utility layered over a first would be
    decided by the stylesheet's order rather than by the string's. */
-const PERSON = 'mr-5 flex min-h-8 items-center gap-2 text-ui [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground'
-const TEMP = 'mr-8 flex max-w-[11rem] min-w-0 flex-col items-start gap-0.5 [&>strong]:font-light [&>strong]:text-[28px] [&>strong]:leading-8 [&>strong]:tabular-nums [&>em]:max-w-full [&>em]:truncate [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground'
+const PERSON =
+  'mr-5 flex min-h-8 items-center gap-2 text-ui [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground'
+const TEMP =
+  'mr-8 flex max-w-[11rem] min-w-0 flex-col items-start gap-0.5 [&>strong]:font-light [&>strong]:text-[28px] [&>strong]:leading-8 [&>strong]:tabular-nums [&>em]:max-w-full [&>em]:truncate [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground'
 
 type House = Data
 

@@ -89,15 +89,14 @@ export function ServiceHead({
           '-mt-6',
         )}
       >
-        <>
-          {/* The list above it has the number already: here is only where it comes from. */}
-          <span className="tabular-nums [overflow-wrap:anywhere] group-has-[[data-version]]/changed:hidden">
-            {version ?? 'No number'}
-          </span>
-          {versionNote !== undefined && (
-            <span className="inline-block first-letter:uppercase">{versionNote}</span>
-          )}
-        </>
+        {/* The list above it has the number already: here is only where it comes from. */}
+        <span className="tabular-nums [overflow-wrap:anywhere] group-has-[[data-version]]/changed:hidden">
+          {version ?? 'No number'}
+        </span>
+        {versionNote !== undefined && (
+          <span className="inline-block first-letter:uppercase">{versionNote}</span>
+        )}
+
         {verdict !== undefined && <VersionCompare verdict={verdict} rows={compare ?? []} />}
       </p>
     )

@@ -123,7 +123,11 @@ export default function JobsView({ data: d }: { data: Jobs }) {
   )
 }
 
-const GRID = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_7rem_6rem_7rem]', '@max-[56rem]/table:grid-cols-[minmax(0,1fr)_7rem_6rem_7rem] @max-[56rem]/table:[&>.told]:hidden', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3 @max-[40rem]/table:[&>.wide]:hidden')
+const GRID = cn(
+  'grid items-center gap-x-6 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_7rem_6rem_7rem]',
+  '@max-[56rem]/table:grid-cols-[minmax(0,1fr)_7rem_6rem_7rem] @max-[56rem]/table:[&>.told]:hidden',
+  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3 @max-[40rem]/table:[&>.wide]:hidden',
+)
 
 function JobList({ d }: { d: Jobs }) {
   const runs = useRuns().value?.runs
@@ -243,7 +247,10 @@ function Ended({ j }: { j: Job }) {
   )
 }
 
-const CHECKS = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_7rem_7rem_9rem]', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:[&>.wide]:hidden')
+const CHECKS = cn(
+  'grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_7rem_7rem_9rem]',
+  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:[&>.wide]:hidden',
+)
 
 function Checks({ d }: { d: Jobs }) {
   return (

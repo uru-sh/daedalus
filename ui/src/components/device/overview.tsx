@@ -132,7 +132,7 @@ export function connectionRows(v: View): LineRow[] {
     ...(l?.since == null || n.connected !== true ? [] : [{ k: 'Since', v: <Ago at={l.since} /> }]),
     ...(n.connected === false ? [{ k: 'Last seen', v: <Ago at={n.lastSeenAt} /> }] : []),
     ...(n.lanIp === null ? [] : [{ k: 'On the network', v: <Code>{n.lanIp}</Code> }]),
-    { k: 'Daedalus', v: called(s?.version ?? n.agentVersion, s) },
+    { k: 'Uru', v: called(s?.version ?? n.agentVersion, s) },
     ...(tunnel === null
       ? []
       : [

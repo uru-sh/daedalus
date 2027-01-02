@@ -110,7 +110,7 @@ export function Choices({
           button('forget', 'Choose another computer', 'Letting go', () =>
             setAsked({
               title: `Give up what ${name} kept on ${on}?`,
-              detail: `${name} starts empty on the computer you choose. What it kept stays on ${on}, and Daedalus cannot reach it there.`,
+              detail: `${name} starts empty on the computer you choose. What it kept stays on ${on}, and Uru cannot reach it there.`,
               yes: 'Give it up',
               go: () =>
                 run(() => forgetAppPlaceFn({ data: { app } }), {

@@ -119,7 +119,7 @@ export function Ends({
           </li>
         )}
         {shown.map((x) => (
-          <li key={x.name} className={cn(GRID, TABLE_ROW, open === x.name && '')}>
+          <li key={x.name} className={cn(GRID, TABLE_ROW)}>
             <span className="flex min-w-0 items-baseline gap-2.5">
               <button
                 type="button"
@@ -187,7 +187,7 @@ export function Ends({
               >
                 Open the account
               </Button>
-            ) : d.name.startsWith('Daedalus token') ? (
+            ) : d.name.startsWith('Uru token') ? (
               <Button asChild variant="outline">
                 <Link to="/settings" search={{ tab: 'developer' }}>
                   Open its page

@@ -21,13 +21,13 @@ export function linkWords(c: ThisComputer): Said {
   if (c.switchedOff)
     return {
       tone: 'bad',
-      title: 'Daedalus is switched off',
+      title: 'Uru is switched off',
       sub: 'Turn it on in Login Items, and this page fills in.',
     }
   if (c.dashboard === null)
     return {
       tone: 'bad',
-      title: 'Daedalus does not answer',
+      title: 'Uru does not answer',
       sub: c.error ?? 'It may be starting, updating or stopped.',
     }
   if (c.controller) return { tone: 'ok', title: 'This computer is your home', sub: '' }
@@ -55,7 +55,7 @@ function joined(l: LinkStatus): Said {
           l.pairing_code === null
             ? 'Waiting for approval'
             : `Waiting for approval: ${l.pairing_code}`,
-        sub: 'In Daedalus, Computers › Add and manage, check that the digits are the same and approve.',
+        sub: 'In Uru, Computers › Add and manage, check that the digits are the same and approve.',
       }
     case 'revoked':
       return {

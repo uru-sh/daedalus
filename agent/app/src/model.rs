@@ -1,6 +1,5 @@
 //! What the menu says, as pure rows: the header, the switches and the note
 //! under them, the updates row.
-use daedalus_agent::called::mine;
 use daedalus_agent::claude::{ClaudeState, Report};
 use daedalus_agent::core::status::StatusDocument;
 use daedalus_agent::link::{LinkState, LinkStatus};
@@ -55,7 +54,7 @@ pub fn logged_out(p: &StatusDocument) -> bool {
 fn waiting(l: &LinkStatus) -> String {
     match &l.pairing_code {
         Some(code) => format!("Waiting for approval — {code}"),
-        None => "Waiting for approval in Daedalus".into(),
+        None => "Waiting for approval in Uru".into(),
     }
 }
 
@@ -122,11 +121,11 @@ pub fn header(
     if !p.settings.failed.is_empty() {
         return h(Dot::Amber, "A setting was not applied");
     }
-    h(Dot::Green, &format!("{} is connected", mine().app))
+    h(Dot::Green, "Uru is connected")
 }
 
 /// The header for a machine that has not joined the box.
-const UNJOINED_HEADER: &str = "Not paired — open Daedalus to join";
+const UNJOINED_HEADER: &str = "Not paired — open Uru to join";
 
 /// The release kept ready here, for a click to install.
 pub fn ready(p: &StatusDocument) -> Option<String> {
@@ -358,7 +357,7 @@ mod tests {
         };
         assert_eq!(
             h(Some(&ok), false, &r, true),
-            (Dot::Green, "Daedalus Agent is connected".into())
+            (Dot::Green, "Uru is connected".into())
         );
         // The service is silent: switched off in Login Items, or not answering.
         let off = header(None, true, &r, true);
@@ -390,7 +389,7 @@ mod tests {
         let pending = with(&|l| l.state = Some(LinkState::Pending));
         assert_eq!(
             h(Some(&pending), false, &r, true),
-            (Dot::Amber, "Waiting for approval in Daedalus".into())
+            (Dot::Amber, "Waiting for approval in Uru".into())
         );
         let digits = with(&|l| {
             l.state = Some(LinkState::Pending);
@@ -456,7 +455,7 @@ mod tests {
         failed.settings.failed = vec![FailedView {
             key: Key::AwakeHold,
             want: false,
-            why: "Daedalus did not apply it".into(),
+            why: "Uru did not apply it".into(),
         }];
         assert_eq!(
             h(Some(&failed), false, &r, true),
@@ -497,13 +496,13 @@ mod tests {
         s.failed = vec![FailedView {
             key: Key::ClaudeRemoteControl,
             want: false,
-            why: "Daedalus is not listening (the app is down) and more words past forty".into(),
+            why: "Uru is not listening (the app is down) and more words past forty".into(),
         }];
         let sw = switch(Key::ClaudeRemoteControl, &s, true);
         assert!(sw.checked);
         assert!(
             sw.text
-                .starts_with("Claude Remote Control — not changed: Daedalus is not listening"),
+                .starts_with("Claude Remote Control — not changed: Uru is not listening"),
             "{}",
             sw.text
         );

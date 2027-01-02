@@ -120,18 +120,17 @@ export function FactorioVersionBoard({
 
       {chosen !== null && (
         <div className="flex flex-col gap-2">
-          
           <div className="flex flex-wrap items-center gap-2.5">
             <MoveButton
-                game="Factorio"
-                to={chosen.version}
-                label={`Update to ${chosen.version}`}
-                running={running}
-                onGo={() => go(chosen.version)}
-              >
-                <p className="m-0">{game}</p>
-                <Costs to={chosen.version} installed={installed} />
-              </MoveButton>
+              game="Factorio"
+              to={chosen.version}
+              label={`Update to ${chosen.version}`}
+              running={running}
+              onGo={() => go(chosen.version)}
+            >
+              <p className="m-0">{game}</p>
+              <Costs to={chosen.version} installed={installed} />
+            </MoveButton>
             <span className={NOTE}>{game}</span>
           </div>
         </div>

@@ -236,7 +236,7 @@ export function SourceNote({
     meta.error !== null
       ? `This page could not be read: ${meta.error}`
       : !meta.available
-        ? 'Your home has not told Daedalus about this yet.'
+        ? 'Your home has not told Uru about this yet.'
         : meta.stale
           ? 'This is older than it should be: what writes it has stopped.'
           : null

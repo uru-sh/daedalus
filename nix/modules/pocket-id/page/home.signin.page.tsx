@@ -37,9 +37,7 @@ export default function IdpView({ data: d }: { data: IdpData }) {
           },
         ]}
         lede="One passkey opens every app for the day. There is no password to guess or steal."
-        actions={
-          <Open name="Pocket ID" href={d.url} />
-        }
+        actions={<Open name="Pocket ID" href={d.url} />}
       />
       <LinkRow
         links={[

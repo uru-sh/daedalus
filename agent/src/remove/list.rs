@@ -77,15 +77,15 @@ pub struct Thing {
     pub home: Option<PathBuf>,
 }
 
-pub const PROGRAM: &str = "Daedalus itself";
-pub const STARTS: &str = "What starts Daedalus by itself";
-pub const SETTINGS: &str = "What Daedalus knows of this computer and your home";
+pub const PROGRAM: &str = "Uru itself";
+pub const STARTS: &str = "What starts Uru by itself";
+pub const SETTINGS: &str = "What Uru knows of this computer and your home";
 pub const HOME: &str = "Your home: who belongs to it, and its settings";
 pub const LOGS: &str = "Its logs";
 pub const APPS: &str = "The programs your apps ran with";
 pub const DATA: &str = "What your apps keep";
-pub const WINDOW: &str = "What the Daedalus window kept";
-pub const TOOLS: &str = "The tools Daedalus put here";
+pub const WINDOW: &str = "What the Uru window kept";
+pub const TOOLS: &str = "The tools Uru put here";
 pub const TUNNEL: &str = "The way in from the internet";
 pub const MODELS: &str = "What your models ran with";
 pub const MODEL_FILES: &str = "Your models";

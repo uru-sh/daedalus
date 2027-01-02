@@ -50,8 +50,8 @@ export function BoardView({ d }: { d: Board }) {
           />
           <p className="explain">
             Newer firmware is installed at the home computer itself, from the menu that opens when
-            it starts. Daedalus never does it. On a computer that works well, only do it for
-            something you need from the list below.
+            it starts. Uru never does it. On a computer that works well, only do it for something
+            you need from the list below.
           </p>
         </Section>
         <Releases r={r} />

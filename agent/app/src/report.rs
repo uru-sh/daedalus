@@ -90,7 +90,7 @@ pub fn save(app: &tauri::AppHandle, data: &str) -> Result<String> {
     let dir = app.path().download_dir().context("no downloads folder")?;
     let now = daedalus_agent::core::state::now_rfc3339();
     let stamp = now.get(..19).unwrap_or(&now).replace([':', 'T'], "-");
-    let name = format!("Daedalus report {stamp}.zip");
+    let name = format!("Uru report {stamp}.zip");
     std::fs::write(dir.join(&name), bytes).with_context(|| dir.display().to_string())?;
     crate::os::open(&dir.to_string_lossy());
     Ok("Saved in your downloads.".into())

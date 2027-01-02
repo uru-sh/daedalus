@@ -50,7 +50,7 @@ export function SantreeGrant({
       <Lines
         rows={[
           { k: 'Computer', v: n.name },
-          { k: 'System', v: `${os}, Daedalus ${called(agentVersion)}` },
+          { k: 'System', v: `${os}, Uru ${called(agentVersion)}` },
           { k: 'Its key', code: n.fingerprint },
           { k: 'Its id', code: n.id },
         ]}

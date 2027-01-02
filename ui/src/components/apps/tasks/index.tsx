@@ -101,10 +101,8 @@ export function Tasks({ app, td }: { app: AppRecord; td: TasksData }) {
         }
       >
         <p className={SECTION_EXPLAIN}>
-          <>
-            A task runs inside the app, as <code>podman exec app-{app.name}</code> and the words you
-            give it, exactly as typed. You get a mail when one fails.
-          </>
+          A task runs inside the app, as <code>podman exec app-{app.name}</code> and the words you
+          give it, exactly as typed. You get a mail when one fails.
         </p>
 
         {!running && (

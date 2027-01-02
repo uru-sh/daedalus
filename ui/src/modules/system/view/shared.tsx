@@ -42,8 +42,8 @@ export const HOST_READERS: readonly LogNeighbour[] = [
 /** Daedalus itself: the program that serves this page and runs its jobs. */
 export const CONTROLLER: LogNeighbour = {
   source: { unit: 'daedalus-controller.service' },
-  label: 'Daedalus',
-  role: 'Daedalus’s own log',
+  label: 'Uru',
+  role: 'Uru’s own log',
   note: 'Check here when a page fails to load, a computer does not connect or a job does not start.',
 }
 

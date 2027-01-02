@@ -134,7 +134,7 @@ function Field({
   const list = useRef<HTMLDivElement>(null)
 
   /** There is more of the list below. */
-  const [below, setBelow] = useState(false)
+  const [_below, setBelow] = useState(false)
   const measure = () => {
     const el = list.current
     if (el !== null) setBelow(el.scrollHeight - el.clientHeight - el.scrollTop > 4)
@@ -244,7 +244,6 @@ function Field({
         aria-label="Found"
         className={cn(
           'min-h-0 flex-1 overflow-y-auto overscroll-contain border-line border-t p-2 pb-3 max-rail:py-1',
-          below && '',
         )}
       >
         {groups.map((g) => (

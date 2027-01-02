@@ -17,11 +17,11 @@ export function whoseWords({ by, name: of }: Whose, what?: string): string {
   const name = of === what ? null : of
   switch (by) {
     case 'daedalus':
-      return name === null ? 'Made by Daedalus' : `Made by Daedalus, for ${name}`
+      return name === null ? 'Made by Uru' : `Made by Uru, for ${name}`
     case 'system':
       return name === null ? 'Part of the system' : `${name}, part of the system`
     case 'other':
-      return name === null ? 'Not made by Daedalus' : `${name}, not made by Daedalus`
+      return name === null ? 'Not made by Uru' : `${name}, not made by Uru`
     default:
       return 'Not known who made it'
   }
@@ -38,7 +38,7 @@ export function countWords({ things, more }: Part): string | undefined {
   if (things.length + more < 2) return undefined
   // Of a list that was cut only a part was counted.
   if (more > 0) return `${String(things.length + more)} in all`
-  return `${made === 0 ? 'None' : String(made)} of ${String(things.length)} made by Daedalus`
+  return `${made === 0 ? 'None' : String(made)} of ${String(things.length)} made by Uru`
 }
 
 const EMPTY: Record<string, string> = {
@@ -67,8 +67,6 @@ export function sorted({ id, things }: Part): { first: Thing[]; rest: Thing[]; t
     first: things.filter((t) => !quiet(t)),
     rest,
     title:
-      id === 'ports'
-        ? `${n} that only this computer can reach`
-        : `${n} from Daedalus and the system`,
+      id === 'ports' ? `${n} that only this computer can reach` : `${n} from Uru and the system`,
   }
 }

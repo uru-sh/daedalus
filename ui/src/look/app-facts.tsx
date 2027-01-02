@@ -36,7 +36,7 @@ export const Facts = ({ className, children }: { className?: string; children: R
   <div className={cn('@container/board mt-3', className)}>{children}</div>
 )
 
-/** A part of names and values, taking what components/service/detail.tsx takes. */
+/** A part of names and values. */
 export function LookDetail({
   title,
   to,

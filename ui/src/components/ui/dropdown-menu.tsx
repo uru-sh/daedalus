@@ -11,7 +11,7 @@ import { cn } from '../../lib/cn'
 export const MENU_OPENS =
   'data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97] duration-[120ms] ease-(--glide) data-[state=open]:animate-in'
 
-/** One row of a menu; exported for the menu that has to exist before React does (account-menu.tsx). */
+/** One row of a menu; the select draws its rows the same. */
 export const MENU_ITEM = cn(
   'relative flex min-h-9 cursor-pointer select-none items-center gap-3 rounded-[7px] px-3 py-1.5 max-rail:min-h-12 max-rail:text-state',
   'text-ui font-normal text-foreground no-underline outline-none hover:no-underline',

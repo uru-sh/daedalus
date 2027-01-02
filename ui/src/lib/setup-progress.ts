@@ -1,5 +1,5 @@
 // The shape of a new app's way to its first container (agent/deploy/src/apps.rs
-// decides it, components/apps/setup-line.tsx draws it). Client-safe.
+// decides it, components/apps/look/setup.tsx draws it). Client-safe.
 
 /** The four steps the app page draws for a new app, in order. */
 export const SETUP_STEPS = ['setting up', 'building', 'starting', 'running'] as const

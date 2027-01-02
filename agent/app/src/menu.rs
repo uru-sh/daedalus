@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use daedalus_agent::core::status::StatusDocument;
 use daedalus_agent::node::settings::{Key, View};
 use daedalus_agent::util::LockExt;
-use daedalus_agent::X;
+use daedalus_agent::RELEASE;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, IconMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};

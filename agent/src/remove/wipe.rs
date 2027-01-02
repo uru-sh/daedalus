@@ -149,9 +149,7 @@ pub fn all(path: &Path) -> Result<(), Why> {
 /// One file or one link gone, never a folder.
 pub fn file(path: &Path) -> Result<(), Why> {
     match std::fs::symlink_metadata(path) {
-        Ok(m) if m.is_dir() => Err(Why::Theirs(
-            "it is a folder, which Uru did not make".into(),
-        )),
+        Ok(m) if m.is_dir() => Err(Why::Theirs("it is a folder, which Uru did not make".into())),
         // A link to a folder is a folder's to remove there.
         #[cfg(windows)]
         Ok(m) if m.file_type().is_symlink() && std::fs::remove_dir(path).is_ok() => Ok(()),

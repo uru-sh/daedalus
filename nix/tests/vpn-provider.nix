@@ -12,13 +12,9 @@ let
     mkRootlessContainer = lib.id;
     config.fleet = {
       site.moduleVault = "/fixture";
-      vpnEgress = lib.genAttrs ids (_: {
-        bridged = true;
-      });
       allocations = {
         exits = rows;
         bindings = { };
-        tcp = _: throw "unexpected host binding";
       };
     };
   };
@@ -35,17 +31,8 @@ let
       instance = lib.last plan.contents;
       runs = instance.virtualisation.oci-containers.containers;
     in
-    runs.${id}.ports == [ ]
-    && runs."${id}-exporter".join == id
+    runs."${id}-exporter".join == id
     && instance.sops.secrets."${id}-wg0".sopsFile == "/fixture/${id}/wg0.conf.sops";
 in
 assert lib.all check ids;
-assert
-  !(builtins.tryEval (
-    provider.exit "vpn-1" {
-      profile = (profile "vpn-1") // {
-        ports = [ "8080:8080" ];
-      };
-    }
-  )).success;
 true

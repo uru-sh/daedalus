@@ -1,4 +1,4 @@
-# "Run Memos on studio" (Daedalus 1.0 card 11.6), for real, between two
+# "Run Memos on studio", for real, between two
 # computers: a home, whose controller is the example host's own unit over
 # empty folders, and `studio`, any Linux with the agent. A person signs in at
 # the home, lets the computer in and puts an app of the catalog on it, one

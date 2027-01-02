@@ -210,9 +210,7 @@ let
   # number them.
   exitNames =
     let
-      names = lib.sort builtins.lessThan (
-        lib.attrNames (lib.filterAttrs (_: e: e.bridged or false) config.fleet.vpnEgress)
-      );
+      names = lib.sort builtins.lessThan (lib.attrNames config.fleet.vpnEgress);
     in
     # daedalus_queries::services::EXITS
     assert lib.assertMsg (lib.length names <= 4) "the services reader reads at most four VPN exits";
@@ -291,7 +289,7 @@ let
   cloudflareOps = cf.zoneId != "";
   cloudflareReader = lib.any cloudflareReachable selectedMetrics || cloudflareOps;
   # The run reader (agent/edge/src/runners.rs), for the controller's runner
-  # pass while Rust owns the machines (wave 6.3.4): what started a workflow
+  # pass while Rust owns the machines: what started a workflow
   # run, the one GET it may send, with the installation token of the run's
   # account. The tokens are the ones the github-token verb already mints;
   # daedalus-runners-tokens projects them (account and token, nothing else)
@@ -302,7 +300,7 @@ let
   runnersBinding = "/run/daedalus-runners-binding";
   runnersUser = adapter "runners";
   # The deploy reader (agent/edge/src/deploy.rs), for the controller's deploy
-  # pages (wave 6.8.2): GitHub with read-only grants of its own, one per
+  # pages: GitHub with read-only grants of its own, one per
   # installation, Vercel with the box's token, the registry anonymously and
   # the apps' icon paths. Its switch and credentials are deploy-reader.nix's;
   # its own container, nothing else of the box mounted.
@@ -788,8 +786,8 @@ in
       "network.general.wan" = "GENERAL_WAN";
       "network.wireguard.tunnel" = "INBOUND_TUNNEL";
       "network.wireguard.ingress" = "INBOUND_INGRESS";
-      # Each tab's release gaps, through the feed reader (wave 6.2.3,
-      # daily/inputs/releases.rs).
+      # Each tab's release gaps, through the feed reader
+      # (daily/inputs/releases.rs).
       "communications.matrix.feeds" = "MATRIX_FEEDS";
       "communications.proton.feeds" = "PROTON_FEEDS";
       "network.wireguard.feeds" = "INBOUND_FEEDS";
@@ -849,7 +847,8 @@ in
     };
     fleet.modules.wg-easy.tunnelHostPorts = [ { inherit port; } ];
 
-    # Two names for one release: an agent before 0.48 asks for the second.
+    # Nothing asks for the second name any more. To take it out restarts Pi-hole,
+    # so it waits for the next change that does (temporary.json).
     fleet.dnsSrv =
       map
         (service: {

@@ -14,7 +14,7 @@
 #   - `systemctl stop` ends `inactive`, not `failed` (SuccessExitStatus: the
 #     stop's SIGTERM ends a container with 143, or 137 after the timeout),
 #     and nothing starts it again.
-# Measured on 26.11 in wave 0.13 of the Daedalus 1.0 plan: back about 1.5 s
+# Measured on 26.11: back about 1.5 s
 # after the death with upstream RestartSec; the engine's 15 s adds to that.
 #
 # Not a flake check (the operator's rule: no VM builds in CI). Run it by hand

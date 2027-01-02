@@ -248,7 +248,6 @@ in
           cfg.bridgeSubnets ? ${bridge}
           && builtins.elem bridge cfg.internalBridges
           && (cfg.networkGroups.${link.owner}.kind or null) == "vpn"
-          && cfg.vpnEgress.${link.owner}.bridged
           &&
             members bridge == lib.sort builtins.lessThan [
               link.reader

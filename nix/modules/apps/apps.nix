@@ -305,12 +305,6 @@ let
         }
         {
           assertion =
-            egressEnabled && app.egress.hostPort != null
-            -> app.egress.hostPort == config.fleet.allocations.hostPort "app-${name}" "tcp" app.egress.hostPort;
-          message = "fleet.apps.${name}: egress.hostPort must match the network reservation for app-${name}.";
-        }
-        {
-          assertion =
             egressEnabled
             -> (config.fleet.networkPlan."app-${name}".outbound.exit or null) == app.egress.container;
           message = "fleet.apps.${name}: egress must select a registered VPN owner.";
@@ -318,19 +312,8 @@ let
         {
           assertion =
             egressEnabled
-            -> (
-              if config.fleet.vpnEgress.${app.egress.container}.bridged or false then
-                !exposed || builtins.elem 3000 config.fleet.vpnEgress.${app.egress.container}.proxyPorts
-              else
-                app.egress.hostPort != null
-                && (
-                  !exposed
-                  || builtins.elem "${toString app.egress.hostPort}:3000" (
-                    config.fleet.networkPlan.${app.egress.container}.publishedPorts or [ ]
-                  )
-                )
-            );
-          message = "fleet.apps.${name}: the selected exit must route the app listener via a private proxy link or matching legacy publication.";
+            -> !exposed || builtins.elem 3000 config.fleet.vpnEgress.${app.egress.container}.proxyPorts;
+          message = "fleet.apps.${name}: the selected exit must route the app listener over its private proxy link.";
         }
         {
           assertion = !(egressEnabled && app.prometheus.enable);
@@ -541,8 +524,8 @@ let
 
       # Web exposure — hardcoded internal port 3000. Bridge-routed by default
       # (serviceName on traefik-net). In egress mode the app can't ride
-      # traefik-net, so traefik dials the host port gluetun publishes via
-      # host.containers.internal — the same escape hatch the TV stack uses.
+      # traefik-net, so traefik dials it over the exit's private proxy link, as it does
+      # the TV stack.
       # `stage = "off"` emits NO webApp at all, which is what actually removes
       # the ingress: traefik routers, the pi-hole DNS entry, the gatus probe
       # and the Cloudflare route are all materialized from this one attrset
@@ -573,11 +556,7 @@ let
         // (
           if egressEnabled then
             {
-              serviceUrl =
-                if config.fleet.vpnEgress.${app.egress.container}.bridged or false then
-                  "http://${config.fleet.allocations.peer "${app.egress.container}-proxy" "exit"}:3000"
-                else
-                  "http://host.containers.internal:${toString app.egress.hostPort}";
+              serviceUrl = "http://${config.fleet.allocations.peer "${app.egress.container}-proxy" "exit"}:3000";
             }
           else
             {

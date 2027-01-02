@@ -445,20 +445,11 @@ in
                 internal = true;
                 description = "The exit supplies pg:5432 to its tenants over a private link.";
               };
-              bridged = lib.mkOption {
-                type = lib.types.bool;
-                default = false;
-                description = "Use dedicated proxy, dashboard and metrics links during VPN endpoint migration.";
-              };
               proxyPorts = lib.mkOption {
                 type = lib.types.listOf lib.types.port;
                 default = [ ];
                 internal = true;
                 description = "TCP listeners reachable over the private reverse proxy link.";
-              };
-              controlPort = lib.mkOption {
-                type = lib.types.nullOr lib.types.port;
-                description = "Legacy host port for the control API. Null on private-only management links.";
               };
               subject = lib.mkOption {
                 type = lib.types.str;

@@ -42,16 +42,10 @@ let
     test = {
       container = "exit";
       exporter = "worker";
-      controlPort = 9000;
     };
   };
-  declared = sample // {
-    exit = sample.exit // {
-      ports = [ "9000:8000" ];
-    };
-  };
-  inherit ((net.resolve declared)) groups;
-  record = id: net.attach groups declared id { };
+  inherit ((net.resolve sample)) groups;
+  record = id: net.attach groups sample id { };
   mode =
     attachments: attrs:
     lib.all (x: x.assertion) (net.validateModes { job = attachments; } { job = plain // attrs; });
@@ -76,16 +70,10 @@ let
           }
         )
         {
-          test =
-            exits.test
-            // {
-              bridged = true;
-              controlPort = null;
-            }
-            // attrs;
+          test = exits.test // attrs;
         }
     );
-  validExits = entries: lib.all (x: x.assertion) (net.validateExits groups declared entries);
+  validExits = entries: lib.all (x: x.assertion) (net.validateExits groups sample entries);
 in
 assert mode [ ] offline;
 assert !(mode [ "public" ] offline);
@@ -118,8 +106,7 @@ assert
   });
 assert !(mode [ "intercept" ] member);
 assert privateExit [ ] { proxyPorts = [ 3000 ]; };
-assert privateExit [ "9500:3000/tcp" ] { };
-assert !(privateExit [ ] { bridged = false; });
+assert !(privateExit [ "9500:3000/tcp" ] { });
 assert
   !(privateExit [ ] {
     proxyPorts = [
@@ -128,12 +115,6 @@ assert
     ];
   });
 assert !(privateExit [ ] { proxyPorts = [ 8000 ]; });
-assert lib.all (p: !(privateExit [ p ] { })) [
-  "9100:8000"
-  "9101:8001/tcp"
-  "9000-9002:7999-8001"
-  "8000"
-];
 assert validExits exits;
 assert !(validExits { });
 assert !(validExits (exits // { duplicate = exits.test; }));
@@ -141,12 +122,6 @@ assert
   !(validExits {
     test = exits.test // {
       exporter = "first";
-    };
-  });
-assert
-  !(validExits {
-    test = exits.test // {
-      controlPort = 9001;
     };
   });
 assert (record "worker").outbound.exit == "exit";

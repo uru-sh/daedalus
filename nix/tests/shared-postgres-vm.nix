@@ -1,5 +1,5 @@
-# One Postgres for several apps, as app-db has it and as the agent may one day
-# (Daedalus 1.0, D59). The roles and databases are made by app-db's own
+# One Postgres for several apps, as app-db has it and as the agent may one day.
+# The roles and databases are made by app-db's own
 # bootstrap, in rootless podman. Two questions:
 #   - an app is refused at another's database: and what does it still see;
 #   - an app comes, so its network is joined to the Postgres that runs: does

@@ -12,14 +12,7 @@
 # reference host runs two, from its own stacks): one WireGuard key cannot
 # run two live sessions, and their traffic must not mix.
 #
-# The host allocates control and exporter ports by stable instance ID.
-#
-# Usage (in a stack module):
-#   inherit (import (enginePath + "/platform/lib/gluetun-lib.nix") {
-#     inherit config lib pkgs mkRootlessContainer;
-#   }) mkGluetunInstance;
-#   ...
-#   config = lib.mkMerge [ (mkGluetunInstance { ... }) { ... } ];
+# A module makes one with `providers/vpn`, which gives it its private links.
 
 {
   config,
@@ -71,7 +64,7 @@ rec {
 
   mkSiteTenant = id: mkNetnsTenant config.fleet.exitPlacement.${id}.exit;
 
-  # Keep code, auth policy and legacy state locations in trusted profiles.
+  # Keep code, auth policy and state locations in trusted profiles.
   # The site names a vault module, never a path or an environment fragment.
   mkSiteExit =
     name: profile:
@@ -85,9 +78,6 @@ rec {
         inherit name;
         inherit (row) keyExpiry reminderDates;
         wgConfSops = config.fleet.site.moduleVault + "/${row.vault}/wg0.conf.sops";
-        controlPort = ledger.tcp "${name}.control";
-        exporterPort =
-          if builtins.hasAttr "${name}.exporter" ledger.bindings then ledger.tcp "${name}.exporter" else null;
       }
     );
 
@@ -110,40 +100,24 @@ rec {
       reminderPrefix ? name, # unit name: <prefix>-wg-expiry-reminder
       subject, # what the tunnel serves, for the reminder mail
       runbookPath, # file whose header holds the renewal runbook
-      ports, # host-publish list — ALL netns tenants' ports live here
       environment ? { }, # instance-specific gluetun env (kill-switch holes, port forwarding)
       provider ? "ProtonVPN", # whose network this exits on — see fleet.vpnEgress
       scrapeJob ? name, # prometheus job_name for the exporter
-      controlPort,
-      exporterPort,
-      # During a rolling reader migration an existing host can keep both
-      # management ports until its last consumer understands private links.
-      publishManagement ? !(config.fleet.vpnEgress.${name}.bridged or false),
       # In-netns web UIs published on this gluetun, each
       # { name, port, healthPath, authBypassRule?, healthHeaders? }.
-      # Use the private proxy link when present. Keep legacy host
-      # publications while other consumers migrate. The bypass
+      # Reached over the private proxy link. The bypass
       # rule lets machine callers (API keys, RPC paths) through, since
-      # they can't do an OIDC redirect. Only host readers need `ports`.
+      # they can't do an OIDC redirect.
       webUis ? [ ],
     }:
     let
-      # Preserve historical series across the move. The original instance
-      # label is the series identity, not the address to dial.
+      # The name of its series in Prometheus, not the address to dial. An exit
+      # with a reserved exporter port keeps the series it began under that port.
+      reserved = config.fleet.allocations.bindings."${name}.exporter" or null;
       instance =
-        if exporterPort == null then
-          "${name}:8001"
-        else
-          "host.containers.internal:${toString exporterPort}";
-      bridged = config.fleet.vpnEgress.${name}.bridged or false;
+        if reserved == null then "${name}:8001" else "host.containers.internal:${toString reserved.port}";
     in
     {
-      assertions = [
-        {
-          assertion = !publishManagement || exporterPort != null;
-          message = "VPN ${name}: host management requires a reserved exporter port";
-        }
-      ];
       # Registered from the call that creates the instance, so a third
       # tunnel appears on the dashboard by existing rather than by being
       # added to a list somewhere else. See fleet.vpnEgress.
@@ -151,7 +125,6 @@ rec {
         container = name;
         exporter = exporterName;
         job = scrapeJob;
-        controlPort = if publishManagement then controlPort else null;
         inherit
           subject
           provider
@@ -239,15 +212,10 @@ rec {
         {
           job_name = scrapeJob;
           static_configs = [
-            (
-              if bridged then
-                {
-                  targets = [ "${name}:8001" ];
-                  labels = { inherit instance; };
-                }
-              else
-                { targets = [ instance ]; }
-            )
+            {
+              targets = [ "${name}:8001" ];
+              labels = { inherit instance; };
+            }
           ];
         }
       ];
@@ -258,15 +226,7 @@ rec {
           lib.nameValuePair u.name (
             {
               inherit (u) healthPath;
-              serviceUrl =
-                let
-                  host =
-                    if config.fleet.vpnEgress.${name}.bridged then
-                      config.fleet.allocations.peer "${name}-proxy" "exit"
-                    else
-                      "host.containers.internal";
-                in
-                "http://${host}:${toString u.port}";
+              serviceUrl = "http://${config.fleet.allocations.peer "${name}-proxy" "exit"}:${toString u.port}";
               auth = "oidc";
             }
             // lib.optionalAttrs (u ? authBypassRule) { inherit (u) authBypassRule; }
@@ -281,13 +241,6 @@ rec {
       virtualisation.oci-containers.containers.${name} = mkRootlessContainer {
         namespaceKind = "vpn";
         image = gluetunImage;
-        ports =
-          ports
-          ++ lib.optionals publishManagement [
-            "${toString controlPort}:8000"
-            "${toString exporterPort}:8001"
-          ];
-
         volumes = [
           "${stateRoot}/gluetun:/gluetun"
           "${config.sops.secrets.${secretName}.path}:/gluetun/wireguard/wg0.conf:ro"

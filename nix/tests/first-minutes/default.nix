@@ -1,4 +1,4 @@
-# The first ten minutes of somebody with one computer (card 10.5), by a
+# The first ten minutes of somebody with one computer, by a
 # program: a Linux where Daedalus was just installed keeps a home of its own,
 # gets an owner with a passkey in a real browser, runs an app and shows it on a
 # phone. Nothing here knows this home: no domain, no account, and no internet
@@ -9,9 +9,9 @@
 #   stopped   the same with something going wrong at each step, and with
 #             somebody else on the network who wants the home first;
 #   models    a second computer joins and allows its models: the chat of the
-#             first is answered by it (card 11.11);
+#             first is answered by it;
 #   away      the phone leaves the network of the home and opens the app from
-#             another one, with every packet recorded (card 18.3);
+#             another one, with every packet recorded;
 #   page      the documentation's "Two computers in ten minutes", every step of
 #             it, read from the page's own file. A release waits for it
 #             (`./dev prove release`).

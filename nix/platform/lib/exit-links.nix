@@ -166,7 +166,6 @@ in
   );
   fleet.vpnEgress.${name} = {
     inherit proxyPorts;
-    bridged = true;
     runtimeDrain = true;
     databaseLink = database;
     bucketLink = bucket;

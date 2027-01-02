@@ -37,10 +37,11 @@ put() { mkdir -p "$over/$(dirname "$1")"; cat >"$over/$1"; }
 
 # ── what is ours in it ────────────────────────────────────────────────────
 # `noinit_itable`: a new disk is zeros already, and writing them again would
-# take gigabytes of the Mac's.
+# take gigabytes of the Mac's. Checked before it is mounted (the last `2`): cut while
+# it grew, the kernel stumbles over its own journal when it grows on (NOTES.md).
 put etc/fstab <<X
 LABEL=linux-system / ext4 noatime 0 0
-/dev/disk/by-id/virtio-data /var/lib/$user ext4 noatime,discard,noinit_itable,x-systemd.makefs,x-systemd.growfs 0 0
+/dev/disk/by-id/virtio-data /var/lib/$user ext4 noatime,discard,noinit_itable,x-systemd.makefs,x-systemd.growfs 0 2
 X
 put etc/systemd/system/inside.service <<X
 [Unit]

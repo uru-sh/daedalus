@@ -257,16 +257,19 @@ def a_macs_disk():
 
     with subtest("it grows to the size of the Mac's disk, and the power goes while it does"):
         was = 16
-        for gb, moments in [(228, [0.05, 0.3]), (926, [0.1, 0.3]), (3722, [0.1, 0.3, 0.6, 1.0, 1.5])]:
+        for gb, moments in [(228, [0.05, 0.3]), (926, [0.1, 0.3]), (3722, [0.1, 0.3, 0.6, 1.0, 1.5, 7, 7])]:
             longer(gb)
             for moment in moments:
                 start()
                 m.succeed(f"systemctl start --no-block {unit}")
                 time.sleep(moment)
+                # Cut after 5 s, the journal has a part of the growth (NOTES.md there).
+                m.fail("dmesg | grep 'kernel BUG'")
                 m.crash()
             start()
-            m.succeed(f"systemctl start {unit}")
-            m.wait_until_succeeds(f"test $(stat -f --format=%b {where}) -gt $(( {gb} * 262144 * 97 / 100 ))", timeout=60)
+            ready()
+            m.fail("dmesg | grep 'kernel BUG'")
+            m.succeed(f"test $(stat -f --format=%b {where}) -gt $(( {gb} * 262144 * 97 / 100 ))")
             whole()
             print(f"{was} to {gb} GB,", os.stat(data).st_blocks * 512 // 1000000, "MB really taken")
             was = gb

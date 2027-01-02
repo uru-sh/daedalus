@@ -75,6 +75,17 @@ The file system keeps nothing for the
 system itself (`systemd-makefs`): apps get all of it. `vmtest-library` does it again, with
 the power cut in the middle.
 
+**Cut while it grows, it has to be checked before the next mount.** 2027-01-02, Debian's kernel 7.2.6,
+16 GB growing to 3.7 TB (47 s there), the power cut after 5.5 to 26 s, so after the journal's first commit:
+
+| before the mount | `kernel BUG at fs/ext4/resize.c:546`, and the growth ends | files whole |
+|---|---|---|
+| nothing | 8 of 8; the start after that grew on, 8 of 8 | 8 of 8 |
+| `e2fsck -p` | 0 of 8 | 8 of 8 |
+
+Cut within 3.5 s, nothing was in the journal yet, and neither stumbled (12 each, to 600 GB).
+`mac-linux-v3` does not check; the image after it does.
+
 ## The whole of it (`e2e.sh`)
 
 | | |

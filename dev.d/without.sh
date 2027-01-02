@@ -22,6 +22,7 @@ fi
 # In two halves: this file must not name it either.
 at=nix/modules new="found""ling"
 said="$(mktemp)"
+line() { tr "\n" " " | sed "s/ $//"; }
 # GitHub ends a proof after 180 minutes, and then nobody reads what it found.
 most=$((150 * 60)) longest=0
 
@@ -52,8 +53,9 @@ built() { # what was changed
     done
   fi
   [ $((SECONDS - start)) -le "$longest" ] || longest=$((SECONDS - start))
-  echo "$([ -n "$ok" ] && echo WORKED || echo FAILED)   $1: $(echo $builds), $(((SECONDS - start + 59) / 60)) min"
-  [ -n "$ok" ]
+  if [ -n "$ok" ]; then ok=WORKED; else ok=FAILED; fi
+  echo "$ok   $1: $(line <<<"$builds"), $(((SECONDS - start + 59) / 60)) min"
+  [ "$ok" = WORKED ]
 }
 
 folders="$(for f in "$at"/*/app.json "$at"/*/group.json; do [ ! -e "$f" ] || basename "$(dirname "$f")"; done)"
@@ -63,12 +65,12 @@ folders="$(for f in "$at"/*/app.json "$at"/*/group.json; do [ ! -e "$f" ] || bas
 for f in $folders; do take "$f"; done
 put "$new"
 # shellcheck disable=SC2310
-if built "without $(echo $folders), with one that is new"; then exit 0; fi
+if built "without $(line <<<"$folders"), with one that is new"; then exit 0; fi
 
 # Only what failed: the rest is known to need none of them.
 builds="$(sed -n 's/^FAILED  \([a-z-]*\)  .*/\1/p' "$said" | sort -u)"
-case " $(echo $builds) " in *" pages-"*) builds="pages-install $builds" ;; esac
-case " $(echo $builds) " in *" website-"*) builds="website-install $builds" ;; esac
+case "$builds" in *pages-*) builds="pages-install $builds" ;; esac
+case "$builds" in *website-*) builds="website-install $builds" ;; esac
 for f in "$new" $folders; do
   if [ $((SECONDS + longest)) -gt "$most" ]; then
     echo "not tried, for want of time: $f alone"

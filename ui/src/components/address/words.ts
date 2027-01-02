@@ -151,7 +151,8 @@ export function screenOf(page: AddressPage, app: string): Screen {
     return { at: signIn.is === 'in' ? 'remove' : 'left', names }
   if (its === undefined) return { at: 'missing' }
   if (its.cannot !== null) return { at: 'cannot', why: its.cannot }
-  if (!its.runs) return { at: 'cannot', why: `${its.name} does not run yet.` }
+  // It starts again when it hears its name, and what was begun goes on.
+  if (!its.runs && address === null) return { at: 'cannot', why: `${its.name} does not run yet.` }
   if (signIn.is === 'in') return { at: 'choose', its }
   if (!page.offered) return { at: 'cannot', why: 'This home cannot sign in with Cloudflare yet.' }
   return { at: 'begin', its }

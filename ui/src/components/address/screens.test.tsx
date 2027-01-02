@@ -78,6 +78,8 @@ describe('which screen is due', () => {
   it('asks for a new sign-in after a cut', () => {
     expect(at(open({ open: false, again: true }))).toBe('begin')
     expect(at(open({ again: true }))).toBe('begin')
+    const starts = [{ ...open({ open: false, again: true }).apps[0], runs: false }]
+    expect(at({ ...PAGE, apps: starts as typeof PAGE.apps })).toBe('begin')
   })
   it('asks about the first home before anything else', () => {
     const job = { ...JOB, over: true, copy: ['photos.example.com'] }

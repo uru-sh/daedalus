@@ -187,6 +187,7 @@ def over(timeout=420):
 
 
 def show(app, label):
+    until(f"{app} runs", lambda p: of(app, p).runs)
     sign_in()
     number, _, said = press(app, label)
     assert number == 200, said

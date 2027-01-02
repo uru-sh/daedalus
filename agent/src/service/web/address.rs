@@ -543,7 +543,8 @@ pub(super) fn show(app: String, label: String, domain: String) -> Result<(), Str
     let (reach, all) = home()?;
     let its = apps(reach)?.remove(&app);
     let its = its.ok_or("This app cannot have an address on the internet.")?;
-    if !its.runs {
+    // One that was begun goes on: the app starts again when it hears its name.
+    if !its.runs && !all.all()?.0.contains_key(&app) {
         return Err(format!("{} does not run yet.", its.name));
     }
     let rest = all.show(&Show {

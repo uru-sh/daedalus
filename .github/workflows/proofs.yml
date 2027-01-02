@@ -88,6 +88,11 @@ jobs:
             fi
           done
           df -h / | cat
+      # Two sets that start at once both install it, and both fail (2026-12-30 to 2027-01-02).
+      - name: Rust
+        if: matrix.name == 'without-agent'
+        working-directory: agent
+        run: rustup toolchain install
       - name: Prove
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,5 +104,5 @@ jobs:
         env:
           LOGS: ${{ runner.temp }}/dev
         run: |
-          grep -nE "^(== |FAILED|error)" "$LOGS"/build/*/proofs/*.log | head -n 100 || true
+          grep -nE "^(== |WORKED|FAILED|not tried|error)" "$LOGS"/build/*/proofs/*.log | head -n 100 || true
           tail -n 200 "$LOGS"/build/*/proofs/*.log

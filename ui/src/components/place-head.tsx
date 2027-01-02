@@ -154,7 +154,6 @@ export function PlaceHead({
         <PageHead
           title={open.title}
           sub={!first}
-          place={first}
           mark={mark}
           everything={everything}
           aside={acts}

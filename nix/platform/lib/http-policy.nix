@@ -1,10 +1,8 @@
 # Resolve explicit site choices against capabilities declared in code.
-# The old web editor still owns reach when it supplied a non-null value.
 { lib }:
 {
   entries,
   overrides,
-  legacy ? { },
 }:
 let
   fail = id: why: throw "site/network.json overrides.http.${id}: ${why}";
@@ -13,8 +11,7 @@ let
     id: row:
     let
       caps = entries.${id};
-      previous = legacy.${id}.public or null;
-      reach = if previous != null then (if previous then "public" else "home") else row.reach or null;
+      reach = row.reach or null;
       signIn = row.signIn or null;
       own = builtins.elem signIn [
         "own"
@@ -43,7 +40,7 @@ let
       fail id "unknown sign-in"
     else if !caps.enabled then
       fail id "this service does not accept site overrides"
-    else if ((row.reach or null) == "public" || reach == "public") && !caps.allowPublic then
+    else if reach == "public" && !caps.allowPublic then
       fail id "public access unavailable"
     else if own && !caps.ownLogin then
       fail id "native login is not enabled"
@@ -54,13 +51,7 @@ let
     else
       {
         inherit reach signIn;
-        reachSource =
-          if previous != null then
-            "site"
-          else if row ? reach then
-            "network"
-          else
-            "module";
+        reachSource = if row ? reach then "network" else "module";
       };
   result = lib.mapAttrs resolve overrides;
 in

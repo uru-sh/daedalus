@@ -39,17 +39,15 @@ let
       name = "${fleet.site.labels.${id} or web.host or id}.${fleet.baseDomain}";
       app = id;
     };
-  # Who can open it, where the site said so (`fleet.site.public`, then
-  # network.json). Else the app's own setting says, in the resolver.
+  # Who can open it, where the site said so (network.json). Else the app's own setting says, in the resolver.
   whoOf =
     id:
     let
       reach = (fleet.allocations.overrides.http or { }).${id}.reach or null;
-      public = fleet.site.public.${id} or (if reach == null then null else reach == "public");
     in
-    lib.optionalAttrs (public != null) {
+    lib.optionalAttrs (reach != null) {
       who =
-        if !public then
+        if reach == "home" then
           "devices"
         else if (webOf id).signIn or null == "box" then
           "invited"

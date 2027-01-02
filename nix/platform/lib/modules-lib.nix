@@ -1,5 +1,5 @@
 # Translate managed data to ordinary definitions. Only declared options can
-# receive values. site.json still owns higher-priority live switches.
+# receive values.
 { lib }:
 { source, declarations }:
 let

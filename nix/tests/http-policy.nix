@@ -24,13 +24,7 @@ let
   };
   run = overrides: policy { inherit entries overrides; };
   invalid = overrides: !(builtins.tryEval (run overrides)).success;
-  legacy = policy {
-    inherit entries;
-    overrides.web.reach = "public";
-    legacy.web.public = false;
-  };
 in
-assert legacy.web.reach == "home" && legacy.web.reachSource == "site";
 assert (run { }).web or null == null;
 assert (run { web.reach = "public"; }).web.reachSource == "network";
 assert (run { native.signIn = "own"; }).native.reach == null;

@@ -196,7 +196,8 @@ pub fn forget_box(shared: &Shared, files: &Files, why: &str) -> anyhow::Result<(
     let old = shared.link.dialer();
     if let Err(e) = crate::core::config::clear_link_keys_at(&files.config) {
         shared.link.set_dialer(Dialer::Refused(format!(
-            "the log-out did not finish ({e:#}); run `daedalus-agent install` again"
+            "the log-out did not finish ({e:#}); run `{} install` again",
+            crate::called::mine().service
         )));
         return Err(e);
     }

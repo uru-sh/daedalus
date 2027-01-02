@@ -9,7 +9,7 @@ set -eu
 out="$1" identity="$2"
 shift 2
 here="$(cd "$(dirname "$0")" && pwd)"
-service="$(plutil -extract macService raw "$here/../../names/names.json")"
+service="$(plutil -extract "${SERVICE_NAME:-macService}" raw "$here/../../names/names.json")"
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14 -warnings-as-errors "$here/helper.swift" -o "$out"
 codesign --force --options runtime "$@" --identifier "$service-linux" \
   --entitlements "$here/entitlements.plist" --sign "$identity" "$out"

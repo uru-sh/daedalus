@@ -87,7 +87,7 @@ impl App {
 
 fn main() {
     if let Err(e) = run() {
-        eprintln!("daedalus-agent-tray: {e:#}");
+        eprintln!("{}: {e:#}", daedalus_agent::called::mine().window);
         os::write_failure(&e);
         std::process::exit(1);
     }
@@ -95,6 +95,7 @@ fn main() {
 
 fn run() -> Result<()> {
     let smoke = std::env::var_os(SMOKE).is_some();
+    daedalus_agent::node::moving::persons_move();
     let show = if smoke {
         true
     } else {

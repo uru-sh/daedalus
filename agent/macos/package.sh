@@ -24,6 +24,11 @@
 # and stapled itself: two notarizations, each required to come back
 # "Accepted".
 #
+# In the release that moves a Mac to the new name (names/src/called.rs, `ON`), the
+# bundle holds the same programs once more: Contents/Helpers/Uru.app, under the
+# new names and identifiers, which the service puts in its place. BRIDGE=1 says
+# so for a check.
+#
 # The window: dmg-background.png (its source is dmg-background.html) at 660 x
 # 400 points, the app at (165, 190) and the Applications link at (495, 190),
 # the layout a stored .DS_Store (dmg-layout.DS_Store), no Finder needed.
@@ -44,6 +49,10 @@ trap 'rm -rf "$work"' EXIT
 notarizing=false
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; then
   notarizing=true
+fi
+
+if [ -z "${BRIDGE:-}" ]; then
+  BRIDGE="$("$here/moves.sh" on)"
 fi
 
 # ── the bundle ────────────────────────────────────────────────────────────
@@ -80,6 +89,25 @@ codesign --force --options runtime "$stamp" --identifier me.toscanini.daedalus-a
 linux="$app/Contents/MacOS/daedalus-agent-linux"
 "$here/linux/helper.sh" "$linux" "$identity" "$stamp"
 chmod 755 "$linux"
+if [ "$BRIDGE" = 1 ]; then
+  new="$app/Contents/Helpers/Uru.app"
+  mkdir -p "$new/Contents/MacOS"
+  ditto "$app/Contents/Resources" "$new/Contents/Resources"
+  cp "$app/Contents/PkgInfo" "$new/Contents/PkgInfo"
+  # The link a home gives still begins as it did: its scheme stays.
+  sed -e 's/me\.toscanini\.daedalus-agent-tray/sh.uru.window/' -e 's/daedalus-agent-tray/uru-window/' \
+    -e 's/Daedalus Agent/Uru/' "$app/Contents/Info.plist" > "$new/Contents/Info.plist"
+  plutil -lint "$new/Contents/Info.plist"
+  for pair in daedalus-agent:uru daedalus-agent-tray:uru-window; do
+    cp "$bin/${pair%:*}" "$new/Contents/MacOS/${pair#*:}"
+    chmod 755 "$new/Contents/MacOS/${pair#*:}"
+  done
+  codesign --force --options runtime "$stamp" --identifier sh.uru.service \
+    --sign "$identity" "$new/Contents/MacOS/uru"
+  SERVICE_NAME=newMacService "$here/linux/helper.sh" "$new/Contents/MacOS/uru-linux" "$identity" "$stamp"
+  chmod 755 "$new/Contents/MacOS/uru-linux"
+  codesign --force --options runtime "$stamp" --sign "$identity" "$new"
+fi
 codesign --force --options runtime "$stamp" --sign "$identity" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 

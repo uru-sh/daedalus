@@ -137,8 +137,13 @@ pub struct Target {
 
 /// Why a machine without a pin has no target (module doc); the loop never
 /// asks, it shows `unpaired` instead.
-pub const NO_PIN: &str = "no settings_key in config.toml: this computer is unpaired and trusts \
-     no home until it is paired (`daedalus-agent pair --key <fingerprint>`)";
+pub fn no_pin() -> String {
+    format!(
+        "no settings_key in config.toml: this computer is unpaired and trusts no home until it \
+         is paired (`{} pair --key <fingerprint>`)",
+        crate::called::mine().service
+    )
+}
 
 /// The pure half of choosing a target (module doc). The pin is config.toml's
 /// and nothing else: without one, or with one that does not parse, there is
@@ -151,7 +156,7 @@ pub fn resolve_target(
 ) -> Result<Option<Target>, String> {
     let pin = match config_pin.map(str::trim).filter(|p| !p.is_empty()) {
         Some(p) => parse_fingerprint(p).map_err(|e| format!("settings_key in config.toml: {e}"))?,
-        None => return Err(NO_PIN.into()),
+        None => return Err(no_pin()),
     };
     let (address, found_via) = match config_address.map(str::trim).filter(|a| !a.is_empty()) {
         Some(a) => (a.to_string(), FoundVia::Config),
@@ -448,10 +453,11 @@ pub fn run_loop_at(
             } => {
                 let e = format!(
                     "home key changed: {} presented {} (unproven), but this computer trusts {} (config.toml); \
-                     refusing it. If your home really has a new key, pin it (`daedalus-agent pair --key`)",
+                     refusing it. If your home really has a new key, pin it (`{} pair --key`)",
                     target.address,
                     format_fingerprint(&digest(presented_unproven)),
                     format_fingerprint(pinned),
+                    crate::called::mine().service,
                 );
                 tracing::error!("{e}");
                 shared.link.set_status(|l| {
@@ -1801,7 +1807,7 @@ mod tests {
         // No pin: no controller is trusted, whatever answers where (T1).
         assert_eq!(
             resolve_target(Some("box.lan:7788"), None, no_dns),
-            Err(NO_PIN.to_string())
+            Err(no_pin())
         );
         assert!(resolve_target(None, Some(" "), || None).is_err());
         // A pin, and nothing names an address: DNS is asked; nothing found

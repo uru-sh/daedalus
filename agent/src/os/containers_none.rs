@@ -59,6 +59,9 @@ impl Podman {
     pub fn depart(&mut self, _: bool) -> Result<(), String> {
         Ok(())
     }
+    pub fn end(&mut self) -> Result<(), String> {
+        Ok(())
+    }
     pub fn rest(&mut self) -> Result<(), String> {
         Ok(())
     }

@@ -190,12 +190,17 @@ pub(in crate::service) fn sync_desired(api: &Api, force: bool) -> Result<bool> {
     };
     let images = store.machines()?;
     drop(store);
-    let set = desired_from(
+    let mut set = desired_from(
         &images,
         &lan_domain()?,
         &base_domain()?,
         &crate::service::web::integrations::on(),
     )?;
+    let runs = |id: &str| {
+        let row = images.iter().find(|i| text(i, "id") == Some(id))?;
+        text(row, "agent_version").map(str::to_owned)
+    };
+    crate::controller::roster::bridge::over(&mut set, runs);
     if !force && last.as_ref() == Some(&set) {
         return Ok(false);
     }
@@ -520,6 +525,7 @@ pub(in crate::service) fn observe(api: &Api) -> Result<()> {
                 continue;
             }
         };
+        crate::controller::roster::bridge::seen(id, &detail);
         let kept = i.get("device").filter(|v| !v.is_null());
         let facts = if light(i) {
             device_facts(&detail, kept, &at).filter(|f| !same_device(f, kept))

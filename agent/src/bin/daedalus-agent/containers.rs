@@ -97,7 +97,8 @@ pub fn run(args: &[String]) -> Result<()> {
             call(&LocalRequest::ContainersPlace(PlaceAsk { app, folder, at }))?
         }
         _ => bail!(
-            "usage: daedalus-agent containers on|off|status|check FILE|apply FILE|undo APP [with-copy]|update APP|remove APP [keep-data|everything]|remove-all --sure|place APP FOLDER [PATH]|network APP on|off"
+            "usage: {} containers on|off|status|check FILE|apply FILE|undo APP [with-copy]|update APP|remove APP [keep-data|everything]|remove-all --sure|place APP FOLDER [PATH]|network APP on|off",
+            super::me()
         ),
     };
     let last = |r: &ContainersReport| r.last.clone().filter(|l| l.id == id);
@@ -106,7 +107,8 @@ pub fn run(args: &[String]) -> Result<()> {
         Some(l) if l.ok => {
             println!("{}", l.said);
             if let ["remove", app] = words[..] {
-                println!("\nNothing was removed. To do it, keeping its data or not:\n  daedalus-agent containers remove {app} keep-data\n  daedalus-agent containers remove {app} everything");
+                let me = super::me();
+                println!("\nNothing was removed. To do it, keeping its data or not:\n  {me} containers remove {app} keep-data\n  {me} containers remove {app} everything");
             }
         }
         Some(l) => bail!("{}", l.said),

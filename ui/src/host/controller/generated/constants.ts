@@ -4,6 +4,9 @@
 /** The agent release this engine builds (Cargo.toml); the box's controller runs it, with the build's `+<id>`, once the engine is applied. */
 export const AGENT_VERSION = '0.53.0'
 
+/** The last release in the old words that moves a computer to its new name; null until there is one. A computer under the old name is asked for nothing after it (controller/roster/bridge.rs). */
+export const BRIDGE: string | null = null
+
 /** The port a lemonade answers on unless its policy names another (providers/lemonade.rs). */
 export const LEMONADE_DEFAULT_PORT = 13305
 

@@ -77,19 +77,20 @@ fn resolve_data_dir(
 /// and how it moves. Resolved once per process.
 pub fn data_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
-    DIR.get_or_init(|| {
-        resolve_data_dir(
-            std::env::var_os(DATA_DIR_ENV),
-            crate::os::default_data_dir(),
-            |path| {
-                let text = std::fs::read_to_string(path).ok()?;
-                toml::from_str::<Config>(&text).ok()?.data_dir
-            },
-        )
-    })
-    .clone()
+    DIR.get_or_init(data_dir_now).clone()
 }
 
+/// The same, asked again: the folder may have another name by now (node/moving/).
+pub fn data_dir_now() -> PathBuf {
+    resolve_data_dir(
+        std::env::var_os(DATA_DIR_ENV),
+        crate::os::default_data_dir(),
+        |path| {
+            let text = std::fs::read_to_string(path).ok()?;
+            toml::from_str::<Config>(&text).ok()?.data_dir
+        },
+    )
+}
 /// The machine's WireGuard client config (tunnel/, enroll.rs):
 /// present means the link and santree go through the tunnel alone.
 pub fn tunnel_path() -> PathBuf {

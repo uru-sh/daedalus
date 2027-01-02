@@ -57,7 +57,9 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::System::IO::CancelIoEx;
 
+use crate::called::mine;
 use crate::ipc::door::Conn;
+
 use crate::ipc::door::{Allowed, Peer, Policy};
 use crate::util::LockExt;
 
@@ -236,8 +238,8 @@ pub fn local_allowed() -> Allowed {
 pub fn local_socket_path(data_dir: &Path, dev: Option<&str>) -> std::path::PathBuf {
     let _ = data_dir;
     match dev {
-        None => r"\\.\pipe\daedalus-agent".into(),
-        Some(d) => format!(r"\\.\pipe\daedalus-agent-{d}").into(),
+        None => format!(r"\\.\pipe\{}", mine().service).into(),
+        Some(d) => format!(r"\\.\pipe\{}-{d}", mine().service).into(),
     }
 }
 

@@ -28,6 +28,7 @@ pub mod inventory;
 pub mod jobs;
 mod leaving;
 pub mod lemonade;
+pub mod moving;
 mod net;
 mod pipe;
 mod power;
@@ -55,20 +56,41 @@ pub use telemetry::{read_updates, Collector};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::called::{Called, NEW, OLD};
+
 // ── paths ─────────────────────────────────────────────────────────────────
 
-pub const TRAY_EXE: &str = concat!(daedalus_names::tray!(), ".exe");
-
-/// `C:\ProgramData\daedalus-agent`; beside the binary, in `data\`, on a
+/// `C:\ProgramData\daedalus-agent`, or the new one; beside the binary, in `data\`, on a
 /// machine without `ProgramData` in its environment.
 pub fn default_data_dir() -> PathBuf {
+    crate::core::moving::one_folder(data_of(&OLD), data_of(&NEW))
+}
+
+pub fn data_of(c: &Called) -> PathBuf {
     if let Ok(pd) = std::env::var("ProgramData") {
-        return PathBuf::from(pd).join(crate::SERVICE_NAME);
+        return PathBuf::from(pd).join(c.folder);
     }
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("data")))
         .unwrap_or_else(|| PathBuf::from("data"))
+}
+
+/// The folder under its new name. The link in its place is made after: Windows has
+/// no way to do both at once.
+pub fn rename_and_link(old: &Path, new: &Path) -> std::io::Result<()> {
+    crate::core::moving::aside(new)?;
+    std::fs::rename(old, new)?;
+    crate::util::power_cut();
+    std::os::windows::fs::symlink_dir(new, old).or(Ok(()))
+}
+
+/// A person's own folders, each as it was and as it is to be.
+pub fn person_folders() -> Vec<(PathBuf, PathBuf)> {
+    let all = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    all.map(|d| (d.join(OLD.folder), d.join(NEW.folder)))
+        .into_iter()
+        .collect()
 }
 
 /// The tray and the session write their own logs where the user's own
@@ -87,7 +109,8 @@ pub fn user_state_dir() -> Option<PathBuf> {
     if std::env::var_os(crate::core::paths::DATA_DIR_ENV).is_some_and(|v| !v.is_empty()) {
         return None;
     }
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(crate::SERVICE_NAME))
+    std::env::var_os("LOCALAPPDATA")
+        .map(|d| crate::core::moving::persons(&PathBuf::from(d), |c| c.folder))
 }
 
 // ── the status page's port ────────────────────────────────────────────────
@@ -173,6 +196,21 @@ pub const ASSETS: &[(&str, &str, &str)] = &[
         "daedalus-agent-tray.exe",
     ),
 ];
+#[cfg(target_arch = "x86_64")]
+pub const NEW_ASSETS: &[(&str, &str, &str)] = &[
+    (
+        "x86_64-pc-windows-msvc",
+        "uru-x86_64-pc-windows-msvc.exe",
+        "uru.exe",
+    ),
+    (
+        "x86_64-pc-windows-msvc",
+        "uru-window-x86_64-pc-windows-msvc.exe",
+        "uru-window.exe",
+    ),
+];
+#[cfg(not(target_arch = "x86_64"))]
+pub const NEW_ASSETS: &[(&str, &str, &str)] = &[("unsupported", "uru-unsupported", "uru")];
 #[cfg(not(target_arch = "x86_64"))]
 pub const ASSETS: &[(&str, &str, &str)] = &[(
     "unsupported",
@@ -181,6 +219,7 @@ pub const ASSETS: &[(&str, &str, &str)] = &[(
 )];
 /// Both assets are required here.
 pub const OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[];
+pub const NEW_OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[];
 
 /// The extension is what makes a file executable here.
 pub fn mark_executable(path: &Path) -> std::io::Result<()> {

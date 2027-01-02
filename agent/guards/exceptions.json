@@ -11,7 +11,7 @@
     "agent/src/core/shared/machine.rs": 4,
     "agent/src/core/shared/mod.rs": 9,
     "agent/src/core/shared/settings.rs": 5,
-    "agent/src/core/status.rs": 12,
+    "agent/src/core/status.rs": 10,
     "agent/src/os/containers_none.rs": 2,
     "agent/src/os/linux/containers.rs": 2,
     "agent/src/os/linux/here.rs": 2,

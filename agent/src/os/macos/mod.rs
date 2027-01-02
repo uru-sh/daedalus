@@ -30,6 +30,7 @@ pub mod launchd;
 mod leaving;
 pub mod lemonade;
 mod linux;
+pub mod moving;
 mod net;
 mod power;
 pub mod runner;
@@ -52,6 +53,8 @@ pub use telemetry::{read_updates, Collector};
 use std::path::PathBuf;
 use std::process::Command;
 
+use crate::called::{Called, NEW, OLD};
+use crate::core::moving::persons;
 /// One command's stdout, as text; empty when it fails. For the quick
 /// facts (`sw_vers`, `sysctl`, `scutil`, `route`, `ifconfig`), which
 /// answer at once.
@@ -68,21 +71,40 @@ fn stdout_of(cmd: &str, args: &[&str]) -> String {
 
 // ── paths ─────────────────────────────────────────────────────────────────
 
-pub const TRAY_EXE: &str = daedalus_names::TRAY;
-
 pub fn default_data_dir() -> PathBuf {
-    PathBuf::from("/Library/Application Support").join(crate::SERVICE_NAME)
+    crate::core::moving::one_folder(data_of(&OLD), data_of(&NEW))
+}
+
+/// The folder of one side: the app is in it.
+pub fn home_of(c: &Called) -> PathBuf {
+    PathBuf::from("/Library/Application Support").join(c.folder)
+}
+
+/// The old one kept its data around the app; the new one beside it.
+pub fn data_of(c: &Called) -> PathBuf {
+    match c.is_new() {
+        true => home_of(c).join("data"),
+        false => home_of(c),
+    }
+}
+
+/// A person's `~/Library/Logs` and `~/Library/Application Support`.
+fn library(folder: &str) -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library").join(folder))
+}
+
+pub fn person_folders() -> Vec<(PathBuf, PathBuf)> {
+    ["Logs", "Application Support"]
+        .into_iter()
+        .filter_map(library)
+        .map(|dir| (dir.join(OLD.folder), dir.join(NEW.folder)))
+        .collect()
 }
 
 /// The data directory is root's, so the menu bar app writes to the user's
 /// own `~/Library/Logs/daedalus-agent`.
 pub fn user_log_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|h| {
-        PathBuf::from(h)
-            .join("Library")
-            .join("Logs")
-            .join(crate::SERVICE_NAME)
-    })
+    library("Logs").map(|dir| persons(&dir, |c| c.folder))
 }
 
 /// The menu bar app's own state — its jobs' plists, the sessions to
@@ -92,12 +114,7 @@ pub fn user_state_dir() -> Option<PathBuf> {
     if std::env::var_os(crate::core::paths::DATA_DIR_ENV).is_some_and(|v| !v.is_empty()) {
         return None;
     }
-    std::env::var_os("HOME").map(|h| {
-        PathBuf::from(h)
-            .join("Library")
-            .join("Application Support")
-            .join(crate::SERVICE_NAME)
-    })
+    library("Application Support").map(|dir| persons(&dir, |c| c.folder))
 }
 
 // ── the status page's port ────────────────────────────────────────────────
@@ -232,6 +249,16 @@ pub const ASSETS: &[(&str, &str, &str)] = &[(
     "daedalus-agent-universal-apple-darwin.app.zip",
     "Daedalus Agent.app.zip",
 )];
+/// The same with the new names (node/moving/).
+pub const NEW_ASSETS: &[(&str, &str, &str)] = &[(
+    "universal-apple-darwin",
+    concat!(
+        daedalus_names::new_service!(),
+        "-universal-apple-darwin.app.zip"
+    ),
+    concat!(daedalus_names::new_app!(), ".app.zip"),
+)];
+pub const NEW_OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[];
 /// Nothing optional: the bundle carries the service and the menu bar app.
 pub const OPTIONAL_ASSETS: &[(&str, &str, &str)] = &[];
 

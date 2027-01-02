@@ -7,9 +7,13 @@
 # tries every way into the home and writes down how each ended, and once takes
 # more memory than it gets. The internet is
 # a pretend one too: a second network inside the computer, with the address of
-# a public name server. Cloudflare is there as well, as far as a visit goes:
-# what somebody asks of it comes down the line that the program holds to it,
-# and so to the agent's own front and to an app.
+# a public name server. Cloudflare is there as well (cloud.go): what somebody
+# asks of an address comes down the line that the program holds, and so to the
+# agent's own front and to an app.
+#
+# Then the computer keeps a home with an owner, who opens and closes addresses
+# through the calls of its page: signed in with Cloudflare, cut off at each
+# step, without the internet, and with what somebody else has in the account.
 #
 # Not a flake check (no VM builds in CI):
 # `nix build --no-link .#vmtest-way-in-internet -L`.
@@ -19,42 +23,73 @@ let
   disk = (import ../remove-vm/disk.nix { inherit pkgs; }).debian;
   images = import ../parts-vm-image.nix { inherit pkgs; };
   said = lib.mapAttrsToList (k: v: "${k} = ${builtins.toJSON "${v}"}\n");
-  # Two apps that each answer with a page; `keyed` open to whoever has their key.
-  app = keyed: id: {
-    name = id;
-    icon = "x";
-    folders = { };
-    runs.web = {
-      image = images.plain.reference;
-      environment = { };
-      arguments = [ "page" ];
-      mounts = [ ];
-    };
-    addresses.web = {
-      run = "web";
-      port = 8080;
-      health = "/";
-    };
-    route = {
-      address = "web";
-      name = "${id}.example.org";
-      who = if lib.elem id keyed then "keyed" else "devices";
-    };
-  };
-  plan =
-    keyed:
-    pkgs.writeText "plan.json" (
-      builtins.toJSON {
-        version = 4;
-        machine = "desk";
-        timezone = "Europe/Lisbon";
-        homes = {
-          "app/board#web" = 1;
-          "app/shelf#web" = 1;
+  # Two apps that each answer with a page, in folders as a person puts them.
+  folder =
+    id:
+    let
+      # Its one thing and its one run have its name.
+      app = {
+        version = 6;
+        inherit id;
+        name = lib.toSentenceCase id;
+        about = "Shows a page.";
+        category = "household";
+        things.${id} = {
+          from = {
+            kind = "image";
+            at = "example.org/part";
+          };
+          source = {
+            kind = "image";
+            at = "example.org/part";
+          };
         };
-        apps = lib.genAttrs [ "board" "shelf" ] (app keyed);
-      }
-    );
+        runs.${id} = {
+          internet = false;
+          arguments = [ "page" ];
+          memoryMb = 64;
+        };
+        addresses.web = {
+          run = id;
+          port = 8080;
+          health = "/";
+          signIn = "home";
+        };
+      };
+      versions = {
+        format = 1;
+        things.${id} = {
+          version = "1";
+          builds.linux-x64 = {
+            digest = "sha256:${lib.last (lib.splitString "@sha256:" images.plain.reference)}";
+            size = 5000000;
+          };
+        };
+      };
+    in
+    ''
+      mkdir -p $out/${id}
+      cp ${pkgs.writeText "app.json" (builtins.toJSON app)} $out/${id}/app.json
+      cp ${pkgs.writeText "versions.json" (builtins.toJSON versions)} $out/${id}/versions.json
+      cp ${../folder-run/shelf/icon.svg} $out/${id}/icon.svg
+    '';
+  folders = pkgs.runCommand "folders" { } (
+    lib.concatMapStrings folder [
+      "board"
+      "shelf"
+    ]
+  );
+  # What the pretend internet says it is, and who this computer believes.
+  certificate = pkgs.runCommand "certificate" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+    mkdir $out
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+      -subj "/CN=Test" -keyout ca.key -out $out/ca.pem
+    openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+      -subj "/CN=pretend" -keyout $out/key.pem -out request.pem
+    echo "subjectAltName=DNS:api.cloudflare.com,DNS:dash.cloudflare.com,DNS:github.com,DNS:*.example.org" >extra
+    openssl x509 -req -in request.pem -CA $out/ca.pem -CAkey ca.key -days 3650 \
+      -extfile extra -out $out/cert.pem
+  '';
   inherit (import ./pretend.nix { inherit pkgs; }) real pretend note;
 in
 pkgs.testers.runNixOSTest {
@@ -75,12 +110,8 @@ pkgs.testers.runNixOSTest {
         REAL_NOTE = note real;
         PRETEND = pretend;
         PRETEND_NOTE = note pretend;
-        PLAN = plan [
-          "board"
-          "shelf"
-        ];
-        # The board is opened to its person's devices alone.
-        PLAN_CLOSED = plan [ "shelf" ];
+        FOLDERS = folders;
+        CERTIFICATE = certificate;
       }
       ++ said images.beside
     )

@@ -180,7 +180,9 @@ impl<M: Machine> Containers<M> {
                 Ok(format!("What people brought to {name} is deleted."))
             }
             Err(why) => {
-                let why = format!("Not all of it was deleted. {why}").trim_end().to_owned();
+                let why = format!("Not all of it was deleted. {why}")
+                    .trim_end()
+                    .to_owned();
                 self.marked(&own.path, false, Some(why.clone()))?;
                 Err(why)
             }

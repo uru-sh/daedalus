@@ -56,6 +56,7 @@ pub mod node;
 
 // Both sides': the link's protocol, meeting by a code, the app↔controller
 // contract, Claude Code, the machine's telemetry.
+pub mod address;
 pub mod api;
 pub mod claude;
 pub mod integrations;

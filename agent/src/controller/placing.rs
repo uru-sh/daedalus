@@ -13,11 +13,12 @@ use std::sync::Arc;
 use daedalus_folders::offers;
 use daedalus_pins::List;
 use daedalus_plan::document::{Filled, Need, Plan};
-use daedalus_plan::resolve::{questions_of, resolve, Choices, Input};
+use daedalus_plan::resolve::{never_keyed, questions_of, resolve, Choices, Input};
 use daedalus_plan::rows::{self, Home, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::controller::address::Opened;
 use crate::controller::folders::folders;
 use crate::controller::questions::{said, Answers, Asked};
 use crate::node::containers::tested;
@@ -112,6 +113,10 @@ fn records(v: &Value) -> impl Iterator<Item = (&String, &Value)> {
 impl Entry {
     pub fn name(&self) -> &str {
         self.manifest["name"].as_str().unwrap_or_default()
+    }
+    /// Whether it may be open to whoever brings its key from the internet.
+    pub fn opens_by_a_key(&self) -> bool {
+        never_keyed(&self.manifest).is_none()
     }
     /// It runs only on the computers of the person it belongs to.
     pub fn private(&self) -> bool {
@@ -245,6 +250,20 @@ impl Placing {
         entered: &[String],
         answers: &Answers,
     ) -> Result<Plan, Vec<String>> {
+        self.plan_at(id, on, processor, entered, answers, None)
+    }
+
+    /// The same, with the address it has on the internet: open to whoever brings
+    /// its key, by this computer's own tunnel.
+    pub fn plan_at(
+        &self,
+        id: &str,
+        on: &str,
+        processor: Option<&str>,
+        entered: &[String],
+        answers: &Answers,
+        address: Option<&Opened>,
+    ) -> Result<Plan, Vec<String>> {
         let Some(app) = self.apps.get(id) else {
             return Err(vec!["The catalog has no such app.".into()]);
         };
@@ -269,13 +288,19 @@ impl Placing {
                 computers: [server.as_str(), on]
                     .map(|c| (c.to_string(), computer(c)))
                     .into(),
-                domains: self.domains.clone(),
-                addresses: BTreeMap::new(),
+                domains: (self.domains.clone().into_iter())
+                    .chain(address.map(|a| (a.domain.clone(), None)))
+                    .collect(),
+                addresses: (address.iter())
+                    .map(|a| (a.name.clone(), a.leads(id, on)))
+                    .collect(),
                 homes: [
                     (rows::app(id, rows::main_part(&app.manifest)), at(on)),
                     (rows::SIGN_IN.to_string(), at(server)),
                 ]
-                .into(),
+                .into_iter()
+                .chain(address.map(|_| (rows::door(on), at(on))))
+                .collect(),
                 mail: None,
             },
             modules: [(id.to_string(), app.manifest.clone())].into(),
@@ -286,7 +311,7 @@ impl Placing {
                 Choices {
                     settings: said(&app.settings.clone().unwrap_or_default(), answers),
                     entered: entered.to_vec(),
-                    who: Some(daedalus_plan::document::Who::Devices),
+                    who: Some(Opened::who(address)),
                     files: app.files.clone(),
                     ..Default::default()
                 },

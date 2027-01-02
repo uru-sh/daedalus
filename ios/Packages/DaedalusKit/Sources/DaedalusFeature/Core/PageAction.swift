@@ -2,6 +2,15 @@
 nonisolated enum PageAction {
     static let names: Set<String> = [
         "accounts.list",
+        "address.close",
+        "address.copy",
+        "address.key",
+        "address.page",
+        "address.paste",
+        "address.read",
+        "address.remove",
+        "address.sign_in",
+        "address.sign_out",
         "aoe.history",
         "aoe.match",
         "aoe.name",

@@ -97,7 +97,7 @@ pub use self::exchange::rename_and_link;
 pub use imp::rename_and_link;
 pub use imp::{moving, person_folders};
 // facts
-pub use imp::{cpu_name, hostname, memory_bytes, os_name, os_version};
+pub use imp::{cpu_name, hostname, local_name, memory_bytes, os_name, os_version};
 // this computer, for the checks (node/checks/)
 pub use imp::{here, space_at};
 

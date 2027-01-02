@@ -19,12 +19,9 @@
   # studio has more.
   name ? "put-app",
   asks ? ./put-app-vm.py,
-  # Which app it is, and its images by their names in the tested list.
+  # Which app it is, and what it is made of.
   app ? ./memos-on-studio.py,
-  images ? { memos, database, ... }: [
-    memos
-    database
-  ],
+  images ? null,
   more ? {
     studio = { };
   },
@@ -60,7 +57,6 @@ let
     };
   memos = image "memos" "sha256-awCJbJhS9R8ugQzvdBWs/arDUf1BYOfEq5k5GW1LOkA=";
   database = image "memos-database" "sha256-S42d00/Gw9lHQk5g89Or6XuMB0O/lU+Ip3aIu6IfyPQ=";
-  myspeed = image "myspeed" "sha256-zIjRnB0g9kGwFuwwpDJ5L3yg4psmbbtTUZPkkFV/ccI=";
 
   inherit (host) config;
   machines = import ./machines-vm.nix { inherit pkgs config agent; };
@@ -106,7 +102,15 @@ in
           Restart = "on-failure";
           RestartSec = "1s";
           Environment = "HOME=/root";
-          ExecStart = map (i: "${pkgs.skopeo}/bin/${i.push}") (images { inherit memos database myspeed; });
+          ExecStart = map (i: "${pkgs.skopeo}/bin/${i.push}") (
+            if images != null then
+              images image
+            else
+              [
+                memos
+                database
+              ]
+          );
         };
       };
     };

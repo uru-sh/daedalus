@@ -103,12 +103,12 @@ impl Places {
 
     /// The folders of the home against what is wanted here: an app whose folder
     /// is gone stops, and comes back with it.
-    pub(super) fn look(&self, folder: fn(&str, &Answers) -> Folder) -> Result<(), String> {
+    pub(super) fn look(&self, folder: fn(&Places, &str, &Answers) -> Folder) -> Result<(), String> {
         let table = self.homes.table()?;
         let rows = self.held().kept()?.apps.clone();
         for (app, row) in rows.into_iter().filter(|(_, r)| r.on.is_first()) {
             let says = match table.of(&app).is_first() {
-                true => folder(&app, row.said()),
+                true => folder(self, &app, row.said()),
                 false => Folder::Gone,
             };
             match says {

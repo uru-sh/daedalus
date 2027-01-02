@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ContainerApp, Opens, PlacedApp } from '../../host/controller/generated'
 import { bytes } from '../../lib/format'
+import { AddressRow } from '../address/row'
+import { type Has, useAddresses } from '../address/use-addresses'
 import { filesRows } from '../files/its-files'
 import { dayAt } from '../log/times'
 import { OutIcon } from '../out-icon'
@@ -23,6 +25,8 @@ export function Apps({ v }: { v: View }) {
   const containers = v.d.status?.containers ?? null
   const { here } = v
   const { placed, load } = usePlaced(here === null)
+  // Said by the home; a computer alone does not know of Cloudflare.
+  const has = useAddresses(here === null)
   const mine = placed.filter((p) => p.computer === v.d.node.id)
   const all = front?.apps ?? []
   const own = all.filter((a) => a.computer === null)
@@ -34,7 +38,7 @@ export function Apps({ v }: { v: View }) {
   return (
     <>
       {waiting.map((p) => (
-        <PlacedHere key={p.app} p={p} libraries={filesOf(v, p.app)} onChanged={load} />
+        <PlacedHere key={p.app} p={p} libraries={filesOf(v, p.app)} has={has} onChanged={load} />
       ))}
       {own
         .filter((a) => waiting.every((p) => p.app !== a.id))
@@ -45,6 +49,7 @@ export function Apps({ v }: { v: View }) {
             runs={containers?.apps.find((r) => r.id === a.id)}
             v={v}
             problem={here === null ? null : (front?.problem ?? null)}
+            has={has}
             placed={put(a.id)}
             onChanged={load}
           />
@@ -182,6 +187,7 @@ function App({
   runs,
   v,
   problem,
+  has,
   placed,
   onChanged,
 }: {
@@ -189,6 +195,7 @@ function App({
   runs: ContainerApp | undefined
   v: View
   problem: string | null
+  has: Has
   /** A person put it there from the home. */
   placed: PlacedApp | undefined
   onChanged: () => unknown
@@ -242,6 +249,7 @@ function App({
           ...versionOf(runs, v),
         ]}
       />
+      <AddressRow has={has} app={a.id} name={a.name} />
       <Setting
         name="Also on my home network"
         what={

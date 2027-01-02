@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "at": "here",
+  "computers": {
+    "mini-id": {
+      "whose": "0123456789abcdef",
+      "tunnel": "t",
+      "name": "Mac mini",
+      "account": { "id": "a", "name": "Ana" },
+      "left": { "old.example.com": { "app": "photos", "domain": "example.com" } }
+    }
+  },
+  "apps": {
+    "photos": {
+      "computer": "mini-id",
+      "name": "photos.example.com",
+      "domain": "example.com",
+      "is": "open"
+    }
+  }
+}

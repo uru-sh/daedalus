@@ -512,6 +512,7 @@ const HANDLERS: &[(&str, Handler)] = &[
 pub(crate) fn handler(id: &str) -> Option<Handler> {
     HANDLERS
         .iter()
+        .chain(super::address::HANDLERS)
         .find(|(key, _)| *key == id)
         .map(|(_, h)| *h)
         .or_else(|| super::integrations::operation(id))
@@ -678,7 +679,7 @@ mod tests {
             .filter(|id| handler(id).is_none())
             .collect();
         assert!(without.is_empty(), "{without:?}");
-        for (id, _) in HANDLERS {
+        for (id, _) in HANDLERS.iter().chain(super::super::address::HANDLERS) {
             assert!(find(id).is_some_and(|a| a.browser.is_some()), "{id}");
         }
     }

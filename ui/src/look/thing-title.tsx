@@ -38,7 +38,9 @@ export function ThingTitle({
           >
             {name}
           </h1>
-          <div className="mt-1.5 max-w-[44rem] text-pretty text-state wrap-anywhere empty:hidden">{line}</div>
+          <div className="mt-1.5 max-w-[44rem] text-pretty text-state wrap-anywhere empty:hidden">
+            {line}
+          </div>
           {wrong !== null && <p className="m-0 mt-1 text-state">{wrong}</p>}
         </div>
       </div>

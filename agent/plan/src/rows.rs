@@ -76,6 +76,11 @@ pub fn app(id: &str, part: &str) -> String {
     format!("app/{id}#{part}")
 }
 
+/// The name of a computer's door there.
+pub fn door(computer: &str) -> String {
+    format!("door/{computer}")
+}
+
 /// The app a name in that table is of.
 pub fn app_of(thing: &str) -> Option<&str> {
     Some(thing.strip_prefix("app/")?.split_once('#')?.0)
@@ -166,7 +171,7 @@ pub fn refusals(home: &Home, machine: &str) -> Vec<String> {
         if !home.has(&a.app) {
             no.push(format!("{name}: {} has no home here", a.app));
         }
-        if !home.homes.contains_key(&format!("door/{}", a.door)) {
+        if !home.homes.contains_key(&door(&a.door)) {
             no.push(format!(
                 "{name}: {} has no door. Turn one on there, or choose another computer's",
                 a.door

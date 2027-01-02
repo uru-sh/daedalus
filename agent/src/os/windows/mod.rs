@@ -128,6 +128,9 @@ pub fn port_holder(port: u16) -> Option<String> {
 pub fn hostname() -> Option<String> {
     None
 }
+pub fn local_name() -> Option<String> {
+    None
+}
 
 // ── processes: locks and clocks ───────────────────────────────────────────
 

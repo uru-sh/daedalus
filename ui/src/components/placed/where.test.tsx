@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AppPlaces, Is } from '../../host/controller/generated'
 import { Body } from './where'
 
+const NONE = { page: null, failed: null, load: async () => undefined }
+
 vi.mock('@tanstack/react-router', async (all) => ({
   ...(await all<typeof import('@tanstack/react-router')>()),
   useRouter: () => null,
@@ -58,7 +60,7 @@ const at = (is: Is, more: Partial<NonNullable<AppPlaces['placed']>> = {}): AppPl
   },
 })
 const shown = (places: AppPlaces) =>
-  renderToStaticMarkup(<Body at={places} load={async () => undefined} page={false} />)
+  renderToStaticMarkup(<Body at={places} load={async () => undefined} has={NONE} page={false} />)
 
 describe('an app on another computer', () => {
   it('says before it that the other apps there are away', () => {

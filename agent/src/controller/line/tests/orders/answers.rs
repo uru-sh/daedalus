@@ -8,7 +8,7 @@ use daedalus_plan::{document::Plan, rows};
 
 /// What the folders of the first computer say: each app has one that is right,
 /// but those with `gone` in their name, until the file `back` is there.
-pub fn folder(app: &str, said: &Answers) -> Folder {
+pub fn folder(_: &Places, app: &str, said: &Answers) -> Folder {
     let dir = std::env::var(format!("{ROLE}_DIR")).unwrap();
     match app.starts_with("gone") && !Path::new(&dir).join("back").exists() {
         true => Folder::Gone,

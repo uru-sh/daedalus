@@ -67,7 +67,9 @@ files, the controller (`agent/`) serves them and answers every operation.
   { <tab>: Component })`, one file per tab). A tab without its view is a
   compile error. A tab whose module is in the catalog is drawn from that
   module's own folder: `nix/modules/<id>/page/<category>.<tab>.page.tsx`
-  (`code/page/` beside an `app.json`; `lib/modules/pages.ts`). The answers are
+  (`code/page/` beside an `app.json`; `lib/modules/pages.ts`). Beside it,
+  `internet.json`: what the app says before it gets an address on the internet, and what is
+  typed in its app on a phone (`components/address/words.ts`). Without it, only a browser. The answers are
   `agent/src/service/web/boards/`, `daily/` and
   `infrastructure/`.
 - `src/host/`, `src/core/`, `src/lib/` — the types of what the controller

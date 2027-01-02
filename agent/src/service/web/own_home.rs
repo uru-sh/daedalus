@@ -22,6 +22,11 @@ pub(in crate::service) fn provide(shared: &Arc<Shared>) {
     let _ = HOME.set(Arc::clone(shared));
 }
 
+/// The computer that keeps this home by itself, if it does.
+pub(super) fn shared() -> Option<&'static Arc<Shared>> {
+    HOME.get()
+}
+
 /// Whether a computer keeps this home by itself: this page is all of it.
 pub(super) fn here() -> bool {
     HOME.get().is_some()
@@ -77,7 +82,7 @@ async fn answer(ctx: &Context, pick: Option<Pick>) -> Reply {
         }
         return said(&server::own(ctx).await?);
     }
-    let shared = HOME.get().ok_or(OpError::Missing)?;
+    let shared = shared().ok_or(OpError::Missing)?;
     // An app is on one computer: one that another has cannot be picked here.
     let mut elsewhere: BTreeMap<String, String> = BTreeMap::new();
     for id in apps::ids() {

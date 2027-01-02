@@ -4,6 +4,8 @@ import type { AppPlaces, Is, OthersStay, Question } from '../../host/controller/
 import { AnswerAnew } from './questions'
 import { Body } from './where'
 
+const NONE = { page: null, failed: null, load: async () => undefined }
+
 vi.mock('@tanstack/react-router', async (all) => ({
   ...(await all<typeof import('@tanstack/react-router')>()),
   useRouter: () => null,
@@ -75,7 +77,7 @@ const at = (is: Is, data: boolean, othersStay: OthersStay): AppPlaces => ({
 })
 const page = (is: Is, data: boolean, stay: OthersStay) =>
   renderToStaticMarkup(
-    <Body at={at(is, data, stay)} load={async () => undefined} page={false} />,
+    <Body at={at(is, data, stay)} load={async () => undefined} has={NONE} page={false} />,
   ).includes('are away for a minute or more')
 
 // 2560 MB with what it asks, and 512 without.

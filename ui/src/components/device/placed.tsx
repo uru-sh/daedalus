@@ -1,4 +1,6 @@
 import type { AppLibrary, PlacedApp } from '../../host/controller/generated'
+import { AddressRow } from '../address/row'
+import type { Has } from '../address/use-addresses'
 import { ItsFiles } from '../files/its-files'
 import { Choices } from '../placed/choices'
 import { says } from '../placed/says'
@@ -9,11 +11,13 @@ import { State } from './overview'
 export function PlacedHere({
   p,
   libraries,
+  has,
   onChanged,
 }: {
   p: PlacedApp
   /** What people brought to it on this computer. */
   libraries: readonly AppLibrary[]
+  has: Has
   onChanged: () => unknown
 }) {
   const { dot, words, sub } = says(p)
@@ -31,6 +35,8 @@ export function PlacedHere({
         </div>
       )}
       <Choices p={p} libraries={libraries} onChanged={onChanged} />
+      {/* One that does not run is still open, until somebody closes it. */}
+      <AddressRow app={p.app} name={p.name} has={has} />
     </Details>
   )
 }

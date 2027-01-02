@@ -381,6 +381,28 @@ fn the_home_network_is_a_switch_of_each_app() {
     std::fs::remove_file(file).unwrap();
 }
 
+/// A Mac says its name with the end that the network gives it.
+#[test]
+fn a_name_that_ends_in_local_is_the_computer_s_own() {
+    let photos = app("photos");
+    let mut f = front(None, vec![installed("photos", &photos)]);
+    Arc::get_mut(&mut f).unwrap().ways.computer = "Desk-Mini.local".into();
+    let (mut doors, _) = listening(&f);
+    let (on, port) = (Some(false), free());
+    let had = Switch { on, port };
+    f.now.lock_ok().kept.network.insert("photos".into(), had);
+    f.set_network("photos", true).unwrap();
+    doors.look();
+    for (host, number) in [
+        ("desk-mini.local", 200),
+        ("desk-mini", 200),
+        ("evil.local", 404),
+    ] {
+        let ask = format!("GET / HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n");
+        assert_eq!(raw(port, &ask).number, number, "{host}");
+    }
+}
+
 #[test]
 fn two_apps_of_one_name_have_an_address_each() {
     let photos = app("photos");

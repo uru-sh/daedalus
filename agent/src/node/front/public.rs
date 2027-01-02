@@ -52,7 +52,7 @@ use super::decide::{self, From, Named};
 use super::http::{Body, Head, Reader};
 use super::page::{person, NOT_KEPT, STYLE};
 use super::places::{Form, GUESTS, GUESTS_EACH, KNOCKING, SENDING};
-use super::{leave, App, Front, Now, Slot, Why, HEAD};
+use super::{leave, App, Front, Kept, Now, Slot, Why, HEAD};
 use crate::ipc::door::{peer_allowed, Allowed, Peer};
 use crate::net::Sock;
 use crate::util::LockExt;
@@ -69,6 +69,8 @@ const COOKIE_LASTS: u64 = 30 * 24 * 60 * 60;
 /// What a browser keeps for a year: this very name over https alone. Never its
 /// neighbours, which are not ours.
 pub const HSTS: &str = "max-age=31536000";
+/// What our page is called: it says that the front answered, and not the app.
+pub const CLOSED: &str = "This app is closed";
 /// Beside the address, wherever it is shown.
 pub const IN_CLEAR: &str = "Give an app on your phone the whole address, with https:// in front. With http:// it would send the key where others on the way can read it.";
 /// Where our page sends what was typed. The one path of an app that is ours,
@@ -132,6 +134,10 @@ pub(super) struct Address {
 }
 
 impl Address {
+    pub(super) fn is_open(&self) -> bool {
+        self.open
+    }
+
     /// Whether this request opens it: with the key in its header, or with our
     /// cookie. One that types a key is asked for that alone: a cookie would
     /// make itself last for ever.
@@ -307,6 +313,10 @@ impl Front {
         let stays = |app: &String, a: &mut Address| names.get(app) == Some(&a.name);
         now.kept.public.retain(stays);
         if now.kept.public.len() != had {
+            let Kept {
+                public, visited, ..
+            } = &mut now.kept;
+            visited.retain(|app, _| public.contains_key(app));
             now.ask_again();
             // One that fails is tried again.
             let _ = self.keep(&mut now);
@@ -514,6 +524,10 @@ impl Front {
             address: address.clone(),
             ends: vec![end],
         });
+        let at = crate::time::now_unix();
+        if at.is_some_and(|at| now.visited(&app.id, at)) {
+            let _ = self.keep(&mut now);
+        }
         Ok((LetIn(self, number), full))
     }
 }
@@ -570,8 +584,8 @@ fn closed() -> String {
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width\"><meta name=\"robots\" content=\"noindex\">\
-         <title>This app is closed</title><style>{STYLE}</style></head>\
-         <body><main><h1>This app is closed</h1><p>Type its key. If this page comes back, the key was not right.</p>\
+         <title>{CLOSED}</title><style>{STYLE}</style></head>\
+         <body><main><h1>{CLOSED}</h1><p>Type its key. If this page comes back, the key was not right.</p>\
          <form method=\"post\" action=\"{TYPED}\"><input name=\"key\" type=\"password\" aria-label=\"Key\" \
          autocomplete=\"current-password\" autocapitalize=\"none\" required autofocus>\
          <button>Open</button></form></main></body></html>"

@@ -221,6 +221,19 @@ pub struct ControllerConfig {
     /// (`[[controller.front]]`, controller/visits.rs).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub front: Vec<MovedApp>,
+    /// Daedalus, as Cloudflare knows it: without it no app is offered an address
+    /// on the internet (controller/address.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cloudflare: Option<CloudflareClient>,
+}
+
+/// `[controller.cloudflare]`. Neither is a secret.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloudflareClient {
+    pub client: String,
+    /// The names of the rights that a sign-in asks, with a space between.
+    pub rights: String,
 }
 
 /// `[[controller.front]]`: an app, and where it answers, on this computer

@@ -17,13 +17,12 @@
 //! | `POST /access/api/people/add`    | owner: `{username, password, role}`                 |
 //! | `POST /access/api/people/role`   | owner: `{username, role}`, effective at once        |
 //! | `POST /access/api/people/revoke` | owner: `{username}`, ends every session of theirs   |
-//! | `POST /access/api/people/disable` | owner: `{username}`, switched off: sessions, recovery key and enrollments end; never the last owner |
-//! | `POST /access/api/people/enable` | owner: `{username}`, may sign in again        |
+//! | `POST /access/api/people/disable`, `/enable` | owner: `{username}`, switched off, and on again. Off: sessions, recovery key and enrollments end; never the last owner |
 //! | `POST /access/api/password`      | anyone signed in: `{password, newPassword}`; their other sessions end |
-//! | `POST /access/api/left/delete`   | owner: what an app that is gone left on a computer is deleted for good (left.rs) |
 //! | `POST /access/api/machine/approve` | owner: `{id, publicKey, password}`, lets the machine that waits with that key in (machine.rs) |
-//! | `POST /access/api/people/pocket-id` | owner: `{username, subject}`, links a Pocket ID account |
-//! | `POST /access/api/people/pocket-id/unlink` | owner, or the person: `{username}` |
+//! | `POST /access/api/left/delete` | owner: what an app that is gone left is deleted for good (left.rs) |
+//! | `POST /access/api/address/show`, `/key` | owner: an app to the internet, and a new key for it (address.rs) |
+//! | `POST /access/api/people/pocket-id`, `/unlink` | owner: `{username, subject}`, links a Pocket ID account. Unlink, the person too: `{username}` |
 //!
 //! The passkeys (access/passkeys.rs) and the phones (access/phones.rs) have
 //! theirs beside these, and so have the
@@ -735,6 +734,7 @@ impl Gate {
                     .await
             }
             (p, _, _) if left::owns(p) => self.left(&parts, post, body, people).await,
+            (p, _, true) if address::owns(p) => self.address(&parts, p, body, people).await,
             (p, _, _) if meeting::owns(p) => self.meeting(&parts, p, get, post, body, people).await,
             (p, _, _) if passkeys::owns(p) => {
                 self.passkeys(&parts, p, get, post, body, people).await
@@ -986,6 +986,7 @@ fn field(form: &HashMap<String, String>, name: &str) -> String {
     form.get(name).cloned().unwrap_or_default()
 }
 
+mod address;
 mod enrollment;
 mod left;
 mod machine;

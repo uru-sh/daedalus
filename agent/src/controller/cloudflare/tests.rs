@@ -8,7 +8,7 @@ use super::plan::{leads_to, mark, Left, Step, Want, Whose};
 use super::{Home, Key, No};
 use pretend::{zone, Pretend, ACCOUNT, KEY};
 
-pub(super) mod pretend;
+pub(in crate::controller) mod pretend;
 mod whose;
 
 fn names(all: &[&str]) -> BTreeSet<String> {

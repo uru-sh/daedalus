@@ -1,10 +1,10 @@
-# The app of put-app-older-vm.nix: one that a computer with an older Daedalus can have. Memos
-# is not: its database needs no internet, and they cannot hold it back.
+# The app of put-app-older-vm.nix: one that a computer with an older Daedalus can have. The
+# app of put-app-vm.nix is not: its database needs no internet, and they cannot hold it back.
 APP = "myspeed"
 NAME = "MySpeed"
-NAMES = ["daedalus-myspeed.myspeed"]
+NAMES = [f"daedalus-{APP}.{APP}"]
 HEALTH = "/favicon.ico"
-MARK = "/myspeed/data/the_test"
+MARK = f"/{APP}/data/the_test"
 
 
 def mark():

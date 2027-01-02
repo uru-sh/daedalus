@@ -85,6 +85,8 @@ pub struct Domain {
     pub name: String,
     pub id: String,
     pub account: String,
+    /// What the account is called, for the person who is asked.
+    pub account_name: String,
     /// Cloudflare answers for it. Before that a name made there leads nowhere.
     pub answers: bool,
 }
@@ -194,6 +196,8 @@ impl Cloudflare {
         #[derive(Deserialize)]
         struct Account {
             id: String,
+            #[serde(default)]
+            name: String,
         }
         let mut all = Vec::new();
         for z in self.pages::<Zone>(&format!("/zones?{of}"))? {
@@ -205,6 +209,13 @@ impl Cloudflare {
                 name: z.name.to_lowercase(),
                 id: z.id,
                 account: z.account.id,
+                account_name: z
+                    .account
+                    .name
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(80)
+                    .collect(),
             });
         }
         all.sort_by(|a, b| a.name.cmp(&b.name));
@@ -234,6 +245,11 @@ impl Cloudflare {
         let done = self.change(home);
         let open = self.key.end();
         Settled { done, open }
+    }
+
+    /// Without a change. What it means if the sign-in could not be ended.
+    pub fn end(mut self) -> Option<String> {
+        self.key.end()
     }
 
     fn change(&self, home: &mut impl Home) -> Result<Vec<Left>, No> {
@@ -517,7 +533,7 @@ fn write_down(now: Option<String>, want: &mut Want, home: &mut impl Home) -> Res
 }
 
 /// Only to where it is told: no way round by a redirect.
-fn http(https_only: bool) -> ureq::Agent {
+pub(in crate::controller) fn http(https_only: bool) -> ureq::Agent {
     ureq::AgentBuilder::new()
         .tls_connector(crate::os::tls())
         .user_agent(crate::http::USER_AGENT)
@@ -543,4 +559,4 @@ fn read<T: DeserializeOwned>(result: Option<Value>) -> Result<T, No> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::controller) mod tests;

@@ -68,6 +68,16 @@ async fn placing(ctx: &Context) -> Option<Placing> {
     read.await.ok()?.map_err(warn).ok()
 }
 
+/// The same, on a thread that may wait.
+pub(super) fn placing_now(ctx: &Context, record: &Places) -> Option<Placing> {
+    let read = match super::own_home::here() {
+        true => crate::controller::home::apps::placing(record),
+        false => said(ctx.export.as_ref()?),
+    };
+    let warn = |e| tracing::warn!(error = format!("{e:#}"), "placing: what the host says");
+    read.map_err(warn).ok()
+}
+
 /// Why an app stays at a first computer that NixOS makes, asked again just
 /// before another one gets it (controller/placed/lives.rs).
 pub(crate) fn at_first(app: &str) -> Result<Option<String>, String> {
@@ -164,7 +174,7 @@ pub(crate) struct AppPlaces {
 }
 
 /// What is known of a computer when an app is put on it.
-struct Known {
+pub(super) struct Known {
     node: NodeSummary,
     name: String,
     owner: Option<i64>,
@@ -247,7 +257,7 @@ fn every(entry: &Entry) -> Vec<String> {
 }
 
 /// Every computer of the home, for a question about `app`.
-fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
+pub(super) fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
     let line = registry.line();
     let all = registry.list().into_iter();
     let mine = all.filter(|n| n.kind == NodeKind::Agent && n.state == NodeState::Approved);
@@ -267,7 +277,7 @@ fn known(registry: &Registry, record: &Places, app: &str) -> Vec<Known> {
     known.collect()
 }
 
-fn key(node: &NodeSummary) -> Option<[u8; 32]> {
+pub(super) fn key(node: &NodeSummary) -> Option<[u8; 32]> {
     hex::decode(&node.public_key).ok()?.try_into().ok()
 }
 
@@ -321,12 +331,13 @@ fn places(
     let today = placed.as_ref().and_then(|p| {
         let entered: Vec<String> = p.entered.iter().cloned().collect();
         placing
-            .plan(
+            .plan_at(
                 app,
                 &p.computer_name,
                 processor(all, &p.computer),
                 &entered,
                 &entry.answers(&p.answers),
+                p.opened.as_ref(),
             )
             .ok()
     });
@@ -425,19 +436,19 @@ pub(super) fn placed_entry(_: &Context, value: Value) -> Boxed<'_> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PutIn {
-    app: String,
-    computer: String,
+pub(super) struct PutIn {
+    pub(super) app: String,
+    pub(super) computer: String,
     /// What was entered, by the secret's name.
     #[serde(default)]
-    values: BTreeMap<String, String>,
+    pub(super) values: BTreeMap<String, String>,
     /// Yes or no, by the setting. One that is not said stays as it was.
     #[serde(default)]
-    answers: Answers,
+    pub(super) answers: Answers,
     /// The disk for each folder people bring things to; null: that computer's
     /// own. One that is not said stays as it was.
     #[serde(default)]
-    disks: Picked,
+    pub(super) disks: Picked,
 }
 
 /// What was entered as the lines the computer keeps, or what is wrong with
@@ -477,7 +488,7 @@ fn at_home(p: &AppPlaces, placing: &Placing) -> Option<String> {
 }
 
 /// What a person asked, as the record takes it; or why it cannot be.
-fn decide(
+pub(super) fn decide(
     PutIn {
         app,
         computer,
@@ -532,6 +543,8 @@ fn decide(
     let disks = to.pick(was, disks)?;
     // Said once, it stays so when the app itself says another later.
     let answers = entry.answers(&said);
+    // Its address stays at its computer: another one gets the app without.
+    let opened = had.as_ref().and_then(|p| p.opened.clone());
     let mut entered: Vec<String> = had
         .map(|p| p.entered.into_iter().collect())
         .unwrap_or_default();
@@ -554,7 +567,14 @@ fn decide(
         return Err(format!("{name} needs {what}. Enter it first."));
     }
     let plan = placing
-        .plan(&app, &k.name, k.processor(), &entered, &answers)
+        .plan_at(
+            &app,
+            &k.name,
+            k.processor(),
+            &entered,
+            &answers,
+            opened.as_ref(),
+        )
         .map_err(|why| why.join(" "))?;
     let on = Computer {
         id: computer,

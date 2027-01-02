@@ -5,6 +5,7 @@
 use super::super::*;
 use super::*;
 use hyper::Request;
+mod address;
 
 pub(super) const HOST: &str = "controller.invalid";
 pub(super) const ORIGIN: &str = "https://controller.invalid";

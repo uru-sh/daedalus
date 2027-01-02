@@ -42,6 +42,9 @@ pub mod talk {
     pub const ASK: &str = "ask";
     /// From the home: what this computer is to have (crate::list).
     pub const LIST: &str = "list";
+    /// From the home: the addresses that apps here have on the internet
+    /// (crate::address).
+    pub const ADDRESS: &str = "address";
     /// The same from a home of 0.50 or 0.51: one app (list/before.rs).
     pub const RUN: &str = "run";
 }

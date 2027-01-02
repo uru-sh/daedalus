@@ -44,7 +44,7 @@ pub use super::unix::{
     monotonic_usec, on_interrupt, own_uid, pid_alive, seal, serve_local, try_lock_exclusive,
     unseal, LocalSocket, Tree, CLAUDE_CLI_NAMES, CONFIG_ACCESS,
 };
-pub use facts::{cpu_name, hostname, memory_bytes, os_name, os_version};
+pub use facts::{cpu_name, hostname, local_name, memory_bytes, os_name, os_version};
 pub use here::{here, space_at};
 pub use launchd as svc;
 pub use net::primary_adapter;

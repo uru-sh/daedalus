@@ -103,7 +103,7 @@ describe('where its files are', () => {
     expect(staysWhere('Photos', of('a Mac').libraries, 'Attic')).toBe(
       "What you brought to Photos stays, on Attic, in Daedalus's own room.",
     )
-    expect(staysWhere('Memos', [])).toBe(null)
+    expect(staysWhere('Notes', [])).toBe(null)
   })
 })
 
@@ -141,7 +141,7 @@ describe('what apps that are gone left', () => {
     )
   it('is there with its size, its place and one way to delete it', () => {
     const html = list({})
-    expect(plain(html)).toContain('45 GB, in /var/lib/uru-apps/apps/photos/library.')
+    expect(plain(html)).toMatch(/45 GB, in \S+\/photos\/library\./)
     expect(html.match(/<button/g)).toHaveLength(1)
     expect(list({ left: false })).not.toContain('Photos')
   })

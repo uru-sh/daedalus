@@ -142,9 +142,9 @@ fn asks_for(head: &Head, named: Named) -> Option<No> {
             let ip = name.trim_start_matches('[').trim_end_matches(']');
             let name = name.to_ascii_lowercase();
             let own = computer.to_ascii_lowercase();
+            let bare = |n: &str| n.strip_suffix(".local").unwrap_or(n).to_owned();
             // An address in numbers is nobody's to turn elsewhere.
-            ip.parse::<IpAddr>().is_ok()
-                || (!own.is_empty() && name.strip_suffix(".local").unwrap_or(&name) == own)
+            ip.parse::<IpAddr>().is_ok() || (!own.is_empty() && bare(&name) == bare(&own))
         }
         Named::Public { name } => text.eq_ignore_ascii_case(name),
     };

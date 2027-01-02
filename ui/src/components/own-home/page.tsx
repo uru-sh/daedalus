@@ -5,6 +5,8 @@ import { cn } from '../../lib/cn'
 import { FirstPage } from '../../look/access/first'
 import { either, LOOK } from '../../look/on'
 import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
+import { AddressRow } from '../address/row'
+import { type Has, useAddresses } from '../address/use-addresses'
 import { LINE, Meet, useMeeting } from '../device/manage/meet'
 import { ItsFiles } from '../files/its-files'
 import { FIRST, LeftBehind } from '../files/left'
@@ -36,6 +38,7 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
     () => true,
   )
   const { m, set } = useMeeting(true)
+  const has = useAddresses()
   // A server is looked at from another computer.
   const here = home.server ? home.computer : home.mac ? 'this Mac' : 'this computer'
   const Page = home.server ? 'div' : 'main'
@@ -49,7 +52,7 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
         {stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{stops}</p>}
         <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
           {home.apps.map((app) => (
-            <AppRow key={app.id} app={app} home={home} above={stops} onTold={setTold} />
+            <AppRow key={app.id} app={app} home={home} above={stops} has={has} onTold={setTold} />
           ))}
         </ul>
       </Part>
@@ -94,7 +97,7 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
 
       {HAS_SESSION && !home.server && (
         <Part title="Your other computers">
-          <Elsewhere home={home} />
+          <Elsewhere home={home} has={has} />
         </Part>
       )}
     </>
@@ -164,12 +167,14 @@ function AppRow({
   app,
   home,
   above,
+  has,
   onTold,
 }: {
   app: HomeApp
   home: OwnHome
   /** Said once over all of them. */
   above: string | null
+  has: Has
   onTold: (h: OwnHome) => void
 }) {
   const { run, busy, error } = useAction()
@@ -255,6 +260,7 @@ function AppRow({
           </p>
         )}
         {error !== null && <p className={`${ERROR_NOTE} mt-2`}>{error}</p>}
+        <AddressRow has={has} app={app.id} name={app.name} className="mt-2" />
       </div>
       {address !== null ? (
         <Button asChild variant={either('default', alone ? 'default' : 'outline')}>

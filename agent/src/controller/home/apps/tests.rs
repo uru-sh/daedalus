@@ -1,6 +1,7 @@
 use super::*;
 use crate::node::containers::tested::on;
 use crate::node::containers::AppsMemory;
+use daedalus_plan::document::Who;
 
 /// Two of the ones every home offers and the list knows, whichever they are, each
 /// of one part, in the order of a set. None in a tree whose folders were taken out.
@@ -35,7 +36,7 @@ fn of(ids: &BTreeSet<String>, list: &List) -> Chosen<'static> {
 fn an_app_gets_what_the_list_says_then() {
     let Some([one, _]) = two() else { return };
     let of = |list: &List| {
-        let plan = plan("Etc/UTC".into(), &of(&[one.into()].into(), list)).unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&[one.into()].into(), list), None).unwrap();
         let run = plan.apps[one].runs.values().next().unwrap().image.clone();
         let architecture = architecture(&this_computer());
         let images = known(one)
@@ -65,7 +66,7 @@ fn an_app_the_list_lost_stops_no_other() {
     let mut list = List::clone(&tested::list());
     list.things.remove(&lost);
     let its = of(&[lost, other.clone()].into(), &list);
-    let plan = plan("Etc/UTC".into(), &its).unwrap();
+    let plan = plan("Etc/UTC".into(), &its, None).unwrap();
     assert_eq!(plan.apps.into_keys().collect::<Vec<_>>(), [other]);
 }
 
@@ -99,7 +100,7 @@ fn the_apps_of_a_home_of_0_51_keep_their_data_and_their_names() {
     // One that has no folder any more has no plan.
     for (id, mut had) in had.into_iter().filter(|(id, _)| known(id).is_some()) {
         let set = [id.clone()].into();
-        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list())).unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list()), None).unwrap();
         let mut now = serde_json::to_value(&plan.apps[&id]).unwrap();
         for (_, run) in now["runs"].as_object_mut().unwrap() {
             run["image"] = "".into();
@@ -137,7 +138,7 @@ fn each_app_and_all_of_them_have_a_plan() {
     let mut sets: Vec<BTreeSet<String>> = ids.iter().map(|i| [i.clone()].into()).collect();
     sets.push(ids.iter().cloned().collect());
     for set in sets {
-        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list())).unwrap();
+        let plan = plan("Etc/UTC".into(), &of(&set, &tested::list()), None).unwrap();
         assert_eq!(plan.apps.keys().cloned().collect::<BTreeSet<_>>(), set);
         for (id, app) in &plan.apps {
             // It works alone: nothing it asks of a server, no secret but one
@@ -325,6 +326,38 @@ fn each_app_can_go_to_another_computer() {
     }
 }
 
+/// An address is in the plan of its app, on the first computer as on another, and
+/// an app that is offered one always gets a plan with it.
+#[test]
+fn an_app_with_an_address_is_open_to_its_key_by_its_own_computer() {
+    let dir = std::env::temp_dir().join(format!("first-apps-{}", crate::util::mint_id()));
+    let homes = crate::controller::homes::Homes::new(&dir, crate::controller::homes::plainly);
+    let all = placing(&Places::open(&dir, homes, |_| Ok(None))).unwrap();
+    let address = Opened {
+        name: "it.example.com".into(),
+        domain: "example.com".into(),
+    };
+    let opens = can().filter(|s| for_an_address(&s.id).unwrap().1);
+    let opens: Vec<_> = opens.collect();
+    assert!(!opens.is_empty());
+    for s in opens {
+        let id = s.id.as_str();
+        let its = chosen(std::iter::once((s, no())), &tested::list());
+        let here = plan("Etc/UTC".into(), &its, Some(&address)).unwrap();
+        let there = all.plan_at(id, "studio", None, &[], &no(), Some(&address));
+        for (plan, own) in [(here, MACHINE), (there.unwrap(), "studio")] {
+            let route = plan.apps[id].route.as_ref().unwrap();
+            assert_eq!(
+                (route.name.as_str(), route.who),
+                ("it.example.com", Who::Keyed),
+                "{id}"
+            );
+            let door = route.door.as_deref().unwrap_or(own);
+            assert_eq!(door, own, "{id}: by its own computer");
+        }
+    }
+}
+
 /// A folder that nothing here knows by name is one more app of the page: its
 /// words, its picture and its versions are its own.
 #[test]
@@ -343,7 +376,7 @@ fn an_unknown_folder_is_one_more_app() {
     );
     assert!(notes.does.starts_with("Keeps what you write"));
     let its = chosen(std::iter::once((notes, no())), &tested::list());
-    let plan = plan("Etc/UTC".into(), &its).unwrap();
+    let plan = plan("Etc/UTC".into(), &its, None).unwrap();
     let image = &plan.apps["notes"].runs["notes"].image;
     assert!(image.starts_with("docker.io/example/notes:1.4.0@sha256:"));
     // On a computer of the other kind it is that one's own build.
@@ -406,7 +439,7 @@ fn an_answer_says_which_parts_come_and_what_runs_says_what_was_answered() {
     let list = tested::list();
     for (answers, parts) in [(&yes, &["find", "pictures"][..]), (&no, &["pictures"])] {
         let its = chosen(std::iter::once((&s, answers.clone())), &list);
-        let plan = plan("Etc/UTC".into(), &its).unwrap();
+        let plan = plan("Etc/UTC".into(), &its, None).unwrap();
         assert_eq!(plan.apps["pictures"].runs.keys().collect::<Vec<_>>(), parts);
         assert!(plan.apps["pictures"].folders.contains_key("found"));
         let app = &runs(parts);
@@ -421,7 +454,7 @@ fn a_part_that_comes_later_is_of_the_same_version() {
     let (yes, no) = (s.asked().whole(|_| Some(true)), s.asked().none());
     let of = |s: &Starter, answers: &Answers, had: &BTreeMap<String, String>| {
         let its = chosen(std::iter::once((s, answers.clone())), &tested::list());
-        let mut plan = plan("Etc/UTC".into(), &its).unwrap();
+        let mut plan = plan("Etc/UTC".into(), &its, None).unwrap();
         s.stays(&mut plan, had, architecture(&this_computer()));
         crate::node::containers::images(&plan.apps["pictures"])
     };

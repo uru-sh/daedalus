@@ -1,6 +1,7 @@
 //! What the home opens on this computer's line: a visit to an app here
-//! (front/), a request to the models here (`talk::MODEL`, card 11.8), or its
-//! list of what is to run here (`talk::LIST`, node/list.rs).
+//! (front/), a request to the models here (`talk::MODEL`, card 11.8), its
+//! list of what is to run here (`talk::LIST`, node/list.rs), or a question about
+//! the addresses its apps have on the internet (`talk::ADDRESS`, address.rs).
 //!
 //! The models' way leads to this computer's own model server and nowhere
 //! else: the home names a kind of provider, never an address. The owner's
@@ -39,6 +40,7 @@ pub fn answer(shared: &Arc<Shared>, listed: impl Fn(Asked) + Send + Sync + 'stat
         match asked.about.talk.as_str() {
             talk::VISIT => front::heard(&shared.front, asked),
             talk::LIST | talk::RUN => listed(asked),
+            talk::ADDRESS => super::address::heard(&shared.front, asked),
             talk::MODEL => {
                 let port = lemonade_port(&shared.settings.policy().providers);
                 let at = SocketAddr::from(([127, 0, 0, 1], port));

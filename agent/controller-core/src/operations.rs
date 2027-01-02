@@ -35,6 +35,7 @@
 //! exports.
 use std::{collections::BTreeMap, sync::LazyLock};
 
+mod address;
 mod apps;
 mod builds;
 mod claude;
@@ -56,6 +57,7 @@ mod updates;
 include!(concat!(env!("OUT_DIR"), "/found.rs"));
 
 const DOMAINS: &[&[Action]] = &[
+    address::ACTIONS,
     apps::ACTIONS,
     builds::ACTIONS,
     claude::ACTIONS,

@@ -6,7 +6,14 @@ import { Check, Copy as CopyIcon, X } from './ui/signs'
 const SAYS = { no: 'Could not copy. Select it instead.', yes: 'Copied' } as const
 
 /** Copies the text it stands beside, and says for a moment how that went. */
-export function Copy({ text }: { text: string }) {
+export function Copy({
+  text,
+  name = text,
+}: {
+  text: string
+  /** What it is, where the text is a secret and stays out of the page. */
+  name?: string
+}) {
   const [went, setWent] = useState<'yes' | 'no' | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -19,7 +26,7 @@ export function Copy({ text }: { text: string }) {
     <Button
       size="icon-sm"
       variant="ghost"
-      aria-label={went === null ? `Copy ${text}` : SAYS[went]}
+      aria-label={went === null ? `Copy ${name}` : SAYS[went]}
       title={went === null ? 'Copy' : SAYS[went]}
       onClick={() =>
         void copyText(text).then(

@@ -5,9 +5,10 @@ OTHERS = ["198.41.127.1:7844", "172.64.128.1:443", "[2606:4700:cf1:1000::1]:7844
           "203.0.113.5:80", "[2001:db8:5::5]:80"]
 
 
-def internet(m):
-    """A home beside the computer, and an internet: with Cloudflare, as far as the
-    tunnel asks for it. A power cut takes them along."""
+def internet(m, account=""):
+    """A home beside the computer, and an internet with Cloudflare: as far as the
+    tunnel asks for it, or with an account and its pages (pretend.go). A power cut
+    takes them along."""
     m.succeed(
         "ip netns add out",
         "ip link add home type veth peer name eth0 netns out",
@@ -24,5 +25,5 @@ def internet(m):
                 f"ip route add {ip} via " + ("fd00:9::2" if ":" in ip else "10.9.0.2"),
             ]
         ],
-        f"systemd-run --unit=test-outside --collect ip netns exec out {PRETEND} outside",
+        f"systemd-run --unit=test-outside --collect ip netns exec out {PRETEND} outside {account}",
     )

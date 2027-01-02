@@ -2,6 +2,7 @@
 //! connection. No TCP bind, DNS, redirect following or write retries.
 mod access;
 pub(crate) mod activity;
+pub(crate) mod address;
 mod audit;
 mod before;
 mod boards;

@@ -1,5 +1,5 @@
 # The maker's own `cloudflared`, a pretend one that stands in its place
-# (pretend.go), and the note that lies beside either.
+# (pretend.go, cloud.go), and the note that lies beside either.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -18,8 +18,9 @@ let
       ''
         export HOME=$TMPDIR
         cp ${./pretend.go} main.go
-        go vet main.go
-        go build -o $out main.go
+        cp ${./cloud.go} cloud.go
+        go vet main.go cloud.go
+        go build -o $out main.go cloud.go
       '';
   # Beside the program lies which one it is (node/way_in/bring.rs): with
   # this the agent takes the one that is there, and asks nobody for it.

@@ -1,5 +1,4 @@
-# How the tests with an app on studio begin (put-app-vm.nix, real-life-vm.nix,
-# put-app-older-vm.nix), after the file that says which app it is: a home, a computer that
+# How the tests with an app on studio begin (put-app-vm.nix, real-life-vm.nix), after the file that says which app it is: a home, a computer that
 # joined it, and the app that a person put there.
 WHO = "uru-apps"
 APPS_HOME = "/var/lib/uru-apps/home"

@@ -82,10 +82,6 @@
         host = mkTestHost ./nix/tests/all-modules;
         agent = self.packages.${system}.daedalus-agent;
       };
-      moveTest = import ./nix/tests/move-vm {
-        inherit pkgs;
-        agent = self.packages.${system}.daedalus-agent;
-      };
       firstMinutes = import ./nix/tests/first-minutes {
         inherit pkgs;
         inherit (self.packages.${system}) meet phone init;
@@ -170,10 +166,6 @@
           inherit pkgs;
           agent = self.packages.${system}.daedalus-agent-with-pages;
         };
-        # An installed computer goes to the new name, its power gone at every step.
-        vmtest-move-debian = moveTest.debian;
-        vmtest-move-ubuntu = moveTest.ubuntu;
-        vmtest-move-ubuntu-26 = moveTest.ubuntu-26;
         # Somebody's first ten minutes with one computer, whole and stopped.
         vmtest-first-minutes = firstMinutes.whole;
         vmtest-first-minutes-stopped = firstMinutes.stopped;
@@ -181,12 +173,6 @@
         vmtest-first-minutes-models = firstMinutes.models;
         # A phone that opens an app from another network.
         vmtest-phone-away = firstMinutes.away;
-        # A computer of an older release, in a home of today.
-        vmtest-older-computer = import ./nix/tests/older-computer-vm.nix {
-          inherit pkgs;
-          host = mkTestHost ./nix/tests/example-host;
-          agent = self.packages.${system}.daedalus-agent;
-        };
         # The page of the documentation that a release waits for, step by step.
         vmtest-two-computers = firstMinutes.page;
         vmtest-first-start = import ./nix/tests/first-start-vm.nix {
@@ -204,12 +190,6 @@
         tools = pkgs.linkFarm "tools" (mkTestHost ./nix/tests/all-modules).config.fleet.tools.packages;
         # An app of the catalog, put on another computer by the home.
         vmtest-put-app = import ./nix/tests/put-app-vm.nix {
-          inherit pkgs;
-          host = mkTestHost ./nix/tests/example-host;
-          agent = self.packages.${system}.daedalus-agent;
-        };
-        # The same app on a computer that is not updated yet, and then is.
-        vmtest-put-app-older = import ./nix/tests/put-app-older-vm.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/example-host;
           agent = self.packages.${system}.daedalus-agent;

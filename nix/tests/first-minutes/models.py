@@ -1,4 +1,4 @@
-# A home with no server uses the other computer's model (card 11.11): the chat
+# A home with no server uses the other computer's model: the chat
 # on the first computer, the model on the second, and everybody else refused.
 PICTURES = "/home/ana/pictures"
 

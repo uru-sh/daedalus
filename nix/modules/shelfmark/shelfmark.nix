@@ -1,5 +1,4 @@
-# shelfmark — book downloader (formerly calibre-web-automated-book-
-# downloader). A web UI that searches Anna's Archive and drops files into
+# shelfmark — book downloader. A web UI that searches Anna's Archive and drops files into
 # the ingest folder, where Calibre-Web-Automated (stacks/calibre-web)
 # auto-imports them into the library. The two never talk over the network:
 # the handoff is purely the shared <books>/ingest folder on disk.

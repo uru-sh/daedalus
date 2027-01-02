@@ -20,10 +20,9 @@ in
       contributions ? { },
     }:
     assert lib.assertMsg (!(network ? name || profile ? name)) "the exit ID is assigned once";
-    assert lib.assertMsg ((profile.ports or [ ]) == [ ]) "private exits cannot publish host ports";
     lib.mkMerge [
       (links (network // { inherit name; }))
       contributions
-      (implementation.mkSiteExit name (profile // { ports = [ ]; }))
+      (implementation.mkSiteExit name profile)
     ];
 }

@@ -29,18 +29,13 @@ let
   vpnEgress = lib.mapAttrsToList (
     _: v:
     removeAttrs v [
-      "bridged"
       "databaseLink"
       "bucketLink"
       "runtimeDrain"
       "proxyPorts"
-      "controlPort"
     ]
-    // lib.optionalAttrs (v.controlPort != null) { inherit (v) controlPort; }
     // {
       inherit (config.fleet.networkPlan.${v.container}.owns) tenants;
-    }
-    // lib.optionalAttrs v.bridged {
       controlEndpoint = {
         version = 2;
         transport = "bridge";

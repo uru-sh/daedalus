@@ -71,9 +71,9 @@ site_prev_dir() {
 
 # Keep what $SITE_DIR/$1 holds now, so site_restore can put it back.
 #
-# Every step runs as the operator (lib.sh's rule). This used to be root's
-# `install -o`, which copies by name and then chowns and chmods by name — each
-# of those a call a planted link could redirect. op_publish creates the file
+# Every step runs as the operator (lib.sh's rule). Never root's
+# `install -o`, which copies, chowns and chmods by name, each a call a planted
+# link could redirect. op_publish creates the file
 # already theirs, with the mode from the umask, through a temp and a rename.
 #
 # A caller records a file as written ONLY after this returned 0 for it. A

@@ -436,7 +436,7 @@ check "an awaiting entry may go again; with commits off it is staged, not commit
   '[ "$rc" -eq 0 ] && [ "$(git -C "$S" rev-parse HEAD)" = "$head1" ] && [ "$(git -C "$S" show :site/apps.json | jq -r ".apps | keys | join(\",\")")" = iris ]'
 
 # ── 15. site-file: the controller is the one writer of nodes.json, homes.json ─
-# Wave 6.3.3. The bytes are the real renderer's (the fixture the
+# The bytes are the real renderer's (the fixture the
 # controller-core parity test holds: the app's renderNodesFile, which the Rust
 # render matches byte for byte); git is real. Each case is one of the card's:
 # a concurrent policy commit, a pin update in between, a stale Apply and a
@@ -1042,7 +1042,7 @@ check "deploy-grant: an outage keeps the renamed account's own last grant, never
   'jq -e "[.grants[]|[.account,.accountId,.token]]==[[\"new-name\",13,\"kept-secret\"]]" "$T/names-kept/out/github.json" >/dev/null'
 
 # ── 16. the controller's Apply: its trailer, and its reconcile ─────────────
-# Wave 6.5.4 (agent controller/api/apply.rs): every Apply is an operation the
+# Every Apply (agent controller/api/apply.rs) is an operation the
 # controller planned. Its base and its id are the adapter's to check
 # (apply_run.rs); the commit step writes the operation as a trailer, and
 # apply-reconcile finds it again by that alone.

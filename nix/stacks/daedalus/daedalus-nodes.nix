@@ -112,7 +112,7 @@ in
     example = "https://litellm.example.org";
     description = ''
       Where the controller reaches the AI gateway (LiteLLM) for the model
-      sync it runs once it owns the machines (wave 6.3.4): the gateway's
+      sync it runs once it owns the machines: the gateway's
       published HTTPS origin, through traefik, never its bridge. Set by the
       module that runs the gateway. Unset: no gateway on this box, and the
       sync says so, as Node's does.

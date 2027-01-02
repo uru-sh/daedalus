@@ -27,8 +27,7 @@
 # and no cert in the path.
 #
 # The API key rides a value-less `-e` passthrough so it never appears in
-# podman's argv (/proc/<pid>/cmdline) — same trick as
-# pocket-id-cleanup-marker-repair.
+# podman's argv (/proc/<pid>/cmdline).
 
 set -euo pipefail
 

@@ -483,7 +483,7 @@ let
         )
       )
     );
-    # Setup the operator does by hand, in order (wave 6.6.6): each step says
+    # Setup the operator does by hand, in order: each step says
     # what to do, where (an https link, or a path on one of the module's own
     # services, resolved to its host at export), the plain values to enter,
     # and how it is known done: the vault file it returns (`slot`, under the

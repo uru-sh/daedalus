@@ -140,44 +140,6 @@ in
         # letting it ride in a batch whose revert it cannot survive.
         fleet.imageUpdates.pocket-id.ceremony = "every sign-in goes through it, and it cannot go back: the new version changes the database the first time it starts, so if something breaks the only way out is a newer version";
 
-        # Unwedges the scheduler's expired-data cleanup, which self-blocks on
-        # a stale marker encoding — see assets/repair-cleanup-marker.sql for
-        # the mechanism. Idempotent, so it stays harmless once repaired.
-        # Ordered before pocket-id (weakly: a failed repair must not be able
-        # to take SSO down with it) and run as the tenant role that owns the
-        # table, not the cluster superuser.
-        systemd.services.pocket-id-cleanup-marker-repair = {
-          description = "Repair pocket-id's francis_metadata last-cleanup marker";
-          before = [ "podman-pocket-id.service" ];
-          wantedBy = [ "podman-pocket-id.service" ];
-          after = [
-            "podman-${offers.database.run}.service"
-            "app-db-pocket_id-bootstrap.service"
-          ];
-          wants = [ "podman-${offers.database.run}.service" ];
-          path = [
-            pkgs.coreutils
-            pkgs.gnugrep
-            pkgs.podman
-          ];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            User = config.fleet.appsUser.user;
-            Environment = "XDG_RUNTIME_DIR=${config.fleet.appsUser.runtimeDir}";
-          };
-          # PGPASSWORD rides a value-less -e passthrough so the secret never
-          # sits in podman argv (/proc/<pid>/cmdline).
-          script = ''
-            set -eu
-            APP_PWD=$(grep '^POSTGRES_PASSWORD=' ${config.fleet.appDatabases.pocket_id.envFile} | head -1 | cut -d= -f2-)
-            [ -n "$APP_PWD" ] || { echo "empty POSTGRES_PASSWORD for pocket_id" >&2; exit 1; }
-            PGPASSWORD="$APP_PWD" podman exec -i -e PGPASSWORD pg \
-              psql -X -v ON_ERROR_STOP=1 -U pocket_id -d pocket_id \
-              < ${./assets/repair-cleanup-marker.sql}
-          '';
-        };
-
         fleet.sso.issuerUrl = "https://${hostname}";
 
         fleet.homeRuns = [ "pocket-id" ];

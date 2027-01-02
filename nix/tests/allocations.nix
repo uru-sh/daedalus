@@ -95,11 +95,10 @@ let
         third = sample;
       }
       {
-        "third.control".port = 8100;
         "third.exporter".port = 8101;
       };
   withLedger =
-    ledger: bridged:
+    ledger:
     let
       inherit
         (import ../platform/lib/gluetun-lib.nix {
@@ -108,7 +107,6 @@ let
           mkRootlessContainer = x: x;
           config.fleet = {
             allocations = ledger;
-            vpnEgress.third = { inherit bridged; };
             site.moduleVault = "/fixture";
           };
         })
@@ -120,40 +118,19 @@ let
       stateRoot = "/state/third";
       subject = "Third";
       runbookPath = "/fixture/runbook";
-      ports = [ ];
     };
-  fixture = withLedger site;
-  privateOnly = withLedger (
-    site
-    // {
-      bindings = { };
-      tcp = _: throw "private management must not allocate host ports";
-    }
-  ) true;
-  instance = fixture false;
-  target =
-    bridged: builtins.head (builtins.head (fixture bridged).fleet.prometheusScrapes).static_configs;
+  instance = withLedger site;
+  target = exit: builtins.head (builtins.head exit.fleet.prometheusScrapes).static_configs;
   containers = instance.virtualisation.oci-containers.containers;
   invalidExit = changes: rejects (withExits { third = sample // changes; } { });
 in
+assert !(containers.third ? ports);
 assert
-  containers.third.ports == [
-    "8100:8000"
-    "8101:8001"
-  ];
-assert (fixture true).virtualisation.oci-containers.containers.third.ports == [ ];
-assert (fixture true).fleet.vpnEgress.third.controlPort == null;
-assert privateOnly.virtualisation.oci-containers.containers.third.ports == [ ];
-assert privateOnly.fleet.vpnEgress.third.controlPort == null;
-assert
-  (builtins.head (builtins.head privateOnly.fleet.prometheusScrapes).static_configs).labels.instance
-  == "third:8001";
-assert target false == { targets = [ "host.containers.internal:8101" ]; };
-assert
-  target true == {
+  target instance == {
     targets = [ "third:8001" ];
     labels.instance = "host.containers.internal:8101";
   };
+assert (target (withLedger (site // { bindings = { }; }))).labels.instance == "third:8001";
 assert containers.third-exporter.join == "third";
 assert !(containers.third.environment ? FIREWALL_OUTBOUND_SUBNETS);
 assert instance.sops.secrets.third-wg0.sopsFile == "/fixture/third/wg0.conf.sops";

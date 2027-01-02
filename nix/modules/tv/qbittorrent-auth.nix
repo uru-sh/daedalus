@@ -1,10 +1,10 @@
 # qBittorrent's WebUI authentication, converged through its own API.
 #
 # qBittorrent can skip its login for two kinds of caller: those on
-# localhost, and those in a "subnet whitelist". The whitelist used to hold
-# every private range, which let any LAN device, and traefik's /api bypass
-# with it, read and drive qBittorrent without a password. What is declared
-# now, and why each grant exists:
+# localhost, and those in a "subnet whitelist". Every private range in
+# the whitelist would let any LAN device, and traefik's /api bypass with it,
+# read and drive qBittorrent without a password. What is declared, and why
+# each grant exists:
 #
 #   bypass_local_auth = true
 #     The callers on 127.0.0.1 are the tenants of gluetun's netns. One of

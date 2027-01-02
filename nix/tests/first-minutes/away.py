@@ -1,4 +1,4 @@
-# A phone opens an app at home from another network (card 18.3). The home has no
+# A phone opens an app at home from another network. The home has no
 # domain, no tunnel and no way in from outside; once the phone's Wi-Fi is off, only
 # the meeting server is on both networks, and it passes nothing on but its relay.
 APP = "metube"

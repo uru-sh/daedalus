@@ -1,4 +1,4 @@
-# The deploy reader's switch and what it reads with (wave 6.8.2). The reader
+# The deploy reader's switch and what it reads with. The reader
 # itself (agent/edge/src/deploy.rs, container `daedalus-deploy-reader`) is in
 # controller.nix beside the other sealed readers; here are its two
 # credentials, each the reader's alone:

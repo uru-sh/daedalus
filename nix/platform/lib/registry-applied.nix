@@ -8,8 +8,5 @@ doc: {
       "build"
       "variables"
     ])
-    // {
-      sourceMode = app.sourceMode or "registry";
-    }
   ) doc.apps;
 }

@@ -1,11 +1,8 @@
-# Shared with the deploy and Node tests. Converting the registry must leave
-# all effective Nix settings unchanged, including authored array ordering.
+# Shared with the deploy tests.
 { lib }:
 let
   read = import ../../platform/lib/registry-document-lib.nix { inherit lib; };
   text = builtins.readFile ../../../agent/deploy/fixtures/desired.json;
-  applied = import ../../platform/lib/registry-applied.nix;
-  managed = (read text).apps.demo;
   pin = builtins.hashString "sha256" "blue";
   clientText = builtins.replaceStrings [ "COLOR" ] [ "CLIENT_TOKEN" ] text;
   clientAllowed =
@@ -15,28 +12,9 @@ let
     in
     (builtins.tryEval (checked input)).success;
   policy.demo.CLIENT_TOKEN = pin;
-  legacy = builtins.removeAttrs managed [
-    "build"
-    "sourceMode"
-    "variables"
-  ];
-  inherit (import ../../platform/lib/registry-lib.nix { inherit lib; }) mkApp;
   refuses =
     old: new: !(builtins.tryEval (read (builtins.replaceStrings [ old ] [ new ] text))).success;
 in
-assert
-  applied {
-    schemaVersion = 2;
-    apps.demo = legacy;
-  } == applied (read text);
-assert
-  applied {
-    schemaVersion = 2;
-    apps.demo = legacy // {
-      stage = "changed";
-    };
-  } != applied (read text);
-assert mkApp legacy == mkApp managed;
 assert (read (builtins.readFile ../../../example-host/site/apps.json)).schemaVersion == 2;
 assert refuses "\"managedBy\":\"daedalus\",\"version\":1," "";
 assert refuses "buildPublish" "unknownField";

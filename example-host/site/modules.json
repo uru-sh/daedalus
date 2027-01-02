@@ -17,7 +17,8 @@
       "settings": {
         "allowedSubjects": [
           "00000000-0000-0000-0000-000000000000"
-        ]
+        ],
+        "label": "uptime"
       }
     },
     "healthchecks": {

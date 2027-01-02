@@ -43,8 +43,8 @@ for app in $APPS; do
   # runs as the operator.
   #
   # Through write_json_atomic, which publishes as the operator: $OUT_DIR is
-  # theirs, and root's old temp-then-chown-then-chmod was three by-name calls
-  # a planted link could redirect (host/lib.sh). The env is held in memory in
+  # theirs, and a chown or chmod by name as root is one a planted link
+  # could redirect (host/lib.sh). The env is held in memory in
   # between rather than in a root temp file, and the newline `$(...)` strips
   # is put back so the published bytes are what podman printed.
   if env_json="$(podman_ inspect "$cname" --format '{{json .Config.Env}}' 2>/dev/null)" &&

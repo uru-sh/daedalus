@@ -1,43 +1,51 @@
-{
-  "_generated": "GENERATED FILE — do not edit by hand. This is the Nix-facing contract of the daedalus app registry (stacks/daedalus). The authoritative copy lives in daedalus’s `apps` table; this file is exported from it by the Apply flow, committed, and read by declarations.nix. Editing it here will be overwritten on the next Apply, and daedalus will show the app as drifted until then.",
-  "_why": "Nix eval is pure and a flake only sees git-tracked files, so nixos-rebuild cannot query Postgres. Exporting to a committed file is what keeps `the repo IS the system` true: a fresh checkout rebuilds this exact box with no database in the loop.",
-  "schemaVersion": 2,
+{"managedBy":"daedalus","version":1,
   "apps": {
     "example": {
-      "stage": "lab",
+      "auth": {
+        "healthPath": "/healthz",
+        "mode": "proxy"
+      },
       "awaitingImage": true,
-      "postgres": true,
-      "objectStorage": false,
-      "litellm": false,
-      "prometheus": false,
-      "mail": false,
+      "build": {
+        "buildOnBox": false,
+        "buildPublish": "live",
+        "buildStrategy": "auto",
+        "railpackEnv": {}
+      },
       "deploy": {
         "enable": true
       },
-      "image": null,
-      "hostname": null,
       "egress": null,
       "env": [
         {
           "key": "EXAMPLE_FLAG",
-          "value": "on",
-          "note": "a documented variable"
+          "note": "a documented variable",
+          "value": "on"
         }
       ],
-      "tasks": [],
-      "auth": {
-        "mode": "proxy",
-        "healthPath": "/healthz"
-      },
+      "hostname": null,
+      "image": null,
+      "litellm": false,
+      "mail": false,
+      "notes": {},
+      "objectStorage": false,
+      "postgres": true,
       "presentation": {
         "description": "A documentation app: every field of an entry, once."
       },
+      "prometheus": false,
       "resources": {
         "cpus": null,
         "memoryMb": null,
         "pids": null
       },
-      "notes": {}
+      "sourceMode": "registry",
+      "stage": "lab",
+      "tasks": [],
+      "variables": {
+        "optionalBundle": "vault/apps/example-env.sops"
+      }
     }
-  }
+  },
+  "schemaVersion": 2
 }

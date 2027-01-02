@@ -84,7 +84,7 @@ let
   # Local builds (mkLocalImage) and the registry-loop apps carry no digest and
   # fall out of the match; a local build's BASE is a `fleet.manualPins` entry.
   #
-  # Managed pins carry their owner file. Legacy Nix pins can interpolate
+  # Managed pins carry their owner file. A pin written in Nix can interpolate
   # the tag, so the updater still locates those by their literal digest.
   imagePins = lib.filterAttrs (_: v: v != null) (
     lib.mapAttrs (_: c: parsePin c.image) config.virtualisation.oci-containers.containers

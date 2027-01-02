@@ -1,5 +1,4 @@
-# The managed envelope adds deploy settings beside the unchanged v2 Nix
-# projection. Validate even the waiting entries, which mkApp never sees.
+# site/apps.json, as the deploy platform writes it. Validate even the waiting entries, which mkApp never sees.
 # Names of encrypted bundles are references, never data or arbitrary paths.
 {
   lib,
@@ -187,16 +186,7 @@ let
     + pretty "  " doc.apps
     + ",\n  \"schemaVersion\": 2\n}\n";
 in
-if !(doc ? managedBy || doc ? version) then
-  if
-    (doc.schemaVersion or null) == 2
-    && isAttrs (doc.apps or null)
-    && all (a: isAttrs a && !(a ? build || a ? variables)) (builtins.attrValues doc.apps)
-  then
-    doc
-  else
-    throw "site/apps.json: unsupported legacy registry"
-else if
+if
   !(
     exact [ "managedBy" "version" "schemaVersion" "apps" ] doc
     && doc.managedBy == "daedalus"

@@ -1,5 +1,5 @@
-# Accounts: a credential in the vault, and what uses it (Settings › Accounts,
-# wave 6.6.4). Cloudflare, GitHub and Vercel are not modules: no switch
+# Accounts: a credential in the vault, and what uses it (Settings › Accounts).
+# Cloudflare, GitHub and Vercel are not modules: no switch
 # turns one on. An account names its vault entries; what uses it is read from
 # provenance, never declared twice: every module or stack whose file defines
 # one of those secrets or templates (its restart list, its owner), where that

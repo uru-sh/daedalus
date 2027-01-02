@@ -1,4 +1,4 @@
-# "Run Memos on studio" (Daedalus 1.0 card 11.6), for real, between two
+# "Run Memos on studio", for real, between two
 # computers: a home, whose controller is the example host's own unit over
 # empty folders, and `studio`, any Linux with the agent. A person signs in at
 # the home, lets the computer in and puts an app of the catalog on it, one
@@ -15,13 +15,10 @@
   pkgs,
   host,
   agent,
-  # real-life-vm.nix and put-app-older-vm.nix begin the same way: its name, what it asks, and what
-  # studio has more.
+  # real-life-vm.nix begins the same way: its name, what it asks, and what studio
+  # has more.
   name ? "put-app",
   asks ? ./put-app-vm.py,
-  # Which app it is, and what it is made of.
-  app ? ./memos-on-studio.py,
-  images ? null,
   more ? {
     studio = { };
   },
@@ -62,11 +59,7 @@ let
   inherit (host) config;
   machines = import ./machines-vm.nix { inherit pkgs config agent; };
 in
-# The other test of an app with a database takes its image from here.
-{
-  inherit database;
-}
-// pkgs.testers.runNixOSTest {
+pkgs.testers.runNixOSTest {
   inherit name;
   skipTypeCheck = true;
   skipLint = true;
@@ -107,15 +100,10 @@ in
           Restart = "on-failure";
           RestartSec = "1s";
           Environment = "HOME=/root";
-          ExecStart = map (i: "${pkgs.skopeo}/bin/${i.push}") (
-            if images != null then
-              images image
-            else
-              [
-                memos
-                database
-              ]
-          );
+          ExecStart = map (i: "${pkgs.skopeo}/bin/${i.push}") [
+            memos
+            database
+          ];
         };
       };
     };
@@ -131,7 +119,7 @@ in
     )
     + builtins.readFile ./home-and-studio.py
     + "\n\n"
-    + builtins.readFile app
+    + builtins.readFile ./memos-on-studio.py
     + "\n\n"
     + builtins.readFile ./app-on-studio.py
     + "\n\n"

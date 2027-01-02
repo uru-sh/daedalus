@@ -78,7 +78,7 @@ variable NOTE
 SAYS
 ! bash -euo pipefail "$root/start" >"$root/said" 2>&1 || fail "a variable with two lines was written"
 [ ! -e "$out/env" ] || fail "it left a file of variables"
-# One that was made here under another name, before its app was a folder.
+# One that was made here under another name.
 printf "POSTGRES_PASSWORD=x=1\n" >"$key"
 {
   echo "VALUES=$out"

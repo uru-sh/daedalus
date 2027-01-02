@@ -1,4 +1,4 @@
-# The Actions tabs as tab inputs (wave 6.2.2): `actions.runs.github`,
+# The Actions tabs as tab inputs: `actions.runs.github`,
 # `actions.workflows.github` and `actions.minutes.github`
 # (agent/src/service/web/daily/inputs/actions.rs), read by the feed reader
 # (agent/edge/src/feed/live/actions.rs) with a grant of their own.

@@ -65,7 +65,7 @@ let
   # declared) and rewrites the env files, so a rebuild never rotates.
   #
   # A value in a middleware is a value the API prints
-  # (/api/http/middlewares), which is why the API is no longer served to
+  # (/api/http/middlewares), which is why the API is not served to
   # every bridge member (apiReaders below).
   envName = n: lib.toUpper (lib.replaceStrings [ "-" ] [ "_" ] n);
   proofApps = lib.filterAttrs (_: w: w.proxyProof) cfg.webApps;
@@ -247,22 +247,10 @@ in
         the `traefik` entrypoint (:8080, bridge-only). Everyone else gets a
         403 there; /metrics on the same port stays open to its scraper. The
         API prints every middleware's configuration, `proxyProof` secrets
-        included, so it is no longer served to whatever shares a bridge with
+        included, so it is not served to whatever shares a bridge with
         traefik. Pin the reader's bridge subnet (`fleet.bridgeSubnets`) and
         name it here. The dashboard's own route (Pocket ID-gated) is
         unaffected.
-      '';
-    };
-
-    routeServices = lib.mkOption {
-      type = lib.types.attrsOf lib.types.str;
-      readOnly = true;
-      default = lib.mapAttrs routeService config.fleet.traefikRoutes;
-      defaultText = lib.literalMD "each route's `service`, or `<route>-svc`, the service its file defines";
-      description = ''
-        The traefik service each `fleet.traefikRoutes.<name>` router sends
-        to (a webApp's route is named after it): what a hand-written router
-        in `fleet.traefikRawRules` names to reach the same upstream.
       '';
     };
 

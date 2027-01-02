@@ -131,8 +131,8 @@ let
   workspacesFile = "/run/daedalus-workspaces/workspaces.json";
   projectsRoot = "${op.home}/projects";
 
-  # The workspaces switched off on System › T3 Code (site.json
-  # `modules.hiddenProjects.t3code`): one root per line, never added, and
+  # The workspaces switched off on System › T3 Code (its
+  # `hiddenProjects` in site/modules.json): one root per line, never added, and
   # removed from T3 while they hold no thread.
   hiddenFile = pkgs.writeText "t3code-hidden-projects" (
     lib.concatLines (config.fleet.site.hiddenProjects.t3code or [ ])

@@ -20,10 +20,6 @@ rec {
   workspaceIconsDir = "${config.fleet.stateRoot}/apps/daedalus/workspace-icons";
   boardsDir = "${config.fleet.stateRoot}/apps/daedalus/boards";
 
-  # Where the container dropped requests for root before the root helper:
-  # emptied once, as the operator (daedalus-verbs.nix).
-  retiredApplyDir = "${config.fleet.stateRoot}/apps/daedalus/apply";
-
   # ── the agents' scripts ─────────────────────────────────────────────────
   #
   # Every host agent is ONE shell script: the variables nix hands it, then

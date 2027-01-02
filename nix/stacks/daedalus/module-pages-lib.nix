@@ -1,4 +1,4 @@
-# The module pages this box's UI is built with (D19, wave 6.6.3), by module
+# The module pages this box's UI is built with, by module
 # id: the engine's in nix/modules/<id>/page/, `code/page/` in a folder with an
 # app.json (or nix/stacks/<id>/page/), the
 # host's in its config's modules/<id>/page/ (fleet.daedalus.modulePages, from

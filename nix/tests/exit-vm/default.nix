@@ -57,14 +57,6 @@ let
         address = "10.1.1.3";
         port = 8080;
       }
-      {
-        address = "169.254.1.2";
-        port = 5433;
-      }
-      {
-        address = "169.254.1.2";
-        port = 3900;
-      }
     ];
     tenants = [
       "client"
@@ -119,7 +111,6 @@ pkgs.testers.runNixOSTest {
     environment.systemPackages = [
       pkgs.wireguard-tools
       pkgs.nftables
-      pkgs.curl
     ];
     systemd.services.fixture = {
       wantedBy = [ "multi-user.target" ];
@@ -151,10 +142,6 @@ pkgs.testers.runNixOSTest {
         } > /home/alice/wg0.conf
         chown alice /home/alice/wg0.conf
         ${pkgs.dnsmasq}/bin/dnsmasq --log-queries --log-facility=/run/mock/queries --no-resolv --no-hosts --bind-interfaces --interface=vpn --except-interface=lo --address=/fixture.example.org/198.51.100.1 --user=nobody --group=nogroup
-        mkdir /run/storage
-        echo storage > /run/storage/ok
-        ${pkgs.busybox}/bin/httpd -h /run/storage -p 5433
-        ${pkgs.busybox}/bin/httpd -h /run/storage -p 3900
         exec ${pkgs.python3}/bin/python3 ${echoSource}
       '';
     };

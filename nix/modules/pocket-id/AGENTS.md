@@ -42,10 +42,3 @@ declares the apps that use it (`fleet.ssoClients`) and keeps them the same in Po
 - Not used, though this version offers it: `PATCH` instead of `PUT` in the sync, a scoped key for
   the control plane, metrics (`OTEL_METRICS_EXPORTER=prometheus`, port 9464), sign-out sent to
   the apps, the audit log sent to Loki. Take them with the next change to the part they touch.
-
-## Hacks
-
-- `pocket-id-cleanup-marker-repair` rewrites one value in the database before each start. A past
-  version changed how it writes a date and did not convert the old one, so the cleaning of
-  expired data stopped. It does nothing to a healthy database. It can go when no database from
-  before that change will be restored.

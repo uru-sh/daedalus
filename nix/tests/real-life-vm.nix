@@ -1,4 +1,4 @@
-# A computer in real life (Daedalus 1.0 card 10.10), for real: Memos with its
+# A computer in real life, for real: Memos with its
 # database runs on `studio`, put there by a home (put-app-vm.nix). Each part of
 # both is killed, an app keeps crashing, both disks of studio are really full,
 # it sleeps through nine hours and wakes up on another network, and the power

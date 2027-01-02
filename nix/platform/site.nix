@@ -89,52 +89,16 @@ let
         gone = { };
       };
 
-  # site.json `modules.enabled` — the switches the control plane flips.
-  #
-  # An object, id → bool, holding ONLY the modules the operator moved from
-  # their page ("Switch off" on a service's page, the catalog, or Settings ›
-  # Infrastructure): a module the document does not name keeps whatever the
-  # host's own files say, so an old document changes nothing. A named id becomes a definition
-  # of `fleet.modules.<id>.enable` at priority 60 — stronger than the plain
-  # definition in `modules.json`, host Nix or a stack default,
-  # weaker than a `mkForce` a host writes on purpose. Refused at eval: a structural module
-  # switched off (below). An id with no folder here is told and passed over.
-  siteSwitches = (siteDoc.modules or { }).enabled or { };
-  declaredSwitches = builtins.attrNames options.fleet.modules;
-  knownSwitches = lib.filterAttrs (id: _: builtins.elem id declaredSwitches) siteSwitches;
   # On in the site, and its folder is not here: its data stays, and whoever had
   # it on is told. The rest of the home goes on.
-  gone = lib.attrNames (
-    lib.filterAttrs (_: on: on) (policy.gone // removeAttrs siteSwitches declaredSwitches)
-  );
-  structuralOff = builtins.attrNames (
-    lib.filterAttrs (id: on: !on && builtins.elem id cfg.structuralModules) knownSwitches
-  );
+  gone = lib.attrNames (lib.filterAttrs (_: on: on) policy.gone);
 
-  # site.json `modules.web` — where a module's published hostnames answer
-  # and whether the tunnel carries them: the two facts a service's page
-  # lets the operator move beside its switch (the cog on the page, in the
-  # catalog, or on Settings › Infrastructure). Keyed by the webApp's name, `fleet.webApps.<name>`,
-  # holding only what the operator set. `label` is the one label under the
-  # base domain — the hostname becomes `<label>.<baseDomain>`, never a full
-  # hostname in the document, because one label is all the wildcard
-  # certificate matches and the control plane already validates it as such.
-  # `public` is `exposeRemotely`. Each present, non-null field becomes a
-  # definition at priority 60, like a switch: stronger than a module's own
-  # hostname (`hc.` for healthchecks, `status.` for gatus) or its policy's
-  # default, weaker than a host's mkForce. A name this host publishes
-  # nothing under is refused by the assertion below, by name; the stray
-  # entry would also trip publishing.nix's one-upstream assertion.
-  siteWeb = (siteDoc.modules or { }).web or { };
-
-  # The same three choices in their own place since wave 6.5.5: a module's
-  # settings in modules.json (modules-lib.nix `platform`). `players` and
-  # `hiddenProjects` are the module's roster and hidden list, `label` the
-  # label of the hostname it publishes under its own id. site.json, while it
-  # names one, still wins: the control plane writes an edit there until its
-  # writer moves, and a value the operator never moved stays in modules.json.
-  inherit (policy) platform;
-  baseOf = key: lib.mapAttrs (_: s: s.${key}) (lib.filterAttrs (_: s: s ? ${key}) platform);
+  # Three settings of a module that the platform reads itself (modules-lib.nix
+  # `platform`). `players` and `hiddenProjects` are the module's roster and
+  # hidden list. `label` is the one label under the base domain of the hostname
+  # it publishes under its own id: one label is all the wildcard certificate
+  # matches. Priority 60: over a module's own hostname, under a host's mkForce.
+  baseOf = key: lib.mapAttrs (_: s: s.${key}) (lib.filterAttrs (_: s: s ? ${key}) policy.platform);
   # What the site says of an app that does not run here waits for it.
   waits =
     id:
@@ -142,41 +106,7 @@ let
     ||
       (options.fleet.modules ? ${id}.settings && lib.isOption options.fleet.modules.${id}.settings)
       && !(cfg.planned ? ${id});
-  webAll = lib.filterAttrs (id: _: !waits id) (
-    siteWeb
-    // lib.mapAttrs (
-      id: label:
-      let
-        w = siteWeb.${id} or { };
-      in
-      w // lib.optionalAttrs (w.label or null == null) { inherit label; }
-    ) (baseOf "label")
-  );
-  webOverride =
-    w:
-    lib.optionalAttrs (w.label or null != null) {
-      hostname = lib.mkOverride 60 "${w.label}.${cfg.baseDomain}";
-    }
-    // lib.optionalAttrs (w.public or null != null) { exposeRemotely = lib.mkOverride 60 w.public; };
-  # site.json `modules.players` — who may join a game server, moved from its
-  # page. Keyed by module id, each a list of accounts: the name as the
-  # vendor spells it, the vendor's id for it, and whether it runs commands.
-  # The control plane resolves both from the vendor before it writes one, so
-  # a stack can admit by id and never looks a name up at start. Unlike
-  # `enabled` and `web` this is not an override of anything: a stack that
-  # reads it takes it as its whole roster. An id no imported module declares
-  # is refused below, like a switch.
-  legacyPlayers = (siteDoc.modules or { }).players or { };
-  unknownPlayers = builtins.attrNames (removeAttrs legacyPlayers declaredSwitches);
-  sitePlayers = baseOf "players" // legacyPlayers;
-
-  # site.json `modules.hiddenProjects` — the projects a coding-agent server
-  # keeps out of its list, switched from its page. Keyed by module id, each a
-  # list of workspace roots; every other project stays shown. An id no
-  # imported module declares is refused below, like a roster.
-  legacyHidden = (siteDoc.modules or { }).hiddenProjects or { };
-  unknownHidden = builtins.attrNames (removeAttrs legacyHidden declaredSwitches);
-  siteHidden = baseOf "hiddenProjects" // legacyHidden;
+  labels = lib.filterAttrs (id: _: !waits id) (baseOf "label");
 
   unknownWeb = builtins.attrNames (
     lib.filterAttrs (
@@ -185,7 +115,7 @@ let
         w = cfg.webApps.${n};
       in
       w.serviceName == null && w.serviceUrl == null && w.traefikService == null
-    ) webAll
+    ) labels
   );
 
   same = name: a: b: {
@@ -198,9 +128,8 @@ in
     httpSelections = lib.mkOption {
       readOnly = true;
       type = lib.types.raw;
-      description = "Validated HTTP overrides with legacy reach precedence.";
+      description = "Validated HTTP overrides.";
       default = import ./lib/http-policy.nix { inherit lib; } {
-        legacy = siteWeb;
         overrides = cfg.allocations.overrides.http or { };
         entries = lib.mapAttrs (
           _: w:
@@ -213,7 +142,7 @@ in
       };
     };
     # The modules a running box cannot do without: the control plane refuses
-    # to switch these off from its pages, and site.json naming one off is an
+    # to switch these off from its pages, and modules.json naming one off is an
     # eval error. The engine's default is its own spine — the proxy every
     # hostname rides, the identity provider that gates the control plane,
     # the cluster, the resolver the box itself resolves through, the
@@ -228,7 +157,7 @@ in
     structuralModules = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Module ids the control plane must not switch off; site.json switching one off fails evaluation. The engine defines its spine; a host appends its own.";
+      description = "Module ids the control plane must not switch off; modules.json switching one off fails evaluation. The engine defines its spine; a host appends its own.";
     };
 
     # Why each structural module stays on, in a sentence the control plane
@@ -246,16 +175,8 @@ in
         internal = true;
         readOnly = true;
         type = lib.types.attrsOf lib.types.str;
-        default = lib.mapAttrs (_: w: w.label) (lib.filterAttrs (_: w: w.label or null != null) webAll);
+        default = labels;
         description = "webApp name → the label the site chose for its hostname. A module that needs its hostname before `fleet.webApps` is known reads it here.";
-      };
-
-      public = lib.mkOption {
-        internal = true;
-        readOnly = true;
-        type = lib.types.attrsOf lib.types.bool;
-        default = lib.mapAttrs (_: w: w.public) (lib.filterAttrs (_: w: w.public or null != null) webAll);
-        description = "webApp name → whether the site opens it to the internet, where site.json says. What a plan reads: `fleet.webApps` comes after it.";
       };
 
       path = lib.mkOption {
@@ -277,7 +198,7 @@ in
       # Keep evaluation-only policy out of that path so moving a switch to
       # JSON cannot invalidate every secret manifest or snapshot unit. site.json
       # is evaluation-only too (platform/site.nix reads it from `source`): its
-      # edits rebuild only what they change (wave 6.5.5's identical-system proof).
+      # edits rebuild only what they change.
       runtimeSource = lib.mkOption {
         internal = true;
         readOnly = true;
@@ -374,10 +295,8 @@ in
         default = { };
         description = ''
           Who may join each game server, by module id: the module's
-          `settings.players` in modules.json, or site.json
-          `modules.players.<id>` while it names the id (the control plane
-          writes an edit from the server's page there). Defined from the site
-          files only; a host does not set it. A module absent here has no roster from the document; what it
+          `settings.players` in modules.json, from there only; a host does not
+          set it. A module absent here has no roster from the document; what it
           does then is its own choice.
         '';
       };
@@ -390,9 +309,8 @@ in
         description = ''
           The workspace roots a coding-agent server keeps out of its project
           list, by module id: the module's `settings.hiddenProjects` in
-          modules.json, or site.json `modules.hiddenProjects.<id>` while it
-          names the id. Every other project stays shown. Defined from the site
-          files only; a host does not set it.
+          modules.json, from there only; a host does not set it. Every other
+          project stays shown.
         '';
       };
     };
@@ -540,16 +458,9 @@ in
       # The sourced constants. Plain definitions, not mkDefault: there must be
       # exactly one place these are written, and it is the document.
       fleet = {
-        # The switches the document names, at a priority the host's own files
-        # yield to. Only declared ids reach a definition; the rest are the
-        # assertion below, which is why this cannot be an "option does not
-        # exist" crash.
-        modules = lib.mapAttrs (_: on: {
-          enable = lib.mkOverride 60 on;
-        }) knownSwitches;
-
-        # The hostnames and exposure the document moves (`modules.web`).
-        webApps = lib.mapAttrs (_: webOverride) webAll;
+        webApps = lib.mapAttrs (_: label: {
+          hostname = lib.mkOverride 60 "${label}.${cfg.baseDomain}";
+        }) labels;
 
         # The app registry, beside site.json.
         registry.file = cfg.site.source + "/apps.json";
@@ -561,9 +472,9 @@ in
             inherit (p) name uuid;
             op = p.op or false;
           })
-        ) sitePlayers;
+        ) (baseOf "players");
 
-        site.hiddenProjects = siteHidden;
+        site.hiddenProjects = baseOf "hiddenProjects";
 
         # The fields are picked by name (lib/nodes-lib.nix) so a key the
         # control plane adds later cannot fail the submodule's type check
@@ -655,8 +566,7 @@ in
       # Over the one an installer wrote in configuration.nix.
       time.timeZone = lib.mkOverride 90 siteDoc.identity.timezone;
 
-      # The document's refusals (ids and hostnames this host lacks, a
-      # structural module switched off), then belt and braces for what is NOT sourced: those must agree exactly, and
+      # The refusals, then belt and braces for what is NOT sourced: those must agree exactly, and
       # a stale copy fails the build rather than a page three days later.
       assertions =
         lib.mapAttrsToList (
@@ -673,20 +583,8 @@ in
         ) cfg.httpSelections
         ++ [
           {
-            assertion = structuralOff == [ ];
-            message = "site.json modules.enabled switches off structural modules: ${lib.concatStringsSep ", " structuralOff}. These are in fleet.structuralModules; a running box cannot do without them.";
-          }
-          {
-            assertion = unknownPlayers == [ ];
-            message = "site.json modules.players names modules this host does not import: ${lib.concatStringsSep ", " unknownPlayers}. Move the roster from a host that runs them, or remove the entries.";
-          }
-          {
-            assertion = unknownHidden == [ ];
-            message = "site.json modules.hiddenProjects names modules this host does not import: ${lib.concatStringsSep ", " unknownHidden}. Switch them from a host that runs them, or remove the entries.";
-          }
-          {
             assertion = unknownWeb == [ ];
-            message = "site.json modules.web or a modules.json label names hostnames this host does not publish: ${lib.concatStringsSep ", " unknownWeb}. Move them from a host that publishes them, or remove the entries.";
+            message = "site/modules.json has labels for hostnames this host does not publish: ${lib.concatStringsSep ", " unknownWeb}. Move them from a host that publishes them, or remove the entries.";
           }
           (same "hostname" siteDoc.identity.hostname config.networking.hostName)
           (same "owner" siteDoc.identity.owner cfg.github.owner)

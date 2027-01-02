@@ -20,9 +20,7 @@ let
   links =
     role:
     map (exit: "${exit}-${role}") (
-      lib.filter (
-        exit: vpnEgress ? ${exit} && vpnEgress.${exit}.bridged && roles.${role} vpnEgress.${exit}
-      ) exits
+      lib.filter (exit: vpnEgress ? ${exit} && roles.${role} vpnEgress.${exit}) exits
     );
   known = [
     "proxy"

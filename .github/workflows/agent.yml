@@ -299,9 +299,6 @@ jobs:
         run: |
           set -euo pipefail
           name="$(jq -r .release agent/names/names.json)"
-          files="$(gh release view --json assets --jq '.assets[].name')"
-          # Releases before 0.47.0 carry no name.
-          if ! grep -qx about.json <<<"$files"; then exit 0; fi
           last="$(gh release download --pattern about.json --output - | jq -r .release)"
           newest="$(printf '%s\n' "$last" "$name" | sort -V | tail -1)"
           if [ "$name" = "$last" ] || [ "$newest" != "$name" ]; then

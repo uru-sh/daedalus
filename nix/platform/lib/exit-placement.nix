@@ -69,7 +69,7 @@ let
             runOverride = byRun.${id} or null;
           }
       ) runs;
-      # Resolve first so preview and activation reject the same collisions.
+      # Resolve first so that a collision is refused.
       claims = lib.concatLists (
         lib.mapAttrsToList (
           id: run:
@@ -102,18 +102,4 @@ let
 in
 {
   inherit resolve;
-  preview =
-    before: after:
-    let
-      old = resolve before;
-      new = resolve after;
-      restart = lib.filter (id: old.${id}.exit != new.${id}.exit) (builtins.attrNames runs);
-    in
-    builtins.deepSeq [ old new ] {
-      inherit old new restart;
-      moves = lib.genAttrs restart (id: {
-        from = old.${id}.exit;
-        to = new.${id}.exit;
-      });
-    };
 }

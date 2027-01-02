@@ -82,10 +82,6 @@
         host = mkTestHost ./nix/tests/all-modules;
         agent = self.packages.${system}.daedalus-agent;
       };
-      moveTest = import ./nix/tests/move-vm {
-        inherit pkgs;
-        agent = self.packages.${system}.daedalus-agent;
-      };
       firstMinutes = import ./nix/tests/first-minutes {
         inherit pkgs;
         inherit (self.packages.${system}) meet phone init;
@@ -170,10 +166,6 @@
           inherit pkgs;
           agent = self.packages.${system}.daedalus-agent-with-pages;
         };
-        # An installed computer goes to the new name, its power gone at every step.
-        vmtest-move-debian = moveTest.debian;
-        vmtest-move-ubuntu = moveTest.ubuntu;
-        vmtest-move-ubuntu-26 = moveTest.ubuntu-26;
         # Somebody's first ten minutes with one computer, whole and stopped.
         vmtest-first-minutes = firstMinutes.whole;
         vmtest-first-minutes-stopped = firstMinutes.stopped;
@@ -181,12 +173,6 @@
         vmtest-first-minutes-models = firstMinutes.models;
         # A phone that opens an app from another network.
         vmtest-phone-away = firstMinutes.away;
-        # A computer of an older release, in a home of today.
-        vmtest-older-computer = import ./nix/tests/older-computer-vm.nix {
-          inherit pkgs;
-          host = mkTestHost ./nix/tests/example-host;
-          agent = self.packages.${system}.daedalus-agent;
-        };
         # The page of the documentation that a release waits for, step by step.
         vmtest-two-computers = firstMinutes.page;
         vmtest-first-start = import ./nix/tests/first-start-vm.nix {
@@ -204,12 +190,6 @@
         tools = pkgs.linkFarm "tools" (mkTestHost ./nix/tests/all-modules).config.fleet.tools.packages;
         # An app of the catalog, put on another computer by the home.
         vmtest-put-app = import ./nix/tests/put-app-vm.nix {
-          inherit pkgs;
-          host = mkTestHost ./nix/tests/example-host;
-          agent = self.packages.${system}.daedalus-agent;
-        };
-        # The same app on a computer that is not updated yet, and then is.
-        vmtest-put-app-older = import ./nix/tests/put-app-older-vm.nix {
           inherit pkgs;
           host = mkTestHost ./nix/tests/example-host;
           agent = self.packages.${system}.daedalus-agent;
@@ -340,8 +320,8 @@
         # assertion must hold. Nothing is built. See
         # nix/tests/example-host/default.nix.
         #
-        # Its site/ is also the sample of the app↔nix file formats (the app's
-        # vitest reads the same files): site.json and nodes.json are read by
+        # Its site/ is also the sample of the file formats between the app and
+        # Nix: site.json and nodes.json are read by
         # platform/site.nix in that evaluation, and every apps.json entry is
         # mapped and forced through registry-lib.nix here, since the host
         # evaluation alone forces only the fields some module reads. Both
@@ -351,11 +331,11 @@
             inherit (nixpkgs) lib;
             host = mkTestHost ./nix/tests/example-host;
             registryLib = import ./nix/platform/lib/registry-lib.nix { inherit lib; };
-            appsDoc = builtins.fromJSON (builtins.readFile ./example-host/site/apps.json);
+            appsDoc = import ./nix/platform/lib/registry-document-lib.nix { inherit lib; } (
+              builtins.readFile ./example-host/site/apps.json
+            );
             apps =
-              if !(lib.elem appsDoc.schemaVersion registryLib.acceptedSchemaVersions) then
-                throw "example-host/site/apps.json declares schemaVersion ${toString appsDoc.schemaVersion}; registry-lib.nix accepts ${builtins.toJSON registryLib.acceptedSchemaVersions}"
-              else if appsDoc.apps == { } then
+              if appsDoc.apps == { } then
                 throw "example-host/site/apps.json has no apps; the sample must carry one"
               else
                 lib.mapAttrs (_: registryLib.mkApp) appsDoc.apps;

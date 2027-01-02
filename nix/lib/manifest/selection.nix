@@ -211,7 +211,7 @@ in
     schemaVersion = 1;
     inherit (infrastructure) data;
   };
-  # Apps, connectors and packages, on or off (wave 6.6.6).
+  # Apps, connectors and packages, on or off.
   config.fleet.export.domains.catalog = {
     schemaVersion = 1;
     inherit (catalog) data;

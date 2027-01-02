@@ -41,12 +41,11 @@ pod(
     "--network storage-net:ip=10.1.5.2 --add-host pg:10.1.5.3 "
     "--network monitor-net:ip=10.1.4.2 --add-host localpeer:10.1.1.3 "
     f"-v {auth}:/gluetun/auth/config.toml:ro "
-    "-p 3100:3000 -p 18000:8000 -p 18001:8001 "
     "--cap-add NET_ADMIN --device /dev/net/tun "
     "-v /home/alice/wg0.conf:/gluetun/wireguard/wg0.conf:ro "
     "-e VPN_SERVICE_PROVIDER=custom -e VPN_TYPE=wireguard "
     "-e FIREWALL_INPUT_PORTS=3000,8000,8001 "
-    "-e FIREWALL_OUTBOUND_SUBNETS=10.1.5.3/32,10.1.6.3/32,10.1.1.3/32,169.254.1.2/32 "
+    "-e FIREWALL_OUTBOUND_SUBNETS=10.1.5.3/32,10.1.6.3/32,10.1.1.3/32 "
     "-e DNS_UPSTREAM_RESOLVER_TYPE=plain -e DNS_UPSTREAM_PLAIN_ADDRESSES=192.0.2.53:53 "
     "-e BLOCK_MALICIOUS=off -e DNS_BLOCK_MALICIOUS=off -e PUBLICIP_ENABLED=off -e VERSION_INFORMATION=off "
     "-e HEALTH_TARGET_ADDRESSES=198.51.100.1:8080 "
@@ -85,26 +84,6 @@ def paths(label: str) -> None:
     blocked("exec proxy wget -q -T 2 -O - http://10.1.2.2:8000/v1/vpn/status")
     blocked("exec dashboard wget -q -T 2 -O - http://10.1.3.2:3000/ok")
     blocked("exec monitor wget -q -T 2 -O - http://10.1.4.2:3000/ok")
-    # Old paths must remain usable while the bridge is introduced.
-    for port in (5433, 3900):
-        assert (
-            pod(
-                f"exec client wget -q -T 4 -O - http://host.containers.internal:{port}/ok"
-            )
-            == "storage"
-        )
-    assert (
-        machine.succeed("curl -fsS --max-time 3 http://127.0.0.1:3100/ok").strip()
-        == "hello"
-    )
-    assert (
-        json.loads(
-            machine.succeed(
-                "curl -fsS --max-time 3 http://127.0.0.1:18000/v1/vpn/status"
-            )
-        )["status"]
-        == "running"
-    )
     blocked("exec peer wget -q -T 2 -O - http://10.1.1.2:3000/ok")
     assert (
         json.loads(
@@ -119,9 +98,6 @@ def paths(label: str) -> None:
         timeout=timedelta(seconds=30),
     )
     assert "gluetun_vpn_status 1" in pod("exec monitor wget -q -T 3 -O - http://exit:8001/metrics")
-    machine.succeed(
-        "curl -fsS --max-time 3 http://127.0.0.1:18001/metrics | grep -Fx 'gluetun_vpn_status 1'"
-    )
 
 
 assert pod("exec peer wget -q -T 2 -O - http://10.1.1.3:8081/ok") == "ok"

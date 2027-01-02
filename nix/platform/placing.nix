@@ -1,5 +1,5 @@
 # What the control plane needs to put an app on another computer
-# (/export/placing.json, card 11.6): every app of the catalog as its files
+# (/export/placing.json): every app of the catalog as its files
 # say it, and what the site chose for it. Which of them can run elsewhere is
 # not said here: the resolver answers that, from the app's own words
 # (agent/src/controller/placing.rs).

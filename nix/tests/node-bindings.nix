@@ -1,9 +1,7 @@
 # The nodes.json reader (platform/lib/nodes-lib.nix) and the option it feeds
-# (platform/nodes.nix, `fleet.nodeBindings`): a schema 2 file's bindings are
-# accepted and come back out as the file holds them, a schema 1 file still
-# reads (the controller migrates it on its next write), and a binding the
-# writer would never produce is refused with its alias named. Daedalus 1.0
-# wave 6.6.6.
+# (platform/nodes.nix, `fleet.nodeBindings`): a file's bindings are
+# accepted and come back out as the file holds them, and a binding the writer
+# would never produce is refused with its alias named.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -101,7 +99,7 @@ assert (read (v2 bound)).bindings == full bound;
 assert (option bound).nodeBindings == full bound;
 assert
   builtins.toJSON (option bound).export.domains.nodes.data.bindings == builtins.toJSON (full bound);
-# Several computers and both switches (card 11.8).
+# Several computers and both switches at once.
 assert ok (v2 several);
 assert (option (read (v2 several)).bindings).nodeBindings == several;
 assert refused (one {
@@ -124,32 +122,17 @@ assert refused {
     outside = "paid";
   };
 };
-# No binding, no key in the export: a generation before 6.6.6 had none.
+# No binding, no key in the export.
 assert !((option { }).export.domains.nodes.data ? bindings);
 # The example host's file reads clean, with its binding.
 assert ok example;
 assert (read example).bindings.chat.machine == "5f1c9a0e7b3d4826";
-# Schema 1 still reads, with no bindings; no file reads as empty.
-assert ok {
-  schemaVersion = 1;
-  nodes = [ node ];
-};
-assert
-  (read {
-    schemaVersion = 1;
-    nodes = [ node ];
-  }).bindings == { };
+# No file reads as empty.
 assert ok null;
 assert (read null).nodes == [ ];
-# Refused: a version this engine does not know, bindings in schema 1, schema
-# 2 without them.
+# Refused: a version this engine does not know, and no bindings.
 assert !(ok (v2 { } // { schemaVersion = 3; }));
-assert
-  !(ok {
-    schemaVersion = 1;
-    nodes = [ node ];
-    bindings = { };
-  });
+assert !(ok (v2 { } // { schemaVersion = 1; }));
 assert
   !(ok {
     schemaVersion = 2;

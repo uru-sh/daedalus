@@ -230,8 +230,8 @@ in
     # standing alone as a variable. So it is rendered here, from the same
     # generated key, read out of the state file the registry exposes.
     #
-    # The six plain variables that used to live here are gone — they are
-    # `fleet.services.gatewayClients.open-webui.consumerEnv` now, and they carry this
+    # The plain variables are
+    # `fleet.services.gatewayClients.open-webui.consumerEnv`, and they carry this
     # app's OWN key rather than the gateway's admin credential.
     systemd.services."open-webui-litellm-key" = mkSecretRender {
       description = "Render the open-webui LiteLLM key into its MCP tool-server connections";

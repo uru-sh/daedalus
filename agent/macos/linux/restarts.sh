@@ -196,6 +196,15 @@ moves() {
   [ "$(apps "cat $kept/wiki/data/page")" = older ] || fail "it did not come back"
   ask '"ready"' >/dev/null
   down
+
+  echo "— a disk nobody can mend: it stays, and no app is said to have nothing"
+  mv "$work/again" "$work/system.img"
+  dd if=/dev/zero of="$work/system.img" bs=1M seek=1 count=30 conv=notrunc status=none
+  up image now
+  was="$(bring)"
+  [[ "$was" = *"is damaged"* ]] || fail "it was answered: $was"
+  [ "$(disks | jq length)" = 1 ] || fail "the disk is gone"
+  down
   echo "nothing was lost"
 }
 

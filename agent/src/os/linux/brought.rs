@@ -448,9 +448,13 @@ impl Mounted {
         for dir in [&whole, &apps] {
             std::fs::create_dir_all(dir).map_err(at(Path::new(dir)))?;
         }
-        // The Linux it is of may have been cut off. What this cannot mend does not mount.
-        if let Err(why) = tool("e2fsck", &["-p", &device]) {
+        // The Linux it is of may have been cut off. What was mended passes the second
+        // time. A disk that does not is not read: with its folders gone it would look
+        // like one without apps, and go.
+        if let Err(why) = tool("e2fsck", &["-fp", &device]) {
             eprintln!("inside: {disk} was looked at: {why}");
+            tool("e2fsck", &["-fp", &device])
+                .map_err(|why| format!("the disk they are on is damaged: {why}"))?;
         }
         let mut on = Self {
             at: Vec::new(),

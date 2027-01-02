@@ -8,7 +8,6 @@ import {
   type FoldedLine,
   foldUnchanged,
 } from '../../lib/text-diff'
-import { either } from '../../look/on'
 
 /** Stable keys for a diff's lines: a line's text and kind, disambiguated by
     how many identical ones came before it. */
@@ -34,19 +33,11 @@ export function SiteDiff({ edit }: { edit: SiteEdit }) {
   const { added, removed } = diffCounts(full)
   const diff = foldUnchanged(full, 3)
   return (
-    <details
-      className={cn(
-        'group overflow-hidden',
-        either('rounded-xl bg-raised', 'border-line border-y'),
-      )}
-    >
+    <details className="group overflow-hidden border-line border-y">
       <summary
         className={cn(
           'flex min-h-11 cursor-pointer list-none items-center gap-2.5 text-ui [&::-webkit-details-marker]:hidden',
-          either(
-            'px-4 transition-colors duration-[120ms] hover:bg-lifted',
-            'decoration-2 decoration-gold underline-offset-4 hover:[&>span:first-child]:underline',
-          ),
+          'decoration-2 decoration-gold underline-offset-4 hover:[&>span:first-child]:underline',
         )}
       >
         <span className="font-semibold">What Apply will write</span>

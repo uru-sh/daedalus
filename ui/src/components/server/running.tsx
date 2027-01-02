@@ -17,7 +17,6 @@ import {
   runWhen,
   STATE,
 } from '../../lib/runs'
-import { either } from '../../look/on'
 import { Segmented } from '../controls'
 import { Find, useCut } from '../cut'
 import { Face, NoRows } from '../home/rows'
@@ -104,13 +103,7 @@ export function Running() {
               <li
                 key={key(r)}
                 data-on={key(r) === open || undefined}
-                className={cn(
-                  TABLE_ROW,
-                  TABLE_ROW_LINK,
-                  GRID,
-                  'items-center',
-                  either('data-on:before:bg-raised', 'data-on:bg-pick'),
-                )}
+                className={cn(TABLE_ROW, TABLE_ROW_LINK, GRID, 'items-center data-on:bg-pick')}
               >
                 <button
                   type="button"
@@ -204,7 +197,7 @@ function RunPanel({
   return (
     <SidePanel
       title={runName(r)}
-      face={<Face owner={r.owner} icon={Settings2} size={either(40, 32)} />}
+      face={<Face owner={r.owner} icon={Settings2} size={32} />}
       state={<Now r={r} />}
       onClose={onClose}
       onStep={onStep}

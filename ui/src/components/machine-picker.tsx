@@ -3,15 +3,13 @@ import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import { type Tone, toneStyle } from '../lib/tone'
 import { MACHINES } from '../look/machines'
-import { either, LOOK } from '../look/on'
-import { OS_MARK } from './machine-head'
 import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from './tokens'
 
 // One control over several machines, for Server › AI: each item says where it links, its mark, and
 // a dot only where a machine differs from the rest.
 
 /** The box's own mark: it runs NixOS whatever the node OS table says. */
-export const BOX_MARK = either({ src: '/icon-nixos.svg', invert: false }, MACHINES.box)
+export const BOX_MARK = MACHINES.box
 
 /** Where an item goes. Every picker today lives on a category page. */
 export type MachineLink = {
@@ -68,8 +66,6 @@ export function MachineSwitcher({
         )}
       >
         {items.map((it) => {
-          // In the new look a name is enough: a machine's drawing needs 32 px.
-          const mark = LOOK ? undefined : it.os === 'box' ? BOX_MARK : OS_MARK[it.os]
           return (
             <Link
               key={it.key}
@@ -85,15 +81,6 @@ export function MachineSwitcher({
                 it.selected && SEGMENT_ITEM_ON,
               )}
             >
-              {mark !== undefined && (
-                <img
-                  src={mark.src}
-                  alt=""
-                  width={14}
-                  height={14}
-                  className={cn('size-3.5', mark.invert && 'dark:invert')}
-                />
-              )}
               {it.label}
               {it.sub !== undefined && <span className="text-muted-foreground">{it.sub}</span>}
               {it.count != null && it.count > 0 && <span className={COUNT}>{it.count}</span>}

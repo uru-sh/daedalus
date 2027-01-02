@@ -3,8 +3,7 @@ import { useState } from 'react'
 
 import type { SessionHostLine } from '../../../host/session-host'
 import { cn } from '../../../lib/cn'
-import { armedFor, Confirm } from '../../../look/computers/confirm'
-import { LOOK } from '../../../look/on'
+import { Confirm, UNTIL_ANSWERED } from '../../../look/computers/confirm'
 import { fetchSessionHostFn, restartSessionHostFn } from '../../../server/nodes'
 import { useRootAction } from '../../root-action'
 import { ASIDE, ERROR_NOTE, INSET, NOTE_SHOWN } from '../../settings/shared'
@@ -21,7 +20,6 @@ import { dotOf } from '../runs'
 // confirm counts them afresh rather than trusting the count the page loaded.
 
 /** Long enough to read the count; disarms on its own after. */
-const ARM_MS = 30_000
 
 /** How the session host stands, and under it the build that runs and what it holds. */
 export const sessionHostRow = (line: SessionHostLine): LineRow => ({
@@ -44,7 +42,7 @@ export const sessionHostRow = (line: SessionHostLine): LineRow => ({
  */
 export function SessionHostRestart({ line }: { line: SessionHostLine }) {
   const router = useRouter()
-  const [armed, arm, disarm] = useArmed(armedFor(ARM_MS))
+  const [armed, arm, disarm] = useArmed(UNTIL_ANSWERED)
   // The confirm's own reading, taken as it arms; the loaded line until it lands.
   const [fresh, setFresh] = useState<SessionHostLine | null>(null)
   const { running, answer, start } = useRootAction({
@@ -57,7 +55,6 @@ export function SessionHostRestart({ line }: { line: SessionHostLine }) {
 
   const ask = armed && (
     <Confirm
-      ms={ARM_MS}
       className={cn(INSET, 'basis-full')}
       costClassName={NOTE_SHOWN}
       noteClassName={ASIDE}
@@ -71,7 +68,6 @@ export function SessionHostRestart({ line }: { line: SessionHostLine }) {
       onCancel={disarm}
     />
   )
-  if (ask !== false && !LOOK) return ask
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {ask}

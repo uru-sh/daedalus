@@ -1,11 +1,9 @@
-import { useNavigate } from '@tanstack/react-router'
 import { Globe } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { type ModuleSwitch, webPublicAfter } from '../../lib/module-switch'
 import type { NetworkDraft, NetworkEffective } from '../../lib/operation-types'
-import { either, LOOK } from '../../look/on'
 import { setModuleWebFn } from '../../server/modules'
 import { Segmented } from '../controls'
 import { Find, useCut } from '../cut'
@@ -25,7 +23,7 @@ import {
 import { TabBar } from '../tabs'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { Dot, Section } from '../viz'
+import { Section } from '../viz'
 import { Outbound, sourceOf } from './network-outbound'
 import { ModuleFace } from './other-modules'
 
@@ -73,13 +71,7 @@ function ReachRow({
   return (
     <li className={cn(GRID, TABLE_ROW)}>
       <span className="flex min-w-0 items-center gap-3">
-        <ModuleFace
-          size={either(24, 32)}
-          owner={who.owner}
-          id={owner?.id ?? name}
-          name={name}
-          icon={Globe}
-        />
+        <ModuleFace size={32} owner={who.owner} id={owner?.id ?? name} name={name} icon={Globe} />
         <span className="min-w-0">
           <span className={cn(CELL_NAME, 'block')}>{who.owner?.name ?? name}</span>
           <span className={cn(CELL_SUB, 'block')}>{route.hostname}</span>
@@ -152,7 +144,6 @@ export function Inbound({ net, switches }: { net: NetworkEffective; switches: Mo
     <>
       <PageState>
         <span className="inline-flex items-center gap-2">
-          {!LOOK && <Dot state="ok" />}
           {`${num(open)} of ${num(all.length)} open to anyone`}
         </span>
       </PageState>
@@ -162,7 +153,7 @@ export function Inbound({ net, switches }: { net: NetworkEffective; switches: Mo
       >
         <div>
           <Segmented
-            className={either('mb-3.5 self-start', 'mb-3.5 self-start max-rail:mt-2')}
+            className="mb-3.5 self-start max-rail:mt-2"
             label="Which addresses"
             value={show}
             onChange={setShow}
@@ -219,28 +210,17 @@ export function NetworkSections({
   draft: Promise<NetworkDraft> | null
   addresses: ReactNode
 }) {
-  const go = useNavigate()
   if (net === null) return <>{addresses}</>
   return (
     <div className="flex flex-col gap-8">
-      {LOOK ? (
-        <div className="-mb-3 pt-3">
-          <TabBar
-            tabs={WHICH.map((o) => ({ id: o.value, label: o.label }))}
-            active={section ?? 'own'}
-            under
-            linkTo={(v) => ({ to: '/settings', search: searchOf(v as Which) })}
-          />
-        </div>
-      ) : (
-        <Segmented<Which>
-          className="self-start"
-          label="Part of this page"
-          value={section ?? 'own'}
-          onChange={(v) => void go({ to: '/settings', search: searchOf(v) })}
-          options={WHICH}
+      <div className="-mb-3 pt-3">
+        <TabBar
+          tabs={WHICH.map((o) => ({ id: o.value, label: o.label }))}
+          active={section ?? 'own'}
+          under
+          linkTo={(v) => ({ to: '/settings', search: searchOf(v as Which) })}
         />
-      )}
+      </div>
       {section === undefined && addresses}
       {section === 'inbound' && switches !== null && (
         <GuardedAwait

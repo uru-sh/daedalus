@@ -12,7 +12,6 @@ import {
   Pulse,
 } from '@daedalus/ui/components/viz'
 import { DASH, num } from '@daedalus/ui/lib/format'
-import { either } from '@daedalus/ui/look/on'
 import type { Data } from './home.house.data'
 
 // Home › House: Home Assistant — who is home, what is on, what has stopped
@@ -21,14 +20,8 @@ import type { Data } from './home.house.data'
 /* One person, as a pill. The border is supplied by the caller either way —
    "home" tints it, and a second border utility layered over a first would be
    decided by the stylesheet's order rather than by the string's. */
-const PERSON = either(
-  'flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 text-ui [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground',
-  'mr-5 flex min-h-8 items-center gap-2 text-ui [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground',
-)
-const TEMP = either(
-  'flex max-w-[11rem] min-w-0 flex-col items-start gap-0.5 rounded-xl bg-raised px-3 py-2 [&>strong]:text-detail [&>strong]: [&>strong]:font-semibold [&>strong]:tabular-nums [&>em]:max-w-full [&>em]:truncate [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground',
-  'mr-8 flex max-w-[11rem] min-w-0 flex-col items-start gap-0.5 [&>strong]:font-light [&>strong]:text-[28px] [&>strong]:leading-8 [&>strong]:tabular-nums [&>em]:max-w-full [&>em]:truncate [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground',
-)
+const PERSON = 'mr-5 flex min-h-8 items-center gap-2 text-ui [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground'
+const TEMP = 'mr-8 flex max-w-[11rem] min-w-0 flex-col items-start gap-0.5 [&>strong]:font-light [&>strong]:text-[28px] [&>strong]:leading-8 [&>strong]:tabular-nums [&>em]:max-w-full [&>em]:truncate [&>em]:text-note [&>em]:not-italic [&>em]:text-muted-foreground'
 
 type House = Data
 

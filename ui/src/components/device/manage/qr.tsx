@@ -1,5 +1,4 @@
 import { qrPath } from '../../../lib/phones'
-import { either } from '../../../look/on'
 
 /** A code to scan, dark on white in both schemes, as cameras want it. */
 export function Qr({ text }: { text: string }) {
@@ -10,7 +9,7 @@ export function Qr({ text }: { text: string }) {
       aria-label="The code to scan"
       viewBox={`0 0 ${String(size)} ${String(size)}`}
       shapeRendering="crispEdges"
-      className={either('size-64 flex-none rounded-xl', 'size-64 flex-none')}
+      className="size-64 flex-none"
     >
       <rect width={size} height={size} fill="#fff" />
       <path d={d} fill="#000" />

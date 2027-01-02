@@ -1,11 +1,12 @@
 // One machine in full: its head, its actions, its models and what it offers.
 
-import { HeadStrip, OS_MARK } from '../../../../components/machine-head'
+import { HeadStrip } from '../../../../components/machine-head'
 import { BOX_MARK } from '../../../../components/machine-picker'
 import { OutIcon } from '../../../../components/out-icon'
 import { MONO } from '../../../../components/tokens'
 import { Button } from '../../../../components/ui/button'
 import { homeComputer } from '../../../../lib/home-computer'
+import { MACHINES } from '../../../../look/machines'
 import type { ProviderMachine } from '../../data/providers'
 import { LifecycleBoard } from './lifecycle'
 import { ModelsBoard } from './models'
@@ -126,7 +127,7 @@ function MachineHead({ m }: { m: ProviderMachine }) {
         : 'Installed, not running'
   return (
     <HeadStrip
-      mark={m.machine === 'box' ? BOX_MARK : OS_MARK[m.os]}
+      mark={m.machine === 'box' ? BOX_MARK : MACHINES[m.os]}
       name={m.machine === 'box' ? homeComputer() : m.name}
       chip={chip}
       aside={`${m.kindName}${board || m.version === null ? '' : ` ${m.version}`}`}

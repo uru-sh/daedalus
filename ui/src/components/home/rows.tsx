@@ -8,7 +8,6 @@ import { Icon as DotIcon, hasPicture } from '../../look/dots'
 import { DOTTED } from '../../look/dotted'
 import { Small } from '../../look/face'
 import { Mark, pictureOf } from '../../look/mark'
-import { either, LOOK } from '../../look/on'
 import { ALL, Unread } from '../../look/part'
 import { AppIcon } from '../controls'
 import { IconTile } from '../icon-tile'
@@ -25,19 +24,16 @@ export function Face({
   size?: number
 }) {
   if (owner?.kind === 'app') return <AppIcon name={owner.id} hasIcon size={size} />
-  if (LOOK && owner?.kind === 'module' && hasPicture(pictureOf(owner.id)))
+  if (owner?.kind === 'module' && hasPicture(pictureOf(owner.id)))
     return <Mark id={owner.id} size={size} />
   const mark = owner?.kind === 'module' ? markOf(owner.id) : null
   if (mark !== null) return <IconTile src={mark} size={size} />
   const dotted = DOTTED.get(Icon)
-  if (LOOK && dotted !== undefined && size >= 20)
+  if (dotted !== undefined && size >= 20)
     return size >= 32 ? <Small name={dotted} /> : <DotIcon name={dotted} />
   return (
     <span
-      className={either(
-        'grid flex-none place-items-center rounded-[23%] bg-raised text-foreground in-[.bg-raised]:bg-lifted',
-        'grid flex-none place-items-center text-foreground',
-      )}
+      className="grid flex-none place-items-center text-foreground"
       style={{ width: size, height: size }}
     >
       <Icon size={size * 0.56} strokeWidth={1.75} aria-hidden="true" />
@@ -45,10 +41,8 @@ export function Face({
   )
 }
 
-const ROW = either(
-  'relative isolate flex min-h-12 w-full cursor-pointer items-center gap-3.5 border-0 bg-transparent p-0 text-left text-body text-foreground no-underline outline-none before:absolute before:-inset-x-3 before:-inset-y-px before:-z-10 before:rounded-[10px] before:bg-raised before:opacity-0 before:transition-opacity before:duration-[120ms] active:before:bg-press hover:no-underline hover:before:opacity-100 focus-visible:before:opacity-100 focus-visible:before:ring-2 focus-visible:before:ring-ring max-rail:min-h-[58px] max-rail:py-2',
-  'relative flex min-h-[60px] w-full cursor-pointer items-center gap-[18px] border-0 bg-transparent px-0 py-2 text-left text-ui text-foreground no-underline decoration-2 decoration-gold underline-offset-4 hover:no-underline hover:[&_b]:underline hover:[&_b]:decoration-2 hover:[&_b]:decoration-gold max-rail:min-h-16 max-rail:gap-3.5',
-)
+const ROW =
+  'relative flex min-h-[60px] w-full cursor-pointer items-center gap-[18px] border-0 bg-transparent px-0 py-2 text-left text-ui text-foreground no-underline decoration-2 decoration-gold underline-offset-4 hover:no-underline hover:[&_b]:underline hover:[&_b]:decoration-2 hover:[&_b]:decoration-gold max-rail:min-h-16 max-rail:gap-3.5'
 
 /** One row: what, what of it, a value, and where it leads. On a phone in two lines. */
 export function Row({
@@ -59,7 +53,6 @@ export function Row({
   what,
   more,
   value,
-  tight = false,
 }: {
   /** Where it leads; `onClick` for a row that opens something here; neither is a plain row. */
   to?: NavigateOptions | null
@@ -76,38 +69,9 @@ export function Row({
   const inner = (
     <>
       {face}
-      <span
-        className={cn(
-          either(
-            cn(
-              'flex min-w-0 flex-1 gap-3.5 max-rail:block',
-              more === undefined ? 'items-baseline' : 'items-center py-2 max-rail:py-0',
-            ),
-            'block min-w-0 flex-1',
-          ),
-        )}
-      >
-        <b
-          className={cn(
-            either(
-              cn(
-                'max-w-[60%] flex-none truncate font-semibold max-rail:block max-rail:max-w-none max-rail:min-w-0 max-rail:whitespace-normal max-rail:[overflow-wrap:anywhere]',
-                tight
-                  ? 'min-w-[88px]'
-                  : 'min-w-[136px] @min-[44rem]/board:w-[220px] @min-[44rem]/board:whitespace-normal',
-              ),
-              'block font-medium [overflow-wrap:anywhere] rail:truncate',
-            ),
-          )}
-        >
-          {name}
-        </b>
-        <span
-          className={either(
-            'min-w-0 flex-1 text-muted-foreground max-rail:text-ui',
-            'block min-w-0 text-muted-foreground text-note',
-          )}
-        >
+      <span className="block min-w-0 flex-1">
+        <b className="block font-medium [overflow-wrap:anywhere] rail:truncate">{name}</b>
+        <span className="block min-w-0 text-muted-foreground text-note">
           <span className="block truncate max-rail:line-clamp-2 max-rail:text-balance max-rail:whitespace-normal">
             {what}
           </span>
@@ -127,7 +91,7 @@ export function Row({
   )
   const leads = <ChevronRight aria-hidden="true" className="-ml-1 size-4 flex-none text-faint" />
   return (
-    <li className={either('border-border border-t first:border-t-0', 'border-line border-t')}>
+    <li className="border-line border-t">
       {to != null ? (
         <Link {...to} activeProps={{}} data-row="" className={ROW}>
           {inner}
@@ -147,7 +111,7 @@ export function Row({
 
 export function Rows({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <ul className={either('-my-1 m-0 list-none p-0', 'm-0 list-none p-0')} aria-label={label}>
+    <ul className="m-0 list-none p-0" aria-label={label}>
       {children}
     </ul>
   )
@@ -164,7 +128,7 @@ export function NoRows({
   /** Reads them once more. */
   again?: () => void
 }) {
-  if (LOOK && failed && again !== undefined) return <Unread again={again} />
+  if (failed && again !== undefined) return <Unread again={again} />
   if (failed)
     return <p className="m-0 py-3 text-muted-foreground text-ui">This could not be read now.</p>
   return (
@@ -173,15 +137,9 @@ export function NoRows({
       {Array.from({ length: n }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: they are all the same.
         <div key={i} className="flex min-h-12 items-center gap-3.5 max-rail:min-h-[58px]">
-          <span
-            className={either('size-8 rounded-[23%] bg-raised', 'size-8 [background:var(--open)]')}
-          />
-          <span
-            className={either('h-3 w-24 rounded bg-raised', 'h-3 w-24 [background:var(--open)]')}
-          />
-          <span
-            className={either('h-3 flex-1 rounded bg-raised', 'h-3 w-2/5 [background:var(--open)]')}
-          />
+          <span className="size-8 [background:var(--open)]" />
+          <span className="h-3 w-24 [background:var(--open)]" />
+          <span className="h-3 w-2/5 [background:var(--open)]" />
         </div>
       ))}
     </div>
@@ -191,13 +149,7 @@ export function NoRows({
 /** "Show all", at the right of a section's title: a large target on a phone. */
 export function AllLink({ to, children }: { to: NavigateOptions; children: ReactNode }) {
   return (
-    <Link
-      {...to}
-      className={either(
-        'relative font-medium text-muted-foreground no-underline before:absolute before:-inset-x-2 before:-inset-y-3 hover:text-foreground hover:no-underline',
-        ALL,
-      )}
-    >
+    <Link {...to} className={ALL}>
       {children}
     </Link>
   )

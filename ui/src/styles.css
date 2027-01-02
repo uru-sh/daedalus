@@ -53,11 +53,6 @@ body {
   scrollbar-color: var(--scroll) transparent;
 }
 
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
 body {
   margin: 0;
   color: var(--foreground);
@@ -69,10 +64,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-}
-
-::selection {
-  background: color-mix(in srgb, var(--ring) 30%, transparent);
 }
 
 /* Identifiers are the thing on this dashboard with no space in them: a

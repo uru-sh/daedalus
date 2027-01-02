@@ -2,7 +2,6 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { cn } from '../lib/cn'
-import { LOOK } from '../look/on'
 import { Switch } from './ui/switch'
 
 /**
@@ -115,11 +114,11 @@ export function Toggle({
   /** The id of what says more about it, beside the row. */
   describedBy?: string
   disabled?: boolean
-  /** It stands under the name of what it is about: in the new look, lighter than that. */
+  /** It stands under the name of what it is about: lighter than that. */
   under?: boolean
 }) {
   const id = useId()
-  const light = LOOK && under
+  const light = under
   return (
     <label
       htmlFor={id}

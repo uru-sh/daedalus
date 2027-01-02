@@ -19,7 +19,7 @@ import { Axis, Columns, Line, Lines, Nothing, ROW, ROWS, Two, Words } from './bi
 import { EventRow, wordsOf } from './event'
 import { DAYS, dateOf, eachDay, KEPT, type Kept, keptBy, longDay } from './words'
 
-// Activity in the new look: what happened by day at the left, how much of it there was at the right.
+// Activity: what happened by day at the left, how much of it there was at the right.
 
 export function LookActivity({ first, many }: { first: Promise<Activity>; many: number }) {
   const [find, setFind] = useState('')

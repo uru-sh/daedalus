@@ -10,7 +10,6 @@ import {
 } from '../../lib/build-display'
 import { cn } from '../../lib/cn'
 import { ms } from '../../lib/format'
-import { either, LOOK } from '../../look/on'
 import { fetchBuilderNow } from '../../server/builds'
 import { Ago } from '../ago'
 import { AppIcon } from '../controls'
@@ -52,10 +51,8 @@ export function useBuilding(initial: LiveBuild[]): LiveBuild[] {
   )
 }
 
-const ROW = either(
-  'flex w-full cursor-pointer items-center gap-3.5 rounded-[14px] border-0 bg-raised px-5 py-4 text-left text-foreground hover:bg-lifted max-rail:flex-wrap',
-  'flex w-full cursor-pointer items-center gap-4 border-0 border-line border-t bg-transparent px-0 py-3 text-left text-foreground hover:bg-pick max-rail:flex-wrap',
-)
+const ROW =
+  'flex w-full cursor-pointer items-center gap-4 border-0 border-line border-t bg-transparent px-0 py-3 text-left text-foreground hover:bg-pick max-rail:flex-wrap'
 
 export function NowBuilding({ builds }: { builds: LiveBuild[] }) {
   const router = useRouter()
@@ -77,7 +74,7 @@ export function NowBuilding({ builds }: { builds: LiveBuild[] }) {
               }
               className={ROW}
             >
-              <AppIcon name={b.app} hasIcon size={either(40, 32)} />
+              <AppIcon name={b.app} hasIcon size={32} />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-body">{b.app}</span>
                 <span className="block text-muted-foreground text-ui tabular-nums">
@@ -99,10 +96,10 @@ export function NowBuilding({ builds }: { builds: LiveBuild[] }) {
                     className={cn(
                       'inline-flex items-center gap-1.5 text-ui tabular-nums',
                       s.status === 'pending' && 'text-muted-foreground',
-                      LOOK && s.status === 'failed' && 'text-bad',
+                      s.status === 'failed' && 'text-bad',
                     )}
                   >
-                    {(!LOOK || s.status === 'running') && <Dot state={DOT[s.status]} />}
+                    {s.status === 'running' && <Dot state={DOT[s.status]} />}
                     {stepName(s.phase)}
                     {s.ms !== null && (
                       <span className="text-muted-foreground text-note">{ms(s.ms)}</span>

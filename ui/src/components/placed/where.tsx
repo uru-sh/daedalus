@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppPlaces } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
-import { either, LOOK } from '../../look/on'
-import { LeadDot } from '../../look/shapes'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
 import { AddressRow } from '../address/row'
 import { type Has, useAddresses } from '../address/use-addresses'
@@ -146,9 +144,8 @@ function Now({
   const { dot, words, sub } = says(placed)
   return (
     <div className="mb-3 flex items-start gap-3">
-      <LeadDot state={dot} />
       <div className="min-w-0 flex-1">
-        <p className={cn('m-0', LOOK && dot === 'bad' && 'text-bad')}>{words}</p>
+        <p className={cn('m-0', dot === 'bad' && 'text-bad')}>{words}</p>
         {sub !== null && !(waits && placed.is === 'coming') && (
           <p className={`${QUIET} [overflow-wrap:anywhere]`}>{sub}</p>
         )}
@@ -188,7 +185,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
             className="flex flex-wrap items-center gap-3 border-border border-b py-2 last:border-b-0"
           >
             <span className="min-w-0 flex-1">
-              <span className={either('block', 'block font-medium text-ui')}>{c.name}</span>
+              <span className="block font-medium text-ui">{c.name}</span>
               {(c.why !== null || !c.reached) && (
                 <span className="block text-muted-foreground text-ui">
                   {c.why ?? 'Asleep or off. It starts there when it is back.'}
@@ -233,7 +230,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
               </Button>
             )}
             {c.why === null && (
-              <div className={either('w-full pl-4 empty:hidden', 'w-full empty:hidden')}>
+              <div className="w-full empty:hidden">
                 {c.libraries.length > 0 && <ItsFiles libraries={c.libraries} on={c.name} />}
                 <WhereFilesGo
                   brings={at.brings}

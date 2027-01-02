@@ -6,7 +6,6 @@ import { num } from '../../lib/format'
 import { type ModuleSwitch, structuralWhy } from '../../lib/module-switch'
 import { providerOf, type SwitchPreview, switchPreview } from '../../lib/modules/infrastructure'
 import type { Catalog, Need, Offers } from '../../lib/operation-types'
-import { either, LOOK } from '../../look/on'
 import { setModuleEnabledFn } from '../../server/modules'
 import { AllLink, Face, Row, Rows } from '../home/rows'
 import { PageState, SidePanel } from '../parts'
@@ -18,7 +17,7 @@ import { EMPTY } from '../tokens'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 import { startHere, useArmedKey, useOpener } from '../use-armed'
-import { Dot, Facts, Section } from '../viz'
+import { Facts, Section } from '../viz'
 import { CannotStop, ModuleFace, nameOf, Others, otherModules } from './other-modules'
 
 // Server › System › Who does what: each offer of the server's programs and the one that makes it. One
@@ -72,13 +71,12 @@ export function Infrastructure({
     <>
       <PageState>
         <span className="inline-flex items-center gap-2">
-          {!LOOK && <Dot state={undone > 0 ? 'off' : 'ok'} />}
           {undone > 0
             ? `${num(undone)} of ${num(all.length)} have nobody`
             : `All ${num(all.length)} have a program`}
         </span>
       </PageState>
-      <div className={either('flex flex-col gap-11', 'flex flex-col gap-10')}>
+      <div className="flex flex-col gap-10">
         <Section title="One program for each">
           <Rows label="What your programs do for each other">
             {all.map((j) => (

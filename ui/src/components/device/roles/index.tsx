@@ -14,7 +14,6 @@ import { HERE } from '../../../lib/places'
 import { useShown } from '../../../lib/shown'
 import { kindFor } from '../../../look/computers/facts'
 import { ComputerPicture } from '../../../look/dots'
-import { either, LOOK } from '../../../look/on'
 import { saveNodePolicyFn } from '../../../server/nodes'
 import { Duties } from '../../server/duties'
 import { deviceTo } from '../../shell/open'
@@ -25,7 +24,6 @@ import { useAction } from '../../use-action'
 import { Group, Nothing, Setting, Wrong } from '../kit'
 import { BoxProvider, GatewaySync } from '../models'
 import { State } from '../overview'
-import { DevicePhoto } from '../photo'
 import { AliasRow } from './alias'
 import { Histories } from './kept'
 import { LivesWhere } from './lives-where'
@@ -103,17 +101,13 @@ function Cell({
   return (
     <li
       className={cn(
-        // What it says stands under the switch without moving it off the row's line.
         'relative flex min-w-0 flex-col items-center justify-center text-center text-note text-muted-foreground',
         '@max-[44rem]/page:min-h-11',
         '@max-[44rem]/page:flex-row @max-[44rem]/page:flex-wrap @max-[44rem]/page:text-right',
-        '@max-[44rem]/page:justify-end',
-        '@max-[44rem]/page:gap-3',
+        '@max-[44rem]/page:justify-end @max-[44rem]/page:gap-3',
       )}
     >
-      <span className={cn('mr-auto hidden text-ui', '@max-[44rem]/page:inline')}>
-        {machine.name}
-      </span>
+      <span className="mr-auto hidden text-ui @max-[44rem]/page:inline">{machine.name}</span>
       {note === 'reset' ? (
         <Button
           size="icon-sm"
@@ -185,7 +179,7 @@ function Computers({
   if (all.length === 0) return <Nothing>No computer has joined yet.</Nothing>
   return (
     <div style={cols(all.length)}>
-      <div className={cn(GRID, 'items-start pb-3', '@max-[44rem]/page:hidden')}>
+      <div className={cn(GRID, 'items-start pb-3 @max-[44rem]/page:hidden')}>
         <span />
         {all.map((m) => {
           const shape = machines?.machines.find((x) => x.node?.id === m.id)
@@ -195,28 +189,17 @@ function Computers({
               {...deviceTo(m.id)}
               className="flex min-w-0 flex-col items-center gap-2 text-center text-ui font-semibold text-balance text-foreground"
             >
-              {LOOK ? (
-                <span className={cn(!m.connected && 'opacity-60')}>
-                  <ComputerPicture
-                    kind={kindFor({
-                      os: m.os,
-                      form: shape?.shape?.form ?? null,
-                      model: shape?.shape?.model ?? null,
-                      name: m.name,
-                    })}
-                    size={2}
-                  />
-                </span>
-              ) : (
-                <DevicePhoto
-                  os={m.os}
-                  name={m.name}
-                  model={shape?.shape?.model ?? shape?.node?.device?.model ?? null}
-                  hardware={shape?.node?.policy.hardware}
-                  asleep={!m.connected}
-                  className="h-16 w-28"
+              <span className={cn(!m.connected && 'opacity-60')}>
+                <ComputerPicture
+                  kind={kindFor({
+                    os: m.os,
+                    form: shape?.shape?.form ?? null,
+                    model: shape?.shape?.model ?? null,
+                    name: m.name,
+                  })}
+                  size={2}
                 />
-              )}
+              </span>
               <span className="line-clamp-2 w-full">{m.name}</span>
             </Link>
           )
@@ -224,10 +207,7 @@ function Computers({
       </div>
       <ul className="m-0 list-none p-0">
         {features.map((f) => (
-          <li
-            key={f.id}
-            className={cn(GRID, 'border-border border-t', either('py-3.5', 'py-[18px]'))}
-          >
+          <li key={f.id} className={cn(GRID, 'border-border border-t py-[18px]')}>
             <span className="min-w-0">
               <span className="block text-body font-semibold">{nameOf(f)}</span>
               <span className="block text-ui text-muted-foreground">{whatOf(f)}</span>

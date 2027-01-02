@@ -5,7 +5,6 @@ import { isAccessPage } from './lib/browser-sign-in'
 import { client } from './lib/client'
 import { keepLooking, openKept } from './lib/operation'
 import { watchProblems } from './lib/problems'
-import { LOOK } from './look/on'
 import { getRouter } from './router'
 
 watchProblems()
@@ -30,6 +29,5 @@ if (client.computer === null && client.phone === null && 'serviceWorker' in navi
 client.phone?.fit()
 const target = document.getElementById('controller')
 const show = () => target && createRoot(target).render(page())
-// The new look's colours and type are there before the first page is.
-if (LOOK) void import('./look/start').then(show)
-else show()
+// The pictures in dots are there before the first page is.
+void import('./look/pictures').then(show)

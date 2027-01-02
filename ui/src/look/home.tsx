@@ -15,7 +15,7 @@ import { All, LEADS, LINES, Open, Part } from './part'
 import { useApps, useComputers, useVerdict, useWaiting } from './reads'
 import { tally } from './running'
 
-// Home in the new look: the picture, one sentence of how everything is, what needs the person, their
+// Home: the picture, one sentence of how everything is, what needs the person, their
 // apps, the computers and what happened.
 
 const Picture = lazy(() => import('./scene').then((m) => ({ default: m.Picture })))

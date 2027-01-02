@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import {
-  Gate,
   GateError,
   GateLinks,
   Off,
@@ -15,7 +14,7 @@ import { Button } from '../components/ui/button'
 import { useAction } from '../components/use-action'
 import { homeOf, post } from '../lib/browser-sign-in'
 import { askPasskey, TAKES_PASSKEYS } from '../lib/passkey'
-import { either, LOOK } from '../look/on'
+import { GatePage } from '../look/access/gate'
 
 // Signing in: a user name and a password the controller checks itself, with no identity provider in
 // the way. Leaving is a full page load, since these pages have no router of the app's behind them.
@@ -35,9 +34,9 @@ function SignInPage() {
   }, [me])
 
   return (
-    <Gate
-      title={either('Home', 'Sign in')}
-      lede={either(host, host === '' ? 'to your home' : `to ${host}`)}
+    <GatePage
+      title="Sign in"
+      lede={host === '' ? 'to your home' : `to ${host}`}
       place="frame/sign-in#Sign in"
     >
       {me === undefined || me.state === 'signed-in' ? (
@@ -47,11 +46,11 @@ function SignInPage() {
       ) : (
         <>
           {TAKES_PASSKEYS && me.passkeys && <WithPasskey />}
-          {(!LOOK || typed || !(TAKES_PASSKEYS && me.passkeys)) && (
+          {(typed || !(TAKES_PASSKEYS && me.passkeys)) && (
             <SignInForm second={TAKES_PASSKEYS && me.passkeys} />
           )}
           <GateLinks>
-            {LOOK && !typed && TAKES_PASSKEYS && me.passkeys && (
+            {!typed && TAKES_PASSKEYS && me.passkeys && (
               <button type="button" className={PLAIN_LINK} onClick={() => setTyped(true)}>
                 Use my password
               </button>
@@ -60,7 +59,7 @@ function SignInPage() {
           </GateLinks>
         </>
       )}
-    </Gate>
+    </GatePage>
   )
 }
 
@@ -70,7 +69,7 @@ function WithPasskey() {
     <>
       <Button
         size="lg"
-        className={either('w-full', 'self-start px-[22px] text-body')}
+        className="self-start px-[22px] text-body"
         disabled={busy}
         onClick={() =>
           run(
@@ -85,7 +84,6 @@ function WithPasskey() {
         {busy ? 'Signing in' : 'Use a passkey'}
       </Button>
       <GateError>{error}</GateError>
-      {!LOOK && <p className="m-0 mt-2 text-note text-muted-foreground">or with a password</p>}
     </>
   )
 }
@@ -110,7 +108,7 @@ function SignInForm({ second }: { second: boolean }) {
     >
       <TextField
         label="User name"
-        autoFocus={LOOK && second}
+        autoFocus={second}
         autoComplete="username"
         autoCapitalize="none"
         value={username}

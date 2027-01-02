@@ -1,42 +1,21 @@
 <!doctype html>
 <!--
-  The disk image's window (dmg-background.png, which package.sh lays out):
-  660 x 400 points, rendered at 2x (1320 x 800 px) and stamped 144 DPI by
-  package.sh (`sips`), so Finder draws it at its point size. The app's icon
-  sits at (165, 190) points and the Applications link at (495, 190); the
-  arrow runs between them — keep package.sh's positions and these in step.
+  The disk image's window (dmg-background.png, which package.sh lays out): 660 x 400 points, drawn at
+  twice that and stamped 144 DPI, so Finder draws it at its point size. The app's icon sits at
+  (165, 190) points and the Applications link at (495, 190); the arrow runs between them.
+  Light by night too: Finder draws the icons' labels itself, always dark.
 
-  Light on purpose: Finder draws the icons' labels itself, in a dark colour
-  it does not let us change.
-
-  Regenerate: render this at 1320 x 800 with Geist (website/'s
-  @fontsource-variable/geist) in a real browser — `shot run` on the box —
-  and save it as dmg-background.png.
+  Again after a change: put look/fonts/geist.woff2 for GEIST_WOFF2, open it at 1320 x 800 in a real
+  browser (`shot run`) and save it as dmg-background.png beside this file. A dot is 2 points: 4 here.
 -->
 <html lang="en"><head><meta charset="utf-8"><style>
-  @font-face { font-family: "Geist"; src: url("GEIST_WOFF2") format("woff2"); font-weight: 100 900; }
-  html, body { margin: 0; padding: 0; }
-  body { width: 1320px; height: 800px; overflow: hidden;
-         background: linear-gradient(180deg, #fbf7f4 0%, #f3ebe6 100%);
-         font-family: "Geist", -apple-system, "Helvetica Neue", sans-serif; }
-  svg { display: block; }
+  @font-face { font-family: Geist; src: url("GEIST_WOFF2") format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; }
+  body { width: 1320px; height: 800px; overflow: hidden; background: #fbfaf6; font-family: Geist, sans-serif; }
 </style></head><body>
-<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="800" viewBox="0 0 1320 800">
-  <!-- The mark and the name, top centre. -->
-  <g transform="translate(482 70)">
-    <rect width="64" height="64" rx="14" fill="#e2795a"/>
-    <path transform="scale(2)" d="M16 16 L16 20 L12 20 L12 12 L20 12 L20 24 L8 24 L8 8 L24 8 L24 28 L4 28 L4 4 L28 4"
-          fill="none" stroke="#fdf3ef" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-  <text x="566" y="115" font-size="36" font-weight="600" letter-spacing="-0.5" fill="#1d1715">Daedalus Agent</text>
-
-  <!-- From the app's slot to the Applications slot. -->
-  <g stroke="#e2795a" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <line x1="500" y1="380" x2="812" y2="380"/>
-    <polyline points="784,352 816,380 784,408"/>
-  </g>
-
-  <text x="660" y="672" text-anchor="middle" font-size="26" font-weight="500" fill="#3b312d">Drag Daedalus Agent into Applications, then open it there.</text>
-  <text x="660" y="712" text-anchor="middle" font-size="21" fill="#7a6d67">It asks once for an administrator's password, then lives in the menu bar.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="800">
+  <path fill="#1b1916" shape-rendering="crispEdges" d="M520 376h8v8h-8zM536 376h8v8h-8zM552 376h8v8h-8zM568 376h8v8h-8zM584 376h8v8h-8zM600 376h8v8h-8zM616 376h8v8h-8zM632 376h8v8h-8zM648 376h8v8h-8zM664 376h8v8h-8zM680 376h8v8h-8zM696 376h8v8h-8zM712 376h8v8h-8zM728 376h8v8h-8zM744 376h8v8h-8zM760 376h8v8h-8zM788 376h8v4h-8zM788 380h8v4h-8zM784 372h8v4h-8zM784 384h8v4h-8zM780 368h8v4h-8zM780 388h8v4h-8zM776 364h8v4h-8zM776 392h8v4h-8zM772 360h8v4h-8zM772 396h8v4h-8zM768 356h8v4h-8zM768 400h8v4h-8zM764 352h8v4h-8zM764 404h8v4h-8zM760 348h8v4h-8zM760 408h8v4h-8z"/>
+  <text x="660" y="660" text-anchor="middle" font-size="34" font-weight="500" fill="#1b1916">Drag it into Applications, then open it there.</text>
+  <text x="660" y="708" text-anchor="middle" font-size="28" fill="#6b675e">It asks once for an administrator’s password, then lives in the menu bar.</text>
 </svg>
 </body></html>

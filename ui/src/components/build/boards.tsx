@@ -12,8 +12,7 @@ import { bytes, DASH, ms } from '../../lib/format'
 import { appRepo } from '../../lib/site'
 import { useSite } from '../../lib/site-context'
 import type { Tone } from '../../lib/tone'
-import { either } from '../../look/on'
-import { DetailRow } from '../../look/shapes'
+import { Fact } from '../../look/app-facts'
 import { DAY_TIME, LocalTime } from '../ago'
 import { askedBy } from '../apps/build-words'
 import { OutIcon } from '../out-icon'
@@ -46,7 +45,7 @@ export function BuildFacts({
   ]
   return (
     <>
-      <DetailRow k="Commit">
+      <Fact k="Commit">
         <a
           href={commitUrl}
           target="_blank"
@@ -56,21 +55,21 @@ export function BuildFacts({
           {sha7(build.sha)} <OutIcon />
         </a>
         {commit?.author != null && <> by {commit.author}</>}
-      </DetailRow>
-      <DetailRow k="Asked by" {...(build.actor === null ? {} : { title: build.actor })}>
+      </Fact>
+      <Fact k="Asked by" {...(build.actor === null ? {} : { title: build.actor })}>
         {askedBy(build)}
-      </DetailRow>
-      <DetailRow k="Asked for">
+      </Fact>
+      <Fact k="Asked for">
         <At at={build.createdAt} />
-      </DetailRow>
-      <DetailRow k="Took" {...(build.startedAt === null ? {} : { title: build.startedAt })}>
+      </Fact>
+      <Fact k="Took" {...(build.startedAt === null ? {} : { title: build.startedAt })}>
         {took === null ? DASH : ms(took)}
         {waited !== null && waited >= 1000 && `, after ${ms(waited)} in line`}
-      </DetailRow>
-      <DetailRow k="Then">
+      </Fact>
+      <Fact k="Then">
         <Outcome outcome={build.deploy} />
-      </DetailRow>
-      <DetailRow k="Built with">{with_.filter(Boolean).join(', ')}</DetailRow>
+      </Fact>
+      <Fact k="Built with">{with_.filter(Boolean).join(', ')}</Fact>
       <Told name={name} build={build} />
     </>
   )
@@ -78,12 +77,12 @@ export function BuildFacts({
 
 function Told({ name, build }: { name: string; build: BuildView }) {
   const site = useSite()
-  if (build.reportFailure !== null) return <DetailRow k="Told GitHub">Not yet</DetailRow>
+  if (build.reportFailure !== null) return <Fact k="Told GitHub">Not yet</Fact>
   if (build.checkRunId === null && build.deploymentId === null)
-    return <DetailRow k="Told GitHub">No</DetailRow>
+    return <Fact k="Told GitHub">No</Fact>
   const base = `https://github.com/${appRepo(site, name)}`
   return (
-    <DetailRow k="Told GitHub">
+    <Fact k="Told GitHub">
       <span className="inline-flex flex-wrap justify-end gap-x-4">
         {build.checkRunId !== null && (
           <a href={`${base}/runs/${String(build.checkRunId)}`} target="_blank" rel="noreferrer">
@@ -96,7 +95,7 @@ function Told({ name, build }: { name: string; build: BuildView }) {
           </a>
         )}
       </span>
-    </DetailRow>
+    </Fact>
   )
 }
 
@@ -107,25 +106,25 @@ export function ImageRows({ name, build }: { name: string; build: BuildView }) {
   const t = pushedTags(build.publish, build.sha, build.facts?.image?.tags)
   return (
     <>
-      <DetailRow k="Image" title={build.imageRef ?? build.digest}>
+      <Fact k="Image" title={build.imageRef ?? build.digest}>
         <code>
           {site.registryHost}/{name}
         </code>
-      </DetailRow>
-      <DetailRow k="Its number" title={build.digest}>
+      </Fact>
+      <Fact k="Its number" title={build.digest}>
         <code>{build.digest.slice(0, 19)}</code>
-      </DetailRow>
+      </Fact>
       {/* The tags the push left; without a reading, the ones it should have left. */}
-      <DetailRow k={t.actual ? 'Tags' : 'Tags, expected'}>
+      <Fact k={t.actual ? 'Tags' : 'Tags, expected'}>
         {t.tags.map((tag) => (
           <code key={tag} title={tag} className="ml-3">
             {tag.length > 20 ? `${tag.slice(0, tag.indexOf('-') + 8)}…` : tag}
           </code>
         ))}
-      </DetailRow>
-      <DetailRow k="Size" title="Compressed, as it is downloaded">
+      </Fact>
+      <Fact k="Size" title="Compressed, as it is downloaded">
         {bytes(build.sizeBytes)}
-      </DetailRow>
+      </Fact>
     </>
   )
 }
@@ -175,10 +174,7 @@ export const docsUrl = (path: string): string =>
 /** Everything the build wrote. */
 export function BuildLog({ build, open }: { build: BuildView; open: boolean }) {
   return (
-    <Section
-      title="What it wrote"
-      aside={open ? <Chip tone="info">{either('following', 'Following')}</Chip> : undefined}
-    >
+    <Section title="What it wrote" aside={open ? <Chip tone="info">Following</Chip> : undefined}>
       {build.log.available ? (
         <FollowLog text={build.log.text} />
       ) : (

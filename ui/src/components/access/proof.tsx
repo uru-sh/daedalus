@@ -2,7 +2,6 @@ import { type ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import type { Refused } from '../../lib/browser-sign-in'
 import { cn } from '../../lib/cn'
 import { passkeyWord, TAKES_PASSKEYS, waysIn } from '../../lib/passkey'
-import { either } from '../../look/on'
 
 import { HAS_SESSION } from '../in-browser'
 
@@ -59,7 +58,7 @@ export function useProof({
           type="button"
           className={cn(
             'cursor-pointer border-0 bg-transparent p-0 text-ui text-muted-foreground underline decoration-faint underline-offset-[3px] hover:text-foreground',
-            either('', 'self-start'),
+            'self-start',
           )}
           onClick={() => setPasskey(false)}
         >

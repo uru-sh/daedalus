@@ -3,12 +3,10 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { Fragment, type ReactNode, useMemo } from 'react'
 import { type Page, pagesOf, placeOf } from '../lib/places'
 import { pictureOf } from '../look/mark'
-import { LOOK } from '../look/on'
 import { HowItIs } from '../look/server/how'
 import { ThingTitle } from '../look/thing-title'
 import { Crumbs, PageHead } from './page'
 import { ServiceSettingsButton } from './service-settings'
-import { ItemRows } from './shell/item-rows'
 import { type At, openOf } from './shell/open'
 import { useDown, useModules } from './tab-status'
 import { TabBar } from './tabs'
@@ -42,7 +40,7 @@ const LINES: Record<string, string> = {
 /** The way up, from the map: `‹ Server`. */
 export function WayUp({ at }: { at: At }) {
   const { up, place } = useOpenAt(at)
-  if (up.length === 0 || (LOOK && place.id === 'home')) return null
+  if (up.length === 0 || place.id === 'home') return null
   return (
     <Crumbs>
       {up.map((u, i) => (
@@ -59,24 +57,20 @@ export function WayUp({ at }: { at: At }) {
 }
 
 /**
- * What is inside the open thing: on its first page of a phone, and in the new look a row of tabs on
+ * What is inside the open thing: on its first page of a phone, and a row of tabs on
  * each of its pages. Home's own pages are in the menu.
  */
 export function Inside({ at }: { at: At }) {
   const open = useOpenAt(at)
-  if (LOOK) {
-    const rows = open.thing?.rows ?? []
-    if (rows.length < 2 || open.place.id === 'home') return null
-    return (
-      <TabBar
-        tabs={rows.map(({ id, label }) => ({ id, label }))}
-        active={rows.find((r) => r.on)?.id ?? ''}
-        linkTo={(id) => rows.find((r) => r.id === id)?.to ?? { to: '/' }}
-      />
-    )
-  }
-  if (!open.root || open.thing === null) return null
-  return <ItemRows rows={open.thing.rows} />
+  const rows = open.thing?.rows ?? []
+  if (rows.length < 2 || open.place.id === 'home') return null
+  return (
+    <TabBar
+      tabs={rows.map(({ id, label }) => ({ id, label }))}
+      active={rows.find((r) => r.on)?.id ?? ''}
+      linkTo={(id) => rows.find((r) => r.id === id)?.to ?? { to: '/' }}
+    />
+  )
 }
 
 /**
@@ -85,7 +79,7 @@ export function Inside({ at }: { at: At }) {
  */
 export function ThingHead({ at, title, aside, children }: Rest & { at: At; title?: ReactNode }) {
   const open = useOpenAt(at)
-  if (LOOK && title === undefined && (at.kind === 'app' || at.kind === 'service'))
+  if (title === undefined && (at.kind === 'app' || at.kind === 'service'))
     return (
       <>
         <WayUp at={at} />
@@ -137,7 +131,7 @@ export function PlaceHead({
         <ServiceSettingsButton ids={fronts} />
       </>
     )
-  const home = LOOK && open.thing?.place === false
+  const home = open.thing?.place === false
   return (
     <>
       <WayUp at={at} />
@@ -165,10 +159,10 @@ export function PlaceHead({
           everything={everything}
           aside={acts}
         >
-          {children ?? (LOOK && LINES[page])}
+          {children ?? LINES[page]}
         </PageHead>
       )}
-      {LOOK && <Inside at={at} />}
+      <Inside at={at} />
       {sub === undefined && pages.length > 1 && (
         <TabBar
           tabs={pages.map((p) => ({
@@ -184,7 +178,6 @@ export function PlaceHead({
           linkTo={(key) => byKey.get(key)?.to ?? { to: '/' }}
         />
       )}
-      {!LOOK && <Inside at={at} />}
     </>
   )
 }

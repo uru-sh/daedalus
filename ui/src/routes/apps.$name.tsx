@@ -1,11 +1,10 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import { AppHero } from '../components/apps/app-hero'
 import { BuildNowButton } from '../components/apps/builds'
 import { AppHealth } from '../components/apps/health'
 import { LookAppHero } from '../components/apps/look/app'
-import { SetupLine } from '../components/apps/setup-line'
+import { LookSetup } from '../components/apps/look/setup'
 import { later } from '../components/later'
-import { Inside, PlaceHead, ThingHead } from '../components/place-head'
+import { Inside, ThingHead } from '../components/place-head'
 import type { At } from '../components/shell/open'
 import { Together } from '../components/together'
 import { Alert, AlertDescription } from '../components/ui/alert'
@@ -18,10 +17,7 @@ import { isAppName } from '../lib/hostname'
 import { known } from '../lib/known'
 import { LookOverviewSoon } from '../look/app-soon'
 import { MissingPage } from '../look/failed'
-import { either, LOOK } from '../look/on'
 import { fetchApp, fetchAppTab } from '../server/registry'
-
-const Head = either(AppHero, LookAppHero)
 
 const TabBody = later(() => import('../components/apps/tab-views'), 'TabBody')
 
@@ -88,14 +84,7 @@ export const Route = createFileRoute('/apps/$name')({
     }
   },
   component: AppDetail,
-  notFoundComponent: either(
-    () => (
-      <PlaceHead page="apps:apps" sub="Not found">
-        There is no app by that name.
-      </PlaceHead>
-    ),
-    MissingPage,
-  ),
+  notFoundComponent: MissingPage,
 })
 
 type AppSearch = { tab: AppTab; range?: AccessWindow }
@@ -132,7 +121,7 @@ function AppDetail() {
         </Alert>
       )}
       {/* A new app on its way to its first container. */}
-      {!readOnly && setup !== null && <SetupLine name={app.name} setup={setup} />}
+      {!readOnly && setup !== null && <LookSetup name={app.name} setup={setup} />}
     </>
   )
   const body =
@@ -149,22 +138,19 @@ function AppDetail() {
 
   if (tab === 'overview')
     return (
-      <Head at={at} frame={loaded}>
+      <LookAppHero at={at} frame={loaded}>
         <Inside at={at} />
         {notices}
-        <Together
-          key={`${app.name}:${sectionKey}`}
-          {...(LOOK ? { fallback: <LookOverviewSoon /> } : {})}
-        >
+        <Together key={`${app.name}:${sectionKey}`} {...{ fallback: <LookOverviewSoon /> }}>
           {body}
         </Together>
-      </Head>
+      </LookAppHero>
     )
   return (
     <>
       <ThingHead
         at={at}
-        {...(LOOK ? { children: app.description } : {})}
+        {...{ children: app.description }}
         {...(tab === 'deployments' && app.sourceMode !== 'local'
           ? {
               aside: (

@@ -13,7 +13,6 @@ import { Button } from '@daedalus/ui/components/ui/button'
 import { Board, Chip } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { bytes, num } from '@daedalus/ui/lib/format'
-import { either } from '@daedalus/ui/look/on'
 import { useState } from 'react'
 import type { LeagueKey, LeagueMachine } from './read'
 import { fetchLeagueKeyFn } from './server'
@@ -22,7 +21,7 @@ import { fetchLeagueKeyFn } from './server'
 // view, for deciding later what the rest of the page (and the MCP tools to
 // come) should read. What is kept, and for how long, is its footer.
 
-const PRE = `${MONO} m-0 max-h-[28rem] overflow-auto whitespace-pre text-note ${either('rounded-md bg-muted/40 p-3', 'border-line border-y py-3')}`
+const PRE = `${MONO} m-0 max-h-[28rem] overflow-auto whitespace-pre text-note border-line border-y py-3`
 
 export function JsonView({ value }: { value: unknown }) {
   return <pre className={PRE}>{JSON.stringify(value, null, 2)}</pre>

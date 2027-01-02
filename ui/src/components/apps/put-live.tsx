@@ -5,7 +5,6 @@ import { ms } from '../../lib/format'
 import type { AppTabData } from '../../lib/operation-types'
 import { useSite } from '../../lib/site-context'
 import { Ask } from '../../look/ask'
-import { LOOK } from '../../look/on'
 import { ASK_MS, Is } from '../../look/shapes'
 import { saveApp } from '../../server/registry'
 import { Ago } from '../ago'
@@ -22,7 +21,7 @@ import {
 } from '../table'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { startHere, useArmedKey, useOpener } from '../use-armed'
+import { useArmedKey, useOpener } from '../use-armed'
 import { Section } from '../viz'
 import { CommitTitle } from './commit-title'
 import type { AppRecord } from './shared'
@@ -30,8 +29,7 @@ import type { AppRecord } from './shared'
 type Deploy = Extract<AppTabData, { kind: 'deployments' }>['deployments'][number]
 
 const GRID = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,1fr)_7.5rem_7rem_4rem_6rem_9.5rem]',
+  'grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_7.5rem_7rem_4rem_6rem_9.5rem]',
   '@max-[60rem]/table:gap-x-4 @max-[60rem]/table:grid-cols-[minmax(0,1fr)_5.5rem_5rem_7.5rem]',
   '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto]',
 )
@@ -191,20 +189,6 @@ export function PutLive({ app, deploys }: { app: AppRecord; deploys: readonly De
                   {error}
                 </span>
               )}
-              {asked === d.id && !LOOK && (
-                <div className="col-span-full mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-raised p-3.5">
-                  <span className="min-w-0 flex-1">
-                    It starts this version when you apply, and new builds wait until you follow them
-                    again. Its data stays as it is.
-                  </span>
-                  <Button type="button" size="sm" onClick={() => goBack(d)}>
-                    Go back
-                  </Button>
-                  <Button ref={startHere} type="button" size="sm" variant="ghost" onClick={unask}>
-                    Cancel
-                  </Button>
-                </div>
-              )}
             </li>
           )
         })}
@@ -217,19 +201,17 @@ export function PutLive({ app, deploys }: { app: AppRecord; deploys: readonly De
           />
         )}
       </ul>
-      {LOOK && (
-        <Ask
-          open={back !== undefined}
-          title={`Go back to the ${app.name} of ${back === undefined ? '' : DAY.format(new Date(back.startedAt))}?`}
-          act="Go back"
-          mild
-          onAct={() => back !== undefined && goBack(back)}
-          onClose={unask}
-        >
-          It starts this version when you apply, and new builds wait until you follow them again.
-          Its data stays as it is.
-        </Ask>
-      )}
+      <Ask
+        open={back !== undefined}
+        title={`Go back to the ${app.name} of ${back === undefined ? '' : DAY.format(new Date(back.startedAt))}?`}
+        act="Go back"
+        mild
+        onAct={() => back !== undefined && goBack(back)}
+        onClose={unask}
+      >
+        It starts this version when you apply, and new builds wait until you follow them again. Its
+        data stays as it is.
+      </Ask>
     </Section>
   )
 }

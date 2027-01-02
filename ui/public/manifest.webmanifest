@@ -1,4 +1,6 @@
 {
+  "name": "Daedalus",
+  "short_name": "Daedalus",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fbfaf6",

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { Gate, GateError, GateLinks, Off, useSession, Waiting } from '../components/access/frame'
+import { GateError, GateLinks, Off, useSession, Waiting } from '../components/access/frame'
 import { OwnPassword } from '../components/access/own-password'
 import { Passkeys } from '../components/access/passkeys'
 import { RecoveryRows } from '../components/access/recovery'
@@ -9,8 +9,8 @@ import { SettingRow } from '../components/settings/parts'
 import { Button } from '../components/ui/button'
 import { useAction } from '../components/use-action'
 import { post } from '../lib/browser-sign-in'
+import { GatePage } from '../look/access/gate'
 import { Small } from '../look/face'
-import { either } from '../look/on'
 
 // Who this browser is, outside the frame: for a person who may not open the app's own pages, and for
 // an owner the day those do not open. Settings holds the same rows, and everyone else.
@@ -31,10 +31,14 @@ function AccountPage() {
   }, [me])
 
   if (me === undefined || me.state !== 'signed-in')
-    return <Gate title="You">{me?.state === 'off' ? <Off reason={me.reason} /> : <Waiting />}</Gate>
+    return (
+      <GatePage title="You">
+        {me?.state === 'off' ? <Off reason={me.reason} /> : <Waiting />}
+      </GatePage>
+    )
   return (
-    <Gate title={me.username} lede={MAY[me.role]} wide>
-      <Button asChild size="lg" className={either('mx-auto min-w-64', 'self-start')}>
+    <GatePage title={me.username} lede={MAY[me.role]} wide>
+      <Button asChild size="lg" className="self-start">
         <a href="/">Open Daedalus</a>
       </Button>
       <div className="mt-6 text-left">
@@ -70,6 +74,6 @@ function AccountPage() {
           <a href="/settings?tab=people">Everyone else is in Settings</a>
         </GateLinks>
       )}
-    </Gate>
+    </GatePage>
   )
 }

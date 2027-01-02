@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { isOwnHome } from '../../lib/operation'
 import { Name } from '../../look/dots'
-import { LOOK } from '../../look/on'
 import { Unread } from '../../look/part'
 import { PlaceHead } from '../place-head'
 import { Button } from '../ui/button'
@@ -45,11 +44,9 @@ function AddressFrame({ app, has, children }: { app: string; has: Has; children:
   return (
     <main className="min-h-dvh bg-background pt-[calc(var(--page-top)+var(--inset-top))] pr-(--page-right) pb-16 pl-(--page-left) text-foreground">
       <div className="mx-auto max-w-[640px]">
-        {LOOK && (
-          <div className="mb-10">
-            <Name />
-          </div>
-        )}
+        <div className="mb-10">
+          <Name />
+        </div>
         <p className="m-0 mb-2 text-ui">
           <Link to="/start" className="text-muted-foreground">
             ‹ Home

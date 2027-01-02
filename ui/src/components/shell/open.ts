@@ -29,7 +29,6 @@ import type { ModuleManifest } from '../../lib/modules/manifest'
 import { HERE, itemsOf, type Page, PLACES, type Place, placeOf, servicesOf } from '../../lib/places'
 import type { NodeRow } from '../../lib/repo/nodes'
 import { SERVICES } from '../../lib/services'
-import { LOOK } from '../../look/on'
 import { isAlone, ownNow, useOwn } from '../this-computer/own'
 
 // What is open: its place, and below the places the thing the page is inside of, with that thing's
@@ -57,7 +56,7 @@ export type At =
       tab: DeviceTab
     }
 
-export type Row = {
+type Row = {
   id: string
   label: string
   icon: LucideIcon
@@ -143,7 +142,7 @@ export function rootOf(place: Place, modules: readonly ModuleManifest[]): Page {
 const placed = (id: string) => PLACES.find((p) => p.id === id) as Place
 
 /**
- * In the new look the name over a row of tabs is whose tabs they are, on each of them: the way up
+ * The name over a row of tabs is whose tabs they are, on each of them: the way up
  * ends above it. Updates is a line of the menu, no part of a computer.
  */
 export function named(open: Open, at: At): Open {
@@ -167,7 +166,7 @@ export function named(open: Open, at: At): Open {
 /** `alone`: only the device's own page can be opened, so nothing is above it. */
 export function openOf(at: At, modules: readonly ModuleManifest[], alone = false): Open {
   const open = opened(at, modules, alone)
-  return LOOK ? named(open, at) : open
+  return named(open, at)
 }
 
 function opened(at: At, modules: readonly ModuleManifest[], alone: boolean): Open {
@@ -338,7 +337,7 @@ export function atOf(matches: readonly Match[]): At {
     case '/profile':
       return { kind: 'page', key: m.routeId }
     case '/logs':
-      return (LOOK ? logOf(m.search) : null) ?? { kind: 'page', key: '/logs' }
+      return logOf(m.search) ?? { kind: 'page', key: '/logs' }
     case '/computers/':
       return { kind: 'page', key: '/computers' }
     case '/computers/$id':

@@ -3,23 +3,16 @@ import type { ReactNode } from 'react'
 import { Ago, Until, When } from '../components/ago'
 import { VercelDeploys } from '../components/apps/offbox-deploys'
 import { PLATFORM_ICONS } from '../components/apps/platform-icons'
-import { AppIcon } from '../components/controls'
 import { GuardedAwait } from '../components/error'
 import { OutIcon } from '../components/out-icon'
-import { PlaceHead, WayUp } from '../components/place-head'
-import { Details } from '../components/service/detail'
-import { BoardsSkeleton } from '../components/skeleton'
+import { WayUp } from '../components/place-head'
 import { Button } from '../components/ui/button'
-import { ArrowUpRight as ArrowUpRightIcon } from '../components/ui/signs'
-import { Dot, type DotState } from '../components/viz'
-import { cn } from '../lib/cn'
+import type { DotState } from '../components/viz'
 import type { ExternalApp, PagesDetail, SiteState, VercelDetail } from '../lib/external-apps'
 import { compact, DASH } from '../lib/format'
 import { known } from '../lib/known'
-import { SIDE, SIDES } from '../look/app-facts'
+import { FACT_ROW, Fact, LookDetail, SIDE, SIDES } from '../look/app-facts'
 import { MissingPage } from '../look/failed'
-import { either, LOOK } from '../look/on'
-import { DETAIL_ROW, Detail, DetailRow } from '../look/shapes'
 import { ThingTitle } from '../look/thing-title'
 import { fetchOffboxDetail, fetchOffboxSite } from '../server/registry'
 
@@ -34,15 +27,8 @@ export const Route = createFileRoute('/apps/offbox/$id')({
     if (site === null) throw notFound()
     return { site, detail: fetchOffboxDetail({ data: { id: params.id } }) }
   },
-  component: () => <Site />,
-  notFoundComponent: either(
-    () => (
-      <PlaceHead page="apps:apps" sub="Not found">
-        Neither GitHub Pages nor Vercel has a site by that name now.
-      </PlaceHead>
-    ),
-    MissingPage,
-  ),
+  component: () => <LookSite />,
+  notFoundComponent: MissingPage,
 })
 
 const HOW: Record<SiteState, readonly [DotState, string]> = {
@@ -52,81 +38,31 @@ const HOW: Record<SiteState, readonly [DotState, string]> = {
   unknown: ['off', 'Not known'],
 }
 
-const Site = either(OffboxSite, LookSite)
-
-function OffboxSite() {
-  const { site, detail } = Route.useLoaderData()
-  const [dot, says] = HOW[site.state]
-  return (
-    <>
-      <PlaceHead
-        page="apps:apps"
-        sub={site.name}
-        aside={
-          <Button asChild>
-            <a href={`https://${site.host}`} target="_blank" rel="noreferrer">
-              Open <ArrowUpRightIcon />
-            </a>
-          </Button>
-        }
-      >
-        <span className="inline-flex items-center gap-2">
-          <Dot state={dot} /> {says}
-        </span>
-        {site.description !== null && site.description !== '' && (
-          <span className="basis-full">{site.description}</span>
-        )}
-      </PlaceHead>
-
-      <Details>
-        <About site={site} />
-        <GuardedAwait
-          resetKey={site.id}
-          promise={detail}
-          fallback={<BoardsSkeleton spans={[12]} />}
-        >
-          {(d) =>
-            d === null ? (
-              <p className="text-muted-foreground">{site.platform} did not answer.</p>
-            ) : d.kind === 'pages' ? (
-              <Pages site={site} d={d.detail} />
-            ) : (
-              <Vercel d={d.detail} />
-            )
-          }
-        </GuardedAwait>
-      </Details>
-    </>
-  )
-}
-
 /** What it is and who keeps it. */
 function About({ site }: { site: ExternalApp }) {
   return (
-    <Detail title="Site">
+    <LookDetail title="Site">
       {site.warnings.map((w) => (
-        <div key={w} className={DETAIL_ROW}>
-          <span className={cn('inline-flex items-center gap-2', LOOK && 'text-bad')}>
-            {!LOOK && <Dot state="warn" />} {w}
-          </span>
+        <div key={w} className={FACT_ROW}>
+          <span className="inline-flex items-center gap-2 text-bad">{w}</span>
         </div>
       ))}
-      <DetailRow k="Address">
+      <Fact k="Address">
         <a href={`https://${site.host}`} target="_blank" rel="noreferrer">
           {site.host}
         </a>
-      </DetailRow>
-      <DetailRow k="Kept by">
+      </Fact>
+      <Fact k="Kept by">
         <a
           href={site.dashboardUrl}
           target="_blank"
           rel="noreferrer"
-          className={cn('inline-flex items-center gap-1.5', LOOK && 'align-middle')}
+          className="inline-flex items-center gap-1.5 align-middle"
         >
           {PLATFORM_ICONS[site.platform]} {site.platform} <OutIcon />
         </a>
-      </DetailRow>
-      <DetailRow k="Code">
+      </Fact>
+      <Fact k="Code">
         {site.repo === null ? (
           DASH
         ) : (
@@ -134,25 +70,16 @@ function About({ site }: { site: ExternalApp }) {
             {site.repo} <OutIcon />
           </a>
         )}
-      </DetailRow>
-      <DetailRow k="Last published">
+      </Fact>
+      <Fact k="Last published">
         {site.deployed === null ? DASH : <When at={site.deployed.at} />}
-      </DetailRow>
+      </Fact>
       {/* The new head has it, large. */}
-      {!LOOK && (
-        <DetailRow k="Picture">
-          <AppIcon
-            name={site.id}
-            hasIcon={(site as { hasIcon?: boolean }).hasIcon ?? true}
-            size={28}
-          />
-        </DetailRow>
-      )}
-    </Detail>
+    </LookDetail>
   )
 }
 
-/** The same in the new look: its head with its picture, what it did at the left, what it is at the right. */
+/** The same: its head with its picture, what it did at the left, what it is at the right. */
 function LookSite() {
   const { site, detail } = Route.useLoaderData()
   return (
@@ -227,29 +154,22 @@ const Sides = ({ left, right }: { left: ReactNode; right: ReactNode }) => (
   </div>
 )
 
-const Pages = ({ site, d }: { site: ExternalApp; d: PagesDetail }) => (
-  <>
-    <PagesHow d={d} />
-    <PagesChanges site={site} d={d} />
-  </>
-)
-
 function PagesHow({ d }: { d: PagesDetail }) {
   const c = d.certificate
   return (
-    <Detail title="How it is published">
-      <DetailRow k="Built by">
+    <LookDetail title="How it is published">
+      <Fact k="Built by">
         {d.buildType === 'workflow'
           ? 'A GitHub workflow'
           : d.buildType === 'legacy'
             ? 'GitHub, from a branch'
             : DASH}
-      </DetailRow>
-      <DetailRow k="From">
+      </Fact>
+      <Fact k="From">
         {d.source === null ? DASH : <code>{`${d.source.branch} ${d.source.path}`}</code>}
-      </DetailRow>
-      <DetailRow k="Always over HTTPS">{d.httpsEnforced ? 'Yes' : 'No'}</DetailRow>
-      <DetailRow k="Certificate">
+      </Fact>
+      <Fact k="Always over HTTPS">{d.httpsEnforced ? 'Yes' : 'No'}</Fact>
+      <Fact k="Certificate">
         {c === null ? (
           DASH
         ) : (
@@ -262,27 +182,25 @@ function PagesHow({ d }: { d: PagesDetail }) {
             )}
           </>
         )}
-      </DetailRow>
-    </Detail>
+      </Fact>
+    </LookDetail>
   )
 }
 
 function PagesChanges({ site, d }: { site: ExternalApp; d: PagesDetail }) {
   return (
-    <Detail title="What changed">
+    <LookDetail title="What changed">
       {d.deploys.length === 0 && (
         <p className="m-0 py-2.5 text-muted-foreground">GitHub has none.</p>
       )}
       {d.deploys.map((x) => (
-        <div key={`${x.at}${x.sha ?? ''}`} className={DETAIL_ROW}>
+        <div key={`${x.at}${x.sha ?? ''}`} className={FACT_ROW}>
           <span className="min-w-0">
             {/* Published is what is expected; anything else is the news. */}
-            {x.state === 'deployed' || (LOOK && x.state === 'success') ? (
+            {x.state === 'deployed' || x.state === 'success' ? (
               'Published'
-            ) : LOOK ? (
-              <span className="text-bad">{x.state === 'failure' ? 'Failed' : x.state}</span>
             ) : (
-              x.state
+              <span className="text-bad">{x.state === 'failure' ? 'Failed' : x.state}</span>
             )}
             {x.sha !== null && (
               <code className="ml-3 text-muted-foreground text-ui">{x.sha.slice(0, 7)}</code>
@@ -303,33 +221,25 @@ function PagesChanges({ site, d }: { site: ExternalApp; d: PagesDetail }) {
           All on GitHub <OutIcon />
         </a>
       )}
-    </Detail>
+    </LookDetail>
   )
 }
 
-const Vercel = ({ d }: { d: VercelDetail }) => (
-  <>
-    <VercelVisitors d={d} />
-    <VercelRest d={d} />
-    <VercelDeploys d={d} />
-  </>
-)
-
 function VercelVisitors({ d }: { d: VercelDetail }) {
   return (
-    <Detail title="Visitors">
+    <LookDetail title="Visitors">
       {d.analytics === null ? (
         <p className="m-0 py-2.5 text-muted-foreground">
           Counting is off for this site at Vercel (Web Analytics).
         </p>
       ) : (
         d.analytics.map((a) => (
-          <DetailRow key={a.days} k={`Last ${String(a.days)} days`}>
+          <Fact key={a.days} k={`Last ${String(a.days)} days`}>
             {compact(a.visitors)} visitors, {compact(a.pageviews)} pages
-          </DetailRow>
+          </Fact>
         ))
       )}
-    </Detail>
+    </LookDetail>
   )
 }
 
@@ -337,27 +247,25 @@ function VercelRest({ d }: { d: VercelDetail }) {
   const f = d.firewall
   return (
     <>
-      <Detail title="Firewall, last 24 hours">
+      <LookDetail title="Firewall, last 24 hours">
         {f === null ? (
           <p className="m-0 py-2.5 text-muted-foreground">Vercel would not say.</p>
         ) : (
           <>
-            <DetailRow k="Acted">{compact(f.total)}</DetailRow>
-            <DetailRow k="Addresses stopped">{compact(f.blockingIps)}</DetailRow>
-            <DetailRow k="Addresses asked to prove themselves">
-              {compact(f.challengingIps)}
-            </DetailRow>
+            <Fact k="Acted">{compact(f.total)}</Fact>
+            <Fact k="Addresses stopped">{compact(f.blockingIps)}</Fact>
+            <Fact k="Addresses asked to prove themselves">{compact(f.challengingIps)}</Fact>
             {Object.entries(f.byAction).map(([k, v]) => (
-              <DetailRow key={k} k={LOOK ? k.charAt(0).toUpperCase() + k.slice(1) : k}>
+              <Fact key={k} k={k.charAt(0).toUpperCase() + k.slice(1)}>
                 {compact(v)}
-              </DetailRow>
+              </Fact>
             ))}
           </>
         )}
-      </Detail>
-      <Detail title="Addresses">
+      </LookDetail>
+      <LookDetail title="Addresses">
         {d.domains.map((x) => (
-          <DetailRow key={x.name} k={x.name}>
+          <Fact key={x.name} k={x.name}>
             {x.redirect !== null
               ? `Goes to ${x.redirect}`
               : !x.verified
@@ -365,10 +273,10 @@ function VercelRest({ d }: { d: VercelDetail }) {
                 : x.misconfigured === true
                   ? 'Set up wrong'
                   : 'Works'}
-          </DetailRow>
+          </Fact>
         ))}
-        {d.framework !== null && <DetailRow k="Built with">{d.framework}</DetailRow>}
-      </Detail>
+        {d.framework !== null && <Fact k="Built with">{d.framework}</Fact>}
+      </LookDetail>
     </>
   )
 }

@@ -10,9 +10,8 @@ import { Soon } from '../../../components/skeleton'
 import { useModules } from '../../../components/tab-status'
 import { called } from '../../../lib/called'
 import { cn } from '../../../lib/cn'
-import { flagOf, num } from '../../../lib/format'
+import { num } from '../../../lib/format'
 import { ownerTo } from '../../../lib/home'
-import { either, LOOK } from '../../../look/on'
 import { fetchModuleBoards } from '../../../server/modules'
 import type { OutboundData } from '../data/outbound'
 import type { TraefikData } from '../data/proxy'
@@ -63,12 +62,7 @@ function Door({
   return (
     <li className={cn(GRID, 'relative min-h-[84px]')}>
       <div className="self-center pr-2 max-rail:pt-2.5 max-rail:pb-9">
-        <b
-          className={either(
-            'block font-bold text-[1.0625rem] leading-6 tracking-[-0.008em]',
-            'block text-section',
-          )}
-        >
+        <b className="block text-section">
           {who}
           {flag != null && ` ${flag}`}
         </b>
@@ -92,10 +86,10 @@ function Door({
             <span
               className={cn(
                 'absolute -top-1 border-[4.75px] border-transparent',
-                state === 'out' || (LOOK && out)
+                state === 'out' || out
                   ? '-left-px border-l-0 border-r-8 border-r-(--chart-1)'
                   : '-right-px border-r-0 border-l-8 border-l-(--chart-1)',
-                state === 'broken' && (LOOK && out ? 'border-r-danger' : 'border-l-danger'),
+                state === 'broken' && (out ? 'border-r-danger' : 'border-l-danger'),
               )}
             />
           )}
@@ -112,8 +106,8 @@ function Door({
       <div
         className={cn(
           'relative flex flex-col justify-center gap-2.5 border-foreground border-x-2 py-3.5 pr-5.5 pl-10 max-rail:pr-2.5 max-rail:pl-6.5',
-          first === true && either('rounded-t-[14px] border-t-2 pt-5', 'border-t-2 pt-5'),
-          last === true && either('rounded-b-[14px] border-b-2 pb-5', 'border-b-2 pb-5'),
+          first === true && 'border-t-2 pt-5',
+          last === true && 'border-b-2 pb-5',
         )}
       >
         {!shut && (
@@ -140,7 +134,7 @@ function Mark({ who, size }: { who: Who; size: number }) {
   return <Face owner={who.owner} icon={Globe} size={size} />
 }
 
-function Marks({ of, size = either(36, 32), max }: { of: Who[]; size?: number; max?: number }) {
+function Marks({ of, size = 32, max }: { of: Who[]; size?: number; max?: number }) {
   const modules = useModules()
   const once = of.filter(
     (w, i) => of.findIndex((o) => (o.owner?.id ?? o.name) === (w.owner?.id ?? w.name)) === i,
@@ -163,7 +157,7 @@ function Marks({ of, size = either(36, 32), max }: { of: Who[]; size?: number; m
             activeProps={{}}
             title={w.owner?.name ?? w.name}
             aria-label={w.owner?.name ?? w.name}
-            className={either('block rounded-[23%] hover:opacity-75', 'block hover:opacity-75')}
+            className="block hover:opacity-75"
           >
             {face}
           </Link>
@@ -174,10 +168,7 @@ function Marks({ of, size = either(36, 32), max }: { of: Who[]; size?: number; m
           to="/c/$category"
           params={{ category: 'network' }}
           search={{ tab: 'proxy' }}
-          className={either(
-            'rounded-lg bg-raised px-2 text-foreground text-note leading-[26px] no-underline tabular-nums hover:bg-lifted hover:no-underline',
-            'px-1 text-muted-foreground text-note leading-8 hover:text-foreground hover:no-underline',
-          )}
+          className="px-1 text-muted-foreground text-note leading-8 hover:text-foreground hover:no-underline"
         >
           {`+${num(rest)}`}
         </Link>
@@ -261,15 +252,15 @@ export function House() {
           <Says>
             <b>{proxy === null ? <Soon w={92} /> : `${num(home.length)} only at home`}</b>
           </Says>
-          <Marks of={home.map((r) => who(r.host))} size={either(26, 32)} max={18} />
+          <Marks of={home.map((r) => who(r.host))} size={32} max={18} />
         </Door>
         {out.map((t, i) => (
           <Door
             key={t.key}
             who={t.exit?.city ?? t.exit?.country ?? 'An exit'}
-            flag={LOOK ? null : flagOf(t.exit?.country)}
+            flag={null}
             sub={
-              LOOK && t.exit?.city != null && t.exit.country !== null
+              t.exit?.city != null && t.exit.country !== null
                 ? `A rented exit in ${t.exit.country}`
                 : 'a rented exit'
             }
@@ -285,7 +276,7 @@ export function House() {
             </Says>
             <Marks
               of={t.tenants.filter((x) => !x.name.includes('exporter')).map((x) => who(x.name))}
-              size={either(26, 32)}
+              size={32}
             />
           </Door>
         ))}
@@ -298,6 +289,6 @@ export function House() {
 export function exitFor(tenants: string[]): string {
   const real = tenants.filter((n) => !n.includes('exporter'))
   const one = (real[0] ?? '').replace(/^app-/, '')
-  if (real.length === 1) return either(one, called(one))
+  if (real.length === 1) return called(one)
   return 'Everything downloaded'
 }

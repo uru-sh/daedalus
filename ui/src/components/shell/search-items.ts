@@ -16,7 +16,6 @@ import { type LogSource, logName, logSearch } from '../../lib/log-source'
 import type { ModuleManifest } from '../../lib/modules/manifest'
 import { allPages, pagesOf, placeOf } from '../../lib/places'
 import type { NodeRow } from '../../lib/repo/nodes'
-import { LOOK } from '../../look/on'
 import { ownNow } from '../this-computer/own'
 import { appTo, DEVICE_ICON, deviceRows, deviceTo } from './open'
 
@@ -56,8 +55,8 @@ export function searchItems(
   const pages = allPages(modules).map((p): Found => {
     const [place, item] = placeOf(p.key)
     const first = pagesOf(item, modules)[0]?.key === p.key
-    // In the new look the page of an app is that app, under its own name.
-    const module = LOOK && place.label === APPS ? p.fronts[0] : undefined
+    // The page of an app is that app, under its own name.
+    const module = place.label === APPS ? p.fronts[0] : undefined
     if (module !== undefined)
       return {
         id: p.key,

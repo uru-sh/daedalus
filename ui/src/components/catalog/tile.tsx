@@ -1,14 +1,9 @@
-import { BoxIcon } from 'lucide-react'
 import type { Says } from '../../lib/app-groups'
 import { cn } from '../../lib/cn'
-import { markOf } from '../../lib/marks'
 import type { Shelf } from '../../lib/modules/catalog'
 import { hasPicture } from '../../look/dots'
 import { Mark, pictureOf } from '../../look/mark'
-import { either } from '../../look/on'
 import { State } from '../apps/tiles'
-import { Face } from '../home/rows'
-import { IconTile } from '../icon-tile'
 import { TILE } from '../tokens'
 import { nameOf } from './words'
 
@@ -16,18 +11,9 @@ import { nameOf } from './words'
 const idOfEntry = (s: Shelf) =>
   [s.id, ...s.entry.parts].find((id) => hasPicture(pictureOf(id))) ?? s.id
 
-const LookFace = ({ s }: { s: Shelf; size: number }) => (
+export const LookFace = ({ s }: { s: Shelf; size: number }) => (
   <Mark id={idOfEntry(s)} name={nameOf(s)} size={32} />
 )
-
-function OldFace({ s, size }: { s: Shelf; size: number }) {
-  const mark = markOf(s.id, s.entry.icon === null ? undefined : `/${s.entry.icon}`)
-  if (mark === null) return <Face icon={BoxIcon} size={size} />
-  return <IconTile src={mark} size={size} />
-}
-
-/** Its own mark, or a box. */
-export const EntryFace = either(OldFace, LookFace)
 
 /** One thing to add, or that is here: its icon, its name, and what to know of it. */
 export function EntryTile({
@@ -49,7 +35,7 @@ export function EntryTile({
         className={cn(TILE, 'cursor-pointer')}
         onClick={onOpen}
       >
-        <EntryFace s={s} size={40} />
+        <LookFace s={s} size={40} />
         <span className="min-w-0 flex-1">
           <b className="block truncate font-semibold leading-5">{nameOf(s)}</b>
           {says !== null ? (

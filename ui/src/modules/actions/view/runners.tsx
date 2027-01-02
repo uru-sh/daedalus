@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { Laptop, type LucideIcon, Monitor, Server } from 'lucide-react'
 import { Ago } from '../../../components/ago'
 import { TWO } from '../../../components/figure'
-import { Face, Row, Rows } from '../../../components/home/rows'
+import { Row, Rows } from '../../../components/home/rows'
 import { PageState } from '../../../components/parts'
 import { CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW } from '../../../components/table'
 import { MONO } from '../../../components/tokens'
@@ -11,7 +10,6 @@ import { called } from '../../../lib/agent/updates'
 import { cn } from '../../../lib/cn'
 import { num, since } from '../../../lib/format'
 import { ComputerPicture, kindOf } from '../../../look/dots'
-import { either } from '../../../look/on'
 import type { ActionsData } from '../data'
 import { DoneHere, Waiting } from './runners-here'
 import { accessWord, Out, osWord } from './shared'
@@ -21,8 +19,6 @@ import { accessWord, Out, osWord } from './shared'
 type Runners = Extract<ActionsData, { tab: 'runners' }>
 type Machine = Runners['machines'][number]
 type Taker = Runners['here']['machines'][number]
-
-const FACE: Record<string, LucideIcon> = { macos: Laptop, windows: Monitor, linux: Server }
 
 /** What a computer that takes jobs says of itself. */
 function ready(t: Taker): { state: 'ok' | 'off' | 'warn' | 'run'; word: string } {
@@ -107,10 +103,7 @@ function Computers({ d }: { d: Runners }) {
           return (
             <Row
               key={m.id}
-              face={either(
-                <Face icon={FACE[m.os] ?? Monitor} />,
-                <ComputerPicture kind={m.os === 'linux' ? 'server' : kindOf(m.os)} />,
-              )}
+              face={<ComputerPicture kind={m.os === 'linux' ? 'server' : kindOf(m.os)} />}
               name={t?.name ?? m.name}
               what={
                 t === undefined
@@ -163,8 +156,7 @@ const archWord = (m: Machine): string =>
 const cannot = (m: Machine): string => (m.os === 'macos' ? 'Turned off' : 'Not possible yet')
 
 const OS_GRID = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,10rem)_5rem_6rem_6rem_minmax(0,1fr)]',
+  'grid items-center gap-x-6 grid-cols-[minmax(0,10rem)_5rem_6rem_6rem_minmax(0,1fr)]',
   '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-y-0.5',
 )
 const WIDE = '@max-[40rem]/table:hidden'
@@ -263,7 +255,7 @@ function Known({ d }: { d: Runners }) {
       )}
       <details className="mt-2 text-ui">
         <summary className="flex min-h-9 cursor-pointer items-center text-muted-foreground max-rail:min-h-11 hover:text-foreground">
-          {`${num(d.registered.length)} ${either('projects', d.registered.length === 1 ? 'project' : 'projects')} asked`}
+          {`${num(d.registered.length)} ${d.registered.length === 1 ? 'project' : 'projects'} asked`}
         </summary>
         <Facts list rows={d.registered.map((r) => ({ k: r.repo, v: accessWord(r.access) }))} />
       </details>

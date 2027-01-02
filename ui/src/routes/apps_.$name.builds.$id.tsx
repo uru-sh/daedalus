@@ -1,21 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { LookBuild } from '../components/apps/look/build'
-import { BuildDetail, buildAt } from '../components/build/detail'
-import { ThingHead } from '../components/place-head'
 import { isAppName } from '../lib/hostname'
 import { MissingPage } from '../look/failed'
-import { either, LOOK } from '../look/on'
 import { fetchBuild, fetchBuildApp } from '../server/builds'
-
-// One build on the box: what was built, how it went phase by phase, what
-// Railpack made of the repo, and the log. GitHub's check run links here
-// (its `details_url`). The page itself is
-// components/build/detail.tsx; this file loads it.
-//
-// Trailing `_` on `apps`: apps.$name.tsx renders no <Outlet/>, so this path
-// must not nest under it.
-
-const Build = either(BuildDetail, LookBuild)
 
 export const Route = createFileRoute('/apps_/$name/builds/$id')({
   loader: async ({ params }) => {
@@ -35,17 +22,6 @@ export const Route = createFileRoute('/apps_/$name/builds/$id')({
 function BuildPage() {
   const { app, build } = Route.useLoaderData()
   const { name } = Route.useParams()
-  if (build === null)
-    return LOOK ? <MissingPage /> : <NoSuchBuild name={name} known={app !== null} />
-  return <Build key={build.id} name={name} app={app} initial={build} />
-}
-
-function NoSuchBuild({ name, known }: { name: string; known: boolean }) {
-  return (
-    <ThingHead at={buildAt(name)} title="No such build">
-      {known
-        ? `${name} has no build with that id. Its recent builds are under What changed.`
-        : 'No app by that name is in the registry.'}
-    </ThingHead>
-  )
+  if (build === null) return <MissingPage />
+  return <LookBuild key={build.id} name={name} app={app} initial={build} />
 }

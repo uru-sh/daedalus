@@ -1,7 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { RotateCwIcon } from 'lucide-react'
 import { DASH } from '../../lib/format'
-import { LOOK } from '../../look/on'
 import { triggerDeploy } from '../../server/registry'
 import { Ago } from '../ago'
 import { useRootAction } from '../root-action'
@@ -229,9 +227,6 @@ function RedeployButton({ name }: { name: string }) {
           start(() => triggerDeploy({ data: name }))
         }}
       >
-        {!LOOK && (
-          <RotateCwIcon aria-hidden="true" className={running ? 'animate-spin' : undefined} />
-        )}
         {running ? 'Looking' : 'Look for a new version'}
       </Button>
     </span>

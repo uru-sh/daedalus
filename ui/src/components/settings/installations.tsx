@@ -2,14 +2,12 @@ import { useState } from 'react'
 import type { InstallationStatus } from '../../core/settings/types'
 import { cn } from '../../lib/cn'
 import { useShown } from '../../lib/shown'
-import { LOOK } from '../../look/on'
 import { trustAccountFn, trustInstallationFn, untrustAccountFn } from '../../server/settings'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { ArrowUpRight as ArrowUpRightIcon } from '../ui/signs'
 import { Switch } from '../ui/switch'
 import { useAction } from '../use-action'
-import { Dot } from '../viz'
 import { Letter, Out } from './parts'
 import { ERROR_NOTE, NOTE_SHOWN } from './shared'
 
@@ -120,11 +118,11 @@ function AccountRow({
         <span
           className={cn(
             'block text-note text-muted-foreground [overflow-wrap:anywhere]',
-            LOOK && how === 'bad' && 'text-danger-ink',
-            LOOK && how === 'warn' && 'text-foreground',
+            how === 'bad' && 'text-danger-ink',
+            how === 'warn' && 'text-foreground',
           )}
         >
-          {!LOOK && how !== null && <Dot state={how} />} {[label(i), ...detail(i)].join(', ')}
+          {[label(i), ...detail(i)].join(', ')}
         </span>
       </span>
       {i.state === 'not-installed' && trusted && installUrl !== null && i.accountId !== null && (

@@ -18,7 +18,6 @@ import { MONO } from '@daedalus/ui/components/tokens'
 import { Dot, Facts, Section } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { bytes, DASH, duration, num, pct } from '@daedalus/ui/lib/format'
-import { either } from '@daedalus/ui/look/on'
 import type { DatabaseData } from '@daedalus/ui/modules/database/data'
 import { FolderClosed } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -154,11 +153,7 @@ function GarageView({ d }: { d: Garage }) {
   )
 }
 
-const GRID = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,1.6fr)_7rem_9rem_5rem_8rem]',
-  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto]',
-)
+const GRID = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1.6fr)_7rem_9rem_5rem_8rem]', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto]')
 const MID = '@max-[40rem]/table:hidden'
 
 function Buckets({ rows }: { rows: Garage['buckets'] }) {
@@ -179,7 +174,7 @@ function Buckets({ rows }: { rows: Garage['buckets'] }) {
           return (
             <li key={b.name} className={cn(GRID, TABLE_ROW)}>
               <span className="flex min-w-0 items-center gap-3">
-                <Face owner={who(b.name).owner} icon={FolderClosed} size={either(26, 32)} />
+                <Face owner={who(b.name).owner} icon={FolderClosed} size={32} />
                 <span className="min-w-0">
                   <span className={cn(CELL_NAME, 'block')}>{b.name}</span>
                   <span className={cn(CELL_SUB, 'hidden @max-[40rem]/table:block')}>

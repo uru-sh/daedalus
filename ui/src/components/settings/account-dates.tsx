@@ -2,15 +2,14 @@ import { Link } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
 import { cn } from '../../lib/cn'
 import type { EndingList } from '../../lib/operation-types'
-import { either, LOOK } from '../../look/on'
 import { ALL } from '../../look/part'
 import { LocalTime, Until } from '../ago'
 import { SidePanel } from '../parts/panel'
 import { useNow } from '../poll'
-import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW, TableMore } from '../table'
+import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW } from '../table'
 import { EMPTY } from '../tokens'
 import { Button } from '../ui/button'
-import { Dot, Section } from '../viz'
+import { Section } from '../viz'
 import { More } from './parts'
 import { NOTE_SHOWN, Pending } from './shared'
 import { PanelFacts, PanelPart } from './side-panel'
@@ -92,7 +91,7 @@ export function Ends({
       title="What ends"
       place="settings/accounts#Dates"
       aside={
-        LOOK && never > 0 ? (
+        never > 0 ? (
           <button type="button" className={ALL} onClick={() => setAll(!all)}>
             {all
               ? 'Show only what ends'
@@ -101,12 +100,12 @@ export function Ends({
         ) : undefined
       }
     >
-      {LOOK && list !== null && shown.length === 0 && (
+      {list !== null && shown.length === 0 && (
         <p className={EMPTY}>
           {never > 0 ? 'Nothing here ends.' : 'No key or name with an end is known yet.'}
         </p>
       )}
-      <ul className={TABLE} hidden={LOOK && list !== null && shown.length === 0}>
+      <ul className={TABLE} hidden={list !== null && shown.length === 0}>
         <li className={cn(GRID, TABLE_HEAD)}>
           <span>Name</span>
           <span className={WIDE}>Renewed</span>
@@ -120,18 +119,7 @@ export function Ends({
           </li>
         )}
         {shown.map((x) => (
-          <li
-            key={x.name}
-            className={cn(
-              GRID,
-              TABLE_ROW,
-              either(
-                'before:-z-10 before:-inset-x-3 before:-inset-y-px before:absolute before:rounded-lg hover:before:bg-raised',
-                '',
-              ),
-              open === x.name && either('before:bg-selected hover:before:bg-selected', ''),
-            )}
-          >
+          <li key={x.name} className={cn(GRID, TABLE_ROW, open === x.name && '')}>
             <span className="flex min-w-0 items-baseline gap-2.5">
               <button
                 type="button"
@@ -148,31 +136,23 @@ export function Ends({
             </span>
             <span className={cn(CELL_QUIET, WIDE)}>{renewed(x)}</span>
             <span className={cn(CELL_QUIET, 'text-right whitespace-nowrap')}>
-              {!LOOK && soon(x) && <Dot state="warn" label="Soon" />} <End d={x} />
+              <End d={x} />
             </span>
             <span
               className={cn(
                 CELL_QUIET,
                 WIDE,
                 'text-right',
-                LOOK && soon(x) && 'font-medium text-foreground',
+                soon(x) && 'font-medium text-foreground',
               )}
             >
               {x.endsAt !== null && <Until at={x.endsAt * 1000} />}
             </span>
           </li>
         ))}
-        {!LOOK && never > 0 && (
-          <TableMore
-            open={all}
-            onToggle={() => setAll(!all)}
-            more={`And ${String(never)} that never ${never === 1 ? 'ends' : 'end'}`}
-            less="Only what ends"
-          />
-        )}
       </ul>
       {list !== null && list.unknown.length > 0 && (
-        <div className={either('-mt-4', 'mt-2')}>
+        <div className="mt-2">
           <More
             title={`${String(list.unknown.length)} more keep keys, and nothing here sees when those end`}
           >

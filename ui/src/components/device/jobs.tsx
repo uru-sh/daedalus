@@ -2,24 +2,21 @@ import { Link } from '@tanstack/react-router'
 import type { RunnerRun } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { bytes, num, pct } from '../../lib/format'
-import { either, LOOK } from '../../look/on'
 import { Ago } from '../ago'
 import { deviceTo } from '../shell/open'
 import { RUN } from '../this-computer/words'
-import { Dot } from '../viz'
 import { Details, Nothing, Wrong } from './kit'
 import { State } from './overview'
-import { dotOf, isLive, stepSaid } from './runs'
+import { isLive, stepSaid } from './runs'
 import type { View } from './view'
 
 /** What a finished job says, or what a live one does. */
 function Run({ run }: { run: RunnerRun }) {
-  const [tone, state] = RUN[run.phase]
+  const [, state] = RUN[run.phase]
   const live = isLive(run)
   return (
     <li className="border-border border-t py-3 first:border-t-0 first:pt-0">
       <div className="flex items-center gap-3">
-        {!LOOK && <Dot state={live ? 'run' : dotOf(tone)} />}
         <b className="min-w-0 flex-1 truncate text-body font-semibold">
           {run.job ?? 'A job from GitHub'}
         </b>
@@ -27,7 +24,7 @@ function Run({ run }: { run: RunnerRun }) {
           {live ? stepSaid(run.step) : state}
         </span>
       </div>
-      <p className={cn('m-0 mt-0.5 text-ui text-muted-foreground tabular-nums', !LOOK && 'ml-5')}>
+      <p className="m-0 mt-0.5 text-ui text-muted-foreground tabular-nums">
         {run.repo}
         {live ? (
           <>
@@ -52,7 +49,7 @@ function Run({ run }: { run: RunnerRun }) {
         <pre
           className={cn(
             'm-0 mt-2.5 max-h-44 overflow-auto font-mono text-axis [overflow-wrap:anywhere] whitespace-pre-wrap',
-            either('ml-5 rounded-lg bg-raised p-3', 'border-line border-l pl-4'),
+            'border-line border-l pl-4',
           )}
         >
           {run.log_tail.slice(-8).join('\n')}

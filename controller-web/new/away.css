@@ -1,5 +1,0 @@
-:root{background:light-dark(#fbfaf6,#191a1f);color:light-dark(#1b1916,#f1eee6)}
-body{margin:0;font:16px/24px Geist,system-ui,sans-serif}
-main{max-width:560px;padding:max(96px,12vh) 24px 24px}
-h1{margin:0;font-size:36px;line-height:40px;font-weight:300;letter-spacing:-.04em}
-p{margin:20px 0 0;color:light-dark(#6b675e,#a19d94)}

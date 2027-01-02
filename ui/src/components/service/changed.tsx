@@ -1,19 +1,12 @@
-import { ArrowDownToLine, RotateCw } from 'lucide-react'
 import type { Happened, Owner } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import type { UpdateRow } from '../../lib/dashboard/update-rows'
-import { whatOf, whenOf, whoSaid } from '../../lib/home'
 import { numberOf, shortOf } from '../../lib/updates'
-import { either, LOOK } from '../../look/on'
-import { LookPast } from '../../look/service/past'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { fetchActivity } from '../../server/runs'
-import { NoRows, Row, Rows } from '../home/rows'
 import { ImageRow } from '../image-row'
 import { live } from '../live'
-import { useNow } from '../poll'
 import { TABLE } from '../table'
-import { EMPTY } from '../tokens'
 import { Section } from '../viz'
 
 /** The last two hundred things that happened: a service's own are picked from it. */
@@ -25,7 +18,7 @@ export function Versions({ d, containers }: { d: UpdatesData; containers: readon
   if (mine.length === 0) return null
   return (
     <Section title={mine.length === 1 ? 'Version' : 'Versions'}>
-      <ul data-version className={cn(TABLE, LOOK && 'border-line border-y')}>
+      <ul data-version className={cn(TABLE, 'border-line border-y')}>
         {mine.map((r) => (
           <ImageRow key={r.container} r={r} status={d.status} table="row" />
         ))}
@@ -88,52 +81,4 @@ export function ownPart(
       containers?.includes(a.name),
   )
   return about.length === 0 ? null : { ...e, about }
-}
-
-/** What happened to it: updates, restarts, settings. */
-export const Past = either(PastRows, LookPast)
-
-function PastRows({
-  owner,
-  containers,
-}: {
-  owner: Owner
-  /** Only what is about these, where its module holds others too. */
-  containers: readonly string[] | null
-}) {
-  const { value, failed } = useLong()
-  const now = useNow(false) ?? Date.now()
-  const mine = value?.events.flatMap((e) => ownPart(e, owner, containers) ?? [])
-  return (
-    <Section title="What happened">
-      {mine === undefined ? (
-        <NoRows failed={failed} />
-      ) : mine.length === 0 ? (
-        <p className={EMPTY}>Nothing lately.</p>
-      ) : (
-        <Rows label="What happened">
-          {mine.map((e) => {
-            const Icon = e.kind === 'update' ? ArrowDownToLine : RotateCw
-            return (
-              <Row
-                key={`${e.kind} ${String(e.at)} ${e.id ?? ''}`}
-                face={
-                  <Icon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
-                }
-                name={whatOf(e)}
-                what={[
-                  e.about.map((a) => a.name).join(', '),
-                  e.who === null ? '' : whoSaid(e.who.name),
-                ]
-                  .filter((x) => x !== '')
-                  .join(', by ')}
-                {...(e.why === null ? {} : { more: e.why })}
-                value={whenOf(e.at, now)}
-              />
-            )
-          })}
-        </Rows>
-      )}
-    </Section>
-  )
 }

@@ -5,14 +5,12 @@ import { ENGINE_REPO } from '../../lib/engine'
 import { ceremonyArmed, ceremonyFor } from '../../lib/image-ceremony'
 import { errorText } from '../../lib/redact'
 import { breaksOf, dateOf, type Pin, plain, readGap } from '../../lib/updates'
-import { either, LOOK } from '../../look/on'
 import { TypedConfirm } from '../armed-confirm'
 import { IconTile } from '../icon-tile'
 import { MONO, MONO_FACE } from '../tokens'
 import { Button } from '../ui/button'
 import { Picker } from '../ui/picker'
 import { ArrowRight } from '../ui/signs'
-import { Dot } from '../viz'
 import { NOTE, NOTE_TITLE, Written } from './notes'
 import { type Notes, notesKept, readNotes } from './read-notes'
 
@@ -69,10 +67,7 @@ export function ReaderHead({
           type="button"
           variant="ghost"
           size="sm"
-          className={either(
-            '-ml-3 hidden self-start @max-[52rem]/page:inline-flex',
-            '-ml-3 self-start',
-          )}
+          className="-ml-3 self-start"
           onClick={onBack}
         >
           <ChevronLeft />
@@ -82,9 +77,7 @@ export function ReaderHead({
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {icon}
         <div className="min-w-0 flex-1">
-          <h2 className={cn('m-0 [overflow-wrap:anywhere]', either('text-section', 'text-detail'))}>
-            {name}
-          </h2>
+          <h2 className="m-0 [overflow-wrap:anywhere] text-detail">{name}</h2>
           <div className="flex min-h-7 flex-wrap items-center gap-x-2 text-body text-muted-foreground tabular-nums">
             {versions}
           </div>
@@ -155,15 +148,7 @@ export function PinReader({
     <article className="flex min-w-0 flex-col gap-5" aria-label={p.name}>
       <ReaderHead
         onBack={onBack}
-        icon={
-          p.icon === null ? null : (
-            <IconTile
-              src={p.icon}
-              size={either(52, 64)}
-              className={either('max-rail:size-10!', '')}
-            />
-          )
-        }
+        icon={p.icon === null ? null : <IconTile src={p.icon} size={64} />}
         name={p.name}
         versions={
           <>
@@ -208,13 +193,8 @@ export function PinReader({
       )}
       {p.held && p.behind && (
         <section className={cn(NOTE, 'text-body')}>
-          <h3 className={NOTE_TITLE}>
-            {!LOOK && <Dot state="warn" />}
-            Held on purpose
-          </h3>
-          <p className={either('m-0 mt-1 pl-[17px]', 'm-0 mt-1 text-muted-foreground')}>
-            {heldSays(p)}
-          </p>
+          <h3 className={NOTE_TITLE}>Held on purpose</h3>
+          <p className="m-0 mt-1 text-muted-foreground">{heldSays(p)}</p>
         </section>
       )}
       {asks && (

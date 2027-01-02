@@ -9,8 +9,7 @@ import { cn } from '../../../lib/cn'
 import { followRequest } from '../../../lib/follow-request'
 import { num, text } from '../../../lib/format'
 import { errorText } from '../../../lib/redact'
-import { armedFor, Confirm } from '../../../look/computers/confirm'
-import { LOOK } from '../../../look/on'
+import { Confirm, UNTIL_ANSWERED } from '../../../look/computers/confirm'
 import { claudeSessionFn, fetchClaudeActionFn } from '../../../server/claude'
 import { RESTART, RESTART_NOTE, RESTART_STATE } from '../../armed-confirm'
 import { MONO } from '../../tokens'
@@ -70,7 +69,7 @@ export function CycleSessionsControl({
   boardBusy: boolean
 }) {
   const router = useRouter()
-  const [armed, arm, disarm] = useArmed(armedFor())
+  const [armed, arm, disarm] = useArmed(UNTIL_ANSWERED)
   const [at, setAt] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -136,7 +135,6 @@ export function CycleSessionsControl({
       onCancel={disarm}
     />
   )
-  if (ask !== false && !LOOK) return ask
 
   return (
     <div className={RESTART}>

@@ -14,7 +14,6 @@ import {
 import { BarList, Dot, Facts, Parts, Section } from '../../../components/viz'
 import { cn } from '../../../lib/cn'
 import { num } from '../../../lib/format'
-import { either } from '../../../look/on'
 import { NONE, ZERO } from '../../../look/server/none'
 import type { ActionsData } from '../data'
 import { daily, osWord } from './shared'
@@ -107,8 +106,7 @@ export function MinutesView({ d }: { d: Minutes }) {
 }
 
 const REPO_GRID = cn(
-  'grid items-center gap-x-5',
-  'grid-cols-[minmax(0,1fr)_5rem_5rem_5rem_5rem_5rem_6.5rem]',
+  'grid items-center gap-x-5 grid-cols-[minmax(0,1fr)_5rem_5rem_5rem_5rem_5rem_6.5rem]',
   '@max-[46rem]/table:grid-cols-[minmax(0,1fr)_auto]',
 )
 const WIDE = '@max-[46rem]/table:hidden'
@@ -178,10 +176,7 @@ function Costly({ d }: { d: Minutes }) {
   return (
     <Section title="What costs most">
       <div>
-        <ul
-          className={cn(TABLE, either('', 'border-line border-t'))}
-          aria-label="Minutes by workflow"
-        >
+        <ul className={cn(TABLE, 'border-line border-t')} aria-label="Minutes by workflow">
           {d.byWorkflow.length === 0 && <li className={TABLE_EMPTY}>Nothing ran at GitHub.</li>}
           {shown.map((w) => {
             const [repo = '', ...name] = w.label.split(' · ')

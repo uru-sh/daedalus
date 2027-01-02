@@ -36,11 +36,7 @@ import { useLink } from '../lib/client/link'
 import { eraNow } from '../lib/known'
 import { noteProblem } from '../lib/problems'
 import { FailedPage, FailedPart, MissingPage } from '../look/failed'
-import { LOOK } from '../look/on'
 import { PageHead } from './page'
-import { REPORT_IS, SaveReport } from './save-report'
-import { Alert } from './ui/alert'
-import { Button } from './ui/button'
 
 function message(error: unknown): string {
   return errorText(error)
@@ -82,28 +78,7 @@ export function ErrorPanel({ error, reset }: ErrorComponentProps) {
         This page opens by itself when the connection is back.
       </PageHead>
     )
-  if (LOOK) return <FailedPage error={error} again={retry} />
-  return (
-    <>
-      <PageHead sub title="Something broke">
-        This page could not be shown. Reload it; if it breaks again, save a report and send it to
-        whoever looks after Daedalus.
-      </PageHead>
-      <p
-        data-broke=""
-        className="my-4 rounded-xl bg-raised px-4 py-3 font-mono text-note text-danger-ink break-words"
-      >
-        {message(error)}
-      </p>
-      <div className="flex flex-wrap items-start gap-2">
-        <Button type="button" onClick={retry}>
-          Reload
-        </Button>
-        <SaveReport error={error} />
-      </div>
-      <p className="mt-3 max-w-[34rem] text-pretty text-muted-foreground text-ui">{REPORT_IS}</p>
-    </>
-  )
+  return <FailedPage error={error} again={retry} />
 }
 
 /**
@@ -137,19 +112,7 @@ export function NotFoundPanel() {
         Your home has this page, and this app is too old to show it.
       </PageHead>
     )
-  if (LOOK) return <MissingPage />
-  return (
-    <>
-      <PageHead sub title="Nothing here">
-        There is no page at this address. It may have a new name, or the link has a mistake in it.
-      </PageHead>
-      <p>
-        <Button asChild>
-          <a href="/">Back to Home</a>
-        </Button>
-      </p>
-    </>
-  )
+  return <MissingPage />
 }
 
 /** What stands around a failed section, when the section is the whole page. */
@@ -170,24 +133,7 @@ function Failure({ error, reset }: ErrorComponentProps) {
         This part is not kept on this phone or computer. It shows when the connection is back.
       </p>
     )
-  if (LOOK) return <FailedPart why={message(error)} again={retry} />
-  return (
-    <Alert
-      data-broke=""
-      variant="destructive"
-      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 before:hidden"
-    >
-      <span>
-        This section failed to load.
-        <span className="block font-mono text-note text-muted-foreground break-words">
-          {message(error)}
-        </span>
-      </span>
-      <Button type="button" variant="outline" size="sm" onClick={retry}>
-        Retry
-      </Button>
-    </Alert>
-  )
+  return <FailedPart why={message(error)} again={retry} />
 }
 
 /**

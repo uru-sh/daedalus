@@ -1,9 +1,7 @@
 import { cn } from '../lib/cn'
-import { either } from '../look/on'
 import { SVC_HEAD, SVC_LOGO } from './service-head'
 import { TABLE } from './table'
-import { BOARD, BOARD_BODY, BOARD_GRID, BOARD_HEAD, BOARD_TITLE, STAT, STAT_STRIP } from './viz'
-import { across } from './viz/across'
+import { BOARD, BOARD_BODY, BOARD_GRID, BOARD_HEAD, BOARD_TITLE } from './viz'
 
 // Placeholders for content that has not arrived yet.
 //
@@ -32,7 +30,7 @@ import { across } from './viz/across'
 // drifts, and the first rule is only true while the two strings are one.
 
 // One grey block's own look, so `Bar` and the boxes that borrow it agree.
-const SK = either('block rounded-md bg-raised', 'block [background:var(--open)]')
+const SK = 'block [background:var(--open)]'
 
 /** One grey block. `w` is any CSS length — a percentage reads best in a grid. */
 export function Bar({ w = '100%', h = 12 }: { w?: string; h?: number }) {
@@ -45,10 +43,7 @@ export function Soon({ w = 112 }: { w?: number }) {
     <span
       role="img"
       aria-label="Not read yet"
-      className={cn(
-        'inline-block h-2.5 max-w-full',
-        either('rounded-full bg-raised', '[background:var(--open)]'),
-      )}
+      className="inline-block h-2.5 max-w-full [background:var(--open)]"
       style={{ width: w }}
     />
   )
@@ -56,12 +51,7 @@ export function Soon({ w = 112 }: { w?: number }) {
 
 /** A grey disc, where a picture will be. */
 export function Disc({ size }: { size: number }) {
-  return (
-    <span
-      className={cn(SK, 'flex-none', either('rounded-full', ''))}
-      style={{ width: size, height: size }}
-    />
-  )
+  return <span className={cn(SK, 'flex-none')} style={{ width: size, height: size }} />
 }
 
 /**
@@ -133,30 +123,6 @@ export function BoardsSkeleton({ spans = [8, 4, 6, 6] }: { spans?: readonly numb
   )
 }
 
-/** The strip of live readings at the top of an app detail tab. */
-export function StripSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <div className={cn(STAT_STRIP, across(count, 'page'))}>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className={STAT}>
-          {/* Each bar in a slot the height of the line box it stands in for
-              (label 0.75rem × 1.5, value 1.6rem × 1.1, the fixed 1rem row),
-              so the strip is the real strip's height to the pixel. */}
-          <span className="flex h-[1.125rem] items-center">
-            <Bar w="55%" h={10} />
-          </span>
-          <span className="flex h-[1.76rem] items-center max-[34rem]:h-[1.43rem]">
-            <Bar w="62%" h={22} />
-          </span>
-          <span className="flex h-4 items-center">
-            <Bar w="80%" h={9} />
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /** The app list on /apps, and anything else that is a stack of equal rows. */
 export function RowsSkeleton({ count = 3, height = 58 }: { count?: number; height?: number }) {
   return (
@@ -182,20 +148,15 @@ export function RowsSkeleton({ count = 3, height = 58 }: { count?: number; heigh
 export function NewAppSkeleton() {
   return (
     <div aria-hidden="true">
-      <div className={cn(SK, 'mb-4 h-9 max-w-sm', either('rounded-full', ''))} />
+      <div className={cn(SK, 'mb-4 h-9 max-w-sm')} />
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="flex min-h-14 items-center gap-3.5">
-          <span className={cn(SK, 'size-8', either('rounded-[23%]', ''))} />
+          <span className={cn(SK, 'size-8')} />
           <Bar w="30%" h={12} />
         </div>
       ))}
     </div>
   )
-}
-
-/** A single free-form block, for tabs whose shape is one long list. */
-export function BlockSkeleton({ h = 240 }: { h?: number }) {
-  return <div className={cn(SK, either('rounded-2xl', ''))} style={{ height: h }} />
 }
 
 /**

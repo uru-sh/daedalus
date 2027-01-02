@@ -1,11 +1,11 @@
 import { useCut } from '@daedalus/ui/components/cut'
-import { ProblemBox } from '@daedalus/ui/components/home/problems'
+import { Concerns } from '@daedalus/ui/look/happened/concerns'
 import { useVerdict } from '@daedalus/ui/components/home/reads'
 import { Face, Row, Rows } from '@daedalus/ui/components/home/rows'
 import { LogBoard } from '@daedalus/ui/components/logs'
 import { PageState } from '@daedalus/ui/components/parts'
 import { Changelog } from '@daedalus/ui/components/release-notes'
-import { page } from '@daedalus/ui/components/server/overview'
+import { page } from '@daedalus/ui/components/server/to'
 import { compareOf, Open, ServiceHead, verdictOf } from '@daedalus/ui/components/service-head'
 import {
   CELL_NAME,
@@ -52,7 +52,7 @@ export default function AlertsView({ data: d }: { data: Alerts }) {
         actions={<Open name="Grafana" host="grafana" />}
       />
       <div className="flex flex-col gap-11">
-        {verdict !== null && verdict.home.concerns.length > 0 && <ProblemBox verdict={verdict} />}
+        {verdict !== null && verdict.home.concerns.length > 0 && <Concerns verdict={verdict} />}
         {firing.length > 0 && (
           <Section title="On now">
             <Rows label="On now">

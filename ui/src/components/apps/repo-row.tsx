@@ -1,23 +1,14 @@
-import { ChevronRightIcon, GitBranchIcon } from 'lucide-react'
+import { ChevronRightIcon } from 'lucide-react'
 import type { Repo } from '../../lib/apps/replies'
 import { daysAgo } from '../../lib/format'
 import { Mark } from '../../look/mark'
-import { LOOK } from '../../look/on'
-import { AppIcon } from '../controls'
-import { Face } from '../home/rows'
 import { Chip } from '../viz'
 
 /** One repository in the list: its name, what it is, and when it last changed. */
 export function RepoCells({ repo, taken }: { repo: Repo; taken: boolean }) {
   return (
     <>
-      {LOOK ? (
-        <Mark id={repo.name} size={32} whose="own" />
-      ) : taken ? (
-        <AppIcon name={repo.name} hasIcon size={32} />
-      ) : (
-        <Face icon={GitBranchIcon} size={32} />
-      )}
+      <Mark id={repo.name} size={32} whose="own" />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           <b className="truncate font-semibold">{repo.name}</b>

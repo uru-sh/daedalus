@@ -9,7 +9,6 @@
  */
 
 import type { CSSProperties } from 'react'
-import { either } from '../look/on'
 
 export type Tone = 'accent' | 'ok' | 'warn' | 'bad' | 'info' | 'muted'
 
@@ -28,5 +27,5 @@ export function toneStyle(tone: Tone, extra?: CSSProperties): CSSProperties {
   return { ...extra, ['--tone' as string]: mark, ['--tone-ink' as string]: ink }
 }
 
-/** A newer version is out: news, not a fault, so the new look says it plainly. */
-export const BEHIND: Tone = either<Tone>('warn', 'info')
+/** A newer version is out: news, not a fault, so it is said plainly. */
+export const BEHIND: Tone = 'info'

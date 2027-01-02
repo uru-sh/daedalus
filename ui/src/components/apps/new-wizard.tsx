@@ -10,7 +10,6 @@ import { readiness } from '../../lib/readiness'
 import { defaultImage } from '../../lib/site'
 import { useSite } from '../../lib/site-context'
 import type { NewAppStage } from '../../lib/stage'
-import { either } from '../../look/on'
 import { createAppFn, fetchAppPreflight, type fetchNewAppOptions } from '../../server/registry'
 import { Segmented } from '../controls'
 import { PlaceHead } from '../place-head'
@@ -247,8 +246,8 @@ function Form({ repo, options, onOther }: { repo: Repo; options: Options; onOthe
           asking={asking}
           onAgain={() => setAgain((n) => n + 1)}
         />
-        <section className={either('rounded-xl bg-raised p-5', undefined)}>
-          <h2 className={either('m-0 font-semibold text-body', 'm-0 text-section')}>Then</h2>
+        <section>
+          <h2 className="m-0 text-section">Then</h2>
           <p className="mt-0.5 mb-4 text-muted-foreground">
             It is built, a few minutes the first time. Then you apply once, and it opens. Each push
             to its main branch builds it again.

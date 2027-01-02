@@ -1,4 +1,4 @@
-import { Bot, CircleX, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { Level, TWO } from '../../../components/figure'
 import { AllLink, Face, Row, Rows } from '../../../components/home/rows'
 import { LogBoard } from '../../../components/logs'
@@ -12,7 +12,6 @@ import type { Duty } from '../../../host/controller/generated/Duty'
 import { called } from '../../../lib/called'
 import { bytes, duration, num, pct } from '../../../lib/format'
 import type { Tone } from '../../../lib/tone'
-import { either, LOOK } from '../../../look/on'
 import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
 import { ENROLLMENT } from './enrollment-logs'
@@ -165,7 +164,7 @@ const load = (v: number | null, of: number | null) =>
   v === null ? UNKNOWN : `${num(v, 1)} of ${num(of)}`
 
 /** Only drawn while something failed: a fault opens the page. */
-const WRONG = either(CircleX, TriangleAlert)
+const WRONG = TriangleAlert
 
 function Failed({ d, names }: { d: Host; names: Host['failedUnitsList'] }) {
   const who = useAddress()
@@ -189,7 +188,7 @@ function Failed({ d, names }: { d: Host; names: Host['failedUnitsList'] }) {
           <Row
             key={c}
             face={<Face owner={who(c).owner} icon={WRONG} />}
-            name={either(c, called(c))}
+            name={called(c)}
             what="Does not answer"
             value={<Chip tone="bad">Not running</Chip>}
           />
@@ -245,7 +244,6 @@ function Daedalus({ c }: { c: Host['controller'] }) {
       {c.offers.length > 0 && (
         <details className="mt-3 text-ui">
           <summary className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-muted-foreground hover:text-foreground">
-            {!LOOK && <Bot aria-hidden="true" className="size-4" />}
             {`${num(c.offers.length)} things it can do`}
           </summary>
           <p className={`m-0 mt-2 ${MONO} text-muted-foreground wrap-anywhere`}>

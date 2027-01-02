@@ -4,8 +4,8 @@ import { duration, num } from '../../lib/format'
 import { dayOf, lineOf, timeOf } from '../../lib/home'
 import type { ModuleManifest } from '../../lib/modules/manifest'
 import { UNKNOWN } from '../../look/server/none'
+import { AskRestart } from '../../look/server/restart'
 import type { UpdatesData } from '../../modules/system/data/updates'
-import { RestartControl } from '../../modules/system/view/restart'
 import { useCut } from '../cut'
 import { NoRows } from '../home/rows'
 import { PlacePage } from '../parts'
@@ -61,7 +61,7 @@ export function Nixos() {
             note="Everything stops for a couple of minutes, and names stop working in the whole house."
             place="computers/home/system/nixos#Restart"
           >
-            <RestartControl
+            <AskRestart
               containers={host?.containers.total ?? null}
               uptimeSeconds={host?.uptimeSeconds ?? null}
             />

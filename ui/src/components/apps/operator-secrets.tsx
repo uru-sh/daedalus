@@ -4,11 +4,10 @@ import type { RootAnswer } from '../../host/root'
 import { type AppSecretKey, secretKeyError } from '../../lib/apps/secret-keys'
 import { cn } from '../../lib/cn'
 import { whoSaid } from '../../lib/home'
-import { either, LOOK } from '../../look/on'
+import { AskButton } from '../../look/sure'
 import { removeAppSecretFn, setAppSecretFn } from '../../server/registry'
 import { When } from '../ago'
 import { useRootAction } from '../root-action'
-import { SureButton } from '../sure-button'
 import { CELL_QUIET, TABLE, TABLE_EMPTY, TABLE_HEAD, TABLE_ROW } from '../table'
 import { INPUT_ROW } from '../tokens'
 import { Alert, AlertDescription } from '../ui/alert'
@@ -32,14 +31,10 @@ import { SECTION_EXPLAIN, TabSection } from './section'
        form once the value is saved. */
 
 const FIELD = INPUT_ROW
-const SMALL_BTN = either(
-  'h-auto flex-none rounded-md px-2 py-1 text-note leading-none',
-  'flex-none',
-)
+const SMALL_BTN = 'flex-none'
 /** Name · when it was set · the row's actions. */
 const SECRET_GRID = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,18rem)_minmax(0,1fr)_11rem]',
+  'grid items-center gap-x-6 grid-cols-[minmax(0,18rem)_minmax(0,1fr)_11rem]',
   '@max-[44rem]/table:grid-cols-[minmax(0,1fr)_11rem]',
 )
 
@@ -96,22 +91,11 @@ export function OperatorSecrets({ app, keys }: { app: string; keys: AppSecretKey
       }
     >
       <p className={SECTION_EXPLAIN}>
-        {LOOK ? (
-          <>
-            They are kept locked in {file}. A secret can be added, replaced or removed, but never
-            shown. To make one a plain variable, remove it here and add it on <b>Variables</b>. The
-            app has the new value after the next Apply, which starts it again.
-          </>
-        ) : (
-          <>
-            The encrypted file behind the <code>secrets</code> rows above: {file}. daedalus can seal
-            a value into it and never read one back out — so a secret can be added, replaced or
-            removed, never shown. To turn one back into a plain variable, remove it here and add it
-            again on <b>Variables</b> — the same environment, the half that is committed in the
-            clear. A write commits the encrypted file straight away; the container picks the new
-            value up on the next Apply, which is what rebuilds and restarts it.
-          </>
-        )}
+        <>
+          They are kept locked in {file}. A secret can be added, replaced or removed, but never
+          shown. To make one a plain variable, remove it here and add it on <b>Variables</b>. The
+          app has the new value after the next Apply, which starts it again.
+        </>
       </p>
 
       {now !== null && now.outcome === 'done' && now.detail !== '' && (
@@ -162,14 +146,10 @@ export function OperatorSecrets({ app, keys }: { app: string; keys: AppSecretKey
                     busy && at === k.key && 'opacity-100',
                   )}
                 >
-                  <SureButton
+                  <AskButton
                     label="Remove"
                     working="Removing"
-                    ask={
-                      LOOK
-                        ? `The app no longer has ${k.key} when you apply. Its value cannot be read back.`
-                        : undefined
-                    }
+                    ask={`The app no longer has ${k.key} when you apply. Its value cannot be read back.`}
                     className={SMALL_BTN}
                     busy={busy && at === k.key}
                     disabled={busy}
@@ -191,7 +171,7 @@ export function OperatorSecrets({ app, keys }: { app: string; keys: AppSecretKey
                     >
                       Replace
                     </Button>
-                  </SureButton>
+                  </AskButton>
                 </span>
                 {error !== null && form === null && at === k.key && (
                   <span role="alert" className="col-span-full text-danger-ink text-ui">
@@ -314,8 +294,7 @@ function SecretForm({
 export const ENV_TABLE = TABLE
 
 export const ENV_ROW = cn(
-  'grid items-center gap-x-6 gap-y-1',
-  'grid-cols-[minmax(0,18rem)_minmax(0,1fr)]',
+  'grid items-center gap-x-6 gap-y-1 grid-cols-[minmax(0,18rem)_minmax(0,1fr)]',
   '@max-[44rem]/table:grid-cols-[minmax(0,1fr)]',
 )
 

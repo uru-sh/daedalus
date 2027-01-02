@@ -1,10 +1,9 @@
 //! What this app draws itself: its icon beside the clock, and the window
-//! before its page is there. In one of two looks until the new one is out;
-//! build.rs reads which from `look/native.xcconfig`.
+//! before its page is there.
 
-pub const NEW: bool = cfg!(look_new);
+use crate::os::ICONS;
 
-/// The new look's `--paper` by day and by night (`look/tokens.css`, compared by
+/// `--paper` by day and by night (`look/tokens.css`, compared by
 /// `look/look.test.ts`).
 pub const PAPER: [u32; 2] = [0xfbfaf6, 0x191a1f];
 
@@ -14,20 +13,10 @@ pub fn paper(dark: bool) -> tauri::window::Color {
     tauri::window::Color(r, g, b, 255)
 }
 
-#[cfg(not(look_new))]
-mod icons {
-    pub const OK: &[u8] = include_bytes!("../../assets/tray-ok.png");
-    pub const WARN: &[u8] = include_bytes!("../../assets/tray-warn.png");
-    pub const OFF: &[u8] = include_bytes!("../../assets/tray-off.png");
-}
-#[cfg(look_new)]
-mod icons {
-    use crate::os::ICONS;
-    pub const OK: &[u8] = ICONS[0];
-    pub const WARN: &[u8] = ICONS[1];
-    pub const OFF: &[u8] = ICONS[2];
-}
-pub use icons::{OFF, OK, WARN};
+/// Beside the clock: lit, wants a look, not connected.
+pub const OK: &[u8] = ICONS[0];
+pub const WARN: &[u8] = ICONS[1];
+pub const OFF: &[u8] = ICONS[2];
 
 #[cfg(test)]
 mod tests {

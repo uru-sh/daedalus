@@ -5,7 +5,6 @@ import { WatchPage } from '../components/device/light'
 import { Frame, FromServer } from '../components/device/page'
 import { Parts, Waiting } from '../components/device/waiting'
 import { GuardedAwait } from '../components/error'
-import { PlaceHead } from '../components/place-head'
 import { useLiveValue } from '../components/poll'
 import { deviceOf } from '../components/shell/open'
 import { ownNow } from '../components/this-computer/own'
@@ -25,7 +24,6 @@ import {
 import { since } from '../lib/format'
 import { known } from '../lib/known'
 import { MissingPage } from '../look/failed'
-import { either } from '../look/on'
 import { fetchNodeClaudeFn } from '../server/claude'
 import { fetchAccessorySystemFn, fetchMachineNodesFn, fetchNodeSystemFn } from '../server/machines'
 
@@ -63,14 +61,7 @@ export const Route = createFileRoute('/computers/$id')({
     }
   },
   component: DevicePage,
-  notFoundComponent: either(
-    () => (
-      <PlaceHead page="/computers" sub="Not here any more">
-        It was removed, or its address has a mistake in it.
-      </PlaceHead>
-    ),
-    MissingPage,
-  ),
+  notFoundComponent: MissingPage,
 })
 
 function DevicePage() {

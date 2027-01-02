@@ -1,7 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { cn } from '../../lib/cn'
-import { either, LOOK } from '../../look/on'
 import { Open } from '../../look/part'
 import { Section } from '../viz'
 
@@ -42,10 +40,8 @@ function useSlot(slot: Slot) {
 }
 
 /** One part of the state line: a dot stands after it only when it says something and more follows. */
-export const STATE = cn(
-  'inline-flex min-w-0 flex-wrap items-center gap-x-2 text-balance empty:hidden after:text-faint max-rail:mr-1 max-rail:after:hidden!',
-  either("[:root:has(#everything_li)_&:not(:empty)]:after:content-['·']", ''),
-)
+export const STATE =
+  'inline-flex min-w-0 flex-wrap items-center gap-x-2 text-balance empty:hidden after:text-faint max-rail:mr-1 max-rail:after:hidden!'
 
 /** Where the state line lands: a child of the page's head. */
 export function StateSlot() {
@@ -65,7 +61,7 @@ export function PartsBlock() {
       place="parts"
       className="mt-11 [&:not(:has(li))]:hidden"
     >
-      <div className={either('[clip-path:inset(1px_-12px_0_-12px)]', '')}>
+      <div>
         {GROUPS.map((g) => (
           <Group key={g} of={g} />
         ))}
@@ -74,9 +70,7 @@ export function PartsBlock() {
   )
 }
 function Group({ of }: { of: PartGroup }) {
-  return (
-    <ul ref={useSlot(of)} className={cn('m-0 list-none p-0', '[&>li]:border-t!')} aria-label={of} />
-  )
+  return <ul ref={useSlot(of)} className={'m-0 list-none p-0 [&>li]:border-t!'} aria-label={of} />
 }
 
 function Into({ slot, children }: { slot: Slot; children: ReactNode }) {
@@ -94,17 +88,7 @@ export const PageState = ({ children }: { children: ReactNode }) => (
 /** Before it is known: a grey bar as high as the line, so the tabs under it stay where they are. */
 export const PageStateSoon = () => (
   <PageState>
-    {LOOK ? (
-      <Open w={180} h={12} className="my-[5px]" />
-    ) : (
-      <span className="inline-flex h-[1lh] items-center">
-        <span
-          role="img"
-          aria-label="Not read yet"
-          className="h-2.5 w-[180px] rounded-full bg-raised"
-        />
-      </span>
-    )}
+    <Open w={180} h={12} className="my-[5px]" />
   </PageState>
 )
 export const PageAction = ({ children }: { children: ReactNode }) => (

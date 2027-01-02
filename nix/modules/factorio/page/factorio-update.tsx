@@ -1,15 +1,11 @@
-import { TypedConfirm } from '@daedalus/ui/components/armed-confirm'
 import { usePolledStatus } from '@daedalus/ui/components/status'
 import { EMPTY, FOOT, MONO, NOTE } from '@daedalus/ui/components/tokens'
-import { Button } from '@daedalus/ui/components/ui/button'
 import { Board, Chip } from '@daedalus/ui/components/viz'
 import type { VersionUpdateStatus } from '@daedalus/ui/host/update-status'
 import { cn } from '@daedalus/ui/lib/cn'
 import { MoveButton } from '@daedalus/ui/look/catalog/move'
-import { either, LOOK } from '@daedalus/ui/look/on'
 import type { FactorioOption } from '@daedalus/ui/modules/gaming/data/factorio'
 import {
-  CONFIRM,
   OPTION,
   OPTION_ON,
   OPTIONS,
@@ -36,7 +32,7 @@ function Costs({ to, installed }: { to: string; installed: string | null }) {
         <strong>Clients must match.</strong> A Factorio client joins only a server on its own
         version, so anyone still on {from} is turned away until their game updates.
       </p>
-      <p className={either('m-0 mt-1.5 text-ui', 'm-0 text-ui')}>
+      <p className="m-0 text-ui">
         <strong>One way for saves.</strong> The update does not start a game. The first time {to}{' '}
         loads a save it converts it, and {from} cannot open it afterwards.
       </p>
@@ -59,7 +55,6 @@ export function FactorioVersionBoard({
   const router = useRouter()
   const radioName = useId()
   const [picked, setPicked] = useState<string | null>(null)
-  const [typed, setTyped] = useState('')
   const { status, running, refusal, start } = usePolledStatus({
     initial: initialStatus,
     fetch: () => fetchVersionUpdateStatus(),
@@ -67,7 +62,6 @@ export function FactorioVersionBoard({
   })
 
   const chosen = options.find((o) => o.version === picked) ?? options[0] ?? null
-  const armed = chosen !== null && typed.trim() === chosen.version
   const game =
     gameRunning === true
       ? 'A game is running. The restart stops it, after saving once more.'
@@ -115,7 +109,6 @@ export function FactorioVersionBoard({
                 disabled={running}
                 onChange={() => {
                   setPicked(o.version)
-                  setTyped('')
                 }}
               />
               <span className={cn(MONO, 'text-ui text-foreground')}>{o.version}</span>
@@ -127,21 +120,9 @@ export function FactorioVersionBoard({
 
       {chosen !== null && (
         <div className="flex flex-col gap-2">
-          {!LOOK && (
-            <div className={CONFIRM}>
-              <Costs to={chosen.version} installed={installed} />
-              <TypedConfirm
-                name={chosen.version}
-                value={typed}
-                disabled={running}
-                onChange={setTyped}
-                className="mt-2.5"
-              />
-            </div>
-          )}
+          
           <div className="flex flex-wrap items-center gap-2.5">
-            {LOOK ? (
-              <MoveButton
+            <MoveButton
                 game="Factorio"
                 to={chosen.version}
                 label={`Update to ${chosen.version}`}
@@ -151,16 +132,6 @@ export function FactorioVersionBoard({
                 <p className="m-0">{game}</p>
                 <Costs to={chosen.version} installed={installed} />
               </MoveButton>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                disabled={running || !armed}
-                onClick={() => go(chosen.version)}
-              >
-                {running ? 'Updating' : `Update to ${chosen.version}`}
-              </Button>
-            )}
             <span className={NOTE}>{game}</span>
           </div>
         </div>

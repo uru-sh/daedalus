@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import VisionKit
 
-/// Pairing in the new look: `PairView`'s steps, one page each.
+/// Pairing, one page for each step.
 struct PairPages: View {
     @State private var box = Box.shared
     @State private var scanning = false

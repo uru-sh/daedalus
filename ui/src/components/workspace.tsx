@@ -1,6 +1,4 @@
 import { useRouter } from '@tanstack/react-router'
-import { ArrowDownToLineIcon } from 'lucide-react'
-import { LOOK } from '../look/on'
 import { cloneWorkspaceFn } from '../server/registry'
 import { useRootAction } from './root-action'
 import { Button } from './ui/button'
@@ -40,12 +38,7 @@ export function CloneButton({ repo, cloned }: { repo: string; cloned: boolean })
         }}
       >
         {/* The same icon-and-word shape as Redeploy beside it. */}
-        {!LOOK && (
-          <ArrowDownToLineIcon
-            aria-hidden="true"
-            className={running ? 'animate-pulse' : undefined}
-          />
-        )}
+
         {running ? (cloned ? 'Pulling' : 'Cloning') : cloned ? 'Pull now' : 'Clone'}
       </Button>
     </span>

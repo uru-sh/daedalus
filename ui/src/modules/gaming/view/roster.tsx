@@ -13,7 +13,6 @@ import { cn } from '../../../lib/cn'
 import { DASH } from '../../../lib/format'
 import { useShown } from '../../../lib/shown'
 import { NOTED } from '../../../look/catalog/quiet'
-import { either } from '../../../look/on'
 import { addPlayerFn, removePlayerFn, setPlayerOpFn } from '../../../server/players'
 import type { GamingData } from '../data'
 
@@ -30,21 +29,14 @@ type Row = Extract<GamingData, { tab: 'minecraft' }>['roster'][number]
 /* The roster: the player, when they last joined, their skin, op, and the one action.
    Last joined and the skin step away first; op and the action never do. */
 const GRID = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,1.6fr)_8rem_7rem_3rem_6rem]',
+  'grid items-center gap-x-6 grid-cols-[minmax(0,1.6fr)_8rem_7rem_3rem_6rem]',
   '@max-[44rem]/table:grid-cols-[minmax(0,1fr)_2.5rem_5.5rem] @max-[44rem]/table:gap-x-3',
 )
 const HIDE_NARROW = '@max-[44rem]/table:hidden'
-const HEAD = either(
-  'size-8 flex-none rounded-md [image-rendering:pixelated]',
-  'size-8 flex-none [image-rendering:pixelated]',
-)
+const HEAD = 'size-8 flex-none [image-rendering:pixelated]'
 const HEAD_BLANK = cn(
   HEAD,
-  either(
-    'grid place-items-center bg-lifted text-ui font-semibold text-muted-foreground',
-    'grid place-items-center font-light text-[28px] text-foreground leading-8',
-  ),
+  'grid place-items-center font-light text-[28px] text-foreground leading-8',
 )
 const INPUT = 'w-[13rem] min-w-0 max-rail:flex-1'
 

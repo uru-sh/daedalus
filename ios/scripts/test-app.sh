@@ -36,22 +36,12 @@ echo "$device, $runtime"
 xcodebuild build -project Daedalus.xcodeproj -scheme Daedalus -destination "id=$udid" \
   -derivedDataPath "$work/derived" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$work/build.log"
 
-# A build has the resources of one look (look/native.xcconfig), and the other look builds too.
-app_in() { find "$1/Build/Products" -maxdepth 2 -name "*.app" -path "*iphonesimulator*" | head -1; }
+# Its font and its pictures are in it, and the watch's in the watch's.
 drawn() { xcrun assetutil --info "$1/Assets.car" | grep -c "\"Name\" : \"$2\"" || true; }
-old="$(app_in "$work/derived")"
-if grep -q "^LOOK = OLD" ../look/native.xcconfig; then
-  if [ -e "$old/Geist.ttf" ] || [ "$(drawn "$old" PlaceTall)" != 0 ]; then
-    echo "error: the old look carries files of the new one" | tee "$work/look.log" >&2
-    exit 1
-  fi
-fi
-xcodebuild build -project Daedalus.xcodeproj -scheme Daedalus -destination "id=$udid" LOOK=NEW \
-  -derivedDataPath "$work/new" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$work/build-new.log"
-new="$(app_in "$work/new")"
-watch="$(find "$new/Watch" -maxdepth 1 -name "*.app" | head -1)"
-if [ ! -e "$new/Geist.ttf" ] || [ "$(drawn "$new" PlaceTall)" = 0 ] || [ "$(drawn "$watch" Lit)" = 0 ]; then
-  echo "error: the new look is without its files" | tee "$work/look.log" >&2
+app="$(find "$work/derived/Build/Products" -maxdepth 2 -name "*.app" -path "*iphonesimulator*" | head -1)"
+watch="$(find "$app/Watch" -maxdepth 1 -name "*.app" | head -1)"
+if [ ! -e "$app/Geist.ttf" ] || [ "$(drawn "$app" PlaceTall)" = 0 ] || [ "$(drawn "$watch" Lit)" = 0 ]; then
+  echo "error: the app is without its font or its pictures" | tee "$work/look.log" >&2
   exit 1
 fi
 

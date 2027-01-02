@@ -8,7 +8,6 @@ import { canBeTold, type Piece } from '../../lib/hardware/piece'
 import { shrink } from '../../lib/hardware/shrink'
 import { kindFor } from '../../look/computers/facts'
 import { ComputerPicture, type PieceKind, PiecePicture } from '../../look/dots'
-import { either, LOOK } from '../../look/on'
 import { removePartFn, removePartPictureFn, savePartFn, setPartPictureFn } from '../../server/parts'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { ERROR_NOTE } from '../settings/shared'
@@ -51,10 +50,9 @@ export function PartImage({
   const parts = useParts()
   // A maker's photo may show the maker's name; one the person put there is theirs.
   const own = p.part !== null && parts.own(p.part.id).picture
-  const photo = LOOK && !own ? null : (p.part?.photo ?? null)
-  if (LOOK && !own && p.kind !== 'machine')
-    return <PiecePicture kind={pieceOf(p.kind, p)} size={size} />
-  if (LOOK && !own && p.kind === 'machine' && p.os !== undefined)
+  const photo = !own ? null : (p.part?.photo ?? null)
+  if (!own && p.kind !== 'machine') return <PiecePicture kind={pieceOf(p.kind, p)} size={size} />
+  if (!own && p.kind === 'machine' && p.os !== undefined)
     return (
       <ComputerPicture
         kind={kindFor({ os: p.os, form: p.folds === false ? 'desktop' : null, name: p.name })}
@@ -84,7 +82,7 @@ export function PartImage({
 /** What there is to do with it, said by what is there already. */
 function asks(p: Piece, parts: Parts) {
   const own = p.part === null ? { said: false, picture: false } : parts.own(p.part.id)
-  const shown = LOOK ? own.picture : (p.part?.photo ?? null) !== null
+  const shown = own.picture
   return {
     picture: !shown ? 'Add a picture' : 'Change the picture',
     name: p.part === null ? 'Name it' : 'Change its name',
@@ -119,7 +117,7 @@ export function PartPicture({
   className,
 }: {
   p: Piece
-  /** Of our own drawing, in the new look. */
+  /** Of our own drawing. */
   size?: 2 | 3
   className?: string
 }) {
@@ -195,10 +193,7 @@ export function PartPicture({
               aria-label={`${p.title}: ${p.name}`}
               className={cn(
                 'group/part relative cursor-pointer border-0 bg-transparent p-0 text-inherit transition-colors duration-[120ms]',
-                either(
-                  'hover:bg-lifted aria-expanded:bg-lifted disabled:cursor-default',
-                  'hover:border-foreground aria-expanded:border-foreground disabled:cursor-default',
-                ),
+                'hover:border-foreground aria-expanded:border-foreground disabled:cursor-default',
                 className,
               )}
             >

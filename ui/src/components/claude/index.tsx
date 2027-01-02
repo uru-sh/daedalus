@@ -18,7 +18,6 @@ import { Link } from '@tanstack/react-router'
 import type { ClaudeData } from '../../lib/dashboard/claude'
 import type { VersionGap } from '../../lib/dashboard/github'
 import { DASH, duration, num, text } from '../../lib/format'
-import { LOOK } from '../../look/on'
 import { Until } from '../ago'
 import { LogBoard } from '../logs'
 import { OutIcon } from '../out-icon'
@@ -147,7 +146,7 @@ function ClaudeHead({ data, verdict }: { data: ClaudeData; verdict: Verdict }) {
               target="_blank"
               rel="noreferrer"
             >
-              {!LOOK && <OutIcon />} Open a session {LOOK && <OutIcon />}
+              Open a session <OutIcon />
             </a>
           </Button>
         )

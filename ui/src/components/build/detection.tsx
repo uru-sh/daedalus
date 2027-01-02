@@ -7,7 +7,7 @@ import { type BuildView, frameworkName, isOpenBuild } from '../../lib/build-disp
 import { cacheHitRatio } from '../../lib/build-facts'
 import { cn } from '../../lib/cn'
 import { bytes, DASH, pct } from '../../lib/format'
-import { DetailRow } from '../../look/shapes'
+import { Fact } from '../../look/app-facts'
 import { OutIcon } from '../out-icon'
 import { CAPTION, EMPTY } from '../tokens'
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert'
@@ -52,25 +52,23 @@ function Detection({ build }: { build: BuildView }) {
   const warnings = build.warnings
   return (
     <>
-      {d.framework !== null && <DetailRow k="Framework">{frameworkName(d.framework)}</DetailRow>}
+      {d.framework !== null && <Fact k="Framework">{frameworkName(d.framework)}</Fact>}
       {/* Every kind it saw, not only the one that won. */}
-      <DetailRow k="Kind">
+      <Fact k="Kind">
         {d.providers.length === 0 ? '' : `${capital(d.providers.join(', '))}, `}
         {d.spa ? 'served as plain files' : 'served by its own server'}
-      </DetailRow>
-      <DetailRow k="Node">{pin(d.node)}</DetailRow>
-      <DetailRow k="Packages">{pin(d.pnpm)}</DetailRow>
-      <DetailRow k="Starts with">
-        {d.startCommand === null ? DASH : <code>{d.startCommand}</code>}
-      </DetailRow>
-      <DetailRow k="System packages">
+      </Fact>
+      <Fact k="Node">{pin(d.node)}</Fact>
+      <Fact k="Packages">{pin(d.pnpm)}</Fact>
+      <Fact k="Starts with">{d.startCommand === null ? DASH : <code>{d.startCommand}</code>}</Fact>
+      <Fact k="System packages">
         {d.aptPackages.length === 0 ? 'None' : <code>{d.aptPackages.join(' ')}</code>}
-      </DetailRow>
+      </Fact>
       {/* Names only. A value never leaves the host. */}
-      <DetailRow k="Secrets while building">
+      <Fact k="Secrets while building">
         {d.secrets.length === 0 ? 'None' : <code>{d.secrets.join(' ')}</code>}
-      </DetailRow>
-      <DetailRow k="Railpack">{d.railpackVersion ?? DASH}</DetailRow>
+      </Fact>
+      <Fact k="Railpack">{d.railpackVersion ?? DASH}</Fact>
       {/* Only when it failed: a successful prepare is what every other row on
           this card already says, and a green "succeeded" row would be noise. */}
       {!d.success && (
@@ -119,10 +117,10 @@ function Tools({ build }: { build: BuildView }) {
       (p.requested !== null && p.requested !== p.version),
   )
   return packages.map((p) => (
-    <DetailRow key={p.name} k={capital(p.name)}>
+    <Fact key={p.name} k={capital(p.name)}>
       <code>{p.version}</code> from {p.source}
       {p.requested !== null && p.requested !== p.version && `, asked for ${p.requested}`}
-    </DetailRow>
+    </Fact>
   ))
 }
 
@@ -195,9 +193,9 @@ export function ImageBoard({ build }: { build: BuildView }) {
   return (
     <>
       {rows.map((r) => (
-        <DetailRow key={r.k} k={r.k}>
+        <Fact key={r.k} k={r.k}>
           {r.v}
-        </DetailRow>
+        </Fact>
       ))}
       {layers.length > 0 && (
         <div

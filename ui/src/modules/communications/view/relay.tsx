@@ -6,7 +6,6 @@ import { useNow } from '../../../components/poll'
 import { Columns, Dot, Section } from '../../../components/viz'
 import { num } from '../../../lib/format'
 import { dayOf, timeOf } from '../../../lib/home'
-import { either } from '../../../look/on'
 import { Callers, Sent } from './relay-sent'
 import { HowItLeaves, WhoMay } from './relay-setup'
 import type { Relay } from './shared'
@@ -48,12 +47,7 @@ export function RelayView({ data: d }: { data: Relay }) {
       <div className="flex flex-col gap-11">
         {relay.failing && lastFailed !== undefined && (
           <Section title="Mail is not sent">
-            <p
-              className={either(
-                'm-0 flex items-start gap-2.5 rounded-xl bg-raised p-4 text-ui',
-                'm-0 flex items-start gap-2.5 border-line border-t pt-3 text-ui',
-              )}
-            >
+            <p className="m-0 flex items-start gap-2.5 border-line border-t pt-3 text-ui">
               <Mail aria-hidden="true" className="mt-0.5 size-4 flex-none text-danger-ink" />
               <span className="min-w-0 wrap-anywhere">
                 {`Since ${at(lastFailed.at)}. ${lastFailed.error ?? 'The mail server gave no reason.'} Until it works again, no alert reaches you by mail.`}

@@ -17,7 +17,6 @@ mod imp;
 pub use imp::run_elevated;
 #[cfg(target_os = "macos")]
 pub use imp::unseen;
-#[cfg(look_new)]
 pub use imp::ICONS;
 pub use imp::{
     app_menu, begin, check_window, has_tray, has_window, open, open_login_items, pair_elevated,

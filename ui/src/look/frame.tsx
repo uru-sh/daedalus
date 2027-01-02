@@ -10,7 +10,7 @@ import { PhoneBar } from './phone-bar'
 import { Toasts } from './toast'
 
 /**
- * The frame of the new look: the menu at the left and the page on the same paper, nothing between
+ * The frame: the menu at the left and the page on the same paper, nothing between
  * them. The page's own edges are `--page-*` (look.css), so that Home's picture can reach the window's.
  */
 export function Frame({

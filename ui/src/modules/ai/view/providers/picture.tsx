@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { photoOf } from '../../../../components/device/photo'
 import { useParts } from '../../../../components/hardware/use-parts'
-import { OS_MARK } from '../../../../components/machine-head'
 import { Dot } from '../../../../components/viz'
 import { cn } from '../../../../lib/cn'
 import { num } from '../../../../lib/format'
@@ -10,7 +9,7 @@ import type { NodeRow } from '../../../../lib/repo/nodes'
 import { Wires } from '../../../../look/catalog/wires'
 import { ComputerPicture, Icon, kindOf } from '../../../../look/dots'
 import { DOTTED } from '../../../../look/dotted'
-import { either, LOOK } from '../../../../look/on'
+import { MACHINES } from '../../../../look/machines'
 import type { Answerer, Job } from './jobs'
 import { SourceMark } from './source-mark'
 import { kindOfPrefix, stateOf } from './sources'
@@ -99,23 +98,21 @@ export function Picture({
           )}
         </ul>
         <div className="relative">
-          {LOOK && (
-            <div className="absolute inset-0" aria-hidden="true">
-              <Wires
-                height={height}
-                of={at.flatMap(({ a, first, mid }) =>
-                  a.jobs.map((j, i) => ({
-                    from: first + (i + 0.5) * ROW,
-                    to: mid,
-                    awake: a.awake,
-                    much: (j.asked ?? 0) / most,
-                    far: off(a.key, j.key),
-                    near: lit !== null && !off(a.key, j.key),
-                  })),
-                )}
-              />
-            </div>
-          )}
+          <div className="absolute inset-0" aria-hidden="true">
+            <Wires
+              height={height}
+              of={at.flatMap(({ a, first, mid }) =>
+                a.jobs.map((j, i) => ({
+                  from: first + (i + 0.5) * ROW,
+                  to: mid,
+                  awake: a.awake,
+                  much: (j.asked ?? 0) / most,
+                  far: off(a.key, j.key),
+                  near: lit !== null && !off(a.key, j.key),
+                })),
+              )}
+            />
+          </div>
           <svg
             viewBox={`0 0 100 ${String(height)}`}
             preserveAspectRatio="none"
@@ -126,27 +123,8 @@ export function Picture({
               a.jobs.map((j, i) => {
                 const y = first + (i + 0.5) * ROW
                 const d = `M0 ${String(y)} C55 ${String(y)} 45 ${String(mid)} 100 ${String(mid)}`
-                const near = lit !== null && !off(a.key, j.key)
                 return (
                   <g key={`${a.key} ${j.key}`} {...on(a.key, j.key)}>
-                    {!LOOK && (
-                      <path
-                        d={d}
-                        vectorEffect="non-scaling-stroke"
-                        strokeLinecap="round"
-                        className={cn(
-                          STEP,
-                          a.awake
-                            ? 'stroke-(--chart-1)'
-                            : near
-                              ? 'stroke-foreground'
-                              : 'stroke-faint',
-                          off(a.key, j.key) && FAR,
-                        )}
-                        strokeWidth={a.awake ? 1.5 + ((j.asked ?? 0) / most) * 5 : near ? 1.5 : 1}
-                        strokeDasharray={a.awake ? undefined : '3 4'}
-                      />
-                    )}
                     {/* Wide enough for a pointer to stay on. */}
                     <path
                       d={d}
@@ -206,15 +184,10 @@ function JobLine({ job: j, awake }: { job: Job; awake: boolean }) {
       <span
         className={cn(
           'grid size-8 flex-none place-items-center',
-          !LOOK && 'rounded-[23%] bg-raised',
           awake ? 'text-foreground' : 'text-muted-foreground',
         )}
       >
-        {LOOK ? (
-          <Icon name={DOTTED.get(j.icon) ?? 'grid'} />
-        ) : (
-          <j.icon size={17} strokeWidth={1.75} aria-hidden="true" />
-        )}
+        <Icon name={DOTTED.get(j.icon) ?? 'grid'} />
       </span>
       <span className="min-w-0 flex-1 leading-[1.35]">
         <b className="block truncate text-ui font-semibold text-foreground">{j.name}</b>
@@ -229,10 +202,8 @@ function JobLine({ job: j, awake }: { job: Job; awake: boolean }) {
 }
 
 /* All of it is pressed: a computer leads to its models below, a source opens beside the page. */
-const PRESSED = either(
-  'relative isolate block w-full min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left text-inherit no-underline outline-none hover:no-underline before:absolute before:-inset-x-3 before:-inset-y-2.5 before:-z-10 before:rounded-xl before:transition-colors before:duration-[120ms] hover:before:bg-raised active:before:bg-press focus-visible:before:ring-2 focus-visible:before:ring-ring',
-  'group/spot relative block w-full min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left text-inherit no-underline outline-offset-8 hover:no-underline before:absolute before:-inset-y-2.5 before:inset-x-0',
-)
+const PRESSED =
+  'group/spot relative block w-full min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left text-inherit no-underline outline-offset-8 hover:no-underline before:absolute before:-inset-y-2.5 before:inset-x-0'
 
 function Spot({
   a,
@@ -273,11 +244,7 @@ function Spot({
       ref={spot}
       type="button"
       aria-expanded={opened}
-      className={cn(
-        PRESSED,
-        'scroll-my-8',
-        opened && !LOOK && 'before:bg-selected hover:before:bg-selected',
-      )}
+      className={cn(PRESSED, 'scroll-my-8')}
       onClick={() => onOpen(source.id)}
     >
       <Computer a={a} seen={seen} />
@@ -297,13 +264,13 @@ function Computer({ a, seen }: { a: Answerer; seen: Seen | undefined }) {
         ? null
         : photoOf(parts, n.os, n.device?.model, n.policy.hardware, n.name)
   const state = a.source === null ? null : stateOf(a.source)
-  const os = m === null ? undefined : OS_MARK[m.os]
+  const os = m === null ? undefined : MACHINES[m.os]
   const loaded = m?.models.filter((x) => x.loaded !== null) ?? []
   const gb = loaded.reduce((n, x) => n + (x.sizeGb ?? 0), 0)
   return (
     <span className="flex min-w-0 items-center gap-5">
       <span className="grid w-[96px] flex-none place-items-center max-rail:w-16">
-        {LOOK && m !== null ? (
+        {m !== null ? (
           <span className={cn('max-rail:[&_svg]:size-16', !a.awake && 'opacity-45')}>
             <ComputerPicture kind={m.machine === 'box' ? 'server' : kindOf(m.os)} size={2} />
           </span>
@@ -336,12 +303,7 @@ function Computer({ a, seen }: { a: Answerer; seen: Seen | undefined }) {
         )}
       </span>
       <span className="min-w-0">
-        <span
-          className={either(
-            'block truncate text-[1.0625rem] font-semibold text-foreground',
-            'block truncate text-section text-foreground decoration-2 decoration-gold underline-offset-4 group-hover/spot:underline group-aria-expanded/spot:underline',
-          )}
-        >
+        <span className="block truncate text-section text-foreground decoration-2 decoration-gold underline-offset-4 group-hover/spot:underline group-aria-expanded/spot:underline">
           {a.name}
         </span>
         <span className="mt-0.5 flex items-center gap-2 text-muted-foreground text-ui">

@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router'
-import { Boxes, Code, Package, Snowflake } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { ImageUpdateStatus } from '../../host/update-status'
 import { cn } from '../../lib/cn'
@@ -9,11 +8,10 @@ import { dateOf, findsPin, type Pin, pinsOf } from '../../lib/updates'
 import { BasePicture } from '../../look/dots'
 import { Small } from '../../look/face'
 import { AccountMark } from '../../look/mark'
-import { either, LOOK } from '../../look/on'
 import { PinFace } from '../../look/server/pin-face'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import { Find, useCut } from '../cut'
-import { Face, NoRows, Row, Rows } from '../home/rows'
+import { NoRows, Row, Rows } from '../home/rows'
 import { IconTile } from '../icon-tile'
 import { UpdateControl } from '../image-update'
 import { PlacePage, SidePanel } from '../parts'
@@ -68,7 +66,7 @@ function All({ d }: { d: UpdatesData }) {
       {open === 'daedalus' && (
         <SidePanel
           title="Daedalus"
-          face={<IconTile src="/icon.svg" size={either(40, 32)} full />}
+          face={<IconTile src="/icon.svg" size={32} full />}
           state={engineSays[d.engine.verdict]}
           onClose={close}
         >
@@ -116,10 +114,10 @@ function System({
             }
             value={d.engine.verdict === 'current' ? 'The newest' : 'Newer ready'}
           />
-          {(!LOOK || d.engine.clone !== null) && (
+          {d.engine.clone !== null && (
             <Row
               onClick={toggle('daedalus')}
-              face={either(<Face icon={Code} />, <BasePicture />)}
+              face={<BasePicture />}
               name="Built from"
               what={d.engine.clone === null ? 'No copy here' : 'The copy here'}
               value={d.engine.clone?.branch ?? ''}
@@ -132,7 +130,7 @@ function System({
           <Row
             tight
             onClick={toggle('nixos')}
-            face={either(<Face icon={Snowflake} />, <AccountMark id="nixos" size={32} />)}
+            face={<AccountMark id="nixos" size={32} />}
             name="System"
             what={d.nixos.release}
             value={
@@ -144,7 +142,7 @@ function System({
           />
           <Row
             onClick={toggle('nixos')}
-            face={either(<Face icon={Boxes} />, <Small name="linux" />)}
+            face={<Small name="linux" />}
             name="Linux"
             tight
             what={waits ? `${runs} to ${d.nixos.kernel}` : d.nixos.kernel}
@@ -161,7 +159,7 @@ function System({
       {open === 'nixos' && (
         <SidePanel
           title="NixOS"
-          face={either(<Face icon={Snowflake} size={40} />, <AccountMark id="nixos" size={32} />)}
+          face={<AccountMark id="nixos" size={32} />}
           state={`${d.nixos.release} ${d.nixos.codeName}`.trim()}
           onClose={() => setOpen(null)}
         >
@@ -172,16 +170,8 @@ function System({
   )
 }
 
-const PinPicture = either(
-  ({ p, size }: { p: Pin; size: number }) =>
-    p.icon === null ? (
-      <Face icon={p.row.kind === 'manual' ? Package : Boxes} size={size} />
-    ) : (
-      <IconTile src={p.icon} size={size} />
-    ),
-  ({ p }: { p: Pin; size: number }) => (
-    <PinFace icon={p.icon} name={p.name} base={p.row.kind === 'manual' && p.row.image !== null} />
-  ),
+const PinPicture = ({ p }: { p: Pin; size: number }) => (
+  <PinFace icon={p.icon} name={p.name} base={p.row.kind === 'manual' && p.row.image !== null} />
 )
 
 const kindOf = (p: Pin): string => {
@@ -252,21 +242,14 @@ function Table({
           <li
             key={p.key}
             data-on={p.key === open || undefined}
-            className={cn(
-              TABLE_ROW,
-              TABLE_ROW_LINK,
-              GRID,
-              'items-center',
-              either('data-on:before:bg-raised', 'data-on:bg-pick'),
-            )}
+            className={cn(TABLE_ROW, TABLE_ROW_LINK, GRID, 'items-center data-on:bg-pick')}
           >
             <button
               type="button"
               onClick={() => setOpen(open === p.key ? null : p.key)}
               className={cn(
                 TABLE_LINK,
-                'flex min-w-0 cursor-pointer items-center',
-                either('gap-[11px]', 'gap-3.5'),
+                'flex min-w-0 cursor-pointer items-center gap-3.5',
                 ' border-0 bg-transparent p-0 text-left',
               )}
             >
@@ -277,7 +260,7 @@ function Table({
             <span
               className={cn(
                 'truncate text-ui tabular-nums max-rail:order-3 max-rail:col-span-2 max-rail:text-muted-foreground',
-                either('max-rail:pl-[37px]', 'max-rail:pl-[46px]'),
+                'max-rail:pl-[46px]',
               )}
             >
               {p.from}

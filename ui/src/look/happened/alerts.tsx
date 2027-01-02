@@ -14,7 +14,7 @@ import { Lines, Two, Words } from './bits'
 import { Concerns } from './concerns'
 import { ALERTS_PAGE, Watched, Where, watching } from './watched'
 
-// Alerts in the new look: what is wrong now with the way to mend it, what is watched, where it tells
+// Alerts: what is wrong now with the way to mend it, what is watched, where it tells
 // somebody, and what it does not tell on purpose.
 
 /** The pages of the same thing, by their key on the map. */

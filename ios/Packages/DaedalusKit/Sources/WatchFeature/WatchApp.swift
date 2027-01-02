@@ -7,9 +7,7 @@ import WatchKit
 
 /// The watch app's one product. The app target embeds `WatchApp.rootView` and forwards its refresh.
 public enum WatchApp {
-    @ViewBuilder public static var rootView: some View {
-        if GlancePage.isBuilt { GlancePage() } else { GlanceView() }
-    }
+    public static var rootView: some View { GlancePage() }
 
     /// The background refresh's name (the app target's `.backgroundTask(.appRefresh(…))`).
     public static let refreshTask = "report"
@@ -24,59 +22,6 @@ public enum WatchApp {
         WKApplication.shared().scheduleBackgroundRefresh(
             withPreferredDate: Date(timeIntervalSinceNow: 4 * 3600), userInfo: refreshTask as NSString
         ) { _ in }
-    }
-}
-
-/// The box as the iPhone last saw it, and this watch as the box will see it.
-struct GlanceView: View {
-    @State private var session = WatchSession.shared
-
-    var body: some View {
-        List {
-            if let glance = session.glance {
-                Section {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: glance.troubles.isEmpty ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                            .foregroundStyle(glance.troubles.isEmpty ? .green : .red)
-                            .font(.title3)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(glance.troubles.isEmpty ? "Everything is fine"
-                                : glance.troubles.count == 1 ? "One thing needs a look"
-                                : "\(glance.troubles.count) things need a look")
-                                .font(.headline)
-                            ForEach(glance.troubles, id: \.self) { trouble in
-                                Text(trouble).font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                } header: {
-                    Text(glance.box)
-                } footer: {
-                    Text("As the iPhone saw it \(glance.at, format: .relative(presentation: .named)).")
-                }
-            } else {
-                Section {
-                    Text("Open Uru on the iPhone once, and your home shows here.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Section("This watch") {
-                let facts = WatchReading.now()
-                if let percent = facts.batteryPercent {
-                    LabeledContent("Battery", value: "\(Int(percent.rounded()))%")
-                }
-                LabeledContent("watchOS", value: facts.osVersion)
-                LabeledContent("Reported", value: session.lastReport.map {
-                    $0.formatted(.relative(presentation: .named))
-                } ?? "Not yet")
-            }
-        }
-        .task {
-            session.report()
-            WatchApp.scheduleRefresh()
-        }
     }
 }
 

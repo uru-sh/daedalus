@@ -1,18 +1,15 @@
 import { RefreshCwIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { client } from '../lib/client'
-import { useLink } from '../lib/client/link'
+import { useRef } from 'react'
 import { cn } from '../lib/cn'
 import { bytes } from '../lib/format'
 import type { Tone } from '../lib/tone'
 import { Mark } from '../look/mark'
-import { either } from '../look/on'
 import { useEdges } from './edges'
 import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from './tokens'
 import { Button } from './ui/button'
 import { Dot, type DotState } from './viz'
 
-export type AppState = 'running' | 'attention' | 'stopped' | 'unknown'
+type AppState = 'running' | 'attention' | 'stopped' | 'unknown'
 
 const STATE_DOT: Record<AppState, DotState> = {
   running: 'ok',
@@ -35,63 +32,17 @@ export function StateDot({
   return <Dot state={STATE_DOT[state]} label={label} title={title} />
 }
 
-/** How long after each miss an icon is asked for again. */
-const ICON_AGAIN = [12_000, 30_000]
-
 /**
  * An app's own icon, or a monogram when it does not serve one.
  *
  * `hasIcon` says so where it is known; elsewhere the picture is asked for, and the monogram stands in
  * for one that does not come.
  */
-export const AppIcon = either(OwnIcon, ({ name, size = 22 }: IconProps) => (
+export const AppIcon = ({ name, size = 22 }: IconProps) => (
   <Mark id={name} size={size} whose="own" />
-))
+)
 
 type IconProps = { name: string; hasIcon: boolean; size?: number }
-
-function OwnIcon({ name, hasIcon, size = 22 }: IconProps) {
-  // Asked for again when the server is back, and twice more after a miss:
-  // just after a restart the server cannot read the apps' icons yet.
-  const { returns } = useLink()
-  const [none, setNone] = useState(-1)
-  const [again, setAgain] = useState(0)
-  const missing = hasIcon && none === returns
-  useEffect(() => {
-    const wait = ICON_AGAIN[again]
-    if (!missing || wait === undefined) return
-    const timer = setTimeout(() => {
-      setAgain(again + 1)
-      setNone(-1)
-    }, wait)
-    return () => clearTimeout(timer)
-  }, [missing, again])
-  if (!hasIcon || missing) {
-    return (
-      <span
-        className="grid flex-none place-items-center rounded-[23%] bg-lifted font-bold text-muted-foreground"
-        style={{ width: size, height: size, fontSize: size * 0.46 }}
-        aria-hidden="true"
-      >
-        {name.slice(0, 1).toUpperCase()}
-      </span>
-    )
-  }
-  return (
-    // `contain` rather than `cover` so a non-square icon is shown whole instead
-    // of cropped — these are logos, and a cropped logo is a different logo.
-    <img
-      className="block flex-none rounded-[23%] object-contain"
-      src={client.picture(`app-icon/${encodeURIComponent(name)}`)}
-      alt=""
-      width={size}
-      height={size}
-      loading="lazy"
-      decoding="async"
-      onError={() => setNone(returns)}
-    />
-  )
-}
 
 const STATE_WORD: Record<AppState, string> = {
   running: 'Running',

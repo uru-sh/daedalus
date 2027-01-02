@@ -3,19 +3,17 @@
 // One that is an app already leads to that app.
 
 import { Link, useRouter } from '@tanstack/react-router'
-import { SearchIcon } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
 import type { Repo } from '../../lib/apps/replies'
 import { cn } from '../../lib/cn'
 import { Icon } from '../../look/dots'
-import { either, LOOK } from '../../look/on'
 import { appTo } from '../shell/open'
 import { Input } from '../ui/input'
 import { RepoCells } from './repo-row'
 
 const ROW = cn(
   'relative isolate flex min-h-14 w-full cursor-pointer items-center gap-3.5 border-0 bg-transparent p-0 py-2 text-left text-body text-foreground no-underline outline-none before:absolute before:-inset-x-3 before:inset-y-0 before:-z-10 before:rounded-[10px] before:bg-raised before:opacity-0 hover:no-underline group-aria-selected/opt:before:opacity-100 [@media(hover:none)]:before:hidden',
-  LOOK && 'before:rounded-lg before:bg-pick',
+  'before:rounded-lg before:bg-pick',
 )
 
 export function RepoPicker({
@@ -88,20 +86,13 @@ export function RepoPicker({
     <div className="pb-24">
       <div className="mb-4 flex items-center gap-4">
         <span className="relative w-full max-w-sm">
-          {LOOK ? (
-            <Icon
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-            />
-          ) : (
-            <SearchIcon
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-          )}
+          <Icon
+            name="search"
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
             type="search"
-            className={either('rounded-full bg-raised pl-9 shadow-none', 'pl-10')}
+            className="pl-10"
             placeholder="Find a repository"
             aria-label="Find a repository"
             value={search}

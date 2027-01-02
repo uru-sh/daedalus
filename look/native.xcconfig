@@ -1,6 +1,0 @@
-// The one switch of the new look outside the pages: the icons, the phone, the Watch, the desktop
-// window and what the page shows before it has loaded. OLD until the look is out (16.10), then NEW,
-// together with ui/src/look/on.ts.
-// Read by Xcode (ios/Config/Shared.xcconfig), agent/build.rs, agent/app/build.rs,
-// agent/macos/package.sh and controller-web/build.mjs. LOOK=NEW in the environment tries it.
-LOOK = OLD

@@ -3,8 +3,7 @@
 
 import { cn } from '../../../lib/cn'
 import { num } from '../../../lib/format'
-import { armedFor, Confirm } from '../../../look/computers/confirm'
-import { LOOK } from '../../../look/on'
+import { Confirm, UNTIL_ANSWERED } from '../../../look/computers/confirm'
 import { restartClaudeFn } from '../../../server/claude'
 import { RESTART, RESTART_STATE } from '../../armed-confirm'
 import { MONO } from '../../tokens'
@@ -29,7 +28,7 @@ import { useArmed } from '../../use-armed'
  * new server on the next load.
  */
 export function RestartServerControl({ live, reporting }: { live: number; reporting: boolean }) {
-  const [armed, arm, disarm] = useArmed(armedFor())
+  const [armed, arm, disarm] = useArmed(UNTIL_ANSWERED)
   const { run, busy, error, notice } = useAction()
 
   if (busy) {
@@ -72,7 +71,6 @@ export function RestartServerControl({ live, reporting }: { live: number; report
       onCancel={disarm}
     />
   )
-  if (ask !== false && !LOOK) return ask
 
   return (
     <div className={RESTART}>

@@ -5,8 +5,7 @@ import { OutIcon } from '../out-icon'
 
 import type { AccessWindow } from '../../lib/access-window'
 import { cn } from '../../lib/cn'
-import { type Tone, toneStyle } from '../../lib/tone'
-import { LOOK } from '../../look/on'
+import type { Tone } from '../../lib/tone'
 import { FOOT } from '../tokens'
 import { Button } from '../ui/button'
 import { Board } from '../viz'
@@ -186,26 +185,10 @@ const STATUS_TONE: Record<string, Tone> = { '4': 'warn', '5': 'bad' }
 
 function StatusCode({ code }: { code: string }) {
   const tone = STATUS_TONE[code.slice(0, 1)]
-  if (LOOK)
-    return (
-      <code
-        className={cn('w-fit text-note', tone === 'bad' ? 'text-bad' : 'text-muted-foreground')}
-      >
-        {code}
-      </code>
-    )
   return (
-    <span
-      className={cn(
-        'w-fit rounded-sm px-1.5 py-px font-mono text-note',
-        tone === undefined
-          ? 'bg-lifted text-subdued'
-          : 'bg-[color-mix(in_oklch,var(--tone)_14%,transparent)] text-(--tone-ink)',
-      )}
-      style={tone === undefined ? undefined : toneStyle(tone)}
-    >
+    <code className={cn('w-fit text-note', tone === 'bad' ? 'text-bad' : 'text-muted-foreground')}>
       {code}
-    </span>
+    </code>
   )
 }
 

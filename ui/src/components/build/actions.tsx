@@ -1,5 +1,5 @@
+import { AskButton } from '../../look/sure'
 import { cancelBuildFn, retryReportFn } from '../../server/builds'
-import { SureButton } from '../sure-button'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 
@@ -17,7 +17,7 @@ export function CancelBuildButton({ app, id }: { app: string; id: string }) {
           {error}
         </span>
       )}
-      <SureButton
+      <AskButton
         label="Stop"
         working="Stopping"
         ask="The build ends here and nothing goes live."

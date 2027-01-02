@@ -4,14 +4,13 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import type { GithubAppStatus } from '../../core/settings/types'
-import { either } from '../../look/on'
+import { AskButton } from '../../look/sure'
 import {
   discardGithubPendingApplyFn,
   retryGithubApplyFn,
   startGithubAppFn,
 } from '../../server/settings'
 import { DAY_TIME, LocalTime } from '../ago'
-import { SureButton } from '../sure-button'
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
@@ -167,7 +166,7 @@ export function PendingApply({
   }
 
   return (
-    <Alert variant="warning" className={either('mb-5', 'mb-0 border-b-0')}>
+    <Alert variant="warning" className="mb-0 border-b-0">
       <AlertTitle>{pending.slug} is on GitHub, but not applied here</AlertTitle>
       <AlertDescription>
         <p className="m-0">{pending.reason}</p>
@@ -180,7 +179,7 @@ export function PendingApply({
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={retry}>
             {busy && doing === 'retry' ? 'Applying' : 'Try again'}
           </Button>
-          <SureButton
+          <AskButton
             label="Throw away"
             working={doing === 'discard' ? 'Throwing away' : 'Throw away'}
             busy={busy}

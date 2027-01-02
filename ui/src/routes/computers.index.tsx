@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Devices } from '../components/device/all'
 import { nodesKey } from '../lib/devices'
 import { known } from '../lib/known'
+import { LookDevices } from '../look/computers/list'
 import { fetchMachineNodesFn } from '../server/machines'
 import { fetchMachinesFn } from '../server/nodes'
 
@@ -15,6 +15,6 @@ export const Route = createFileRoute('/computers/')({
   }),
   component: () => {
     const { nodes, machines } = Route.useLoaderData()
-    return <Devices nodes={nodes} machines={machines} />
+    return <LookDevices nodes={nodes} machines={machines} />
   },
 })

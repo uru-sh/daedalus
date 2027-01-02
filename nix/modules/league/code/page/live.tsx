@@ -12,7 +12,6 @@ import { Board, Chip, Measures } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { compact, duration, num } from '@daedalus/ui/lib/format'
 import { PLAIN } from '@daedalus/ui/look/catalog/quiet'
-import { either } from '@daedalus/ui/look/on'
 import { ChampIcon, Items, KdaCell, LEVEL } from './parts'
 import type { LivePlayer, LiveSummary, LiveTeam } from './summary'
 
@@ -21,7 +20,7 @@ import type { LivePlayer, LiveSummary, LiveTeam } from './summary'
 // and the game's event feed.
 
 /** On a phone the two figures touched. */
-const CS = either('', 'pl-3')
+const CS = 'pl-3'
 
 export function LiveBoards({
   live,

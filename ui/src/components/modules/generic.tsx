@@ -8,7 +8,6 @@ import { DASH } from '../../lib/format'
 import { pageLogs } from '../../lib/modules/page-logs'
 import type { ModulePage } from '../../lib/operation-types'
 import { errorText } from '../../lib/redact'
-import { LOOK } from '../../look/on'
 import { fetchProbeHealth } from '../../server/modules'
 import { fetchUpdateNotes } from '../../server/updates'
 import { TWO } from '../figure'
@@ -18,7 +17,7 @@ import { LogBoard } from '../logs'
 import { PageState, PartRows } from '../parts'
 import { compareOf, Open, ServiceHead, verdictOf } from '../service-head'
 import { ServiceSettingsButton } from '../service-settings'
-import { Dot, Facts, Section } from '../viz'
+import { Facts, Section } from '../viz'
 import { AppBoards } from './app-boards'
 import { NamedActionControl } from './named-action'
 
@@ -75,17 +74,6 @@ export function GenericModulePage({ page }: { page: GenericPage }) {
     <>
       <PageState>
         <span className="inline-flex items-center gap-2">
-          {!LOOK && (
-            <Dot
-              state={
-                down > 0
-                  ? 'bad'
-                  : states.length > 0 && states.every((x) => x === true)
-                    ? 'ok'
-                    : 'off'
-              }
-            />
-          )}
           {states.length === 0
             ? 'Turned on'
             : down > 0
@@ -219,7 +207,7 @@ function shown(v: unknown): string {
 
 function Probe({ state }: { state: boolean | null | undefined }) {
   return (
-    <span className={cn('inline-flex items-center gap-2', LOOK && state === false && 'text-bad')}>
+    <span className={cn('inline-flex items-center gap-2', state === false && 'text-bad')}>
       {state === true ? 'Answers' : state === false ? 'Does not answer' : 'Not asked yet'}
     </span>
   )

@@ -29,7 +29,6 @@ import { cn } from '@daedalus/ui/lib/cn'
 import { DASH, num, since, until } from '@daedalus/ui/lib/format'
 import { jobName } from '@daedalus/ui/lib/jobs'
 import { logSearch } from '@daedalus/ui/lib/log-source'
-import { either } from '@daedalus/ui/look/on'
 import type { MonitoringData } from '@daedalus/ui/modules/monitoring/data'
 import { Link } from '@tanstack/react-router'
 import { Clock } from 'lucide-react'
@@ -124,12 +123,7 @@ export default function JobsView({ data: d }: { data: Jobs }) {
   )
 }
 
-const GRID = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_7rem_6rem_7rem]',
-  '@max-[56rem]/table:grid-cols-[minmax(0,1fr)_7rem_6rem_7rem] @max-[56rem]/table:[&>.told]:hidden',
-  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3 @max-[40rem]/table:[&>.wide]:hidden',
-)
+const GRID = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_7rem_6rem_7rem]', '@max-[56rem]/table:grid-cols-[minmax(0,1fr)_7rem_6rem_7rem] @max-[56rem]/table:[&>.told]:hidden', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3 @max-[40rem]/table:[&>.wide]:hidden')
 
 function JobList({ d }: { d: Jobs }) {
   const runs = useRuns().value?.runs
@@ -183,7 +177,7 @@ function JobList({ d }: { d: Jobs }) {
           return (
             <li key={j.unit} className={cn(GRID, TABLE_ROW, TABLE_ROW_LINK)}>
               <span className="flex min-w-0 items-center gap-3">
-                <Face owner={run?.owner ?? null} icon={Clock} size={either(26, 32)} />
+                <Face owner={run?.owner ?? null} icon={Clock} size={32} />
                 <span className="min-w-0">
                   <Link
                     to="/logs"
@@ -249,11 +243,7 @@ function Ended({ j }: { j: Job }) {
   )
 }
 
-const CHECKS = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,1fr)_7rem_7rem_9rem]',
-  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:[&>.wide]:hidden',
-)
+const CHECKS = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_7rem_7rem_9rem]', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:[&>.wide]:hidden')
 
 function Checks({ d }: { d: Jobs }) {
   return (

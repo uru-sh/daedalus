@@ -2,13 +2,10 @@ import { useRef, useState } from 'react'
 import type { Profile } from '../core/settings/types'
 import { client } from '../lib/client'
 import { type PictureType, pictureFileError } from '../lib/profile-fields'
-import { LOOK } from '../look/on'
 import { resetProfilePictureFn, uploadProfilePictureFn } from '../server/profile'
 import { AskFirst } from './settings/ask-first'
 import { Letter, SettingRow } from './settings/parts'
-import { ERROR_NOTE } from './settings/shared'
 import { Button } from './ui/button'
-import { Pencil as PencilIcon } from './ui/signs'
 import { useAction } from './use-action'
 
 // The person's picture in Settings › You: shown, changed and taken away.
@@ -107,72 +104,39 @@ export function Picture({
       onClose={() => setAsking(false)}
     />
   )
-  if (LOOK)
-    return (
-      <div data-place="settings#Actions">
-        {field}
-        <SettingRow
-          name="Picture"
-          note={
-            error !== null ? (
-              <span role="alert" className="text-danger-ink">
-                {error}
-              </span>
-            ) : (
-              'PNG or JPEG, up to 5 MB.'
-            )
-          }
-        >
-          {face(44)}
-          {!locked && (
-            <>
-              <Button
-                variant="outline"
-                className="ml-2"
-                disabled={busy}
-                onClick={() => fileInput.current?.click()}
-              >
-                {busy && what === 'upload' ? 'Changing it' : 'Choose'}
-              </Button>
-              <Button variant="outline" disabled={busy} onClick={() => setAsking(true)}>
-                {busy && what !== 'upload' ? 'Removing it' : 'Remove'}
-              </Button>
-            </>
-          )}
-        </SettingRow>
-        {ask}
-      </div>
-    )
-
   return (
-    <div className="flex w-28 flex-none flex-col items-center gap-2" data-place="settings#Actions">
+    <div data-place="settings#Actions">
       {field}
-      <button
-        type="button"
-        disabled={locked || busy}
-        onClick={() => fileInput.current?.click()}
-        aria-label="Change your picture"
-        title="PNG or JPEG, up to 5 MB"
-        className="group relative size-28 cursor-pointer rounded-full border-0 bg-transparent p-0 disabled:cursor-not-allowed"
+      <SettingRow
+        name="Picture"
+        note={
+          error !== null ? (
+            <span role="alert" className="text-danger-ink">
+              {error}
+            </span>
+          ) : (
+            'PNG or JPEG, up to 5 MB.'
+          )
+        }
       >
-        {face(112)}
+        {face(44)}
         {!locked && (
-          <span className="absolute right-0.5 bottom-0.5 grid size-8 place-items-center rounded-full bg-raised text-foreground shadow-[0_0_0_3px_var(--background)] group-hover:bg-lifted">
-            <PencilIcon className="size-4" />
-          </span>
+          <>
+            <Button
+              variant="outline"
+              className="ml-2"
+              disabled={busy}
+              onClick={() => fileInput.current?.click()}
+            >
+              {busy && what === 'upload' ? 'Changing it' : 'Choose'}
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => setAsking(true)}>
+              {busy && what !== 'upload' ? 'Removing it' : 'Remove'}
+            </Button>
+          </>
         )}
-      </button>
-      {!locked && (
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsking(true)}>
-          {busy ? (what === 'upload' ? 'Changing it' : 'Removing it') : 'Remove'}
-        </Button>
-      )}
+      </SettingRow>
       {ask}
-      {error !== null && (
-        <p role="alert" className={`${ERROR_NOTE} text-center`}>
-          {error}
-        </p>
-      )}
     </div>
   )
 }

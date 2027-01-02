@@ -133,7 +133,7 @@ export function promptLine(meta: TranscriptMeta): string | null {
  * 12px carry one, and everything else keeps its word. A row that needed a
  * legend would have too many.
  */
-export type FactIcon = 'where' | 'size' | 'time'
+type FactIcon = 'where' | 'size' | 'time'
 
 export type FactGroup = {
   key: string

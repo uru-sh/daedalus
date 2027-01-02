@@ -15,27 +15,8 @@ const COMMANDS: &[&str] = &[
     "inventory",
 ];
 
-/// The new look's icons are another set of files: `LOOK = NEW` in the one
-/// switch, or LOOK=NEW in the environment to try it.
-fn new_look() -> bool {
-    const SWITCH: &str = "../../look/native.xcconfig";
-    println!("cargo:rerun-if-changed={SWITCH}");
-    println!("cargo:rerun-if-env-changed=LOOK");
-    println!("cargo:rustc-check-cfg=cfg(look_new)");
-    std::env::var("LOOK").map_or_else(
-        |_| std::fs::read_to_string(SWITCH).is_ok_and(|s| s.lines().any(|l| l == "LOOK = NEW")),
-        |v| v == "NEW",
-    )
-}
-
 fn main() {
     let mut config = serde_json::json!({});
-    let new = new_look();
-    if new {
-        println!("cargo:rustc-cfg=look_new");
-        config["bundle"] =
-            serde_json::json!({"icon": ["../assets/new/icon.png", "../assets/new/icon.ico"]});
-    }
     let pages = PathBuf::from("../../ui/dist/controller");
     println!("cargo:rerun-if-changed={}", pages.display());
     if !pages.join("index.html").is_file() {
@@ -60,11 +41,7 @@ fn main() {
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS))
             .windows_attributes(
-                tauri_build::WindowsAttributes::new().window_icon_path(if new {
-                    "../assets/new/icon.ico"
-                } else {
-                    "../assets/icon.ico"
-                }),
+                tauri_build::WindowsAttributes::new().window_icon_path("../assets/icon.ico"),
             ),
     )
     .expect("the app's configuration");

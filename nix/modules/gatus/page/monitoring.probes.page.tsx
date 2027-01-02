@@ -31,7 +31,6 @@ import { cn } from '@daedalus/ui/lib/cn'
 import { num, pct } from '@daedalus/ui/lib/format'
 import { dayOf } from '@daedalus/ui/lib/home'
 import { useSite } from '@daedalus/ui/lib/site-context'
-import { either } from '@daedalus/ui/look/on'
 import type { MonitoringData } from '@daedalus/ui/modules/monitoring/data'
 import { Globe, Lock } from 'lucide-react'
 import { useState } from 'react'
@@ -180,11 +179,7 @@ function Failing({ name, bad }: { name: string; bad: boolean }) {
   )
 }
 
-const GRID = cn(
-  'grid items-center gap-x-6',
-  'grid-cols-[minmax(0,1fr)_170px_6rem_7rem]',
-  '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3',
-)
+const GRID = cn('grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_170px_6rem_7rem]', '@max-[40rem]/table:grid-cols-[minmax(0,1fr)_auto] @max-[40rem]/table:gap-x-3')
 const MID = '@max-[40rem]/table:hidden'
 
 const known = (days: AddressDays['days']) => days.filter((x) => x !== null)
@@ -237,7 +232,7 @@ function Addresses({ failing, wanted }: { failing: string[]; wanted: (name: stri
               return (
                 <li key={a.name} className={cn(GRID, TABLE_ROW)}>
                   <span className="flex min-w-0 items-center gap-3">
-                    <Face owner={owner} icon={Globe} size={either(26, 32)} />
+                    <Face owner={owner} icon={Globe} size={32} />
                     <span className="min-w-0">
                       <span className={cn(CELL_NAME, 'block')} title={a.name}>
                         {calledOf(a.name, owner)}

@@ -11,7 +11,6 @@ import type { AppResources } from '../../../lib/apps/metrics'
 import { num } from '../../../lib/format'
 import type { Tone } from '../../../lib/tone'
 import { NOTED } from '../../../look/catalog/quiet'
-import { either } from '../../../look/on'
 import { fetchMatrixReportFn } from '../../../server/communications'
 import type { BridgeLogin, BridgeStatus, LoginState, MatrixReport } from '../data/matrix'
 import type { Matrix } from './shared'
@@ -266,7 +265,7 @@ function loginRows(l: BridgeLogin): Row[] {
       k: 'Account',
       v: (
         <>
-          {l.name !== '' && either<ReactNode>(l.name, <span className="mr-2">{l.name}</span>)}
+          {l.name !== '' && <span className="mr-2">{l.name}</span>}
           {st.tone === 'ok' ? l.name === '' && st.label : <Chip tone={st.tone}>{st.label}</Chip>}
         </>
       ),

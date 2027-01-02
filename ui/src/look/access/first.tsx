@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn'
 import { Name } from '../dots'
 import { Place } from './place'
 
-// Where a home without a domain begins, in the new look: the place at dawn with one window lit, then
+// Where a home without a domain begins: the place at dawn with one window lit, then
 // what can run here, a phone, and the other computers.
 
 const root = getRouteApi('__root__')

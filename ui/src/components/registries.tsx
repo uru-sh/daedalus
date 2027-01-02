@@ -3,7 +3,6 @@ import type { ImagesData, PackagesData } from '../lib/apps/registries'
 import { cn } from '../lib/cn'
 import { bytes, DASH, num } from '../lib/format'
 import { useSite } from '../lib/site-context'
-import { either, LOOK } from '../look/on'
 import { useCut } from './cut'
 import { TWO } from './figure'
 import { LogBoard, type LogNeighbour } from './logs'
@@ -13,7 +12,6 @@ import { compareOf, ServiceHead, verdictOf } from './service-head'
 import { ServiceSettingsButton } from './service-settings'
 import { MONO } from './tokens'
 import { Button } from './ui/button'
-import { ArrowUpRight as ArrowUpRightIcon } from './ui/signs'
 import { BarList, Dot, Facts, Section, Stat, StatStrip } from './viz'
 
 // The two stores a build takes from and puts into: images (Zot) and packages (Verdaccio).
@@ -33,7 +31,7 @@ function Open({ url, name, module }: { url: string; name: string; module: string
     <>
       <Button asChild variant="outline" size="sm">
         <a href={url} target="_blank" rel="noreferrer">
-          Open {name} {!LOOK && <ArrowUpRightIcon />}
+          Open {name}
         </a>
       </Button>
       <ServiceSettingsButton ids={[module]} label="Settings" />
@@ -171,13 +169,13 @@ function Names({ here, copies, failed }: { here: string[]; copies: string[]; fai
     )
   return (
     <div>
-      <ul className={either('m-0 list-none p-0', 'm-0 list-none border-line border-t p-0')}>
+      <ul className="m-0 list-none border-line border-t p-0">
         {shown.map(([name, what]) => (
           <li
             key={name}
             className={cn(
               'flex items-center justify-between gap-4 border-border border-b text-ui last:border-b-0',
-              either('min-h-9', 'min-h-10 max-rail:min-h-[46px]'),
+              'min-h-10 max-rail:min-h-[46px]',
             )}
           >
             <span className="min-w-0 [overflow-wrap:anywhere]">{repo(name)}</span>

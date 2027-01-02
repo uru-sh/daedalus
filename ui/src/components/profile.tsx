@@ -1,12 +1,10 @@
 import { type KeyboardEvent, useState } from 'react'
 import type { OperatorAccount, Profile, ProfilePatch, ProfileRead } from '../core/settings/types'
 import { client } from '../lib/client'
-import { cn } from '../lib/cn'
 import { lengthError, usernameError } from '../lib/profile-fields'
 import { mailAddressError } from '../lib/site-fields'
 import { Small } from '../look/face'
 import { AccountMark } from '../look/mark'
-import { LOOK } from '../look/on'
 import { saveProfileFn } from '../server/profile'
 import { SignIn, useSession } from './access/frame'
 import { OwnPassword } from './access/own-password'
@@ -16,7 +14,7 @@ import { SessionNote } from './access/session-note'
 import { leaveField } from './focus-back'
 import { HAS_SESSION } from './in-browser'
 import { Picture } from './profile-picture'
-import { SettingRow, TextField } from './settings/parts'
+import { SettingRow } from './settings/parts'
 import { Mono, NOTE_SHOWN, SECTIONS } from './settings/shared'
 import { Disc, Bar as Grey } from './skeleton'
 import { Button } from './ui/button'
@@ -75,7 +73,7 @@ export function ProfilePage({
               name={SIGN_IN}
               note="Its passkeys open every app at home."
             >
-              <Button asChild variant="outline" size={LOOK ? 'sm' : 'default'}>
+              <Button asChild variant="outline" size="sm">
                 <a href={account.accountUrl} target="_blank" rel="noreferrer">
                   Manage
                   <ArrowUpRightIcon />
@@ -176,19 +174,15 @@ function Person({ profile: p, role }: { profile: Profile; role: keyof typeof ROL
   const name = p.displayName || fullName || p.username
   const locked = p.managedByLdap
   return (
-    <div className={LOOK ? '' : FACE} data-place="settings#Profile">
+    <div data-place="settings#Profile">
       <Picture
         profile={p}
         name={name}
         locked={locked}
         gone="Pocket ID shows your initials in its place, here and in every app."
       />
-      <div className={LOOK ? '' : 'w-full min-w-0 max-w-[34rem]'} data-place="settings#Details">
-        <div
-          className={
-            LOOK ? 'border-line border-b' : 'grid grid-cols-2 gap-x-4 gap-y-4 max-rail:grid-cols-1'
-          }
-        >
+      <div data-place="settings#Details">
+        <div className="border-line border-b">
           <Saved
             field="firstName"
             label="First name"
@@ -229,12 +223,7 @@ function Person({ profile: p, role }: { profile: Profile; role: keyof typeof ROL
             />
           </div>
         </div>
-        <p
-          className={cn(
-            'm-0 mt-4 text-pretty text-ui text-muted-foreground',
-            LOOK && 'max-rail:mt-3',
-          )}
-        >
+        <p className="m-0 mt-4 text-pretty text-ui text-muted-foreground max-rail:mt-3">
           {locked
             ? 'This account comes from LDAP. Change it there.'
             : `${standing(p, role)} Saved when you leave a field.`}
@@ -298,16 +287,14 @@ function SavedInner({ field, label, value, validate, hint, ...rest }: SavedProps
       }
     },
   }
-  if (LOOK)
-    return (
-      <SettingRow wide name={label} note={says}>
-        <Input
-          {...box}
-          aria-label={label}
-          className="w-full"
-          onChange={(e) => setDraft(e.target.value)}
-        />
-      </SettingRow>
-    )
-  return <TextField {...box} label={label} onValue={setDraft} hint={says} />
+  return (
+    <SettingRow wide name={label} note={says}>
+      <Input
+        {...box}
+        aria-label={label}
+        className="w-full"
+        onChange={(e) => setDraft(e.target.value)}
+      />
+    </SettingRow>
+  )
 }

@@ -10,14 +10,8 @@ import { bayer } from './graph'
 import { amount } from './home-computers'
 import { idOf, pictureOf } from './mark'
 import { lineOf } from './menu'
-import { either, LOOK } from './on'
 
-it('is off until somebody turns it on', () => {
-  expect(LOOK).toBe(false)
-  expect(either('old', 'new')).toBe('old')
-})
-
-// The colours as the new look has them, by day and by night (WCAG 2, 1.4.3 and 1.4.11).
+// The colours as they are, by day and by night (WCAG 2, 1.4.3 and 1.4.11).
 const css = readFileSync(`${import.meta.dirname}/../../../look/tokens.css`, 'utf8')
 const light = (hex: string) => {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
@@ -70,7 +64,7 @@ it('leaves no program of ours to its first letter', () => {
   // Every file a page asks for by its address, less the systems: those are computers (machines.ts).
   const systems = ['apple', 'linux', 'windows', 'watch', 'git']
   const files = readdirSync(`${import.meta.dirname}/../../public`).filter((f) =>
-    /^icon[-.]/.test(f),
+    /^icon(-\D|\.)/.test(f),
   )
   const letters = files
     .map(idOf)

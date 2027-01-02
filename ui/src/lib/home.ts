@@ -84,22 +84,6 @@ export function concernTo(c: Concern, v: Verdict, modules: readonly ModuleManife
   return { to: at.to, place: place === 'here' ? 'computers' : place, label: `See ${at.label}` }
 }
 
-export type PlaceDots = Partial<Record<PlaceId, { tone: 'warn' | 'bad'; label: string }>>
-
-/** The bar's dots, from the one verdict: Home for the whole, a place for what is looked at there. */
-export function placeDots(v: Verdict | null, modules: readonly ModuleManifest[]): PlaceDots {
-  const dots: PlaceDots = {}
-  for (const c of v?.home.concerns ?? []) {
-    const { place } = concernTo(c, v as Verdict, modules)
-    const tone = c.status === 'down' ? 'bad' : 'warn'
-    const label = `${c.name}: ${c.says}`
-    for (const id of ['home', place] as const)
-      if (dots[id] === undefined || (tone === 'bad' && dots[id].tone === 'warn'))
-        dots[id] = { tone, label }
-  }
-  return dots
-}
-
 /* ── what happened ────────────────────────────────────────────────────── */
 
 /** Whose mark a row wears: the service that has the part's name, else what the part belongs to. */
@@ -179,19 +163,6 @@ export function told(events: readonly Happened[]): Happened[] {
   const version = (e: Happened) => `${e.about[0]?.name ?? ''} ${e.about[0]?.to ?? ''}`
   const live = new Set(events.filter((e) => e.kind === 'deploy').map(version))
   return events.filter((e) => !(e.kind === 'build' && e.went === 'done' && live.has(version(e))))
-}
-
-export type Told = 'all' | 'updates' | 'apps' | 'settings'
-export const TOLD: readonly { value: Told; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'updates', label: 'Updates' },
-  { value: 'apps', label: 'Your apps' },
-  { value: 'settings', label: 'Settings' },
-]
-export function isTold(e: Happened, as: Told): boolean {
-  if (as === 'updates') return e.kind === 'update'
-  if (as === 'apps') return e.kind === 'build' || e.kind === 'deploy'
-  return as === 'all' || e.kind === 'settings'
 }
 
 export function happenedTo(

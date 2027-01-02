@@ -1,19 +1,16 @@
 import { useRouter } from '@tanstack/react-router'
 import { useId, useState } from 'react'
-import { TypedConfirm } from '../../../components/armed-confirm'
 import { usePolledStatus } from '../../../components/status'
 import { EMPTY, FOOT, MONO, NOTE } from '../../../components/tokens'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
-import { Button } from '../../../components/ui/button'
 import { Board, Chip, type Tone } from '../../../components/viz'
 import type { VersionUpdateStatus } from '../../../host/update-status'
 import { cn } from '../../../lib/cn'
 import { MoveButton } from '../../../look/catalog/move'
 import { NOTED } from '../../../look/catalog/quiet'
-import { either, LOOK } from '../../../look/on'
 import { fetchVersionUpdateStatus, requestVersionUpdateFn } from '../../../server/versions'
 import type { MinecraftUpdate, VersionOption } from '../data/minecraft-update'
-import { CONFIRM, OPTION, OPTION_ON, OPTIONS, VersionProgress } from './version-progress'
+import { OPTION, OPTION_ON, OPTIONS, VersionProgress } from './version-progress'
 
 // Moving the server's game version, from its own tab.
 //
@@ -46,7 +43,7 @@ function Costs({ chosen, version }: { chosen: VersionOption; version: string | n
         </p>
       )}
       {chosen.preRelease && (
-        <p className={either('m-0 mt-1.5 text-ui', 'm-0 text-ui')}>
+        <p className="m-0 text-ui">
           <strong>
             Paper marks build {chosen.build} {chosen.channel.toLowerCase()}.
           </strong>{' '}
@@ -73,7 +70,6 @@ export function VersionBoard({
   const router = useRouter()
   const radioName = useId()
   const [picked, setPicked] = useState<string | null>(null)
-  const [typed, setTyped] = useState('')
   const { status, running, refusal, start } = usePolledStatus({
     initial: initialStatus,
     fetch: () => fetchVersionUpdateStatus(),
@@ -82,8 +78,6 @@ export function VersionBoard({
 
   const key = (o: VersionOption) => `${o.version}#${o.build}`
   const chosen = update.options.find((o) => key(o) === picked) ?? update.options[0] ?? null
-  const needsConfirm = chosen !== null && (chosen.preRelease || chosen.newGame)
-  const armed = chosen !== null && (!needsConfirm || typed.trim() === chosen.version)
   const pf = update.paperForLatest
   const label = chosen === null ? '' : `Update to ${chosen.version} build ${chosen.build}`
   const online =
@@ -148,7 +142,6 @@ export function VersionBoard({
                 disabled={running}
                 onChange={() => {
                   setPicked(key(o))
-                  setTyped('')
                 }}
               />
               <span className={cn(MONO, 'whitespace-nowrap text-foreground text-ui')}>
@@ -170,40 +163,17 @@ export function VersionBoard({
 
       {chosen !== null && (
         <div className="flex flex-col gap-2">
-          {needsConfirm && !LOOK && (
-            <div className={CONFIRM}>
-              <Costs chosen={chosen} version={version} />
-              <TypedConfirm
-                name={chosen.version}
-                value={typed}
-                disabled={running}
-                onChange={setTyped}
-                className="mt-2.5"
-              />
-            </div>
-          )}
           <div className="flex flex-wrap items-center gap-2.5">
-            {LOOK ? (
-              <MoveButton
-                game={GAME}
-                to={`${chosen.version} build ${chosen.build}`}
-                label={label}
-                running={running}
-                onGo={() => go(chosen)}
-              >
-                <p className="m-0">{online}</p>
-                <Costs chosen={chosen} version={version} />
-              </MoveButton>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                disabled={running || !armed}
-                onClick={() => go(chosen)}
-              >
-                {running ? 'Updating' : label}
-              </Button>
-            )}
+            <MoveButton
+              game={GAME}
+              to={`${chosen.version} build ${chosen.build}`}
+              label={label}
+              running={running}
+              onGo={() => go(chosen)}
+            >
+              <p className="m-0">{online}</p>
+              <Costs chosen={chosen} version={version} />
+            </MoveButton>
             <span className={NOTE}>{online}</span>
           </div>
         </div>

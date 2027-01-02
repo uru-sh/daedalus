@@ -3,47 +3,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { type Session, session } from '../../lib/browser-sign-in'
 import { client } from '../../lib/client'
 import { cn } from '../../lib/cn'
-import { GatePage, type GateProps } from '../../look/access/gate'
-import { either } from '../../look/on'
 import { ERROR_NOTE } from '../settings/shared'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
-
-// The pages outside the frame: signing in, the first owner, the way back in. One question in the
-// middle of a quiet page.
-
-export const Gate = either(PlainGate, GatePage)
-
-function PlainGate({ wide = false, title, lede, place, children }: GateProps) {
-  return (
-    <main
-      data-place={place}
-      className={cn(
-        'grid min-h-dvh content-center justify-center bg-background px-5 py-16 text-center text-foreground',
-        wide ? 'grid-cols-[minmax(0,36rem)]' : 'grid-cols-[minmax(0,22rem)]',
-      )}
-    >
-      <img src="/icon.svg" alt="" width={72} height={72} className="mx-auto size-18" />
-      <h1 className="m-0 mt-6 text-sub">{title}</h1>
-      {lede !== undefined && (
-        <p className="m-0 mt-1.5 text-balance text-state text-muted-foreground [overflow-wrap:anywhere]">
-          {lede}
-        </p>
-      )}
-      <div className="mt-8 flex flex-col gap-4">{children}</div>
-    </main>
-  )
-}
 
 /** The other ways, under the button: quiet links. */
 export function GateLinks({ children }: { children: ReactNode }) {
   return (
     <p
       className={cn(
-        either(
-          'm-0 mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1',
-          'm-0 flex flex-col items-start gap-y-0.5',
-        ),
+        'm-0 flex flex-col items-start gap-y-0.5',
         'text-ui text-muted-foreground [&_a]:py-2 [&_a]:text-muted-foreground [&_a]:underline [&_a]:decoration-faint [&_a]:underline-offset-[3px] [&_a:hover]:text-foreground',
       )}
     >
@@ -62,7 +31,7 @@ export const OtherWay = ({ onClick, children }: { onClick: () => void; children:
     type="button"
     onClick={onClick}
     className={cn(
-      either('mx-auto py-2', 'self-start px-0 py-2 text-left'),
+      'self-start px-0 py-2 text-left',
       'cursor-pointer border-0 bg-transparent text-ui text-muted-foreground underline decoration-faint underline-offset-[3px] hover:text-foreground',
     )}
   >
@@ -126,7 +95,7 @@ export function Shell({ children }: { children: string }) {
   return (
     <code
       className={cn(
-        either('bg-raised', 'bg-background shadow-edge'),
+        'bg-background shadow-edge',
         'block select-all rounded-lg px-3 py-2.5 text-left font-mono text-note text-foreground [overflow-wrap:anywhere]',
       )}
     >

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { type Recovery, recovery, session } from '../../lib/browser-sign-in'
 import type { WhoPage } from '../../lib/dashboard/machines'
 import { NOTE } from '../../look/computers/bits'
-import { either } from '../../look/on'
 import { type Ask, KeyDialog } from '../access/key-form'
 import { Ago } from '../ago'
 import { HAS_SESSION } from '../in-browser'
@@ -15,7 +14,7 @@ import { Details, Lines } from './kit'
 // there is a second computer, who has not heard of a removal yet, and a home whose settings the
 // recovery key gave to another computer. Nothing here shows when all is well.
 
-const CARD = either('mb-11 flex flex-wrap items-center gap-5 rounded-2xl bg-raised p-5', NOTE)
+const CARD = NOTE
 
 /** Above the rest: what waits for the owner. */
 export function BelongsFirst({ who }: { who: WhoPage | null }) {
@@ -78,10 +77,7 @@ export function BelongsFirst({ who }: { who: WhoPage | null }) {
                 Use the one I have
               </Button>
             )}
-            <Button
-              variant={either('default', 'outline')}
-              onClick={() => setAsk(has ? 'replace' : 'make')}
-            >
+            <Button variant="outline" onClick={() => setAsk(has ? 'replace' : 'make')}>
               {has ? 'Make a new one' : 'Make it'}
             </Button>
           </div>

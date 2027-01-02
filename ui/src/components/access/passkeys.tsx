@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { post } from '../../lib/browser-sign-in'
-import { cn } from '../../lib/cn'
 import { makePasskey, TAKES_PASSKEYS, type WaysIn, waysIn } from '../../lib/passkey'
 import { Small } from '../../look/face'
-import { either } from '../../look/on'
 import { Ago } from '../ago'
 import { SettingRow } from '../settings/parts'
 import { ERROR_NOTE } from '../settings/shared'
@@ -36,7 +34,7 @@ export function Passkeys({ username }: { username: string }) {
         }
       >
         {TAKES_PASSKEYS && !adding && (
-          <Button variant="outline" size={either('default', 'sm')} onClick={() => setAdding(true)}>
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
             Add one
           </Button>
         )}
@@ -56,15 +54,15 @@ export function Passkeys({ username }: { username: string }) {
           key={p.id}
           face={<Small name="key" />}
           name={
-            <span className={either('font-normal', '')}>
-              {either('Made', 'Passkey made')} <Ago at={p.createdAt * 1000} />
+            <span>
+              Passkey made <Ago at={p.createdAt * 1000} />
             </span>
           }
           note={p.usedAt === null ? 'Not used since' : <Used at={p.usedAt} />}
         >
           <Button
-            variant={either('ghost', 'outline')}
-            size={either('default', 'sm')}
+            variant="outline"
+            size="sm"
             disabled={busy || (passkeys.length === 1 && !ways.password)}
             onClick={() =>
               run(() => post('passkey/remove', { id: p.id }), {
@@ -101,7 +99,7 @@ function AddPasskey({
   const { run, busy, error } = useAction()
   return (
     <form
-      className={cn('flex flex-col items-start gap-3 pb-4', either('', 'pl-[50px] max-rail:pl-0'))}
+      className="flex flex-col items-start gap-3 pb-4 pl-[50px] max-rail:pl-0"
       onSubmit={(e) => {
         e.preventDefault()
         run(

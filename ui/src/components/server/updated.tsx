@@ -7,7 +7,6 @@ import { cn } from '../../lib/cn'
 import { duration } from '../../lib/format'
 import { askedBy, dayOf, ownerTo, timeOf } from '../../lib/home'
 import { plain } from '../../lib/updates'
-import { either, LOOK } from '../../look/on'
 import { PinFace } from '../../look/server/pin-face'
 import { fetchActivity } from '../../server/runs'
 import { Find } from '../cut'
@@ -59,11 +58,11 @@ const version = (v: string | null | undefined) =>
 /** One module can hold several services: then which of them it was. */
 const nameOf = (l: Line) => (l.a === null ? 'The system' : called(l.a.name))
 const faceOf = (l: Line) => (l.a === null ? null : ownerOf(l.a.name, l.a.owner))
-const UpdatedFace = ({ l, size }: { l: Line; size: number }) =>
-  LOOK && l.a !== null && faceOf(l) === null ? (
+const UpdatedFace = ({ l }: { l: Line }) =>
+  l.a !== null && faceOf(l) === null ? (
     <PinFace icon={null} name={l.a.name} />
   ) : (
-    <Face owner={faceOf(l)} icon={ArrowDownToLine} size={either(size, 32)} />
+    <Face owner={faceOf(l)} icon={ArrowDownToLine} size={32} />
   )
 
 function Went({ e }: { e: Happened }) {
@@ -137,25 +136,18 @@ export function Updated() {
               <li
                 key={l.key}
                 data-on={l.key === open || undefined}
-                className={cn(
-                  TABLE_ROW,
-                  TABLE_ROW_LINK,
-                  GRID,
-                  'items-center',
-                  either('data-on:before:bg-raised', 'data-on:bg-pick'),
-                )}
+                className={cn(TABLE_ROW, TABLE_ROW_LINK, GRID, 'items-center data-on:bg-pick')}
               >
                 <button
                   type="button"
                   onClick={() => setOpen(open === l.key ? null : l.key)}
                   className={cn(
                     TABLE_LINK,
-                    'flex min-w-0 cursor-pointer items-center',
-                    either('gap-[11px]', 'gap-3.5'),
+                    'flex min-w-0 cursor-pointer items-center gap-3.5',
                     ' border-0 bg-transparent p-0 text-left',
                   )}
                 >
-                  <UpdatedFace l={l} size={26} />
+                  <UpdatedFace l={l} />
                   <span className="min-w-0">
                     <span className={cn(CELL_NAME, 'block leading-[17px]')}>{nameOf(l)}</span>
                     <span className={cn(CELL_SUB, 'block leading-[17px]')}>{when(l.e.at)}</span>
@@ -164,7 +156,7 @@ export function Updated() {
                 <span
                   className={cn(
                     'min-w-0 max-rail:order-3 max-rail:col-span-2 max-rail:text-muted-foreground',
-                    either('max-rail:pl-[37px]', 'max-rail:pl-[46px]'),
+                    'max-rail:pl-[46px]',
                   )}
                 >
                   <Change a={l.a} />
@@ -257,7 +249,7 @@ function UpdatedPanel({
   return (
     <SidePanel
       title={nameOf(l)}
-      face={<UpdatedFace l={l} size={40} />}
+      face={<UpdatedFace l={l} />}
       state={<Went e={e} />}
       onClose={onClose}
       onStep={onStep}

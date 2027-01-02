@@ -6,7 +6,6 @@ import { type ModuleSwitch, structuralWhy } from '../../lib/module-switch'
 import { MODULE_SERVICES } from '../../lib/services'
 import { useShown } from '../../lib/shown'
 import { Mark } from '../../look/mark'
-import { LOOK } from '../../look/on'
 import { setModuleEnabledFn } from '../../server/modules'
 import { useCut } from '../cut'
 import { Face, Row, Rows } from '../home/rows'
@@ -41,7 +40,7 @@ export function nameOf(id: string, owner: Owner | null): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-/** A module's face: in the new look its picture, or the first letter of its name. */
+/** A module's face: its picture, or the first letter of its name. */
 export function ModuleFace({
   owner,
   id,
@@ -55,7 +54,7 @@ export function ModuleFace({
   icon: LucideIcon
   size?: number
 }) {
-  if (!LOOK || owner?.kind === 'app') return <Face owner={owner} icon={icon} size={size} />
+  if (owner?.kind === 'app') return <Face owner={owner} icon={icon} size={size} />
   return <Mark id={owner?.kind === 'module' ? owner.id : id} name={name} size={32} />
 }
 

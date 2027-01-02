@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn'
 import { Name } from '../dots'
 import { Place } from './place'
 
-// The pages outside the frame in the new look: the whole place, and the words at its left.
+// The pages outside the frame: the whole place, and the words at its left.
 
 const SHAPES = { wide: 'wide', phone: 'tall' } as const
 const FADE: Partial<Record<Where, Fade>> = {
@@ -14,7 +14,7 @@ const FADE: Partial<Record<Where, Fade>> = {
 const SOME = [true, true, true, false]
 const NONE = [false, false, false, false]
 
-export type GateProps = {
+type GateProps = {
   /** Room for rows with a button at their end: then there is no picture. */
   wide?: boolean
   title: string

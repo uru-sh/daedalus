@@ -17,7 +17,6 @@ import { CAPTION, FOOT, MONO } from '@daedalus/ui/components/tokens'
 import { Board, BoardGrid, Chip, Facts, type Tone } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { ago, bytes, compact } from '@daedalus/ui/lib/format'
-import { either } from '@daedalus/ui/look/on'
 import { Fragment, useState } from 'react'
 import { clockText } from './analysis'
 import { GameBoards } from './game'
@@ -114,10 +113,7 @@ function Who({ players }: { players: NonNullable<AoeListItem['summary']['players
   return players.map((p) => (
     <span
       key={p.number}
-      className={either(
-        'mr-4 inline-flex items-baseline gap-1.5',
-        'mr-4 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 whitespace-normal wrap-anywhere',
-      )}
+      className="mr-4 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 whitespace-normal wrap-anywhere"
     >
       <span className={cn(p.me && 'font-semibold')}>{p.name === '' ? 'Computer' : p.name}</span>
       <span className="text-muted-foreground">{p.civ}</span>

@@ -4,9 +4,7 @@ import { cn } from '../../lib/cn'
 import type { ActionPreview } from '../../lib/operation-types'
 import { errorText } from '../../lib/redact'
 import { Ask } from '../../look/ask'
-import { either, LOOK } from '../../look/on'
 import { previewModuleAction, runModuleAction } from '../../server/modules'
-import { ArmedConfirm, RESTART, RESTART_ARMED } from '../armed-confirm'
 import { useRootAction } from '../root-action'
 import { NOTE } from '../tokens'
 import { Button } from '../ui/button'
@@ -21,9 +19,6 @@ import { useArmed } from '../use-armed'
 // target or the policy changed in between (agent/src/service/web/
 // module_page.rs). Nothing here names a verb or a unit: the page only knows
 // the action's name.
-
-/** Long enough to read what it ends; disarms on its own after. */
-const ARM_MS = 30_000
 
 export type NamedAction = {
   armed: boolean
@@ -43,7 +38,7 @@ export function useNamedAction(
   action: string,
   onSettle?: (a: RootAnswer) => void,
 ): NamedAction {
-  const [armed, arm, disarm] = useArmed(either(ARM_MS, 2 ** 31 - 1))
+  const [armed, arm, disarm] = useArmed(2 ** 31 - 1)
   const [preview, setPreview] = useState<ActionPreview | null>(null)
   const [asking, setAsking] = useState(false)
   const [refusal, setRefusal] = useState<RootAnswer | null>(null)
@@ -109,7 +104,7 @@ export function NamedActionControl({
       >
         {a.running ? `${label}…` : label}
       </Button>
-      {LOOK && a.preview !== null && (
+      {a.preview !== null && (
         <Ask
           open={a.armed}
           title={`${a.preview.label}?`}
@@ -120,16 +115,7 @@ export function NamedActionControl({
           {a.preview.confirm}
         </Ask>
       )}
-      {!LOOK && a.armed && a.preview !== null ? (
-        <ArmedConfirm
-          ms={ARM_MS}
-          className={cn(RESTART, RESTART_ARMED)}
-          cost={a.preview.confirm}
-          confirm={`${a.preview.label} now`}
-          onConfirm={a.confirm}
-          onCancel={a.cancel}
-        />
-      ) : a.answer !== null && a.answer.outcome !== 'done' ? (
+      {a.answer !== null && a.answer.outcome !== 'done' ? (
         <p className={cn(NOTE, 'm-0 text-danger-ink')}>
           {a.answer.detail === '' ? `${label}: it did not work.` : a.answer.detail}
         </p>

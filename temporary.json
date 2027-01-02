@@ -22,11 +22,5 @@
     "where": "nix/platform/apps-options.nix",
     "why": "It goes with the host ports of the exits themselves.",
     "until": "2027-03-01"
-  },
-  {
-    "what": "The switch of the new look outside the pages, and the old icons, colours and screens",
-    "where": "look/native.xcconfig",
-    "why": "The new look is off until the whole product wears it. Then the old files and the switch go.",
-    "until": "2027-03-01"
   }
 ]

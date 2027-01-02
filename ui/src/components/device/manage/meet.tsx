@@ -15,7 +15,6 @@ import { LEVEL_OPTIONS, type Level } from '../../../lib/phones'
 import { BETWEEN } from '../../../look/computers/bits'
 import { kindFor } from '../../../look/computers/facts'
 import { ComputerPicture } from '../../../look/dots'
-import { either, LOOK } from '../../../look/on'
 import { FIELD } from '../../access/frame'
 import { proven, useProof } from '../../access/proof'
 import { HAS_SESSION } from '../../in-browser'
@@ -24,7 +23,6 @@ import { ERROR_NOTE, FIELD_LABEL } from '../../settings/shared'
 import { Button } from '../../ui/button'
 import { Picker } from '../../ui/picker'
 import { useAction } from '../../use-action'
-import { DevicePhoto } from '../photo'
 import { Qr } from './qr'
 
 // A computer or a phone joins by one code this page shows. It is typed or scanned there, each then
@@ -96,10 +94,7 @@ export function Meet({
 }
 
 export const Panel = ({ children }: { children: ReactNode }) => (
-  <section
-    className={cn('mb-11', either('rounded-2xl bg-raised p-6 max-rail:p-5', BETWEEN))}
-    data-place="computers/manage#Add a computer or a phone"
-  >
+  <section className={cn('mb-11', BETWEEN)} data-place="computers/manage#Add a computer or a phone">
     {children}
   </section>
 )
@@ -231,11 +226,7 @@ function Whose({ id, them, set }: { id: string; them: Newcomer; set: Meets['set'
     })
   return (
     <div className="flex flex-wrap items-start gap-6">
-      {LOOK ? (
-        <ComputerPicture kind={kindFor({ os: them.system, name: them.name })} size={2} />
-      ) : (
-        <DevicePhoto os={them.system} name={them.name} className="size-24 max-rail:size-16" />
-      )}
+      <ComputerPicture kind={kindFor({ os: them.system, name: them.name })} size={2} />
       <form
         className="flex min-w-56 flex-1 flex-col items-start gap-4"
         onSubmit={(e) => {

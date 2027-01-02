@@ -1,12 +1,8 @@
 import { ChevronDownIcon } from 'lucide-react'
 import { type BuildView, buildTimeline, type TimelineStep } from '../../lib/build-display'
-import { cn } from '../../lib/cn'
 import { ms } from '../../lib/format'
-import { either } from '../../look/on'
-import { DETAIL_ROW, Ticked } from '../../look/shapes'
-import { CAPTION } from '../tokens'
-import { Check as CheckIcon, X as XIcon } from '../ui/signs'
-import { Dot } from '../viz'
+import { FACT_ROW } from '../../look/app-facts'
+import { Ticked } from '../../look/shapes'
 
 const NAMES: Record<string, string> = {
   cloning: 'Fetch the code',
@@ -24,7 +20,7 @@ export function Steps({ build, open }: { build: BuildView; open: boolean }) {
   return (
     <details className="group/steps">
       <summary
-        className={`${DETAIL_ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+        className={`${FACT_ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
       >
         <span className="inline-flex items-center gap-2.5">
           <Mark status="done" /> Every step passed
@@ -52,7 +48,7 @@ function StepList({
     <>
       <ol className="m-0 list-none p-0">
         {steps.map((s) => (
-          <li key={s.phase} className={DETAIL_ROW}>
+          <li key={s.phase} className={FACT_ROW}>
             <span className="inline-flex min-w-0 items-center gap-2.5">
               <Mark status={s.status} />
               <span className={quiet(s.status) ? 'text-muted-foreground' : undefined}>
@@ -65,9 +61,7 @@ function StepList({
         ))}
       </ol>
       {open && build.phase !== '' && (
-        <p className={either(CAPTION, 'm-0 mt-2 text-muted-foreground text-note')}>
-          Now: {build.phase}
-        </p>
+        <p className="m-0 mt-2 text-muted-foreground text-note">Now: {build.phase}</p>
       )}
     </>
   )
@@ -83,40 +77,13 @@ function says(s: TimelineStep, open: boolean): string {
   return open ? 'Next' : 'Not reached'
 }
 
-const MARK =
-  'grid size-5 flex-none place-items-center rounded-full [&_svg]:size-3 [&_svg]:stroke-[3]'
-
-const Mark = either(OldMark, ({ status }: { status: TimelineStep['status'] }) => (
+const Mark = ({ status }: { status: TimelineStep['status'] }) => (
   <Ticked
     state={
       status === 'done' ? 'ok' : status === 'failed' ? 'bad' : status === 'running' ? 'run' : 'off'
     }
   />
-))
-
-function OldMark({ status }: { status: TimelineStep['status'] }) {
-  if (status === 'running')
-    return (
-      <span className={MARK}>
-        <Dot state="run" />
-      </span>
-    )
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        MARK,
-        status === 'done'
-          ? 'bg-primary text-primary-foreground'
-          : status === 'failed'
-            ? 'bg-danger-fill text-primary-foreground'
-            : 'border-[1.5px] border-input',
-      )}
-    >
-      {status === 'done' ? <CheckIcon /> : status === 'failed' ? <XIcon /> : null}
-    </span>
-  )
-}
+)
 
 /** The app's own checks, by name. */
 function Checks({ build }: { build: BuildView }) {

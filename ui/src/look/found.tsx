@@ -9,7 +9,7 @@ import { pictureOf } from './mark'
 import { SETTINGS_LINE, second } from './menu'
 import { type Count, useCounts } from './reads'
 
-// One answer of Search in the new look: its picture, and the letters that were typed in it.
+// One answer of Search: its picture, and the letters that were typed in it.
 
 export const GROUP: Partial<Record<Found['group'], string>> = {
   Settings: 'Pages',

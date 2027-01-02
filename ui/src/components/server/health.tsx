@@ -1,11 +1,10 @@
 import { TriangleAlert } from 'lucide-react'
 import type { Broke } from '../../host/controller/generated'
 import { badly, howLong, monthOf, nameOf } from '../../lib/broke'
-import { num, pct } from '../../lib/format'
+import { bytes, num, pct } from '../../lib/format'
 import { dayOf, ownerTo, timeOf } from '../../lib/home'
-import { LOOK } from '../../look/on'
+import { Concerns } from '../../look/happened/concerns'
 import { Open } from '../../look/part'
-import { ProblemBox } from '../home/problems'
 import { useVerdict } from '../home/reads'
 import { AllLink, Face, NoRows, Row, Rows } from '../home/rows'
 import { PlacePage } from '../parts'
@@ -16,9 +15,18 @@ import { Days, Dot, Section } from '../viz'
 import { ownerOf } from './addresses'
 import { Level } from './level'
 import { MadeOf } from './made-of'
-import { amount, page } from './overview'
 import { useBroke, useHost, useMemory } from './reads'
+import { page } from './to'
 import { VerdictLine } from './verdict-line'
+
+/** How much of it is used, the unit once where both have it. */
+const amount = (used: number | null, all: number | null): string => {
+  const [n, unit] = bytes(used).split(' ')
+  const [m, whole] = bytes(all).split(' ')
+  return unit === whole
+    ? `${n ?? ''} of ${m ?? ''} ${whole ?? ''}`
+    : `${bytes(used)} of ${bytes(all)}`
+}
 
 // How the server is: what is wrong now, its four figures over a day, and the month behind it.
 
@@ -28,7 +36,7 @@ export function HealthNow() {
     <PlacePage page="/computers/home/health" state={<VerdictLine />}>
       <MadeOf of="health" />
       <div className="flex flex-col gap-11">
-        {verdict !== null && verdict.home.concerns.length > 0 && <ProblemBox verdict={verdict} />}
+        {verdict !== null && verdict.home.concerns.length > 0 && <Concerns verdict={verdict} />}
         <Vitals />
         <Section
           title="Last 30 days"
@@ -49,8 +57,7 @@ export function HealthNow() {
 const DAY = 86_400
 
 /** Where a figure stands that is not here: still coming, or not to be had. */
-const soon = (never: boolean) =>
-  !LOOK ? '–' : never ? 'Not known' : <Open w={72} h={24} className="my-1.5" />
+const soon = (never: boolean) => (never ? 'Not known' : <Open w={72} h={24} className="my-1.5" />)
 
 function Vitals() {
   const { value: host, failed } = useHost()

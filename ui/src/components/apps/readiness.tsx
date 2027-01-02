@@ -1,13 +1,8 @@
-import { RefreshCwIcon } from 'lucide-react'
-import { cn } from '../../lib/cn'
 import type { Check } from '../../lib/readiness'
-import { either, LOOK } from '../../look/on'
 import { ALL } from '../../look/part'
 import { Ticked } from '../../look/shapes'
-import { Button } from '../ui/button'
-import { Dot, type DotState, Section } from '../viz'
+import { Section } from '../viz'
 
-const LineMark = either(({ state }: { state: DotState }) => <Dot state={state} />, Ticked)
 const DOT = { ok: 'ok', warn: 'warn', unknown: 'off' } as const
 
 /** What was found in the repository. */
@@ -32,15 +27,9 @@ export function CanItBeBuilt({
     <Section
       title="Can it be built?"
       aside={
-        LOOK ? (
-          <button type="button" className={ALL} onClick={onAgain} disabled={asking}>
-            Look again
-          </button>
-        ) : (
-          <Button variant="ghost" size="sm" className="-mr-3" onClick={onAgain} disabled={asking}>
-            <RefreshCwIcon className={cn(asking && 'motion-safe:animate-spin')} /> Look again
-          </Button>
-        )
+        <button type="button" className={ALL} onClick={onAgain} disabled={asking}>
+          Look again
+        </button>
       }
     >
       <ul className="m-0 list-none p-0" aria-busy={asking}>
@@ -70,7 +59,7 @@ function Line({
 }) {
   return (
     <li className="flex items-center gap-3.5 border-border border-b py-2.5 last:border-b-0">
-      <LineMark state={dot} />
+      <Ticked state={dot} />
       <span className="min-w-0">
         <b className="block font-semibold">{name}</b>
         <span className="block text-muted-foreground text-ui [overflow-wrap:anywhere]">{what}</span>

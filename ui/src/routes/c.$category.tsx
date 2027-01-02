@@ -5,11 +5,9 @@ import { GuardedAwait } from '../components/error'
 import { ModuleBoards, NO_OPTION } from '../components/modules/boards'
 import { GenericModulePage } from '../components/modules/generic'
 import { PlacePage } from '../components/parts'
-import { PlaceHead } from '../components/place-head'
 import { known } from '../lib/known'
 import { isDrawn, moduleById, resolveModuleTab } from '../lib/modules/registry'
 import { placeOf, servicesOf } from '../lib/places'
-import { LOOK } from '../look/on'
 import { SettingsFrame } from '../look/settings/frame'
 import { fetchModuleBoards, fetchModulePage } from '../server/modules'
 
@@ -117,16 +115,9 @@ function CategoryPage() {
 /** The page and its head; outside Settings it ends in its Parts and logs. */
 function Framed({ page, children }: { page: string; children: ReactNode }) {
   if (placeOf(page)[0].id !== 'settings') return <PlacePage page={page}>{children}</PlacePage>
-  if (LOOK)
-    return (
-      <SettingsFrame open="people" page={page}>
-        {children}
-      </SettingsFrame>
-    )
   return (
-    <>
-      <PlaceHead page={page} />
+    <SettingsFrame open="people" page={page}>
       {children}
-    </>
+    </SettingsFrame>
   )
 }

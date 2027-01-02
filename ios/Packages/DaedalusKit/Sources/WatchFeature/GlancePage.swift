@@ -3,13 +3,9 @@ import DaedalusShared
 import SwiftUI
 import WatchKit
 
-/// The glance in the new look: a sentence, and the lighthouse with its lamp lit, or out when something
-/// needs a look. The words say all that the picture does, and wrap at any text size.
+/// The home as the iPhone last saw it, and this watch as the home will see it: a sentence, and
+/// the lighthouse with its lamp lit, or out when something needs a look. The words say all that the picture does, and wrap at any text size.
 struct GlancePage: View {
-    /// Whether this build wears it: its pictures are only in an app built with `LOOK = NEW`
-    /// (look/native.xcconfig).
-    static let isBuilt = UIImage(named: "Lit") != nil
-
     @State private var session = WatchSession.shared
     private static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
 

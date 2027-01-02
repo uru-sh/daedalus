@@ -13,9 +13,9 @@
    defaults in styles.css, and BELOW `utilities`, so a class on an element
    beats them.
 
-   Layered CSS always loses to UNLAYERED CSS, so nothing here may be
-   imported outside a layer — a single stray unlayered rule would outrank
-   every utility on the page.
+   Layered CSS always loses to UNLAYERED CSS, so nothing else may be
+   imported outside a layer: a single stray rule would outrank every
+   utility on the page. look/look.css is, for the few rules that must.
 
    `source(none)` and explicit `@source` dirs, not automatic detection.
    Tailwind's scanner otherwise walks the tree honouring .gitignore, which
@@ -34,23 +34,12 @@
 @layer theme, base, legacy, components, utilities;
 
 @import "tailwindcss" source(none);
+@import "../../look/tokens.css" layer(theme);
 @import "./theme.css" layer(theme);
 @import "./styles.css" layer(legacy);
 @import "./phone.css" layer(legacy);
+@import "./look/look.css";
 @import "tw-animate-css";
-
-@font-face {
-  font-family: "Host Grotesk";
-  src: url("./fonts/host-grotesk.woff2") format("woff2");
-  font-weight: 300 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Geist Mono";
-  src: url("./fonts/geist-mono.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
 
 @source "./routes";
 @source "./components";
@@ -95,12 +84,6 @@
     border-color: var(--border);
     /* The browser's own is `all`: a bare `duration-*` would then slide whatever the layout moves. */
     transition-property: none;
-  }
-  /* Where the keyboard is. What draws its own ring says so in its classes. */
-  :focus-visible {
-    border-radius: 8px;
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
   }
   /* Under a finger a link in a list is larger than its words. In a sentence it is not: the lines
      over and under it hold others. What draws its own area says so in its classes. */

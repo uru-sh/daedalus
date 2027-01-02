@@ -12,11 +12,11 @@ import type {
   Offers,
 } from '../../lib/operation-types'
 import type { ThemeChoice } from '../../lib/theme'
+import { SchemeRow } from '../../look/settings/scheme'
 import { GuardedAwait } from '../error'
 import { BoardsSkeleton } from '../skeleton'
 import { useAction } from '../use-action'
 import { Accounts } from './accounts'
-import { Appearance } from './appearance'
 import { Developer } from './developer'
 import { General } from './general'
 import type { GithubAppProps } from './github-app'
@@ -149,7 +149,7 @@ export function SettingsTabBody({
         />
       )}
       {tab === 'appearance' && (
-        <Appearance
+        <SchemeRow
           value={choice}
           saving={pending}
           onChange={(next) => {

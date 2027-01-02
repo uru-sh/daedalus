@@ -6,7 +6,6 @@ import { cn } from '../lib/cn'
 import type { ModuleSwitch } from '../lib/module-switch'
 import { errorText } from '../lib/redact'
 import { Icon } from '../look/dots'
-import { LOOK } from '../look/on'
 import { fetchModuleSwitchFn } from '../server/modules'
 import { ServiceForm } from './service/settings'
 import { DIALOG_OVERLAY, DIALOG_PANEL, FOOT, NOTE } from './tokens'
@@ -28,7 +27,6 @@ import { X as XIcon } from './ui/signs'
 /** The cog. Draws nothing for a tab that fronts no stack. */
 export function ServiceSettingsButton({
   ids,
-  size = 'sm',
   label,
 }: {
   ids: readonly string[]
@@ -55,11 +53,7 @@ export function ServiceSettingsButton({
             aria-label={`Settings of ${ids.map(called).join(', ')}`}
             title={`Settings of ${ids.map(called).join(', ')}`}
           >
-            {LOOK ? (
-              <Icon name="settings" />
-            ) : (
-              <SettingsIcon className={size === 'xs' ? 'size-[0.95rem]' : 'size-[1.05rem]'} />
-            )}
+            <Icon name="settings" />
           </Button>
         )}
       </Dialog.Trigger>

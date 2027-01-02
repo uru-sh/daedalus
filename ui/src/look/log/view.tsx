@@ -20,7 +20,7 @@ import { LookLinePanel, LookRepeatPanel } from './line'
 import { LookLines } from './lines'
 import { LookVolume } from './volume'
 
-// The log in the new look: what is looked for on one line, how much over the time, what to choose
+// The log: what is looked for on one line, how much over the time, what to choose
 // from at the left, the lines, and the open one beside them.
 
 /** How many lines, for the head of a page; null while they are counted or where that is too much. */

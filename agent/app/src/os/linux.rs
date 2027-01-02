@@ -18,12 +18,11 @@ const APPINDICATOR: &[&str] = &[
     "libappindicator3.so",
 ];
 
-/// The icon beside the clock in the new look: lit, wants a look, not connected.
-#[cfg(look_new)]
+/// The icon beside the clock: lit, wants a look, not connected.
 pub const ICONS: [&[u8]; 3] = [
-    include_bytes!("../../../assets/new/tray-ok.png"),
-    include_bytes!("../../../assets/new/tray-warn.png"),
-    include_bytes!("../../../assets/new/tray-off.png"),
+    include_bytes!("../../../assets/tray-ok.png"),
+    include_bytes!("../../../assets/tray-warn.png"),
+    include_bytes!("../../../assets/tray-off.png"),
 ];
 
 /// Whether to go on, and with the window: None when another runs. An update

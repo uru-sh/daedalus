@@ -1,23 +1,22 @@
-import { Container, KeyRound } from 'lucide-react'
+import { Container } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { num } from '../../lib/format'
 import { dated } from '../../lib/home'
 import type { NetworkDraft, NetworkEdit, NetworkEffective } from '../../lib/operation-types'
 import { hasPicture } from '../../look/dots'
 import { AccountMark } from '../../look/mark'
-import { either, LOOK } from '../../look/on'
+import { AskButton } from '../../look/sure'
 import { saveNetworkEditFn } from '../../server/connectivity'
 import { useCut } from '../cut'
-import { Face, Row, Rows } from '../home/rows'
+import { Row, Rows } from '../home/rows'
 import { PageState, SidePanel } from '../parts'
 import { useAddress } from '../server/addresses'
-import { SureButton } from '../sure-button'
 import { EMPTY } from '../tokens'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { useAction } from '../use-action'
 import { startHere } from '../use-armed'
-import { Dot, Section } from '../viz'
+import { Section } from '../viz'
 import { ModuleFace } from './other-modules'
 
 // Server › Network › Addresses › What goes out: the VPNs, who leaves through each, and who may use a
@@ -85,14 +84,12 @@ function RemoveExit({ name }: { name: string }) {
   const { run, busy, error } = useAction()
   return (
     <>
-      <SureButton
+      <AskButton
         label="Remove"
-        {...(LOOK
-          ? {
-              ask: `After Apply nothing can go out through ${name}. To have it back, you give its key and its dates again.`,
-            }
-          : {})}
-        variant={either('ghost', 'outline')}
+        {...{
+          ask: `After Apply nothing can go out through ${name}. To have it back, you give its key and its dates again.`,
+        }}
+        variant="outline"
         working="Removing"
         busy={busy}
         onSure={() => run(() => saveNetworkEditFn({ data: { kind: 'removeExit', name } }))}
@@ -190,10 +187,9 @@ export function Outbound({ net, draft }: { net: NetworkEffective; draft: Network
   const runs = useCut(Object.entries(net.runs).sort(), 14)
   const proxies = Object.entries(net.proxies).sort()
   return (
-    <div className={either('flex flex-col gap-11', 'flex flex-col gap-10')}>
+    <div className="flex flex-col gap-10">
       <PageState>
         <span className="inline-flex items-center gap-2">
-          {!LOOK && <Dot state={exits.length === 0 ? 'off' : 'ok'} />}
           {exits.length === 0
             ? 'No VPN for going out'
             : `${num(Object.keys(net.runs).length)} go out through ${num(exits.length)} ${exits.length === 1 ? 'VPN' : 'VPNs'}`}
@@ -224,11 +220,7 @@ export function Outbound({ net, draft }: { net: NetworkEffective; draft: Network
                 <Row
                   key={id}
                   face={
-                    LOOK ? (
-                      <AccountMark id={hasPicture(id, 'ours') ? id : RENTED} name={id} size={32} />
-                    ) : (
-                      <Face icon={KeyRound} />
-                    )
+                    <AccountMark id={hasPicture(id, 'ours') ? id : RENTED} name={id} size={32} />
                   }
                   name={id}
                   what={[

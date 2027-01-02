@@ -15,11 +15,11 @@ const page = (title, doing) => `<!doctype html>
 <meta http-equiv="refresh" content="5">
 <title>Daedalus</title>
 <style>
-:root{background:light-dark(#fdfdfd,#1c1c1e);color:light-dark(#1c1c1e,#f2f2f4)}
-body{margin:0;min-height:100dvh;display:grid;place-items:center;text-align:center;font:16px/1.5 system-ui,sans-serif}
-main{max-width:26rem;padding:1.5rem}
-h1{margin:0;font-size:1.25rem;font-weight:620}
-p{margin:.25rem 0 0;opacity:.7}
+:root{background:light-dark(#fbfaf6,#191a1f);color:light-dark(#1b1916,#f1eee6)}
+body{margin:0;font:16px/24px Geist,system-ui,sans-serif}
+main{max-width:560px;padding:max(96px,12vh) 24px 24px}
+h1{margin:0;font-size:36px;line-height:40px;font-weight:300;letter-spacing:-.04em}
+p{margin:20px 0 0;color:light-dark(#6b675e,#a19d94)}
 </style></head>
 <body><main role="status"><h1>${title}</h1><p>${doing}</p></main></body></html>`
 

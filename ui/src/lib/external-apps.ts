@@ -28,7 +28,7 @@ export const PLATFORMS = [
   },
 ] as const
 
-export type Platform = (typeof PLATFORMS)[number]['id']
+type Platform = (typeof PLATFORMS)[number]['id']
 
 /** Where a site stands, as its platform reports it. */
 export type SiteState = 'live' | 'building' | 'failed' | 'unknown'

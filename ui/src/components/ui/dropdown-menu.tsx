@@ -2,7 +2,6 @@ import { CheckIcon } from 'lucide-react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { cn } from '../../lib/cn'
-import { either } from '../../look/on'
 
 // A menu opened from a button, over Radix: focus, typeahead, arrow keys and
 // dismissal come from the primitive. A row fills when it is under the pointer or
@@ -14,14 +13,8 @@ export const MENU_OPENS =
 
 /** One row of a menu; exported for the menu that has to exist before React does (account-menu.tsx). */
 export const MENU_ITEM = cn(
-  either(
-    'relative flex min-h-8.5 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-1.5',
-    'relative flex min-h-9 cursor-pointer select-none items-center gap-3 rounded-[7px] px-3 py-1.5 max-rail:min-h-12 max-rail:text-state',
-  ),
-  either(
-    'text-ui font-medium text-foreground no-underline outline-none hover:no-underline',
-    'text-ui font-normal text-foreground no-underline outline-none hover:no-underline',
-  ),
+  'relative flex min-h-9 cursor-pointer select-none items-center gap-3 rounded-[7px] px-3 py-1.5 max-rail:min-h-12 max-rail:text-state',
+  'text-ui font-normal text-foreground no-underline outline-none hover:no-underline',
   'data-[highlighted]:bg-lifted data-[highlighted]:text-foreground',
   'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
   '[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground',
@@ -29,10 +22,7 @@ export const MENU_ITEM = cn(
 
 /** The panel a menu's rows sit in; exported with MENU_ITEM for the same reason. */
 export const MENU_PANEL = cn(
-  either(
-    'z-[80] min-w-[13rem] overflow-hidden rounded-xl bg-popover p-[5px]',
-    'z-[80] min-w-[236px] overflow-hidden rounded-2xl bg-popover p-1.5',
-  ),
+  'z-[80] min-w-[236px] overflow-hidden rounded-2xl bg-popover p-1.5',
   'text-foreground shadow-float',
 )
 
@@ -57,10 +47,7 @@ function DropdownMenuContent({
         className={cn(
           // Above the phone drawer (z-60) as well as the page under it.
           MENU_PANEL,
-          either(
-            'origin-(--radix-dropdown-menu-content-transform-origin) max-rail:[&_[role^=menuitem]]:min-h-11',
-            'origin-(--radix-dropdown-menu-content-transform-origin)',
-          ),
+          'origin-(--radix-dropdown-menu-content-transform-origin)',
           MENU_OPENS,
           className,
         )}
@@ -132,10 +119,7 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn(
-        either('mx-2.5 my-[5px] h-px bg-border', 'mx-3 my-1.5 h-px bg-line'),
-        className,
-      )}
+      className={cn('mx-3 my-1.5 h-px bg-line', className)}
       {...props}
     />
   )

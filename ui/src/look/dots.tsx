@@ -19,7 +19,7 @@ const ICONS = files(
   }),
   last,
 )
-/** Filled by `pictures.ts`, which is loaded with the switch on: with it off no picture is asked for. */
+/** Filled by `pictures.ts`, before the first page is drawn. */
 export const DRAWN = { big: new Map<string, string>(), small: new Map<string, string>() }
 
 export type IconName =

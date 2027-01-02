@@ -5,7 +5,6 @@ import {
   KeyRound,
   type LucideIcon,
   MonitorSmartphone,
-  Router,
 } from 'lucide-react'
 import { Level, THREE, TWO } from '../../../components/figure'
 import { Face, Row, Rows } from '../../../components/home/rows'
@@ -19,7 +18,6 @@ import { cn } from '../../../lib/cn'
 import { bytes, compact, num } from '../../../lib/format'
 import { dated } from '../../../lib/home'
 import { PiecePicture } from '../../../look/dots'
-import { either, LOOK } from '../../../look/on'
 import { UNKNOWN } from '../../../look/server/none'
 import type { NetworkData } from '../data'
 import { AskedNames, Movers } from './general-tables'
@@ -183,23 +181,11 @@ function TheRouter({ data }: { data: General }) {
     >
       <div className={TWO}>
         <div className="flex items-start gap-5">
-          {either(
-            <img
-              className="h-20 w-[130px] flex-none object-cover"
-              src="/router-axe75.webp"
-              alt=""
-              width={150}
-              height={150}
-            />,
-            <PiecePicture kind="router" size={2} />,
-          )}
+          <PiecePicture kind="router" size={2} />
           <div className="min-w-0 flex-1">
-            <b className={either('block text-state', 'block text-section')}>
-              {router.model ?? 'It did not answer'}
-            </b>
+            <b className="block text-section">{router.model ?? 'It did not answer'}</b>
             <span className="block text-muted-foreground text-ui">{router.product}</span>
             <span className="mt-1 inline-flex items-center gap-2 text-muted-foreground text-ui">
-              {!LOOK && <Router className="size-4" aria-hidden="true" />}
               {router.firmware === null
                 ? 'Its version is not known'
                 : `Version ${router.firmware}${router.built === null ? '' : `, of ${dated(router.built.slice(0, 10))}`}`}

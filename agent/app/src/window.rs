@@ -65,7 +65,7 @@ fn open(app: &AppHandle, page: Option<&str>) -> tauri::Result<()> {
         .min_inner_size(420.0, 520.0)
         .theme(theme(prefs.theme))
         // Shown below, once it has its colour.
-        .visible(!look::NEW);
+        .visible(false);
     // The page takes the whole window: the buttons stand in its own first
     // row (ui/src/app.css `lights`), which also moves the window.
     #[cfg(target_os = "macos")]
@@ -102,11 +102,9 @@ fn open(app: &AppHandle, page: Option<&str>) -> tauri::Result<()> {
             }
         })
         .build()?;
-    if look::NEW {
-        // Paper until the page is drawn: a white window by night is a flash.
-        let dark = window.theme().is_ok_and(|t| t == Theme::Dark);
-        window.set_background_color(Some(look::paper(dark)))?;
-    }
+    // Paper until the page is drawn: a white window by night is a flash.
+    let dark = window.theme().is_ok_and(|t| t == Theme::Dark);
+    window.set_background_color(Some(look::paper(dark)))?;
     #[cfg(target_os = "macos")]
     if app.state::<App>().smoke {
         let w = window.clone();
@@ -127,9 +125,7 @@ fn open(app: &AppHandle, page: Option<&str>) -> tauri::Result<()> {
             }
         });
     }
-    if look::NEW {
-        window.show()?;
-    }
+    window.show()?;
     let _ = window.set_focus();
     Ok(())
 }

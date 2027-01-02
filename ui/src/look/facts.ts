@@ -1,7 +1,7 @@
 import type { ComputerVerdict, Concern } from '../host/controller/generated'
 import type { NodeRow } from '../lib/repo/nodes'
 
-// What the frame and Home say of the controller's answers, in the words of the new look.
+// What the frame and Home say of the controller's answers.
 
 /** A computer of the home: one window in the picture, one row in the lists. */
 export type Computer = {

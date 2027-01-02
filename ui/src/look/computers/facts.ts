@@ -7,7 +7,7 @@ import { osName } from '../../lib/os-name'
 import type { NodeRow } from '../../lib/repo/nodes'
 import { type ComputerKind, kindOf } from '../dots'
 
-// What the Computers pages say of a computer, in the words of the new look.
+// What the Computers pages say of a computer.
 
 /** What is known of the machine: its own report first, then its system and its name. */
 export type Shape = { os: string; form?: string | null; model?: string | null; name: string }

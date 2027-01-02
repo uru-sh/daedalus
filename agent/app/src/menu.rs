@@ -13,7 +13,7 @@ use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::backing::Ask;
-use crate::look::{self, OFF, OK, WARN};
+use crate::look::{OFF, OK, WARN};
 use crate::model::{self, Dot, Header, Switch};
 use crate::App;
 
@@ -73,12 +73,7 @@ impl Bar {
             .menu(&menu)
             .tooltip(format!("{} {RELEASE}", mine().app));
         let off = Image::from_bytes(OFF)?;
-        let icon = if look::NEW {
-            icon.icon_templated(off)
-        } else {
-            icon.icon(off)
-        }
-        .build(app)?;
+        let icon = icon.icon_templated(off).build(app)?;
         icon.set_visible(visible)?;
         Ok(Self {
             icon,
@@ -138,42 +133,17 @@ impl Bar {
             .set_text(page.map_or("Check for updates".into(), |p| model::update_line(p, may)))?;
         if drawn.header.as_ref() != Some(&head) {
             self.header.set_text(&head.text)?;
-            self.dot(head.dot)?;
             let icon = match (page, head.dot) {
                 (None, _) => OFF,
                 (Some(_), Dot::Green) => OK,
                 (Some(_), _) => WARN,
             };
             let icon = Some(Image::from_bytes(icon)?);
-            if look::NEW {
-                self.icon.set_icon_templated(icon)?;
-            } else {
-                self.icon.set_icon(icon)?;
-            }
+            self.icon.set_icon_templated(icon)?;
             self.icon
                 .set_tooltip(Some(format!("{} {RELEASE}\n{}", mine().app, head.text)))?;
             drawn.header = Some(head);
         }
-        Ok(())
-    }
-
-    #[cfg(target_os = "macos")]
-    fn dot(&self, d: Dot) -> tauri::Result<()> {
-        use tauri::menu::NativeIcon as N;
-        // In the new look the words say it, and the icon above the menu.
-        if look::NEW {
-            return Ok(());
-        }
-        self.header.set_native_icon(match d {
-            Dot::Green => Some(N::StatusAvailable),
-            Dot::Amber => Some(N::StatusPartiallyAvailable),
-            Dot::Red => Some(N::StatusUnavailable),
-            Dot::Grey => None,
-        })
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    fn dot(&self, _: Dot) -> tauri::Result<()> {
         Ok(())
     }
 

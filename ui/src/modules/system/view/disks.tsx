@@ -7,7 +7,6 @@ import { MONO } from '../../../components/tokens'
 import { Chip, Dot, Facts, Section } from '../../../components/viz'
 import { bytes, num, pct } from '../../../lib/format'
 import { PiecePicture } from '../../../look/dots'
-import { either, LOOK } from '../../../look/on'
 import { UNKNOWN } from '../../../look/server/none'
 import type { SystemData } from '../data'
 import { DISK_MODEL, decodeSeagate, diskName, ModelDecode, shortStatus } from './disk-model'
@@ -119,7 +118,7 @@ function DiskPart({ disk, io }: { disk: Disk; io: Io | undefined }) {
       }
     >
       <div className="mb-5 flex items-center gap-5">
-        {LOOK && !(part !== null && parts.own(part.id).picture) ? (
+        {!(part !== null && parts.own(part.id).picture) ? (
           <PiecePicture kind={solid ? 'stick' : 'disk'} size={2} />
         ) : (
           <PartPicture
@@ -132,10 +131,7 @@ function DiskPart({ disk, io }: { disk: Disk; io: Io | undefined }) {
               name: part?.name ?? diskName(disk.model),
               turns: !solid,
             }}
-            className={either(
-              'flex h-[104px] w-[150px] flex-none items-center justify-center rounded-xl bg-raised p-3 max-rail:w-28',
-              'flex size-16 flex-none items-center justify-center',
-            )}
+            className="flex size-16 flex-none items-center justify-center"
           />
         )}
         <div className="flex min-w-0 flex-col items-start gap-1 text-muted-foreground text-ui">

@@ -2,17 +2,16 @@
 // prompt and the grouped metadata under it, and — where there is an honest
 // one — its verb, armed in place.
 
-import { ChevronDownIcon, ClockIcon, FolderGit2Icon, MessagesSquareIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
 import { useState } from 'react'
 // Pure and client-safe — the whole reason the roster's types, its join and
 // the row's derived facts live in lib/ rather than beside the loader. See the
 // header of claude-roster.ts.
-import { type FactIcon, factGroups, promptLine } from '../../../lib/claude-meta'
+import { factGroups, promptLine } from '../../../lib/claude-meta'
 import { type RosterEntry, type RowControl, rowControl } from '../../../lib/claude-roster'
 import { cn } from '../../../lib/cn'
 import { DASH } from '../../../lib/format'
 import { Confirm } from '../../../look/computers/confirm'
-import { LOOK } from '../../../look/on'
 import { useEsc } from '../../esc'
 import { MONO, ROW, ROW_MAIN, ROW_SIDE } from '../../tokens'
 import { Button } from '../../ui/button'
@@ -56,20 +55,6 @@ const PROMPT =
 const META =
   'mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-note text-muted-foreground tabular-nums'
 const META_ITEM = 'inline-flex min-w-0 max-w-full items-center gap-1'
-const META_ICON = 'shrink-0 opacity-65'
-
-/** The three groups that get a picture instead of a word. */
-const FACT_ICONS: Record<FactIcon, typeof ClockIcon> = {
-  where: FolderGit2Icon,
-  size: MessagesSquareIcon,
-  time: ClockIcon,
-}
-
-function FactIconFor({ name }: { name: FactIcon }) {
-  const Icon = FACT_ICONS[name]
-  if (LOOK) return null
-  return <Icon className={META_ICON} size={12} aria-hidden="true" />
-}
 
 /* What DOES belong under the row: the armed state. It carries a sentence
    about what the click costs, which is the one thing worth a second line. */
@@ -194,7 +179,7 @@ export function RosterRow({
           below — two buttons for one row at once is the ambiguity the
           two-step exists to avoid. */}
       <div className="flex justify-end max-[26.25rem]:justify-start">
-        {control.kind !== 'none' && !busy && (LOOK || !armed) && (
+        {control.kind !== 'none' && !busy && (
           <Button type="button" variant="outline" size="sm" className={cn(ROW_BTN)} onClick={onArm}>
             {control.kind === 'resume'
               ? 'Resume'
@@ -342,7 +327,6 @@ function RowMetaLine({ row, all }: { row: RosterEntry; all: boolean }) {
     <div className={META}>
       {groups.map((g) => (
         <span key={g.key} className={META_ITEM} title={g.detail ?? undefined}>
-          {g.icon !== null && <FactIconFor name={g.icon} />}
           <span className="truncate max-[40rem]:whitespace-normal! max-[40rem]:[overflow-wrap:anywhere]">
             {g.text}
           </span>

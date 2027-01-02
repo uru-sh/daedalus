@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { armedFor, Confirm } from '../../look/computers/confirm'
+import { Confirm, UNTIL_ANSWERED } from '../../look/computers/confirm'
 import { Button } from '../ui/button'
 import { useArmed, useOpener } from '../use-armed'
 import { Setting } from './kit'
@@ -31,7 +31,7 @@ export function Costly({
   danger?: boolean
   onConfirm: () => void
 }) {
-  const [armed, arm, disarm] = useArmed(armedFor())
+  const [armed, arm, disarm] = useArmed(UNTIL_ANSWERED)
   // `busy` may be of another setting beside this one.
   const [asked, setAsked] = useState(false)
   useEffect(() => {

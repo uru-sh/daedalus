@@ -2,12 +2,11 @@ import { memo } from 'react'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
 import { LEVELS } from '../../lib/log-format'
-import { type Folded, type Repeat, secondsOf, type Told } from '../../lib/log-lines'
-import type { LogSource } from '../../lib/log-source'
+import { secondsOf, type Told } from '../../lib/log-lines'
 import { Face } from '../home/rows'
 import { highlight } from './record'
-import { clockAt, instantOf, secondAt } from './times'
-import { type LogOwner, useWho } from './who'
+import { instantOf, secondAt } from './times'
+import type { LogOwner } from './who'
 
 const ROW =
   'relative isolate flex w-full cursor-pointer items-baseline gap-2.5 border-0 bg-transparent p-0 text-left text-foreground outline-none before:absolute before:-inset-x-3 before:inset-y-0 before:-z-10 before:rounded-lg before:bg-raised before:opacity-0 hover:before:opacity-100 focus-visible:before:opacity-100'
@@ -103,98 +102,3 @@ export const LogLine = memo(function LogLine({
     </li>
   )
 })
-
-/** A kind of line: how often, whose, and when last. */
-function RepeatRow({
-  r,
-  who,
-  on,
-  onOpen,
-}: {
-  r: Repeat
-  who: LogOwner | null
-  on: boolean
-  onOpen: () => void
-}) {
-  return (
-    <li className="border-border border-t first:border-t-0">
-      <button
-        type="button"
-        data-row=""
-        aria-pressed={on}
-        onClick={onOpen}
-        className={cn(
-          ROW,
-          'min-h-12 items-center gap-3 py-2 max-rail:min-h-[58px]',
-          on && 'before:opacity-100',
-        )}
-      >
-        <LevelDot r={r.row} />
-        <b className="w-10 flex-none text-right font-semibold text-ui tabular-nums">
-          {num(r.times)}
-        </b>
-        {who !== null && <Face owner={who.owner} icon={who.icon} size={24} />}
-        <span className="min-w-0 flex-1">
-          <span className={cn('block truncate font-mono text-note', inkOf(r.row))}>
-            {r.row.say}
-          </span>
-          <span className="block truncate text-muted-foreground text-note">
-            {who === null ? '' : `${who.name}, `}
-            {`${who === null ? 'Last' : 'last'} at ${clockAt(r.last)}`}
-          </span>
-        </span>
-      </button>
-    </li>
-  )
-}
-
-/** The lines, or the kinds of line where `runs` is null; the newest or the most told first. */
-export function Listed({
-  runs,
-  kinds,
-  source,
-  find,
-  open,
-  onOpen,
-  busy,
-}: {
-  runs: readonly Folded[] | null
-  kinds: readonly Repeat[]
-  source: LogSource
-  find: string
-  open: number | string | null
-  onOpen: (one: number | string) => void
-  busy: boolean
-}) {
-  const who = useWho()
-  const whose = (r: Told) => ('home' in source ? who(r.source ?? source) : null)
-  return (
-    <ul
-      aria-label={runs !== null ? 'Lines, the newest first' : 'Lines that repeat'}
-      aria-busy={busy}
-      className={cn('m-0 list-none p-0', busy && 'opacity-60')}
-    >
-      {runs !== null
-        ? runs.map(({ row, times }) => (
-            <LogLine
-              key={row.id}
-              row={row}
-              times={times}
-              who={whose(row)}
-              find={find}
-              on={open === row.id}
-              onOpen={onOpen}
-            />
-          ))
-        : kinds.map((k) => (
-            <RepeatRow
-              key={k.like}
-              r={k}
-              who={whose(k.row)}
-              on={open === k.like}
-              onOpen={() => onOpen(k.like)}
-            />
-          ))}
-    </ul>
-  )
-}

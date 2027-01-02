@@ -1,13 +1,11 @@
 import type { SetupStep } from '../../lib/operation-types'
-import { LeadDot } from '../../look/shapes'
 import { OutIcon } from '../out-icon'
 import { MONO } from '../tokens'
-import type { DotState } from '../viz'
 
-const DONE: Record<SetupStep['state'], readonly [DotState, string]> = {
-  provided: ['ok', 'Done'],
-  missing: ['warn', 'To do'],
-  manual: ['off', 'You check it'],
+const DONE: Record<SetupStep['state'], string> = {
+  provided: 'Done',
+  missing: 'To do',
+  manual: 'You check it',
 }
 
 /** In order: what to do, where, what to enter, and how it is known done. */
@@ -15,13 +13,12 @@ export function Setup({ steps }: { steps: readonly SetupStep[] }) {
   return (
     <ol className="m-0 list-none p-0">
       {steps.map((s, i) => {
-        const [dot, word] = DONE[s.state]
+        const word = DONE[s.state]
         return (
           <li
             key={s.id}
             className="flex items-baseline gap-3 border-border border-b py-2.5 last:border-b-0"
           >
-            <LeadDot state={dot} />
             <div className="grid min-w-0 flex-1 gap-1">
               <span>
                 {String(i + 1)}. {s.text}

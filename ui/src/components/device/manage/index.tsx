@@ -11,7 +11,6 @@ import type { NodeRow } from '../../../lib/repo/nodes'
 import { BETWEEN } from '../../../look/computers/bits'
 import { kindFor } from '../../../look/computers/facts'
 import { ComputerPicture } from '../../../look/dots'
-import { either, LOOK } from '../../../look/on'
 import { fetchMachinesFn, forgetNodeFn } from '../../../server/nodes'
 import { Ago } from '../../ago'
 import { usePoll } from '../../poll'
@@ -21,7 +20,6 @@ import { useAction } from '../../use-action'
 import { AccessRows, NoList, usePaired } from '../access'
 import { BelongsFirst, NotHeard } from '../belongs'
 import { Details, Fold, Lines, OpenRow, Setting, Wrong } from '../kit'
-import { DevicePhoto } from '../photo'
 import { AddPhone } from './add-phone'
 import { AppCode } from './app-code'
 import { Approve } from './approve'
@@ -98,7 +96,7 @@ function Add({ d, paired }: { d: MachinesData; paired: ReturnType<typeof usePair
   const { m, set } = useMeeting(paired.why !== 'owner')
   const joining = paired.list?.joining?.state
   // One gold button on the page: letting in whoever waits, then a code, then a way without one.
-  const waits = LOOK && d.machines.some((x) => x.pending !== null)
+  const waits = d.machines.some((x) => x.pending !== null)
   const ways = (
     <div className="grid gap-x-14 gap-y-11 @min-[56rem]/page:grid-cols-2">
       <section data-place="computers/manage#A computer" className="min-w-0">
@@ -117,7 +115,7 @@ function Add({ d, paired }: { d: MachinesData; paired: ReturnType<typeof usePair
             joining={paired.list.joining}
             people={paired.people}
             onChanged={paired.load}
-            quiet={waits || (LOOK && m?.on === true)}
+            quiet={waits || m?.on === true}
           />
         )}
       </section>
@@ -150,20 +148,13 @@ function Waiting({ m, d }: { m: Machine; d: MachinesData }) {
   const key = d.controller.reachable ? d.controller.fingerprint : null
   return (
     <section
-      className={cn(
-        'mb-11 flex flex-wrap items-start gap-6',
-        either('rounded-2xl bg-raised p-6 max-rail:p-5', BETWEEN),
-      )}
+      className={cn('mb-11 flex flex-wrap items-start gap-6', BETWEEN)}
       data-place="computers/manage#Wants to join"
     >
-      {LOOK ? (
-        <ComputerPicture
-          kind={kindFor({ os: p.os ?? '', form: p.form, name: p.hostname ?? '' })}
-          size={2}
-        />
-      ) : (
-        <DevicePhoto os={p.os ?? ''} className="size-24 max-rail:size-16" />
-      )}
+      <ComputerPicture
+        kind={kindFor({ os: p.os ?? '', form: p.form, name: p.hostname ?? '' })}
+        size={2}
+      />
       <div className="flex min-w-56 flex-1 flex-col gap-4">
         <div>
           <h2 className="m-0 text-section">{p.hostname ?? 'A computer'} wants to join</h2>
@@ -224,7 +215,7 @@ function Joined({ d, phones }: { d: MachinesData; phones: Phone[] | null }) {
             <OpenRow
               key={n.id}
               to={deviceTo(n.id, 'settings')}
-              {...(LOOK ? { face: <ComputerPicture kind={kindFor(n)} /> } : {})}
+              {...{ face: <ComputerPicture kind={kindFor(n)} /> }}
               name={n.name}
               sub={
                 <>

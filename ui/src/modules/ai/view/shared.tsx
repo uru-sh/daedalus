@@ -2,7 +2,6 @@ import type { ComponentProps, ReactNode } from 'react'
 import { type CompareRow, latestRow } from '../../../components/service-head'
 import { TableSection as HouseTableSection } from '../../../components/table-section'
 import type { VersionGap } from '../../../lib/dashboard/github'
-import { either } from '../../../look/on'
 
 export {
   CELL_MONO,
@@ -69,10 +68,8 @@ export const ITEM_N = 'min-w-[1.4rem] text-right text-foreground tabular-nums'
 /* The exception a panel's main list cannot hold: keys that never got an
    answer, the runs that failed. Warn rather than bad — it is something to look
    into, not something that is currently broken. */
-export const REJECTED = either(
-  'm-0 rounded-2xl bg-raised px-4.5 py-3.5 text-ui text-subdued [&_b]:font-semibold [&_b]:text-warning-ink [&_b]:tabular-nums',
-  'm-0 border-line border-t pt-3 text-ui text-subdued [&_b]:font-medium [&_b]:text-foreground [&_b]:tabular-nums',
-)
+export const REJECTED =
+  'm-0 border-line border-t pt-3 text-ui text-subdued [&_b]:font-medium [&_b]:text-foreground [&_b]:tabular-nums'
 
 /* ── a table with a heading ────────────────────────────────────────────────
    The house TableSection (components/table-section.tsx) with a `foot` slot, so the

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
-import { either } from '../../look/on'
 import { BOX, EMPTY, INPUT_FORM, SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from '../tokens'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
@@ -83,7 +82,7 @@ export function LogTab({ lines }: { lines: Line[] }) {
       </div>
       <div
         ref={foot}
-        className={cn(BOX, 'h-[65vh] overflow-auto py-3 font-mono text-note', either('px-4', ''))}
+        className={cn(BOX, 'h-[65vh] overflow-auto py-3 font-mono text-note')}
         onScroll={(e) => {
           const el = e.currentTarget
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24

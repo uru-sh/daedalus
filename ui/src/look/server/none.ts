@@ -1,9 +1,6 @@
-import { DASH } from '../../lib/format'
-import { either } from '../on'
-
 // What a table or a fact says where it has no figure: words, not a dash.
-export const UNKNOWN = either(DASH, 'Not known')
-export const NEVER = either(DASH, 'Never')
-export const NONE = either(DASH, 'None')
+export const UNKNOWN = 'Not known'
+export const NEVER = 'Never'
+export const NONE = 'None'
 /** Down a column of figures. */
-export const ZERO = either(DASH, '0')
+export const ZERO = '0'

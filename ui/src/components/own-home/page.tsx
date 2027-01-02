@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { HomeApp, OwnHome } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { FirstPage } from '../../look/access/first'
-import { either, LOOK } from '../../look/on'
 import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
 import { AddressRow } from '../address/row'
 import { type Has, useAddresses } from '../address/use-addresses'
@@ -42,7 +41,6 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const has = useAddresses()
   // A server is looked at from another computer.
   const here = home.server ? home.computer : home.mac ? 'this Mac' : 'this computer'
-  const Page = home.server ? 'div' : 'main'
   const runs = home.apps.some((a) => a.is === 'runs')
   const begun = home.apps.some((a) => a.is !== 'off')
   const all = [...home.apps.flatMap((a) => a.libraries), ...home.left]
@@ -50,10 +48,8 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const parts = (
     <>
       <Part wide title={begun ? 'Your apps' : 'Pick your first app'}>
-        {stops !== null && (
-          <p className={cn(ERROR_NOTE, 'wrap-anywhere', either('', 'mb-3'))}>{stops}</p>
-        )}
-        <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
+        {stops !== null && <p className={cn(ERROR_NOTE, 'wrap-anywhere mb-3')}>{stops}</p>}
+        <ul className="m-0 list-none p-0 border-line border-b">
           {home.apps.map((app) => (
             <AppRow key={app.id} app={app} home={home} above={stops} has={has} onTold={setTold} />
           ))}
@@ -116,40 +112,16 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
       <a href="/access">You</a>
     </Button>
   )
-  if (LOOK)
-    return (
-      <FirstPage
-        home={home}
-        here={here}
-        runs={runs}
-        stops={stops !== null}
-        acts={home.server ? null : you}
-      >
-        {parts}
-      </FirstPage>
-    )
   return (
-    <Page
-      className={
-        home.server
-          ? 'max-w-[42rem]'
-          : 'mx-auto min-h-dvh w-full max-w-[42rem] bg-background px-6 py-14 text-foreground max-rail:px-5 max-rail:py-8'
-      }
-      data-place="start#Your home"
+    <FirstPage
+      home={home}
+      here={here}
+      runs={runs}
+      stops={stops !== null}
+      acts={home.server ? null : you}
     >
-      <header className="flex items-start gap-4">
-        <img src="/icon.svg" alt="" className="size-12 flex-none" />
-        <div className="min-w-0 flex-1">
-          <h1 className="m-0 break-words text-sub">{home.computer}</h1>
-          <p className="m-0 mt-1 text-body text-muted-foreground" data-only-here>
-            This lives only on {here}. If it breaks, what you keep here is gone.
-          </p>
-        </div>
-        {!home.server && you}
-      </header>
-
       {parts}
-    </Page>
+    </FirstPage>
   )
 }
 
@@ -159,14 +131,11 @@ const Part = ({
   children,
 }: {
   title: string
-  /** In the new look, over both columns. */
+  /** Over both columns. */
   wide?: boolean
   children: ReactNode
 }) => (
-  <section
-    className={cn(either('mt-12', ''), wide && either('', 'col-span-full'))}
-    data-place={`start#${title}`}
-  >
+  <section className={cn(wide && 'col-span-full')} data-place={`start#${title}`}>
     <h2 className="m-0 mb-3 text-section">{title}</h2>
     {children}
   </section>
@@ -224,14 +193,11 @@ function AppRow({
   const alone = home.apps.filter((a) => a.address !== null).length === 1
   return (
     <li
-      className={either(
-        'flex flex-wrap items-center gap-4 border-border border-t py-4 first:border-t-0',
-        'flex min-h-[84px] flex-wrap items-center gap-5 border-line border-t py-2.5 max-rail:gap-4 max-rail:py-3.5',
-      )}
+      className="flex min-h-[84px] flex-wrap items-center gap-5 border-line border-t py-2.5 max-rail:gap-4 max-rail:py-3.5"
       data-app={app.id}
       data-is={is}
     >
-      <IconTile src={app.icon} size={either(44, 64)} className={either('self-start', '')} />
+      <IconTile src={app.icon} size={64} />
       <div className="min-w-0 flex-1">
         <h3 className="m-0 text-body font-semibold">{app.name}</h3>
         <p className="m-0 mt-0.5 text-pretty text-ui text-muted-foreground">{app.does}</p>
@@ -263,13 +229,7 @@ function AppRow({
           </p>
         ))}
         {problem !== null && !waits && (
-          <p
-            className={cn(
-              ERROR_NOTE,
-              'mt-2 wrap-anywhere',
-              LOOK && is === 'off' && 'text-foreground',
-            )}
-          >
+          <p className={cn(ERROR_NOTE, 'mt-2 wrap-anywhere', is === 'off' && 'text-foreground')}>
             {problem}
             {is === 'coming' && ' It is tried again by itself.'}
           </p>
@@ -278,7 +238,7 @@ function AppRow({
         <AddressRow has={has} app={app.id} name={app.name} className="mt-2" />
       </div>
       {address !== null ? (
-        <Button asChild variant={either('default', alone ? 'default' : 'outline')}>
+        <Button asChild variant={alone ? 'default' : 'outline'}>
           <a href={address} target="_blank" rel="noreferrer">
             Open
           </a>
@@ -301,13 +261,9 @@ function AppRow({
         </Button>
       )}
       {((picks && (asking || is === 'stuck')) ||
-        (LOOK ? asks.length > 0 || (works && questions.length > 0) : questions.length > 0)) && (
-        <div
-          className={either(
-            '-mt-4 basis-full pl-15 max-rail:pl-0',
-            '-mt-5 basis-full pb-1 pl-[84px] max-rail:-mt-4 max-rail:pl-0',
-          )}
-        >
+        asks.length > 0 ||
+        (works && questions.length > 0)) && (
+        <div className="-mt-5 basis-full pb-1 pl-[84px] max-rail:-mt-4 max-rail:pl-0">
           {(asking || is === 'stuck') && (
             <WhereFilesGo {...where} onPick={setDisk} disabled={busy} />
           )}

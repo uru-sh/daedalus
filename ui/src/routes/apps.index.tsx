@@ -1,12 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { AppsHead, AppsPage } from '../components/apps/apps-page'
 import { LookApps, LookAppsSoon } from '../components/apps/look/list'
 import { GuardedAwait } from '../components/error'
 import { fetchList } from '../components/every-app'
 import { type GroupId, isGroup } from '../lib/app-groups'
-import { either } from '../look/on'
-
-const Page = either(AppsPage, LookApps)
 
 // Every app, by what it is for.
 export const Route = createFileRoute('/apps/')({
@@ -24,28 +20,8 @@ function AppsRoute() {
   const group = isGroup(tab) ? tab : null
 
   return (
-    <GuardedAwait resetKey="apps" slot="list" promise={list} fallback={<Soon />}>
-      {([data, switches]) => <Page group={group} list={data} switches={switches} />}
+    <GuardedAwait resetKey="apps" slot="list" promise={list} fallback={<LookAppsSoon />}>
+      {([data, switches]) => <LookApps group={group} list={data} switches={switches} />}
     </GuardedAwait>
   )
 }
-
-/** The page before its apps are known. */
-function Before() {
-  return (
-    <>
-      <AppsHead />
-      <div
-        aria-hidden="true"
-        className="mt-24 grid grid-cols-4 gap-x-5 gap-y-3.5 @max-[56rem]/page:grid-cols-3 @max-[40rem]/page:grid-cols-2"
-      >
-        {Array.from({ length: 8 }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: they are all the same.
-          <span key={i} className="mb-11 aspect-16/10 rounded-xl bg-raised" />
-        ))}
-      </div>
-    </>
-  )
-}
-
-const Soon = either(Before, LookAppsSoon)

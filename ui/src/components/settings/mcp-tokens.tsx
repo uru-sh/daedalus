@@ -2,12 +2,11 @@ import { useState } from 'react'
 import { cn } from '../../lib/cn'
 import { copyText } from '../../lib/copy-text'
 import type { McpScope, McpTokenRow } from '../../lib/mcp'
-import { LOOK } from '../../look/on'
 import { ALL as QUIET } from '../../look/part'
 import { MCP_TOOLS } from '../../server/mcp-tools'
 import { mintMcpTokenFn, revokeMcpTokenFn } from '../../server/settings'
 import { Ago, DAY, LocalTime } from '../ago'
-import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW, TableMore } from '../table'
+import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW } from '../table'
 import { Button } from '../ui/button'
 import { Picker } from '../ui/picker'
 import { Check as CheckIcon, Copy as CopyIcon, Plus as PlusIcon } from '../ui/signs'
@@ -64,16 +63,8 @@ export function McpTokens({ tokens }: { tokens: McpTokenRow[] }) {
           <Row key={t.id} t={t} onRevoke={() => setEnding(t)} />
         ))}
         {old && revoked.map((t) => <Row key={t.id} t={t} />)}
-        {!LOOK && revoked.length > 0 && (
-          <TableMore
-            open={old}
-            onToggle={() => setOld(!old)}
-            more={`And ${String(revoked.length)} revoked`}
-            less="Only the ones that work"
-          />
-        )}
       </ul>
-      {LOOK && revoked.length > 0 && (
+      {revoked.length > 0 && (
         <button
           type="button"
           aria-expanded={old}

@@ -45,7 +45,7 @@ struct AppRoot: View {
     var body: some View {
         Group {
             if !box.isPaired {
-                if Look.isNew { PairPages() } else { PairView() }
+                PairPages()
             } else if box.opensPages {
                 PageScreen()
                     // The node reports itself while the app is open: now, then every minute, and the watch is
@@ -58,19 +58,10 @@ struct AppRoot: View {
                             try? await Task.sleep(for: .seconds(60))
                         }
                     }
-            } else if Look.isNew {
+            } else {
                 PlainPage(title: "Pair again", text: Self.again) {
                     Button("Pair again") { Task { await box.unpair() } }
                         .buttonStyle(GoldButton())
-                }
-            } else {
-                ContentUnavailableView {
-                    Label("Pair again", systemImage: "qrcode")
-                } description: {
-                    Text(Self.again)
-                } actions: {
-                    Button("Pair again") { Task { await box.unpair() } }
-                        .buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -117,19 +108,10 @@ private struct PageScreen: View {
     @State private var shell = PageShell()
 
     var body: some View {
-        if shell.gaveUp, Look.isNew {
+        if shell.gaveUp {
             PlainPage(title: "\(Look.appName) keeps stopping", text: "It may be short of memory. Nothing is lost.") {
                 Button("Try again") { shell.tryAgain() }
                     .buttonStyle(GoldButton())
-            }
-        } else if shell.gaveUp {
-            ContentUnavailableView {
-                Label("Uru keeps stopping", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text("It may be short of memory. Nothing is lost.")
-            } actions: {
-                Button("Try again") { shell.tryAgain() }
-                    .buttonStyle(.borderedProminent)
             }
         } else {
             PageView(shell: shell)

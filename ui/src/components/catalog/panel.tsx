@@ -12,8 +12,6 @@ import {
 } from '../../lib/modules/catalog'
 import type { Catalog, CatalogNeed, SetupSteps } from '../../lib/operation-types'
 import { errorText } from '../../lib/redact'
-import { LOOK } from '../../look/on'
-import { LeadDot } from '../../look/shapes'
 import { fetchSetupSteps } from '../../server/catalog'
 import { setModuleEnabledFn } from '../../server/modules'
 import { SidePanel } from '../parts/panel'
@@ -27,7 +25,7 @@ import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 import { type DotState, FACT } from '../viz'
 import { Setup } from './setup'
-import { EntryFace } from './tile'
+import { LookFace } from './tile'
 import { lineOf, nameOf, needWords } from './words'
 
 // One thing of the catalog, beside the page: what it needs, what is left to the reader, what adding
@@ -138,7 +136,7 @@ function Entry({
   return (
     <SidePanel
       title={nameOf(shelf)}
-      face={<EntryFace s={shelf} size={40} />}
+      face={<LookFace s={shelf} size={40} />}
       state={
         pending
           ? desired
@@ -248,16 +246,12 @@ function Need({ n }: { n: CatalogNeed }) {
   ]
   return (
     <li className="flex items-start gap-3 border-border border-b py-2 last:border-b-0">
-      <LeadDot state={dot} />
       <span className="min-w-0 flex-1">
         <span className="block">{needWords(n)}</span>
         <span className="block text-muted-foreground text-ui">{n.reason}</span>
       </span>
       <span
-        className={cn(
-          'flex-none text-ui',
-          LOOK && dot === 'bad' ? 'text-bad' : 'text-muted-foreground',
-        )}
+        className={cn('flex-none text-ui', dot === 'bad' ? 'text-bad' : 'text-muted-foreground')}
       >
         {word}
       </span>

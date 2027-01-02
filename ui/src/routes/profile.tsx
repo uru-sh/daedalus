@@ -1,13 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { GuardedAwait } from '../components/error'
 import { later } from '../components/later'
-import { Measure } from '../components/page'
-import { PlaceHead } from '../components/place-head'
-import { Together } from '../components/together'
 import { Button } from '../components/ui/button'
 import { client } from '../lib/client'
 import { known } from '../lib/known'
-import { LOOK } from '../look/on'
 import { SettingsFrame } from '../look/settings/frame'
 import { fetchOperator, fetchProfile } from '../server/profile'
 
@@ -42,19 +38,10 @@ function Page() {
       {(p) => <ProfilePage operator={operator} profile={p} />}
     </GuardedAwait>
   )
-  if (LOOK)
-    return (
-      <SettingsFrame open="you">
-        {body}
-        {out !== undefined && <div className="-mt-3 flex">{out}</div>}
-      </SettingsFrame>
-    )
   return (
-    <>
-      <PlaceHead page="/profile" aside={out} />
-      <Together>
-        <Measure>{body}</Measure>
-      </Together>
-    </>
+    <SettingsFrame open="you">
+      {body}
+      {out !== undefined && <div className="-mt-3 flex">{out}</div>}
+    </SettingsFrame>
   )
 }

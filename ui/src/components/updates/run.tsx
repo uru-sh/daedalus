@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { REBOOT_REQUIRED } from '../../lib/reboot-required'
 import { STEPS, stepAt } from '../../lib/updates'
-import { either } from '../../look/on'
 import { MONO_FACE } from '../tokens'
 import { Check as CheckIcon, X as XIcon } from '../ui/signs'
 
@@ -45,7 +44,6 @@ export function Steps({ status, only }: { status: Ran; only?: readonly string[] 
               ) : (
                 <span
                   className={cn(
-                    either('rounded-full', ''),
                     'size-2 bg-border',
                     here && 'animate-pulse bg-foreground motion-reduce:animate-none',
                   )}
@@ -59,12 +57,7 @@ export function Steps({ status, only }: { status: Ran; only?: readonly string[] 
       {back && (
         <li aria-current="step" className="flex min-h-9 items-center gap-3 font-semibold">
           <span className="grid size-4 place-items-center">
-            <span
-              className={cn(
-                'size-2 animate-pulse bg-foreground motion-reduce:animate-none',
-                either('rounded-full', ''),
-              )}
-            />
+            <span className="size-2 animate-pulse bg-foreground motion-reduce:animate-none" />
           </span>
           Putting the old version back
         </li>
@@ -98,8 +91,7 @@ export function Wrote({ status }: { status: Ran }): ReactNode {
     <pre
       className={cn(
         MONO_FACE,
-        'm-0 max-h-60 overflow-auto whitespace-pre-wrap text-note',
-        either('rounded-[14px] bg-raised px-[18px] py-4', 'border-line border-y py-4'),
+        'm-0 max-h-60 overflow-auto whitespace-pre-wrap text-note border-line border-y py-4',
       )}
     >
       {status.error}

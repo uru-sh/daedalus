@@ -2,7 +2,7 @@ import type { Happened } from '../../host/controller/generated'
 import { dayOf } from '../../lib/home'
 import { NAMED } from '../menu'
 
-// The words of Activity and Waiting that only the new look has: whole days, and what each tab holds.
+// The words of Activity and Waiting: whole days, and what each tab holds.
 
 /** "14 February", with the year once it is another one. */
 export function dateOf(at: number, now: number): string {

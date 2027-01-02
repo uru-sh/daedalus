@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import {
-  Gate,
   GateError,
   GateLinks,
   Off,
@@ -16,6 +15,7 @@ import { Button } from '../components/ui/button'
 import { useAction } from '../components/use-action'
 import { homeOf, post } from '../lib/browser-sign-in'
 import { makePasskey, TAKES_PASSKEYS } from '../lib/passkey'
+import { GatePage } from '../look/access/gate'
 
 // The first owner. The proof is a code made on the home computer, by its window or by
 // `daedalus-access-setup`, never this browser's address or another sign-in: whoever can make one
@@ -31,7 +31,7 @@ function SetupPage() {
 
   const taken = me?.state === 'signed-out' && me.ownerExists
   return (
-    <Gate
+    <GatePage
       title="Welcome"
       lede={
         taken
@@ -51,7 +51,7 @@ function SetupPage() {
       ) : (
         <SetupForm />
       )}
-    </Gate>
+    </GatePage>
   )
 }
 

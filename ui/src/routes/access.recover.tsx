@@ -1,20 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import {
-  Gate,
-  GateError,
-  GateLinks,
-  Off,
-  Shell,
-  useSession,
-  Waiting,
-} from '../components/access/frame'
+import { GateError, GateLinks, Off, Shell, useSession, Waiting } from '../components/access/frame'
 import { PASSWORD_HINT } from '../components/access/own-password'
 import { ShownOnce } from '../components/access/shown-once'
 import { TextField } from '../components/settings/parts'
 import { Button } from '../components/ui/button'
 import { useAction } from '../components/use-action'
 import { consolePrints, homeOf, post, recoveryKeyOf } from '../lib/browser-sign-in'
+import { GatePage } from '../look/access/gate'
 
 // The way back in after losing every device, open to a browser with no session: an owner's recovery
 // key, or a one-time code the server shows on its own screen (or over SSH). Either sets a new
@@ -37,12 +30,12 @@ function RecoverPage() {
 
   if (next !== null)
     return (
-      <Gate title="Your next recovery key" place="frame/sign-in/recover#Recover">
+      <GatePage title="Your next recovery key" place="frame/sign-in/recover#Recover">
         <ShownOnce value={next.key} onDone={() => window.location.assign(next.to)} />
-      </Gate>
+      </GatePage>
     )
   return (
-    <Gate
+    <GatePage
       title="Back in"
       lede={
         by === 'key'
@@ -70,7 +63,7 @@ function RecoverPage() {
           </GateLinks>
         </>
       )}
-    </Gate>
+    </GatePage>
   )
 }
 

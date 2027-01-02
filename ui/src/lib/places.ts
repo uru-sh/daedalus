@@ -36,7 +36,6 @@ import {
   Users,
   Wrench,
 } from 'lucide-react'
-import { either } from '../look/on'
 import { folderOf } from './folders'
 import { homeComputer } from './home-computer'
 import { type ModuleManifest, nixModulesOf } from './modules/manifest'
@@ -84,9 +83,9 @@ const pagesUnder = (place: string) =>
 const wordsOf = (page: string) =>
   MODULE_SERVICES.filter((s) => s.page === page).flatMap((s) => [s.name, s.words ?? ''])
 
-const ALERTS = either('Problems', 'Alerts')
-const WAITING = either('Waiting for you', 'Waiting')
-const ACTIVITY = either('Lately', 'Activity')
+const ALERTS = 'Alerts'
+const WAITING = 'Waiting'
+const ACTIVITY = 'Activity'
 
 const item = (
   id: string,

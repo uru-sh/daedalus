@@ -4,10 +4,3 @@
 DEVELOPMENT_TEAM = H8M3SN9RDZ
 MARKETING_VERSION = 0.5.6
 CURRENT_PROJECT_VERSION = 1
-
-// Each look has its own resources under the same names, and a build has those of one alone. The code
-// asks which by what is there (Look.swift, WatchApp.swift).
-#include "../../look/native.xcconfig"
-EXCLUDED_OLD = New.xcassets Geist.ttf Geist-OFL.txt
-EXCLUDED_NEW = Assets.xcassets
-EXCLUDED_SOURCE_FILE_NAMES = $(EXCLUDED_$(LOOK))

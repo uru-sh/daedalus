@@ -1,8 +1,6 @@
-import { InfoIcon } from 'lucide-react'
 import { HoverCard } from 'radix-ui'
 import { type ReactNode, useRef, useState } from 'react'
 import { cn } from '../lib/cn'
-import { either, LOOK } from '../look/on'
 
 // The explanations behind an ⓘ.
 //
@@ -87,21 +85,15 @@ export function ExplainToggle({
           aria-expanded={open}
           aria-label={label}
           className={cn(
-            either(
-              'relative size-6 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 text-muted-foreground transition-[color,background-color,opacity] duration-150 hover:bg-lifted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
-              // No round mark: it lies over the word it explains, and dots stand under that.
-              'absolute inset-x-0 top-0 -bottom-1 cursor-help border-0 bg-transparent bg-[radial-gradient(circle_at_1px_1px,var(--muted)_1px,transparent_1.2px)] bg-size-[6px_2px] bg-bottom-left bg-repeat-x p-0 after:absolute after:inset-x-0 after:-inset-y-3',
-            ),
+            'absolute inset-x-0 top-0 -bottom-1 cursor-help border-0 bg-transparent bg-[radial-gradient(circle_at_1px_1px,var(--muted)_1px,transparent_1.2px)] bg-size-[6px_2px] bg-bottom-left bg-repeat-x p-0 after:absolute after:inset-x-0 after:-inset-y-3',
             // Drawn at rest only where it is needed; a caller may hide it until
             // its panel is hovered, so focus, an open bubble and a touch screen
             // (no hover to reveal it) all bring it back.
             'focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100',
-            open && either('bg-lifted text-foreground', ''),
+            open && '',
             className,
           )}
-        >
-          {!LOOK && <InfoIcon className="size-4" />}
-        </button>
+        ></button>
       </HoverCard.Trigger>
       <HoverCard.Portal>
         <HoverCard.Content
@@ -115,10 +107,7 @@ export function ExplainToggle({
           }}
           className={cn(
             'z-[85] w-max max-w-[min(28rem,calc(100vw-1.5rem))] rounded-xl bg-popover px-4 py-3',
-            'text-ui text-subdued',
-            'shadow-float',
-            // The prose arrives with its board styling; in the bubble it is
-            // plain paragraphs at the bubble's measure and ink.
+            'text-ui text-subdued shadow-float',
             '[&_*]:max-w-none [&_p]:m-0 [&_p]:text-ui [&_p]:text-subdued [&_p+p]:mt-2',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97] duration-[120ms]',
             'data-[state=closed]:animate-out data-[state=closed]:fade-out-0',

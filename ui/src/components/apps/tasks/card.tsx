@@ -2,14 +2,12 @@
 
 import { useRouter } from '@tanstack/react-router'
 import type { Ref } from 'react'
-import { cn } from '../../../lib/cn'
 import { ms } from '../../../lib/format'
-import { either, LOOK } from '../../../look/on'
+import { AskButton } from '../../../look/sure'
 import { runTaskNow } from '../../../server/registry'
 import { Until, When } from '../../ago'
 import { useRootAction } from '../../root-action'
-import { SureButton } from '../../sure-button'
-import { BOX, CAPTION } from '../../tokens'
+import { CAPTION } from '../../tokens'
 import { Button } from '../../ui/button'
 import { Chip } from '../../viz'
 import type { TaskRow } from './types'
@@ -40,19 +38,17 @@ export function TaskCard({
   onRemove: () => void
 }) {
   return (
-    <li className={either(cn(BOX, 'px-4 py-3.5'), 'border-line border-t py-4')}>
+    <li className="border-line border-t py-4">
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
         <code className="text-body font-semibold">{task.id}</code>
         <Outcome task={task} />
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <RunNowButton app={app} task={task} running={running} />
           {!readOnly && (
-            <SureButton
+            <AskButton
               label="Remove"
               working="Removing"
-              ask={
-                LOOK ? `The task ${task.id} is gone when you apply. What it did stays.` : undefined
-              }
+              ask={`The task ${task.id} is gone when you apply. What it did stays.`}
               variant="outline"
               busy={removing}
               disabled={busy}
@@ -68,7 +64,7 @@ export function TaskCard({
               >
                 Edit
               </Button>
-            </SureButton>
+            </AskButton>
           )}
         </span>
       </div>
@@ -93,27 +89,12 @@ export function TaskCard({
       </p>
 
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-note text-muted-foreground">
+        <span>Last run {task.lastRunAt === null ? 'never' : <When at={task.lastRunAt} />}</span>
         <span>
-          {LOOK ? 'Last run' : 'last run'}{' '}
-          {task.lastRunAt === null ? 'never' : <When at={task.lastRunAt} />}
+          {task.nextRunAt === null ? '' : 'Next in'}{' '}
+          {task.nextRunAt === null ? 'Not planned' : <Until at={task.nextRunAt} />}
         </span>
-        <span>
-          {!LOOK ? 'next' : task.nextRunAt === null ? '' : 'Next in'}{' '}
-          {task.nextRunAt === null ? (
-            LOOK ? (
-              'Not planned'
-            ) : (
-              'not scheduled'
-            )
-          ) : (
-            <Until at={task.nextRunAt} />
-          )}
-        </span>
-        <span>
-          {LOOK
-            ? `At most ${ms(task.timeoutSec * 1000).replace(/ 0 s$/, '')}`
-            : `timeout ${String(task.timeoutSec)}s`}
-        </span>
+        <span>{`At most ${ms(task.timeoutSec * 1000).replace(/ 0 s$/, '')}`}</span>
         <code>{task.unit}</code>
       </div>
 
@@ -137,23 +118,16 @@ export function TaskCard({
  */
 function Outcome({ task }: { task: TaskRow }) {
   if (task.result === null) {
-    return <Chip className="text-subdued">{LOOK ? 'Not run yet' : 'no run yet'}</Chip>
+    return <Chip className="text-subdued">Not run yet</Chip>
   }
   if (task.result === 'success') {
-    return <Chip tone="ok">{LOOK ? 'Went well' : 'success'}</Chip>
+    return <Chip tone="ok">Went well</Chip>
   }
-  if (LOOK)
-    return (
-      <Chip tone="bad">
-        {task.exitStatus === null
-          ? `Failed: ${task.result}`
-          : `Failed, it ended with ${String(task.exitStatus)}`}
-      </Chip>
-    )
   return (
     <Chip tone="bad">
-      {task.result}
-      {task.exitStatus === null ? '' : ` · exit ${String(task.exitStatus)}`}
+      {task.exitStatus === null
+        ? `Failed: ${task.result}`
+        : `Failed, it ended with ${String(task.exitStatus)}`}
     </Chip>
   )
 }

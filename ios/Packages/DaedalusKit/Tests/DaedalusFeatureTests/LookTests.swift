@@ -3,13 +3,8 @@ import SwiftUI
 import Testing
 import UIKit
 
-/// The new look, which is off until the build says so (look/native.xcconfig).
+/// What this app draws itself.
 struct LookTests {
-    @Test func aBuildWithoutTheFontWearsTheOldLook() {
-        #expect(Look.font(in: Bundle(for: Marker.self)) == nil)
-        #expect(!Look.isNew)
-    }
-
     /// Like every colour of this app, off the main thread (`ThemeThreadingTests`).
     @Test func itsColoursFollowDayAndNightOffTheMainThread() async {
         let reds: [Int] = await Task.detached {
@@ -83,5 +78,3 @@ private struct Words: View {
         text.onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { heights.of[index] = $0 }
     }
 }
-
-private final class Marker {}

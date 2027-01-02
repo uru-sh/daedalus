@@ -73,7 +73,7 @@ ios=$here/../../ios
 jq -r '.[] | [.name, .kind, .png] | join(" ")' "$made" | sed 's/  / - /' | while read -r name kind png; do
   app=Daedalus
   [ "$kind" != watch ] || app=DaedalusWatch
-  set="$ios/$app/New.xcassets/$name.imageset"
+  set="$ios/$app/Assets.xcassets/$name.imageset"
   mkdir -p "$set"
   file=$name.png
   [ "$kind" != dark ] || file=$name-dark.png

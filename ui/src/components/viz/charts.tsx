@@ -1,18 +1,10 @@
 // The charts (rules in ./index.ts). Ink on the page: colour is only for what failed or is refused.
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { num } from '../../lib/format'
-import { type Tone, toneStyle } from '../../lib/tone'
-import { either, LOOK } from '../../look/on'
+import type { Tone } from '../../lib/tone'
 import { DotDays, DotParts, DotProgress, DotSpark, DotTrend } from '../../look/viz'
 import { EMPTY } from '../tokens'
-
-/** The colour of a mark: its own for a warning or a failure, the chart's quiet one for the rest. */
-function markStyle(tone: Tone | undefined, plain: string) {
-  return tone === 'warn' || tone === 'bad'
-    ? toneStyle(tone)
-    : { ['--tone' as string]: `var(${plain})` }
-}
 
 /* ── one bar ──────────────────────────────────────────────────────────── */
 
@@ -22,7 +14,6 @@ function markStyle(tone: Tone | undefined, plain: string) {
  */
 export function Progress({
   pct,
-  tone,
   active,
   className,
 }: {
@@ -31,20 +22,7 @@ export function Progress({
   active?: boolean
   className?: string
 }) {
-  if (LOOK) return <DotProgress pct={pct} active={active} className={className} />
-  const share = pct === null ? 0 : Math.max(0, Math.min(100, pct))
-  return (
-    <span
-      className={cn('block h-1 w-full min-w-0 overflow-hidden rounded-full bg-lifted', className)}
-      style={markStyle(tone, active === false ? '--off' : '--foreground')}
-    >
-      <span
-        className="block h-full rounded-full bg-(--tone) transition-[width] duration-[400ms] motion-reduce:transition-none"
-        // A little of something is never drawn as nothing.
-        style={{ width: share === 0 ? 0 : `max(3px, ${String(share)}%)` }}
-      />
-    </span>
-  )
+  return <DotProgress pct={pct} active={active} className={className} />
 }
 
 /** What a whole is made of: one 28px bar in greys, dark to light, and a line that names each part. */
@@ -60,51 +38,7 @@ export function Parts({
   rest?: { label: string; display: string }
 }) {
   const whole = Math.max(total ?? 0, ...[parts.reduce((n, p) => n + p.value, 0)], 0.0001)
-  const ink = [68, 52, 40, 30, 22, 16]
-  // The part pointed at, on the bar or by its name: the others step back.
-  const [lit, setLit] = useState<string | null>(null)
-  if (LOOK) return <DotParts parts={parts} whole={whole} rest={rest} />
-  const step = (label: string) =>
-    cn(
-      'transition-opacity duration-[120ms] motion-reduce:transition-none',
-      lit !== null && lit !== label && 'opacity-30',
-    )
-  const shade = (i: number) =>
-    `color-mix(in srgb, var(--foreground) ${String(ink[Math.min(i, ink.length - 1)])}%, transparent)`
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex h-7 select-none gap-0.5 overflow-hidden rounded-lg bg-lifted">
-        {parts.map((p, i) => (
-          <span
-            key={p.label}
-            data-tip-now=""
-            className={cn('min-w-[3px]', step(p.label))}
-            onPointerEnter={() => setLit(p.label)}
-            onPointerLeave={() => setLit(null)}
-            style={{ width: `${String((p.value / whole) * 100)}%`, background: shade(i) }}
-            title={`${p.label}: ${p.display}`}
-          />
-        ))}
-      </div>
-      <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1.5 p-0 text-ui">
-        {[...parts, ...(rest === undefined ? [] : [rest])].map((p, i) => (
-          <li
-            key={p.label}
-            className={cn('inline-flex cursor-default items-center gap-2', step(p.label))}
-            onPointerEnter={() => setLit(p.label)}
-            onPointerLeave={() => setLit(null)}
-          >
-            <span
-              className="size-2.5 flex-none rounded-[3px] bg-lifted"
-              style={i < parts.length ? { background: shade(i) } : undefined}
-            />
-            <span className="text-muted-foreground">{p.label}</span>
-            <span className="tabular-nums">{p.display}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
+  return <DotParts parts={parts} whole={whole} rest={rest} />
 }
 
 /* ── the biggest ──────────────────────────────────────────────────────── */
@@ -185,11 +119,8 @@ export function RankRow({
             <em
               key={b.text}
               className={cn(
-                'flex-none not-italic',
-                either('rounded-sm px-1.5 text-axis font-semibold', 'text-note'),
-                b.tone === 'muted'
-                  ? either('bg-lifted text-muted-foreground', 'text-muted-foreground')
-                  : either('bg-warning/16 text-warning-ink', 'text-warning-ink'),
+                'flex-none not-italic text-note',
+                b.tone === 'muted' ? 'text-muted-foreground' : 'text-warning-ink',
               )}
               title={b.why ?? note ?? undefined}
             >
@@ -214,7 +145,6 @@ export function RankRow({
 /** Something read at a steady beat: a line in ink over a faint area, on a base line. */
 export function Trend({
   values,
-  tone,
   height = 72,
   empty = 'Nothing yet',
   say,
@@ -227,65 +157,7 @@ export function Trend({
   say?: (value: number, index: number) => string
 }) {
   if (values.length < 2) return <p className={EMPTY}>{empty}</p>
-  if (LOOK) return <DotTrend values={values} height={height} say={say} />
-  const w = 600
-  const max = Math.max(...values, 0.0001)
-  const step = w / (values.length - 1)
-  const y = (v: number) => height - (v / max) * (height - 4) - 2
-  const line = values.map((v, i) => `${(i * step).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
-  const drawn = (
-    <svg
-      className="block w-full select-none border-input border-b"
-      viewBox={`0 0 ${String(w)} ${String(height)}`}
-      preserveAspectRatio="none"
-      style={{ ...markStyle(tone, '--foreground'), height }}
-      aria-hidden="true"
-    >
-      <polygon
-        points={`0,${String(height)} ${line} ${String(w)},${String(height)}`}
-        className="fill-(--tone) opacity-5"
-      />
-      <polyline
-        points={line}
-        className="fill-none stroke-(--tone)"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  )
-  if (say === undefined) return drawn
-  // A part of the chart for each reading, or for as many as a pointer tells apart.
-  const parts = Math.min(values.length, 96)
-  return (
-    <div className="relative select-none">
-      {drawn}
-      <div className="absolute inset-0 flex">
-        {Array.from({ length: parts }, (_, n) => {
-          const i = Math.round((n / (parts - 1)) * (values.length - 1))
-          const v = values[i] ?? 0
-          const left = `${String((n / (parts - 1)) * 100)}%`
-          return (
-            <span
-              key={i}
-              data-tip-now=""
-              title={say(v, i)}
-              className="group/at relative min-w-0 flex-1"
-            >
-              <span
-                className="absolute inset-y-0 w-px bg-foreground/25 opacity-0 group-hover/at:opacity-100"
-                style={{ left }}
-              />
-              <span
-                className="absolute size-[7px] -translate-1/2 rounded-full bg-foreground opacity-0 ring-2 ring-background group-hover/at:opacity-100"
-                style={{ left, top: y(v) }}
-              />
-            </span>
-          )
-        })}
-      </div>
-    </div>
-  )
+  return <DotTrend values={values} height={height} say={say} />
 }
 
 /**
@@ -294,9 +166,6 @@ export function Trend({
  */
 export function Spark({
   values,
-  tone,
-  width = 64,
-  height = 18,
 }: {
   values: number[]
   tone?: Tone
@@ -304,65 +173,14 @@ export function Spark({
   height?: number
 }) {
   if (values.length < 2) return null
-  if (LOOK) return <DotSpark values={values} />
-  const lo = Math.min(...values)
-  const hi = Math.max(...values)
-  const mid = (lo + hi) / 2
-  const flat = mid === 0 || (hi - lo) / Math.abs(mid) < 0.02
-  const step = width / (values.length - 1)
-  const pts = values.map((v, i) => {
-    const y = flat ? height / 2 : height - 1.5 - ((v - lo) / (hi - lo)) * (height - 3)
-    return `${(i * step).toFixed(1)},${y.toFixed(1)}`
-  })
-  return (
-    // No width of its own: the box it lands in decides.
-    <svg
-      className="h-4 self-end stroke-(--tone)"
-      viewBox={`0 0 ${String(width)} ${String(height)}`}
-      preserveAspectRatio="none"
-      style={markStyle(tone, '--foreground')}
-      aria-hidden="true"
-    >
-      <polyline
-        points={pts.join(' ')}
-        fill="none"
-        strokeWidth="1.5"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  )
+  return <DotSpark values={values} />
 }
 
 export type Day = { label: string; state: 'ok' | 'warn' | 'bad' | 'none'; note?: string }
 
 /** Thirty days, one mark each: how it went, oldest first. `inline` is the row's size. */
 export function Days({ days, inline = false }: { days: Day[]; inline?: boolean }) {
-  if (LOOK) return <DotDays days={days} inline={inline} label={dayWords(days)} />
-  return (
-    <div
-      className={cn(
-        'flex select-none gap-[3px]',
-        inline ? 'h-[18px] w-[170px] gap-0.5' : 'h-7 w-full',
-      )}
-      role="img"
-      aria-label={dayWords(days)}
-    >
-      {days.map((d) => (
-        <span
-          key={d.label}
-          data-tip-now=""
-          title={d.note === undefined ? d.label : `${d.label}: ${d.note}`}
-          className={cn(
-            'min-w-0 flex-1 rounded-[3px] transition-opacity duration-[120ms] hover:opacity-75 motion-reduce:transition-none',
-            d.state === 'ok' && 'bg-chart-1',
-            d.state === 'warn' && 'bg-warning',
-            d.state === 'bad' && 'bg-danger',
-            d.state === 'none' && 'bg-lifted',
-          )}
-        />
-      ))}
-    </div>
-  )
+  return <DotDays days={days} inline={inline} label={dayWords(days)} />
 }
 
 function dayWords(days: Day[]): string {

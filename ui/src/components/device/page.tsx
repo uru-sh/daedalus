@@ -7,7 +7,6 @@ import { cn } from '../../lib/cn'
 import type { NodeClaudeData } from '../../lib/dashboard/node-claude'
 import type { NodeSystemData } from '../../lib/dashboard/node-system'
 import type { DevicePart, DeviceTab } from '../../lib/devices'
-import { since } from '../../lib/format'
 import { appleModel } from '../../lib/hardware/apple'
 import { BETWEEN } from '../../look/computers/bits'
 import {
@@ -17,12 +16,8 @@ import {
   TryAgain,
 } from '../../look/computers/head'
 import { LookOverview } from '../../look/computers/overview'
-import { either, LOOK } from '../../look/on'
 import { later } from '../later'
-import { PageHead } from '../page'
-import { Inside, WayUp } from '../place-head'
 import type { At } from '../shell/open'
-import { Bar } from '../skeleton'
 import { OwnHomeHere } from '../this-computer/home'
 import { JoinForm } from '../this-computer/join'
 import { LogTab } from '../this-computer/log'
@@ -30,15 +25,12 @@ import { Said } from '../this-computer/said'
 import { type Here, useComputer } from '../this-computer/use-computer'
 import { keepsHome, linkWords, phoneWords } from '../this-computer/words'
 import { Button } from '../ui/button'
-import { Dot } from '../viz'
 import { Nothing } from './kit'
 import { factsOf, LightPage, systemOf } from './light'
-import { Overview } from './overview'
 import { OwnPhone, useThisPhone } from './own-phone'
-import { DevicePhoto } from './photo'
 import { Settings } from './settings'
 import { Leave, OnlyHere, WhenWrong } from './settings-here'
-import { ENDED, liveData, type Standing, specs, standing, type View } from './view'
+import { ENDED, liveData, type Standing, specs, type View } from './view'
 import { Parts, Subjects } from './waiting'
 
 const Work = later(() => import('./work'), 'Work', <Subjects of={[4, 5]} />)
@@ -48,8 +40,7 @@ const Setup = later(() => import('./setup'), 'Setup', <Subjects of={[5, 2, 3]} /
 // One device's page. The same parts whether the server says how it is or, on the device itself, its
 // own service does: then it is read live, stands without the server, and has what only it can do.
 
-const howItStands = either(standing, lookStanding)
-const First = either(Overview, LookOverview)
+const howItStands = lookStanding
 
 type Shown = { tab: DeviceTab; part: DevicePart; askSantree: boolean }
 
@@ -68,67 +59,9 @@ type FrameProps = {
   children: ReactNode
 }
 
-export const Frame = either(OldFrame, ({ photo, facts: _, ...rest }: FrameProps) => (
+export const Frame = ({ photo, facts: _, ...rest }: FrameProps) => (
   <LookFrame {...rest} {...(photo === undefined ? {} : { shape: photo })} />
-))
-
-function OldFrame({ at, state, facts = [], photo, aside, children }: FrameProps) {
-  const first = at.tab === 'overview'
-  const how =
-    state === null ? (
-      <span aria-busy="true" className="flex flex-col gap-1">
-        <span className="flex h-6 items-center">
-          <Bar w="9rem" />
-        </span>
-        <span className="flex h-6 items-center">
-          <Bar w="16rem" />
-        </span>
-      </span>
-    ) : (
-      <span className="flex flex-col gap-1">
-        <span className="flex items-center gap-2.5 text-state text-foreground">
-          <Dot state={state.dot} />
-          {state.words}
-        </span>
-        {state.sub !== undefined && <span className="text-ui">{state.sub}</span>}
-        {facts.length > 0 && <span className="text-body">{facts.join(', ')}</span>}
-      </span>
-    )
-  return (
-    <>
-      <WayUp at={at} />
-      {first ? (
-        <div className="mb-10 flex items-center justify-between gap-10 max-rail:mb-8 max-rail:flex-col max-rail:items-stretch max-rail:gap-6">
-          <div className="min-w-0 [&>*:last-child]:mb-0">
-            <PageHead title={at.name}>{how}</PageHead>
-            {aside !== undefined && <div className="mt-5 flex flex-wrap gap-2">{aside}</div>}
-          </div>
-          <DevicePhoto
-            os={at.os}
-            name={at.name}
-            {...photo}
-            className="h-44 w-[270px] flex-none max-rail:mx-auto max-rail:h-36 max-rail:w-[220px]"
-          />
-        </div>
-      ) : (
-        <PageHead title={TITLE[at.tab](at.os)} sub aside={aside}>
-          {undefined}
-        </PageHead>
-      )}
-      {children}
-      <Inside at={at} />
-    </>
-  )
-}
-
-const TITLE: Record<DeviceTab, (os: string) => string> = {
-  overview: () => '',
-  work: () => 'Work',
-  machine: () => 'Details',
-  software: (os) => (os === 'ipados' ? 'iPadOS' : 'iOS'),
-  log: () => 'Log',
-  settings: () => 'Settings',
-}
+)
 
 const photoFrom = (d: NodeSystemData) => ({
   form: d.telemetry?.machine.form ?? null,
@@ -174,7 +107,7 @@ export function FromServer({
       state={howItStands(v)}
       facts={specs(d.status, d.telemetry)}
       photo={photoFrom(d)}
-      {...(LOOK && d.node.away === 'no-answer' ? { aside: <TryAgain /> } : {})}
+      {...(d.node.away === 'no-answer' ? { aside: <TryAgain /> } : {})}
     >
       <Body v={v} tab={tab} part={part} askSantree={askSantree} />
     </Frame>
@@ -183,11 +116,7 @@ export function FromServer({
 
 function lightStanding({ node: n }: NodeSystemData): Standing {
   if (n.state !== 'approved') return ENDED
-  if (LOOK) return lookLight(n)
-  if (n.connected === null) return { dot: 'off', words: 'Nobody can say how it is now' }
-  return n.connected
-    ? { dot: 'ok', words: 'Open now' }
-    : { dot: 'off', words: `Last open ${since(n.lastSeenAgo)}` }
+  return lookLight(n)
 }
 
 function Body({ v, tab, part, askSantree }: Shown & { v: View }) {
@@ -206,7 +135,7 @@ function Body({ v, tab, part, askSantree }: Shown & { v: View }) {
     case 'log':
       return v.here === null ? null : <LogTab lines={v.here.log} />
     default:
-      return <First v={v} />
+      return <LookOverview v={v} />
   }
 }
 
@@ -246,13 +175,7 @@ function Computers({ here, name, os, server, claude, ...shown }: OwnProps & { he
     : c.device === null &&
       !c.controller &&
       tab === 'overview' && (
-        <section
-          className={either(
-            'mb-10 max-w-[34rem] rounded-2xl bg-raised p-5',
-            cn('mb-10 max-w-[34rem]', BETWEEN),
-          )}
-          data-place="device/let in"
-        >
+        <section className={cn('mb-10 max-w-[34rem]', BETWEEN)} data-place="device/let in">
           <h2 className="m-0 mb-1 text-detail">See your home here</h2>
           <p className="m-0 mb-4 text-ui text-muted-foreground">
             Until you sign in, this app shows only this computer. Sign in once, in the browser, and

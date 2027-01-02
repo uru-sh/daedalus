@@ -3,7 +3,7 @@ import { runs } from '../lib/marks'
 import { ownPicture } from '../lib/own-pictures'
 import { AppPicture, firstOf, hasPicture, hasSmall, SmallPicture, type Whose } from './dots'
 
-// Where a page shows a service's mark, the new look shows our drawing of it, or the first letter of
+// Where a page shows a service's mark, it shows our drawing of it, or the first letter of
 // its name. Dots stand at 32 or 64 px, and from 20 the small one: any smaller place gets the letter.
 
 /** The picture a module's app goes by: `tv` runs Jellyfin. */

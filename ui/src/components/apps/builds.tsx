@@ -1,17 +1,9 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
-import type { Detection } from '../../lib/build-detect'
-import {
-  type BuildSummary,
-  buildDurationMs,
-  detectionParts,
-  isOpenBuild,
-  sha7,
-} from '../../lib/build-display'
+import { type BuildSummary, buildDurationMs, isOpenBuild, sha7 } from '../../lib/build-display'
 import type { BuildState } from '../../lib/builds'
 import { cn } from '../../lib/cn'
 import { ms } from '../../lib/format'
-import { either } from '../../look/on'
 import { Is } from '../../look/shapes'
 import { buildNowFn } from '../../server/builds'
 import { Ago } from '../ago'
@@ -32,17 +24,12 @@ import {
 } from '../table'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
-import { Chip } from '../viz'
 import { askedBy, buildDot, buildSays, buildTo } from './build-words'
 import { CommitTitle } from './commit-title'
 
 /** What changed · how it went · commit · who asked · took · when. */
 const GRID = cn(
-  'grid items-center gap-x-6',
-  either(
-    'grid-cols-[minmax(0,1fr)_5.5rem_5rem_7rem_4rem_6rem]',
-    'grid-cols-[minmax(0,1fr)_5.5rem_5rem_7rem_6rem_6rem]',
-  ),
+  'grid items-center gap-x-6 grid-cols-[minmax(0,1fr)_5.5rem_5rem_7rem_6rem_6rem]',
   '@max-[56rem]/table:grid-cols-[minmax(0,1fr)_5.5rem_6rem]',
   '@max-[34rem]/table:grid-cols-[minmax(0,1fr)_5.5rem]',
 )
@@ -80,7 +67,7 @@ export function BuildsTable({
     <>
       {failed.length > 0 && (
         <Segmented
-          className={either('mb-3 first:-mt-5', 'mb-3')}
+          className="mb-3"
           value={only}
           onChange={setOnly}
           label="Which builds"
@@ -188,40 +175,6 @@ export function BuildNowButton({
         {busy ? 'Starting' : label}
       </Button>
     </span>
-  )
-}
-
-type OverviewBuild = {
-  summary: BuildSummary
-  detection: Detection | null
-  warningCount: number
-}
-
-/** "Railpack, Node 24.18.1 (.tool-versions), pnpm 11.18.0, TanStack Start". */
-export function DetectionLine({ app, build }: { app: string; build: OverviewBuild }) {
-  return (
-    <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-muted-foreground">
-      {detectionParts(build.summary.resolvedStrategy, build.detection).map((p) => (
-        <li key={p.text} className="min-w-0 [overflow-wrap:anywhere]">
-          {p.code === true ? (
-            <>
-              Starts with <code>{p.text}</code>
-            </>
-          ) : (
-            p.text
-          )}
-        </li>
-      ))}
-      {build.warningCount > 0 && (
-        <li>
-          <Link {...buildTo(app, build.summary.id)}>
-            <Chip tone="warn">
-              {build.warningCount} {build.warningCount === 1 ? 'warning' : 'warnings'}
-            </Chip>
-          </Link>
-        </li>
-      )}
-    </ul>
   )
 }
 

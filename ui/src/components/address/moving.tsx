@@ -1,7 +1,7 @@
 import type { AddressJob } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
+import { AskButton } from '../../look/sure'
 import { copyFn } from '../../server/address'
-import { SureButton } from '../sure-button'
 import { Button } from '../ui/button'
 import { Check } from '../ui/signs'
 import { useAction } from '../use-action'
@@ -81,7 +81,7 @@ export function FirstHome({ names, load }: { names: string[]; load: Has['load'] 
         <Button disabled={busy} onClick={() => say(true)}>
           {busy && what === 'lives' ? 'One moment' : 'It still runs'}
         </Button>
-        <SureButton
+        <AskButton
           label="It is gone"
           working="One moment"
           size="default"

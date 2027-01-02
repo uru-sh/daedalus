@@ -1,20 +1,11 @@
 import { useState } from 'react'
 import type { BuildCommit } from '../../lib/build-display'
 import { cn } from '../../lib/cn'
-import { LOOK } from '../../look/on'
 import { OutIcon } from '../out-icon'
 import { CELL_MONO, TABLE, TABLE_ROW_DENSE, TableMore } from '../table'
 import { Section } from '../viz'
 
 const FOLDED = 8
-
-/** What the build was of: the rest of its message, and the files it changed. */
-export const CommitSays = ({ commit, compare }: { commit: BuildCommit; compare: string }) => (
-  <>
-    <CommitWords commit={commit} />
-    <CommitFiles commit={commit} compare={compare} />
-  </>
-)
 
 /** The rest of its message, under the line that is the title. */
 export function CommitWords({ commit }: { commit: BuildCommit }) {
@@ -53,7 +44,7 @@ export function CommitFiles({ commit, compare }: { commit: BuildCommit; compare:
         </span>
       }
     >
-      <ul className={cn(TABLE, LOOK && 'border-line border-t')} aria-label="Changed files">
+      <ul className={cn(TABLE, 'border-line border-t')} aria-label="Changed files">
         {(all ? files : files.slice(0, FOLDED)).map((f) => (
           <li
             key={f.path}

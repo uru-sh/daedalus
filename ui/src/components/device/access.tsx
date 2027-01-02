@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { type Person, people, post, session } from '../../lib/browser-sign-in'
 import { client } from '../../lib/client'
-import { cn } from '../../lib/cn'
 import { isRecord } from '../../lib/is-record'
 import {
   LEVEL_OPTIONS,
@@ -10,7 +9,6 @@ import {
   type Phones as PhoneList,
   phones,
 } from '../../lib/phones'
-import { either } from '../../look/on'
 import { escOut, useEsc } from '../esc'
 import { HAS_SESSION, InBrowser } from '../in-browser'
 import { usePoll } from '../poll'
@@ -166,10 +164,7 @@ export function AccessRows({
         below={
           raising && (
             <form
-              className={cn(
-                'mt-3 flex flex-col items-start gap-2',
-                either('rounded-xl bg-raised p-4', 'border-line border-t pt-3.5'),
-              )}
+              className="mt-3 flex flex-col items-start gap-2 border-line border-t pt-3.5"
               onKeyDown={escOut(drop)}
               onSubmit={(e) => {
                 e.preventDefault()

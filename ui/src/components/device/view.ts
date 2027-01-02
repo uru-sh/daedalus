@@ -5,7 +5,6 @@ import type { NodeSystemData } from '../../lib/dashboard/node-system'
 import type { DevicePart, DeviceTab } from '../../lib/devices'
 import { bytes, cpuName, since } from '../../lib/format'
 import type { NodeRow } from '../../lib/repo/nodes'
-import { either } from '../../look/on'
 import type { Here } from '../this-computer/use-computer'
 import type { DotState } from '../viz'
 
@@ -102,10 +101,7 @@ export function stopped(services: readonly { name: string; display: string | nul
   const first = services[0]?.display ?? services[0]?.name ?? 'A program'
   const more = services.length - 1
   if (more <= 0) return `${first} has stopped`
-  return either(
-    `${String(services.length)} programs have stopped`,
-    `${first} and ${more === 1 ? 'one' : String(more)} more have stopped`,
-  )
+  return `${first} and ${more === 1 ? 'one' : String(more)} more have stopped`
 }
 
 /** What its apps need: all of them, or one whose files are on a disk that is away. */

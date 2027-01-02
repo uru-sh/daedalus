@@ -1,9 +1,6 @@
-import { OutIcon } from '@daedalus/ui/components/out-icon'
 import { Changelog } from '@daedalus/ui/components/release-notes'
 import { LinkRow, Open, ServiceHead, verdictOf } from '@daedalus/ui/components/service-head'
 import { SignInCheck } from '@daedalus/ui/components/settings/sign-in-check'
-import { Button } from '@daedalus/ui/components/ui/button'
-import { LOOK } from '@daedalus/ui/look/on'
 import type { IdpData } from '@daedalus/ui/modules/home/data/signin'
 import { AppsSection } from './idp-apps'
 import { DeclaredSection, LogsSection, SigningInSection } from './idp-boards'
@@ -41,15 +38,7 @@ export default function IdpView({ data: d }: { data: IdpData }) {
         ]}
         lede="One passkey opens every app for the day. There is no password to guess or steal."
         actions={
-          LOOK ? (
-            <Open name="Pocket ID" href={d.url} />
-          ) : (
-            <Button asChild size="sm" variant="outline">
-              <a href={d.url} target="_blank" rel="noreferrer">
-                Open Pocket ID <OutIcon />
-              </a>
-            </Button>
-          )
+          <Open name="Pocket ID" href={d.url} />
         }
       />
       <LinkRow

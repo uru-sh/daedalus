@@ -10,7 +10,7 @@ export default defineConfig({
   // @daedalus/ui/*, the name a module page imports the shell by (tsconfig.json).
   resolve: { tsconfigPaths: true },
   define: {
-    __MARKS__: JSON.stringify(readdirSync('public').filter((f) => f.startsWith('icon-'))),
+    __MARKS__: JSON.stringify(readdirSync('public').filter((f) => f.match(/^icon-\D/))),
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],

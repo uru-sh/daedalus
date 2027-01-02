@@ -145,10 +145,10 @@ test('the phone, the desktop window and the page that loads have the colours of 
   // What is seen before a page has loaded, in each of its windows.
   const window = read('agent/app/src/look.rs').match(/PAPER: \[u32; 2\] = \[0x(\w{6}), 0x(\w{6})\]/)
   assert.deepEqual(window?.slice(1).map((c) => `#${c}`), token('paper'))
-  const page = read('controller-web/new/head.html')
+  const page = read('controller-web/index.html')
   for (const c of token('paper')) assert.ok(page.includes(`background:${c}`), c)
   assert.deepEqual(
-    JSON.parse(read('controller-web/new/manifest.webmanifest')).background_color,
+    JSON.parse(read('ui/public/manifest.webmanifest')).background_color,
     token('paper')[0],
   )
 })

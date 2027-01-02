@@ -5,21 +5,19 @@
 
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ARM_MS, ArmedConfirm, RESTART, RESTART_STATE } from '../../../../components/armed-confirm'
+import { RESTART, RESTART_STATE } from '../../../../components/armed-confirm'
 import { usePoll } from '../../../../components/poll'
 import { ReleaseNotes, UpgradeChain } from '../../../../components/release-notes'
 import { Toggle } from '../../../../components/slider'
 import { EMPTY, MONO } from '../../../../components/tokens'
 import { Button } from '../../../../components/ui/button'
 import { useAction } from '../../../../components/use-action'
-import { useArmed } from '../../../../components/use-armed'
 import { asleepSays, useVerbRequest, wentWrong } from '../../../../components/verb-request'
 import type { LifecyclePhase } from '../../../../host/controller/generated'
 import { cn } from '../../../../lib/cn'
 import { errorText } from '../../../../lib/redact'
 import { useShown } from '../../../../lib/shown'
 import { Ask } from '../../../../look/ask'
-import { LOOK } from '../../../../look/on'
 import {
   fetchProviderActionFn,
   fetchProviderNotesFn,
@@ -136,7 +134,6 @@ function AlwaysOn({ m }: { m: ProviderMachine }) {
 
 /** Install, or move to the newest release: armed, with the notes one click away. */
 function InstallControl({ m }: { m: ProviderMachine }) {
-  const [armed, arm, disarm] = useArmed(ARM_MS)
   const [asking, setAsking] = useState(false)
   const { busy, outcome, start } = useLifecycle(m, INSTALL_WITHIN_MS)
   const latest = m.update?.latest ?? null
@@ -167,7 +164,6 @@ function InstallControl({ m }: { m: ProviderMachine }) {
     ? `It stops for a minute or two and its models with it. If the new version does not answer, ${m.version ?? 'the one it has'} comes back.`
     : `Takes v${latest} from GitHub, installs it on that computer and starts it.`
   const go = () => {
-    disarm()
     start(() => installProviderFn({ data: { machine: m.machine, version: latest } }))
   }
 
@@ -187,43 +183,26 @@ function InstallControl({ m }: { m: ProviderMachine }) {
         </p>
       )}
       {asleep !== null && <p className={RESTART_STATE}>{asleep}</p>}
-      {offer &&
-        (armed && !LOOK ? (
-          <ArmedConfirm
-            className="flex flex-col items-start gap-3"
-            variant="default"
-            cost={cost}
-            confirm={verb}
-            onConfirm={go}
-            onCancel={disarm}
-          />
-        ) : (
-          <span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={LOOK ? () => setAsking(true) : arm}
-            >
-              {verb}
-            </Button>
-          </span>
-        ))}
-      {LOOK && (
-        <Ask
-          open={asking}
-          title={`${installed ? 'Update' : 'Install'} ${m.kindName} on ${m.name}?`}
-          act={installed ? 'Update' : 'Install'}
-          mild
-          onAct={() => {
-            setAsking(false)
-            go()
-          }}
-          onClose={() => setAsking(false)}
-        >
-          {cost}
-        </Ask>
+      {offer && (
+        <span>
+          <Button type="button" variant="outline" size="sm" onClick={() => setAsking(true)}>
+            {verb}
+          </Button>
+        </span>
       )}
+      <Ask
+        open={asking}
+        title={`${installed ? 'Update' : 'Install'} ${m.kindName} on ${m.name}?`}
+        act={installed ? 'Update' : 'Install'}
+        mild
+        onAct={() => {
+          setAsking(false)
+          go()
+        }}
+        onClose={() => setAsking(false)}
+      >
+        {cost}
+      </Ask>
     </div>
   )
 }

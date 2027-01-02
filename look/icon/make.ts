@@ -8,10 +8,10 @@ import { blank, type Image, ico, png, unico, unpng } from './image.ts'
 import { type State, TEMPLATE, tile } from './tray.ts'
 
 const root = new URL('../..', import.meta.url).pathname
-const PHONE = 'ios/Daedalus/New.xcassets'
-const WATCH = 'ios/DaedalusWatch/New.xcassets'
-const AGENT = 'agent/assets/new'
-const WEB = 'controller-web/new/public'
+const PHONE = 'ios/Daedalus/Assets.xcassets'
+const WATCH = 'ios/DaedalusWatch/Assets.xcassets'
+const AGENT = 'agent/assets'
+const WEB = 'ui/public'
 
 type File = Image | Image[] | string // a PNG, an .ico, a text
 

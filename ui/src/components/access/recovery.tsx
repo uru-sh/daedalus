@@ -1,7 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { type OneKey, post, type Recovery, recovery } from '../../lib/browser-sign-in'
 import { Small } from '../../look/face'
-import { either } from '../../look/on'
 import { DAY, LocalTime, Until } from '../ago'
 import { SettingRow } from '../settings/parts'
 import { Button } from '../ui/button'
@@ -64,21 +63,17 @@ export function RecoveryRows() {
         }
       >
         {has && (
-          <Button
-            size={either('default', 'sm')}
-            variant="destructive"
-            onClick={() => setAsk('revoke')}
-          >
+          <Button size="sm" variant="destructive" onClick={() => setAsk('revoke')}>
             Revoke
           </Button>
         )}
         {unknown && (
-          <Button size={either('default', 'sm')} variant="outline" onClick={() => setAsk('use')}>
+          <Button size="sm" variant="outline" onClick={() => setAsk('use')}>
             Tell them
           </Button>
         )}
         <Button
-          size={either('default', 'sm')}
+          size="sm"
           variant="outline"
           disabled={known === null}
           onClick={() => setAsk(has ? 'replace' : 'make')}
@@ -99,7 +94,7 @@ export function RecoveryRows() {
           }
         >
           <Button
-            size={either('default', 'sm')}
+            size="sm"
             variant="destructive"
             disabled={busy}
             onClick={() =>

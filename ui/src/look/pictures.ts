@@ -1,7 +1,7 @@
 import { DRAWN, files, last } from './dots'
 
 // Every picture in dots of an app and of an outside account, in one piece of their own that the pages load
-// before they draw (start.ts). No list names them: a picture is found by its file.
+// before they draw (controller-web/main.tsx). No list names them: a picture is found by its file.
 
 /** By the folder's name, or by the file's own where it is not `icon`. */
 const appOf = (path: string) =>

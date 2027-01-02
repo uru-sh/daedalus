@@ -3,8 +3,7 @@ import { useState } from 'react'
 import type { RotationInfo } from '../../../host/controller/generated'
 import { ROTATION_GRACE, ROTATION_GRACES, type RotationGrace } from '../../../lib/agent/policy'
 import { cn } from '../../../lib/cn'
-import { armedFor, Confirm } from '../../../look/computers/confirm'
-import { LOOK } from '../../../look/on'
+import { Confirm, UNTIL_ANSWERED } from '../../../look/computers/confirm'
 import { rotateControllerKeyFn } from '../../../server/nodes'
 import { Until } from '../../ago'
 import { useNow } from '../../poll'
@@ -18,7 +17,6 @@ import { useArmed, useOpener } from '../../use-armed'
 // before the list of who belongs is locked out once the old key ends, which is said before the click.
 
 /** Long enough to pick a grace and read the cost; disarms on its own after. */
-const ARM_MS = 60_000
 
 const GRACE_OPTIONS = ROTATION_GRACES.map((g) => ({ value: g, label: ROTATION_GRACE[g].label }))
 
@@ -56,7 +54,7 @@ export function RotationState({ r }: { r: RotationInfo }) {
 
 /** The button, and the step that says what happens before anything does. */
 export function RotateKey({ rotating }: { rotating: boolean }) {
-  const [armed, arm, disarm] = useArmed(armedFor(ARM_MS))
+  const [armed, arm, disarm] = useArmed(UNTIL_ANSWERED)
   const [grace, setGrace] = useState<RotationGrace>('7d')
   const { run, busy, error } = useAction()
   const button = useOpener(armed || busy)
@@ -71,7 +69,6 @@ export function RotateKey({ rotating }: { rotating: boolean }) {
 
   const ask = armed && (
     <Confirm
-      ms={ARM_MS}
       className={cn(INSET, 'basis-full')}
       costClassName={NOTE_SHOWN}
       noteClassName={ASIDE}
@@ -96,8 +93,6 @@ export function RotateKey({ rotating }: { rotating: boolean }) {
       </Line>
     </Confirm>
   )
-
-  if (ask !== false && !LOOK) return ask
   return (
     <div className="flex flex-col gap-2">
       <div>

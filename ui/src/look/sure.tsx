@@ -4,7 +4,7 @@ import { Ask } from './ask'
 
 type Look = NonNullable<Parameters<typeof buttonVariants>[0]>
 
-/** A button that asks in a dialog before it does it (components/sure-button.tsx says of each prop). */
+/** A button that asks in a dialog before it does it. */
 export function AskButton({
   label,
   working,
@@ -18,8 +18,11 @@ export function AskButton({
   title,
   children,
 }: {
+  /** The verb, on both presses. */
   label: string
+  /** The verb while it is done: "Removing". */
   working: string
+  /** What it costs, where the row does not say it. */
   ask?: ReactNode
   busy?: boolean
   disabled?: boolean
@@ -28,6 +31,7 @@ export function AskButton({
   size?: Look['size']
   className?: string
   title?: string
+  /** The buttons beside it. */
   children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)

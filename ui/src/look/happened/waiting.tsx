@@ -17,7 +17,7 @@ import { useActivity, useWaiting } from '../reads'
 import { Line, Lines, Nothing, ROW, ROWS, Two, Words } from './bits'
 import { dateOf, left } from './words'
 
-// Waiting in the new look: what needs a yes, by how soon, each with the one place to give it. Beside
+// Waiting: what needs a yes, by how soon, each with the one place to give it. Beside
 // it what needs none: what renews alone, and what somebody said yes to last.
 
 const TITLE: Partial<Record<string, string>> = { 'Next restart': 'At the next restart' }

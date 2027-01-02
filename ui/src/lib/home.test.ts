@@ -10,7 +10,6 @@ import {
   lineOf,
   ownerTo,
   pageOfModule,
-  placeDots,
   told,
   whenOf,
 } from './home'
@@ -59,25 +58,6 @@ describe('where a thing is looked at', () => {
       to: '/logs',
       search: { find: 'a.service' },
     })
-  })
-})
-
-describe('the bar’s dots', () => {
-  it('mark Home and the place, the worst of each', () => {
-    const v = verdict([
-      concern({ kind: 'disk', name: 'disk' }),
-      concern({ kind: 'job', name: 'job', status: 'down' }),
-      concern({ name: 'demo', owner: own('demo') }),
-    ])
-    expect(placeDots(v, MODULES)).toEqual({
-      home: { tone: 'bad', label: 'job: It is slow.' },
-      computers: { tone: 'bad', label: 'job: It is slow.' },
-      apps: { tone: 'warn', label: 'demo: It is slow.' },
-    })
-  })
-  it('are none when all is well or nothing is known', () => {
-    expect(placeDots(verdict([]), MODULES)).toEqual({})
-    expect(placeDots(null, MODULES)).toEqual({})
   })
 })
 

@@ -5,7 +5,6 @@ import { client } from '../../lib/client'
 import type { ReservedLabels } from '../../lib/hostname'
 import { controlPlaneLabelError } from '../../lib/site-fields'
 import { groupZones, zoneName } from '../../lib/timezones'
-import { either, LOOK } from '../../look/on'
 import { saveSiteEditFn } from '../../server/site'
 import { REPORT_IS, SaveReport } from '../save-report'
 import { Button } from '../ui/button'
@@ -40,11 +39,11 @@ export function General({
       .sort((a, b) => a.label.localeCompare(b.label)),
   }))
   return (
-    <div className={either('flex flex-col gap-11', 'flex flex-col gap-10')}>
+    <div className="flex flex-col gap-10">
       <SiteUnwritten edit={edit} />
       <div data-place="settings/general#Identity">
         {/* A phone lists the other pages above this one. */}
-        {!LOOK && <h2 className="m-0 mb-1 hidden text-section max-rail:block">General</h2>}
+
         <div>
           <SettingRow
             name="Name of your home"

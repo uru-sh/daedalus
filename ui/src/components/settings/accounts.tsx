@@ -4,20 +4,18 @@ import type { SiteEdit } from '../../core/site'
 import type { Accounts as AccountsData, EndingList } from '../../lib/operation-types'
 import { useSettled } from '../../lib/settled'
 import { AccountMark } from '../../look/mark'
-import { either, LOOK } from '../../look/on'
 import { Values } from '../../look/settings/parts'
 import { Ago } from '../ago'
-import { PLATFORM_ICONS } from '../apps/platform-icons'
 import { SidePanel } from '../parts/panel'
 import { Button } from '../ui/button'
-import { Facts, Section } from '../viz'
+import { Section } from '../viz'
 import { TokenState, usersOf } from './account-bits'
 import { Ends, endOf } from './account-dates'
 import { CloudflarePanel } from './cloudflare'
 import { APP_STATE, type GithubAppProps, GithubPanel } from './github-app'
 import { MailPanel, mailState } from './mail'
 import { MaybeAwait } from './maybe-await'
-import { Letter, OpenRow, StateWord } from './parts'
+import { DotsRow, StateWord } from './parts'
 import { ExtLink, NOTE_SHOWN, Pending, SECTIONS } from './shared'
 import { PanelFacts } from './side-panel'
 import { SiteUnwritten } from './site-fields'
@@ -30,27 +28,12 @@ import { VercelPanel } from './vercel'
 
 export type { GithubAppProps }
 
-const VERCEL = either(vercelTile, (size: number) => <AccountMark id="vercel" size={size} />)
-
-function vercelTile(size: number) {
-  return (
-    <span
-      className="grid flex-none place-items-center rounded-[23%] bg-white text-[#000] shadow-[inset_0_0_0_1px_var(--rim)] dark:brightness-90"
-      style={{ width: size, height: size }}
-    >
-      {PLATFORM_ICONS.Vercel}
-    </span>
-  )
-}
+const VERCEL = (size: number) => <AccountMark id="vercel" size={size} />
 
 /** An account outside: its picture, or the first letter of its name where nobody drew one. */
-const faceOf = either(
-  (_id: string, name: string, size: number) => <Letter name={name} size={size} />,
-  (id: string, name: string, size: number) => <AccountMark id={id} name={name} size={size} />,
+const faceOf = (id: string, name: string, size: number) => (
+  <AccountMark id={id} name={name} size={size} />
 )
-
-/** A word for the row in the new look, where a sentence ends as one. */
-const says = (old: string, next: string) => either(old, next)
 
 const NONE: Promise<EndingList | null> = Promise.resolve(null)
 
@@ -87,9 +70,9 @@ export function Accounts({
     open: open === id,
     onOpen: () => onOpen(open === id ? null : id),
   })
-  /** How it is, and in the new look first of all that its key ends soon. */
+  /** How it is, and first of all that its key ends soon. */
   const how = (id: string, state: ReactNode) => {
-    const end = LOOK ? endOf(ends ?? null, id) : null
+    const end = endOf(ends ?? null, id)
     if (end === null) return { state }
     return {
       state: <span className="whitespace-nowrap text-foreground">{end}</span>,
@@ -108,20 +91,17 @@ export function Accounts({
   const other = open !== null && others.includes(open) ? open : null
   return (
     <div className={SECTIONS}>
-      <div className={either('', '[&>[data-place]:nth-last-child(1_of_[data-place])]:border-b')}>
+      <div className={'[&>[data-place]:nth-last-child(1_of_[data-place])]:border-b'}>
         <SiteUnwritten edit={edit} />
-        <OpenRow
+        <DotsRow
           {...row('github')}
           place="settings/accounts#GitHub App"
           icon="/icon-github.svg"
           name="GitHub"
           detail={
             reads === undefined || reads === 0
-              ? says('Builds your apps', 'Builds your apps.')
-              : says(
-                  `Builds your apps, reads ${String(reads)} ${reads === 1 ? 'account' : 'accounts'}`,
-                  `Builds your apps, and reads ${String(reads)} ${reads === 1 ? 'account' : 'accounts'}.`,
-                )
+              ? 'Builds your apps.'
+              : `Builds your apps, and reads ${String(reads)} ${reads === 1 ? 'account' : 'accounts'}.`
           }
           {...how(
             'github',
@@ -132,15 +112,12 @@ export function Accounts({
             ),
           )}
         />
-        <OpenRow
+        <DotsRow
           {...row('cloudflare')}
           place="settings/accounts#Cloudflare"
           icon="/icon-cloudflare.svg"
           name="Cloudflare"
-          detail={says(
-            'Your address, and the way in from outside',
-            'Your name on the internet, and the way in from outside.',
-          )}
+          detail={'Your name on the internet, and the way in from outside.'}
           {...how(
             'cloudflare',
             <TokenState
@@ -149,12 +126,12 @@ export function Accounts({
             />,
           )}
         />
-        <OpenRow
+        <DotsRow
           {...row('vercel')}
           place="settings/accounts#Vercel"
           face={VERCEL(32)}
           name="Vercel"
-          detail={says('Shows the sites you have there', 'Shows the sites you have there.')}
+          detail={'Shows the sites you have there.'}
           {...how(
             'vercel',
             <TokenState
@@ -163,22 +140,22 @@ export function Accounts({
             />,
           )}
         />
-        <OpenRow
+        <DotsRow
           {...row('mail')}
           place="settings/accounts#Mail relay"
           icon="/icon-gmail.svg"
           name="Mail"
-          detail={says('Sends every alert, through Gmail', 'Sends every alert, through Gmail.')}
+          detail={'Sends every alert, through Gmail.'}
           state={mailState(status)}
         />
         {others.map((id) => (
-          <OpenRow
+          <DotsRow
             key={id}
             {...row(id)}
             place="settings/accounts#Other accounts"
             face={faceOf(id, accounts?.accounts[id]?.label ?? id, 32)}
             name={accounts?.accounts[id]?.label ?? id}
-            detail={either(usersOf(accounts, id), <>{usersOf(accounts, id)}.</>)}
+            detail={<>{usersOf(accounts, id)}.</>}
           />
         ))}
         {status !== null && (
@@ -198,7 +175,7 @@ export function Accounts({
       )}
 
       <Section title="At home" place="settings/accounts#On this box">
-        <Kept
+        <Values
           rows={[
             {
               k: 'Images are kept in',
@@ -261,8 +238,3 @@ export function Accounts({
     </div>
   )
 }
-
-const Kept = either(
-  ({ rows }: { rows: { k: string; v: ReactNode }[] }) => <Facts list rows={rows} />,
-  Values,
-)

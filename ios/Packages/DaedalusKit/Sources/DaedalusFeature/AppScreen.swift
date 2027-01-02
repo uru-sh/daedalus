@@ -21,26 +21,15 @@ struct AppScreen: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let trouble = guide.trouble, Look.isNew {
+                if let trouble = guide.trouble {
                     PlainPage(title: "\(app.name) does not open", text: trouble) {
                         Button("Try again") { Task { await open() } }
                             .buttonStyle(GoldButton())
                     }
-                } else if let trouble = guide.trouble {
-                    ContentUnavailableView {
-                        Label("\(app.name) does not open", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(trouble)
-                    } actions: {
-                        Button("Try again") { Task { await open() } }
-                            .buttonStyle(.borderedProminent)
-                    }
                 } else if let way, let node = box.pairing?.nodeID {
                     AppView(app: app, way: way, store: AppGuide.store(for: app, of: node), guide: guide)
-                } else if Look.isNew {
-                    WaitingWords(words: "Opening \(app.name)")
                 } else {
-                    ProgressView()
+                    WaitingWords(words: "Opening \(app.name)")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

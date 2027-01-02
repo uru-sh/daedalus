@@ -6,7 +6,6 @@ import { DASH } from '../lib/format'
 import { useSite } from '../lib/site-context'
 import { BEHIND, type Tone } from '../lib/tone'
 import { sameVersion } from '../lib/updates'
-import { either, LOOK } from '../look/on'
 import { IconTile } from './icon-tile'
 import { LinksPart, ServicePart, useFolds } from './parts'
 import { In, InHero, useOpens, usePart } from './service/parts'
@@ -87,25 +86,18 @@ export function ServiceHead({
       <p
         className={cn(
           'm-0 mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-ui',
-          either('-mt-7', '-mt-6'),
+          '-mt-6',
         )}
       >
-        {LOOK ? (
-          <>
-            {/* The list above it has the number already: here is only where it comes from. */}
-            <span className="tabular-nums [overflow-wrap:anywhere] group-has-[[data-version]]/changed:hidden">
-              {version ?? 'No number'}
-            </span>
-            {versionNote !== undefined && (
-              <span className="inline-block first-letter:uppercase">{versionNote}</span>
-            )}
-          </>
-        ) : (
-          <span className="tabular-nums [overflow-wrap:anywhere]">
+        <>
+          {/* The list above it has the number already: here is only where it comes from. */}
+          <span className="tabular-nums [overflow-wrap:anywhere] group-has-[[data-version]]/changed:hidden">
             {version ?? 'No number'}
-            {versionNote !== undefined && `, ${versionNote}`}
           </span>
-        )}
+          {versionNote !== undefined && (
+            <span className="inline-block first-letter:uppercase">{versionNote}</span>
+          )}
+        </>
         {verdict !== undefined && <VersionCompare verdict={verdict} rows={compare ?? []} />}
       </p>
     )
@@ -321,7 +313,7 @@ export function Open({ name, host, href }: { name: string; host?: string; href?:
     return (
       <Button asChild>
         <a href={to} target="_blank" rel="noreferrer">
-          {LOOK ? `Open ${name}` : 'Open'} {!LOOK && <ArrowUpRightIcon />}
+          {`Open ${name}`}
         </a>
       </Button>
     )
@@ -331,7 +323,6 @@ export function Open({ name, host, href }: { name: string; host?: string; href?:
     <Button asChild size="sm" variant="outline">
       <a href={to} target="_blank" rel="noreferrer">
         Open {name}
-        {!LOOK && <ArrowUpRightIcon />}
       </a>
     </Button>
   )

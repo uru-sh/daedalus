@@ -1,95 +1,60 @@
-/* The palette, the type and the measures: the only place one is written down.
+/* The names the pages use for colour, type and measure: the only place one is given its value.
 
-   The names are shadcn's where shadcn has one, so a palette (lib/theme.ts) is
-   a small map over them. The app's own:
+   The colours themselves, by day and by night, and the fonts are look/tokens.css, which the website
+   uses too; each name here takes one of them. The names are shadcn's where shadcn has one. Our own:
 
      --panel-2      bg-raised     fill: a button, a chip, a field at rest
      --raise        bg-lifted     the same under a pointer
      --press        bg-press      the same held down
      --bar-hover    bg-bar-hover  a line of the bar under a pointer
      --selected     bg-selected   the open item of the bar
-     --text-muted   text-subdued  second ink
      --faint        *-faint       marks and chevrons, never text
-     --brand-dim    *-primary-dim the focus ring
      --*-ink                      a verdict as words; the plain one is for marks */
 
-:root,
-[data-theme="light"] {
-  color-scheme: light;
+:root {
+  --sidebar: var(--paper);
+  --background: var(--paper);
+  --card: var(--paper);
+  --foreground: var(--ink);
+  --muted-foreground: var(--muted);
+  --faint: var(--muted);
+  --border: var(--line);
+  --input: var(--edge);
+  --panel-2: var(--pick);
+  --raise: var(--pick);
+  --press: var(--line);
+  --bar-hover: transparent;
+  --selected: var(--pick);
+  --scroll: var(--edge);
+  --primary: var(--gold);
+  --primary-foreground: var(--on-gold);
+  --success: var(--ink);
+  --warning: var(--bad);
+  --danger: var(--bad);
+  --off: var(--muted);
+  --warning-ink: var(--bad);
+  --danger-ink: var(--bad);
+  --danger-fill: var(--pick);
+  --chart-1: var(--gold);
+  --chart-2: var(--edge);
+  --ring: var(--ink);
+  --rim: var(--edge);
+  --veil: light-dark(rgb(27 25 22 / 34%), rgb(8 9 12 / 62%));
+  --overlay: transparent;
+  --knob: var(--paper);
+  --lifted-chip: var(--pick);
+  --float-shadow: 0 0 0 1px var(--edge);
 
-  --sidebar: #f0f0f1;
-  --background: #fdfdfd;
-  --card: #fff;
-  --foreground: #18181a;
-  --muted-foreground: #5f5f65;
-  --faint: #a2a2a8;
-  --border: #e9e9eb;
-  --input: #dadadd;
-  --panel-2: #f2f2f3;
-  --raise: #e8e8ea;
-  --press: #dfdfe2;
-  --bar-hover: #e8e8ea;
-  --selected: #e3e3e6;
-  --scroll: #cfcfd4;
-
-  --primary: #18181a;
-  --primary-foreground: #fff;
-
-  --success: #1f9d57;
-  --warning: #c47f00;
-  --danger: #d6323a;
-  --off: #b9b9be;
-  --warning-ink: #8a5a00;
-  --danger-ink: #b8242c;
-  --danger-fill: #fdeeee;
-
-  --chart-1: #8f8f95;
-  --chart-2: #c9c9cd;
-  --ring: #3b82f6;
-  --rim: rgb(0 0 0 / 8%);
-  --veil: rgb(20 20 22 / 28%);
-  --overlay: #000;
-  --knob: #fff;
-  --lifted-chip: #fff;
-  --float-shadow:
-    0 0 0 1px rgb(0 0 0 / 6%), 0 4px 12px rgb(0 0 0 / 5%), 0 20px 56px rgb(0 0 0 / 16%);
+  /* What is still coming, in its own shape: open dots, one in 6 px. */
+  --open: conic-gradient(from 270deg at 2px 2px, var(--edge) 90deg, transparent 0) 0 0 / 6px 6px;
+  font-variant-numeric: tabular-nums;
 }
-
-[data-theme="dark"] {
+/* The scheme is the server's choice, resolved onto the page (lib/scheme.ts). */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
   color-scheme: dark;
-
-  --sidebar: #141416;
-  --background: #1c1c1e;
-  --card: #242427;
-  --foreground: #f1f1f2;
-  --muted-foreground: #a3a3a9;
-  --faint: #6d6d74;
-  --border: #2c2c2f;
-  --input: #3b3b3f;
-  --panel-2: #2c2c30;
-  --raise: #37373c;
-  --press: #424248;
-  --bar-hover: #1f1f22;
-  --selected: #34343a;
-  --scroll: #46464c;
-
-  --primary: #f1f1f2;
-  --primary-foreground: #18181a;
-
-  --success: #3ec47a;
-  --warning: #e2a63a;
-  --danger: #ff6a6a;
-  --off: #5d5d64;
-  --warning-ink: #e9b75c;
-  --danger-ink: #ff8a8a;
-  --danger-fill: #3a2225;
-
-  --chart-1: #8a8a91;
-  --chart-2: #48484d;
-  --rim: rgb(255 255 255 / 10%);
-  --veil: rgb(0 0 0 / 50%);
-  --lifted-chip: #3c3c41;
-  --float-shadow: 0 0 0 1px #3b3b3f, 0 24px 64px rgb(0 0 0 / 55%);
 }
 
 /* The bar's width: the shell's first column, and what the apply bar and the
@@ -104,15 +69,24 @@
 :root {
   /* How everything that moves slows down. */
   --glide: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --bar: 236px;
+  --bar: 228px;
   --bar-folded: 72px;
   --sidebar-w: calc(var(--bar) + env(safe-area-inset-left));
   /* What covers the page's top: a phone's status bar, or a Mac's window
      buttons once the window is too narrow for the bar they stand in. */
   --inset-top: env(safe-area-inset-top);
+  /* The page's own edges. The picture on Home goes past them to the window's. */
+  --page-top: 36px;
+  --page-right: 48px;
+  --page-left: 36px;
 }
 :root[data-lights]:not([data-fullscreen]) {
   --bar-folded: 84px;
+}
+@media (width <= 1240px) {
+  :root {
+    --page-right: 32px;
+  }
 }
 @media (width < 45rem) {
   :root[data-lights]:not([data-fullscreen]) {
@@ -137,6 +111,11 @@
   :root[data-nav="collapsed"] {
     --sidebar-w: 0px;
   }
+  :root {
+    --page-top: 58px;
+    --page-right: 20px;
+    --page-left: 20px;
+  }
 }
 
 /* Not `inline`: a breakpoint is a constant of the build, and the type sizes
@@ -145,51 +124,58 @@
   /* Where the bar becomes the places at the bottom. */
   --breakpoint-rail: 45rem;
 
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 500;
+
   --text-axis: 0.75rem;
   --text-axis--line-height: 1rem;
   --text-note: 0.8125rem;
   --text-note--line-height: 1.125rem;
   --text-ui: 0.875rem;
   --text-ui--line-height: 1.25rem;
-  --text-body: 0.9375rem;
-  --text-body--line-height: 1.375rem;
-  --text-state: 1rem;
-  --text-state--line-height: 1.5rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-state: 0.9375rem;
+  --text-state--line-height: 1.375rem;
   --text-detail: 1.0625rem;
   --text-detail--line-height: 1.5rem;
-  --text-detail--letter-spacing: -0.008em;
-  --text-detail--font-weight: 700;
-  --text-section: 1.375rem;
-  --text-section--line-height: 1.75rem;
-  --text-section--letter-spacing: -0.012em;
-  --text-section--font-weight: 700;
-  --text-sub: 2.125rem;
-  --text-sub--line-height: 2.5rem;
-  --text-sub--letter-spacing: -0.008em;
-  --text-sub--font-weight: 800;
-  --text-title: 3rem;
-  --text-title--line-height: 3.25rem;
-  --text-title--letter-spacing: -0.018em;
-  --text-title--font-weight: 800;
+  --text-detail--letter-spacing: -0.01em;
+  --text-detail--font-weight: 500;
+  --text-section: 0.9375rem;
+  --text-section--line-height: 1.25rem;
+  --text-section--letter-spacing: -0.005em;
+  --text-section--font-weight: 500;
+  --text-sub: 2.75rem;
+  --text-sub--line-height: 3rem;
+  --text-sub--letter-spacing: -0.04em;
+  --text-sub--font-weight: 300;
+  --text-title: 2.75rem;
+  --text-title--line-height: 3rem;
+  --text-title--letter-spacing: -0.04em;
+  --text-title--font-weight: 300;
 
-  --radius-sm: 5px;
+  --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-lg: 9px;
-  --radius-xl: 12px;
-  --radius-2xl: 14px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
 }
 @media (width < 45rem) {
   :root {
-    --text-body: 1rem;
-    --text-sub: 2rem;
-    --text-sub--line-height: 2.375rem;
-    --text-title: 2.5rem;
-    --text-title--line-height: 2.75rem;
+    --text-ui: 0.9375rem;
+    --text-body: 0.9375rem;
+    --text-state: 1rem;
+    --text-section: 1.0625rem;
+    --text-section--line-height: 1.375rem;
+    --text-sub: 2.25rem;
+    --text-sub--line-height: 2.5rem;
+    --text-title: 2.25rem;
+    --text-title--line-height: 2.5rem;
   }
 }
 
-/* `inline`, so a utility reads the token and not its value of the build: a
-   palette set on <html> restyles the page live. */
+/* `inline`, so a utility reads the token and not its value of the build. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -233,7 +219,7 @@
   --color-surface-hover: var(--panel-2);
   --color-hairline: var(--border);
 
-  /* The new look's own (look/tokens.css): only what stands behind its switch names them. */
+  /* By the names of look/tokens.css. */
   --color-gold: var(--gold);
   --color-gold-over: var(--gold-over);
   --color-gold-down: var(--gold-down);
@@ -249,6 +235,6 @@
   --shadow-bad: inset 0 0 0 2px var(--bad);
   --shadow-pen: inset 0 0 0 2px var(--ink);
 
-  --font-sans: "Host Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
 }

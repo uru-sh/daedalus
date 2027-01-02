@@ -5,7 +5,6 @@ import { Check as CheckIcon } from '../../../../components/ui/signs'
 import { cn } from '../../../../lib/cn'
 import { num } from '../../../../lib/format'
 import type { SourceKind, SourceModel } from '../../../../lib/providers/sources'
-import { either } from '../../../../look/on'
 import { found } from './sources'
 
 // All of a source's models, or the ones that are pressed in its list.
@@ -66,7 +65,7 @@ export function ModelChoice({
             aria-label="Models"
             className={cn(
               'm-0 h-[17rem] list-none overflow-y-auto overscroll-contain p-0 max-rail:h-[40dvh]',
-              either('-mx-2', 'border-line border-y'),
+              'border-line border-y',
             )}
           >
             {hits.slice(0, DRAWN).map((m) => (
@@ -107,10 +106,7 @@ function ModelLine({
       role="checkbox"
       aria-checked={on}
       onClick={onPress}
-      className={either(
-        'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-2 py-1 text-left transition-colors duration-[120ms] hover:bg-raised active:bg-press',
-        'flex min-h-11 w-full cursor-pointer items-center gap-3 border-0 border-line border-b bg-transparent px-1 py-1 text-left -outline-offset-2 hover:bg-pick',
-      )}
+      className="flex min-h-11 w-full cursor-pointer items-center gap-3 border-0 border-line border-b bg-transparent px-1 py-1 text-left -outline-offset-2 hover:bg-pick"
     >
       <span
         aria-hidden="true"

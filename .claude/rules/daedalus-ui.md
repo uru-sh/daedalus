@@ -19,8 +19,8 @@ data flow and architecture map are in `daedalus-app.md`.
 - `src/app.css` — the only one the document links. Declares the
   cascade layers and imports the other two. Read its header before
   changing anything about ordering.
-- `src/theme.css` — every colour in the app, once. shadcn token names
-  in OKLCH, plus `--success`/`--warning`/`--danger`/`--info`, plus the
+- `src/theme.css` — every colour name of the app, once, with its value from
+  `look/tokens.css`: shadcn's names, plus `--success`/`--warning`/`--danger`/`--info`, plus the
   app's own five surfaces and inks (`bg-raised`, `bg-lifted`,
   `border-subtle`, `text-subdued`, `*-primary-dim`; its header says which
   is which).
@@ -77,16 +77,10 @@ checks). What a component looks like:
    (`BOARD`, `STAT_STRIP`, `TABLE`…) rather than approximating it,
    so nothing reflows when data lands.
 
-## The new look, behind its switch
+## A page's parts
 
-`?look=new` turns it on in one browser, `?look=old` off (`src/look/on.ts`). It is off for everybody until
-card 16.10, and **off, every picture stays the same**.
-
-- What changes goes through `either(old, next)` or `LOOK`, never through a colour mode or a class on `html`.
-  On 16.10 `either(old, next)` becomes `next` and the old half goes.
-- In `cn(…)` the last one wins: `either(…)` comes after the classes both looks share. A `m-0` after it took an `-mt-7` away.
-- Colours, type and the dots are in `look/` (its `AGENTS.md`); `src/look/look.css` gives every name of
-  `theme.css` its new value. A component that uses the names needs nothing.
+- Colours, type and the dots are in `look/` (its `AGENTS.md`); `src/theme.css` gives Tailwind its names from
+  `look/tokens.css`, and `src/look/look.css` holds the few rules that win over a utility.
 - A page is made of `Part` with `LINES` (`src/look/part.tsx`); a list is lines, not boxes. A question that
   cannot be undone is `Ask`, never a second press in the same place.
 - Pictures: `Icon` (20 px, the menu's), `Mark` (from 20 px the small drawing, from 32 the large one, never
@@ -100,9 +94,9 @@ card 16.10, and **off, every picture stays the same**.
   place `PlaceHead`; how many apps run is `tally(everyApp())` (`src/look/running.ts`) and nothing counts them again; a small sign
   (arrow, cross, pencil, lock) comes from `src/components/ui/signs.tsx`, never from lucide; a second row of tabs is `TabBar`
   with `under`; a wrong address is `MissingPage`, a page that broke `FailedPage` (`src/look/failed.tsx`).
-- `src/look/pictures.ts` holds every picture in dots. `src/look/start.ts` loads it, only with the switch on: never import it
-  from a page, or everybody pays for it. A test that needs a picture imports it.
-- `ExplainToggle` in the new look covers the word it stands beside: put it inside a `relative` box, or it covers the page.
+- `src/look/pictures.ts` holds every picture in dots. `main.tsx` loads it once, in a piece of its own, before
+  the first page is drawn: never import it from a page. A test that needs a picture imports it.
+- `ExplainToggle` covers the word it stands beside: put it inside a `relative` box, or it covers the page.
 
 ## The look
 
@@ -122,7 +116,7 @@ its last section, "Rules the review added", wins. In short:
   the way up over it. They come from the map, so a route draws `PlaceHead`
   or `ThingHead` (`components/place-head.tsx`) and no `h1` of its own.
 - **Type** is the scale in `theme.css` (`text-axis note ui body state` and
-  the titles), Host Grotesk, and Geist Mono for names, commits and logs.
+  the titles), Geist, and Geist Mono for names, commits and logs.
   Nothing under 12.
 - **Phone** is under 45rem (`max-rail:`); 45 to 62.5rem folds the bar. What
   a finger presses answers over 44.
@@ -169,7 +163,7 @@ colour on a component that does NOT take a tone is fine as a utility.
 
 ## Colour rules
 
-- **Never write a hex, `rgb()` or `oklch()` outside `theme.css`.** If
+- **Never write a hex, `rgb()` or `oklch()` outside `look/tokens.css`.** If
   a component needs a colour the tokens do not have, the answer is a
   new token, not a literal.
 - **Never use Tailwind's built-in palette** (`text-gray-400`,
@@ -185,8 +179,8 @@ colour on a component that does NOT take a tone is fine as a utility.
 
 ## Icons
 
-`lucide-react` is the set: 16 in a row or a button, 24 in the phone bar.
-There is no icon set of our own; an app's or a brand's mark is its `Brand`.
+`Icon` (`src/look/dots.tsx`) is the menu's set, 20 px; the small signs are in `src/components/ui/signs.tsx`.
+An app's picture is `Mark`, an account's `AccountMark`.
 
 ## Verifying a restyle
 

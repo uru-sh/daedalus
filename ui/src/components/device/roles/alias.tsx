@@ -13,7 +13,6 @@ import {
 } from '../../../lib/modules/features'
 import type { AliasView, Placement, Target } from '../../../lib/operation-types'
 import { Ask } from '../../../look/ask'
-import { either, LOOK } from '../../../look/on'
 import { withdrawPlacementFn } from '../../../server/placement'
 import { Ago } from '../../ago'
 import { useEsc } from '../../esc'
@@ -53,7 +52,7 @@ export function AliasRow({
   switches: ModuleSwitch[]
   names: Map<string, string>
 }) {
-  const { run, busy, error } = useAction()
+  const { run, error } = useAction()
   const give = useAssign(view)
   const [open, setOpen] = useState(false)
   const [asked, setAsked] = useState<Target | 'withdraw' | null>(null)
@@ -158,12 +157,7 @@ export function AliasRow({
         </Button>
       </div>
       {open && (
-        <div
-          className={either(
-            'mt-3 rounded-xl bg-raised px-4 py-1.5',
-            'mt-3 border-line border-t pt-1.5 pl-6 max-rail:pl-0',
-          )}
-        >
+        <div className="mt-3 border-line border-t pt-1.5 pl-6 max-rail:pl-0">
           {several ? (
             <Computers view={view} words={(t) => targetWords(t, names)} />
           ) : (
@@ -243,41 +237,21 @@ export function AliasRow({
               </Button>
             </div>
           )}
-          {LOOK && (
-            <Ask
-              open={asked !== null}
-              title={
-                asked === 'withdraw'
-                  ? `Stop answering for ${view.alias}?`
-                  : `Use this for ${view.alias}?`
-              }
-              act={asked === 'withdraw' ? 'Stop answering' : 'Use this'}
-              mild={asked !== 'withdraw'}
-              onAct={answer}
-              onClose={() => setAsked(null)}
-            >
-              {cost}
-            </Ask>
-          )}
-          {asked !== null && !LOOK && (
-            <div className="flex flex-col gap-3 pt-2 pb-2.5 text-body">
-              <span>{cost}</span>
-              <div className="flex gap-2">
-                <Button size="sm" disabled={busy || give.busy} onClick={answer}>
-                  {asked === 'withdraw'
-                    ? busy
-                      ? 'Stopping'
-                      : 'Stop answering'
-                    : give.busy
-                      ? 'Moving it'
-                      : 'Use this'}
-                </Button>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          )}
+          <Ask
+            open={asked !== null}
+            title={
+              asked === 'withdraw'
+                ? `Stop answering for ${view.alias}?`
+                : `Use this for ${view.alias}?`
+            }
+            act={asked === 'withdraw' ? 'Stop answering' : 'Use this'}
+            mild={asked !== 'withdraw'}
+            onAct={answer}
+            onClose={() => setAsked(null)}
+          >
+            {cost}
+          </Ask>
+
           {(error ?? give.error) !== null && <Wrong>{error ?? give.error}</Wrong>}
         </div>
       )}

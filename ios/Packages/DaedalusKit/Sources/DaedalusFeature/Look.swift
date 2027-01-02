@@ -2,12 +2,9 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// The new look's colours, type and controls, for the few screens this app draws itself. The colours are
+/// The colours, type and controls, for the few screens this app draws itself. The colours are
 /// those of `look/tokens.css`; `look/look.test.ts` compares them.
 nonisolated enum Look {
-    /// Whether this build wears it: its font is only in an app built with `LOOK = NEW` (look/native.xcconfig).
-    static let isNew = font(in: .main) != nil
-
     static func font(in bundle: Bundle) -> URL? { bundle.url(forResource: "Geist", withExtension: "ttf") }
 
     /// Once, before anything is drawn.

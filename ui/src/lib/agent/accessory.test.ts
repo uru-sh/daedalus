@@ -163,7 +163,6 @@ describe('who can come by a watch', () => {
   it('is the pages that draw one', () => {
     expect(importers).toEqual([
       // The computers, the bar and Search.
-      'components/device/all.tsx',
       'components/device/light.tsx',
       'components/device/manage/index.tsx',
       'components/shell/open.ts',

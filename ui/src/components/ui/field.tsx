@@ -8,7 +8,6 @@
 
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../../lib/cn'
-import { either } from '../../look/on'
 import { Label } from './label'
 
 function Field({
@@ -26,8 +25,7 @@ function Field({
       data-orientation={orientation}
       data-invalid={invalid === true ? true : undefined}
       className={cn(
-        'group/field flex w-full gap-2',
-        'data-[orientation=vertical]:flex-col',
+        'group/field flex w-full gap-2 data-[orientation=vertical]:flex-col',
         'data-[orientation=horizontal]:flex-row data-[orientation=horizontal]:items-center data-[orientation=horizontal]:justify-between',
         className,
       )}
@@ -37,13 +35,7 @@ function Field({
 }
 
 function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
-  return (
-    <Label
-      data-slot="field-label"
-      className={cn('gap-1', either('group-data-[invalid]/field:text-danger-ink', ''), className)}
-      {...props}
-    />
-  )
+  return <Label data-slot="field-label" className={cn('gap-1', className)} {...props} />
 }
 
 function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
@@ -51,8 +43,7 @@ function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
     <p
       data-slot="field-description"
       className={cn(
-        either('text-ui', 'text-note'),
-        'text-muted-foreground [&>a]:underline [&>a]:underline-offset-4',
+        'text-note text-muted-foreground [&>a]:underline [&>a]:underline-offset-4',
         className,
       )}
       {...props}
@@ -83,7 +74,7 @@ function FieldError({
     <div
       data-slot="field-error"
       role="alert"
-      className={cn(either('text-ui', 'text-note'), 'text-danger-ink', className)}
+      className={cn('text-note text-danger-ink', className)}
       {...props}
     >
       {content}

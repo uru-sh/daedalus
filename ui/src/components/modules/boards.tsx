@@ -6,7 +6,6 @@ import {
   Suspense,
   useState,
 } from 'react'
-import { cn } from '../../lib/cn'
 import { drawnBy } from '../../lib/modules/drawn'
 import { nixModulesOf } from '../../lib/modules/manifest'
 import {
@@ -20,11 +19,10 @@ import {
   type TabPart,
 } from '../../lib/modules/pages'
 import { moduleById } from '../../lib/modules/registry'
-import { either } from '../../look/on'
 import { ServiceBar, tone } from '../service-bar'
 import { ServiceSettingsButton } from '../service-settings'
 import { Coming } from '../together'
-import { BOX, MONO } from '../tokens'
+import { MONO } from '../tokens'
 
 // The browser half of the module registry: every module's `views` record,
 // keyed by the directory the glob found it in.
@@ -250,16 +248,8 @@ function OffPanel({ module, tab }: { module: string; tab: string }) {
   const spec = moduleById(module)?.tabs.find((t) => t.id === tab)
   const ids = spec === undefined ? drawnBy(module, tab) : nixModulesOf(spec)
   return (
-    <div
-      className={either(
-        cn(
-          BOX,
-          'flex flex-col items-start gap-4 p-6 text-ui text-muted-foreground [overflow-wrap:anywhere] min-[44rem]:items-center min-[44rem]:gap-5 min-[44rem]:px-8 min-[44rem]:py-16 min-[44rem]:text-center',
-        ),
-        'flex flex-col items-start gap-4 text-ui text-muted-foreground [overflow-wrap:anywhere]',
-      )}
-    >
-      <p className={cn('m-0 max-w-[56ch]', either('min-[44rem]:text-body', ''))}>
+    <div className="flex flex-col items-start gap-4 text-ui text-muted-foreground [overflow-wrap:anywhere]">
+      <p className="m-0 max-w-[56ch]">
         {ids.map((id, i) => (
           <span key={id}>
             {i > 0 && ', '}

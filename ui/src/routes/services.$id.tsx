@@ -1,6 +1,5 @@
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router'
-import { type ReactNode, useMemo } from 'react'
-import { ServiceFace } from '../components/apps/tiles'
+import { useMemo } from 'react'
 import { BoardsPlaceholder } from '../components/category-nav'
 import { GuardedAwait } from '../components/error'
 import { useVerdict } from '../components/home/reads'
@@ -8,17 +7,12 @@ import { ServiceLogs } from '../components/logs'
 import { AppBoards } from '../components/modules/app-boards'
 import { ModuleBoards, type ModulePayload } from '../components/modules/boards'
 import { Inside, ThingHead } from '../components/place-head'
-import { Brief } from '../components/service/brief'
-import { Past, Versions } from '../components/service/changed'
+import { Versions } from '../components/service/changed'
 import { Health, MadeOf, useCopies, useRuns } from '../components/service/health'
-import { Hero, States } from '../components/service/hero'
-import { Picture, useScene } from '../components/service/now-picture'
 import { type Part, PartOf } from '../components/service/parts'
 import { ServiceForm } from '../components/service/settings'
 import type { At } from '../components/shell/open'
 import { Coming, Together } from '../components/together'
-import { Button } from '../components/ui/button'
-import { ArrowUpRight as ArrowUpRightIcon } from '../components/ui/signs'
 import type { DotState } from '../components/viz'
 import type { Owner, Run } from '../host/controller/generated'
 import { isServiceTab, type ServiceTab } from '../lib/app-items'
@@ -30,9 +24,9 @@ import { servicesOf } from '../lib/places'
 import { SERVICES, type Service } from '../lib/services'
 import { useSettled } from '../lib/settled'
 import { MissingPage } from '../look/failed'
-import { either, LOOK } from '../look/on'
 import { LookServiceHead } from '../look/service/head'
 import { LookServicePage } from '../look/service/page'
+import { LookPast } from '../look/service/past'
 import { useRefused } from '../look/service/refused'
 import { LookServiceSoon } from '../look/service/soon'
 import type { UpdatesData } from '../modules/system/data/updates'
@@ -72,14 +66,7 @@ export const Route = createFileRoute('/services/$id')({
     }
   },
   component: ServicePage,
-  notFoundComponent: either(
-    () => (
-      <ThingHead at={{ kind: 'service', id: '', tab: 'overview' }} title="Not found">
-        Nothing by that name runs here.
-      </ThingHead>
-    ),
-    MissingPage,
-  ),
+  notFoundComponent: MissingPage,
 })
 
 /** What is switched off has no page of its own in the map; it is still something this server has. */
@@ -100,31 +87,16 @@ function SwitchedOff({ sw, s }: { sw: ModuleSwitch; s: Service }) {
   const form = (
     <ServiceForm m={sw} name={s.name} web={[]} alone onMoved={() => void router.invalidate()} />
   )
-  if (LOOK)
-    return (
-      <LookServiceHead
-        at={{ kind: 'service', id: s.id, tab: 'overview' }}
-        id={s.id}
-        name={s.name}
-        line={s.line}
-        wrong={<span className="text-muted-foreground">{OFF}</span>}
-      >
-        {form}
-      </LookServiceHead>
-    )
   return (
-    <Hero
+    <LookServiceHead
       at={{ kind: 'service', id: s.id, tab: 'overview' }}
-      face={<ServiceFace s={s} size={60} />}
+      id={s.id}
       name={s.name}
       line={s.line}
-      state={{
-        dot: 'off',
-        says: OFF,
-      }}
+      wrong={<span className="text-muted-foreground">{OFF}</span>}
     >
       {form}
-    </Hero>
+    </LookServiceHead>
   )
 }
 
@@ -173,7 +145,7 @@ function Shown({ service: s, sw, boards, updates }: Data) {
   const said = useSettled('updates', updates ?? NONE) as ModulePayload | null | undefined
   const news = (said?.data as UpdatesData | undefined) ?? null
   const refused = useRefused(updates)
-  if (tab === 'overview' && LOOK)
+  if (tab === 'overview')
     return (
       <Together
         key={key}
@@ -206,43 +178,17 @@ function Shown({ service: s, sw, boards, updates }: Data) {
         />
       </Together>
     )
-  if (tab === 'overview')
-    return (
-      <ServiceHero s={s} at={at} owner={owner} sw={sw} state={state}>
-        {notYet(s.module).map((says) => (
-          <p key={says} className="explain mb-7">
-            {says}
-          </p>
-        ))}
-        <Inside at={at} />
-        <Together key={key} fallback={waits}>
-          {own}
-          <AppBoards id={s.module} />
-          <Brief
-            key={s.id}
-            s={s}
-            owner={owner}
-            asked={asked}
-            state={state}
-            runs={mine}
-            copies={copied}
-            web={web}
-            updates={news}
-          />
-        </Together>
-      </ServiceHero>
-    )
   if (tab === 'settings')
     return (
       <>
-        <ThingHead at={at}>{LOOK && s.line}</ThingHead>
+        <ThingHead at={at}>{s.line}</ThingHead>
         <Settings s={s} sw={sw} />
       </>
     )
   if (tab === 'health')
     return (
       <>
-        <ThingHead at={at}>{LOOK && s.line}</ThingHead>
+        <ThingHead at={at}>{s.line}</ThingHead>
         <Together key={key}>
           {copies.value === null && <Coming />}
           <Health key={s.id} asked={asked} runs={mine} copies={copied}>
@@ -254,7 +200,7 @@ function Shown({ service: s, sw, boards, updates }: Data) {
   if (tab === 'changed')
     return (
       <>
-        <ThingHead at={at}>{LOOK && s.line}</ThingHead>
+        <ThingHead at={at}>{s.line}</ThingHead>
         <Together key={key}>
           <div className="group/changed flex flex-col gap-11">
             {updates !== null && (
@@ -266,14 +212,14 @@ function Shown({ service: s, sw, boards, updates }: Data) {
             )}
             {/* Two parts of one service, each with its notes: a section's gap between them. */}
             <div className="empty:hidden [&>.grid+*]:mt-11">{own}</div>
-            <Past owner={owner} containers={s.runs ?? null} />
+            <LookPast owner={owner} containers={s.runs ?? null} />
           </div>
         </Together>
       </>
     )
   return (
     <>
-      <ThingHead at={at}>{LOOK && s.line}</ThingHead>
+      <ThingHead at={at}>{s.line}</ThingHead>
       <Together key={key}>
         {s.logs !== undefined && <ServiceLogs source={s.logs} title={`${s.name} logs`} />}
         {own}
@@ -326,56 +272,6 @@ function useHow(s: Service, sw: ModuleSwitch | null, runs: readonly Run[] | null
     return { dot: 'ok' as DotState, says: 'Running' }
   if (said.status === 'fine') return { dot: 'ok' as DotState, says: 'Running' }
   return { dot: (said.status === 'down' ? 'bad' : 'warn') as DotState, says: said.says }
-}
-
-function ServiceHero({
-  s,
-  at,
-  owner,
-  sw,
-  state,
-  children,
-}: {
-  s: Service
-  at: At
-  owner: Owner
-  sw: ModuleSwitch | null
-  state: ReturnType<typeof useHow>
-  children: ReactNode
-}) {
-  const scene = useScene(s.runs === undefined || s.id === 'jellyfin' ? owner : null)
-  const web = sw === null ? [] : webOf(s, sw)
-  const first = web[0]
-  const where = first === undefined ? null : first.public ? 'Anyone' : 'At home only'
-  return (
-    <Hero
-      at={at}
-      face={<ServiceFace s={s} size={60} />}
-      opens={first !== undefined}
-      name={s.name}
-      line={s.line}
-      state={state == null ? state : { ...state, says: <States of={[state.says, where]} /> }}
-      actions={
-        first !== undefined &&
-        sw?.running === true && (
-          <Button asChild>
-            <a href={`https://${first.hostname}`} target="_blank" rel="noreferrer">
-              {LOOK ? `Open ${s.name}` : 'Open'} {!LOOK && <ArrowUpRightIcon />}
-            </a>
-          </Button>
-        )
-      }
-      {...(scene === null || scene.picture === null
-        ? {}
-        : {
-            picture: (
-              <Picture src={scene.picture} name={scene.name} says={scene.says} done={scene.done} />
-            ),
-          })}
-    >
-      {children}
-    </Hero>
-  )
 }
 
 function Settings({ s, sw }: { s: Service; sw: ModuleSwitch | null }) {

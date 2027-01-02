@@ -1,4 +1,3 @@
-import { TerminalIcon } from 'lucide-react'
 import { useState } from 'react'
 import type {
   HomeTool,
@@ -12,17 +11,14 @@ import { markOf } from '../../lib/marks'
 import type { ToolsChange, ToolsUpdateStatus } from '../../lib/operation-types'
 import { copySays, installerOf, newerOf, type Stand, standOf, type ToolAct } from '../../lib/tools'
 import { AccountMark, idOf } from '../../look/mark'
-import { either, LOOK } from '../../look/on'
+import { AskButton } from '../../look/sure'
 import { changeToolsFn, fetchToolsUpdateStatus, updateToolCopyFn } from '../../server/tools'
 import { Code, Nothing, Wrong } from '../device/kit'
-import { IconTile } from '../icon-tile'
 import { OutIcon } from '../out-icon'
 import { usePolledStatus } from '../status'
-import { SureButton } from '../sure-button'
 import { Button } from '../ui/button'
 import { Steps, Wrote } from '../updates/run'
 import { useAction } from '../use-action'
-import { Dot } from '../viz'
 import { useTools } from './read'
 
 // The home's tools: one list, the same version on every computer. A tool that was there already is
@@ -154,15 +150,7 @@ function Tool({
   return (
     <section data-place={`computers/tools#${t.id}`} className="min-w-0 scroll-mt-6">
       <header className="flex flex-wrap items-center gap-x-3.5 gap-y-3 pb-3">
-        {LOOK ? (
-          <AccountMark id={icon === null ? t.id : idOf(icon)} name={t.name} size={32} />
-        ) : icon === null ? (
-          <span className="grid size-9 flex-none place-items-center rounded-[23%] bg-raised">
-            <TerminalIcon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-          </span>
-        ) : (
-          <IconTile src={icon} size={36} />
-        )}
+        <AccountMark id={icon === null ? t.id : idOf(icon)} name={t.name} size={32} />
         <div className="min-w-0 flex-[1_1_14rem]">
           <h2 className="m-0 text-section">{t.name}</h2>
           <p className="m-0 text-ui text-muted-foreground tabular-nums">
@@ -176,13 +164,13 @@ function Tool({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="sm" variant="ghost" className={cn(LOOK && 'max-rail:-ml-3.5')}>
+          <Button asChild size="sm" variant="ghost" className="max-rail:-ml-3.5">
             <a href={t.notes} target="_blank" rel="noreferrer">
               What is new <OutIcon />
             </a>
           </Button>
           {t.before !== null && (
-            <SureButton
+            <AskButton
               label={`Back to ${t.before}`}
               working="Going back"
               ask="On every computer?"
@@ -193,7 +181,7 @@ function Tool({
           {to !== null && (
             <Button
               size="sm"
-              variant={LOOK && !alone ? 'outline' : 'default'}
+              variant={!alone ? 'outline' : 'default'}
               disabled={busy}
               onClick={() => ask({ do: 'update', tools: { [t.id]: to } })}
             >
@@ -245,7 +233,6 @@ function Computer({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <div className="min-w-0 flex-[1_1_16rem]">
           <p className="m-0 flex items-baseline gap-2.5 text-body">
-            {!LOOK && <Dot state={s.dot} />}
             <b className="font-semibold">{c.name}</b>
             {s.version !== null && (
               <span className="text-muted-foreground tabular-nums">{s.version}</span>
@@ -255,7 +242,6 @@ function Computer({
             <p
               className={cn(
                 'm-0 text-ui [overflow-wrap:anywhere]',
-                !LOOK && 'pl-[18px]',
                 s.wrong ? 'text-danger-ink' : 'text-muted-foreground',
               )}
             >
@@ -266,10 +252,10 @@ function Computer({
         <div className="flex flex-none flex-wrap items-center gap-2 text-ui">
           {s.acts.map((a) =>
             a === 'remove' ? (
-              <SureButton
+              <AskButton
                 key={a}
                 label="Stop keeping it"
-                className={cn(LOOK && 'max-rail:-ml-3.5')}
+                className="max-rail:-ml-3.5"
                 working="Asking"
                 ask="It goes from there, and what was there before comes back."
                 disabled={busy}
@@ -338,12 +324,7 @@ function Copy({
           : `Updated from ${ended.from ?? 'before'} to ${ended.to ?? 'a newer one'}.`)
   const bad = error !== null || ended?.ok === false
   return (
-    <div
-      className={cn(
-        'mt-2 flex flex-wrap items-center gap-x-6 gap-y-1',
-        either('pl-[18px]', 'pl-6'),
-      )}
-    >
+    <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 pl-6">
       <div className="min-w-0 flex-[1_1_16rem] text-ui text-muted-foreground">
         <p className="m-0 tabular-nums">
           {kept && 'Also there: '}

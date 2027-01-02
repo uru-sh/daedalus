@@ -1,6 +1,4 @@
 import { called } from '../../lib/called'
-import { cn } from '../../lib/cn'
-import { either } from '../../look/on'
 import type { UpdatesData } from '../../modules/system/data/updates'
 import type { usePolledStatus } from '../status'
 import { Button } from '../ui/button'
@@ -32,11 +30,9 @@ export function Running({
   const all = names.length > 0 ? names : fallback
   const { title, says } = ranSays(s, andAll(all), all.length > 1)
   return (
-    <section aria-live="polite" className={cn('flex flex-col gap-5', either('', 'max-w-[46rem]'))}>
+    <section aria-live="polite" className="flex flex-col gap-5 max-w-[46rem]">
       <header>
-        <h2 className={cn('m-0 [overflow-wrap:anywhere]', either('text-section', 'text-detail'))}>
-          {title}
-        </h2>
+        <h2 className="m-0 [overflow-wrap:anywhere] text-detail">{title}</h2>
         <p className="m-0 text-body text-muted-foreground">{says}</p>
       </header>
       {(poll.running || s.state === 'failed') && <Steps status={s} />}
@@ -47,9 +43,7 @@ export function Running({
               key={m.container}
               className="flex min-h-11 items-center gap-4 border-border border-t py-2"
             >
-              <b className="min-w-0 flex-1 truncate font-semibold">
-                {either(m.container, called(m.container))}
-              </b>
+              <b className="min-w-0 flex-1 truncate font-semibold">{called(m.container)}</b>
               <span className="text-muted-foreground tabular-nums">
                 {m.changed
                   ? m.fromTag === m.toTag

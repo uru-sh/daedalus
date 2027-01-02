@@ -1,5 +1,4 @@
 import { useRouter } from '@tanstack/react-router'
-import { SearchIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { client } from '../../lib/client'
@@ -7,12 +6,10 @@ import { cn } from '../../lib/cn'
 import type { ModuleManifest } from '../../lib/modules/manifest'
 import type { ThemeChoice } from '../../lib/theme'
 import { FoundCount, FoundPicture, GROUP, Marked, menuItems } from '../../look/found'
-import { either, LOOK } from '../../look/on'
 import { toast } from '../../look/toast'
 import { fetchMachineNodesFn } from '../../server/machines'
 import { saveTheme } from '../../server/settings'
 import { fetchPaletteFn } from '../../server/shell'
-import { AppIcon } from '../controls'
 import { Button } from '../ui/button'
 import { X as XIcon } from '../ui/signs'
 import { useAction } from '../use-action'
@@ -85,17 +82,13 @@ export function Search({
       <Dialog.Portal>
         <Dialog.Overlay className="fade-in fixed inset-0 z-[90] animate-in bg-veil duration-[120ms] data-[state=closed]:animate-out data-[state=closed]:fade-out" />
         <Dialog.Content
-          aria-describedby={undefined}
           data-place="frame/search"
           // The places at the foot of a phone stay in reach, and Search there closes it.
           onInteractOutside={(e) => {
-            if (LOOK && e.target instanceof Element && e.target.closest('[aria-label=Places]'))
+            if (e.target instanceof Element && e.target.closest('[aria-label=Places]'))
               e.preventDefault()
           }}
-          className={either(
-            'fade-in zoom-in-[0.98] data-[state=closed]:fade-out data-[state=closed]:animate-out animate-in duration-[120ms] ease-(--glide) fixed top-[13vh] left-1/2 z-[95] w-[min(580px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover shadow-float outline-none max-rail:top-[calc(12px+env(safe-area-inset-top))] max-rail:w-[calc(100vw-1.5rem)]',
-            'fixed top-[84px] left-1/2 z-[95] flex max-h-[calc(100dvh-120px)] w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-background shadow-float outline-none max-rail:inset-x-0 max-rail:top-0 max-rail:bottom-[calc(56px+max(26px,env(safe-area-inset-bottom)))] max-rail:max-h-none max-rail:w-auto max-rail:translate-x-0 max-rail:rounded-none max-rail:pt-(--inset-top) max-rail:shadow-none',
-          )}
+          className="fixed top-[84px] left-1/2 z-[95] flex max-h-[calc(100dvh-120px)] w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-background shadow-float outline-none max-rail:inset-x-0 max-rail:top-0 max-rail:bottom-[calc(56px+max(26px,env(safe-area-inset-bottom)))] max-rail:max-h-none max-rail:w-auto max-rail:translate-x-0 max-rail:rounded-none max-rail:pt-(--inset-top) max-rail:shadow-none"
         >
           <Dialog.Title className="sr-only">Search</Dialog.Title>
           <Field
@@ -152,7 +145,7 @@ function Field({
     if (q === '')
       return [
         { name: 'Recent', items: last.flatMap((id) => items.find((i) => i.id === id) ?? []) },
-        ...(LOOK && window.matchMedia('(width < 45rem)').matches
+        ...(window.matchMedia('(width < 45rem)').matches
           ? [{ name: 'Pages', items: menuItems(modules) }]
           : []),
         { name: 'Do', items: items.filter((i) => i.group === 'Do') },
@@ -160,7 +153,7 @@ function Field({
     // Grouped in the order of each group's best answer.
     const by = new Map<string, Found[]>()
     for (const i of [...find(items, q), inLogs(q)]) {
-      const name = LOOK ? (GROUP[i.group] ?? i.group) : i.group
+      const name = GROUP[i.group] ?? i.group
       const g = by.get(name)
       if (g === undefined) by.set(name, [i])
       else g.push(i)
@@ -182,8 +175,7 @@ function Field({
       saveTheme({ data: { presetId: theme.presetId, scheme } })
     run(async () => {
       await save(SCHEME[v])
-      if (LOOK)
-        toast({ say: SAID[v], press: { label: 'Undo', run: () => run(() => save(theme.scheme)) } })
+      toast({ say: SAID[v], press: { label: 'Undo', run: () => run(() => save(theme.scheme)) } })
     })
   }
   const choose = (item: Found) => {
@@ -213,13 +205,7 @@ function Field({
   let index = -1
   return (
     <>
-      <div
-        className={either(
-          'flex h-14 items-center gap-3 px-5',
-          'flex h-[60px] flex-none items-center gap-3.5 px-5 max-rail:h-14',
-        )}
-      >
-        {!LOOK && <SearchIcon className="size-[18px] flex-none text-muted-foreground" />}
+      <div className="flex h-[60px] flex-none items-center gap-3.5 px-5 max-rail:h-14">
         <input
           // biome-ignore lint/a11y/noAutofocus: it exists to be typed into
           autoFocus
@@ -229,10 +215,7 @@ function Field({
             setAt(0)
           }}
           onKeyDown={onKeyDown}
-          placeholder={either(
-            'Search apps, computers, logs, actions',
-            'Apps, computers, logs, settings',
-          )}
+          placeholder="Apps, computers, logs, settings"
           className="h-full min-w-0 flex-1 border-0 bg-transparent text-detail font-normal text-foreground outline-none placeholder:text-muted-foreground"
           aria-label="Search"
           autoComplete="off"
@@ -260,23 +243,13 @@ function Field({
         role="listbox"
         aria-label="Found"
         className={cn(
-          either(
-            'max-h-[min(396px,60vh)] overflow-y-auto overscroll-contain border-border border-t p-1.5',
-            'min-h-0 flex-1 overflow-y-auto overscroll-contain border-line border-t p-2 pb-3 max-rail:py-1',
-          ),
-          below && either('[mask-image:linear-gradient(black_calc(100%-40px),transparent)]', ''),
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain border-line border-t p-2 pb-3 max-rail:py-1',
+          below && '',
         )}
       >
         {groups.map((g) => (
           <div key={g.name}>
-            <div
-              className={either(
-                'px-3.5 pt-2.5 pb-1 text-note text-muted-foreground',
-                'px-3 pt-3 pb-1.5 text-muted-foreground text-note',
-              )}
-            >
-              {g.name}
-            </div>
+            <div className="px-3 pt-3 pb-1.5 text-muted-foreground text-note">{g.name}</div>
             {g.items.map((item) => {
               index += 1
               const i = index
@@ -291,22 +264,13 @@ function Field({
                   onMouseMove={() => setAt(i)}
                   onClick={() => choose(item)}
                   className={cn(
-                    either(
-                      'flex h-10 cursor-pointer items-center gap-3 rounded-[9px] px-3.5 text-body font-medium text-foreground max-rail:h-11',
-                      'flex min-h-11 cursor-pointer items-center gap-3.5 rounded-lg px-3 text-foreground text-ui max-rail:min-h-[52px]',
-                    ),
-                    i === on && either('bg-raised dark:bg-lifted', 'bg-pick'),
+                    'flex min-h-11 cursor-pointer items-center gap-3.5 rounded-lg px-3 text-foreground text-ui max-rail:min-h-[52px]',
+                    i === on && 'bg-pick',
                   )}
                 >
-                  {LOOK ? (
-                    <FoundPicture item={item} />
-                  ) : 'app' in item.icon ? (
-                    <AppIcon name={item.icon.app} hasIcon size={18} />
-                  ) : (
-                    <item.icon className="size-[18px] flex-none text-muted-foreground" />
-                  )}
+                  <FoundPicture item={item} />
                   <span className="min-w-0 truncate">
-                    {LOOK ? <Marked text={item.label} query={query} /> : item.label}
+                    <Marked text={item.label} query={query} />
                     {item.sub !== undefined && (
                       <span className="text-muted-foreground"> › {item.sub}</span>
                     )}
@@ -318,15 +282,10 @@ function Field({
           </div>
         ))}
       </div>
-      <div
-        className={either(
-          'flex gap-4 border-border border-t px-5 py-[9px] text-note text-muted-foreground max-rail:hidden',
-          'flex flex-none gap-5 border-line border-t px-5 py-3 text-muted-foreground text-note max-rail:hidden',
-        )}
-      >
-        <span>{either('↑↓ Move', '↑ ↓ to move')}</span>
-        <span>{either('↵ Open', 'Enter to open')}</span>
-        <span>{either('Esc Close', 'Esc to close')}</span>
+      <div className="flex flex-none gap-5 border-line border-t px-5 py-3 text-muted-foreground text-note max-rail:hidden">
+        <span>↑ ↓ to move</span>
+        <span>Enter to open</span>
+        <span>Esc to close</span>
       </div>
     </>
   )

@@ -35,7 +35,7 @@ export function useView(): [View, (v: View) => void] {
   ]
 }
 
-export type Only = 'all' | 'wrong' | 'setup' | 'waits' | 'live' | 'lab' | 'off'
+type Only = 'all' | 'wrong' | 'setup' | 'waits' | 'live' | 'lab' | 'off'
 const ONLY: readonly (readonly [Only, string])[] = [
   ['all', 'All'],
   ['wrong', 'Need a look'],

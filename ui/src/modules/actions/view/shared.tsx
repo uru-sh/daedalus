@@ -3,7 +3,6 @@ import { OutIcon } from '../../../components/out-icon'
 import { useNow } from '../../../components/poll'
 import { Dot, Section } from '../../../components/viz'
 import { DASH, duration, num } from '../../../lib/format'
-import { either } from '../../../look/on'
 import type { Access, AnonBudget } from '../data/github'
 import { type DayBucket, dateOf, ending, endingWord } from '../data/parse'
 
@@ -66,7 +65,7 @@ export function NotRead({
       : Math.max(0, Math.round((budget.resetAt - now) / 60_000))
   return (
     <Section title="What Daedalus may not see" aside={num(unreadable.length + publicRepos)}>
-      <ul className={either('m-0 list-none p-0', 'm-0 list-none border-line border-t p-0')}>
+      <ul className="m-0 list-none border-line border-t p-0">
         {unreadable.map((u) => (
           <li
             key={u.repo}

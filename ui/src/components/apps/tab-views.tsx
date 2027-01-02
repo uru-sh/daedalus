@@ -2,32 +2,18 @@ import type { ReactNode } from 'react'
 import type { AccessWindow } from '../../lib/access-window'
 import type { AppTabData } from '../../lib/operation-types'
 import { LookOverviewSoon, TabSoon } from '../../look/app-soon'
-import { either, LOOK } from '../../look/on'
 import { GuardedAwait } from '../error'
 import { ServiceLogs } from '../logs'
-import { BlockSkeleton, BoardsSkeleton, StripSkeleton } from '../skeleton'
 import { Access } from './access'
 import { Database } from './database'
 import { Deployments } from './deployments'
 import { LookOverview } from './look/overview'
-import { Overview } from './overview'
 import { Secrets } from './secrets'
 import { Settings } from './settings'
 import type { LoaderData } from './shared'
 import { Tasks } from './tasks'
 import { Variables } from './variables'
 import { Vpn } from './vpn'
-
-// Apps › <name>: one view per tab, as a record keyed by the tab data's
-// `kind`, the way a dashboard module's `views` are keyed by its tab ids
-// (lib/modules/tabs.ts). A kind without a view is a compile error here, not a
-// blank page.
-//
-// A streamed tab renders behind its skeleton once the loader's `tabData`
-// settles; an inline one (settings, logs) reads nothing from it and renders
-// at once.
-
-const First = either(Overview, LookOverview)
 
 type Kind = AppTabData['kind']
 type TabData<K extends Kind> = Extract<AppTabData, { kind: K }>
@@ -49,75 +35,50 @@ type Inlined = 'settings' | 'logs'
 
 export const APP_TAB_VIEWS: { [K in Kind]: K extends Inlined ? Inline : Streamed<K> } = {
   overview: {
-    fallback: LOOK ? (
-      <LookOverviewSoon />
-    ) : (
-      <>
-        <BlockSkeleton h={86} />
-        <BoardsSkeleton spans={[4, 4, 4]} />
-      </>
-    ),
-    render: (d, { frame }) => <First frame={frame} d={d} />,
+    fallback: <LookOverviewSoon />,
+    render: (d, { frame }) => <LookOverview frame={frame} d={d} />,
   },
   deployments: {
-    fallback: either(
-      <BlockSkeleton h={420} />,
-      <TabSoon lines={6} parts={[{ title: 'Put live', rows: 3 }]} />,
-    ),
+    fallback: <TabSoon lines={6} parts={[{ title: 'Put live', rows: 3 }]} />,
     render: (td, { frame }) => <Deployments frame={frame} td={td} />,
   },
   database: {
-    fallback: either(
-      <>
-        <StripSkeleton count={6} />
-        <BoardsSkeleton spans={[4, 4, 4]} />
-      </>,
+    fallback: (
       <TabSoon
         numbers={6}
         parts={[
           { title: 'Connection', rows: 5 },
           { title: 'Beside the others', h: 100 },
         ]}
-      />,
+      />
     ),
     render: (td, { frame }) => <Database app={frame.app} data={td.database} />,
   },
   vpn: {
-    fallback: either(
-      <>
-        <StripSkeleton count={4} />
-        <BoardsSkeleton spans={[6, 6]} />
-      </>,
+    fallback: (
       <TabSoon
         numbers={4}
         parts={[
           { title: 'How it is set up', rows: 3 },
           { title: 'What this protects', rows: 3 },
         ]}
-      />,
+      />
     ),
     render: (td, { frame }) => <Vpn app={frame.app} data={td.vpn} />,
   },
   tasks: {
-    fallback: either(
-      <BlockSkeleton h={300} />,
-      <TabSoon parts={[{ title: 'On a schedule', rows: 4 }]} />,
-    ),
+    fallback: <TabSoon parts={[{ title: 'On a schedule', rows: 4 }]} />,
     render: (td, { frame }) => <Tasks app={frame.app} td={td} />,
   },
   access: {
-    fallback: either(
-      <>
-        <StripSkeleton count={4} />
-        <BoardsSkeleton spans={[12, 6, 6]} />
-      </>,
+    fallback: (
       <TabSoon
         numbers={4}
         parts={[
           { title: 'Where from', h: 360 },
           { title: 'Countries', rows: 3 },
         ]}
-      />,
+      />
     ),
     render: (td, { frame, range }) => (
       <Access
@@ -141,10 +102,7 @@ export const APP_TAB_VIEWS: { [K in Kind]: K extends Inlined ? Inline : Streamed
     ),
   },
   variables: {
-    fallback: either(
-      <BlockSkeleton h={300} />,
-      <TabSoon parts={[{ title: 'Plain values', rows: 3 }]} />,
-    ),
+    fallback: <TabSoon parts={[{ title: 'Plain values', rows: 3 }]} />,
     render: (td, { frame }) => (
       <Variables
         app={frame.app}
@@ -155,7 +113,7 @@ export const APP_TAB_VIEWS: { [K in Kind]: K extends Inlined ? Inline : Streamed
     ),
   },
   secrets: {
-    fallback: either(<BlockSkeleton h={400} />, <TabSoon lines={8} />),
+    fallback: <TabSoon lines={8} />,
     render: (td, { frame }) => (
       <Secrets
         app={frame.app.name}
@@ -206,11 +164,9 @@ export function TabBody({
     </GuardedAwait>
   )
   // The row of tabs has a line of its own: what could not be read needs no second one under it.
-  return LOOK ? (
+  return (
     <div className="[&_[data-broke]>div]:mt-0 [&_[data-broke]>div]:border-t-0 [&_[data-broke]>div]:pt-0">
       {body}
     </div>
-  ) : (
-    body
   )
 }

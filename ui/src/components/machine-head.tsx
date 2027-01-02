@@ -1,28 +1,8 @@
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import type { Tone } from '../lib/tone'
-import { MACHINES } from '../look/machines'
-import { either } from '../look/on'
 import { NOTE } from './tokens'
 import { Board, Chip } from './viz'
-
-// A machine as a page's subject: its mark, the strip that names it, and the
-// board for a reading its agent does not send yet. System's tabs draw every
-// machine with these, and so do the pages about one machine's service (AI ›
-// Providers, Actions' runners).
-
-const MARKS: Record<string, { src: string; invert: boolean }> = {
-  windows: { src: '/icon-windows.svg', invert: false },
-  macos: { src: '/icon-apple.svg', invert: true },
-  linux: { src: '/icon-linux.webp', invert: false },
-  // A phone or tablet (lib/agent/light.ts) is Apple's, as a Mac is.
-  ios: { src: '/icon-apple.svg', invert: true },
-  ipados: { src: '/icon-apple.svg', invert: true },
-  // A phone's watch (lib/agent/accessory.ts), where it is drawn as a machine.
-  watchos: { src: '/icon-watch.svg', invert: true },
-}
-
-export const OS_MARK = either(MARKS, MACHINES)
 
 /** A page's line, under its title. */
 const COMPACT = 'contents'
@@ -120,12 +100,7 @@ export function WipBoard({
           {children}
         </div>
         <div className="absolute inset-0 flex items-center justify-center p-3">
-          <span
-            className={cn(
-              'px-3 py-1.5 text-center text-note text-muted-foreground',
-              either('rounded-xl bg-raised', 'bg-background'),
-            )}
-          >
+          <span className="px-3 py-1.5 text-center text-note text-muted-foreground bg-background">
             {waits}
           </span>
         </div>

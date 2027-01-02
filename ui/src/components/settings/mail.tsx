@@ -1,7 +1,6 @@
 import type { IntegrationStatus } from '../../core/settings/types'
 import type { SiteEdit } from '../../core/site'
 import { mailAddressError } from '../../lib/site-fields'
-import { either } from '../../look/on'
 import { Ago, DAY_TIME, LocalTime } from '../ago'
 import { SidePanel } from '../parts/panel'
 import { AccountFace } from './account-bits'
@@ -91,7 +90,7 @@ export function MailPanel({
           className="w-full"
         />
       </PanelPart>
-      <p className={`${NOTE_SHOWN} ${either('mt-4', '')}`}>A new address counts after Apply.</p>
+      <p className={`${NOTE_SHOWN} `}>A new address counts after Apply.</p>
     </SidePanel>
   )
 }

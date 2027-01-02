@@ -3,7 +3,6 @@ import { type InstallOs, installLines, pairLines } from '../../../lib/agent/inst
 import { cn } from '../../../lib/cn'
 import { copyText } from '../../../lib/copy-text'
 import type { ControllerView } from '../../../lib/dashboard/machines'
-import { either } from '../../../look/on'
 import { MONO } from '../../settings/shared'
 import { SEGMENT_ITEM, SEGMENT_ITEM_ON, SEGMENT_TRACK } from '../../tokens'
 import { Button } from '../../ui/button'
@@ -45,7 +44,7 @@ function CopyLine({ command, label }: { command: string; label: string }) {
         className={cn(
           MONO,
           'm-0 min-w-0 flex-1 select-all whitespace-pre-wrap py-1.5 [overflow-wrap:anywhere]',
-          either('rounded-lg bg-raised px-3', 'border-line border-l pl-4'),
+          'border-line border-l pl-4',
         )}
       >
         {command}

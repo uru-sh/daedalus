@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AddressPage } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
-import { either } from '../../look/on'
 import { readFn, signInFn, signOutFn } from '../../server/address'
 import { ERROR_NOTE } from '../settings/shared'
 import { Alert, AlertDescription } from '../ui/alert'
@@ -30,7 +29,7 @@ export const Under = ({
 }) => (
   <section
     data-place={`address#${place}`}
-    className={cn('flex flex-col gap-4 border-t pt-6', either('border-border', 'border-line'))}
+    className="flex flex-col gap-4 border-t pt-6 border-line"
   >
     <h2 className="m-0 text-section">{title}</h2>
     {children}

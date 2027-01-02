@@ -11,7 +11,6 @@ import { Chip, Measures, Trend } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { compact, duration, num } from '@daedalus/ui/lib/format'
 import { PLAIN } from '@daedalus/ui/look/catalog/quiet'
-import { either, LOOK } from '@daedalus/ui/look/on'
 import type { BoardTeam } from './board'
 import { ChampIcon, Items, KdaCell, LEVEL } from './parts'
 import { JsonFold } from './raw'
@@ -29,10 +28,7 @@ export function GameView({ g }: { g: GameDetail }) {
   const board = g.board
   return (
     <div
-      className={either(
-        '@container/game -mx-3 flex flex-col gap-3 rounded-lg bg-raised p-3',
-        '@container/game flex flex-col gap-3 pt-1 pb-6',
-      )}
+      className="@container/game flex flex-col gap-3 pt-1 pb-6"
     >
       {board === null ? (
         <p className={CAPTION}>The client has not sent this game&apos;s record yet.</p>
@@ -84,7 +80,7 @@ function TeamBoard({ t, first, patch }: { t: BoardTeam; first: boolean; patch: s
       </thead>
       <tbody>
         {t.players.map((p) => (
-          <tr key={p.name} className={cn(TABLE_ROW_DENSE, p.me && !LOOK && 'bg-raised')}>
+          <tr key={p.name} className={cn(TABLE_ROW_DENSE)}>
             <td>
               <span className="flex items-center gap-2.5">
                 <span className="relative">

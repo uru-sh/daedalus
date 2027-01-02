@@ -11,7 +11,6 @@ import {
 import { useShown } from '../../lib/shown'
 import { useSite } from '../../lib/site-context'
 import { Ask } from '../../look/ask'
-import { either, LOOK } from '../../look/on'
 import { setModuleEnabledFn, setModuleWebFn } from '../../server/modules'
 import { Segmented } from '../controls'
 import { Questions } from '../placed/questions'
@@ -20,7 +19,7 @@ import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Switch } from '../ui/switch'
 import { useAction } from '../use-action'
-import { startHere, useArmed, useOpener } from '../use-armed'
+import { useArmed, useOpener } from '../use-armed'
 
 /** One setting: its name and what it does at the left, its control at the right. */
 export function Setting({
@@ -36,26 +35,12 @@ export function Setting({
   children: ReactNode
 }) {
   return (
-    <div
-      className={either(
-        'border-border border-b py-2.5 last:border-b-0',
-        'border-line border-t py-3 first:border-t-0 first:pt-0',
-      )}
-    >
+    <div className="border-line border-t py-3 first:border-t-0 first:pt-0">
       <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 max-rail:has-[input]:grid-cols-1 max-rail:has-[[role=radiogroup]]:grid-cols-1">
         <div className="min-w-0">
-          <h2 className={either('m-0 font-semibold text-body', 'm-0 font-normal text-ui')}>
-            {name}
-          </h2>
+          <h2 className="m-0 font-normal text-ui">{name}</h2>
           {help !== undefined && (
-            <p
-              className={either(
-                'm-0 max-w-[34rem] text-balance text-muted-foreground text-ui',
-                'm-0 max-w-[34rem] text-pretty text-muted-foreground text-note',
-              )}
-            >
-              {help}
-            </p>
+            <p className="m-0 max-w-[34rem] text-pretty text-muted-foreground text-note">{help}</p>
           )}
         </div>
         <div className="min-w-0">{children}</div>
@@ -81,7 +66,7 @@ export function ServiceForm({
   onMoved: () => void
 }) {
   return (
-    <div className={either('-mt-2.5', 'max-w-[46rem]')}>
+    <div className="max-w-[46rem]">
       <OnOff m={m} name={name} alone={alone} onMoved={onMoved} />
       {m.desired && <Asked m={m} onMoved={onMoved} />}
       {web.map((w) => (
@@ -91,7 +76,7 @@ export function ServiceForm({
         name="Made of"
         help={
           m.containers.length > 0 &&
-          (!LOOK || m.containers.join() !== m.id) && (
+          m.containers.join() !== m.id && (
             <span className={cn(MONO, 'text-pretty')}>{m.containers.join(', ')}</span>
           )
         }
@@ -162,31 +147,17 @@ function OnOff({
       name="On"
       below={
         <>
-          {LOOK && (
-            <Ask
-              open={asking}
-              title={`Turn off ${name}?`}
-              act="Turn off"
-              keep="Keep it on"
-              onAct={() => move(false)}
-              onClose={keep}
-            >
-              {stops}
-            </Ask>
-          )}
-          {!LOOK && asking && (
-            <div className="mt-3 mb-1.5 rounded-2xl bg-raised p-4.5">
-              <p className="m-0">{stops}</p>
-              <div className="mt-3.5 flex gap-2">
-                <Button type="button" onClick={() => move(false)}>
-                  Turn off
-                </Button>
-                <Button ref={startHere} type="button" variant="outline" onClick={keep}>
-                  Keep it on
-                </Button>
-              </div>
-            </div>
-          )}
+          <Ask
+            open={asking}
+            title={`Turn off ${name}?`}
+            act="Turn off"
+            keep="Keep it on"
+            onAct={() => move(false)}
+            onClose={keep}
+          >
+            {stops}
+          </Ask>
+
           <Refused says={error} />
         </>
       }

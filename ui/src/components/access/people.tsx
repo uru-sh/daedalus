@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { type Person, people, post, type Role, type Session } from '../../lib/browser-sign-in'
 import { cn } from '../../lib/cn'
-import { either, LOOK } from '../../look/on'
-import { Letter, TextField } from '../settings/parts'
+import { TextField } from '../settings/parts'
 import { ERROR_NOTE } from '../settings/shared'
 import { AskDialog, DialogCancel, DialogFoot } from '../settings/side-panel'
 import { Bar } from '../skeleton'
 import { CELL_NAME, CELL_QUIET, TABLE, TABLE_HEAD, TABLE_ROW } from '../table'
 import { Button } from '../ui/button'
 import { Picker } from '../ui/picker'
-import { Plus as PlusIcon } from '../ui/signs'
 import { useAction } from '../use-action'
 import { PASSWORD_HINT } from './own-password'
 import { devices, PersonPanel, ROLES, roleOf } from './person'
@@ -63,20 +61,8 @@ export function People({
           </li>
         ) : (
           list.map((p) => (
-            <li
-              key={p.username}
-              className={cn(
-                GRID,
-                TABLE_ROW,
-                either(
-                  'before:-z-10 before:-inset-x-3 before:-inset-y-px before:absolute before:rounded-lg hover:before:bg-raised',
-                  '',
-                ),
-                open === p.username && either('before:bg-selected hover:before:bg-selected', ''),
-              )}
-            >
+            <li key={p.username} className={cn(GRID, TABLE_ROW, open === p.username && '')}>
               <span className="flex min-w-0 items-center gap-3">
-                {!LOOK && <Letter name={p.username} size={28} />}
                 <button
                   type="button"
                   aria-expanded={open === p.username}
@@ -183,8 +169,7 @@ function AddPerson({ onClose, onDone }: { onClose: () => void; onDone: () => Pro
 }
 
 export const AddButton = ({ onClick }: { onClick: () => void }) => (
-  <Button variant={either('outline', 'default')} onClick={onClick}>
-    {!LOOK && <PlusIcon />}
+  <Button variant="default" onClick={onClick}>
     Add someone
   </Button>
 )

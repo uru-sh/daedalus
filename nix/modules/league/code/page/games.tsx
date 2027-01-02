@@ -13,7 +13,6 @@ import { CAPTION } from '@daedalus/ui/components/tokens'
 import { Board, Chip, Measures } from '@daedalus/ui/components/viz'
 import { cn } from '@daedalus/ui/lib/cn'
 import { compact, duration, num } from '@daedalus/ui/lib/format'
-import { either } from '@daedalus/ui/look/on'
 import { Fragment, useState } from 'react'
 import { finished, form } from './form'
 import { GameView } from './game'
@@ -74,11 +73,7 @@ export function FormBoard({
           <span
             key={g.gameId}
             title={`${champOf(g.summary, names)}, ${g.summary.result === 'win' ? 'won' : 'lost'}`}
-            className={cn(
-              'aspect-square min-w-0 max-w-3.5 flex-1',
-              either('rounded-sm', ''),
-              g.summary.result === 'win' ? 'bg-foreground' : 'bg-input',
-            )}
+            className={cn('aspect-square min-w-0 max-w-3.5 flex-1', g.summary.result === 'win' ? 'bg-foreground' : 'bg-input')}
           />
         ))}
       </div>

@@ -2,7 +2,6 @@ import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react'
 import { Select as SelectPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { cn } from '../../lib/cn'
-import { either } from '../../look/on'
 import { MENU_ITEM, MENU_OPENS } from './dropdown-menu'
 import { FIELD } from './input'
 
@@ -24,17 +23,12 @@ export type SelectLook = 'field' | 'chip' | 'words'
 const LOOK: Record<SelectLook, string> = {
   field: cn(
     FIELD,
-    either('h-9 pr-2.5 pl-3 max-rail:h-11', 'h-[38px] pr-2.5 pl-3 max-rail:h-11'),
+    'h-[38px] pr-2.5 pl-3 max-rail:h-11',
     'hover:not-disabled:bg-raised data-[state=open]:shadow-[inset_0_0_0_2px_var(--ring)]',
   ),
-  chip: either(
-    'h-8 w-fit rounded-full border-0 bg-raised pr-2.5 pl-3.5 text-ui font-semibold hover:not-disabled:bg-lifted data-[state=open]:bg-lifted max-rail:h-9',
-    'h-9 w-fit rounded-lg border-0 bg-transparent pr-2.5 pl-3 text-ui font-medium shadow-edge hover:not-disabled:bg-pick data-[state=open]:bg-pick max-rail:h-11',
-  ),
-  words: either(
-    'h-8 w-fit rounded-full border-0 bg-transparent px-2.5 text-ui font-medium text-muted-foreground hover:not-disabled:bg-raised hover:not-disabled:text-foreground data-[state=open]:bg-raised data-[state=open]:text-foreground max-rail:h-9',
+  chip: 'h-9 w-fit rounded-lg border-0 bg-transparent pr-2.5 pl-3 text-ui font-medium shadow-edge hover:not-disabled:bg-pick data-[state=open]:bg-pick max-rail:h-11',
+  words:
     'h-8 w-fit rounded-lg border-0 bg-transparent px-2.5 text-ui font-normal text-muted-foreground hover:not-disabled:text-foreground data-[state=open]:text-foreground max-rail:h-11',
-  ),
 }
 
 function SelectTrigger({
@@ -52,10 +46,7 @@ function SelectTrigger({
         "max-rail:after:absolute max-rail:after:inset-x-0 max-rail:after:inset-y-[calc((100%-44px)/2)] max-rail:after:content-['']",
         '*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate',
         'data-[placeholder]:text-muted-foreground',
-        either(
-          'disabled:cursor-not-allowed disabled:opacity-50',
-          'disabled:cursor-not-allowed disabled:text-muted-foreground',
-        ),
+        'disabled:cursor-not-allowed disabled:text-muted-foreground',
         className,
       )}
       {...props}
@@ -82,7 +73,7 @@ function SelectContent({
         collisionPadding={8}
         className={cn(
           'relative z-[80] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-(--radix-select-content-available-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-xl bg-popover text-foreground shadow-float',
-          either('', 'rounded-2xl'),
+          'rounded-2xl',
           MENU_OPENS,
           className,
         )}

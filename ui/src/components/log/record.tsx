@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { either } from '../../look/on'
 
 // Preserve the spelling of values, including large integers, duplicate keys
 // and escapes. Only run on records already parsed successfully as JSON5.
@@ -44,10 +43,7 @@ export function RecordText({ raw }: { raw: string }) {
   return (
     <pre
       dir="ltr"
-      className={either(
-        'm-0 mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-[10px] bg-raised px-3.5 py-3 font-mono text-note [overflow-wrap:anywhere]',
-        'm-0 mt-3 max-h-80 overflow-auto whitespace-pre-wrap font-mono text-axis leading-[18px] [overflow-wrap:anywhere]',
-      )}
+      className="m-0 mt-3 max-h-80 overflow-auto whitespace-pre-wrap font-mono text-axis leading-[18px] [overflow-wrap:anywhere]"
     >
       {parts === null
         ? raw
@@ -69,13 +65,7 @@ export function highlight(text: string, filter: string, limit = 64) {
     if (at < 0) break
     spans.push(
       text.slice(from, at),
-      <mark
-        className={either(
-          'bg-warning/30 text-foreground',
-          'border-gold border-b-2 bg-transparent text-inherit',
-        )}
-        key={at}
-      >
+      <mark className="border-gold border-b-2 bg-transparent text-inherit" key={at}>
         {filter}
       </mark>,
     )

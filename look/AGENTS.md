@@ -40,10 +40,8 @@ never wears one of ours, also when its name is the same: without a picture it ha
 `icons/accounts/<id>.dots.txt`, 32 lines of 32, found the same way. One with a folder under `nix/modules/` or
 `nix/providers/` keeps it there as `icon.dots.txt`. The page asks for it with `AccountMark`.
 
-**The app** wears it behind a switch that is off: `ui/src/look/on.ts`, and how to write a page in it is in
-`.claude/rules/daedalus-ui.md`. **What is not a page** (icons, phone, Watch, desktop window, disk image, what a page shows
-before it has loaded) has its switch in `native.xcconfig`, off too. The new files stand in a folder `new/` or
-`New.xcassets` beside the old. `LOOK=NEW` in the environment of a build tries them.
+**The app** wears it everywhere: how to write a page in it is in `.claude/rules/daedalus-ui.md`. The icons of the
+phone, the Watch, the desktop window and the browser are written by `icon/make.ts`.
 
 ## Traps
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppPlaces, OwnHome } from '../../host/controller/generated'
 import { Mark } from '../../look/mark'
-import { LOOK } from '../../look/on'
 import { fetchAppPlacesFn } from '../../server/placing'
 import type { Has } from '../address/use-addresses'
 import { LINE } from '../device/manage/meet'
@@ -47,14 +46,10 @@ export function Elsewhere({ home, has }: { home: OwnHome; has: Has }) {
           data-other={at.app}
           data-is={at.placed?.is ?? 'nowhere'}
         >
-          {LOOK ? (
-            <h3 className="m-0 mb-3 flex items-center gap-3 font-semibold text-body">
-              <Mark id={at.app} name={at.name} size={32} />
-              {at.name}
-            </h3>
-          ) : (
-            <h3 className="m-0 mb-1.5 font-semibold text-body">{at.name}</h3>
-          )}
+          <h3 className="m-0 mb-3 flex items-center gap-3 font-semibold text-body">
+            <Mark id={at.app} name={at.name} size={32} />
+            {at.name}
+          </h3>
           <Body at={at} load={load} has={has} page={false} />
         </li>
       ))}

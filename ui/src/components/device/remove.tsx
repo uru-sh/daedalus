@@ -3,7 +3,6 @@ import type { RemovalPart, RemovalPreview } from '../../host/controller/generate
 import type { ThisComputer } from '../../lib/client/computer'
 import { bytes } from '../../lib/format'
 import { errorText } from '../../lib/redact'
-import { either } from '../../look/on'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import type { Here } from '../this-computer/use-computer'
 import { Button } from '../ui/button'
@@ -18,10 +17,7 @@ const BY_HAND: Record<ThisComputer['platform'], { where: string; sudo: string }>
   windows: { where: 'In PowerShell as an administrator', sudo: '' },
 }
 
-const BOX = either(
-  'mt-3 flex flex-col gap-4 rounded-xl bg-raised p-4 text-body',
-  'mt-3 flex flex-col gap-4 border-line border-t pt-4 text-body',
-)
+const BOX = 'mt-3 flex flex-col gap-4 border-line border-t pt-4 text-body'
 
 const size = (p: RemovalPart) => `${p.more ? 'More than ' : ''}${bytes(p.bytes)}`
 

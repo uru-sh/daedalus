@@ -1,17 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import { LiveToggle, LogMenu, searchOf } from '../components/log/menu'
-import { LogView, type Look } from '../components/log/view'
+import { useMemo } from 'react'
+import { searchOf } from '../components/log/menu'
+import type { Look } from '../components/log/view'
 import { useWho } from '../components/log/who'
-import { PlacePage } from '../components/parts'
-import { MadeOf } from '../components/server/made-of'
 import { useRuns } from '../components/server/reads'
 import { Picker, type PickerGroup } from '../components/ui/picker'
 import { known } from '../lib/known'
 import { LEVEL_PICKS } from '../lib/log-lines'
-import { type LogSource, logSearch, readLogSearch, type Stream, sourceOf } from '../lib/log-source'
+import { type LogSource, logSearch, readLogSearch, sourceOf } from '../lib/log-source'
 import { LookLogs } from '../look/log/page'
-import { either, LOOK } from '../look/on'
 import { fetchPaletteFn } from '../server/shell'
 
 // Every line the server keeps: of the whole home, or of one of its logs. What is looked at is in the
@@ -34,11 +31,8 @@ const HOME = JSON.stringify({ home: true })
 function Logs() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const [live, setLive] = useState(false)
-  const [said, setSaid] = useState('')
   const one = JSON.stringify(sourceOf(search) ?? { home: true })
   const source = useMemo(() => JSON.parse(one) as LogSource, [one])
-  const who = useWho()
   const look: Look = {
     // Words are looked for further back, and one log is quieter than all of them.
     range: search.range ?? (one === HOME && search.find === undefined ? '1h' : '24h'),
@@ -58,42 +52,15 @@ function Logs() {
       }}
     />
   )
-  if (LOOK)
-    return (
-      <LookLogs
-        key={one}
-        source={source}
-        look={look}
-        onLook={(more) => go(source, more, true)}
-        onSource={(s) => go(s, {}, false)}
-        pick={pick}
-      />
-    )
   return (
-    <PlacePage
-      page="/logs"
-      {...(one === HOME ? {} : { sub: who(source).name })}
-      state={said}
-      aside={
-        <>
-          <LiveToggle live={live} onLive={setLive} />
-          <LogMenu source={source} look={look} />
-        </>
-      }
-    >
-      <MadeOf of="logs" />
-      <LogView
-        key={one}
-        source={source}
-        look={look}
-        onLook={(more) => go(source, more, true)}
-        live={live}
-        onLive={setLive}
-        onSource={(s: Stream) => go(s, {}, false)}
-        onSay={setSaid}
-        pick={pick}
-      />
-    </PlacePage>
+    <LookLogs
+      key={one}
+      source={source}
+      look={look}
+      onLook={(more) => go(source, more, true)}
+      onSource={(s) => go(s, {}, false)}
+      pick={pick}
+    />
   )
 }
 
@@ -138,7 +105,7 @@ function Whose({ value, onChange }: { value: string; onChange: (v: string) => vo
       onChange={onChange}
       options={options}
       look="chip"
-      className={either('w-[196px] max-rail:w-full', 'max-w-[196px] max-rail:max-w-[118px]')}
+      className="max-w-[196px] max-rail:max-w-[118px]"
     />
   )
 }

@@ -2,7 +2,6 @@ import { ChevronDownIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import { type Tone, toneStyle } from '../lib/tone'
-import { either } from '../look/on'
 
 // The table: every list of things read down its columns, with one column grid shared by the head and
 // every row.
@@ -31,11 +30,8 @@ export const TABLE_ROW =
   'group/row relative isolate min-h-11 border-border border-t py-2 text-ui first:border-t-0 [.table-head+&]:border-t-0 [[data-group]+&]:border-t-0 [&>td]:py-1.5'
 
 /** A row that is a link (stretch an anchor inside with TABLE_LINK). The fill goes past both edges. */
-export const TABLE_ROW_LINK = either(
-  'before:-z-10 before:-inset-x-3 before:-inset-y-px before:absolute before:rounded-lg before:transition-colors before:duration-[120ms] hover:before:bg-raised active:before:bg-press has-[:is(a,button):focus-visible]:before:bg-raised has-[:is(a,button):focus-visible]:before:ring-2 has-[:is(a,button):focus-visible]:before:ring-ring',
-  // A line pressed anywhere is underlined in gold under the pointer; it does not fill.
-  'has-[:is(a,button):focus-visible]:outline-2 has-[:is(a,button):focus-visible]:outline-foreground hover:[&_a]:underline hover:[&_a]:decoration-2 hover:[&_a]:decoration-gold hover:[&_a]:underline-offset-4',
-)
+export const TABLE_ROW_LINK =
+  'has-[:is(a,button):focus-visible]:outline-2 has-[:is(a,button):focus-visible]:outline-foreground hover:[&_a]:underline hover:[&_a]:decoration-2 hover:[&_a]:decoration-gold hover:[&_a]:underline-offset-4'
 
 /** A `<tr>` that opens in place, filled past both edges while it is open (`aria-expanded` inside it). A
  *  layer of its own on the first cell: one on the row would count as a cell. */

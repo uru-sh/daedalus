@@ -19,7 +19,7 @@
 # uptime monitor probes it, the log bridge scrapes it. None of those owns
 # the machine, which is why the option is the platform's.
 #
-# Since schema 2 (Daedalus 1.0 wave 6.6.6) the file also holds the model
+# The file also holds the model
 # bindings, read into `fleet.nodeBindings`: the computers the operator
 # gave each model alias to, in order, and its two switches (Computers › What
 # each does, `placement.assign`), with the revision the next change must name.
@@ -198,8 +198,7 @@ in
 
   # The bindings this generation was built with, beside the nodes export's
   # `built` (stacks/daedalus/daedalus-nodes.nix): a stored binding that is
-  # not this one waits for an Apply. None, no key: a generation before 6.6.6
-  # had none either.
+  # not this one waits for an Apply. None, no key.
   config.fleet.export.domains.nodes.data = lib.mkIf (cfg.nodeBindings != { }) {
     bindings = cfg.nodeBindings;
   };

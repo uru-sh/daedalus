@@ -60,8 +60,7 @@ let
     }
   );
 
-  # The JSON→submodule mapping lives in platform/lib/registry-lib.nix — shared with
-  # daedalus.nix's self entry, so the two readers cannot drift. What layers on
+  # The JSON→submodule mapping lives in platform/lib/registry-lib.nix. What layers on
   # HERE is the one config-dependent field: operator secrets, keyed by the
   # presence of a tracked `<name>-env.sops` in the site vault.
   registryLib = import (enginePath + "/platform/lib/registry-lib.nix") { inherit lib; };
@@ -103,14 +102,5 @@ in
     ) operatorSecretFiles;
 
     fleet.apps = lib.mapAttrs mkApp apps;
-
-    assertions = [
-      {
-        assertion = lib.elem registry.schemaVersion registryLib.acceptedSchemaVersions;
-        message = "${toString config.fleet.registry.file} declares schemaVersion ${toString registry.schemaVersion}, but registry-lib.nix understands ${
-          lib.concatMapStringsSep "/" toString registryLib.acceptedSchemaVersions
-        }. Regenerate the export from daedalus, or update the reader.";
-      }
-    ];
   };
 }

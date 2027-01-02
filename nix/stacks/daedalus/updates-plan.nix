@@ -1,13 +1,11 @@
-# updates-plan — what the Rust updaters need from the host (Daedalus 1.0
-# area 6.7). Part of the daedalus stack (daedalus.nix holds the switch);
+# updates-plan — what the Rust updaters need from the host.
+# Part of the daedalus stack (daedalus.nix holds the switch);
 # never imports its siblings.
 #
 # The update queue, its runs and the computed lists live in the controller's
-# store (agent store crate `ownership::updates`, wave 6.7.3), and every
-# update verb is driven by the machines in agent/updates (waves 6.7.4–6.7.6):
-# the root units call their host/*-run.sh helpers one effect at a time. The
-# bash verbs that decided on their own, the switches that chose between them
-# and the 6.7.2 comparison of the two were removed in wave 6.7.7.
+# store (agent store crate `ownership::updates`), and every
+# update verb is driven by the machines in agent/updates:
+# the root units call their host/*-run.sh helpers one effect at a time.
 {
   config,
   lib,

@@ -1,5 +1,5 @@
-# daedalus-site — the site's pending edits and the Apply (Daedalus 1.0 area
-# 6.5). Part of the daedalus stack (daedalus.nix holds the switch); never
+# daedalus-site — the site's pending edits and the Apply.
+# Part of the daedalus stack (daedalus.nix holds the switch); never
 # imports its siblings. The controller alone holds the draft, plans,
 # approves and starts every Apply (over host/apply-run.sh) and writes the module keys to modules.json and
 # network.json, never site.json; controller.nix turns all three on.

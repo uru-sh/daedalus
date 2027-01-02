@@ -222,8 +222,8 @@ in
 
     # A run after every boot, in a timer of its own, because /run is tmpfs: a
     # reboot erases the verdicts, and Persistent=true only covers a missed
-    # CALENDAR trigger. OnBootSec used to sit in the timer above, and on
-    # 2026-12-14 it did not fire after a reboot (systemd listed the boot
+    # CALENDAR trigger. Beside OnCalendar in one timer, OnBootSec does not always
+    # fire after a reboot (systemd listed the boot
     # trigger as spent beside the persistent calendar one), so Updates showed
     # nothing behind until the next day. A timer with nothing but OnBootSec
     # has no such state to get wrong.

@@ -25,66 +25,6 @@
 
 apiVersion: 1
 
-# Orphaned docker-era rules stuck in grafana.db with file provenance
-# (their provisioning file predates this one); the API refuses to
-# delete file-provenance rules, so the deletion is file-provisioned too.
-deleteRules:
-  # Security rules retired 2026-07-30: the router forwards only
-  # 51820/udp + 34197/udp, so internet port scans and SSH brute force
-  # never reach this host — the panels and log labels behind these
-  # rules were removed with them.
-  - orgId: 1
-    uid: portscan-spike-1
-  - orgId: 1
-    uid: ssh-brute-burst-1
-  - orgId: 1
-    uid: fail2ban-ban-spike-1
-  - orgId: 1
-    uid: efal2elu6y5tse # Container High Memory Usage (docker-only metrics)
-  - orgId: 1
-    uid: efal2epnyckcga # Container CPU Throttled (docker-only metrics)
-  # Duplicate host/container rules from the pre-`prometheus-default`
-  # provisioning generation: file provenance, hash UIDs, and they point at
-  # a datasource UID (dfakbms70z4zke) that no longer exists — so each threw
-  # "data source not found" every eval cycle. Their working twins (the
-  # human-readable UIDs below) stay.
-  - orgId: 1
-    uid: bfal2ethfrdhcc # Container Disappeared
-  - orgId: 1
-    uid: ffal28xmfal1cf # Host Out of Disk Space
-  - orgId: 1
-    uid: afal291gvnz0ge # Host Out of Memory
-  - orgId: 1
-    uid: bfal295czyxa8b # Host OOM Kill Detected
-  - orgId: 1
-    uid: bfal299afpy4gb # Host CPU Overtemperature
-  - orgId: 1
-    uid: afal29d6u0hs0d # Host Systemd Service Failed
-  - orgId: 1
-    uid: afal2fwv7mmtce # Disk Will Fill In 24 Hours
-  - orgId: 1
-    uid: dfal2g0pbij28e # Inodes Will Fill In 24 Hours
-  - orgId: 1
-    uid: ffal2b36ys1dsf # Host High CPU Load
-  - orgId: 1
-    uid: afal2b6y5s740a # Host High CPU IOWait
-  - orgId: 1
-    uid: dfal2bapfa96oc # Host Swap Filling Up
-  - orgId: 1
-    uid: efal2befic1dsc # Host Memory Under Pressure
-  - orgId: 1
-    uid: efal2bi8zquiob # Host Out of Inodes
-  - orgId: 1
-    uid: dfal2cuy5hb7ke # Host Disk Read Latency High
-  - orgId: 1
-    uid: ffal2cyt5tvy8d # Host Disk Write Latency High
-  - orgId: 1
-    uid: efal2d2n2835se # Host Network Receive Errors
-  - orgId: 1
-    uid: ffal2d6fs60hsf # Host Network Transmit Errors
-  - orgId: 1
-    uid: bfal2da9w1wqod # Host Clock Skew Detected
-
 groups:
   - orgId: 1
     name: Container Alerts
@@ -1600,9 +1540,7 @@ groups:
       # policy wants Claude there and there is no `claude` — agent 0.17
       # reports it only then; not wanted is `off`). Left out: `off` (the
       # machine's policy) and `none` (connected, but no Claude report — e.g.
-      # a controller whose own supervisor has not reported). An agent older
-      # than 0.17 reports `not-installed` before it reads the policy, so on
-      # one of those it can fire for a machine that does not want Claude.
+      # a controller whose own supervisor has not reported).
       # 10m rides out a restart, which the agent does by itself.
       # noDataState OK: a disconnected machine has no series (Machine Link
       # Down covers it).

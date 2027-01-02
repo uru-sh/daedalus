@@ -1,14 +1,14 @@
 [
   {
-    "what": "The host ports of a VPN exit's control server and metrics",
-    "where": "nix/platform/lib/gluetun-lib.nix",
-    "why": "For an exit without private links. providers/vpn makes the links of every exit now, so only the code is left.",
+    "what": "The home's old name in the DNS, _daedalus-controller._tcp",
+    "where": "nix/stacks/daedalus/controller.nix",
+    "why": "Nothing asks for it. Without it Pi-hole restarts, so it goes with the next change that does that anyway.",
     "until": "2027-03-01"
   },
   {
-    "what": "egress.hostPort, an app's port on the host for a VPN exit without private links",
-    "where": "nix/platform/apps-options.nix",
-    "why": "It goes with the host ports of the exits themselves.",
+    "what": "egress.hostPort in site/apps.json, which nothing reads",
+    "where": "nix/platform/lib/registry-document-lib.nix",
+    "why": "The agent writes it and refuses a registry without it (agent/deploy/src/apps.rs). Both sides let go of it together.",
     "until": "2027-03-01"
   },
   {

@@ -66,10 +66,9 @@ SUMMARY="$(jq -r '.summary // "" | if . == "" then "update" else . end' "$PAYLOA
 # What the file holds is the controller's to check; here, that it is one.
 case "$NAME" in
 nodes.json)
-  # Schema 1, the machines; schema 2 (Daedalus 1.0 wave 6.6.6), the same and
-  # the model bindings.
-  jq -e '(.nodes | type) == "array" and ((.schemaVersion == 1 and has("bindings") == false) or (.schemaVersion == 2 and (.bindings | type) == "object"))' "$NEW" >/dev/null 2>&1 ||
-    refuse "the file is not a v1 or v2 nodes document"
+  # The machines and the model bindings.
+  jq -e '(.nodes | type) == "array" and .schemaVersion == 2 and (.bindings | type) == "object"' "$NEW" >/dev/null 2>&1 ||
+    refuse "the file is not a v2 nodes document"
   WAIT=1200 SITE_WAIT=120
   ;;
 homes.json)

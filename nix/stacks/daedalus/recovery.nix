@@ -1,4 +1,4 @@
-# recovery — wave 6.4.4: the two ways back in after losing every device, for
+# recovery — the two ways back in after losing every device, for
 # the controller's own browser sign-in (access.nix; agent/people/src/
 # recovery.rs). One of the daedalusModules (flake.nix); on whenever that
 # sign-in is, and needs nothing of Pocket ID.
@@ -77,7 +77,7 @@ in
     default = "/dev/tty1";
     description = ''
       The box's own screen, where a console code is printed when a fresh
-      browser asks for one at /access/recover (wave 6.4.4). `null` turns the
+      browser asks for one at /access/recover. `null` turns the
       request off; `daedalus-access-console` in a terminal on the box still
       mints one.
     '';

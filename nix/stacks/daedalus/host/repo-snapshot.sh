@@ -440,15 +440,6 @@ site=$("$JQ" -n \
   '{
     daedalusExport: 1,
     domain: "repo",
-    # 8: localPins — git facts for the `local` manual pins, their notes.
-    # 6: engine — the lock node of the daedalus flake input, for the Updates
-    # page. Null when the lock has no such input.
-    # 7: site.files gained nodes.json — the machines, rendered by an Apply.
-    # 5: site gained appSecrets — per-key git facts for the operator-secrets
-    # files, which is what the app page reads "set <when> by <who>" from.
-    # 4: site.files gained README.md and daedalus.json. The reader accepts the
-    # older numbers too — for the minutes between a switch and the next run of
-    # this timer, the file on disk is still the old shape.
     schemaVersion: 8,
     source: "host",
     revision: null,

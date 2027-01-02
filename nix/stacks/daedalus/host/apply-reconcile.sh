@@ -1,5 +1,5 @@
-# What became of an Apply the controller started and nobody saw end
-# (Daedalus 1.0 wave 6.5.4): the root helper's `apply-reconcile`, asked only
+# What became of an Apply the controller started and nobody saw end:
+# the root helper's `apply-reconcile`, asked only
 # by the controller's `apply.run` (agent controller/api/apply.rs) before it
 # plans the next one. Reads only.
 #

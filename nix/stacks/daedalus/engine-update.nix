@@ -10,7 +10,7 @@
 # builds, commits the lock, switches, verifies that the control plane answers
 # again, reverts if it does not, and pushes.
 # The machine in agent/updates (engine.rs) decides every step; host/engine-run.sh
-# carries each effect out (wave 6.7.6, the only driver since 6.7.7).
+# carries each effect out.
 #
 # Its own module beside daedalus.nix, like build-agent.nix: a verb with a
 # script, a unit and a reaper is a page of nix, and daedalus.nix is long

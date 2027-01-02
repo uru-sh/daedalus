@@ -198,7 +198,7 @@ in
       # Keep evaluation-only policy out of that path so moving a switch to
       # JSON cannot invalidate every secret manifest or snapshot unit. site.json
       # is evaluation-only too (platform/site.nix reads it from `source`): its
-      # edits rebuild only what they change (wave 6.5.5's identical-system proof).
+      # edits rebuild only what they change.
       runtimeSource = lib.mkOption {
         internal = true;
         readOnly = true;

@@ -16,7 +16,7 @@
 # stack's verifier, and on any failure after the switch stops the container,
 # rolls the dataset back to that snapshot, reverts the commit and switches
 # back. The machine in agent/updates (version.rs) decides each step and
-# host/version-run.sh carries it out (the only driver since wave 6.7.7).
+# host/version-run.sh carries it out.
 #
 # Its own module beside engine-update.nix, for the reason that one gives. The
 # registry is declared ungated, like every registry a stack writes to.

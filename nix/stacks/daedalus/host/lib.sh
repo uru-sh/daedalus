@@ -230,8 +230,7 @@ log_run() {
 # The readable end of a failed run's log $1, for a status the UI shows.
 #
 # Nix states the cause on one `error: <what>` line, usually above or inside a
-# stack trace. The old `tail -c 1200` started mid-line somewhere in that trace
-# ("wOption loc}':" …) and could leave the cause out entirely. So the cause
+# stack trace, so the end of the log alone can leave it out. The cause
 # leads, then the last WHOLE lines that fit the budget — never a cut line.
 # The rootless `--sdnotify=conmon` eval warnings are dropped: one per container,
 # cosmetic, and left in they fill the window on their own.

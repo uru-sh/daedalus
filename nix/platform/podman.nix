@@ -384,17 +384,6 @@ in
         ]
       );
     };
-    previewExitPlacement = lib.mkOption {
-      description = "Compare current exit choices with a proposed replacement overrides object.";
-      type = lib.types.raw;
-      readOnly = true;
-      default = placement.preview (
-        removeAttrs (cfg.allocations.overrides or { }) [
-          "http"
-          "proxies"
-        ]
-      );
-    };
     networkGroups = lib.mkOption {
       readOnly = true;
       type = lib.types.attrsOf (

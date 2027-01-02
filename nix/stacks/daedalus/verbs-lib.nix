@@ -124,8 +124,8 @@ let
     ];
   };
 
-  # Read by the Rust adapter (agent controller/apply_run.rs, Daedalus 1.0
-  # wave 6.5.6), with host/apply-run.sh doing one effect per call.
+  # Read by the Rust adapter (agent controller/apply_run.rs),
+  # with host/apply-run.sh doing one effect per call.
   applyScript = mkAgent {
     name = "daedalus-apply";
     # SC2016: the effects and replies are jq programs, as in imageRunScript.
@@ -257,8 +257,8 @@ let
   # pins is moved exactly like a container's pin and verified by its label;
   # the rest are there so a request for one is refused by name, with the file
   # to edit, rather than as an unknown container.
-  # Read by the Rust driver (agent controller/image_update.rs, Daedalus 1.0
-  # wave 6.7.4), with host/image-run.sh doing one effect per call.
+  # Read by the Rust driver (agent controller/image_update.rs),
+  # with host/image-run.sh doing one effect per call.
   imageRunScript = mkAgent {
     files = [
       ./host/lib.sh

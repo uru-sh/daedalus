@@ -1,29 +1,22 @@
 # site/nodes.json read the way platform/site.nix reads it (and
 # nix/tests/node-bindings.nix tests it): a decoded document, or null for no
-# file, into what the platform declares — `fleet.nodes` and, since schema 2
-# (Daedalus 1.0 wave 6.6.6), `fleet.nodeBindings` — and the reasons the
-# document is refused, for site.nix's assertions.
+# file, into what the platform declares — `fleet.nodes`, `fleet.nodeBindings` —
+# and the reasons the document is refused, for site.nix's assertions.
 #
-# Schema 1: the machines. Schema 2: the same, plus `bindings`, by model alias
-# → the machine that serves it (an enrolled node's id, "box" for this box's
-# own provider, or null: withdrawn, or its machine left), the provider kind,
-# the model and the revision a reassignment names (specs/1-site-files.md,
-# "Bindings by alias → machine, kind, model, revision"). The controller's
-# site-file writer is the only writer; it migrates a schema 1 file on its
-# next write (agent controller-core `render::nodes`, whose checks these
-# mirror). Since card 11.8 a binding may also hold the other computers that
-# may answer, and its two switches.
+# It holds the machines and `bindings`, by model alias → the machine that serves
+# it (an enrolled node's id, "box" for this box's own provider, or null:
+# withdrawn, or its machine left), the provider kind, the model, the revision a
+# reassignment names, and maybe the other computers that may answer and two
+# switches. The controller is the only writer (agent controller-core
+# `render::nodes`, whose checks these mirror).
 #
 # Fields are picked by name, so a key the control plane adds later cannot
 # fail the submodule's type check before this reader learns it.
 { lib }:
 doc:
 let
-  versions = [
-    1
-    2
-  ];
-  version = if doc == null then 2 else doc.schemaVersion or null;
+  known = 2;
+  version = if doc == null then known else doc.schemaVersion or null;
   nodes = map (n: {
     inherit (n)
       id
@@ -110,14 +103,11 @@ in
     }
   ) (lib.filterAttrs (a: _: !(lib.elem a bad)) raw);
   errors =
-    lib.optional (!(lib.elem version versions))
-      "site/nodes.json declares schemaVersion ${builtins.toJSON version}, but this engine understands ${builtins.toJSON versions}."
+    lib.optional (version != known)
+      "site/nodes.json declares schemaVersion ${builtins.toJSON version}, but this engine understands ${toString known}."
     ++ lib.optional (
-      doc != null && version == 1 && doc ? bindings
-    ) "site/nodes.json: schema 1 has no bindings; schema 2 does."
-    ++ lib.optional (
-      doc != null && version == 2 && !(doc ? bindings)
-    ) "site/nodes.json: schema 2 carries `bindings` (empty when no alias is bound)."
+      doc != null && version == known && !(doc ? bindings)
+    ) "site/nodes.json: it carries `bindings` (empty when no alias is bound)."
     ++ map (
       a:
       "site/nodes.json: bindings.${builtins.toJSON a} is not a binding: an alias of the gateway's form, with machine (an enrolled node's id, \"box\" or null), kind (a label), model, a positive revision, and maybe also (other computers, each once), wake and outside."

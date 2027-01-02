@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # daedalus-access-setup: the host's half of the first-owner ceremony for the
-# controller's own browser sign-in (wave 6.4.2, access.nix). Prints a code
+# controller's own browser sign-in (access.nix). Prints a code
 # that works once, for ten minutes, at SITE/access/setup; refused once the
 # site has an owner. Being able to run this on the host IS the proof: the
 # code is minted into the controller's store, which only the operator (and

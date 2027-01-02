@@ -143,7 +143,7 @@ const readerToken = process.env.READER_TOKEN
 const readerOrigin = process.env.READER_ORIGIN
 // No network, cookies or browser-supplied credentials. The same reader
 // used by the SSR walker can only send GET, even for a POST from React.
-// The controller AND the legacy handler check the operation's access.
+// The controller checks the operation's access.
 async function readSocket(route) {
   const req = route.request()
   const url = new URL(req.url())

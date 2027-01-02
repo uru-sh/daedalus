@@ -1,4 +1,4 @@
-# A home without a domain (card 10.5). No name of it is known outside this
+# A home without a domain. No name of it is known outside this
 # computer, so the proxy can neither prove who it is nor sign anybody in for an
 # app. Until it has a domain:
 #

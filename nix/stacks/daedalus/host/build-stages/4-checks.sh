@@ -6,7 +6,7 @@
 #
 # ── 4. checks ─────────────────────────────────────────────────────────────
 
-# The fact this stage worked out and used to throw away: the runner every
+# The runner every
 # check command is prefixed with.
 status_set '.build.runner = $r' --arg r "$RUNNER"
 

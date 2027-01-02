@@ -1,4 +1,4 @@
-# Server › Network › Addresses, Inbound and Outbound, as facts (wave 6.6.5): the
+# Server › Network › Addresses, Inbound and Outbound, as facts: the
 # effective record a screen shows beside its winning source (spec 3, "Show
 # defaults, overrides, effective values and restart list together").
 #

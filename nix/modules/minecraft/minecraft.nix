@@ -84,12 +84,12 @@ let
     exit 1
   '';
 
-  # Who may join, and who may run commands: site.json `modules.players`,
+  # Who may join, and who may run commands: its `players` in site/modules.json,
   # written from Gaming › Minecraft in daedalus, which resolves every name
   # against Mojang before it lets one in — so each entry arrives with its
-  # UUID and nothing here looks a name up. (It used to be itzg's WHITELIST
-  # env, which resolves names at startup: a name that did not exist killed
-  # the container seconds in behind a green unit.)
+  # UUID and nothing here looks a name up.
+  # Never itzg's WHITELIST env: it resolves names at startup, and one that does
+  # not exist kills the container seconds in behind a green unit.
   #
   # NOT the container's env, on purpose: an env change recreates the
   # container and kicks everyone on. minecraft-roster below hands the list to

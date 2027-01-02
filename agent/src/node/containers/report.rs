@@ -6,7 +6,8 @@ use daedalus_plan::document::Runner;
 use serde::{Deserialize, Serialize};
 
 use super::runner::{Containers, Machine};
-use super::{copies, ends, full, needs_mb, notes, tested, AppsMemory, ContainersLast};
+use super::{copies, disks, ends, full, needs_mb, notes, tested};
+use super::{AppLibrary, AppsDisk, AppsMemory, ContainersLast};
 use crate::node::checks;
 
 /// Apps on this machine, as its page and `containers status` show them.
@@ -47,6 +48,13 @@ pub struct ContainersReport {
     #[serde(default)]
     #[cfg_attr(test, ts(type = "number | null"))]
     pub memory_free: Option<u64>,
+    /// The disks apps can have, their own first; null from an older agent, and
+    /// when they cannot be read.
+    #[serde(default)]
+    pub disks: Option<Vec<AppsDisk>>,
+    /// What people brought to apps here, also to those that are gone.
+    #[serde(default)]
+    pub libraries: Vec<AppLibrary>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -179,6 +187,9 @@ pub(super) fn report<M: Machine>(
         memory_free: memory_free(r),
         ..Default::default()
     };
+    out.disks = disks::disks(r);
+    let own = out.disks.as_ref().and_then(|all| all.first());
+    out.libraries = disks::libraries(r, own);
     out.notes.extend(r.state.unread.clone());
     out.notes
         .extend(out.memory.as_ref().and_then(AppsMemory::short));

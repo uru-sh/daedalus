@@ -14,13 +14,16 @@ use super::operations::{ignored, input, output, Context, OpError, Reply};
 use super::site::actor;
 use crate::api::wire::{NodeKind, NodeSummary};
 use crate::controller::link::Registry;
+use crate::controller::placed::disks::{self, Picked};
 use crate::controller::placed::{has, mark, stays_on, Computer, Placed, Places, Put};
 use crate::controller::placing::{Asks, Entry, Placing, There};
 use crate::controller::questions::{Answers, Question};
 use crate::link::wire::NodeState;
 use crate::list::Is;
 use crate::node::checks::short_of;
-use crate::node::containers::{needs_mb, ContainersReport, OthersStay};
+use crate::node::containers::{
+    brought, needs_mb, AppLibrary, AppsDisk, ContainersReport, OthersStay,
+};
 use anyhow::{ensure, Result};
 use daedalus_core::meeting::signed::Bytes32;
 use daedalus_folders::home::not_held;
@@ -130,6 +133,11 @@ pub(crate) struct Offered {
     questions: Vec<Question>,
     /// What it may ask for while the other apps there run on.
     others_stay: Option<OthersStay>,
+    /// Where what people bring to the app can be there, its own disk first. Null:
+    /// it did not say (an older one does not), and its own is used.
+    disks: Option<Vec<AppsDisk>>,
+    /// What people brought to the app there, also if it is gone.
+    libraries: Vec<AppLibrary>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -150,6 +158,9 @@ pub(crate) struct AppPlaces {
     /// What it does without, on another computer.
     without: Vec<String>,
     asks: Vec<Asks>,
+    /// Its folders with what people bring to it, by name: a disk can be picked
+    /// for each.
+    brings: Vec<String>,
     placed: Option<Placed>,
     /// That it says it needs no internet, and has it there: it was put there
     /// before a computer could hold it back.
@@ -344,6 +355,7 @@ fn places(
     let only = entry.private().then_some(person);
     let its = plan.as_ref().ok().and_then(|p| p.apps.get(app));
     let memory = its.map_or(0, needs_mb);
+    let brings = its.map(|a| brought(app, a)).unwrap_or_default();
     Some(AppPlaces {
         app: app.into(),
         name: entry.name().into(),
@@ -354,6 +366,7 @@ fn places(
         cannot: plan.err().unwrap_or_default(),
         without: without.unwrap_or_default(),
         asks,
+        brings,
         not_held,
         newer,
         memory,
@@ -366,6 +379,8 @@ fn places(
                 why: why_not(k, only),
                 questions: questions(placing, app, k, placed.as_ref()),
                 others_stay: k.apps().and_then(|c| c.others_stay(app)),
+                disks: k.apps().and_then(|c| c.disks.clone()),
+                libraries: k.apps().map(|c| c.libraries_of(app)).unwrap_or_default(),
             })
             .collect(),
         placed,
@@ -430,6 +445,10 @@ pub(super) struct PutIn {
     /// Yes or no, by the setting. One that is not said stays as it was.
     #[serde(default)]
     pub(super) answers: Answers,
+    /// The disk for each folder people bring things to; null: that computer's
+    /// own. One that is not said stays as it was.
+    #[serde(default)]
+    pub(super) disks: Picked,
 }
 
 /// What was entered as the lines the computer keeps, or what is wrong with
@@ -475,6 +494,7 @@ pub(super) fn decide(
         computer,
         values,
         answers,
+        disks,
     }: PutIn,
     placing: &Placing,
     all: &[Known],
@@ -512,6 +532,15 @@ pub(super) fn decide(
         .as_ref()
         .map_or_else(Answers::new, |p| p.answers.clone());
     said.extend(answers);
+    let was = had.as_ref().map(|p| p.disks.clone()).unwrap_or_default();
+    let to = disks::At {
+        app: &app,
+        name,
+        brings: &now.brings,
+        computer: &k.name,
+        report: k.apps(),
+    };
+    let disks = to.pick(was, disks)?;
     // Said once, it stays so when the app itself says another later.
     let answers = entry.answers(&said);
     // Its address stays at its computer: another one gets the app without.
@@ -561,6 +590,7 @@ pub(super) fn decide(
         values: kept,
         only,
         answers,
+        disks,
     })
 }
 

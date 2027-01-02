@@ -283,6 +283,9 @@ fn eight_gb_is_enough_and_a_mac_with_its_apps_here_needs_less_disk() {
     );
     h.again = true;
     assert_eq!(stopped(Offer::Apps, &h), [""; 0]);
+    // What apps leave the Mac, and room for them.
+    h.disk = Some(7 * GB - 1);
+    assert_eq!(stopped(Offer::Apps, &h), ["disk"]);
     // A PC of 8 GB keeps some for its graphics, and of 2 for its kernel.
     let pc = windows("Windows 11 Home", "23H2 (22631.1)", "AMD64", 7_900 * MB);
     assert_eq!(stopped(Offer::Models, &pc), [""; 0]);
@@ -463,6 +466,11 @@ fn an_apps_images_need_room_packed_and_unpacked() {
     );
     assert_eq!(fits(&h, &two, &[layer(GB)], Some(7 * GB)).wrong, None);
     assert!(fits(&h, &two, &[], None).wrong.is_some());
+    // On a Mac it is what a person reads there, with what apps leave of it.
+    let m = mac(M1, TAHOE, 11 * GB);
+    let c = fits(&m, &two, &[layer(GB)], Some(6 * GB));
+    let says = "need 12 GB of free disk. This Mac has 11 GB free.";
+    assert!(c.wrong.unwrap().contains(says));
 }
 
 // ── on the wire ───────────────────────────────────────────────────────────
@@ -546,6 +554,11 @@ fn a_full_disk_is_named_with_what_to_do() {
     assert_eq!(
         said(room, room, other(Some(0))).unwrap(),
         "The disk with /mnt/photos is full. Make room on it, and everything goes on by itself."
+    );
+    let m = mac(M1, TAHOE, 5 * GB);
+    assert_eq!(
+        full(&m, Some(5 * GB), ("/there", Some(0)), &[]).unwrap(),
+        "This Mac's disk is nearly full, and apps leave its last 5 GB free. Make room on it, and everything goes on by itself."
     );
 }
 

@@ -48,7 +48,7 @@ let
   });
 
   inherit (import ../way-in-vm/pretend.nix { inherit pkgs; }) pretend note;
-  # One app that keeps rows and sees a person's own photos.
+  # One app that keeps rows, sees a person's own photos, and has films on another disk.
   board = {
     name = "Board";
     icon = "x";
@@ -59,6 +59,10 @@ let
         user = 70;
       };
       photos = {
+        kind = "library";
+        owner = "board";
+      };
+      films = {
         kind = "library";
         owner = "board";
       };
@@ -75,6 +79,10 @@ let
         {
           folder = "photos";
           target = "/photos";
+        }
+        {
+          folder = "films";
+          target = "/films";
         }
       ];
     };

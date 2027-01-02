@@ -44,13 +44,14 @@ use super::homes::{self, Homes, DAEDALUS};
 use super::link::Registry;
 use super::questions::Answers;
 use crate::api::wire::NodeSummary;
-use crate::list::{before, step, Answer, Here, Images, Is, Seen, Why, Word};
+use crate::list::{before, step, Answer, Disks, Here, Images, Is, Seen, Why, Word};
 use crate::meeting::number;
 use crate::node::containers::{self, needs_mb, ContainersReport};
 use crate::node::list::Lines;
 use crate::util::{write_atomic, Access, LockExt};
 
 mod computers;
+pub mod disks;
 mod lives;
 mod own;
 mod say;
@@ -134,6 +135,9 @@ struct Row {
     /// run, what was said last.
     #[serde(default)]
     answers: Answers,
+    /// The disks picked for what people bring to it, as said last.
+    #[serde(default)]
+    disks: Disks,
     /// The MB it says it needs; of one that is off, what it did.
     #[serde(default)]
     memory: u64,
@@ -251,6 +255,9 @@ pub struct Placed {
     pub mark: String,
     /// What was said last.
     pub answers: Answers,
+    /// The disk picked for each folder people bring things to, as said last;
+    /// one that is not named is on that computer's own.
+    pub disks: Disks,
     /// What it runs with, where it runs.
     #[serde(skip)]
     pub had: Option<Answers>,
@@ -311,6 +318,8 @@ pub struct Put {
     pub only: Option<i64>,
     /// What the plan was made with.
     pub answers: Answers,
+    /// The disks picked there, all of them.
+    pub disks: Disks,
     /// Who chose it.
     pub by: String,
 }
@@ -438,6 +447,7 @@ impl Places {
             entered: BTreeSet::new(),
             mark: String::new(),
             answers: Answers::new(),
+            disks: Disks::new(),
             memory: 0,
             asked: None,
             was: None,
@@ -455,6 +465,7 @@ impl Places {
         (row.by, row.home) = (put.by, Some(home));
         row.memory = needs_mb(app);
         row.asked = Some(put.answers);
+        row.disks = put.disks;
         (row.plan, row.values) = (Some(put.plan), put.values);
         if let Some(whose) = whose {
             kept.whose.insert(put.app.clone(), whose);
@@ -569,6 +580,7 @@ impl Places {
             let stopped = (is == Is::Runs).then(|| stopped(&r.on, &app)).flatten();
             Placed {
                 answers: r.said().clone(),
+                disks: r.disks.clone(),
                 had: r.runs().then(|| r.answers.clone()),
                 others_wait: away(&app, &r).unwrap_or_default(),
                 gone: name.is_none(),

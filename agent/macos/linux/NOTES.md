@@ -58,6 +58,34 @@ An update that may change what an app keeps copies that first
 
 Before another one is tried: the same power cut first, then the speed.
 
+## A disk that grows, and what holds apps back
+
+2026-12-30, on Linux (kernel 6.18, a sparse file, mounted as in `image.sh`), one run. What the file
+really took:
+
+| | |
+|---|---|
+| ext4 made at 16 GB | 133 MB |
+| grown to 64 GB, 256 GB, 1 TB, 4 TB | 133, 135, 144, 183 MB; 1 to 3 s each |
+| 3500 GB held back with `fallocate` | 110 MB more |
+| less held back, and more again | nothing more |
+| 2 GB written and deleted | all of it given back |
+
+The file system keeps nothing for the
+system itself (`systemd-makefs`): apps get all of it. `vmtest-library` does it again, with
+the power cut in the middle.
+
+**Cut while it grows, it has to be checked before the next mount.** 2027-01-02, Debian's kernel 7.2.6,
+16 GB growing to 3.7 TB (47 s there), the power cut after 5.5 to 26 s, so after the journal's first commit:
+
+| before the mount | `kernel BUG at fs/ext4/resize.c:546`, and the growth ends | files whole |
+|---|---|---|
+| nothing | 8 of 8; the start after that grew on, 8 of 8 | 8 of 8 |
+| `e2fsck -p` | 0 of 8 | 8 of 8 |
+
+Cut within 3.5 s, nothing was in the journal yet, and neither stumbled (12 each, to 600 GB).
+`mac-linux-v3` does not check; the image after it does.
+
 ## The whole of it (`e2e.sh`)
 
 | | |

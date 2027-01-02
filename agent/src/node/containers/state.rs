@@ -37,6 +37,10 @@ pub struct State {
     pub removing: Option<Removing>,
     /// What became of the last thing asked.
     pub last: Option<ContainersLast>,
+    /// In a file of its own (files.rs): an older agent reads neither of the
+    /// other two with a word it does not know.
+    #[serde(skip)]
+    pub libraries: super::Libraries,
     /// The second file cannot be read, and what a person does then: a sentence.
     /// What needs a copy waits, and that file is left as it is.
     #[serde(skip)]

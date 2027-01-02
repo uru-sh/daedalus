@@ -9,6 +9,7 @@ use super::read;
 use crate::exec::{self, locate, Text};
 use crate::node::checks::{self, read as text, Here, Kind, Rootless};
 use crate::node::containers::BASE;
+use crate::os::free_at;
 use crate::telemetry::parse::linux_sys::{cpuinfo, meminfo};
 use crate::util::LockExt;
 
@@ -60,9 +61,9 @@ fn podman(path: PathBuf) -> Option<(u32, u32)> {
 }
 
 /// Free for others than root where `path` is, or will be.
-pub fn free_at(path: &Path) -> Option<u64> {
+pub fn space_at(path: &Path) -> Option<(u64, u64)> {
     let there = path.ancestors().find(|p| p.exists())?;
-    super::telemetry::statvfs(there.to_str()?).map(|(_, _, free)| free)
+    super::telemetry::statvfs(there.to_str()?).map(|(all, _, free)| (free, all))
 }
 
 /// `what`, and how to install what podman takes on this distribution.

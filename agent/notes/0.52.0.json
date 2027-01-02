@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "before",
+    "text": "Two switches of a computer have new names in the command line: `allow on models` was `providers`, `allow on builds` was `runners`."
+  },
+  {
+    "kind": "before",
+    "text": "On NixOS, do not go back to an older system after this update: it does not know any more which apps run on your other computers."
+  },
+  {
+    "kind": "before",
+    "text": "On a computer without NixOS, an app that says it needs no internet can no longer reach it, from its next start after this update."
+  },
+  {
+    "kind": "before",
+    "text": "If your home runs without NixOS on 0.51, its apps go on with their data but show as not picked. Pick each one again."
+  },
+  {
+    "kind": "new",
+    "text": "An update of Daedalus or of an app says what is new in it, in a few lines."
+  },
+  {
+    "kind": "new",
+    "text": "What waits for the internet, or for a computer to wake up, says so. It is no longer shown as failed."
+  },
+  {
+    "kind": "new",
+    "text": "On NixOS, the server can keep answering on the VPN when the VPN app is down, so you can still get in to repair it. Off until you turn it on."
+  },
+  {
+    "kind": "new",
+    "text": "Daedalus writes down which computer each app lives on. An old copy on a computer that was away stops when it comes back."
+  }
+]

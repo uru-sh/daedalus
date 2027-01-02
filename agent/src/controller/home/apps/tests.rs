@@ -194,8 +194,12 @@ fn a_server_says_the_same_of_its_apps() {
         problem: Some("It did not work".into()),
         settings: json!({}),
         applied: json!({}),
+        room: Some((3 << 30, 100 << 30)),
     });
     assert!(home.server && home.stops.is_none());
+    let disks = home.disks.as_ref().unwrap();
+    let says = disks[0].says.as_deref();
+    assert_eq!(says, Some("Apps have 3 GB left on this disk."));
     let of = |id: &str| home.apps.iter().find(|a| a.id == id).unwrap();
     let (runs, coming) = (of(one), of(other));
     assert_eq!(runs.is, Is::Runs);
@@ -223,6 +227,8 @@ fn away(here: &ContainersReport, wanted: &[(&str, Is)]) -> BTreeMap<String, bool
         wanted: wanted.iter().map(stands).collect(),
         answers: &|s| s.asked().none(),
         had: &|_| None,
+        picked: &|_| Disks::new(),
+        disks: None,
         runs: runs.map(|(id, _)| id.to_string()).collect(),
         doing: None,
         problem: None,

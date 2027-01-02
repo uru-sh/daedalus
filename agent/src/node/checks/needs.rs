@@ -15,9 +15,12 @@ pub const UNPACKED: u64 = 5;
 /// What apps are left with to write, beside their images. A Linux gives them
 /// this from the start, a Mac each time after the first.
 pub const DISK: u64 = 2 * GB;
-/// A Mac's first time: 16 GB for the smallest disk its apps get
-/// (os/macos/linux.rs `start`), their Linux (355 MB, 96 MB to download), and
-/// the rest left to macOS.
+/// What apps leave free on a Mac (containers/ballast.rs). macOS needs some to run
+/// and to update, and a person who fills the disk at 2 GB a second is seen a
+/// second later.
+pub const LEAVE: u64 = 5 * GB;
+/// A Mac's first time: what apps leave it, their Linux (355 MB, 96 MB to
+/// download), and the rest for what the first apps bring and keep.
 const MAC_FIRST: u64 = 20 * GB;
 /// Three apps with a database and the Linux under them were 1055 MB
 /// (agent/macos/linux/NOTES.md): 2 GB holds them. A Mac of 8 GB gives its small
@@ -169,7 +172,7 @@ fn apps(here: &Here) -> Vec<Check> {
             disk(
                 here,
                 who,
-                if here.again { DISK } else { MAC_FIRST },
+                if here.again { LEAVE + DISK } else { MAC_FIRST },
                 here.disk,
             ),
         ],

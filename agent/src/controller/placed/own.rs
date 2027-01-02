@@ -8,7 +8,7 @@ use daedalus_core::meeting::signed::Bytes32;
 use daedalus_folders::From as Whose;
 use daedalus_plan::document::Plan;
 
-use super::{Answers, Computer, Images, Is, Places, Put, Why, DAEDALUS};
+use super::{Answers, Computer, Disks, Images, Is, Places, Put, Why, DAEDALUS};
 use crate::controller::homes;
 
 /// An app that is wanted here: how it stands, why, and what was said last.
@@ -45,11 +45,20 @@ impl Places {
         Ok(here.map(|(app, r)| (app, r.said().clone())).collect())
     }
 
-    /// What was said last of `app`, and the images it was last known to have.
-    pub fn last(&self, app: &str) -> Result<(Answers, Images), String> {
+    /// The disks picked for each app of the first computer, as said last.
+    pub fn picked_here(&self) -> Result<BTreeMap<String, Disks>, String> {
+        let rows = self.held().kept()?.apps.clone().into_iter();
+        let here = rows.filter(|(_, r)| r.on.is_first());
+        Ok(here.map(|(app, r)| (app, r.disks)).collect())
+    }
+
+    /// What was said last of `app`, the disks picked for it, and the images it
+    /// was last known to have.
+    pub fn last(&self, app: &str) -> Result<(Answers, Disks, Images), String> {
         let held = self.held();
         let row = held.kept()?.apps.get(app).filter(|r| r.on.is_first());
-        let last = row.map(|r| (r.said().clone(), r.images.clone().unwrap_or_default()));
+        let images = |r: &super::Row| r.images.clone().unwrap_or_default();
+        let last = row.map(|r| (r.said().clone(), r.disks.clone(), images(r)));
         Ok(last.unwrap_or_default())
     }
 
@@ -58,7 +67,7 @@ impl Places {
     pub fn put_here(
         &self,
         app: &str,
-        (plan, answers): (Plan, Answers),
+        (plan, answers, disks): (Plan, Answers, Disks),
         whose: Whose,
         by: &str,
     ) -> Result<(), String> {
@@ -74,6 +83,7 @@ impl Places {
             values: BTreeMap::new(),
             only: None,
             answers,
+            disks,
             by: by.into(),
         };
         self.chosen(put, Some(whose))
@@ -104,7 +114,7 @@ impl Places {
             match says {
                 Folder::Right(plan) if row.wanted && (row.gone || row.plan.is_none()) => {
                     let whose = self.held().kept()?.whose.get(&app).copied();
-                    let put = (*plan, row.said().clone());
+                    let put = (*plan, row.said().clone(), row.disks.clone());
                     self.put_here(&app, put, whose.unwrap_or(Whose::Own), DAEDALUS)?;
                 }
                 Folder::Gone if !row.gone => {

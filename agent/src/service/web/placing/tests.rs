@@ -37,6 +37,8 @@ fn report(apps: &[&str]) -> ContainersReport {
         can_undo: false,
         last: None,
         memory_free: None,
+        disks: None,
+        libraries: vec![],
     }
 }
 
@@ -81,6 +83,7 @@ pub(super) fn on(id: &str, name: &str, is: Is) -> Placed {
         entered: Default::default(),
         mark: "old".into(),
         answers: Answers::new(),
+        disks: Default::default(),
         had: (is == Is::Runs).then(Answers::new),
         held: false,
         ended: None,
@@ -96,6 +99,7 @@ fn ask(app: &str, values: &[(&str, &str)]) -> PutIn {
         computer: "c1".into(),
         values: values.collect(),
         answers: Answers::new(),
+        disks: Default::default(),
     }
 }
 
@@ -194,6 +198,46 @@ fn an_address_stays_at_its_computer() {
     };
     assert_eq!(who("c1"), (Who::Keyed, name.into()));
     assert_eq!(who("c2").0, Who::Devices);
+}
+
+#[test]
+fn a_disk_is_picked_for_what_people_bring_to_it() {
+    let it = on("c1", "studio", Is::Runs).app;
+    let catalog = catalog().word(&it, "/resources/files/kind", json!("library"));
+    let mut there = report(&[]);
+    let own = (40 << 30, 500 << 30);
+    let mut ssd = AppsDisk::own("SSD", own);
+    ssd.id = Some("ssd".into());
+    there.disks = Some(vec![AppsDisk::own("Its own", own), ssd]);
+    let all = [computer(1, "studio", Some(there)), attic_of_before()];
+    let page = places(&it, &catalog, &all, None, Some(1)).unwrap();
+    assert_eq!(page.brings, ["files"], "{:?}", page.cannot);
+    let names = |o: &Offered| Some(o.disks.as_ref()?.iter().map(|d| d.name.clone()).collect());
+    let names: Vec<Option<Vec<_>>> = page.computers.iter().map(names).collect();
+    assert_eq!(names, [Some(vec!["Its own".into(), "SSD".into()]), None]);
+
+    let on_ssd = |computer: &str, disk: Option<&str>| PutIn {
+        computer: computer.into(),
+        disks: [("files".to_string(), disk.map(String::from))].into(),
+        ..ask(&it, &[])
+    };
+    let put = |p: PutIn, had| decide(p, &catalog, &all, had, Some(1), false);
+    let picked = put(on_ssd("c1", Some("ssd")), None).ok().unwrap().disks;
+    assert_eq!(picked["files"], "ssd");
+    assert!(put(on_ssd("c1", None), None).ok().unwrap().disks.is_empty());
+    let why = why(put(on_ssd("c2", Some("ssd")), None));
+    assert!(why.starts_with("Update Daedalus on attic first"), "{why}");
+    // Put again with nothing said of it.
+    let had = Placed {
+        disks: picked.clone(),
+        ..on("c1", "studio", Is::Runs)
+    };
+    let again = put(ask(&it, &[]), Some(had)).ok().unwrap();
+    assert_eq!(again.disks, picked);
+}
+
+fn attic_of_before() -> Known {
+    computer(2, "attic", Some(report(&[])))
 }
 
 #[test]

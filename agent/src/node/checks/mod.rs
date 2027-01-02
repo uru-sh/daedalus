@@ -22,6 +22,7 @@
 mod image;
 mod needs;
 pub mod read;
+mod room;
 
 use serde::{Deserialize, Serialize};
 
@@ -30,7 +31,8 @@ use crate::core::allow::{Offer, Switch};
 pub use image::{layers, Layer, NO_ANSWER, NO_BUILD};
 #[cfg(target_os = "linux")]
 pub use needs::fix;
-pub use needs::{look, DISK as KEEP_FREE, NOT_ON_WINDOWS};
+pub use needs::{look, DISK as KEEP_FREE, LEAVE, NOT_ON_WINDOWS};
+pub use room::Room;
 
 pub const MB: u64 = 1 << 20;
 pub const GB: u64 = 1 << 30;
@@ -316,11 +318,18 @@ fn shared(here: &Here, added: &Added, kept: u64) -> Check {
 }
 
 /// The disk an added app takes: what its images download, unpacked beside it,
-/// and the room apps are left with. `free` is where they are kept.
+/// and the room apps are left with. `free` is where they are kept. On a Mac that
+/// is what apps may have of it, and it is said as a person sees it there: with
+/// what they leave.
 pub fn fits(here: &Here, added: &Added, images: &[Layer], free: Option<u64>) -> Check {
     let download: u64 = images.iter().map(|l| l.size).sum();
     let needs = download * needs::UNPACKED + needs::DISK;
-    disk(here, &added.who(), needs, free)
+    let leave = match here.kind {
+        Kind::Mac => LEAVE,
+        Kind::Linux | Kind::Windows => 0,
+    };
+    let free = free.map(|f| f + leave);
+    disk(here, &added.who(), needs + leave, free)
 }
 
 /// With less than this left a disk is full: programs that write stop here and
@@ -339,6 +348,12 @@ pub fn full(
     let is = |free: Option<u64>| free.is_some_and(|f| f < FULL);
     let which = if is(system) {
         format!("{}'s disk is full", here.this())
+    } else if is(apps.1) && here.kind == Kind::Mac {
+        format!(
+            "{}'s disk is nearly full, and apps leave its last {} free",
+            here.this(),
+            size(LEAVE, false)
+        )
     } else if is(apps.1) {
         format!("The disk with the apps' data, {}, is full", apps.0)
     } else {

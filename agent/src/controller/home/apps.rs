@@ -19,6 +19,7 @@ use daedalus_folders::home::{gone, not_here};
 use daedalus_folders::{Entry, From};
 use daedalus_pins::{Build, List};
 use daedalus_plan::document::Plan;
+use daedalus_plan::places::own_name;
 use daedalus_plan::resolve::{never_keyed, resolve, Choices, Input};
 use daedalus_plan::rows;
 use serde::Serialize;
@@ -27,16 +28,17 @@ use serde_json::{json, Value};
 use crate::controller::address::Opened;
 use crate::controller::folders::{folders, Folders};
 use crate::controller::homes;
+use crate::controller::placed::disks::{self, Picked};
 use crate::controller::placed::{Folder, Places};
 use crate::controller::placing::{cannot_carry, Placing};
 use crate::controller::questions::{said, Answers, Asked, Question};
 use crate::core::allow::Offer;
 use crate::core::facts::hostname;
 use crate::core::shared::Shared;
-use crate::list::Is;
+use crate::list::{Disks, Is};
 use crate::node::checks::{self, Added, Arch, Here, Layer, MB};
 use crate::node::containers::tested::{no_build, system, Tested};
-use crate::node::containers::{ContainerApp, ContainersReport, OthersStay};
+use crate::node::containers::{AppLibrary, AppsDisk, ContainerApp, ContainersReport, OthersStay};
 use crate::node::tested;
 use crate::util::LockExt;
 
@@ -89,6 +91,11 @@ pub struct OwnHome {
     /// Which models there are, by computer; none on a server, whose apps ask
     /// its own gateway.
     pub models: Option<super::models::Models>,
+    /// The disks apps can have here, this computer's own first. Null while
+    /// nobody looked. A server has one: its settings say where else a folder is.
+    pub disks: Option<Vec<AppsDisk>>,
+    /// What people brought to apps here that are gone.
+    pub left: Vec<AppLibrary>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -117,6 +124,14 @@ pub struct HomeApp {
     pub says: Vec<String>,
     /// What it may ask for while the other apps run on. None: they always do.
     pub others_stay: Option<OthersStay>,
+    /// Its folders with what people bring to it, by name: a disk can be picked
+    /// for each. None on a server.
+    pub brings: Vec<String>,
+    /// The disks picked for them, as said last; one that is not named is on this
+    /// computer's own.
+    pub disks: Disks,
+    /// What people brought to it here, also before it was deleted.
+    pub libraries: Vec<AppLibrary>,
 }
 
 /// Every folder: ours, then the home's own. Not one that is only code of ours:
@@ -153,6 +168,15 @@ impl Starter {
         let alone = folders.index.unmet(&s.id, &BTreeSet::from(["sign-in"]));
         s.on_server = !own && s.cannot.is_none() && alone.is_empty();
         s
+    }
+
+    /// Its folders with what people bring to it, by name.
+    fn brings(&self) -> Vec<String> {
+        let all = self.manifest["resources"].as_object().into_iter().flatten();
+        let its = all.filter(|(_, r)| r["kind"] == "library" && r.get("owner").is_none());
+        let names = its.map(|(key, r)| own_name(r["folder"].as_str().unwrap_or(key)));
+        let names: BTreeSet<&str> = names.collect();
+        names.into_iter().map(String::from).collect()
     }
 
     /// Before anything is downloaded, in the reader's own sentences: with a no
@@ -341,7 +365,13 @@ pub fn folder(places: &Places, id: &str, answers: &Answers) -> Folder {
 
 /// `by` picked `id`, presses again after something went wrong, or answers
 /// anew: what is not said stays as it was. Why it cannot be, if it cannot.
-pub fn add(places: &Places, id: &str, said: &Answers, by: &str) -> Result<(), String> {
+pub fn add(
+    places: &Places,
+    id: &str,
+    (said, picked): (&Answers, Picked),
+    report: Option<&ContainersReport>,
+    by: &str,
+) -> Result<(), String> {
     let Some(s) = known(id) else {
         let none = || "There is no such app to start with.".into();
         return Err(wrong(id).unwrap_or_else(none));
@@ -349,7 +379,15 @@ pub fn add(places: &Places, id: &str, said: &Answers, by: &str) -> Result<(), St
     if let Some(what) = s.asked().unknown(said) {
         return Err(format!("{} does not ask {what}.", s.name));
     }
-    let (last, had) = places.last(id)?;
+    let (last, was, had) = places.last(id)?;
+    let to = disks::At {
+        app: id,
+        name: &s.name,
+        brings: &s.brings(),
+        computer: &hostname(),
+        report,
+    };
+    let disks = to.pick(was, picked)?;
     let new = |q: &str| said.get(q).or_else(|| last.get(q)).copied();
     let answers = s.asked().whole(new);
     let mut plan = match folder(places, id, &answers) {
@@ -358,7 +396,7 @@ pub fn add(places: &Places, id: &str, said: &Answers, by: &str) -> Result<(), St
         Folder::Gone => return Err("There is no such app to start with.".into()),
     };
     s.stays(&mut plan, &had, architecture(&this_computer()));
-    places.put_here(id, (plan, answers), s.from, by)
+    places.put_here(id, (plan, answers, disks), s.from, by)
 }
 
 /// An app as the home calls it, and whether it may be open to whoever brings its
@@ -408,6 +446,7 @@ pub fn own(shared: &Shared, places: &Places) -> Result<OwnHome, String> {
     let runs: BTreeSet<_> = runs.map(|a| a.id.clone()).collect();
     let here = |s: &Starter| report.apps.iter().find(|a| a.id == s.id);
     let said = places.said_here()?;
+    let picked = places.picked_here()?;
     let address = |id: &str| {
         let found = opens.iter().find(|o| o.id == id && o.computer.is_none());
         found.and_then(|o| o.address.clone())
@@ -422,6 +461,8 @@ pub fn own(shared: &Shared, places: &Places) -> Result<OwnHome, String> {
             let said = said.get(&s.id);
             s.asked().whole(|q| said?.get(q).copied())
         },
+        picked: &|s| picked.get(&s.id).cloned().unwrap_or_default(),
+        disks: report.disks.clone(),
         had: &|s| here(s).map(|a| s.had(a)),
         runs: runs.clone(),
         doing: report.doing.clone(),
@@ -475,6 +516,9 @@ fn unread(
             memory: 0,
             is: if runs { Is::Runs } else { Is::Off },
             others_stay: None,
+            brings: Vec::new(),
+            disks: Disks::new(),
+            libraries: Vec::new(),
             address: address(&id).filter(|_| runs),
             id,
         }
@@ -491,6 +535,8 @@ pub struct Server {
     /// The settings of each app, as they will be and as they were applied.
     pub settings: Value,
     pub applied: Value,
+    /// Bytes free where its apps are, and the size of that disk.
+    pub room: Option<(u64, u64)>,
 }
 /// The same page, for a server that NixOS makes.
 pub fn on_server(of: Server) -> OwnHome {
@@ -508,7 +554,12 @@ pub fn on_server(of: Server) -> OwnHome {
         };
         (id, (is, None))
     };
+    let disks = of
+        .room
+        .map(|room| vec![AppsDisk::own("This server's disk", room)]);
     page(Stand {
+        disks,
+        picked: &|_| Disks::new(),
         wanted: of.wanted.into_iter().map(stands).collect(),
         answers: &now,
         had: &had,
@@ -570,6 +621,8 @@ struct Stand<'a> {
     /// How each stands, and why.
     wanted: BTreeMap<String, (Is, Option<String>)>,
     answers: &'a dyn Fn(&Starter) -> Answers,
+    picked: &'a dyn Fn(&Starter) -> Disks,
+    disks: Option<Vec<AppsDisk>>,
     /// The answers by what of it is here; none when it is not.
     had: &'a dyn Fn(&Starter) -> Option<Answers>,
     runs: BTreeSet<String>,
@@ -633,6 +686,9 @@ fn page(of: Stand<'_>) -> OwnHome {
             download: s.download(&list, architecture, &none).div_ceil(1_000_000),
             memory: s.asked().memory(&none) / MB,
             others_stay: report.others_stay(&s.id),
+            brings: if of.server { Vec::new() } else { s.brings() },
+            disks: (of.picked)(s),
+            libraries: report.libraries_of(&s.id),
             questions: questions(
                 s,
                 &here,
@@ -643,8 +699,11 @@ fn page(of: Stand<'_>) -> OwnHome {
             is,
         }
     });
+    let gone = of.report.libraries.iter().filter(|l| l.left);
     OwnHome {
         apps: apps.collect(),
+        disks: of.disks,
+        left: gone.cloned().collect(),
         doing: of.doing,
         models: super::models::page().filter(|_| !of.server),
         computer: hostname(),

@@ -19,16 +19,17 @@ use std::time::{Duration, Instant};
 use daedalus_plan::places::Places;
 use serde::Deserialize;
 
+use super::disks::{self, disk_id, mount_of};
 use super::here::fix;
 use crate::exec::{self, locate, Text};
 use crate::node::containers::{
     answers, forget_secrets, made, mint_secret, note_made, places, save, save_places, secret,
     secret_path, switched_on, with_secrets, Look, Machine, Ready, State, BASE, FILES, PRIVATE,
 };
-use crate::os::unix::look_at;
+use crate::os::{unix::look_at, Disk};
 use crate::remove;
 use crate::remove::wipe::{self, Why};
-use crate::telemetry::parse::linux_sys::{mountinfo, Mount};
+use crate::telemetry::parse::linux_sys::mountinfo;
 use crate::util::{mint_id, write_atomic, Access, Shutdown};
 
 pub const SUPPORTED: bool = true;
@@ -57,6 +58,8 @@ const CNI: &str = "/var/lib/cni";
 /// The IDs a container can hold, the same count as podman's own default.
 const IDS: u32 = 65536;
 const TOOL: Duration = Duration::from_secs(60);
+/// There only where SELinux is on.
+const SELINUX: &str = "/sys/fs/selinux/enforce";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Account {
@@ -316,7 +319,7 @@ impl Podman {
         directory(HANDOVER, (0, a.gid), 0o750)?;
         directory(PRIVATE, (0, a.gid), 0o750)?;
         // What is made in them later takes the same label.
-        if Path::new("/sys/fs/selinux/enforce").exists() {
+        if Path::new(SELINUX).exists() {
             let all = ["--type=container_file_t", APPS, CACHE, FILES, PRIVATE];
             tool("chcon", &all)?;
         }
@@ -559,28 +562,6 @@ fn unit_args(unit: &str, command: &[String], limit: Duration) -> Vec<String> {
     all
 }
 
-/// The mount `path` is in, whether or not the path is there. Of two on one
-/// mount point the later covers the other.
-fn mount_of<'a>(mounts: &'a [Mount], path: &str) -> Option<&'a Mount> {
-    mounts
-        .iter()
-        .filter(|m| Path::new(path).starts_with(&m.mount_point))
-        .max_by_key(|m| m.mount_point.len())
-}
-
-/// The ID of the file system on a device; what is mounted where it has none
-/// (a ZFS dataset, a share), as nix/platform/assets/disk-is-here.sh reads it.
-fn disk_id(source: &str) -> String {
-    let named = std::fs::canonicalize(source).ok().and_then(|device| {
-        std::fs::read_dir("/dev/disk/by-uuid")
-            .ok()?
-            .flatten()
-            .find(|e| std::fs::canonicalize(e.path()).is_ok_and(|to| to == device))
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-    });
-    named.unwrap_or_else(|| source.into())
-}
-
 /// All that swaps is memory, compressed (`/proc/swaps`).
 fn only_zram(swaps: &str) -> bool {
     let mut all = swaps.lines().skip(1).peekable();
@@ -674,6 +655,27 @@ impl Machine for Podman {
     fn disk(&mut self, path: &str) -> Option<String> {
         let mounts = mountinfo(&std::fs::read_to_string("/proc/self/mountinfo").ok()?);
         mount_of(&mounts, path).map(|m| disk_id(&m.source))
+    }
+
+    fn own_disk(&mut self) -> Option<(u64, u64)> {
+        self.space_at(BASE)
+    }
+
+    fn disks(&mut self) -> Vec<Disk> {
+        disks::beside(BASE)
+    }
+
+    fn make_on(&mut self, top: &str, parts: [&str; 3], ids: (u32, u32)) -> Result<(), String> {
+        disks::make_folder(top, parts, ids)?;
+        if Path::new(SELINUX).exists() {
+            let at = format!("{top}/{}", parts.join("/"));
+            tool("chcon", &["--type=container_file_t", &at])?;
+        }
+        Ok(())
+    }
+
+    fn unmake_on(&mut self, top: &str, parts: [&str; 3]) {
+        disks::unmake_folder(top, parts);
     }
 
     fn mounted_in(&mut self, path: &str) -> Option<String> {
@@ -877,21 +879,5 @@ mod tests {
         let no = |i: String| judge(&i, "").unwrap_err();
         assert!(no(info(false, "netavark")).contains("rootless"));
         assert!(no(info(true, "cni")).contains("netavark"));
-    }
-
-    #[test]
-    fn a_path_is_on_the_mount_nearest_to_it() {
-        let text = "\
-            21 1 8:2 / / rw - ext4 /dev/sda2 rw\n\
-            30 21 8:17 / /mnt/films rw - ext4 /dev/sdb1 rw\n\
-            31 21 0:50 / /mnt/tank rw - zfs tank/books rw\n";
-        let mounts = mountinfo(text);
-        let of = |p: &str| mount_of(&mounts, p).unwrap().source.as_str();
-        assert_eq!(of("/mnt/films/not/there"), "/dev/sdb1");
-        assert_eq!(of("/mnt/films"), "/dev/sdb1");
-        // Beside it, not in it; and gone, its folder is the system's disk.
-        assert_eq!(of("/mnt/films2"), "/dev/sda2");
-        assert_eq!(mount_of(&mounts[..1], "/mnt/films").unwrap().dev, "8:2");
-        assert_eq!(disk_id(of("/mnt/tank/a")), "tank/books");
     }
 }

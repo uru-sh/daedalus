@@ -21,6 +21,7 @@
 //! command; unix.rs has what macOS shares.
 
 pub mod containers;
+mod disks;
 mod here;
 pub mod inside;
 pub mod inventory;
@@ -44,7 +45,7 @@ pub use super::unix::{
     monotonic_usec, on_interrupt, own_uid, pid_alive, seal, serve_local, try_lock_exclusive,
     unseal, LocalSocket, Tree, CLAUDE_CLI_NAMES, CONFIG_ACCESS,
 };
-pub use here::{free_at, here};
+pub use here::{here, space_at};
 pub use net::{primary_adapter, srv_lookup};
 pub use power::{converge_plan, os_uptime_secs, requests_report, Hold};
 pub use systemd as svc;

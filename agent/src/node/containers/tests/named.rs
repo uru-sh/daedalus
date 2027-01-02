@@ -92,3 +92,27 @@ fn what_somebody_calls_uru_stays_while_it_is_off() {
     start(&f);
     assert_eq!(theirs(&f), before);
 }
+
+/// Its folder there has a word of its own, as the apps' folder has: the program's
+/// name changes, and nothing is renamed on a person's disk.
+#[test]
+fn a_library_on_another_disk_stays_where_it_is() {
+    for [first, then] in [[&OLD, &NEW], [&NEW, &OLD]] {
+        pretend_bridge(first);
+        let f = disks::with_disk();
+        disks::carry(&f, &disks::put('1', "films-1")).unwrap();
+        let before = {
+            let w = f.0.borrow();
+            (w.folders.clone(), w.places.clone(), w.data.by.clone())
+        };
+        pretend_bridge(then);
+        start(&f);
+        assert_eq!(f.running().len(), 2);
+        // Asked for again, it is known as the one that is there.
+        disks::carry(&f, &disks::put('1', "films-1")).unwrap();
+        let w = f.0.borrow();
+        assert_eq!(w.folders, before.0);
+        assert_eq!(w.places, before.1);
+        assert_eq!(w.data.by, before.2);
+    }
+}

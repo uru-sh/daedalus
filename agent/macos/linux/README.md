@@ -29,6 +29,11 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 
 - **The system is replaced, the data never.** Each start is from a fresh copy of
   the image. What the apps have is on a second disk, `own/data.img`, made once.
+- **That disk is as large as the Mac's own, and takes only what is written to it.** One that an older
+  version made smaller grows at its next start, and never gets smaller. What apps delete, the Mac has back.
+- **Apps never take the Mac's last 5 GB.** A file in their disk, `held-back`, takes the room the Mac has
+  not got, so an app meets a full disk, which it knows, and not one that fails its writes. It follows
+  the Mac's free room every second (`src/node/containers/ballast.rs`).
 - **Written means written.** Both disks are `cached` with `full` writes: what a
   database was told is on the disk is on the disk. Never `automatic`.
 - **No port on the Mac.** The agent's front reaches an app through a socket file

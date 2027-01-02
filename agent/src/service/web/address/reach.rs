@@ -16,6 +16,7 @@ use crate::controller::address::{answers_outside, NoAnswer, Reach};
 use crate::controller::home::apps;
 use crate::controller::homes::{DAEDALUS, FIRST};
 use crate::controller::link::Registry;
+use crate::controller::placed::disks::Picked;
 use crate::controller::placed::{Places, Put};
 use crate::controller::questions::Answers;
 use crate::line::talk;
@@ -151,8 +152,9 @@ impl Reach for Real {
     fn put(&self, app: &str) -> Result<(), String> {
         let on = self.lives(app)?;
         if on.as_deref() == Some(FIRST) {
-            // Its answers and its images stay as they are.
-            return self.with(|_, places| apps::add(places, app, &Answers::new(), DAEDALUS));
+            // Its answers, its disks and its images stay as they are.
+            let same = (&Answers::new(), Picked::new());
+            return self.with(|_, places| apps::add(places, app, same, None, DAEDALUS));
         }
         let Some(computer) = on else {
             return Ok(());
@@ -168,6 +170,8 @@ impl Reach for Real {
                 computer,
                 values: BTreeMap::new(),
                 answers: Answers::new(),
+                // None said: its files stay on the disk they are on.
+                disks: Picked::new(),
             };
             let all = placing::known(registry, places, app);
             let put = placing::decide(again, &placing, &all, had, person, false)?;

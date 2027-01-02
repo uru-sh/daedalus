@@ -43,7 +43,7 @@ pub use acl::{create_private, ensure_private, file_owner, protect_data_dir};
 pub use dns::srv_lookup;
 pub use dpapi::{seal, unseal};
 pub use facts::{cpu_name, memory_bytes, os_name, os_version};
-pub use here::{free_at, here};
+pub use here::{here, space_at};
 pub use holder::run as claude_holder;
 pub use net::{caller, primary_adapter};
 pub use pipe::{

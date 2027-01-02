@@ -118,6 +118,9 @@ struct Entry {
     /// it does not start.
     #[serde(default)]
     brought: BTreeSet<String>,
+    /// The disk picked for a folder of it, until it runs.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    disks: BTreeMap<String, String>,
     #[serde(default)]
     tries: u32,
 }
@@ -137,6 +140,7 @@ impl Entry {
             version: None,
             fresh: false,
             brought: BTreeSet::new(),
+            disks: BTreeMap::new(),
             tries: 0,
         }
     }
@@ -163,6 +167,7 @@ impl Entry {
             had: (self.had.clone().map(|had| (app.to_string(), had)))
                 .into_iter()
                 .collect(),
+            disks: BTreeMap::from([(app.to_string(), self.disks.clone())]),
         }
     }
 }
@@ -543,6 +548,7 @@ impl Lines {
         e.is = Is::Coming;
         e.plan = Some(plan);
         e.had = line.had.clone();
+        e.disks = line.disks.clone();
         e.fresh = !self.runs.keeps(app) || had.is_some_and(|h| h.is.moves() && h.fresh);
         e
     }

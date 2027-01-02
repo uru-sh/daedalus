@@ -37,13 +37,23 @@ const at = (is: Is, data: boolean, othersStay: OthersStay): AppPlaces => ({
   there: null,
   elsewhere: null,
   cannot: [],
+  brings: [],
   without: [],
   asks: [],
   notHeld: null,
   newer: false,
   memory: 512,
   computers: [
-    { id: 'k1', name: 'Kitchen', reached: true, why: null, questions: [find], othersStay },
+    {
+      id: 'k1',
+      name: 'Kitchen',
+      reached: true,
+      why: null,
+      questions: [find],
+      othersStay,
+      disks: null,
+      libraries: [],
+    },
   ],
   placed: {
     app: 'pictures',
@@ -61,6 +71,7 @@ const at = (is: Is, data: boolean, othersStay: OthersStay): AppPlaces => ({
     entered: [],
     mark: '',
     answers: { find: true },
+    disks: {},
     othersWait: false,
   },
 })

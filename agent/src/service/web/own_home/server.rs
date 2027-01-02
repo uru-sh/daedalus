@@ -11,16 +11,19 @@
 //! name that every computer and phone of the home has.
 
 use super::super::operations::{Context, OpError};
-use super::super::{deploy, machines, mcp, site};
+use super::super::{deploy, feeds, machines, mcp, site};
 use crate::api::wire::ApiRequest;
 use crate::controller::home::apps::{self, OwnHome, Server, Tries};
 use crate::controller::questions::Answers;
 use crate::core::config::MovedApp;
 use crate::node::front::answers;
+use crate::os::space_at;
 use crate::util::{LockExt, Shutdown};
 use serde::Deserialize;
+use serde_json::Value;
 use std::collections::BTreeSet;
 use std::net::TcpStream;
+use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -160,6 +163,11 @@ pub(super) async fn add(ctx: &Context, id: &str, said: &Answers) -> Result<(), O
     Ok(())
 }
 
+/// Where the apps of this server keep their folders.
+fn state_root(site: Option<&Value>) -> Option<String> {
+    site?["stateRoot"].as_str().map(String::from)
+}
+
 pub(super) async fn own(ctx: &Context) -> Result<OwnHome, OpError> {
     let stand = site::switches::first_apps(ctx, &apps::server_ids()).await?;
     let doing = applying().await;
@@ -168,6 +176,10 @@ pub(super) async fn own(ctx: &Context) -> Result<OwnHome, OpError> {
         (Some(_), _) => None,
         (None, Some(why)) => Some(why),
         (None, None) => ended().await,
+    };
+    let root = match &ctx.export {
+        Some(export) => feeds::snapshot(&export.join("site.json"), Some(&[1.0]), state_root).await,
+        None => None,
     };
     let front = FRONT.get().map(Vec::as_slice).unwrap_or_default();
     let ran = tokio::task::spawn_blocking({
@@ -187,6 +199,7 @@ pub(super) async fn own(ctx: &Context) -> Result<OwnHome, OpError> {
                 problem,
                 settings: stand.settings,
                 applied: stand.applied,
+                room: root.and_then(|root| space_at(Path::new(&root))),
             })
         }
     });

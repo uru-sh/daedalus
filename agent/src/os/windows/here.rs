@@ -8,6 +8,7 @@ use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use super::facts;
 use crate::core::paths::data_dir;
 use crate::node::checks::{read, Here, Kind};
+use crate::os::free_at;
 
 pub fn here() -> Here {
     Here {
@@ -27,20 +28,21 @@ pub fn here() -> Here {
     }
 }
 
-/// Free for who asks where `path` is, or will be.
-pub fn free_at(path: &Path) -> Option<u64> {
+/// Bytes free for who asks where `path` is, or will be, and the size of that
+/// disk.
+pub fn space_at(path: &Path) -> Option<(u64, u64)> {
     let there = path.ancestors().find(|p| p.exists())?;
-    let mut free: u64 = 0;
-    // SAFETY: a string that outlives the call, and a u64 it writes.
+    let (mut free, mut all): (u64, u64) = (0, 0);
+    // SAFETY: a string that outlives the call, and the numbers it writes.
     let asked = unsafe {
         GetDiskFreeSpaceExW(
             &HSTRING::from(there.as_os_str()),
             Some(std::ptr::from_mut(&mut free)),
-            None,
+            Some(std::ptr::from_mut(&mut all)),
             None,
         )
     };
-    asked.ok().map(|()| free)
+    asked.ok().map(|()| (free, all))
 }
 
 #[cfg(test)]

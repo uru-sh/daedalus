@@ -37,6 +37,7 @@ pub fn by_hand(
             wants,
             forget: false,
             had: None,
+            disks: Default::default(),
         }
     };
     let value = |app: &&str| {

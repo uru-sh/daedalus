@@ -11,6 +11,7 @@ use super::list::{linux, macos, windows, Where};
 const CALLS: &[&str] = &[
     "create_dir(",
     "create_dir_all(",
+    "libc::mkdirat(",
     "DirBuilder::new(",
     "create_private(",
     "write_atomic(",
@@ -79,7 +80,7 @@ const MADE: &[(&str, usize, &str)] = &[
     ),
     (
         "src/node/containers/files.rs",
-        8,
+        9,
         "apps-record apps-secrets",
     ),
     ("src/node/way_in/bring.rs", 3, "way-in"),
@@ -102,6 +103,11 @@ const MADE: &[(&str, usize, &str)] = &[
         "src/os/linux/containers.rs",
         21,
         "apps-running apps-made-again apps-data apps-account shared",
+    ),
+    (
+        "src/os/linux/disks.rs",
+        1,
+        "= what people bring to an app, on a disk of theirs, stays theirs",
     ),
     ("src/os/exchange.rs", 1, "data"),
     ("src/os/linux/inside.rs", 1, "apps-data"),

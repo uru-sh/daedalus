@@ -99,7 +99,26 @@ pub use imp::{moving, person_folders};
 // facts
 pub use imp::{cpu_name, hostname, local_name, memory_bytes, os_name, os_version};
 // this computer, for the checks (node/checks/)
-pub use imp::{free_at, here};
+pub use imp::{here, space_at};
+
+/// Bytes free where `path` is, or will be.
+pub fn free_at(path: &std::path::Path) -> Option<u64> {
+    space_at(path).map(|(free, _)| free)
+}
+/// Another disk of this computer, as the system finds it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Disk {
+    /// Of its file system, which keeps it wherever it is connected.
+    pub id: String,
+    pub name: String,
+    /// Where it is connected now.
+    pub at: String,
+    /// Bytes.
+    pub free: u64,
+    pub size: u64,
+    /// Why nothing can be kept on it, and what to do.
+    pub why: Option<String>,
+}
 /// What this computer has, ours or not (node/inventory/).
 pub mod inventory {
     pub use super::imp::inventory::{dns, firewall, ours, ports, sharing, ssh, starts};

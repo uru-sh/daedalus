@@ -24,7 +24,12 @@ cannot: Array<string>,
 /**
  * What it does without, on another computer.
  */
-without: Array<string>, asks: Array<PlaceAsks>, placed: PlacedApp | null, 
+without: Array<string>, asks: Array<PlaceAsks>, 
+/**
+ * Its folders with what people bring to it, by name: a disk can be picked
+ * for each.
+ */
+brings: Array<string>, placed: PlacedApp | null, 
 /**
  * That it says it needs no internet, and has it there: it was put there
  * before a computer could hold it back.

@@ -60,16 +60,20 @@ use crate::node::checks;
 use crate::os::containers as os;
 use crate::util::{write_atomic, Access, LockExt, Shutdown};
 
+#[cfg(any(test, target_os = "macos"))]
+pub mod ballast;
 #[cfg(unix)]
 pub mod calls;
 mod change;
 mod closed;
 mod copies;
+mod disks;
 mod ends;
 mod files;
 mod goes;
 mod keeps;
 mod lead;
+mod library;
 pub mod memory;
 mod render;
 mod report;
@@ -77,8 +81,10 @@ mod runner;
 mod state;
 pub mod tested;
 
+pub use disks::{brought, AppLibrary, AppsDisk};
 pub use files::*;
 use lead::{lead_to, shut};
+pub use library::{Libraries, Library};
 pub use memory::{needs_mb, AppsMemory, OthersStay, Resized};
 pub use render::PORTS;
 use report::report;
@@ -116,10 +122,9 @@ pub fn switched_on() -> bool {
     is_on(&dir())
 }
 
-/// Whether an app has folders that were made for it here. One that cannot be
-/// told has.
+/// Whether an app has data here. One that cannot be told has.
 pub fn keeps(app: &str) -> bool {
-    load(&dir()).map_or(true, |s| s.folders.values().any(|made| made.app == app))
+    load(&dir()).map_or(true, |s| s.keeps(app))
 }
 
 /// Turn it on or off; the loop does the rest.
@@ -218,6 +223,10 @@ pub struct Carry {
     /// person chose them, and they stay.
     #[serde(default)]
     pub had: BTreeMap<String, BTreeMap<String, String>>,
+    /// The disk picked for what people bring to an app, by app and folder. What
+    /// it does not name stays where it is.
+    #[serde(default)]
+    pub disks: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 impl Default for Carry {
@@ -229,6 +238,7 @@ impl Default for Carry {
             fresh: BTreeSet::new(),
             gone: BTreeSet::new(),
             had: BTreeMap::new(),
+            disks: BTreeMap::new(),
         }
     }
 }

@@ -12,17 +12,21 @@ from functools import partial
 OLD, NEW = "daedalus-agent", "uru"
 # What the app wrote.
 ROWS = "/var/lib/uru-apps/*/board/rows/rows"
+# What people bring to it, on a disk of theirs: where a home's pick puts it.
+FILMS = "/mnt/films/uru-apps/board/films"
 machines = []
 
 
-def computer(name, of):
-    at = f"{os.getcwd()}/{name}.qcow2"
-    subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", of, "-f", "qcow2", at], check=True)
+def computer(name, of, films):
+    at, beside = f"{os.getcwd()}/{name}.qcow2", f"{os.getcwd()}/{name}-films.qcow2"
+    for disk, over in [(at, of), (beside, films)]:
+        subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-F", "qcow2", "-b", over, "-f", "qcow2", disk], check=True)
     m = create_machine(
         f"{QEMU}/qemu-system-x86_64 -enable-kvm -cpu host -m 2300 -smp 2 -no-reboot"
         f" -kernel {KERNEL} -initrd {INITRD}"
         " -append 'root=/dev/vda rw console=ttyS0 net.ifnames=0 quiet'"
         f" -drive file={at},if=virtio,format=qcow2,cache=writethrough"
+        f" -drive file={beside},if=virtio,format=qcow2,cache=writethrough"
         " -netdev user,id=n -device virtio-net-pci,netdev=n"
         " -virtfs local,path=/nix/store,security_model=none,mount_tag=nix-store,readonly=on"
         " $QEMU_OPTS",
@@ -30,7 +34,7 @@ def computer(name, of):
     )
     # A step has a minute, unless it says more: one that hangs says where.
     m.succeed, m.fail = partial(m.succeed, timeout=60), partial(m.fail, timeout=60)
-    m.at = at
+    m.at, m.beside = at, beside
     machines.append(m)
     return m
 
@@ -51,6 +55,12 @@ def within(name, seconds):
         yield
     finally:
         clock.cancel()
+
+
+def thrown(m):
+    m.crash()
+    os.remove(m.at)
+    os.remove(m.beside)
 
 
 def up(m):
@@ -78,8 +88,10 @@ def off(m, limit):
 
 # What a computer is, before and after.
 FACTS = (
-    "cd {data}; sha256sum <identity.key; stat -c '%a %u' identity.key; sha256sum <config.toml;"
-    f" cat session.json; cat {ROWS} /home/ana/Photos/one containers/places.json | sha256sum"
+    # A start does not wait for that disk.
+    "systemctl start mnt-films.mount; cd {data}; sha256sum <identity.key; stat -c '%a %u' identity.key; sha256sum <config.toml;"
+    f" cat session.json; cat {ROWS} /home/ana/Photos/one containers/places.json | sha256sum;"
+    f" cat {FILMS}/one; stat -c '%a %u %g %i' {FILMS}; find /mnt/films -path '*lost+found' -prune -o -print | sort"
 )
 
 INSTALL = (
@@ -98,7 +110,9 @@ def images(m):
 
 def prepared():
     with subtest("an installed computer, with an app that runs"):
-        first = computer("first", DISK)
+        blank = f"{os.getcwd()}/blank.qcow2"
+        subprocess.run([f"{QEMU}/qemu-img", "create", "-q", "-f", "qcow2", blank, "6G"], check=True)
+        first = computer("first", DISK, blank)
         up(first)
         images(first)
         first.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=120)
@@ -111,6 +125,12 @@ def prepared():
         # Their own folder, which an app sees: no move may touch it.
         first.succeed("mkdir /home/ana/Photos && echo a photo > /home/ana/Photos/one && chown -R ana:ana /home/ana/Photos"
                       " && chmod -R o+rwX /home/ana/Photos && daedalus-agent containers place board photos /home/ana/Photos 2>&1")
+        # And one on another disk.
+        first.succeed("mkfs.ext4 -q -L FILMS /dev/vdb && mkdir /mnt/films"
+                      " && echo 'LABEL=FILMS /mnt/films ext4 nofail,x-systemd.device-timeout=5 0 0' >>/etc/fstab"
+                      " && systemctl daemon-reload && mount /mnt/films"
+                      f" && mkdir -p {FILMS} && echo a film > {FILMS}/one && chmod -R o+rwX /mnt/films/uru-apps"
+                      f" && daedalus-agent containers place board films {FILMS} 2>&1")
         print(first.succeed(f"daedalus-agent containers apply {PLAN} 2>&1", timeout=120))
         first.wait_until_succeeds(f"test -s {ROWS}", timeout=120)
         first.wait_until_succeeds("daedalus-agent containers status | grep -E '\"running\": *true'", timeout=120)
@@ -119,7 +139,7 @@ def prepared():
         print("before:", conmons, facts)
         first.succeed("mkdir -p /var/test; sync")
         first.shutdown()
-    return first.at, conmons, facts
+    return (first.at, first.beside), conmons, facts
 
 
 def judged(m):
@@ -129,7 +149,7 @@ def judged(m):
 def life(name, broken, cut):
     """One computer from the start of its move until it rests, the power gone at
     the `cut`-th place on the way. Whether there is such a place."""
-    m = computer(name, installed)
+    m = computer(name, *installed)
     up(m)
     m.wait_until_succeeds("daedalus-agent containers status | grep -E '\"running\": *true'", timeout=180)
     if broken:
@@ -150,7 +170,7 @@ def life(name, broken, cut):
         judged(m)
         off(m, limit)
         up(m)
-    # Started once more, as a computer is.
+    # Started once more, as a computer is. The app sees its films again.
     of, other = (OLD, NEW) if broken else (NEW, OLD)
     run = f"/opt/{of}/bin/{of}"
     m.wait_until_succeeds(f"{run} containers status | grep -E '\"running\": *true'", timeout=180)
@@ -160,6 +180,8 @@ def life(name, broken, cut):
     # The place of before leads there, for who knows only that one.
     assert m.succeed(FACTS.format(data=f"/var/lib/{OLD}")) == facts
     m.succeed(f"systemctl is-active {of}.service", f"test $(pgrep -xc conmon) = {conmons}")
+    m.succeed("for p in $(grep -l ' /films ' /proc/[0-9]*/mountinfo 2>/dev/null); do"
+              " grep -qx 'a film' ${p%mountinfo}root/films/one && exit; done; exit 1")
     m.wait_until_succeeds(f"XDG_RUNTIME_DIR=/run/user/1000 runuser -u ana -- systemctl --user is-active {of}-session.service", timeout=60)
     m.fail(f"test -e /etc/systemd/system/{other}.service")
     m.fail(f"test -e /etc/systemd/user/{other}-session.service")
@@ -172,8 +194,7 @@ def life(name, broken, cut):
         m.succeed(f"{OLD} version | grep '^uru '", f"{OLD} status >/dev/null 2>&1")
         m.fail(f"test -e /opt/{OLD}", "test -e /opt/uru/move.json", "test -e /opt/uru/answer.json")
         m.succeed(f"test -L /var/lib/{OLD}")
-    m.crash()
-    os.remove(m.at)
+    thrown(m)
     return was_cut
 
 
@@ -189,7 +210,7 @@ tr -d '\\n ' </opt/uru/move.json >/run/full-at
 def full(name, step, broken):
     """The disk is full from `step` on for a while: one works, never both, and
     it goes on once there is room."""
-    m = computer(name, installed)
+    m = computer(name, *installed)
     up(m)
     m.wait_until_succeeds(f"{OLD} containers status | grep -E '\"running\": *true'", timeout=180)
     if broken:
@@ -213,14 +234,13 @@ def full(name, step, broken):
     m.succeed("test -e /var/test/rests")
     assert m.execute("test -e /var/test/bad")[0] != 0, m.succeed("cat /var/test/bad")
     assert m.succeed(FACTS.format(data=f"/var/lib/{OLD}")) == facts
-    m.crash()
-    os.remove(m.at)
+    thrown(m)
 
 
 def own_disk(name):
     """The data is a disk of its own, which keeps its name; and the person's session
     cannot be changed, which holds up nothing."""
-    m = computer(name, installed)
+    m = computer(name, *installed)
     up(m)
     data = f"/var/lib/{OLD}"
     wants = "/home/ana/.config/systemd/user/default.target.wants"
@@ -248,14 +268,13 @@ def own_disk(name):
     m.fail("test -e /var/lib/uru", "test -e /etc/systemd/user/daedalus-agent-session.service")
     m.wait_until_succeeds("uru containers status | grep -E '\"running\": *true'", timeout=180)
     assert m.succeed(FACTS.format(data=data)) == facts
-    m.crash()
-    os.remove(m.at)
+    thrown(m)
 
 
 def kept(name):
     """Uru is taken off and the data stays; the old program is installed again, and
     moves again."""
-    m = computer(name, installed)
+    m = computer(name, *installed)
     up(m)
     m.succeed("touch /var/test/go; sync")
     gone = "test ! -e /opt/uru/move.json && test ! -e /etc/systemd/system/daedalus-agent.service && uru status >/dev/null 2>&1"
@@ -267,8 +286,7 @@ def kept(name):
     m.wait_until_succeeds(f"timeout 5 {OLD} status >/dev/null 2>&1", timeout=60)
     m.succeed("touch /var/test/go; sync")
     m.wait_until_succeeds(gone, timeout=120)
-    m.crash()
-    os.remove(m.at)
+    thrown(m)
 
 
 PLACE, UNIT, KEY = f"/opt/{OLD}/way-in", f"{OLD}-way-in.service", "b" * 32
@@ -277,7 +295,7 @@ PLACE, UNIT, KEY = f"/opt/{OLD}/way-in", f"{OLD}-way-in.service", "b" * 32
 def tunnel(name, broken):
     """An app with an address on the internet. Its tunnel goes along, one at most at
     any time, or is there again under the old name; and all of it goes with Uru."""
-    m = computer(name, installed)
+    m = computer(name, *installed)
     up(m)
     m.wait_until_succeeds("systemctl is-system-running | grep -E 'running|degraded'", timeout=180)
     internet(m)
@@ -321,9 +339,8 @@ def tunnel(name, broken):
     for gone in [f"/opt/{OLD}", "/opt/uru", data, "/var/lib/uru", "/var/lib/uru-apps", f"/run/systemd/system/{UNIT}"]:
         m.fail(f"test -e {gone} -o -L {gone}")
     m.fail("getent passwd uru-tunnel", "getent passwd uru-apps", "pgrep -x way-in")
-    m.succeed("grep -q photo /home/ana/Photos/one")
-    m.crash()
-    os.remove(m.at)
+    m.succeed("grep -q photo /home/ana/Photos/one", f"grep -qx 'a film' {FILMS}/one")
+    thrown(m)
 
 
 found, cuts = [], {}

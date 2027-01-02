@@ -613,7 +613,8 @@ keep and, on a home, the home's own data, which a later install finds again;
 `everything` leaves nothing. What goes is one list for each system
 (`src/remove/list.rs`), and a test fails when the code makes something that is
 not on it (`src/remove/made.rs`). What a person put in a folder of ours, or
-picked for an app, is never touched. Tools it brought go; a copy that was there
+picked for an app, and what people brought to an app on another disk, is never
+touched. Tools it brought go; a copy that was there
 before and was handed to it comes back. Cut short, it goes on to the end when it
 is asked again. `nix build .#vmtest-remove` compares a whole clean Debian before
 and after; `macos/before-after.sh` and `before-after.ps1` do it by hand on a

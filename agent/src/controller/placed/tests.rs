@@ -68,6 +68,7 @@ fn put(places: &Places, registry: &Registry, app: &str, mb: u64) {
         values: BTreeMap::new(),
         only: None,
         answers: Answers::new(),
+        disks: Default::default(),
         by: "ada".into(),
     };
     places.put(registry, put).unwrap();

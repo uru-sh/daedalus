@@ -18,6 +18,7 @@ const at = (more: Partial<PlacedApp>): PlacedApp => ({
   why: null,
   entered: [],
   answers: {},
+  disks: {},
   mark: '',
   ...more,
 })

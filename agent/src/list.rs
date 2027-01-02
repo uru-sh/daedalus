@@ -42,6 +42,8 @@ pub const ANSWER: usize = 1 << 20;
 
 /// By app, then by the secret's name: its lines, `NAME=value`.
 pub type Values = BTreeMap<String, BTreeMap<String, String>>;
+/// By a folder of an app: the disk a person picked for it.
+pub type Disks = BTreeMap<String, String>;
 /// The image of each part of an app.
 pub type Images = BTreeMap<String, String>;
 
@@ -73,6 +75,10 @@ pub struct Line {
     /// choice at that computer, and stay.
     #[serde(default)]
     pub had: Option<Images>,
+    /// The disk picked for a folder of it, by the folder's name (what people
+    /// bring to it, alone). One that is not named stays where it is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub disks: Disks,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

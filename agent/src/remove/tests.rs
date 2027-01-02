@@ -231,6 +231,7 @@ impl Disk {
         }
         write(&self.w.data.join("containers/state.json"), RECORD);
         write(&self.w.data.join("containers/copies.json"), "[]");
+        write(&self.w.data.join("containers/libraries.json"), "{}");
     }
 
     /// Every path there is, below the folder that stands for the disk.

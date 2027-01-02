@@ -59,7 +59,11 @@ let
   inherit (host) config;
   machines = import ./machines-vm.nix { inherit pkgs config agent; };
 in
-pkgs.testers.runNixOSTest {
+# The other trials of an app with a database take its image from here.
+{
+  inherit database;
+}
+// pkgs.testers.runNixOSTest {
   inherit name;
   skipTypeCheck = true;
   skipLint = true;

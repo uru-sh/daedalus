@@ -78,7 +78,9 @@ script, a row with `run`, or, for what takes a person, a row with `byHand`.
 | `move-ubuntu` | The same on Ubuntu 24.04. | 30 days |  |
 | `move-ubuntu-26` | The same on Ubuntu 26.04. | 30 days |  |
 | `folder` | The same folder in a home on NixOS, with the units the host makes of it: put in it runs, taken out it leaves what it kept and nothing else, put back it finds that. | 7 days | yes |
-| `without` | The product built and its checks run with every app's folder taken out and one that nobody has heard of put in: the guards, the agent, the pages, the website and the Nix checks. When that fails, once for each folder alone, so that it says which one something needs. Needs podman and nix; one round is as long as those steps of `./dev check all`. | 1 days |  |
+| `without-agent` | The product built and its checks run with every app's folder taken out and one that nobody has heard of put in: the guards and the agent. When that fails, once for each folder alone, as far as two and a half hours go, so that it says which one something needs. Needs podman. | 1 days |  |
+| `without-pages` | The same for the pages and the website. | 1 days |  |
+| `without-hosts` | The same for every test host and the other checks of nix. | 1 days |  |
 | `put-app` | Memos, with its database and its secret, put on another computer: a real home, a real agent and the real images. Opened by name, taken off and deleted, with the power cut on both sides. | 7 days | yes |
 | `first-start` | The real controller unit over empty directories: a first owner, an authority record and a working MCP token with no command run by hand, then each missing part and an older database refused. The shortest of them all. | 7 days |  |
 | `first-minutes-stopped` | The first ten minutes with something going wrong at each step (a window closed, the power, the network, a full disk, two windows), with somebody else on the network who wants the home first, and on a computer that has a home. | 7 days |  |

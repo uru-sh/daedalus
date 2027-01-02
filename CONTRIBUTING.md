@@ -58,7 +58,7 @@ each container (`10g`).
 - **`Cargo.toml`**: `./dev fix locks`.
 - **An app that is a folder** (`nix/modules/<id>/app.json`): nothing outside names it.
   `./dev check without guards` says in seconds what does or what needs it, and
-  `./dev prove without` builds everything with every such folder gone.
+  `./dev prove without-agent without-pages without-hosts` builds everything with every such folder gone.
 - **A new `.nix` file** in `nix/platform/`, `nix/stacks/daedalus/` or `nix/modules/<id>/` is
   read by itself once git knows it: `git add` it, or nix does not see it.
 

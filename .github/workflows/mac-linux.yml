@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - "agent/macos/linux/image.sh"
+      - "agent/macos/linux/restarts.sh"
       - "agent/src/os/linux/inside.rs"
       - "agent/src/node/containers/calls.rs"
       - ".github/workflows/mac-linux.yml"
@@ -59,6 +60,12 @@ jobs:
               bash -c "apt-get update -q >/dev/null && /agent/macos/linux/image.sh /agent/target/$TARGET/release/daedalus-agent /out/$out"
           done
           cmp "$RUNNER_TEMP/one/linux-arm64.tar.xz" "$RUNNER_TEMP/two/linux-arm64.tar.xz"
+      # A Mac copies this system anew at each start: what an app keeps must be on the other disk.
+      - name: An app has its data after a restart
+        run: |
+          bash agent/ci-ubuntu-packages.sh qemu-system-arm socat jq
+          sudo modprobe vhost_vsock && sudo chmod a+rw /dev/vhost-vsock
+          agent/macos/linux/restarts.sh keeps "$RUNNER_TEMP/one"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mac-linux

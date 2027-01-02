@@ -317,6 +317,12 @@ jobs:
         run: rustup toolchain install
       - name: Interop with the session host
         run: ./dev check session-host-format interop-clippy interop-test
+      # The image the Macs get with this release, as it is published: started twice.
+      - name: On a Mac an app has its data after a restart
+        run: |
+          bash agent/ci-ubuntu-packages.sh qemu-system-arm socat jq
+          sudo modprobe vhost_vsock && sudo chmod a+rw /dev/vhost-vsock
+          agent/macos/linux/restarts.sh pinned nix/tested/list.json
 
   build-windows:
     name: Build (windows)

@@ -10,7 +10,9 @@
   { "name": "move-ubuntu", "days": 30, "release": false, "what": "The same on Ubuntu 24.04." },
   { "name": "move-ubuntu-26", "days": 30, "release": false, "what": "The same on Ubuntu 26.04." },
   { "name": "folder", "days": 7, "release": true, "what": "The same folder in a home on NixOS, with the units the host makes of it: put in it runs, taken out it leaves what it kept and nothing else, put back it finds that." },
-  { "name": "without", "days": 1, "release": false, "run": "dev.d/without.sh", "what": "The product built and its checks run with every app's folder taken out and one that nobody has heard of put in: the guards, the agent, the pages, the website and the Nix checks. When that fails, once for each folder alone, so that it says which one something needs. Needs podman and nix; one round is as long as those steps of `./dev check all`." },
+  { "name": "without-agent", "days": 1, "release": false, "run": "dev.d/without.sh agent", "says": "WORKED .*", "what": "The product built and its checks run with every app's folder taken out and one that nobody has heard of put in: the guards and the agent. When that fails, once for each folder alone, as far as two and a half hours go, so that it says which one something needs. Needs podman." },
+  { "name": "without-pages", "days": 1, "release": false, "run": "dev.d/without.sh pages", "says": "WORKED .*", "what": "The same for the pages and the website." },
+  { "name": "without-hosts", "days": 1, "release": false, "run": "dev.d/without.sh hosts", "says": "WORKED .*", "what": "The same for every test host and the other checks of nix." },
   { "name": "put-app", "days": 7, "release": true, "what": "Memos, with its database and its secret, put on another computer: a real home, a real agent and the real images. Opened by name, taken off and deleted, with the power cut on both sides." },
 
   { "name": "first-start", "days": 7, "release": false, "what": "The real controller unit over empty directories: a first owner, an authority record and a working MCP token with no command run by hand, then each missing part and an older database refused. The shortest of them all." },

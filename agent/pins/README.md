@@ -105,12 +105,12 @@ stays on the version before, and says it needs a newer Daedalus:
   ] }
 ```
 
-The Linux of the Mac, a file and not an image. `linux-2` is how the agent and the
+The Linux of the Mac, a file and not an image. `linux-3` is how the agent and the
 image talk; one that talks another way takes the version it can talk to:
 
 ```json
-{ "version": "3", "from": "https://example.org/mac-linux-v3/linux-arm64.tar.xz",
-  "data": "same", "needs": ["linux-2"],
+{ "version": "4", "from": "https://example.org/mac-linux-v4/linux-arm64.tar.xz",
+  "data": "same", "needs": ["linux-3"],
   "builds": { "mac-arm64": { "digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777", "size": 98205460, "unpacked": 634662591 } } }
 ```
 

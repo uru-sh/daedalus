@@ -72,7 +72,7 @@ really took:
 | 2 GB written and deleted | all of it given back |
 
 The file system keeps nothing for the
-system itself (`systemd-makefs`): apps get all of it. `vmtest-library` does it again, with
+system itself: apps get all of it. `vmtest-library` does it again, with
 the power cut in the middle.
 
 **Cut while it grows, it has to be checked before the next mount.** 2027-01-02, Debian's kernel 7.2.6,
@@ -90,9 +90,8 @@ Cut within 3.5 s, nothing was in the journal yet, and neither stumbled (12 each,
 
 `mac-linux-v3` mounts it at `/var/lib/daedalus-apps`, and the agent in it keeps the apps in
 `/var/lib/uru-apps`: on the other disk, a fresh copy at each start, so all they had was gone then
-(2027-01-02, the published image started twice on one disk, on an emulated arm64). A test in
-`calls.rs` holds the two together now. An image is started twice, with a file written between, before
-it is published: one start shows nothing.
+(2027-01-02, the published image started twice on one disk, on an emulated arm64). One start shows
+nothing of it, so an image is started twice before it is published.
 
 ## The whole of it (`e2e.sh`)
 

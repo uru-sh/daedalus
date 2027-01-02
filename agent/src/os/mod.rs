@@ -61,7 +61,6 @@
 //! - the app: whether it owns the session or shows one that runs
 //!   elsewhere (`TRAY_OWNS_SESSION`); the rest of it is app/src/os/.
 
-pub mod brought;
 #[cfg(unix)]
 mod exchange;
 #[cfg(unix)]

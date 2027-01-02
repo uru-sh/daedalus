@@ -88,7 +88,8 @@ def off(m, limit):
 
 # What a computer is, before and after.
 FACTS = (
-    "cd {data}; sha256sum <identity.key; stat -c '%a %u' identity.key; sha256sum <config.toml;"
+    # A start does not wait for that disk.
+    "systemctl start mnt-films.mount; cd {data}; sha256sum <identity.key; stat -c '%a %u' identity.key; sha256sum <config.toml;"
     f" cat session.json; cat {ROWS} /home/ana/Photos/one containers/places.json | sha256sum;"
     f" cat {FILMS}/one; stat -c '%a %u %g %i' {FILMS}; find /mnt/films -path '*lost+found' -prune -o -print | sort"
 )

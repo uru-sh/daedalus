@@ -238,6 +238,11 @@ def a_macs_disk():
         m.succeed(f"grep -q virtio-data /etc/fstab || echo '{FSTAB}' | sed 's/noatime/noauto,noatime/' >> /etc/fstab",
                   f"mkdir -p {where}", "systemctl daemon-reload", "sync")
 
+    def ready():
+        """As a start of the small Linux: nothing runs there before it has grown
+        (local-fs.target waits for it). One cut short has a rest to grow."""
+        m.succeed(f"systemctl start {unit} 'systemd-growfs@var-lib-uru\\x2dapps.service'", timeout=120)
+
     def longer(gb):
         """What helper.swift does, with the Linux off."""
         os.truncate(data, gb * GB)
@@ -269,7 +274,7 @@ def a_macs_disk():
 
     with subtest("apps get what the Mac has free and no more, and the power goes while that changes"):
         start()
-        m.succeed(f"systemctl start {unit}")
+        ready()
         free = f"stat -f --format='%a*%S' {where}"
         # The commands of node/containers/ballast.rs, for 200 GB, 40 GB and none.
         for gb in [200, 40, 0, 200]:
@@ -281,7 +286,7 @@ def a_macs_disk():
                 time.sleep(moment)
                 m.crash()
                 start()
-                m.succeed(f"systemctl start {unit}")
+                ready()
                 whole()
             m.succeed(how, "sync")
             left = size(free)

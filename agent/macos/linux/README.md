@@ -21,6 +21,7 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 | `helper.swift`, `helper.sh` | the machine program; compiled and signed, with `entitlements.plist` |
 | `image.sh` | makes the Linux: Debian 13 as it was on one day, podman, the agent |
 | `mac-linux` in `nix/tested/list.json` | the image a Mac runs, by its fingerprint (`agent/pins/README.md`) |
+| `restarts.sh` | on Linux: an image started again and again, and what an app wrote is there |
 | `e2e.sh`, `e2e/` | everything on a real Mac, from nothing to nothing |
 | `by-hand.sh` | before and after a test by hand of the installed Daedalus: refuses where apps hold data |
 | `NOTES.md` | what was measured, and how |
@@ -32,8 +33,9 @@ daedalus-agent inside              in the Linux: podman, folders, the clock
 - **That disk is as large as the Mac's own, and takes only what is written to it.** One that an older
   version made smaller grows at its next start, and never gets smaller. What apps delete, the Mac has back.
 - **It is checked before each mount, and a damaged one is said.** What `e2fsck -p` cannot repair is not
-  mounted: no app starts, nothing is written or deleted, and the pages say what to do (`calls.rs`, `damaged`).
-  It is no fault of the image's, so the one before is not tried. `mac-linux-v3` does not know it yet.
+  mounted, nor one that has no file system and is not new: no app starts, nothing is written or deleted, and the
+  pages say what to do (`calls.rs`, `damaged`).
+  It is no fault of the image's, so the one before is not tried.
 - **Apps never take the Mac's last 5 GB.** A file in their disk, `held-back`, takes the room the Mac has
   not got, so an app meets a full disk, which it knows, and not one that fails its writes. It follows
   the Mac's free room every second (`src/node/containers/ballast.rs`).
@@ -76,8 +78,9 @@ that is not in it, a new image is needed as well.
 
 1. Merge, then push a tag `mac-linux-v<n>`: `.github/workflows/mac-linux.yml`
    builds it twice, compares, and publishes a release that is not the latest.
-2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`. While older
-   agents talk the way before (`needs`), its version stays under `before`. Move `made` too: of two lists the later counts.
+   Before that it starts it again and again: what an app wrote must still be there (`restarts.sh keeps`).
+2. Commit what the run prints as `mac-linux` in `nix/tested/list.json`. Move `made` too: of two
+   lists the later counts. An agent runs no apps until its list has an image that talks as it does.
 3. The next list that is signed brings it, and so does the next agent. A Mac moves to
    it when Daedalus starts there next.
 

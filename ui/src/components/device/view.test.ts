@@ -44,7 +44,7 @@ it('says over every page that no app runs, or that one waits for its disk', () =
         status: {
           hold_error: null,
           rolled_back: null,
-          containers: { on: true, problem: null, libraries: [], ...containers },
+          containers: { on: true, problem: null, apps: [], libraries: [], ...containers },
         } as unknown as StatusDocument,
         telemetry: null,
       } as NodeSystemData,
@@ -55,6 +55,8 @@ it('says over every page that no app runs, or that one waits for its disk', () =
     sub: 'The disk file is damaged.',
     at: { tab: 'work' },
   })
+  const running = [{ runs: [{ running: true }] }] as never
+  expect(apps({ problem: 'Too little room.', apps: running }).words).toBe('Its apps need a look')
   expect(apps({ libraries: [library] }).words).toBe('Photos waits for its disk')
   // Of an app that is gone, nothing waits. Nor where apps are switched off.
   expect(apps({ libraries: [{ ...library, runs: false }] }).dot).toBe('ok')

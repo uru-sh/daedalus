@@ -49,7 +49,9 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const parts = (
     <>
       <Part wide title={begun ? 'Your apps' : 'Pick your first app'}>
-        {stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{stops}</p>}
+        {stops !== null && (
+          <p className={cn(ERROR_NOTE, 'wrap-anywhere', either('', 'mb-3'))}>{stops}</p>
+        )}
         <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
           {home.apps.map((app) => (
             <AppRow key={app.id} app={app} home={home} above={stops} has={has} onTold={setTold} />
@@ -254,7 +256,13 @@ function AppRow({
           </p>
         ))}
         {problem !== null && !waits && (
-          <p className={cn(ERROR_NOTE, 'mt-2', LOOK && is === 'off' && 'text-foreground')}>
+          <p
+            className={cn(
+              ERROR_NOTE,
+              'mt-2 wrap-anywhere',
+              LOOK && is === 'off' && 'text-foreground',
+            )}
+          >
             {problem}
             {is === 'coming' && ' It is tried again by itself.'}
           </p>

@@ -320,8 +320,8 @@
         # assertion must hold. Nothing is built. See
         # nix/tests/example-host/default.nix.
         #
-        # Its site/ is also the sample of the app↔nix file formats (the app's
-        # vitest reads the same files): site.json and nodes.json are read by
+        # Its site/ is also the sample of the file formats between the app and
+        # Nix: site.json and nodes.json are read by
         # platform/site.nix in that evaluation, and every apps.json entry is
         # mapped and forced through registry-lib.nix here, since the host
         # evaluation alone forces only the fields some module reads. Both
@@ -331,11 +331,11 @@
             inherit (nixpkgs) lib;
             host = mkTestHost ./nix/tests/example-host;
             registryLib = import ./nix/platform/lib/registry-lib.nix { inherit lib; };
-            appsDoc = builtins.fromJSON (builtins.readFile ./example-host/site/apps.json);
+            appsDoc = import ./nix/platform/lib/registry-document-lib.nix { inherit lib; } (
+              builtins.readFile ./example-host/site/apps.json
+            );
             apps =
-              if !(lib.elem appsDoc.schemaVersion registryLib.acceptedSchemaVersions) then
-                throw "example-host/site/apps.json declares schemaVersion ${toString appsDoc.schemaVersion}; registry-lib.nix accepts ${builtins.toJSON registryLib.acceptedSchemaVersions}"
-              else if appsDoc.apps == { } then
+              if appsDoc.apps == { } then
                 throw "example-host/site/apps.json has no apps; the sample must carry one"
               else
                 lib.mapAttrs (_: registryLib.mkApp) appsDoc.apps;

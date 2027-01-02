@@ -1,4 +1,4 @@
-# Settings › Infrastructure and Settings › Accounts, as facts (wave 6.6.4).
+# Settings › Infrastructure and Settings › Accounts, as facts.
 #
 # An offer is what an app does for others, with a fixed interface (`offers` in
 # module.json); its provider is the module that is on and makes it. A module's dependents are

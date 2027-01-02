@@ -12,7 +12,7 @@ stack rides on — container runtime and its helpers, the publish layer,
 site constants, secrets, ZFS, backup, mail, git, the weekly upgrade),
 `nix/stacks/daedalus/**` (the control plane's own module, the
 host agents in `host/*.sh`),
-`nix/modules/<id>/**` (the catalog: stacks that have migrated here, each
+`nix/modules/<id>/**` (the catalog: the apps and services the engine knows, each
 behind a switch that defaults OFF — §7), `example-host/` (what
 `daedalus-init`, `agent/init`, writes for a new machine, with more switched on;
 `nix flake check` evaluates it) and
@@ -100,7 +100,7 @@ Defined directly in the host's configuration:
 - `fleet.mail.smtpHost` — the SMTP relay.
 - `site/vault/modules/mail/smtp-app-password.sops` — sops ciphertext (binary) of the relay password.
 - `site/vault/modules/git/github-key.sops` — sops ciphertext (binary) of the SSH key the box pushes to its forge with.
-- `fleet.gluetun.image`, `fleet.gluetun.exporterImage` — digest-pinned images for `mkGluetunInstance`; forced only when a host builds a tunnel (see §4).
+- `fleet.gluetun.image`, `fleet.gluetun.exporterImage` — digest-pinned images for a VPN exit; forced only when a host has one (see §4).
 - `fleet.images.<container>` — the digest-pinned image of every container of every catalog module the host switches on, and every base of an image one builds, keyed by its pin id (§4, §7). `pinnedImage` throws naming the missing key.
 - `site/vault/modules/<id>/`, `fleet.modules.gatus.allowedSubjects` — a catalog module's own required inputs, forced only while its switch is on.
 - `fleet.site.source` — has a `null` default, but null fails evaluation on purpose: the host sets `./site`.
@@ -288,13 +288,13 @@ this tree has.)
   Nothing given to it may come from what the plan becomes, `fleet.webApps` first
   of all: that is an infinite recursion.
 
-## 7. Migrating a stack — `nix/modules/<id>`
+## 7. A stack in the catalog — `nix/modules/<id>`
 
-A stack leaves the operator's configuration for this tree one at a time.
-A leaf becomes a folder with an `app.json`; the spine
+An app is a folder with an `app.json`. The spine
 (`app-db`, `traefik`, `pocket-id`, `registry`, `logging`, `monitoring`,
-`apps`, `pihole`, `cloudflared`, `gatus`, `healthchecks`) moved the same
-way and shows the harder cases. The gate for every move is §5's: the
+`apps`, `pihole`, `cloudflared`, `gatus`, `healthchecks`) is modules in Nix, and shows the
+harder cases. What follows is for one that comes from an operator's configuration.
+The gate for every move is §5's: the
 reference host's `system` derivation is IDENTICAL before and after (or
 differs only in the list order **Order** below explains), and
 `nix flake check` — which evaluates the example host as a whole system — stays
@@ -306,9 +306,8 @@ identical.
 **Where it goes.** `nix/modules/<id>/<id>.nix`, assets in
 `nix/modules/<id>/assets/`. The folder is read: `module.json` says what the app is and
 `module.nix` imports its code, so no list names it. A user number of its own is a row of
-`fleet.userNumbers` in that `module.nix`. The switch `fleet.modules.<id>.enable` moves
-with it and **defaults to `false` here** (it defaulted to `true` in the
-host): `nixosModules.default` imports the whole catalog, and a stranger
+`fleet.userNumbers` in that `module.nix`. The switch `fleet.modules.<id>.enable`
+**defaults to `false`**: `nixosModules.default` imports the whole catalog, and a stranger
 must not get forty services for importing the engine. The host turns it on
 in its `site/modules.json`. History does not cross repositories: copy
 the file, `git rm` it there.
@@ -398,7 +397,7 @@ platform's (`nodes.nix`: the machines that run the agent, from
 
 **Assets that another stack looked up by name move with their owner.**
 The identity provider found each client's logo as `assets/logos/<client>.png`
-in ITS directory. A migrated module carries its own (`assets/<id>.png`,
+in ITS directory. A module here carries its own (`assets/<id>.png`,
 same basename — a single file's store path is its name and content, so
 the move is closure-neutral) and sets `fleet.ssoClients.<id>.logo`; the
 host's directory is `fleet.sso.logoDir` for the stacks it still keeps.

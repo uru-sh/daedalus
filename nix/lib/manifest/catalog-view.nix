@@ -1,4 +1,4 @@
-# The catalog, as facts (wave 6.6.6): what can be installed on this box,
+# The catalog, as facts: what can be installed on this box,
 # what each entry needs, the setup the operator does by hand, and what
 # stays when it is removed.
 #

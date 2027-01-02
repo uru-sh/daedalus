@@ -72,7 +72,7 @@ let
         (crate + "/people")
         (crate + "/updates/src")
         (crate + "/edge-protocol")
-        # Area 6.8: the passive copy (wave 6.8.2) is the controller's.
+        # Area 6.8: the passive copy is the controller's.
         (crate + "/deploy/src")
       ]
     );

@@ -4,8 +4,8 @@
 # — no server.
 #
 # PRs get the build as a check; pushes to main deploy. The custom domain
-# (daedalus.toscanini.me) is configured in the repo's Pages settings; the
-# committed website/public/CNAME keeps the domain pinned in the artifact.
+# (https://uru.sh) is in the repo's Pages settings alone: a workflow's CNAME file is
+# not read.
 #
 # Convention: third-party actions are pinned to full commit SHAs.
 name: Website

@@ -13,6 +13,7 @@ public enum DaedalusApp {
     /// Every start of the app, in the foreground or not: listen to the watch, which may be why iOS
     /// started it.
     public static func launch() {
+        Look.registerFont()
         WatchBridge.shared.start()
     }
 
@@ -35,6 +36,8 @@ public enum DaedalusApp {
 
 /// Unpaired, the app is one screen: scan the code. Paired, it is the page, whole screen, server or not.
 struct AppRoot: View {
+    private static let again =
+        "It was added before a home asked its owner to approve each one. Add it again with a new code."
     @State private var box = Box.shared
     @State private var offered: PairLink?
     @Environment(\.scenePhase) private var scenePhase
@@ -42,7 +45,7 @@ struct AppRoot: View {
     var body: some View {
         Group {
             if !box.isPaired {
-                PairView()
+                if Look.isNew { PairPages() } else { PairView() }
             } else if box.opensPages {
                 PageScreen()
                     // The node reports itself while the app is open: now, then every minute, and the watch is
@@ -55,11 +58,16 @@ struct AppRoot: View {
                             try? await Task.sleep(for: .seconds(60))
                         }
                     }
+            } else if Look.isNew {
+                PlainPage(title: "Pair again", text: Self.again) {
+                    Button("Pair again") { Task { await box.unpair() } }
+                        .buttonStyle(GoldButton())
+                }
             } else {
                 ContentUnavailableView {
                     Label("Pair again", systemImage: "qrcode")
                 } description: {
-                    Text("It was added before a home asked its owner to approve each one. Add it again with a new code.")
+                    Text(Self.again)
                 } actions: {
                     Button("Pair again") { Task { await box.unpair() } }
                         .buttonStyle(.borderedProminent)
@@ -109,9 +117,14 @@ private struct PageScreen: View {
     @State private var shell = PageShell()
 
     var body: some View {
-        if shell.gaveUp {
+        if shell.gaveUp, Look.isNew {
+            PlainPage(title: "\(Look.appName) keeps stopping", text: "It may be short of memory. Nothing is lost.") {
+                Button("Try again") { shell.tryAgain() }
+                    .buttonStyle(GoldButton())
+            }
+        } else if shell.gaveUp {
             ContentUnavailableView {
-                Label("Daedalus keeps stopping", systemImage: "exclamationmark.triangle")
+                Label("Uru keeps stopping", systemImage: "exclamationmark.triangle")
             } description: {
                 Text("It may be short of memory. Nothing is lost.")
             } actions: {

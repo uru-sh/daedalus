@@ -3,6 +3,7 @@ import { globSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { barSvg, dots, NAME } from './dots.ts'
 import { drawHouse, type Place } from './scene/house.ts'
+import { wrong } from './icon/make.ts'
 import places from './scene/places.json' with { type: 'json' }
 import { type City, hourIn, outside, sunOf, words } from './scene/hour.ts'
 import zones from './scene/zones.json' with { type: 'json' }
@@ -115,4 +116,39 @@ test('the hour of the picture follows the zone, the theme and the weather', () =
 test('a zone knows its city, also by an older name', () => {
   for (const zone of ['Asia/Calcutta', 'Asia/Kolkata', 'America/Buenos_Aires', 'Europe/Oslo'])
     assert.equal((zones as unknown as Record<string, City>)[zone]?.length, 2, zone)
+})
+
+test('every icon is what the drawing gives', () => {
+  assert.deepEqual(wrong(), [], 'node look/icon/make.ts writes them')
+})
+
+test('the phone, the desktop window and the page that loads have the colours of tokens.css', () => {
+  const read = (file: string) => readFileSync(root + file, 'utf8')
+  const token = (name: string) => {
+    const one = `(#\\w{6})`
+    const css = read('look/tokens.css')
+    const both = css.match(new RegExp(`--${name}: light-dark\\(${one}, ${one}\\)`))
+    const single = css.match(new RegExp(`--${name}: ${one}`))
+    const found = both ? both.slice(1, 3) : single ? [single[1], single[1]] : []
+    assert.equal(found.length, 2, name)
+    return found.map((c) => c.toLowerCase())
+  }
+  const swift = read('ios/Packages/DaedalusKit/Sources/DaedalusFeature/Look.swift')
+  const colours = [...swift.matchAll(/static let (\w+) = Pair\(0x(\w{6}), 0x(\w{6})\)/g)]
+  assert.ok(colours.length > 5)
+  for (const [, name, day, night] of colours)
+    assert.deepEqual(
+      [`#${day}`, `#${night}`].map((c) => c.toLowerCase()),
+      token(name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)),
+      name,
+    )
+  // What is seen before a page has loaded, in each of its windows.
+  const window = read('agent/app/src/look.rs').match(/PAPER: \[u32; 2\] = \[0x(\w{6}), 0x(\w{6})\]/)
+  assert.deepEqual(window?.slice(1).map((c) => `#${c}`), token('paper'))
+  const page = read('controller-web/new/head.html')
+  for (const c of token('paper')) assert.ok(page.includes(`background:${c}`), c)
+  assert.deepEqual(
+    JSON.parse(read('controller-web/new/manifest.webmanifest')).background_color,
+    token('paper')[0],
+  )
 })

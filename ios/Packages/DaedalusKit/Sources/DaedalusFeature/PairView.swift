@@ -28,7 +28,7 @@ struct PairView: View {
             VStack(spacing: 10) {
                 Text("Pair with your home")
                     .font(.largeTitle.bold())
-                Text("In Daedalus on another phone or computer, open Computers, then Add. Then scan the code it shows.")
+                Text("On another phone or computer of your home, open Computers, then Add. Then scan the code it shows.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -97,7 +97,7 @@ struct PairView: View {
     @State private var pasteFailed = false
 }
 
-/// Scans the QR code Devices › Add and manage shows (a `daedalus://pair` link) and hands back the link.
+/// Scans the QR code Devices › Add and manage shows (a `daedalus://pair` or `uru://pair` link) and hands back the link.
 struct QRScannerView: View {
     let onFound: (PairLink) -> Void
     let onCancel: () -> Void
@@ -111,18 +111,18 @@ struct QRScannerView: View {
             if cameraAllowed == nil {
                 ProgressView().tint(.white).frame(maxHeight: .infinity)
             } else if cameraAllowed == false {
-                unavailable("Daedalus can't use the camera. Allow it in Settings, or scan the code with the Camera app.")
+                unavailable("Uru can't use the camera. Allow it in Settings, or paste a pairing link.")
             } else if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
                 QRScanner { payload in
                     if let link = PairLink(string: payload) {
                         onFound(link)
                     } else {
-                        message = "That isn't a Daedalus pairing code. Add this one at your home."
+                        message = "That isn't a pairing code of a home. Add this one at your home."
                     }
                 }
                 .ignoresSafeArea()
             } else {
-                unavailable("There is no scanner here. Scan the code with the Camera app instead.")
+                unavailable("This device has no scanner. Paste a pairing link instead.")
             }
             VStack(spacing: 12) {
                 Text(message)
@@ -150,7 +150,7 @@ struct QRScannerView: View {
     }
 }
 
-private struct QRScanner: UIViewControllerRepresentable {
+struct QRScanner: UIViewControllerRepresentable {
     let onPayload: (String) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {

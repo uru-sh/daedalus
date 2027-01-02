@@ -8,7 +8,7 @@
   "controller": "daedalus-controller",
   "repo": "uru-sh/daedalus",
   "repoOwnerId": "353546900",
-  "site": "daedalus.toscanini.me",
+  "site": "uru.sh",
   "meet": "meet.toscanini.me",
   "meeting": "meeting.toscanini.me",
   "tap": "santiagotoscanini/tap",
@@ -16,7 +16,7 @@
   "macService": "me.toscanini.daedalus-agent",
   "macApp": "me.toscanini.daedalus-agent-tray",
   "appleTeam": "H8M3SN9RDZ",
-  "phone": "com.santiagotoscanini.daedalus",
+  "phone": "sh.uru.app",
   "newApp": "Uru",
   "newFolder": "Uru",
   "newService": "uru",
@@ -28,6 +28,5 @@
   "newTap": "uru-sh/tap",
   "newTapRepo": "uru-sh/homebrew-tap",
   "newMacService": "sh.uru.service",
-  "newMacApp": "sh.uru.window",
-  "newPhone": "sh.uru.app"
+  "newMacApp": "sh.uru.window"
 }

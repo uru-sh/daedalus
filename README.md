@@ -6,7 +6,7 @@
   **A home server manager.** One app runs the box — NixOS is the
   backend that keeps it reproducible.
 
-  [daedalus.toscanini.me](https://daedalus.toscanini.me) · [docs](https://daedalus.toscanini.me/docs)
+  [uru.sh](https://uru.sh) · [docs](https://uru.sh/docs)
 </div>
 
 ---
@@ -49,7 +49,7 @@ to match. The craftsman, not the labyrinth.
 | [`example-host/`](example-host/) | What a new machine's configuration looks like: the output of `init` (`agent/init`) with more switched on. `nix flake check` evaluates it. |
 | [`agent/`](agent/) | The Rust service for the other machines the box talks to — [`agent/README.md`](agent/README.md). |
 | [`session-host/`](session-host/) | santree's remote projects, served on the box to approved machines — [`session-host/README.md`](session-host/README.md). |
-| [`website/`](website/) | The landing site and the [external-setup docs](https://daedalus.toscanini.me/docs), deployed to GitHub Pages by [`.github/workflows/website.yml`](.github/workflows/website.yml). |
+| [`website/`](website/) | The landing site and the [external-setup docs](https://uru.sh/docs), deployed to GitHub Pages by [`.github/workflows/website.yml`](.github/workflows/website.yml). |
 | [`.claude/`](.claude/) | Path-scoped rules for Claude Code sessions working on the app, its UI and the nix tree. |
 | [`PLAN.md`](PLAN.md) | What is still missing. What landed is in git history. |
 

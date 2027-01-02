@@ -296,11 +296,11 @@ mod tests {
         let both = parse_pasted(&format!("{key} box.lan:7788")).unwrap();
         assert_eq!(both.controller.as_deref(), Some("box.lan:7788"));
         let unix = format!(
-            "curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh -s -- --controller 'box.lan:7788' --pin '{key}'"
+            "curl -fsSL https://uru.sh/install.sh | sudo sh -s -- --controller 'box.lan:7788' --pin '{key}'"
         );
         assert_eq!(parse_pasted(&unix).unwrap(), both);
         let ps = format!(
-            "Set-ExecutionPolicy -Scope Process Bypass -Force; & ([scriptblock]::Create((irm https://daedalus.toscanini.me/install.ps1))) -Controller 'box.lan:7788' -Pin '{key}'"
+            "Set-ExecutionPolicy -Scope Process Bypass -Force; & ([scriptblock]::Create((irm https://uru.sh/install.ps1))) -Controller 'box.lan:7788' -Pin '{key}'"
         );
         assert_eq!(parse_pasted(&ps).unwrap(), both);
         let now = format!("sudo daedalus-agent pair --key {key} --at box.lan:7788");

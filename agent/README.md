@@ -557,7 +557,7 @@ From an administrator PowerShell on Windows:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
-irm https://daedalus.toscanini.me/install.ps1 | iex
+irm https://uru.sh/install.ps1 | iex
 ```
 
 [`install.ps1`](install.ps1) puts the release in `C:\Program
@@ -598,7 +598,7 @@ On Linux, or a Mac with nobody at it, from a terminal, as the user whose
 Claude Code should run there:
 
 ```sh
-curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh
+curl -fsSL https://uru.sh/install.sh | sudo sh
 ```
 
 [`install.sh`](install.sh) checks every file against the release's manifest

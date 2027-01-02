@@ -5,11 +5,11 @@ import Testing
 struct CorePairLinkTests {
     static let payload = #"{"v":2,"app":"https://daedalus-app.example.org","pin":"p","secret":"s"}"#
 
-    static func link(_ json: String = payload) -> String {
+    static func link(_ json: String = payload, scheme: String = "daedalus") -> String {
         let encoded = Data(json.utf8).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
-        return "daedalus://pair?p=\(encoded)"
+        return "\(scheme)://pair?p=\(encoded)"
     }
 
     @Test func namesTheBoxAndKeepsTheLinkAsItIs() throws {
@@ -17,6 +17,11 @@ struct CorePairLinkTests {
         #expect(link.host == "daedalus-app.example.org")
         #expect(link.text == Self.link())
         #expect(!link.meets)
+    }
+
+    @Test func readsTheNewNameToo() throws {
+        let link = try #require(PairLink(string: Self.link(scheme: "uru")))
+        #expect(link.host == "daedalus-app.example.org")
     }
 
     @Test func aHomesCodeNamesItsMeetingServer() throws {

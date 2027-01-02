@@ -7,10 +7,10 @@ describe('the install lines', () => {
   it('name the controller and pin its key on every system', () => {
     const [windows, macos, linux] = installLines(box)
     expect(windows?.command).toBe(
-      "Set-ExecutionPolicy -Scope Process Bypass -Force; & ([scriptblock]::Create((irm https://daedalus.toscanini.me/install.ps1))) -Controller 's2.example.org:7788' -Pin 'f3e5:a403:294c'",
+      "Set-ExecutionPolicy -Scope Process Bypass -Force; & ([scriptblock]::Create((irm https://uru.sh/install.ps1))) -Controller 's2.example.org:7788' -Pin 'f3e5:a403:294c'",
     )
     expect(linux?.command).toBe(
-      "curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh -s -- --controller 's2.example.org:7788' --pin 'f3e5:a403:294c'",
+      "curl -fsSL https://uru.sh/install.sh | sudo sh -s -- --controller 's2.example.org:7788' --pin 'f3e5:a403:294c'",
     )
     expect(macos?.command).toBe(linux?.command)
     expect(installLines(box).map((l) => l.os)).toEqual(['windows', 'macos', 'linux'])

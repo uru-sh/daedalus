@@ -63,6 +63,8 @@ checks are the Rust library's (`agent/core/src/joining.rs`, then
 daedalus://pair?p=<base64url(UTF-8 JSON), unpadded>
 ```
 
+The app reads `uru://pair?p=…` as the same (2026-12-30). A home does not make it yet.
+
 ```ts
 type PairPayload = {
   v: 2

@@ -13,12 +13,9 @@ use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::backing::Ask;
+use crate::look::{self, OFF, OK, WARN};
 use crate::model::{self, Dot, Header, Switch};
 use crate::App;
-
-const OK: &[u8] = include_bytes!("../../assets/tray-ok.png");
-const WARN: &[u8] = include_bytes!("../../assets/tray-warn.png");
-const OFF: &[u8] = include_bytes!("../../assets/tray-off.png");
 
 const SWITCHES: &[Key] = if cfg!(unix) {
     &[Key::AwakeHold, Key::ClaudeRemoteControl, Key::Santree]
@@ -74,9 +71,14 @@ impl Bar {
         let menu = Menu::with_items(app, &rows)?;
         let icon = TrayIconBuilder::with_id("agent")
             .menu(&menu)
-            .tooltip(format!("{} {RELEASE}", mine().app))
-            .icon(Image::from_bytes(OFF)?)
-            .build(app)?;
+            .tooltip(format!("{} {RELEASE}", mine().app));
+        let off = Image::from_bytes(OFF)?;
+        let icon = if look::NEW {
+            icon.icon_templated(off)
+        } else {
+            icon.icon(off)
+        }
+        .build(app)?;
         icon.set_visible(visible)?;
         Ok(Self {
             icon,
@@ -142,7 +144,12 @@ impl Bar {
                 (Some(_), Dot::Green) => OK,
                 (Some(_), _) => WARN,
             };
-            self.icon.set_icon(Some(Image::from_bytes(icon)?))?;
+            let icon = Some(Image::from_bytes(icon)?);
+            if look::NEW {
+                self.icon.set_icon_templated(icon)?;
+            } else {
+                self.icon.set_icon(icon)?;
+            }
             self.icon
                 .set_tooltip(Some(format!("{} {RELEASE}\n{}", mine().app, head.text)))?;
             drawn.header = Some(head);
@@ -153,6 +160,10 @@ impl Bar {
     #[cfg(target_os = "macos")]
     fn dot(&self, d: Dot) -> tauri::Result<()> {
         use tauri::menu::NativeIcon as N;
+        // In the new look the words say it, and the icon above the menu.
+        if look::NEW {
+            return Ok(());
+        }
         self.header.set_native_icon(match d {
             Dot::Green => Some(N::StatusAvailable),
             Dot::Amber => Some(N::StatusPartiallyAvailable),

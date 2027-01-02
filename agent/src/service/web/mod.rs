@@ -636,6 +636,7 @@ impl Web {
             Some("png") => "image/png",
             Some("webp") => "image/webp",
             Some("woff2") => "font/woff2",
+            Some("webmanifest") => "application/manifest+json",
             _ => return Ok(refuse(StatusCode::NOT_FOUND)),
         };
         let bytes = tokio::fs::read(file).await?;

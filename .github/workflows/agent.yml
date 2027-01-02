@@ -747,8 +747,8 @@ jobs:
           A computer that has Daedalus updates by itself, unless that is turned off there.
 
           - **Mac** (macOS 13 or newer): open `daedalus-agent-macos.dmg`, drag the app into Applications and open it.
-          - **Windows** (x86_64), in PowerShell as an administrator: `irm https://daedalus.toscanini.me/install.ps1 | iex`
-          - **Linux** (with systemd; the tray is for x86_64): `curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh`
+          - **Windows** (x86_64), in PowerShell as an administrator: `irm https://uru.sh/install.ps1 | iex`
+          - **Linux** (with systemd; the tray is for x86_64): `curl -fsSL https://uru.sh/install.sh | sudo sh`
           TEXT
           } >notes.md
           gh release create "$REF_NAME" "$how" \

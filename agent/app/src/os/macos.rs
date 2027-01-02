@@ -21,6 +21,15 @@ use crate::doorbell;
 
 const TITLE: &str = "Daedalus";
 
+/// The icon beside the clock in the new look: lit, wants a look, not connected.
+/// The Mac colours it itself (a template): the menu bar is light or dark.
+#[cfg(look_new)]
+pub const ICONS: [&[u8]; 3] = [
+    include_bytes!("../../../assets/new/tray-ok-mac.png"),
+    include_bytes!("../../../assets/new/tray-warn-mac.png"),
+    include_bytes!("../../../assets/new/tray-off-mac.png"),
+];
+
 /// Whether to go on; the window is asked for through the doorbell.
 pub fn begin() -> Result<Option<bool>> {
     if let Some(app) = opened_by_hand() {

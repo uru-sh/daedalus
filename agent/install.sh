@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install or update the daedalus agent on this Mac or Linux machine.
 #
-#   curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh
+#   curl -fsSL https://uru.sh/install.sh | sudo sh
 #
 # Downloads the newest agent-v* release of the engine repository (the site
 # serves this file from agent/install.sh on main, so the line never names a
@@ -57,7 +57,7 @@
 # Mac: older ones do not pair. Computers › Add and manage also gives a line that pairs
 # at once, written to config.toml (also on a reinstall):
 #
-#   curl -fsSL https://daedalus.toscanini.me/install.sh | sudo sh -s -- \
+#   curl -fsSL https://uru.sh/install.sh | sudo sh -s -- \
 #     --pin 3f2a:9c01:… --controller box.lan:7788
 #
 # Without --controller the agent asks DNS for the controller's SRV record.

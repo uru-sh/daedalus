@@ -19,7 +19,7 @@ export const copyFn = operation<
 export const keyFn = operation<
   { app: string },
   AddressKey
->('address.key', 'W')
+>('address.key', 'R')
 
 export const fetchAddressesFn = operation<
   undefined,

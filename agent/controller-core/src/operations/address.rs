@@ -38,7 +38,8 @@ pub(super) const ACTIONS: &[Action] = &[
         .takes("{ computer: string }")
         .answers("AddressDid")
         .browser("address", "removeFn"),
-    asks("address.key", Owner)
+    // For the next phone. It changes nothing; no reader and no device that only looks has it.
+    read("address.key", Owner)
         .secret()
         .takes("{ app: string }")
         .answers("AddressKey")

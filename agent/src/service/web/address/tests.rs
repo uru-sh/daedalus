@@ -151,5 +151,5 @@ fn no_assistant_and_nobody_but_an_owner_is_offered_any_of_it() {
         assert!(!["address.show", "address.new_key"].contains(&a.id));
     }
     let key = actions().find(|a| a.id == "address.key").unwrap();
-    assert!(key.secret && key.mode == Mode::Ask);
+    assert!(key.secret && key.mode == Mode::Read);
 }

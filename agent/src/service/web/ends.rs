@@ -483,7 +483,7 @@ mod tests {
                 ("Vercel token", Ends::Known),
             ]
         );
-        assert_eq!(rows[0].stops, "What Daedalus and Web can do at Cloudflare.");
+        assert_eq!(rows[0].stops, "What Uru and Web can do at Cloudflare.");
         assert_eq!(rows[3].ends_at, Some(1_798_848_000));
         let refused = &of(
             TokenEnd::Unsaid(Some("expired".into())),

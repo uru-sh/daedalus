@@ -692,7 +692,7 @@ mod tests {
         );
         assert_eq!(
             (failed.went, &*failed.says),
-            (Went::Failed, "The update of Daedalus failed.")
+            (Went::Failed, "The update of Uru failed.")
         );
         assert_eq!(failed.why.as_deref(), Some("it did not build"));
         let refused = update("cancelled", "tools", json!({"state": "refused"}));

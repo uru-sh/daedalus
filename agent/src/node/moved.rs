@@ -49,7 +49,7 @@ pub fn files(path: &Path) -> Result<()> {
     config(path)?;
     let jobs = path.with_file_name("jobs.json");
     // Asked first: on NixOS the folder is read-only, and there even removing
-    // what is not there is an error (tests/older-computer-vm.py).
+    // what is not there is an error.
     if !jobs.try_exists()? {
         return Ok(());
     }

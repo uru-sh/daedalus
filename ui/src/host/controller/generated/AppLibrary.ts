@@ -6,7 +6,7 @@ import type { Room } from "./Room";
  */
 export type AppLibrary = { app: string, 
 /**
- * The app's name; its ID once it is gone.
+ * The app's name, also once it is gone.
  */
 name: string, 
 /**
@@ -34,6 +34,22 @@ runs: boolean,
  * The app went with its data, and this stayed.
  */
 left: boolean, 
+/**
+ * Somebody chose its folder at the computer: Daedalus does not delete it.
+ */
+yours: boolean, 
+/**
+ * It is being deleted.
+ */
+going: boolean, 
+/**
+ * Why not all of it was deleted, the last time that was asked.
+ */
+stays: string | null, 
+/**
+ * Bytes in it, of one that is left, once they were counted.
+ */
+size: number | null, 
 /**
  * Bytes left beside it, rounded down; null while it is away.
  */

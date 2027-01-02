@@ -3,9 +3,9 @@
 //!
 //! **Nothing here deletes one.** "Delete its data" takes all else an app kept
 //! and leaves these, and says where they are. Installed again, the app finds
-//! them. Only an empty one goes: nobody has anything in it. What removes
-//! everything of the apps at once, or Daedalus itself, is asked for by that name
-//! (`containers remove-all`, remove/).
+//! them. Only an empty one goes: nobody has anything in it. What deletes one is
+//! asked for by that name: this one alone (left.rs), or everything of the apps
+//! and Daedalus itself (`containers remove-all`, remove/).
 //!
 //! **Once a library, always one.** A folder is written down here before it is
 //! made, and stays so whatever a later version of the app calls it. Of an app
@@ -23,6 +23,9 @@ use super::render;
 use super::runner::{words, Containers, Look, Machine};
 use super::State;
 
+/// How long the bytes of one are counted: without the number it is as good.
+pub(super) const COUNT: Duration = Duration::from_secs(60);
+
 /// By path.
 pub type Libraries = BTreeMap<String, Library>;
 
@@ -30,12 +33,24 @@ pub type Libraries = BTreeMap<String, Library>;
 #[serde(deny_unknown_fields)]
 pub struct Library {
     pub app: String,
+    /// The app's name, for when it is gone.
+    pub name: String,
     /// The folder's name in the app.
     pub folder: String,
     /// All else the app kept was deleted: nothing of it binds the app to this
     /// computer any more.
     #[serde(default)]
     pub left: bool,
+    /// A person asked to delete this too (left.rs).
+    #[serde(default)]
+    pub going: bool,
+    /// Why not all of it was deleted, the last time that was asked.
+    #[serde(default)]
+    pub stays: Option<String>,
+    /// The bytes in one that is left, counted when its app went: nobody puts
+    /// anything in it after, and a Mac's Linux does not start to count again.
+    #[serde(default)]
+    pub size: Option<u64>,
 }
 
 impl State {
@@ -132,8 +147,12 @@ impl<M: Machine> Containers<M> {
             };
             let library = Library {
                 app: id.into(),
+                name: app.name.clone(),
                 folder: own_name(name).into(),
                 left: false,
+                going: false,
+                stays: None,
+                size: None,
             };
             self.state.libraries.insert(at.path, library);
         }
@@ -184,8 +203,11 @@ impl<M: Machine> Containers<M> {
 
     /// All else `app` kept is gone.
     pub(super) fn libraries_stay(&mut self, app: &str) {
-        for l in self.state.libraries.values_mut().filter(|l| l.app == app) {
-            l.left = true;
+        for path in self.state.libraries_in(app, None) {
+            let size = self.weigh(&path, COUNT).ok();
+            if let Some(l) = self.state.libraries.get_mut(&path) {
+                (l.left, l.size) = (true, size);
+            }
         }
     }
 

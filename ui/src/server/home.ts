@@ -5,7 +5,7 @@ import type {
 } from '../lib/operation-types'
 
 export const addHomeAppFn = operation<
-  { id: string; answers?: Record<string, boolean> },
+  { id: string; answers?: Record<string, boolean>; disks?: Record<string, string | null> },
   OwnHome
 >('home.add_app', 'W')
 

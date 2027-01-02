@@ -33,3 +33,31 @@ it('names a program that stopped', () => {
   expect(stopped([{ name: 'spooler', display: 'Print Spooler' }])).toBe('Print Spooler has stopped')
   expect(stopped([{ name: 'spooler', display: null }])).toBe('spooler has stopped')
 })
+
+it('says over every page that no app runs, or that one waits for its disk', () => {
+  const library = { name: 'Photos', away: true, runs: true }
+  const apps = (containers: object) =>
+    standing({
+      here: null,
+      d: {
+        node: { state: 'approved', connected: true },
+        status: {
+          hold_error: null,
+          rolled_back: null,
+          containers: { on: true, problem: null, libraries: [], ...containers },
+        } as unknown as StatusDocument,
+        telemetry: null,
+      } as NodeSystemData,
+    })
+  expect(apps({ problem: 'The disk file is damaged.' })).toEqual({
+    dot: 'bad',
+    words: 'Its apps do not run',
+    sub: 'The disk file is damaged.',
+    at: { tab: 'work' },
+  })
+  expect(apps({ libraries: [library] }).words).toBe('Photos waits for its disk')
+  // Of an app that is gone, nothing waits. Nor where apps are switched off.
+  expect(apps({ libraries: [{ ...library, runs: false }] }).dot).toBe('ok')
+  expect(apps({ on: false, problem: 'x' }).dot).toBe('ok')
+  expect(apps({}).dot).toBe('ok')
+})

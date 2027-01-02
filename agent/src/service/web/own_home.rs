@@ -27,6 +27,11 @@ pub(super) fn here() -> bool {
     HOME.get().is_some()
 }
 
+/// The computer that keeps this home, where it runs the apps itself.
+pub(super) fn first() -> Option<Arc<Shared>> {
+    HOME.get().cloned()
+}
+
 /// Of a server that has this page, whether it is the one to begin with:
 /// nothing runs yet.
 pub(super) async fn begins(ctx: &Context) -> Option<bool> {

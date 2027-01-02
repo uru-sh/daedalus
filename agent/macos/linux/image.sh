@@ -43,6 +43,12 @@ put etc/fstab <<X
 LABEL=linux-system / ext4 noatime 0 0
 /dev/disk/by-id/virtio-data /var/lib/$user ext4 noatime,discard,noinit_itable,x-systemd.makefs,x-systemd.growfs 0 2
 X
+# Where it cannot be repaired it is not mounted. Then the agent still starts, to
+# say so to the Mac (src/os/linux/inside.rs), in place of a shell nobody sees.
+put etc/systemd/system/local-fs.target.d/10-say.conf <<'X'
+[Unit]
+OnFailure=
+X
 put etc/systemd/system/inside.service <<X
 [Unit]
 Description=Runs apps for the Mac around it

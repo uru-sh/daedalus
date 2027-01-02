@@ -20,6 +20,7 @@
 //! | `POST /access/api/people/disable` | owner: `{username}`, switched off: sessions, recovery key and enrollments end; never the last owner |
 //! | `POST /access/api/people/enable` | owner: `{username}`, may sign in again        |
 //! | `POST /access/api/password`      | anyone signed in: `{password, newPassword}`; their other sessions end |
+//! | `POST /access/api/left/delete`   | owner: what an app that is gone left on a computer is deleted for good (left.rs) |
 //! | `POST /access/api/machine/approve` | owner: `{id, publicKey, password}`, lets the machine that waits with that key in (machine.rs) |
 //! | `POST /access/api/people/pocket-id` | owner: `{username, subject}`, links a Pocket ID account |
 //! | `POST /access/api/people/pocket-id/unlink` | owner, or the person: `{username}` |
@@ -733,6 +734,7 @@ impl Gate {
                 self.decide_machine(&parts, body, people, path == "machine/approve")
                     .await
             }
+            (p, _, _) if left::owns(p) => self.left(&parts, post, body, people).await,
             (p, _, _) if meeting::owns(p) => self.meeting(&parts, p, get, post, body, people).await,
             (p, _, _) if passkeys::owns(p) => {
                 self.passkeys(&parts, p, get, post, body, people).await
@@ -985,6 +987,7 @@ fn field(form: &HashMap<String, String>, name: &str) -> String {
 }
 
 mod enrollment;
+mod left;
 mod machine;
 mod meeting;
 mod passkeys;

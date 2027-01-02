@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, useState } from 'react'
-import type { AppPlaces, PlacedApp } from '../../host/controller/generated'
+import type { AppLibrary, AppPlaces, PlacedApp } from '../../host/controller/generated'
 import { forgetAppPlaceFn, putAppFn, takeAppOffFn } from '../../server/placing'
+import { WhereFilesGo } from '../files/pick'
+import { disksSent, type Picked, pickedOf, staysWhere } from '../files/words'
 import { type Asked, AskFirst } from '../settings/ask-first'
 import { deviceTo } from '../shell/open'
 import { Button } from '../ui/button'
@@ -14,6 +16,7 @@ import { Questions } from './questions'
 export function Choices({
   p,
   at,
+  libraries,
   link = false,
   onChanged,
 }: {
@@ -21,6 +24,8 @@ export function Choices({
   /** What is known of the app and its computers, where the page has it: what the app asks and needs
    * is shown before it is run again. */
   at?: AppPlaces
+  /** What people brought to it there, where the page does not have `at`. */
+  libraries?: readonly AppLibrary[]
   /** A way to the page of its computer, where the app is opened. */
   link?: boolean
   onChanged: () => unknown
@@ -33,6 +38,14 @@ export function Choices({
   const again = !p.gone && (p.is === 'stuck' || p.is === 'off')
   const its = at?.computers.find((c) => c.id === p.computer)
   const asks = asksWith(p.is, its?.questions ?? [])
+  const brought = its?.libraries ?? libraries ?? []
+  const [disk, setDisk] = useState<Picked | undefined>(undefined)
+  const where = {
+    brings: again ? (at?.brings ?? []) : [],
+    disks: its?.disks ?? null,
+    libraries: brought,
+    picked: disk === undefined ? pickedOf(its?.disks ?? null, p.disks) : disk,
+  }
   const answers = answersOf(asks, said)
   const missing = again && isMissing(at?.asks ?? [], answers, typed, p.entered)
   // With the answers as they are now. A page that has none of them knows of those said last.
@@ -45,7 +58,16 @@ export function Choices({
       : ''
   const put = () =>
     run(
-      () => putAppFn({ data: { app, computer: p.computer, values: again ? typed : {}, answers } }),
+      () =>
+        putAppFn({
+          data: {
+            app,
+            computer: p.computer,
+            values: again ? typed : {},
+            answers,
+            ...disksSent(where.brings, where.disks, where.libraries, where.picked),
+          },
+        }),
       {
         onDone: () => {
           setSaid({})
@@ -65,10 +87,11 @@ export function Choices({
       {busy && what === id ? doing : label}
     </Button>
   )
+  const stays = staysWhere(name, brought, on)
   const deleting = () =>
     setAsked({
       title: `Delete ${name} and its data?`,
-      detail: `Everything ${name} keeps on ${on} goes with it. There is no copy, and it cannot be brought back.${leaves}`,
+      detail: `${stays === null ? 'Everything' : `${stays} Everything else`} ${name} keeps on ${on} goes with it. There is no copy, and it cannot be brought back.${leaves}`,
       yes: 'Delete it',
       go: () => off(true),
     })
@@ -76,6 +99,7 @@ export function Choices({
     <>
       {again && (
         <>
+          <WhereFilesGo {...where} onPick={setDisk} disabled={busy} />
           <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
           {at !== undefined && <Entered at={at} typed={typed} onType={setTyped} kept={p.entered} />}
         </>

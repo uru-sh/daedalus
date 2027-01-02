@@ -26,6 +26,19 @@ pub const DOOR: u32 = 1026;
 pub const WAITS: u8 = b'.';
 pub const COMES: u8 = b'V';
 pub const NOT: u8 = b'!';
+/// In place of `Hello`: the disk with everything the apps have is not mounted,
+/// because what is on it could not be repaired. Nothing is started on the empty
+/// folder that is there instead.
+pub const DAMAGED: &str = "the disk with all the apps have cannot be read";
+
+/// The same for a person, and what they do. `file` is that disk, on the Mac.
+pub fn damaged(file: &std::path::Path) -> String {
+    format!(
+        "The disk file with everything your apps keep is damaged, and could not be repaired. No app starts, and nothing was deleted. Restart this Mac first. If it still says this, bring the file back from a backup of this Mac: {}",
+        file.display()
+    )
+}
+
 /// The longest line either side reads.
 pub const LONGEST: u64 = 32 << 20;
 
@@ -68,4 +81,18 @@ pub enum Call {
 pub struct Hello {
     pub protocol: u32,
     pub version: String,
+}
+
+#[cfg(test)]
+#[test]
+fn a_damaged_disk_is_said_with_what_to_do() {
+    let said = damaged(std::path::Path::new("/Users/ana/linux/own/data.img"));
+    for part in [
+        "No app starts",
+        "nothing was deleted",
+        "Restart this Mac first",
+    ] {
+        assert!(said.contains(part), "{part}");
+    }
+    assert!(said.ends_with(": /Users/ana/linux/own/data.img"));
 }

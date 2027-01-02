@@ -7,8 +7,8 @@ use super::*;
 use hyper::Request;
 
 pub(super) const HOST: &str = "controller.invalid";
-const ORIGIN: &str = "https://controller.invalid";
-const PW: &str = "correct horse battery";
+pub(super) const ORIGIN: &str = "https://controller.invalid";
+pub(super) const PW: &str = "correct horse battery";
 /// What a browser may forge.
 const PERSON: &str = "x-controller-person";
 const ROLE: &str = "x-controller-role";
@@ -80,7 +80,13 @@ fn get(host: &str, path: &str, cookie: Option<&str>) -> Request<Body> {
     b.body(full("")).unwrap()
 }
 /// A same-origin JSON POST, as the app's pages send them.
-fn post(host: &str, origin: &str, path: &str, cookie: Option<&str>, body: Value) -> Request<Body> {
+pub(super) fn post(
+    host: &str,
+    origin: &str,
+    path: &str,
+    cookie: Option<&str>,
+    body: Value,
+) -> Request<Body> {
     let mut b = Request::post(path)
         .header("host", host)
         .header("origin", origin)
@@ -105,7 +111,7 @@ fn operation(id: &str, cookie: Option<&str>, extra: &[(&str, &str)]) -> Request<
     }
     b.body(full(msg.to_string())).unwrap()
 }
-async fn text(res: Response<Incoming>) -> String {
+pub(super) async fn text(res: Response<Incoming>) -> String {
     String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap()
 }
 async fn body(res: Response<Incoming>) -> Value {
@@ -127,7 +133,12 @@ async fn session(web: &Arc<Web>, host: &str, cookie: Option<&str>) -> Value {
     body(res).await
 }
 /// A POST's status and its error word (null on success).
-async fn outcome(web: &Arc<Web>, cookie: Option<&str>, path: &str, b: Value) -> (u16, Value) {
+pub(super) async fn outcome(
+    web: &Arc<Web>,
+    cookie: Option<&str>,
+    path: &str,
+    b: Value,
+) -> (u16, Value) {
     let res = send(web.clone(), post(HOST, ORIGIN, path, cookie, b)).await;
     let status = res.status().as_u16();
     (status, body(res).await["error"].clone())
@@ -997,9 +1008,7 @@ async fn our_session_decides_everything() {
 async fn the_login_page_read_is_anyone_s() {
     let f = fixture("login-shell", ORIGIN);
     let web = &f.web;
-    let code = f.people.mint_setup_code(now()).unwrap().unwrap();
-    let (ana_token, _) = f.people.setup(&code, "ana", PW, now()).unwrap().unwrap();
-    let ana_cookie = format!("{COOKIE_SECURE}={}", ana_token.as_str());
+    let (ana_cookie, _) = an_owner_and_a_member(&f);
     let forged = [(PERSON, "ana"), (ROLE, "owner")];
     for cookie in [
         None,
@@ -1023,6 +1032,17 @@ fn the_app_s_sign_in_doors_are_retired() {
     assert!(retired("/api/auth").is_some());
 }
 
+/// The cookies of an owner, and of a member they added.
+pub(super) fn an_owner_and_a_member(f: &Fixture) -> (String, String) {
+    let code = f.people.mint_setup_code(now()).unwrap().unwrap();
+    let (ana, owner) = f.people.setup(&code, "ana", PW, now()).unwrap().unwrap();
+    let ben = f.people.add(&owner, "ben", Role::Member, PW, now());
+    ben.unwrap().unwrap();
+    let (ben, _) = f.people.sign_in("ben", PW, now()).unwrap().unwrap();
+    let cookie = |token: &str| format!("{COOKIE_SECURE}={token}");
+    (cookie(ana.as_str()), cookie(ben.as_str()))
+}
+
 /// Letting a machine in asks an owner's password again; a wrong one is a
 /// failed sign-in for that name, and nothing is asked of the registry.
 #[cfg(target_os = "linux")]
@@ -1031,24 +1051,7 @@ async fn approving_a_machine_asks_the_owner_s_password() {
     const PATH: &str = "/access/api/machine/approve";
     let f = fixture("machine", ORIGIN);
     let web = &f.web;
-    let code = f.people.mint_setup_code(now()).unwrap().unwrap();
-    let setup = json!({"code": code, "username": "ana", "password": PW});
-    let res = send(
-        web.clone(),
-        post(HOST, ORIGIN, "/access/api/setup", None, setup),
-    )
-    .await;
-    let owner = cookie_of(&res).0;
-    let add = json!({"username": "ben", "password": PW, "role": "member"});
-    let added = outcome(web, Some(&owner), "/access/api/people/add", add).await;
-    assert_eq!(added.0, 200);
-    let sign = json!({"username": "ben", "password": PW});
-    let res = send(
-        web.clone(),
-        post(HOST, ORIGIN, "/access/api/sign-in", None, sign),
-    )
-    .await;
-    let member = cookie_of(&res).0;
+    let (owner, member) = an_owner_and_a_member(&f);
 
     let key = [7; 32];
     let id = daedalus_core::identity::node_id_of(&key);

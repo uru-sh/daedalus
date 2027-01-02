@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::render;
 use super::runner::{Containers, Look, Machine};
-use super::{Carry, ContainersReport};
+use super::{Carry, ContainersReport, LeftAsk};
 use crate::node::checks::{self, Room};
 use crate::os::Disk;
 
@@ -51,7 +51,7 @@ pub struct AppsDisk {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AppLibrary {
     pub app: String,
-    /// The app's name; its ID once it is gone.
+    /// The app's name, also once it is gone.
     pub name: String,
     /// The folder's name in the app.
     pub folder: String,
@@ -66,6 +66,19 @@ pub struct AppLibrary {
     pub runs: bool,
     /// The app went with its data, and this stayed.
     pub left: bool,
+    /// Somebody chose its folder at the computer: Daedalus does not delete it.
+    #[serde(default)]
+    pub yours: bool,
+    /// It is being deleted.
+    #[serde(default)]
+    pub going: bool,
+    /// Why not all of it was deleted, the last time that was asked.
+    #[serde(default)]
+    pub stays: Option<String>,
+    /// Bytes in it, of one that is left, once they were counted.
+    #[cfg_attr(test, ts(type = "number | null"))]
+    #[serde(default)]
+    pub size: Option<u64>,
     /// Bytes left beside it, rounded down; null while it is away.
     #[cfg_attr(test, ts(type = "number | null"))]
     pub free: Option<u64>,
@@ -95,12 +108,12 @@ fn steps(bytes: u64) -> u64 {
 }
 
 /// What is under a disk for an app's library.
-fn parts<'a>(app: &'a str, folder: &'a str) -> [&'a str; 3] {
+pub(super) fn parts<'a>(app: &'a str, folder: &'a str) -> [&'a str; 3] {
     ["uru-apps", app, folder]
 }
 
 /// The disk's own place, when `at` is a folder Daedalus makes on one.
-fn made_on<'a>(at: &'a str, app: &str, folder: &str) -> Option<&'a str> {
+pub(super) fn made_on<'a>(at: &'a str, app: &str, folder: &str) -> Option<&'a str> {
     at.strip_suffix(&format!("/{}", parts(app, folder).join("/")))
 }
 
@@ -177,14 +190,22 @@ pub(super) fn libraries<M: Machine>(
             }
         };
         let room = room.unwrap_or_default();
-        let name = r.called(&l.app).to_string();
-        all.push(AppLibrary {
-            says: free.and_then(|left| room.said(&format!("{name} has"), left)),
-            runs: r.runs(&l.app),
-            place: r.m.where_is(&path),
-            free: free.map(steps),
+        let name = l.name;
+        let ask = LeftAsk {
             app: l.app,
             folder: l.folder,
+        };
+        all.push(AppLibrary {
+            says: free.and_then(|left| room.said(&format!("{name} has"), left)),
+            runs: r.runs(&ask.app),
+            yours: !r.is_ours(&ask, &path, place.as_ref()),
+            size: l.size,
+            going: l.going,
+            stays: l.stays,
+            place: r.m.where_is(&path),
+            free: free.map(steps),
+            app: ask.app,
+            folder: ask.folder,
             left: l.left,
             name,
             disk,

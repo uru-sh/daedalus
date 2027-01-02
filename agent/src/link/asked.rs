@@ -19,11 +19,12 @@ pub(crate) enum Asked {
     ToolUpdate,
     Integration,
     Inventory,
+    LeftDelete,
 }
 
 impl Asked {
     /// In the enum's order; the test holds it to every variant.
-    pub(crate) const ALL: [Asked; 11] = [
+    pub(crate) const ALL: [Asked; 12] = [
         Asked::Rotate,
         Asked::Command,
         Asked::ClaudeSession,
@@ -35,6 +36,7 @@ impl Asked {
         Asked::ToolUpdate,
         Asked::Integration,
         Asked::Inventory,
+        Asked::LeftDelete,
     ];
 
     /// The link method.
@@ -51,6 +53,7 @@ impl Asked {
             Asked::ToolUpdate => name::TOOL_UPDATE,
             Asked::Integration => name::INTEGRATION,
             Asked::Inventory => name::INVENTORY,
+            Asked::LeftDelete => name::LEFT_DELETE,
         }
     }
 
@@ -77,6 +80,6 @@ mod tests {
             assert_eq!(a as usize, i);
             assert_eq!(Asked::parse(a.name()), Some(a));
         }
-        assert_eq!(Asked::ALL.len(), Asked::Inventory as usize + 1);
+        assert_eq!(Asked::ALL.len(), Asked::LeftDelete as usize + 1);
     }
 }

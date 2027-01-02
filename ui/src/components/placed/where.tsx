@@ -4,6 +4,9 @@ import { cn } from '../../lib/cn'
 import { either, LOOK } from '../../look/on'
 import { LeadDot } from '../../look/shapes'
 import { fetchAppPlacesFn, putAppFn } from '../../server/placing'
+import { ItsFiles } from '../files/its-files'
+import { WhereFilesGo } from '../files/pick'
+import { disksSent, type Picked, pickedOf } from '../files/words'
 import { usePoll } from '../poll'
 import { Button } from '../ui/button'
 import { useAction } from '../use-action'
@@ -83,6 +86,11 @@ export function Body({
   return (
     <>
       <Now at={at} placed={placed} />
+      {!placed.gone && (its?.libraries ?? []).length > 0 && (
+        <div className="-mt-2 mb-3">
+          <ItsFiles libraries={its?.libraries ?? []} on={placed.computerName} />
+        </div>
+      )}
       <Choices p={placed} at={at} link={page} onChanged={load} />
       {!page && placed.is === 'runs' && !placed.gone && (
         <p className={`mt-3 ${QUIET}`}>
@@ -145,7 +153,9 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
   const [typed, setTyped] = useState<Record<string, string>>({})
   /** What was said for each computer: what fits is not the same on all. */
   const [said, setSaid] = useState<Record<string, Said>>({})
+  const [picked, setPicked] = useState<Record<string, Picked>>({})
   const { run, busy, error, what } = useAction()
+  const disk = (c: AppPlaces['computers'][number]) => picked[c.id] ?? pickedOf(c.disks)
   const answers = (c: AppPlaces['computers'][number]) => answersOf(c.questions, said[c.id] ?? {})
   const missing = (c: AppPlaces['computers'][number]) => isMissing(at.asks, answers(c), typed)
   if (at.computers.length === 0)
@@ -188,6 +198,7 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                           computer: c.id,
                           values: typed,
                           answers: answers(c),
+                          ...disksSent(at.brings, c.disks, c.libraries, disk(c)),
                         },
                       }),
                     {
@@ -203,8 +214,17 @@ function Choose({ at, load }: { at: AppPlaces; load: () => Promise<void> }) {
                 {busy && what === c.id ? 'Asking it' : 'Run it there'}
               </Button>
             )}
-            {c.why === null && c.questions.length > 0 && (
-              <div className={either('w-full pl-4', 'w-full')}>
+            {c.why === null && (
+              <div className={either('w-full pl-4 empty:hidden', 'w-full empty:hidden')}>
+                {c.libraries.length > 0 && <ItsFiles libraries={c.libraries} on={c.name} />}
+                <WhereFilesGo
+                  brings={at.brings}
+                  disks={c.disks}
+                  libraries={c.libraries}
+                  picked={disk(c)}
+                  onPick={(to) => setPicked({ ...picked, [c.id]: to })}
+                  disabled={busy}
+                />
                 <Questions
                   all={c.questions}
                   said={said[c.id] ?? {}}

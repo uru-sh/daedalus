@@ -145,6 +145,12 @@ fn put(w: &mut World, from: &str, to: &str) {
 
 pub(super) fn podman(w: &mut World, a: &[&str]) -> Result<String, String> {
     match a {
+        ["unshare", "find", path, "-mindepth", "1", "-xdev", "-delete"] => {
+            if w.shut.contains(*path) {
+                return Err("find: Permission denied".into());
+            }
+            w.data.by.insert(path.to_string(), String::new());
+        }
         ["unshare", "mkdir", "-p", "-m", "700", "--", all @ ..] => {
             for path in all {
                 w.folders.entry(path.to_string()).or_insert("0:0".into());

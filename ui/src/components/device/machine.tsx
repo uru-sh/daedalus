@@ -6,6 +6,7 @@ import { Level } from '../figure'
 import { later } from '../later'
 
 import { BarList } from '../viz'
+import { AppsRoomHere } from './files'
 import { Code, Details, Lines, Nothing, Wrong } from './kit'
 import type { View } from './view'
 import { Subjects } from './waiting'
@@ -70,7 +71,12 @@ function Part({ v, part }: { v: View; part: DevicePart }) {
     case 'memory':
       return <node.Memory d={d} />
     case 'storage':
-      return <node.Disks d={d} />
+      return (
+        <Two>
+          <node.Disks d={d} />
+          <AppsRoomHere v={v} />
+        </Two>
+      )
     case 'graphics':
       return <node.Graphics d={d} />
     case 'hardware':

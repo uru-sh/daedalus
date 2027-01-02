@@ -108,6 +108,22 @@ export function stopped(services: readonly { name: string; display: string | nul
   )
 }
 
+/** What keeps its apps from running: all of them, or one whose files are on a disk that is away. */
+function appsStanding({ containers: c }: StatusDocument): Standing | null {
+  if (c?.on !== true) return null
+  const at = { tab: 'work' } as const
+  if (c.problem !== null) return { dot: 'bad', words: 'Its apps do not run', sub: c.problem, at }
+  const away = c.libraries.find((l) => l.away && l.runs)
+  return away === undefined
+    ? null
+    : {
+        dot: 'warn',
+        words: `${away.name} waits for its disk`,
+        sub: 'The disk with its files is not connected. Connect it, and the app starts by itself.',
+        at,
+      }
+}
+
 /** How the computer is, in one sentence: the thing to act on first. */
 export function standing({ d, here }: Pick<View, 'd' | 'here'>): Standing {
   const { node: n, status: s, telemetry: t } = d
@@ -131,6 +147,8 @@ export function standing({ d, here }: Pick<View, 'd' | 'here'>): Standing {
       sub: 'Make room on it, and everything goes on by itself.',
       at: STORAGE,
     }
+  const apps = appsStanding(s)
+  if (apps !== null) return apps
   if (s.hold_error !== null)
     return {
       dot: 'bad',

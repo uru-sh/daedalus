@@ -42,7 +42,7 @@ use crate::exec::{self, Text};
 use crate::node::{
     checks,
     containers::ballast::size_gb,
-    containers::calls::{Call, Hello, LONGEST, PROTOCOL},
+    containers::calls::{self, Call, Hello, LONGEST, PROTOCOL},
     containers::{AppsMemory, Ready},
     tested,
 };
@@ -483,7 +483,9 @@ impl Linux {
                 Ok(at) => return Ok(at),
                 Err(why) => why,
             };
-            if stopping() || tried.is_some() || !kept.back() {
+            // A damaged disk is no fault of the image's.
+            let damaged = matches!(&up, Err(why) if *why == self.damaged());
+            if stopping() || tried.is_some() || damaged || !kept.back() {
                 return Err(why);
             }
             tracing::error!(error = %why, "containers: the new Linux did not come up; the one before it is started");
@@ -556,9 +558,10 @@ impl Linux {
                 Ok(h) if h.protocol == PROTOCOL || leaving => break,
                 Ok(_) => return Err("this Linux is for another version of the agent".into()),
                 Err(_) if stopping() => return Err("stopping".into()),
+                Err(Off::Said(why)) if why == calls::DAMAGED => return Err(self.damaged()),
                 Err(e) if Instant::now() > until => {
                     return Err(format!(
-                        "the small Linux did not start: {}",
+                        "The small Linux that runs your apps did not start, so no app runs. Nothing was deleted, and it is tried again by itself. If it stays so, restart this Mac. It said: {}",
                         String::from(e)
                     ))
                 }
@@ -572,6 +575,10 @@ impl Linux {
             self.works()?;
         }
         Ok(folders)
+    }
+
+    fn damaged(&self) -> String {
+        calls::damaged(&self.dir.join("own/data.img"))
     }
 
     /// The current image came up whole: the ones nothing goes back to go.

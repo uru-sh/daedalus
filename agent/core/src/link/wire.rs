@@ -92,6 +92,10 @@ pub mod name {
     /// installer that brought it, acknowledged; the outcome rides the `status`
     /// documents that follow.
     pub const TOOL_UPDATE: &str = "tool_update";
+    /// controller → node: what people brought to an app that is gone is deleted
+    /// for good, acknowledged; how it goes rides the `status` documents that
+    /// follow.
+    pub const LEFT_DELETE: &str = "left_delete";
     /// controller → node: where the machine stands.
     pub const STATE: &str = "state";
     /// controller → node: its key hands over to a new one — the statement
@@ -658,6 +662,15 @@ pub struct ToolUpdateParams {
     pub request: String,
     pub tool: String,
     pub path: String,
+}
+
+/// `left_delete`'s parameters: the app and the name of its folder. Never a path:
+/// where that is, the computer alone says (node/containers/left.rs).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeftParams {
+    pub app: String,
+    pub folder: String,
 }
 
 fn is_false(b: &bool) -> bool {

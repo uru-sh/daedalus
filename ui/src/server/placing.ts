@@ -23,7 +23,7 @@ export const fetchAppPlacesFn = operation<
 >('apps.places', 'R')
 
 export const putAppFn = operation<
-  { app: string; computer: string; values: Record<string, string>; answers?: Record<string, boolean> },
+  { app: string; computer: string; values: Record<string, string>; answers?: Record<string, boolean>; disks?: Record<string, string | null> },
   Placing
 >('apps.put', 'W')
 

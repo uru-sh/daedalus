@@ -4,12 +4,12 @@ use super::goes::order;
 use super::*;
 use crate::node::containers::{load, save_at, Libraries};
 
-fn photos_at() -> String {
+pub(super) fn photos_at() -> String {
     kept_at("a", "photos")
 }
 
 /// `a` with a database, its photos, and a secret that opens the first.
-fn photos(image: char) -> Value {
+pub(super) fn photos(image: char) -> Value {
     let mut a = locked("a", image);
     a["folders"]["photos"] = json!({"kind": "library", "owner": "a", "user": 7});
     let mount = json!({"folder": "photos", "target": "/photos"});

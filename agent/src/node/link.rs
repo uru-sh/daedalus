@@ -1256,6 +1256,7 @@ impl Asked {
             Asked::RunnerStart | Asked::RunnerStop => Offer::Builds,
             Asked::Inventory => Offer::Inventory,
             Asked::ToolUpdate => Offer::Tools,
+            Asked::LeftDelete => Offer::Apps,
             Asked::Command => {
                 let c = match serde_json::from_value::<CommandParams>(p.clone()) {
                     Ok(p) => p.command,
@@ -1307,6 +1308,14 @@ fn take_tool_update(shared: &Shared, p: Value) -> Result<Accepted, ApiError> {
     let p = serde_json::from_value(p)
         .map_err(|e| ApiError::new(ErrorCode::BadRequest, format!("tool_update: {e}")))?;
     (shared.tools.update(p)).map_err(|e| ApiError::new(ErrorCode::Refused, e))?;
+    Ok(Accepted { accepted: true })
+}
+
+/// What an app that is gone left here, deleted for good.
+fn take_left_delete(shared: &Shared, p: Value) -> Result<Accepted, ApiError> {
+    let p = serde_json::from_value(p)
+        .map_err(|e| ApiError::new(ErrorCode::BadRequest, format!("left_delete: {e}")))?;
+    (shared.containers.delete_left(p)).map_err(|e| ApiError::new(ErrorCode::Refused, e))?;
     Ok(Accepted { accepted: true })
 }
 
@@ -1638,6 +1647,7 @@ fn converse(
                         continue;
                     }
                     (Some(Asked::ToolUpdate), _) => said_by(take_tool_update(shared, p)),
+                    (Some(Asked::LeftDelete), _) => said_by(take_left_delete(shared, p)),
                     (Some(Asked::Integration), _) => match take_integration(shared, p) {
                         Ok(a) => Response::ok(id, &a),
                         Err(e) => Response::err(Some(id), e),

@@ -21,9 +21,9 @@ use serde_json::Value;
 use super::containers::{tool, Door, Podman};
 use crate::net::Sock;
 use crate::node::containers::calls::{
-    Call, Hello, CALLS, COMES, DOOR, LONGEST, NOT, PROTOCOL, WAITS,
+    Call, Hello, CALLS, COMES, DAMAGED, DOOR, LONGEST, NOT, PROTOCOL, WAITS,
 };
-use crate::node::containers::{Machine, PORTS};
+use crate::node::containers::{Machine, BASE, PORTS};
 use crate::telemetry::parse::linux_sys::mountinfo;
 use crate::util::{LockExt, Shutdown};
 
@@ -213,6 +213,7 @@ fn done(call: Call, gone: Shutdown) -> Result<Value, String> {
     // The switch is the Mac's.
     p.leave();
     match call {
+        Call::Hello if !has_disk() => Err(DAMAGED.into()),
         Call::Hello => value(Hello {
             protocol: PROTOCOL,
             version: crate::VERSION.into(),
@@ -234,6 +235,12 @@ fn done(call: Call, gone: Shutdown) -> Result<Value, String> {
         Call::Folders(wanted) => folders(&wanted),
         Call::Rest => value(p.rest()?),
     }
+}
+
+/// The apps' disk is mounted where they are (agent/macos/linux/image.sh).
+fn has_disk() -> bool {
+    let all = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
+    mountinfo(&all).iter().any(|m| m.mount_point == BASE)
 }
 
 fn value(v: impl serde::Serialize) -> Result<Value, String> {

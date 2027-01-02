@@ -789,6 +789,14 @@ impl Registry {
         .map(drop)
     }
 
+    /// Ask that what an app that is gone left on the machine be deleted for good.
+    pub fn delete_left(&self, id: &str, ask: &wire::LeftParams) -> Result<(), ApiError> {
+        let older = "its agent is from before that";
+        let what = "deleting for good";
+        self.deliver(id, Offer::Apps, what, older, Asked::LeftDelete, ask)
+            .map(drop)
+    }
+
     /// What the pages call machine `id`: the app's name, else its hostname.
     pub fn node_name(&self, id: &str) -> Option<String> {
         let reg = self.lock();
@@ -2317,7 +2325,7 @@ impl Registry {
 
     /// What a computer says of its apps, without its connection.
     #[cfg(all(test, not(windows)))]
-    pub(in crate::controller) fn says_apps(&self, key: [u8; 32], apps: ContainersReport) {
+    pub(crate) fn says_apps(&self, key: [u8; 32], apps: ContainersReport) {
         let status = StatusDocument {
             containers: Some(apps),
             ..Default::default()

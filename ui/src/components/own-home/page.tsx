@@ -6,6 +6,11 @@ import { FirstPage } from '../../look/access/first'
 import { either, LOOK } from '../../look/on'
 import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
 import { LINE, Meet, useMeeting } from '../device/manage/meet'
+import { ItsFiles } from '../files/its-files'
+import { FIRST, LeftBehind } from '../files/left'
+import { WhereFilesGo } from '../files/pick'
+import { AppsRoom, hasRoom } from '../files/room'
+import { asksWhere, disksSent, type Picked, pickedOf } from '../files/words'
 import { IconTile } from '../icon-tile'
 import { HAS_SESSION } from '../in-browser'
 import { answersOf, asksWith, othersWait, type Said, takes } from '../placed/asks'
@@ -16,7 +21,7 @@ import { Button } from '../ui/button'
 import { useAction } from '../use-action'
 import { Elsewhere } from './elsewhere'
 import { Models } from './models'
-import { opensAt, sizeOf } from './words'
+import { opensAt, sharedProblem, sizeOf } from './words'
 
 /** While something is on its way, and while nothing is. */
 const SOON_MS = 1_500
@@ -35,16 +40,35 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
   const here = home.server ? home.computer : home.mac ? 'this Mac' : 'this computer'
   const Page = home.server ? 'div' : 'main'
   const runs = home.apps.some((a) => a.is === 'runs')
+  const all = [...home.apps.flatMap((a) => a.libraries), ...home.left]
+  const stops = home.stops ?? sharedProblem(home.apps)
   const parts = (
     <>
       <Part wide title={runs ? 'Your apps' : 'Pick your first app'}>
-        {home.stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{home.stops}</p>}
+        {stops !== null && <p className={cn(ERROR_NOTE, either('', 'mb-3'))}>{stops}</p>}
         <ul className={cn('m-0 list-none p-0', either('', 'border-line border-b'))}>
           {home.apps.map((app) => (
-            <AppRow key={app.id} app={app} home={home} onTold={setTold} />
+            <AppRow key={app.id} app={app} home={home} above={stops} onTold={setTold} />
           ))}
         </ul>
       </Part>
+
+      {home.disks !== null && hasRoom(home.disks, all) && (
+        <Part title="Room for your apps">
+          <AppsRoom disks={home.disks} libraries={all} />
+        </Part>
+      )}
+
+      {home.left.length > 0 && (
+        <Part title="What removed apps left">
+          <LeftBehind
+            libraries={home.left}
+            computer={FIRST}
+            path="/"
+            onAsked={() => fetchOwnHomeFn().then(setTold)}
+          />
+        </Part>
+      )}
 
       {home.models !== null && (
         <Part title="AI models">
@@ -132,19 +156,31 @@ const Part = ({
 function AppRow({
   app,
   home,
+  above,
   onTold,
 }: {
   app: HomeApp
   home: OwnHome
+  /** Said once over all of them. */
+  above: string | null
   onTold: (h: OwnHome) => void
 }) {
   const { run, busy, error } = useAction()
   const [said, setSaid] = useState<Said>({})
-  const { is, problem, questions } = app
-  const asks =
-    home.stops === null && (is === 'stuck' || problem === null) ? asksWith(is, questions) : []
+  const { is, questions } = app
+  const problem = app.problem === above ? null : app.problem
+  const open = home.stops === null && (is === 'stuck' || problem === null)
+  const asks = open ? asksWith(is, questions) : []
+  const [disk, setDisk] = useState<Picked | undefined>(undefined)
+  const where = {
+    brings: open && (is === 'off' || is === 'stuck') ? app.brings : [],
+    disks: home.disks,
+    libraries: app.libraries,
+    picked: disk === undefined ? pickedOf(home.disks, app.disks) : disk,
+  }
+  const disks = disksSent(where.brings, where.disks, where.libraries, where.picked)
   const add = () =>
-    run(() => addHomeAppFn({ data: { id: app.id, answers: answersOf(asks, said) } }), {
+    run(() => addHomeAppFn({ data: { id: app.id, answers: answersOf(asks, said), ...disks } }), {
       invalidate: false,
       onDone: (h) => {
         setSaid({})
@@ -190,9 +226,10 @@ function AppRow({
         )}
         {is === 'coming' && (problem === null || waits) && (
           <p className="m-0 mt-1 text-note" role="status">
-            {home.doing ?? 'Starting'}
+            {home.doing ?? (above === null ? 'Starting' : 'It waits')}
           </p>
         )}
+        <ItsFiles libraries={app.libraries} />
         {app.says.map((s) => (
           <p key={s} className="m-0 mt-1 text-note text-muted-foreground">
             {s}.
@@ -228,13 +265,15 @@ function AppRow({
           {busy ? 'One moment' : 'Get'}
         </Button>
       )}
-      {(LOOK ? asks.length > 0 || (works && questions.length > 0) : questions.length > 0) && (
+      {(asksWhere(where.brings, where.disks, where.libraries) ||
+        (LOOK ? asks.length > 0 || (works && questions.length > 0) : questions.length > 0)) && (
         <div
           className={either(
             '-mt-4 basis-full pl-15 max-rail:pl-0',
             '-mt-5 basis-full pb-1 pl-[84px] max-rail:-mt-4 max-rail:pl-0',
           )}
         >
+          <WhereFilesGo {...where} onPick={setDisk} disabled={busy} />
           <Questions all={asks} said={said} onSay={setSaid} disabled={busy} />
           {works && (
             <AnswerAnew

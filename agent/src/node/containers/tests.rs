@@ -25,6 +25,7 @@ mod disks;
 mod goes;
 mod kept;
 pub(crate) mod keyed;
+mod left;
 mod library;
 mod memory;
 mod named;
@@ -1358,6 +1359,15 @@ fn down(w: &mut World) {
 /// The power goes at every step of `act`, before it and after it; the next
 /// start must leave what `whole` says, whichever it was.
 fn cut_everywhere(before: &dyn Fn() -> Fake, act: &dyn Fn(&Fake), whole: &dyn Fn(&Fake, &str)) {
+    cut_at_each(6, before, act, whole)
+}
+
+fn cut_at_each(
+    least: usize,
+    before: &dyn Fn() -> Fake,
+    act: &dyn Fn(&Fake),
+    whole: &dyn Fn(&Fake, &str),
+) {
     let steps = {
         let f = before();
         f.0.borrow_mut().step = 0;
@@ -1365,7 +1375,7 @@ fn cut_everywhere(before: &dyn Fn() -> Fake, act: &dyn Fn(&Fake), whole: &dyn Fn
         let n = f.0.borrow().step;
         n
     };
-    assert!(steps > 5);
+    assert!(steps >= least, "{steps}");
     for at in 1..=steps {
         for after in [false, true] {
             let f = before();

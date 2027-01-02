@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ContainerApp, Opens, PlacedApp } from '../../host/controller/generated'
 import { bytes } from '../../lib/format'
+import { filesRows } from '../files/its-files'
 import { dayAt } from '../log/times'
 import { OutIcon } from '../out-icon'
 import { Choices } from '../placed/choices'
@@ -9,6 +10,7 @@ import { type Asked, AskFirst } from '../settings/ask-first'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
 import { WhatsNew } from '../whats-new'
+import { AppsLeft } from './files'
 import { Code, Details, type LineRow, Lines, Nothing, Setting } from './kit'
 import { PlacedHere } from './placed'
 import { KeptData, RemoveApp } from './remove'
@@ -32,7 +34,7 @@ export function Apps({ v }: { v: View }) {
   return (
     <>
       {waiting.map((p) => (
-        <PlacedHere key={p.app} p={p} onChanged={load} />
+        <PlacedHere key={p.app} p={p} libraries={filesOf(v, p.app)} onChanged={load} />
       ))}
       {own
         .filter((a) => waiting.every((p) => p.app !== a.id))
@@ -71,6 +73,7 @@ export function Apps({ v }: { v: View }) {
       {(containers?.apps ?? []).length > 0 &&
         containers?.notes.map((n) => <Nothing key={n}>{n}</Nothing>)}
       {here !== null && <KeptData here={here} kept={containers?.kept ?? []} />}
+      <AppsLeft v={v} />
     </>
   )
 }
@@ -86,8 +89,15 @@ function Address({ of: { address } }: { of: Opens }) {
   )
 }
 
-/** Its version, and what it kept before an update while that is still here. */
+/** What people brought to one of its apps. */
+const filesOf = (v: View, app: string) =>
+  (v.d.status?.containers?.libraries ?? []).filter((l) => l.app === app)
+
+/** Where its files are, its version, and what it kept before an update while that is still here. */
 const versionOf = (r: ContainerApp | undefined, v: View): LineRow[] => [
+  ...(r === undefined
+    ? []
+    : filesRows(filesOf(v, r.id), v.here === null ? v.d.node.name : undefined)),
   ...(r?.version == null ? [] : [{ k: 'Version', v: r.version }]),
   ...(r?.copy == null
     ? []
@@ -262,7 +272,9 @@ function App({
         )}
       </Setting>
       {runs !== undefined && <Newer of={runs} v={v} />}
-      {placed !== undefined && <Choices p={placed} onChanged={onChanged} />}
+      {placed !== undefined && (
+        <Choices p={placed} libraries={filesOf(v, a.id)} onChanged={onChanged} />
+      )}
       {here !== null && v.d.status?.containers != null && <RemoveApp here={here} app={a} runs />}
       <AskFirst asked={asking} onClose={() => setAsking(null)} />
     </Details>

@@ -1210,6 +1210,7 @@ impl<M: Machine> Containers<M> {
     /// True when there was one.
     pub fn recover(&mut self) -> Result<bool, String> {
         self.finish_removing()?;
+        self.finish_left()?;
         let interrupted = self.state.next.is_some();
         if interrupted {
             self.back(false)?;

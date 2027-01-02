@@ -4,7 +4,7 @@
       { "id": null, "name": "This Mac's own disk", "at": null, "free": 322122547200, "size": 494384795648, "room": "enough", "says": null, "why": null }
     ],
     "libraries": [
-      { "app": "photos", "name": "Photos", "folder": "library", "place": "on this Mac, in Daedalus's own room", "disk": null, "away": false, "runs": true, "left": false, "free": 322122547200, "room": "enough", "says": null }
+      { "app": "photos", "name": "Photos", "folder": "library", "place": "on this Mac, in Daedalus's own room", "disk": null, "away": false, "runs": true, "left": false, "yours": false, "going": false, "stays": null, "size": null, "free": 322122547200, "room": "enough", "says": null }
     ]
   },
   "two disks beside its own, one of them no use": {
@@ -20,7 +20,7 @@
       { "id": null, "name": "This computer's own disk", "at": null, "free": 15032385536, "size": 256060514304, "room": "low", "says": "Apps have 14 GB left on this disk.", "why": null }
     ],
     "libraries": [
-      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /var/lib/uru-apps/apps/photos/library", "disk": null, "away": false, "runs": true, "left": false, "free": 15032385536, "room": "low", "says": "Photos has 14 GB left on this disk." }
+      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /var/lib/uru-apps/apps/photos/library", "disk": null, "away": false, "runs": true, "left": false, "yours": false, "going": false, "stays": null, "size": null, "free": 15032385536, "room": "low", "says": "Photos has 14 GB left on this disk." }
     ]
   },
   "its last room": {
@@ -28,7 +28,7 @@
       { "id": null, "name": "This computer's own disk", "at": null, "free": 1073741824, "size": 256060514304, "room": "last", "says": "Apps have 1 GB left on this disk.", "why": null }
     ],
     "libraries": [
-      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /var/lib/uru-apps/apps/photos/library", "disk": null, "away": false, "runs": true, "left": false, "free": 1073741824, "room": "last", "says": "Photos has 1 GB left on this disk." }
+      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /var/lib/uru-apps/apps/photos/library", "disk": null, "away": false, "runs": true, "left": false, "yours": false, "going": false, "stays": null, "size": null, "free": 1073741824, "room": "last", "says": "Photos has 1 GB left on this disk." }
     ]
   },
   "its disk is away": {
@@ -36,7 +36,7 @@
       { "id": null, "name": "This computer's own disk", "at": null, "free": 64424509440, "size": 256060514304, "room": "enough", "says": null, "why": null }
     ],
     "libraries": [
-      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /mnt/pictures/uru-apps/photos/library", "disk": "0b1c2d3e-0000-4000-8000-000000000001", "away": true, "runs": true, "left": false, "free": null, "room": "enough", "says": null }
+      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /mnt/pictures/uru-apps/photos/library", "disk": "0b1c2d3e-0000-4000-8000-000000000001", "away": true, "runs": true, "left": false, "yours": false, "going": false, "stays": null, "size": null, "free": null, "room": "enough", "says": null }
     ]
   },
   "deleted, and its library stayed": {
@@ -44,7 +44,7 @@
       { "id": null, "name": "This computer's own disk", "at": null, "free": 64424509440, "size": 256060514304, "room": "enough", "says": null, "why": null }
     ],
     "libraries": [
-      { "app": "photos", "name": "photos", "folder": "library", "place": "in /var/lib/uru-apps/apps/photos/library", "disk": null, "away": false, "runs": false, "left": true, "free": 64424509440, "room": "enough", "says": null }
+      { "app": "photos", "name": "Photos", "folder": "library", "place": "in /var/lib/uru-apps/apps/photos/library", "disk": null, "away": false, "runs": false, "left": true, "yours": false, "going": false, "stays": null, "size": 48318382080, "free": 64424509440, "room": "enough", "says": null }
     ]
   },
   "an older one, which does not say its disks": {

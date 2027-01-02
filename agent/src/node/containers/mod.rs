@@ -73,6 +73,7 @@ mod files;
 mod goes;
 mod keeps;
 mod lead;
+mod left;
 mod library;
 pub mod memory;
 mod render;
@@ -84,6 +85,7 @@ pub mod tested;
 pub use disks::{brought, AppLibrary, AppsDisk};
 pub use files::*;
 use lead::{lead_to, shut};
+pub use left::LeftAsk;
 pub use library::{Libraries, Library};
 pub use memory::{needs_mb, AppsMemory, OthersStay, Resized};
 pub use render::PORTS;
@@ -198,6 +200,8 @@ pub enum Ask {
     Place(PlaceAsk),
     /// An app leaves this computer.
     Remove(RemoveAsk),
+    /// What people brought to an app that is gone is deleted for good.
+    Left(LeftAsk),
 }
 
 /// A change of what runs here. What it does not name stays as it is, so an
@@ -574,6 +578,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         Ask::Place(_) => ("Looking at the folder", "Recorded. Nothing was moved."),
         Ask::Remove(a) if a.data.is_none() => ("Looking at the app", ""),
         Ask::Remove(_) => ("Removing the app", ""),
+        Ask::Left(_) => ("Deleting what people brought to an app that is gone", ""),
     };
     hub.doing(Some(doing));
     r.offline = false;
@@ -600,7 +605,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             let plan = r.merged(c);
             r.may_add(&plan)
         }
-        Ask::Undo { .. } | Ask::Place(_) | Ask::Remove(_) => Ok(()),
+        Ask::Undo { .. } | Ask::Place(_) | Ask::Remove(_) | Ask::Left(_) => Ok(()),
         Ask::Update(app) => r.updated(app).and_then(|p| r.may_add(&p)),
     };
     let starts = !matches!(ask, Ask::Check(_) | Ask::Place(_));
@@ -638,6 +643,10 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             Some(data) => r.remove_app(&a.app, data),
         }
         .map(|said| {
+            own = Some(said);
+            BTreeMap::new()
+        }),
+        Ask::Left(l) => r.delete_left(&l).map(|said| {
             own = Some(said);
             BTreeMap::new()
         }),

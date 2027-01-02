@@ -1,1 +1,1 @@
-{ "kind": "fixed", "text": "When memory runs out, one app stops and is started again, and its page says so (not yet on NixOS). Daedalus itself keeps running." }
+{ "kind": "fixed", "text": "When memory runs out, one app stops and is started again, and its page says so (not yet on NixOS). Uru itself keeps running." }

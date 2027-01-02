@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppLibrary, AppsDisk } from '../../host/controller/generated'
-import { SecondFolders } from './beside'
 import { ItsFiles } from './its-files'
 import { LeftBehind } from './left'
 import { WhereFilesGo } from './pick'
@@ -161,30 +160,5 @@ describe('what apps that are gone left', () => {
     const html = list({ stays: 'Not all of it was deleted. It is still there.' })
     expect(plain(html)).toContain('Not all of it was deleted.')
     expect(html).toContain('<button')
-  })
-})
-
-describe('a second folder of an app', () => {
-  const wiki = { app: 'wiki', at: 1_798_500_000, size: 180 * 1024 ** 2 }
-  const said = (beside: (typeof wiki)[], on?: string) =>
-    plain(
-      renderToStaticMarkup(
-        <SecondFolders
-          beside={beside}
-          names={[{ id: 'wiki', name: 'Wiki' }]}
-          {...(on === undefined ? {} : { on })}
-        />,
-      ),
-    )
-  it('has its day, its size and the way to change to it', () => {
-    const html = said([wiki], 'Ana’s Mac')
-    expect(html).toMatch(/180 MB, last changed on\s+\d+ December 2026/)
-    expect(html).toContain('To open Wiki with it, run this in Terminal on Ana’s Mac.')
-    expect(html.replace(/\s/g, '')).toContain('daedalus-agentcontainersotherwiki')
-  })
-  it('says which one comes where there are several', () => {
-    const html = said([wiki, { ...wiki, at: wiki.at + 86_400, size: 5 * 1024 ** 2 }])
-    expect(html).toMatch(/5\.0 MB.*180 MB/s)
-    expect(html).toContain('with the newest of these')
   })
 })

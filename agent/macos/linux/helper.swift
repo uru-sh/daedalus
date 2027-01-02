@@ -17,14 +17,10 @@
 // (1026). Nothing listens on the network, nor on 127.0.0.1, where any program
 // and any website could knock.
 //
-// The system disk (`root.img`) is a fresh copy of the image at every start. Programs
-// before revision 5 called it `system.img`, and the Linux of two of them (0.5.4 and
-// 0.5.5) had all its apps kept on it. So one of that name is never deleted here: it
-// goes to `left/<when>.img`, and Linux is given a copy of each, `left-<when>`, to
-// bring over what is on it (src/os/brought.rs). The agent deletes them, once that is
-// done and was seen to last. Linux of those two is not started any more.
-//
-// The data disk is made once, empty. It gets longer when `dataGb` is more, before Linux starts, and
+// The system disk is a fresh copy of the image at every start. The data disk is
+// made once, empty, as `blank.img`: Linux gives it a file system only when the kernel
+// line says `apps-disk=new`, and the agent calls it `data.img` once it is mounted
+// (src/os/linux/apps_disk.rs). It gets longer when `dataGb` is more, before Linux starts, and
 // never shorter; nothing in it is touched. Both are "cached, full writes":
 // what Linux was told is written has reached the disk. Never the automatic
 // caching, which has damaged disks on Apple chips.
@@ -33,8 +29,6 @@ import IOKit.pwr_mgt
 import Virtualization
 
 let revision = 5
-/// The images whose Linux loses what its apps keep: `mac-linux-v3`.
-let losing = ["a39ca94155d95f0418a82495f8fcdbdd4e4b417bf78d4df3d170de8fb7cfcd6b"]
 let callsPort: UInt32 = 1024
 /// Takes a port as two bytes, then is a connection to it.
 let doorPort: UInt32 = 1026
@@ -182,28 +176,6 @@ func join(_ a: Int32, _ b: Int32) {
     }
 }
 
-// ── what an older Linux left ──────────────────────────────────────────────
-
-/// The disks that were put aside, oldest first. One that is there is never
-/// written over: two of one second get two names.
-func left() throws -> [(String, URL)] {
-    let files = FileManager.default
-    let to = mine("left"), was = mine("system.img")
-    if files.fileExists(atPath: was.path) {
-        try files.createDirectory(at: to, withIntermediateDirectories: true)
-        let when = try files.attributesOfItem(atPath: was.path)[.modificationDate] as? Date
-        var at = Int((when ?? Date()).timeIntervalSince1970)
-        while files.fileExists(atPath: to.appendingPathComponent("\(at).img").path) { at += 1 }
-        try files.moveItem(at: was, to: to.appendingPathComponent("\(at).img"))
-        log("the disk of an older Linux was put aside: left/\(at).img")
-    }
-    guard files.fileExists(atPath: to.path) else { return [] }
-    return try files.contentsOfDirectory(atPath: to.path).filter { $0.hasSuffix(".img") }.sorted()
-        .map { (name: String) -> (String, URL) in
-            ("left-\(name.dropLast(4))", to.appendingPathComponent(name))
-        }
-}
-
 // ── the machine ───────────────────────────────────────────────────────────
 
 final class Machine: NSObject, VZVirtualMachineDelegate {
@@ -223,34 +195,28 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         let from = URL(fileURLWithPath: w.image)
         let boot = VZLinuxBootLoader(kernelURL: from.appendingPathComponent("kernel"))
         boot.initialRamdiskURL = from.appendingPathComponent("initrd")
-        // By its name here: the disks an older Linux left have the same label.
-        boot.commandLine = "console=hvc0 root=/dev/disk/by-id/virtio-system rw quiet systemd.show_status=0"
+        // Said of a disk made here and now, never of one that only looks empty.
+        let new = !FileManager.default.fileExists(atPath: mine("data.img").path)
+        boot.commandLine = "console=hvc0 root=LABEL=linux-system rw quiet systemd.show_status=0"
+            + (new ? " apps-disk=new" : "")
         c.bootLoader = boot
 
-        let system = mine("root.img"), data = mine("data.img")
-        let older = try left()
-        let old = try FileManager.default.contentsOfDirectory(atPath: own.path)
-        for f in old where f == "root.img" || f.hasPrefix("look-") {
-            try FileManager.default.removeItem(at: mine(f))
-        }
-        // Clones too: what Linux mends on one to read it is not done to what is kept.
-        let looked = try older.map { id, kept -> (URL, String) in
-            let look = mine("look-\(id).img")
-            try FileManager.default.copyItem(at: kept, to: look)
-            return (look, id)
-        }
+        let system = mine("system.img"), data = mine(new ? "blank.img" : "data.img")
+        // One that never got as far as an app.
+        try? FileManager.default.removeItem(at: mine("blank.img"))
+        try? FileManager.default.removeItem(at: system)
         // A clone, on the one file system: no time and no space.
         try FileManager.default.copyItem(at: from.appendingPathComponent("root.img"), to: system)
         chmod(system.path, 0o600)
         try Machine.make(data.path, off_t(w.dataGb << 30))
-        for f in [data, system] + older.map({ $0.1 }) + looked.map({ $0.0 }) {
+        for f in [data, system] {
             var u = f
             var v = URLResourceValues()
             // A copy of a disk in use is no backup.
             v.isExcludedFromBackup = true
             try? u.setResourceValues(v)
         }
-        c.storageDevices = try ([(system, "system"), (data, "data")] + looked).map { url, id in
+        c.storageDevices = try [(system, "system"), (data, "data")].map { url, id in
             let d = VZVirtioBlockDeviceConfiguration(attachment: try VZDiskImageStorageDeviceAttachment(
                 url: url, readOnly: false, cachingMode: Machine.caching(w.caching),
                 synchronizationMode: Machine.sync(w.sync)))
@@ -563,14 +529,7 @@ func run() throws {
     // One machine to a disk.
     let lock = open(mine("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
     guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw Failure("it runs already") }
-    let w = try wanted()
-    if losing.contains(URL(fileURLWithPath: w.image).lastPathComponent) {
-        _ = try left()
-        log("this Linux loses what its apps keep, and is not started")
-        // No failure: launchd would start it again.
-        exit(0)
-    }
-    let machine = try Machine(w)
+    let machine = try Machine(wanted())
     try machine.start()
     withExtendedLifetime(machine) { dispatchMain() }
 }

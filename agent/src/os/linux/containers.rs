@@ -47,7 +47,7 @@ pub(super) const USER: &str = "uru-apps";
 /// (plan/src/places.rs): what is kept, and what is made again.
 const APPS: &str = "/var/lib/uru-apps/apps";
 const CACHE: &str = "/var/lib/uru-apps/cache";
-pub(super) const HOME: &str = "/var/lib/uru-apps/home";
+const HOME: &str = "/var/lib/uru-apps/home";
 /// Where a run's secrets wait for podman to read them: memory, not a disk.
 const HANDOVER: &str = "/run/daedalus-agent-containers";
 
@@ -80,14 +80,10 @@ pub struct Podman {
 }
 
 pub(super) fn tool(name: &str, args: &[&str]) -> Result<String, String> {
-    tool_within(name, args, TOOL)
-}
-
-pub(super) fn tool_within(name: &str, args: &[&str], limit: Duration) -> Result<String, String> {
     let path = locate(name).ok_or_else(|| format!("no `{name}` on this machine"))?;
     let mut cmd = Command::new(path);
     cmd.args(args);
-    exec::stdout_or(cmd, limit, Text::Lossy).map_err(|e| format!("{name}: {e}"))
+    exec::stdout_or(cmd, TOOL, Text::Lossy).map_err(|e| format!("{name}: {e}"))
 }
 
 /// The machine's accounts, changed by a unit of its own: the service's unit

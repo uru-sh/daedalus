@@ -2,7 +2,6 @@
 import type { AppLibrary } from "./AppLibrary";
 import type { AppsDisk } from "./AppsDisk";
 import type { AppsMemory } from "./AppsMemory";
-import type { Beside } from "./Beside";
 import type { ContainerApp } from "./ContainerApp";
 import type { ContainersLast } from "./ContainersLast";
 
@@ -58,8 +57,4 @@ disks: Array<AppsDisk> | null,
 /**
  * What people brought to apps here, also to those that are gone.
  */
-libraries: Array<AppLibrary>, 
-/**
- * A Mac alone: a second folder of an app, which Daedalus keeps and does not use.
- */
-beside: Array<Beside>, };
+libraries: Array<AppLibrary>, };

@@ -8,7 +8,6 @@ import { addHomeAppFn, fetchOwnHomeFn } from '../../server/home'
 import { AddressRow } from '../address/row'
 import { type Has, useAddresses } from '../address/use-addresses'
 import { LINE, Meet, useMeeting } from '../device/manage/meet'
-import { SecondFolders } from '../files/beside'
 import { ItsFiles } from '../files/its-files'
 import { FIRST, LeftBehind } from '../files/left'
 import { WhereFilesGo } from '../files/pick'
@@ -63,12 +62,6 @@ export function OwnHomePage({ first }: { first: OwnHome }) {
       {home.disks !== null && hasRoom(home.disks, all) && (
         <Part title="Room for your apps">
           <AppsRoom disks={home.disks} libraries={all} />
-        </Part>
-      )}
-
-      {home.beside.length > 0 && (
-        <Part title="A second folder">
-          <SecondFolders beside={home.beside} names={home.apps} />
         </Part>
       )}
 

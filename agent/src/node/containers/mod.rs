@@ -202,8 +202,6 @@ pub enum Ask {
     Remove(RemoveAsk),
     /// What people brought to an app that is gone is deleted for good.
     Left(LeftAsk),
-    /// An app works with the other folder that is here of it.
-    Other(String),
 }
 
 /// A change of what runs here. What it does not name stays as it is, so an
@@ -562,9 +560,6 @@ fn remember<M: Machine>(r: &mut Containers<M>, last: ContainersLast) {
     }
 }
 
-/// What `Other` did. The same again takes it back.
-const OTHER: &str = "It has the other folder now. The one it had is kept beside it.";
-
 /// Do what was asked. False when the loop should look at once: something is
 /// not up (a check may have brought another Linux), or nothing is to run now.
 fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) -> bool {
@@ -584,7 +579,6 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
         Ask::Remove(a) if a.data.is_none() => ("Looking at the app", ""),
         Ask::Remove(_) => ("Removing the app", ""),
         Ask::Left(_) => ("Deleting what people brought to an app that is gone", ""),
-        Ask::Other(_) => ("Changing its folder", OTHER),
     };
     hub.doing(Some(doing));
     r.offline = false;
@@ -611,7 +605,7 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             let plan = r.merged(c);
             r.may_add(&plan)
         }
-        Ask::Undo { .. } | Ask::Place(_) | Ask::Remove(_) | Ask::Left(_) | Ask::Other(_) => Ok(()),
+        Ask::Undo { .. } | Ask::Place(_) | Ask::Remove(_) | Ask::Left(_) => Ok(()),
         Ask::Update(app) => r.updated(app).and_then(|p| r.may_add(&p)),
     };
     let starts = !matches!(ask, Ask::Check(_) | Ask::Place(_));
@@ -652,7 +646,6 @@ fn answer(shared: &Shared, r: &mut Containers<os::Podman>, id: u32, ask: Ask) ->
             own = Some(said);
             BTreeMap::new()
         }),
-        Ask::Other(app) => r.other(&app).map(|()| r.waiting.clone()),
         Ask::Left(l) => r.delete_left(&l).map(|said| {
             own = Some(said);
             BTreeMap::new()

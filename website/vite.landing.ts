@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import names from '../agent/names/names.json' with { type: 'json' }
 import { barSvg, dotsSvg, NAME } from '../look/dots.ts'
-import { drawnApps } from './src/data/drawn.ts'
+import { frontApps } from './src/data/drawn.ts'
 import { APP_STORE, NAME as PRODUCT, OG_ALT, REPO_URL, SITE_URL } from './src/names.ts'
 
 const text = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -20,7 +20,7 @@ const each = (html: (id: string, name: string, href: string) => string) =>
 const tick =
   '<svg width="18" height="14" viewBox="0 0 9 7" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M8 0h1v2h-1zM7 1h1v2h-1zM6 2h1v2h-1zM5 3h1v2h-1zM4 4h1v2h-1zM3 5h1v2h-1zM2 4h1v2h-1zM1 3h1v2h-1zM0 2h1v2h-1z"/></svg>'
 
-const apps = drawnApps()
+const apps = frontApps()
 const app = (tag: string) => (a: { name: string; dots: string }) =>
   `<${tag}>${dotsSvg(a.dots, 2)}${a.name}</${tag}>`
 
@@ -55,7 +55,7 @@ const values: Record<string, string> = {
     .join(''),
   ogAlt: OG_ALT,
   name: dotsSvg(NAME, 2, PRODUCT),
-  apps: apps.slice(0, 16).map(app('li')).join(''),
+  apps: apps.map(app('li')).join(''),
   shelf: apps.slice(0, 6).map(app('span')).join(''),
 }
 

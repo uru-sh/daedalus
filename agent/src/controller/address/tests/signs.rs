@@ -61,8 +61,13 @@ fn a_browser_elsewhere_signs_in_by_the_address_it_was_sent_to() {
         })
         .unwrap();
     until(&h, |now, _| matches!(now, SignedIn::Going { .. }));
-    // Of another sign-in, and not an address at all: said, and it goes on.
-    for wrong in [format!("{back}?code=c&state=other"), "photos".into()] {
+    // Of another sign-in, no address at all, and of another port: said, and it goes on.
+    let elsewhere = format!("http://127.0.0.1:1/callback?code=c&state={state}");
+    for wrong in [
+        format!("{back}?code=c&state=other"),
+        "photos".into(),
+        elsewhere,
+    ] {
         h.all.sign.paste(wrong);
         until(&h, |now, error| {
             matches!(now, SignedIn::Going { .. }) && error.is_some()

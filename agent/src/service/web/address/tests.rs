@@ -131,6 +131,11 @@ fn rows_that_cannot_be_read_are_said() {
     let page = page(&Home(Mutex::new(Err(NoAnswer::Away))), photos(), &all);
     assert!(page.broken.unwrap().contains("cannot be read"));
     assert!(!page.offered);
+    // Also one that reads well, of a Daedalus that is newer.
+    let mut newer = open();
+    newer["version"] = json!(9);
+    let (_dir, all) = kept_in(&newer);
+    assert!(all.all().is_err_and(|why| why.contains("version 9")));
 }
 
 /// What opens the home to the internet is a person's, at a screen.

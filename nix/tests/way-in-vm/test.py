@@ -188,7 +188,7 @@ def of(app, seen=None):
 def sign_in():
     """She presses it, and says yes at Cloudflare in her browser."""
     said = value("address.sign_in")
-    assert not said.get("error"), said
+    assert said["ok"], said
     link = until("a page to open", lambda p: p.signIn.page).signIn.page
     came = as_ana(f"{CURL} -sSL --cacert {CERTIFICATE}/ca.pem {shlex.quote(link)}")
     assert came.startswith("Connected."), came
@@ -539,7 +539,7 @@ try:
         m.succeed(*[rule % "add" for rule in rules])
         m.fail(f"{CURL} -s -k -m 3 https://1.1.1.1/")
         said = value("address.close", {"app": "board"})
-        assert not said.get("error"), said
+        assert said["ok"], said
         seen = page()
         assert not of("board", seen).address and [left.name for left in seen.left] == ["board.example.org"], seen
         assert not front()["board"]["open"]
@@ -573,7 +573,8 @@ try:
         press("board", "board")
         job = over()
         print(job)
-        assert sorted(job.copy) == ["board.example.org", "books.example.org"], job
+        # The name that is asked for stays; the other one would go.
+        assert job.copy == ["books.example.org"], job
         assert account()["Writes"] == before and stands() == (["board", "books"], [tunnel]), stands()
         value("address.copy", {"lives": False})
         key["board"] = show("board", "board")
@@ -587,7 +588,7 @@ try:
         sign_in()
         computer = of("board").computer
         said = value("address.remove", {"computer": computer})
-        assert not said.get("error"), said
+        assert said["ok"], said
         job = over()
         assert not job.error, job
         assert stands() == ([], []), stands()

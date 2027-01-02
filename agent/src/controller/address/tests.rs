@@ -17,6 +17,7 @@ use crate::os::way_in::Wall;
 
 mod copies;
 mod cuts;
+mod refused;
 mod signs;
 
 /// An app on a pretend computer.
@@ -44,6 +45,8 @@ struct World {
     /// The front cannot keep what it is told.
     full: bool,
     cannot: Option<String>,
+    /// What the home says of an app does not arrive.
+    deaf: bool,
 }
 
 struct Home {
@@ -263,6 +266,9 @@ impl Reach for Home {
         Ok(self.world().apps.get(app).map(|a| a.on.clone()))
     }
     fn put(&self, app: &str) -> Result<(), String> {
+        if self.world().deaf {
+            return Ok(());
+        }
         let Some(on) = self.lives(app)? else {
             return Ok(());
         };

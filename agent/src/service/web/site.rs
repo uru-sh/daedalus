@@ -212,18 +212,27 @@ fn site_dir() -> Option<std::path::PathBuf> {
 pub(super) fn engine_override_entry(_: &Context, input: Value) -> Boxed<'_> {
     Box::pin(async move {
         super::operations::ignored(input);
-        let on = match site_dir() {
-            Some(dir) => read_bounded(&dir.join("site.json"), 1 << 20)
-                .await
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                .is_some_and(|doc| {
-                    daedalus_controller_core::render::decodes(&doc)
-                        && doc["developer"]["engineOverride"] == true
-                }),
-            None => false,
-        };
+        let on = committed()
+            .await
+            .is_some_and(|doc| doc["developer"]["engineOverride"] == true);
         output(&on)
     })
+}
+
+/// The site.json this home committed, None for one that is missing or does not decode.
+async fn committed() -> Option<Value> {
+    let doc = read_bounded(&site_dir()?.join("site.json"), 1 << 20).await?;
+    let doc = serde_json::from_slice(&doc).ok()?;
+    daedalus_controller_core::render::decodes(&doc).then_some(doc)
+}
+
+/// The home's time zone as Settings has it: the picture on Home takes its hour from it.
+pub(super) async fn timezone() -> String {
+    let zone = committed().await;
+    let zone = zone
+        .as_ref()
+        .and_then(|d| d["identity"]["timezone"].as_str());
+    zone.unwrap_or("UTC").to_owned()
 }
 
 /// A document, decoded: only the keys its shape names, in its

@@ -500,7 +500,7 @@ enum Keychain {
     static let device = "invited-device"
     static let line = "line"
 
-    private static let service = "com.santiagotoscanini.daedalus"
+    private static let service = "sh.uru.app"
 
     private static func query(_ account: String) -> [String: Any] {
         [

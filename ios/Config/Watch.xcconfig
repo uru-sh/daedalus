@@ -1,10 +1,10 @@
 // The watch app's identity. It ships inside the iPhone app and reports the watch through it.
 #include "Shared.xcconfig"
 
-PRODUCT_BUNDLE_IDENTIFIER = com.santiagotoscanini.daedalus.watchkitapp
-INFOPLIST_KEY_CFBundleDisplayName = Daedalus
+PRODUCT_BUNDLE_IDENTIFIER = sh.uru.app.watchkitapp
+INFOPLIST_KEY_CFBundleDisplayName = Uru
 INFOPLIST_KEY_WKApplication = YES
-INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.santiagotoscanini.daedalus
+INFOPLIST_KEY_WKCompanionAppBundleIdentifier = sh.uru.app
 
 SDKROOT = watchos
 WATCHOS_DEPLOYMENT_TARGET = 27.0

@@ -36,6 +36,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react'
+import { either } from '../look/on'
 import { folderOf } from './folders'
 import { homeComputer } from './home-computer'
 import { type ModuleManifest, nixModulesOf } from './modules/manifest'
@@ -83,6 +84,10 @@ const pagesUnder = (place: string) =>
 const wordsOf = (page: string) =>
   MODULE_SERVICES.filter((s) => s.page === page).flatMap((s) => [s.name, s.words ?? ''])
 
+const ALERTS = either('Problems', 'Alerts')
+const WAITING = either('Waiting for you', 'Waiting')
+const ACTIVITY = either('Lately', 'Activity')
+
 const item = (
   id: string,
   label: string,
@@ -98,9 +103,9 @@ export const PLACES: readonly Place[] = [
     icon: House,
     items: [
       item('home', 'Home', House, 'start', ['/']),
-      item('problems', 'Problems', TriangleAlert, 'wrong broken down failed fault', ['/problems']),
-      item('waiting', 'Waiting for you', Inbox, 'to do pending', ['/waiting']),
-      item('lately', 'Lately', History, 'activity', ['/lately']),
+      item('problems', ALERTS, TriangleAlert, 'wrong broken down failed fault', ['/problems']),
+      item('waiting', WAITING, Inbox, 'to do pending', ['/waiting']),
+      item('lately', ACTIVITY, History, 'activity', ['/lately']),
     ],
   },
   {
@@ -281,14 +286,14 @@ const FIXED: Record<
   { label: string; to: NavigateOptions; words?: string; fronts?: readonly string[] }
 > = {
   '/': { label: 'Home', to: { to: '/' } },
-  '/problems': { label: 'Problems', to: { to: '/problems' }, words: 'health error muted' },
+  '/problems': { label: ALERTS, to: { to: '/problems' }, words: 'health error muted' },
   '/waiting': {
-    label: 'Waiting for you',
+    label: WAITING,
     to: { to: '/waiting' },
     words: 'ends expire expiry renew domain certificate key approve restart setup',
   },
   '/lately': {
-    label: 'Lately',
+    label: ACTIVITY,
     to: { to: '/lately' },
     words: 'happened history changes updated deployed news',
   },

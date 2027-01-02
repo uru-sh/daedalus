@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react'
 import { cn } from '../lib/cn'
+import { either } from '../look/on'
 
 /**
  * The house disclosure: a trigger whose explanation appears beside it on
@@ -52,7 +53,8 @@ export function InfoHint({
         id={id}
         role="tooltip"
         className={cn(
-          'pointer-events-none absolute z-40 rounded-xl bg-popover p-3.5',
+          'pointer-events-none absolute z-40 rounded-xl bg-popover',
+          either('p-3.5', 'p-4'),
           'text-left font-normal text-foreground text-note normal-case',
           'opacity-0 shadow-float transition-opacity duration-100',
           'group-hover/hint:opacity-100 group-focus-visible/hint:opacity-100',

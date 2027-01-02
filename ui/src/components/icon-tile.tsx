@@ -2,22 +2,20 @@ import { BoxIcon } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '../lib/cn'
 import { pictureAt } from '../lib/folders'
+import { idOf, Mark } from '../look/mark'
+import { either } from '../look/on'
 
 /**
  * A service's mark on its tile: white in both themes, because a mark is drawn for white. `full` is an
  * icon that is already a tile of its own (an app's), and fills it. A mark that does not come is a box.
  */
-export function IconTile({
-  src,
-  size = 32,
-  full = false,
-  className,
-}: {
-  src: string
-  size?: number
-  full?: boolean
-  className?: string
-}) {
+export const IconTile = either(Tile, ({ src, size = 32, className }: TileProps) => (
+  <Mark id={idOf(src)} size={size} className={className ?? ''} />
+))
+
+type TileProps = { src: string; size?: number; full?: boolean; className?: string }
+
+function Tile({ src, size = 32, full = false, className }: TileProps) {
   const [bad, setBad] = useState<string | null>(null)
   if (bad === src)
     return (

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { Owner } from '../../host/controller/generated'
 import { cn } from '../../lib/cn'
 import { markOf } from '../../lib/marks'
+import { either } from '../../look/on'
 import { AppIcon } from '../controls'
 import { IconTile } from '../icon-tile'
 import { Coming } from '../together'
@@ -23,7 +24,10 @@ export function Face({
   if (mark !== null) return <IconTile src={mark} size={size} />
   return (
     <span
-      className="grid flex-none place-items-center rounded-[23%] bg-raised text-foreground in-[.bg-raised]:bg-lifted"
+      className={either(
+        'grid flex-none place-items-center rounded-[23%] bg-raised text-foreground in-[.bg-raised]:bg-lifted',
+        'grid flex-none place-items-center text-foreground',
+      )}
       style={{ width: size, height: size }}
     >
       <Icon size={size * 0.56} strokeWidth={1.75} aria-hidden="true" />
@@ -31,8 +35,10 @@ export function Face({
   )
 }
 
-const ROW =
-  'relative isolate flex min-h-12 w-full cursor-pointer items-center gap-3.5 border-0 bg-transparent p-0 text-left text-body text-foreground no-underline outline-none before:absolute before:-inset-x-3 before:-inset-y-px before:-z-10 before:rounded-[10px] before:bg-raised before:opacity-0 before:transition-opacity before:duration-[120ms] active:before:bg-press hover:no-underline hover:before:opacity-100 focus-visible:before:opacity-100 focus-visible:before:ring-2 focus-visible:before:ring-ring max-rail:min-h-[58px] max-rail:py-2'
+const ROW = either(
+  'relative isolate flex min-h-12 w-full cursor-pointer items-center gap-3.5 border-0 bg-transparent p-0 text-left text-body text-foreground no-underline outline-none before:absolute before:-inset-x-3 before:-inset-y-px before:-z-10 before:rounded-[10px] before:bg-raised before:opacity-0 before:transition-opacity before:duration-[120ms] active:before:bg-press hover:no-underline hover:before:opacity-100 focus-visible:before:opacity-100 focus-visible:before:ring-2 focus-visible:before:ring-ring max-rail:min-h-[58px] max-rail:py-2',
+  'relative flex min-h-[60px] w-full cursor-pointer items-center gap-[18px] border-0 bg-transparent px-0 py-2 text-left text-ui text-foreground no-underline decoration-2 decoration-gold underline-offset-4 hover:no-underline hover:[&_b]:underline hover:[&_b]:decoration-2 hover:[&_b]:decoration-gold max-rail:min-h-16 max-rail:gap-3.5',
+)
 
 /** One row: what, what of it, a value, and where it leads. On a phone in two lines. */
 export function Row({
@@ -96,7 +102,7 @@ export function Row({
   )
   const leads = <ChevronRight aria-hidden="true" className="-ml-1 size-4 flex-none text-faint" />
   return (
-    <li className="border-border border-t first:border-t-0">
+    <li className={either('border-border border-t first:border-t-0', 'border-line border-t')}>
       {to != null ? (
         <Link {...to} activeProps={{}} data-row="" className={ROW}>
           {inner}
@@ -132,9 +138,15 @@ export function NoRows({ failed, n = 3 }: { failed: boolean; n?: number }) {
       {Array.from({ length: n }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: they are all the same.
         <div key={i} className="flex min-h-12 items-center gap-3.5 max-rail:min-h-[58px]">
-          <span className="size-8 rounded-[23%] bg-raised" />
-          <span className="h-3 w-24 rounded bg-raised" />
-          <span className="h-3 flex-1 rounded bg-raised" />
+          <span
+            className={either('size-8 rounded-[23%] bg-raised', 'size-8 [background:var(--open)]')}
+          />
+          <span
+            className={either('h-3 w-24 rounded bg-raised', 'h-3 w-24 [background:var(--open)]')}
+          />
+          <span
+            className={either('h-3 flex-1 rounded bg-raised', 'h-3 w-2/5 [background:var(--open)]')}
+          />
         </div>
       ))}
     </div>

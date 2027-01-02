@@ -1,16 +1,16 @@
 // The iPhone and iPad app's identity. The team and the version are Shared.xcconfig's.
 #include "Shared.xcconfig"
 
-PRODUCT_BUNDLE_IDENTIFIER = com.santiagotoscanini.daedalus
-INFOPLIST_KEY_CFBundleDisplayName = Daedalus
+PRODUCT_BUNDLE_IDENTIFIER = sh.uru.app
+INFOPLIST_KEY_CFBundleDisplayName = Uru
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
 
 IPHONEOS_DEPLOYMENT_TARGET = 27.0
 TARGETED_DEVICE_FAMILY = 1,2
 
 // Privacy
-INFOPLIST_KEY_NSCameraUsageDescription = Daedalus uses the camera to scan the QR code that pairs it with your server.
+INFOPLIST_KEY_NSCameraUsageDescription = Uru uses the camera to scan the QR code that pairs it with your server.
 // At home the box's WireGuard socket is a LAN address, so the app's own tunnel sends to the local network.
-INFOPLIST_KEY_NSLocalNetworkUsageDescription = Daedalus reaches your server directly when you are on its network.
-// daedalus://pair links (the QR code in Settings › Devices) open the app.
+INFOPLIST_KEY_NSLocalNetworkUsageDescription = Uru reaches your server directly when you are on its network.
+// The name of its URL scheme, and why it is not daedalus: README.md, "Layout".
 INFOPLIST_FILE = Config/Info.plist

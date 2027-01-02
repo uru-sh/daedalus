@@ -20,6 +20,7 @@ import { useResolvedScheme } from '../lib/scheme'
 import { UNBOUND_SITE } from '../lib/site'
 import { SiteProvider } from '../lib/site-context'
 import { DEFAULT_THEME, presetById, themeCss } from '../lib/theme'
+import { LOOK } from '../look/on'
 import { fetchModuleTabs } from '../server/modules'
 import { fetchAccount } from '../server/profile'
 import { fetchLoginShell, fetchShell } from '../server/shell'
@@ -126,7 +127,7 @@ function Frame() {
   }, [scheme, theme.scheme])
   return (
     <>
-      <style>{themeCss(presetById(theme.presetId))}</style>
+      {!LOOK && <style>{themeCss(presetById(theme.presetId))}</style>}
       <HeadContent />
       <RouteProgress />
       <SiteProvider site={site}>

@@ -21,7 +21,12 @@ struct AppScreen: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let trouble = guide.trouble {
+                if let trouble = guide.trouble, Look.isNew {
+                    PlainPage(title: "\(app.name) does not open", text: trouble) {
+                        Button("Try again") { Task { await open() } }
+                            .buttonStyle(GoldButton())
+                    }
+                } else if let trouble = guide.trouble {
                     ContentUnavailableView {
                         Label("\(app.name) does not open", systemImage: "exclamationmark.triangle")
                     } description: {
@@ -32,6 +37,8 @@ struct AppScreen: View {
                     }
                 } else if let way, let node = box.pairing?.nodeID {
                     AppView(app: app, way: way, store: AppGuide.store(for: app, of: node), guide: guide)
+                } else if Look.isNew {
+                    WaitingWords(words: "Opening \(app.name)")
                 } else {
                     ProgressView()
                 }

@@ -1,4 +1,5 @@
 import { cn } from '../lib/cn'
+import { either } from '../look/on'
 import { SVC_HEAD, SVC_LOGO } from './service-head'
 import { TABLE } from './table'
 import { BOARD, BOARD_BODY, BOARD_GRID, BOARD_HEAD, BOARD_TITLE, STAT, STAT_STRIP } from './viz'
@@ -31,7 +32,7 @@ import { across } from './viz/across'
 // drifts, and the first rule is only true while the two strings are one.
 
 // One grey block's own look, so `Bar` and the boxes that borrow it agree.
-const SK = 'block rounded-md bg-raised'
+const SK = either('block rounded-md bg-raised', 'block [background:var(--open)]')
 
 /** One grey block. `w` is any CSS length — a percentage reads best in a grid. */
 export function Bar({ w = '100%', h = 12 }: { w?: string; h?: number }) {
@@ -44,7 +45,10 @@ export function Soon({ w = 112 }: { w?: number }) {
     <span
       role="img"
       aria-label="Not read yet"
-      className="inline-block h-2.5 max-w-full rounded-full bg-raised"
+      className={cn(
+        'inline-block h-2.5 max-w-full',
+        either('rounded-full bg-raised', '[background:var(--open)]'),
+      )}
       style={{ width: w }}
     />
   )
@@ -52,7 +56,12 @@ export function Soon({ w = 112 }: { w?: number }) {
 
 /** A grey disc, where a picture will be. */
 export function Disc({ size }: { size: number }) {
-  return <span className={cn(SK, 'flex-none rounded-full')} style={{ width: size, height: size }} />
+  return (
+    <span
+      className={cn(SK, 'flex-none', either('rounded-full', ''))}
+      style={{ width: size, height: size }}
+    />
+  )
 }
 
 /**
@@ -173,10 +182,10 @@ export function RowsSkeleton({ count = 3, height = 58 }: { count?: number; heigh
 export function NewAppSkeleton() {
   return (
     <div aria-hidden="true">
-      <div className="mb-4 h-9 max-w-sm rounded-full bg-raised" />
+      <div className={cn(SK, 'mb-4 h-9 max-w-sm', either('rounded-full', ''))} />
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="flex min-h-14 items-center gap-3.5">
-          <span className="size-8 rounded-[23%] bg-raised" />
+          <span className={cn(SK, 'size-8', either('rounded-[23%]', ''))} />
           <Bar w="30%" h={12} />
         </div>
       ))}
@@ -186,7 +195,7 @@ export function NewAppSkeleton() {
 
 /** A single free-form block, for tabs whose shape is one long list. */
 export function BlockSkeleton({ h = 240 }: { h?: number }) {
-  return <div className="rounded-2xl bg-raised" style={{ height: h }} />
+  return <div className={cn(SK, either('rounded-2xl', ''))} style={{ height: h }} />
 }
 
 /**

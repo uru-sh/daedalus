@@ -1,4 +1,4 @@
-# Daedalus for iPhone and iPad: notes for whoever changes it
+# Uru for iPhone and iPad: notes for whoever changes it
 
 What a phone needs around the control plane's pages: pairing, a tunnel, a token. What the app
 does and its layout is [README.md](README.md); what it says to the server is [docs/api.md](docs/api.md).
@@ -13,7 +13,11 @@ does and its layout is [README.md](README.md); what it says to the server is [do
 - **A WebKit delegate method with a wrong signature compiles and is never called.** Each one in
   `PageShell` is listed in `PageShellTests.webKitFindsEveryMethod`.
 - The launch screen, the web view and the page share one colour in three places: `LaunchBackground` in
-  the assets, `UIColor.canvas`, `--background` in `ui/src/theme.css`. Change them together.
+  the assets, `UIColor.canvas`, `--background` in `ui/src/theme.css`. Change them together. In the new look they are `--paper` of
+  `look/tokens.css`: `make.ts` writes the asset, and `look-test` compares `Look.swift` with it.
+- **Two looks are in the folders, one is in the app**: `LOOK` in `look/native.xcconfig` leaves out the other's
+  files (`EXCLUDED_SOURCE_FILE_NAMES`). The code asks `Look.isNew`, which looks for `Geist.ttf` in the bundle, so a
+  new file of one look must be named in `Config/Shared.xcconfig` or both apps carry it. `test-app.sh` checks both.
 - A watch app must carry its iPhone app's version: both read `Config/Shared.xcconfig`.
 - `WatchFeature` is wrapped in `#if os(watchOS)`, because the package's tests build every target for iOS.
 - Never add files to `project.pbxproj` by hand: `Daedalus/` is a synchronized folder, and package files

@@ -3,6 +3,8 @@ import { ChevronRight } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { DASH } from '../../lib/format'
+import { idOf, Mark } from '../../look/mark'
+import { either } from '../../look/on'
 import { Copy } from '../copy'
 import { keepOrBack } from '../esc'
 import { MONO } from '../tokens'
@@ -145,7 +147,11 @@ export function OpenRow({
 }
 
 /** A picture in a small square, for a row. */
-export function Face({ src, invert = false }: { src: string; invert?: boolean }) {
+export const Face = either(Square, ({ src }: { src: string; invert?: boolean }) => (
+  <Mark id={idOf(src)} size={32} />
+))
+
+function Square({ src, invert = false }: { src: string; invert?: boolean }) {
   return (
     <span className="grid size-8 flex-none place-items-center rounded-lg bg-raised max-rail:size-9">
       <img src={src} alt="" className={cn('size-5 object-contain', invert && 'dark:invert')} />
